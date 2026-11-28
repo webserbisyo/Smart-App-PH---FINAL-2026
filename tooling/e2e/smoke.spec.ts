@@ -460,8 +460,8 @@ test.describe('basket (T08)', () => {
       timeout: 15_000,
     });
 
-    // Verify schedule CTA button
-    const scheduleBtn = basket.getByRole('button', { name: 'Schedule for 5:30 AM' });
+    // The schedule button offers the shop's own first time: opens 5 AM, 20 minutes prep, hourly times (T129).
+    const scheduleBtn = basket.getByRole('button', { name: 'Schedule for Today 6 AM' });
     await expect(scheduleBtn).toBeVisible();
 
     expect(problems).toEqual([]);
@@ -969,10 +969,15 @@ test.describe('scheduling (O6)', () => {
 
     // The earliest open time is picked; pick another one on that day.
     await expect(sheet.getByText(/^Pickup Thu 29 Oct/)).toBeVisible();
-    // Times sit in part-of-day tabs (T127): open Afternoon, then pick its first time.
-    await sheet.getByRole('tab', { name: /^Afternoon/ }).click();
-    const times = sheet.getByRole('group', { name: 'Afternoon' }).getByRole('button');
-    await times.first().click();
+    // Times sit in Hour and AM or PM columns (T129): switch to PM, then pick its second open hour.
+    await sheet
+      .getByRole('group', { name: 'AM or PM' })
+      .getByRole('button', { name: 'PM' })
+      .click();
+    const hours = sheet
+      .getByRole('group', { name: 'Hour' })
+      .getByRole('button', { disabled: false });
+    await hours.nth(1).click();
     const summary = (await sheet.getByText(/^Pickup Thu 29 Oct/).textContent()) ?? '';
     await page.locator('#how-where-save').click();
     await expect(page.locator('#how-where-save')).not.toBeVisible({ timeout: 10_000 });
