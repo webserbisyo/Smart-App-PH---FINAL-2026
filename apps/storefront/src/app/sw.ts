@@ -73,6 +73,18 @@ const serwist = new Serwist({
 
 serwist.addEventListeners();
 
+// This version's name (the offline page's revision, which follows the shop app's own files), so the page
+// shows "New version ready" once per version and never again after a Refresh that landed early (T130).
+const version =
+  precacheEntries?.find(
+    (entry): entry is PrecacheEntry => typeof entry !== 'string' && entry.url === '/~offline',
+  )?.revision ?? 'dev';
+
+self.addEventListener('message', (event) => {
+  const data: unknown = event.data;
+  if (isRecord(data) && data.type === 'GET_VERSION') event.ports[0]?.postMessage(version);
+});
+
 // Order status pushes (T13, launch phase 5). The API words the message in the Declarative Web Push shape;
 // the worker shows it and opens the receipt. A push it can't read still shows a notice (X9): an iPhone drops
 // a subscription whose push shows nothing.
