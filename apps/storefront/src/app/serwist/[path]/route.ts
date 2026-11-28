@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cacheLife } from 'next/cache';
 import { createSerwistRoute } from '@serwist/turbopack';
 import { vercelCommit } from '@/env';
 
-// The offline page's precache revision: this commit (git locally and in CI, Vercel's variable there).
+const offlineDir = join(process.cwd(), '.next', 'server', 'app', '~offline');
+
+// Fallback revision when the offline page's files can't be read (`next dev`): this commit.
 function buildRevision(): string {
   const git = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf-8' });
   if (git.status === 0 && git.stdout) return git.stdout.trim();
@@ -16,16 +19,31 @@ function buildRevision(): string {
 // which exist before any page is prerendered. Null in `next dev` or if Next moves them: then every file
 // under .next/static is kept, as before.
 function offlinePageFiles(): Set<string> | null {
-  const dir = join(process.cwd(), '.next', 'server', 'app', '~offline');
   try {
     const text = ['page/build-manifest.json', 'page_client-reference-manifest.js']
-      .map((file) => readFileSync(join(dir, file), 'utf-8'))
+      .map((file) => readFileSync(join(offlineDir, file), 'utf-8'))
       .join('\n');
     const files = new Set(text.match(/static\/[\w./-]+\.(?:js|css)/g) ?? []);
     return files.size > 0 ? files : null;
   } catch {
     return null;
   }
+}
+
+// The offline page's precache revision, from what the page is made of: its browser files and its server
+// loader (both name content-hashed chunks). A push that leaves the shop app unchanged (docs, the API, the
+// dashboard) builds the same service worker, so customers see "New version ready" only for a real change.
+function offlineRevision(): string {
+  const files = offlinePageFiles();
+  if (!files) return buildRevision();
+  const hash = createHash('sha256');
+  for (const file of [...files].sort()) hash.update(`${file}\n`);
+  try {
+    hash.update(readFileSync(join(offlineDir, 'page.js'), 'utf-8'));
+  } catch {
+    return buildRevision();
+  }
+  return hash.digest('hex').slice(0, 40);
 }
 
 const serwist = createSerwistRoute({
@@ -46,7 +64,7 @@ const serwist = createSerwistRoute({
       return { manifest, warnings: [] };
     },
   ],
-  additionalPrecacheEntries: [{ url: '/~offline', revision: buildRevision() }],
+  additionalPrecacheEntries: [{ url: '/~offline', revision: offlineRevision() }],
 });
 
 interface SerwistContext {
