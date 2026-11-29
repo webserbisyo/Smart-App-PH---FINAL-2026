@@ -19,7 +19,7 @@ import {
   type StampCardSettings,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { Can } from '../auth/decorators.js';
+import { Can, NotInHelp } from '../auth/decorators.js';
 import { OwnerMembersService } from './owner-members.service.js';
 
 const ListQuerySchema = z.object({
@@ -160,6 +160,14 @@ export class OwnerMembersController {
     @Body({ schema: MemberNoteInputSchema }) body: MemberNoteInput,
   ): Promise<MemberDetail> {
     return this.members.saveMemberNote(id, body.note);
+  }
+
+  @Post('members/:id/remove')
+  @HttpCode(200)
+  @Can('members:manage')
+  @NotInHelp()
+  removeMember(@Param('id') id: string): Promise<{ ok: true }> {
+    return this.members.removeMember(id);
   }
 
   @Get('claims')

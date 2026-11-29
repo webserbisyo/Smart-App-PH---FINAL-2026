@@ -764,6 +764,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     recordPlanPayment: async (input) => (await loadPlatform()).platform.recordPlanPayment(input),
     extendPlan: async (input) => (await loadPlatform()).platform.extendPlan(input),
     sendPlanReminder: async (input) => (await loadPlatform()).platform.sendPlanReminder(input),
+    sendOwnerCode: async (input) => (await loadPlatform()).platform.sendOwnerCode(input),
     sendBillingNote: async (input) => (await loadPlatform()).platform.sendBillingNote(input),
     closeShop: async (input) => (await loadPlatform()).platform.closeShop(input),
     reopenShop: async (input) => (await loadPlatform()).platform.reopenShop(input),
@@ -3281,6 +3282,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         member.note = clean;
         persist();
         return detailOf(s, member);
+      });
+    },
+
+    removeMember: async ({ customerId }) => {
+      const slug = await ownerShop();
+      return run('members', () => {
+        const s = membersShop(slug);
+        const member = memberById(s, customerId);
+        s.members = s.members.filter((m) => m !== member);
+        persist();
+        return { ok: true as const };
       });
     },
 

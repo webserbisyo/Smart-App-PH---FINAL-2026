@@ -216,6 +216,7 @@ export const TALA_APPAREL_PACK: ShopPack = {
         'Small-batch clothing and accessories sewn in Cebu, with woven and abaca details from local makers. Sizes S to XL; try-on at the studio by appointment.',
       kind: 'retail',
       isDemo: true,
+      isTest: false,
       logo: 'demo:tala-apparel/brand/logo',
       contact: {
         phone: '0995 230 4403',

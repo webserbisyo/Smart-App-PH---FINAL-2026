@@ -115,11 +115,13 @@ export class MembersService {
         delta: card.rule.welcomeStamps,
       });
     }
+    // A receipt link only adds a guest order when it was placed with the joiner's own phone (S7).
     const token = input.orderToken && input.orderToken.length <= 64 ? input.orderToken : null;
     await this.db.tx.execute(sql`
       update public.orders set member_id = ${member.id}::uuid
       where tenant_id = ${shopId} and member_id is null
-        and (token = ${token} or lower(customer_email) = ${email})`);
+        and (lower(customer_email) = ${email}
+          or (token = ${token} and customer_phone = ${phone.e164}))`);
     return this.accounts.account(member, card);
   }
 

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "seed:demo": "node --env-file=.env.local scripts/seed-demo-accounts.ts",
     "db:pull": "drizzle-kit pull && node scripts/fix-drizzle-pull.ts && pnpm -w exec prettier --log-level warn --write apps/api/src/db/generated && pnpm -w exec prettier --log-level warn --write apps/api/src/db/generated",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "seed:scenarios": "node --env-file-if-exists=.env.local scripts/seed-scenarios.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.1.2",

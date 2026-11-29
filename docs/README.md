@@ -72,6 +72,7 @@ Each skill sits in `.agents/skills/<name>/SKILL.md` (Antigravity) and `.claude/s
 ## Other folders
 
 - `brand/`: logo masters (gradient mark, flat blue mark, stacked lockup).
+- `audits/`: audit reports kept with the code, each with a page saying what was fixed (pre-launch audit, T132).
 - `prompts/`: task prompts for agents. Finished ones are in `prompts/done/`; `prompts/ref/` holds their reference files.
 - `archive/`: superseded long docs (system paper, old build blueprint, research, autopilot log, old screenshots). History only: never build from them.
 

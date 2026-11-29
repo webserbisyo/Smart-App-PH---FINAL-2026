@@ -13,11 +13,11 @@ export function useAdminToday() {
   });
 }
 
-export function useAdminShops(filter: AdminShopFilter, q: string) {
+export function useAdminShops(filter: AdminShopFilter, q: string, test = false) {
   const { platform } = useAdapters();
   return useQuery({
-    queryKey: platformQk.shops(filter, q),
-    queryFn: () => platform.listAdminShops({ filter, q }),
+    queryKey: platformQk.shops(filter, q, test),
+    queryFn: () => platform.listAdminShops({ filter, q, test }),
     placeholderData: keepPreviousData,
   });
 }

@@ -154,10 +154,10 @@ export class PlanReader {
       sixMonthBonus: row.six_month_bonus,
       payTo: {
         accountName: row.pay_to_name,
-        gcash: row.pay_to_gcash || '-',
-        maya: row.pay_to_maya || '-',
+        gcash: row.pay_to_gcash,
+        maya: row.pay_to_maya,
       },
-      messengerUrl: row.messenger_url ?? 'https://m.me/',
+      messengerUrl: row.messenger_url || 'https://m.me/',
     });
   }
 

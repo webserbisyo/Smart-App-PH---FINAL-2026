@@ -25,14 +25,10 @@ set local role postgres;
 select set_config('app.tenant_id', 'cccccccc-3333-0000-0000-000000000000', true);
 set local role app_api;
 
--- Another person's lead is never linked.
-select is_empty(
-  $$ select * from private.claim_signup_lead('cccccccc-4444-0000-0000-000000000002', 'ana@example.com') $$,
-  'a lead with another email stays unlinked'
-);
-
+-- The owner's own open lead is found by their confirmed email, whatever id the page sent (T132: one open
+-- lead per email); another person's lead is never linked.
 select results_eq(
-  $$ select channel, campaign from private.claim_signup_lead('cccccccc-4444-0000-0000-000000000001', 'ANA@example.com') $$,
+  $$ select channel, campaign from private.claim_signup_lead('cccccccc-4444-0000-0000-000000000002', 'ANA@example.com') $$,
   $$ values ('facebook_ad'::text, 'nov-video'::text) $$,
   'the owner''s own lead links and says where they came from'
 );
@@ -42,6 +38,14 @@ select results_eq(
   ARRAY['cccccccc-3333-0000-0000-000000000000'::uuid],
   'the shop now sees its lead'
 );
+
+set local role postgres;
+select is(
+  (select tenant_id from public.signup_leads where email = 'ben@example.com'),
+  null::uuid,
+  'a lead with another email stays unlinked'
+);
+set local role app_api;
 
 -- A lead links once.
 select is_empty(

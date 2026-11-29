@@ -121,7 +121,7 @@ function MenuView({
   const leaveForCategory = (categoryId: string) =>
     updateParams({ q: '', fav: false, show: null, cat: categoryId });
 
-  if (catalog.items.length === 0) {
+  if (!catalog.items.some((item) => item.status === 'active')) {
     return <MenuCatalogEmpty catalogName={catalogTitle} />;
   }
 

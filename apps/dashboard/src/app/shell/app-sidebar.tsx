@@ -1,6 +1,7 @@
+import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { words } from '@smartapp/core';
-import type { UserClaims } from '@smartapp/data';
+import { openingWhen, openState, words } from '@smartapp/core';
+import { useStorefront, type UserClaims } from '@smartapp/data';
 import {
   Sidebar,
   SidebarContent,
@@ -21,6 +22,7 @@ import { BorderBeam } from '@smartapp/ui/components/border-beam';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 import { cn } from 'cn';
+import { useNow } from '../orders/use-now.js';
 import { useShop } from '../shop.js';
 import type { NavItems } from '../use-nav-items.js';
 import { AccountMenu } from './account-menu.js';
@@ -100,6 +102,30 @@ function SidebarLink({
   );
 }
 
+/**
+ * The word under the shop's name (T132, U1): the same rule customers see. "Open", "Busy", "Paused" or
+ * "Closed · Opens 5 PM", never a fixed "Open".
+ */
+function useShopStatus(slug: string): { text: string; tone: string } | null {
+  const storefront = useStorefront(slug);
+  const now = useNow(30_000);
+  const sf = storefront.data?.storefront;
+  return React.useMemo(() => {
+    if (!sf) return null;
+    const S = words.shop;
+    const state = openState(sf, now);
+    if (state.paused) return { text: S.pausedShort, tone: 'text-muted-foreground' };
+    if (state.state === 'busy') return { text: S.openStateShort.busy, tone: 'text-warning-text' };
+    if (state.state === 'open') return { text: S.openStateShort.open, tone: 'text-success-text' };
+    return {
+      text: state.nextOpening
+        ? S.closedOpens(openingWhen(state.nextOpening, now))
+        : S.closedNoOpening,
+      tone: 'text-muted-foreground',
+    };
+  }, [sf, now]);
+}
+
 // Started from the shadcn sidebar-07 block: shop header instead of the team
 // switcher, flat links instead of nav-main/nav-projects, account menu instead
 // of nav-user.
@@ -115,6 +141,7 @@ export function AppSidebar({
   variant: 'rail' | 'sheet';
 }) {
   const shop = useShop();
+  const status = useShopStatus(shop.slug);
   const withTooltip = variant === 'rail';
   // On the closed (icon) rail the New order label is left out, so the + sits in the middle of its button.
   const { state } = useSidebar();
@@ -143,7 +170,9 @@ export function AppSidebar({
               />
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{shop.name}</span>
-                <span className="truncate text-xs text-success-text">{words.shell.open}</span>
+                {status ? (
+                  <span className={cn('truncate text-xs', status.tone)}>{status.text}</span>
+                ) : null}
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

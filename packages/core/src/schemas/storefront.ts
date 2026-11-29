@@ -48,6 +48,8 @@ export const ShopInfoSchema = z.object({
   about: z.string().max(600).nullable(),
   kind: ShopKindEnum,
   isDemo: z.boolean(),
+  // The founder's own test shop (T88): kept out of Google like the sample shops (Q4).
+  isTest: z.boolean(),
   logo: MediaRefSchema.nullable(),
   contact: ShopContactSchema,
 });

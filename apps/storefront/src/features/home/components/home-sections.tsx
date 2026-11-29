@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { words, type Catalog, type EditorSection, type Storefront } from '@smartapp/core';
+import dynamic from 'next/dynamic';
+import { vocab, words, type Catalog, type EditorSection, type Storefront } from '@smartapp/core';
 import { MembersPill } from '../../shop-info/components/members-pill';
 import { resolveHomeSections } from '../rules';
 import { AnnouncementStrip } from './announcement-strip';
@@ -24,6 +25,11 @@ export interface HomeSectionsProps {
   bannerText?: BannerTextSlots | undefined;
 }
 
+// Only a shop with nothing to order needs it, so it stays out of the Editor preview's first load (JS budget).
+const MenuCatalogEmpty = dynamic(() =>
+  import('../../menu/components/menu-empty').then((m) => m.MenuCatalogEmpty),
+);
+
 const same = (_section: EditorSection, node: ReactNode) => node;
 
 // Home (redesign plan, Home): hero with status chips, owner news, stamp card, search, categories,
@@ -40,6 +46,8 @@ export function HomeSections({
 }: HomeSectionsProps) {
   const visibility = resolveHomeSections(storefront, catalog, referenceTime);
   const showInfo = visibility.hours || visibility.contact || visibility.about;
+  // Nothing to order yet (T132, U9): say so instead of a page of shop info only.
+  const emptyMenu = !catalog.items.some((item) => item.status === 'active');
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +75,11 @@ export function HomeSections({
                 <HomeStampCard slug={storefront.slug} stampCard={storefront.stampCard} />,
               )
             : null}
-          <SearchPill slug={storefront.slug} kind={storefront.info.kind} />
+          {emptyMenu ? (
+            <MenuCatalogEmpty catalogName={vocab(storefront.info.kind).catalog} />
+          ) : (
+            <SearchPill slug={storefront.slug} kind={storefront.info.kind} />
+          )}
           {visibility.categories
             ? wrap(
                 'categories',

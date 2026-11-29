@@ -130,6 +130,18 @@ export function monthName(value: string | Date): string {
   return MONTH_NAMES[manilaParts(value).month - 1] ?? '';
 }
 
+/** The last `count` Manila months as "YYYY-MM", oldest first, this month last (Super Admin money chart). */
+export function lastMonths(now: string | Date, count: number): string[] {
+  const p = manilaParts(now);
+  return Array.from({ length: count }, (_, i) => {
+    const back = count - 1 - i;
+    const total = p.year * 12 + (p.month - 1) - back;
+    const year = Math.floor(total / 12);
+    const month = (total % 12) + 1;
+    return `${year}-${String(month).padStart(2, '0')}`;
+  });
+}
+
 /** Whole minutes from now until `value` (negative when it has passed). */
 export function minutesUntil(value: string | Date, now: string | Date): number {
   return Math.ceil((toDate(value).getTime() - toDate(now).getTime()) / MS_MINUTE);

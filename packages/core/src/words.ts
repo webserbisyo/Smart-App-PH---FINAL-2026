@@ -338,8 +338,9 @@ export const words = {
       noMatchDescription: 'Try a different search term or clear the search to see everything.',
       clear: 'Clear',
       addedToast: (name: string) => `${name} added`,
-      emptyTitle: (catalog: string) => `Nothing on the ${catalog.toLowerCase()} yet`,
-      emptyDescription: 'The shop has not added any items yet.',
+      // A shop with nothing to order yet (T132, U9): customers know it's coming, not broken.
+      emptyTitle: (catalog: string) => `This shop is adding its ${catalog.toLowerCase()}`,
+      emptyDescription: 'Check back soon.',
       tryAgain: 'Try again',
       added: 'Added to basket',
       viewBasket: 'View basket',
@@ -2709,6 +2710,12 @@ export const planEmailWords = {
           : 'Meta token: working',
       ].join('\n'),
   },
+  // A daily plan job that skipped some shops (S11): the other shops still went through.
+  jobFailed: {
+    subject: (job: string, date: string) => `Smart App PH: ${job} skipped some shops on ${date}`,
+    line: (count: number) =>
+      `${count} ${count === 1 ? 'shop was' : 'shops were'} skipped because of an error. The other shops went through. Check the API logs in Railway; the job tries again tomorrow.`,
+  },
 } as const;
 
 // The owner's data export (T66, phase 6): the spreadsheet headings inside the ZIP. Its own export, so no
@@ -3237,6 +3244,14 @@ export const membersWords = {
     notePlaceholder: 'Allergies, sizes, how they like it',
     noteSave: 'Save note',
     noteSaved: 'Note saved',
+    remove: 'Remove member',
+    removeTitle: (name: string) => `Remove ${name}?`,
+    removeBody:
+      'Their name, phone and email are wiped and their card stops. Past orders stay in your sales. You cannot undo this.',
+    removeKeep: 'Keep',
+    removeConfirm: 'Remove',
+    removing: 'Removing...',
+    removed: 'Member removed',
     history: 'Stamp history',
     orders: 'Orders',
     historyEmpty: 'No stamp changes yet.',
@@ -3897,6 +3912,7 @@ export const settingsWords = {
     sendTo: (amount: string, method: string) => `Send exactly ${amount} by ${method} to`,
     copyNumber: 'Copy',
     numberCopied: 'Number copied',
+    numberNotSet: 'Number not set yet. Ask us in Messages below.',
     reference: 'Reference number (optional)',
     referenceHelp: 'The 13-digit number on your receipt. Your screenshot shows it too.',
     referenceBad: 'A reference number has at least 6 characters. Check it, or leave it empty.',
@@ -5144,6 +5160,10 @@ export const supportWords = {
   exit: 'Exit',
   exiting: 'Leaving',
   ended: 'Help mode ended.',
+  endedChanges: (n: number) =>
+    n === 0
+      ? 'Help mode ended. You changed nothing.'
+      : `Help mode ended. You changed ${n} ${n === 1 ? 'thing' : 'things'}; each is in the shop's Activity.`,
   expired: 'Help mode ended after 60 minutes. Open the shop again if you need more time.',
   locked: 'Locked while you help. The owner does this from their own login.',
   title: 'Open as owner',
@@ -5228,6 +5248,8 @@ export const adminWords = {
       overdue: (shop: string) => `${shop} is unpaid`,
       overdueLine: (days: number, date: string) =>
         `${countOf(days, 'day', 'days')} late · pauses ${date}`,
+      paused: (shop: string) => `${shop} is paused`,
+      pausedLine: (days: number) => `${countOf(days, 'day', 'days')} late · customers can't order`,
       storage: (shop: string) => `${shop}'s storage is almost full`,
       storageLine: (pct: number) => `${pct}% of 500 MB`,
       stuck: (shop: string) => `${shop} is stuck in setup`,
@@ -5241,6 +5263,7 @@ export const adminWords = {
       trial_ending: 'Remind',
       due: 'Remind',
       overdue: 'Open',
+      paused: 'Open',
       storage: 'Open',
       stuck: 'Open',
       tracking_failed: 'Open',
@@ -5261,6 +5284,19 @@ export const adminWords = {
       paying: 'Paying',
     },
     funnelHint: 'From the sign-up page to a first approved payment.',
+    // A step bigger than the one before it (people who came in another way) shows no percent (U3).
+    funnelOf: (pct: number) => `${pct}% of the step before`,
+    groups: {
+      payments: 'Payments to check',
+      goLive: 'Asking to go live',
+      unpaid: 'Unpaid',
+      soon: 'Ending soon',
+      other: 'Other',
+    },
+    money: 'Money by month',
+    moneyHint: 'Approved plan payments. Test shops left out.',
+    moneySummary: (month: string, amount: string) => `${month}: ${amount}`,
+    moneyEmpty: 'No approved payments in the last 6 months yet.',
   },
   shops: {
     title: 'Shops',
@@ -5278,6 +5314,8 @@ export const adminWords = {
       all: 'All',
     },
     create: 'Create a shop',
+    testBadge: 'Test',
+    showTest: 'Show test shops',
     count: (n: number) => countOf(n, 'shop', 'shops'),
     empty: 'No shops here',
     emptyLine: 'Try another chip, or clear the search.',
@@ -5377,6 +5415,14 @@ export const adminWords = {
     source: 'Came from',
     steps: 'Go-live steps',
     stepsValue: (done: number) => `${done} of 4 done`,
+    road: {
+      title: 'Where this shop is',
+      signed_up: 'Signed up',
+      set_up: 'Set up',
+      asked: 'Asked',
+      live: 'Live',
+      paying: 'Paying',
+    },
     copy: 'Copy',
     openShop: 'Open the shop link',
     actions: 'Actions',
@@ -5392,6 +5438,9 @@ export const adminWords = {
     recordPayment: 'Record a payment',
     remind: 'Send a reminder',
     reminded: 'Reminder sent by email and in their Billing chat.',
+    sendCode: 'Send set-password code',
+    codeSent: 'Code sent',
+    codeSentLine: (email: string) => `A 6-digit code went to ${email}.`,
     remindedOn: (date: string) => `Last reminder ${date}`,
     closeShop: 'Close shop',
     reopen: 'Open again',
@@ -5526,6 +5575,7 @@ export const adminWords = {
     recorded: 'Recorded by you',
     months: (n: number) => countOf(n, 'month', 'months'),
     open: 'Open',
+    checkNext: (shop: string) => `Check next: ${shop}`,
     csvHeader: [
       'Shop',
       'Amount (PHP)',
@@ -5561,7 +5611,23 @@ export const adminWords = {
     byAd: 'By ad, last 30 days',
     byAdHint: 'Each shop keeps the ad it came from, so you see which ad brings paying shops.',
     noAd: 'No ad',
-    columns: { ad: 'Ad', leads: 'Leads', signedUp: 'Signed up', live: 'Live', paying: 'Paying' },
+    columns: {
+      ad: 'Ad',
+      leads: 'Leads',
+      signedUp: 'Signed up',
+      live: 'Live',
+      paying: 'Paying',
+      money: 'Money',
+    },
+    // Tracking B (T132): two tabs, one per job.
+    tabs: { results: 'Results by ad', meta: 'Sent to Meta' },
+    daily: 'Each day, last 30 days',
+    dailyHint: 'Leads, sign-ups and first payments.',
+    dailySummary: (leads: number, signedUp: number, paying: number) =>
+      `${leads} leads, ${signedUp} sign-ups and ${paying} first payments in 30 days.`,
+    // One message when the page can't load (U4).
+    loadError: "Couldn't load Tracking. Try again.",
+    loadErrorLine: 'If it keeps happening, the API may be down. Check Railway.',
     events: 'Events',
     eventsHint: 'Newest first. Customer details are never shown or kept in full.',
     via: { browser_server: 'browser + server', server: 'server', browser: 'browser' },
@@ -5645,6 +5711,12 @@ export const adminWords = {
     save: 'Save',
     saving: 'Saving',
     saved: 'Setup saved.',
+    // Setup A (T132): the Save bar while something changed.
+    unsaved: 'Unsaved changes',
+    undo: 'Undo',
+    numberPlaceholder: '0917 123 4567',
+    previewTitle: 'What owners see',
+    previewHint: 'Their Plan page, under "Where to pay".',
     peso: (centavos: number) => peso(centavos),
   },
   csvName: (date: string) => `smart-app-payments-${date}.csv`,

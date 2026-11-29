@@ -194,6 +194,11 @@ export class SupabaseAuthProvider implements AuthProvider {
     return data.user.id;
   }
 
+  async deleteAccount(userId: string): Promise<void> {
+    const { error } = await this.client().auth.admin.deleteUser(userId);
+    if (error && error.status !== 404) throw this.mapped(error, 'unknown');
+  }
+
   async setPassword(userId: string, password: string): Promise<void> {
     const { error } = await this.client().auth.admin.updateUserById(userId, { password });
     if (error) throw this.mapped(error, 'unknown');

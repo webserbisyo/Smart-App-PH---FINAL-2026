@@ -130,6 +130,7 @@ export const AQUALINIS_PACK: ShopPack = {
         'Purified, alkaline and mineral water refills with 8-stage filtration, tested monthly. Free delivery within the Pamplona barangays for 2 gallons or more.',
       kind: 'retail',
       isDemo: true,
+      isTest: false,
       logo: 'demo:aqualinis/brand/logo',
       contact: {
         phone: '0928 455 3302',

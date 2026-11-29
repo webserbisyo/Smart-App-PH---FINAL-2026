@@ -18,9 +18,11 @@ import {
   type BrowserTrackEvent,
   type RegisterShopInput,
   type SignupLeadInput,
+  type SignupLeadResult,
   type TrackInput,
 } from '@smartapp/core';
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import {
@@ -40,6 +42,8 @@ import {
 } from '../db/generated/schema.js';
 import type { CallerUser } from '../auth/caller.js';
 import { TrackWriter } from '../platform/track-writer.js';
+
+const SavedLeadSchema = z.object({ lead_id: z.string(), is_new: z.boolean() });
 
 /** The visitor's or owner's own request, for Meta (T118 Q2): never the founder's. */
 export interface RequestClient {
@@ -90,21 +94,20 @@ export class ShopService {
     return row ? MyShopSchema.parse(row) : null;
   }
 
-  /** Sign-up step 1 (T89): saved before any account exists, with Meta's Lead (the browser's event id). */
-  async saveSignupLead(input: SignupLeadInput, client: RequestClient): Promise<{ leadId: string }> {
-    // The id is made here: the API's role may add a lead but not read one back (RLS), so no RETURNING.
-    const leadId = randomUUID();
-    await this.db.tx.insert(signupLeads).values({
-      id: leadId,
-      fullName: input.fullName,
-      email: input.email,
-      phone: input.phone,
-      termsVersion: input.termsVersion,
-      channel: input.source.channel,
-      campaign: input.source.campaign,
-      fbp: input.fbp,
-      fbc: input.fbc,
-    });
+  /**
+   * Sign-up step 1 (T89): saved before any account exists, with Meta's Lead (the browser's event id). One open
+   * lead per email (T132): Next again, or starting over later, updates the same lead and sends no second Lead.
+   */
+  async saveSignupLead(input: SignupLeadInput, client: RequestClient): Promise<SignupLeadResult> {
+    // A trusted function: the API's role may add a lead but not read one back (RLS).
+    const result = await this.db.tx.execute(sql`
+      select lead_id, is_new from private.save_signup_lead(
+        ${input.fullName}, ${input.email}, ${input.phone}, ${input.termsVersion},
+        ${input.source.channel}, ${input.source.campaign}, ${input.fbp}, ${input.fbc})`);
+    const saved = SavedLeadSchema.array().parse(result.rows)[0];
+    if (!saved) throw new ApiFailure('unknown', 500);
+    const leadId = saved.lead_id;
+    if (!saved.is_new) return { leadId, isNew: false };
     await this.track.write({
       name: 'Lead',
       eventId: input.eventId,
@@ -126,7 +129,7 @@ export class ShopService {
       client,
       block: { adminCaller: client.adminCaller },
     });
-    return { leadId };
+    return { leadId, isNew: true };
   }
 
   /** The sign-up page's PageView and Contact (T90): kept for the sender, never answered with Meta's reply. */
@@ -167,7 +170,8 @@ export class ShopService {
     const shopId = randomUUID();
     await this.db.useShop(shopId);
 
-    const lead = input.leadId ? await this.claimLead(input.leadId, user.email) : null;
+    // The owner's open lead, found by their confirmed email even when the page lost its id (T132).
+    const lead = await this.claimLead(input.leadId, user.email);
     await this.db.tx.insert(tenants).values({
       id: shopId,
       slug,
@@ -338,7 +342,7 @@ export class ShopService {
   }
 
   private async claimLead(
-    leadId: string,
+    leadId: string | null,
     email: string,
   ): Promise<{ channel: string; campaign: string | null; phone: string } | null> {
     const result = await this.db.tx.execute<{

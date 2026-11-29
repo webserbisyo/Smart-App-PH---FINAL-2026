@@ -21,13 +21,24 @@ import {
 } from '@smartapp/core';
 import { errorCodeOf, useAdminLeads, useAdminShops, useMarkLeadContacted } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '@smartapp/ui/components/item';
+import { Label } from '@smartapp/ui/components/label';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
+import { Switch } from '@smartapp/ui/components/switch';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { dayText } from '@/app/billing-thread';
 import { Notice } from '@/app/notice';
@@ -35,8 +46,9 @@ import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { SearchField } from '@/app/search-field';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { AdminGrid, sortHeader, type AdminColumn } from '@/app/admin-grid';
 import { CreateClientDialog } from '../dialogs.js';
-import { agoText, FlagBadge, initialsOf, ShopStateBadge, sourceText } from '../look.js';
+import { agoText, FlagBadge, initialsOf, ShopStateBadge, sourceText, TestBadge } from '../look.js';
 import { useAdminShopsSearch, useSetAdminShopsSearch } from '../search.js';
 import { ShopPanel } from '../shop-panel.js';
 
@@ -58,7 +70,9 @@ export function AdminShopsScreen() {
   const filter: AdminShopFilter = search.filter ?? 'all';
   const [q, setQ] = React.useState(search.q ?? '');
   const deferredQ = React.useDeferredValue(q.trim());
-  const list = useAdminShops(filter === 'leads' ? 'all' : filter, deferredQ);
+  const showTest = search.test === true;
+  const list = useAdminShops(filter === 'leads' ? 'all' : filter, deferredQ, showTest);
+  const isPhone = useFormFactor() === 'phone';
   const [creating, setCreating] = React.useState(false);
 
   // The search box writes to the address after a pause, so Back keeps working.
@@ -91,14 +105,25 @@ export function AdminShopsScreen() {
           </Notice>
         ) : null}
         {filter !== 'leads' ? (
-          <SearchField
-            value={q}
-            onChange={setQ}
-            placeholder={S.search}
-            clearLabel={S.clearSearch}
-            ariaLabel={S.search}
-            className="md:max-w-md"
-          />
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <SearchField
+              value={q}
+              onChange={setQ}
+              placeholder={S.search}
+              clearLabel={S.clearSearch}
+              ariaLabel={S.search}
+              className="md:max-w-md md:flex-1"
+            />
+            <Label className="flex min-h-11 items-center gap-2 self-start text-sm font-medium md:self-auto">
+              <Switch
+                checked={showTest}
+                onCheckedChange={(on) =>
+                  setSearch({ test: on ? true : undefined }, { replace: true })
+                }
+              />
+              {S.showTest}
+            </Label>
+          </div>
         ) : null}
         <Scroller orientation="horizontal" hideScrollbar className="-mx-4 px-4 md:mx-0 md:px-0">
           <ToggleGroup
@@ -180,19 +205,27 @@ export function AdminShopsScreen() {
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {S.count(list.data.rows.length)}
             </p>
-            <ul className="flex flex-col gap-2">
-              {list.data.rows.map((row) => (
-                <li key={row.id}>
-                  <ShopRow
+            {isPhone ? (
+              <ItemGroup className="gap-2">
+                {list.data.rows.map((row) => (
+                  <ShopItem
+                    key={row.id}
                     row={row}
                     active={row.id === search.shop}
                     onOpen={() =>
                       setSearch({ shop: row.id, tab: row.pending ? 'billing' : undefined })
                     }
                   />
-                </li>
-              ))}
-            </ul>
+                ))}
+              </ItemGroup>
+            ) : (
+              <ShopsGrid
+                rows={list.data.rows}
+                onOpen={(row) =>
+                  setSearch({ shop: row.id, tab: row.pending ? 'billing' : undefined })
+                }
+              />
+            )}
           </>
         )}
       </div>
@@ -241,7 +274,8 @@ export function shopLine(row: AdminShopRow, now: number): string {
   }
 }
 
-function ShopRow({
+/** Phone (Shops A, T132): one Item per shop; the whole row opens the panel. */
+function ShopItem({
   row,
   active,
   onOpen,
@@ -252,48 +286,135 @@ function ShopRow({
 }) {
   const now = useNow(60_000).getTime();
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-current={active ? 'true' : undefined}
+    <Item
+      variant="outline"
       className={cn(
-        'flex w-full min-w-0 items-center gap-3 rounded-xl border bg-card px-3 py-3 text-left shadow-xs transition-colors duration-base hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none md:px-4',
+        'relative flex-nowrap items-center gap-3 rounded-xl bg-card px-3 py-2.5 shadow-xs focus-within:ring-2 focus-within:ring-ring',
         active && 'border-primary ring-1 ring-primary',
       )}
     >
-      <span
+      <ItemMedia
+        variant="icon"
         aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary"
+        className="size-10 shrink-0 rounded-xl border-0 bg-primary/10 text-sm font-bold text-primary"
       >
         {initialsOf(row.name)}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate font-semibold">{row.name}</span>
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle className="w-full flex-wrap gap-x-2 gap-y-1">
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-current={active ? 'true' : undefined}
+            className="min-w-0 truncate text-left font-semibold after:absolute after:inset-0 focus-visible:outline-none"
+          >
+            {row.name}
+          </button>
           <ShopStateBadge row={row} />
+          {row.isTest ? <TestBadge /> : null}
           {row.flags.map((f) => (
             <FlagBadge key={f} flag={f} />
           ))}
-        </span>
-        <span className="truncate text-sm text-muted-foreground">
+        </ItemTitle>
+        <ItemDescription className="truncate">
           {row.ownerName} · {shopLine(row, now)}
-        </span>
-      </span>
-      <span className="hidden shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground lg:flex">
-        <span>
-          {S.columns.orders}:{' '}
-          <span className="font-semibold text-foreground tabular-nums">{row.orders7d}</span>
-        </span>
-        <span>
-          {S.columns.lastActive}: {agoText(row.lastActiveAt, now)}
-        </span>
-      </span>
-      <span className="hidden max-w-40 shrink-0 truncate text-xs text-muted-foreground xl:block">
-        {sourceText(row.source)}
-      </span>
+        </ItemDescription>
+      </ItemContent>
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </button>
+    </Item>
   );
+}
+
+/** Tablet and laptop (Shops A, T132): the ReUI Data Grid; a row opens the panel. Every row shows. */
+function ShopsGrid({
+  rows,
+  onOpen,
+}: {
+  rows: AdminShopRow[];
+  onOpen: (row: AdminShopRow) => void;
+}) {
+  const now = useNow(60_000).getTime();
+  const columns = React.useMemo<AdminColumn<AdminShopRow>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: sortHeader<AdminShopRow>(S.columns.shop),
+        cell: ({ row }) => (
+          <span className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary"
+            >
+              {initialsOf(row.original.name)}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-medium">{row.original.name}</span>
+                {row.original.isTest ? <TestBadge /> : null}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {row.original.ownerName}
+              </span>
+            </span>
+          </span>
+        ),
+        size: 260,
+      },
+      {
+        id: 'status',
+        header: S.columns.status,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="flex flex-col gap-1">
+            <span className="flex flex-wrap items-center gap-1">
+              <ShopStateBadge row={row.original} />
+              {row.original.flags.map((f) => (
+                <FlagBadge key={f} flag={f} />
+              ))}
+            </span>
+            <span className="truncate text-xs text-muted-foreground">
+              {shopLine(row.original, now)}
+            </span>
+          </span>
+        ),
+        size: 300,
+      },
+      {
+        accessorKey: 'orders7d',
+        header: sortHeader<AdminShopRow>(S.columns.orders, true),
+        cell: ({ row }) => (
+          <span className="block text-right font-semibold tabular-nums">
+            {row.original.orders7d}
+          </span>
+        ),
+        size: 110,
+      },
+      {
+        accessorKey: 'lastActiveAt',
+        header: sortHeader<AdminShopRow>(S.columns.lastActive),
+        sortUndefined: 'last',
+        cell: ({ row }) => (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {agoText(row.original.lastActiveAt, now)}
+          </span>
+        ),
+        size: 120,
+      },
+      {
+        id: 'source',
+        header: S.columns.source,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="block max-w-40 truncate text-xs text-muted-foreground">
+            {sourceText(row.original.source)}
+          </span>
+        ),
+        size: 160,
+      },
+    ],
+    [now],
+  );
+  return <AdminGrid rows={rows} columns={columns} onOpen={onOpen} />;
 }
 
 // ---------------------------------------------------------------- leads

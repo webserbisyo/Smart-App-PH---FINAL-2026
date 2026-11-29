@@ -7,7 +7,13 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
-      "env": ["NEXT_PUBLIC_*", "VITE_*"]
+      "env": ["NEXT_PUBLIC_*", "VITE_*", "SMARTAPP_PREVIEW", "SMARTAPP_TAKES_API"],
+      "passThroughEnv": [
+        "SERVER_READ_SECRET",
+        "STOREFRONT_REVALIDATE_SECRET",
+        "VERCEL_GIT_COMMIT_SHA",
+        "SERWIST_DEV"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^build"]

@@ -16,3 +16,6 @@ export const ownerAuth = createOwnerAuth(env.VITE_DATA_SOURCE, options);
 
 /** Shops come from the API (staging and live): the owner's real shop, never a sample one. */
 export const realShops = dataPlan.apiAreas.has('onboarding');
+
+/** Super Admin reads real shops (M4): help mode opens any shop, not only the 5 sample shops. */
+export const realPlatform = dataPlan.apiAreas.has('platform');

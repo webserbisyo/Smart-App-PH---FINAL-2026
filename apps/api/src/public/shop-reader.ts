@@ -132,6 +132,7 @@ export class ShopReader {
         name: tenants.name,
         kind: tenants.kind,
         isDemo: tenants.isDemo,
+        isTest: tenants.isTest,
       })
       .from(tenants)
       .where(eq(tenants.id, shopId));
@@ -217,6 +218,7 @@ export class ShopReader {
           about: shown.about,
           kind: ShopKindEnum.parse(shop.kind),
           isDemo: shop.isDemo,
+          isTest: shop.isTest,
           logo: shown.logo,
           contact: {
             phone: s.phone,

@@ -137,6 +137,29 @@ export function originAllowed(
   return label.length > 0 && label.length <= 40 && SHOP_LABEL.test(label);
 }
 
+// What a shop's own address may call (S8): its storefront, member login, maps, push key, tracking and health.
+// Owner, Super Admin and owner-login routes answer only our app's exact addresses, so a script on a shop page
+// can never use an owner's cookies.
+const SHOP_PATHS = ['/s/', '/auth/member/', '/maps/', '/push/key', '/track', '/health'];
+
+export function shopPathAllowed(path: string): boolean {
+  const clean = path.split('?')[0] ?? '';
+  return SHOP_PATHS.some((p) =>
+    p.endsWith('/') ? clean.startsWith(p) : clean === p || clean.startsWith(`${p}/`),
+  );
+}
+
+/** originAllowed for one request: a shop's own address only reaches the shop paths (S8). */
+export function originAllowedFor(
+  origin: string,
+  path: string,
+  exact: ReadonlySet<string>,
+  shopDomain: string | undefined,
+): boolean {
+  if (exact.has(origin)) return true;
+  return originAllowed(origin, exact, shopDomain) && shopPathAllowed(path);
+}
+
 /** True when the database is on this machine (tests, `supabase start`): no TLS there. */
 export function isLocalDatabase(url: string): boolean {
   const host = new URL(url).hostname;

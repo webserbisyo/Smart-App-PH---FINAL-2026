@@ -13,7 +13,8 @@ export const Can = Reflector.createDecorator<Permission>();
 
 /**
  * Never in help mode (T91): a Super Admin helping a shop gets `support_locked` (403) here. For the owner's
- * password, sign-ins, profile, plan payments and photos, account delete, deleting files and sending news.
+ * password, sign-ins, profile, plan payments and photos, account delete, deleting files and the shop's payment
+ * accounts (T132). Sending news is refused inside OwnerNewsService.save (help mode may save a draft).
  */
 export const NOT_IN_HELP_KEY = 'notInHelp';
 export const NotInHelp = () => SetMetadata(NOT_IN_HELP_KEY, true);

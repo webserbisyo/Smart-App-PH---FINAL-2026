@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MailIcon, SaveIcon, WifiOffIcon } from 'lucide-react';
+import { MailIcon, SaveIcon, Undo2Icon, WifiOffIcon } from 'lucide-react';
 import {
   adminWords,
   DEMO_SHOPS,
@@ -7,9 +7,16 @@ import {
   formatPeso,
   planAmount,
   PlatformSetupSchema,
+  settingsWords,
   type PlatformSetup,
 } from '@smartapp/core';
 import { errorCodeOf, usePlatformSetup, useSavePlatformSetup } from '@smartapp/data';
+import {
+  ActionBar,
+  ActionBarGroup,
+  ActionBarItem,
+  ActionBarSelection,
+} from '@smartapp/ui/components/action-bar';
 import {
   Card,
   CardContent,
@@ -28,7 +35,7 @@ import {
 import { Input } from '@smartapp/ui/components/input';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
-import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
+import { useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
@@ -98,17 +105,21 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
   const setPay = (key: keyof PlatformSetup['payTo'], value: string) =>
     setForm((prev) => ({ ...prev, payTo: { ...prev.payTo, [key]: value } }));
 
+  const submit = () => {
+    setTried(true);
+    if (!parsed.success) return;
+    void action
+      .run(() => save.mutateAsync(parsed.data))
+      .then(() => notify({ title: W.saved, tone: 'success' }))
+      .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
+  };
+
   return (
     <form
       className="flex flex-col gap-3 md:gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        setTried(true);
-        if (!parsed.success) return;
-        void action
-          .run(() => save.mutateAsync(parsed.data))
-          .then(() => notify({ title: W.saved, tone: 'success' }))
-          .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
+        submit();
       }}
     >
       <Card className="gap-3">
@@ -162,8 +173,8 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
         <CardHeader>
           <CardTitle>{W.payCard}</CardTitle>
         </CardHeader>
-        <CardContent>
-          <FieldGroup>
+        <CardContent className="grid gap-6 lg:grid-cols-5">
+          <FieldGroup className="lg:col-span-3">
             <Field data-invalid={payIssue('accountName') || undefined}>
               <FieldLabel htmlFor="setup-name">{W.accountName}</FieldLabel>
               <Input
@@ -181,6 +192,7 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
                   id="setup-gcash"
                   inputMode="tel"
                   value={form.payTo.gcash}
+                  placeholder={W.numberPlaceholder}
                   maxLength={40}
                   onChange={(e) => setPay('gcash', e.target.value)}
                   className="h-11 text-base md:h-9 md:text-sm"
@@ -192,6 +204,7 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
                   id="setup-maya"
                   inputMode="tel"
                   value={form.payTo.maya}
+                  placeholder={W.numberPlaceholder}
                   maxLength={40}
                   onChange={(e) => setPay('maya', e.target.value)}
                   className="h-11 text-base md:h-9 md:text-sm"
@@ -216,6 +229,7 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
               )}
             </Field>
           </FieldGroup>
+          <OwnerPreview payTo={form.payTo} />
         </CardContent>
       </Card>
 
@@ -241,20 +255,71 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
 
       <SampleLinks />
 
-      <div className="sticky bottom-20 z-10 flex justify-end md:bottom-4">
-        <AsyncButton
-          type="submit"
-          status={action.status}
-          busyLabel={W.saving}
-          doneLabel={W.saved}
-          disabled={!changed}
-          className="h-11 gap-1.5 shadow-md md:h-9"
-        >
-          <SaveIcon aria-hidden="true" />
-          {W.save}
-        </AsyncButton>
-      </div>
+      {/* Setup A (T132): the DiceUI Action Bar while something changed: Save or Undo. */}
+      <ActionBar
+        open={changed || action.status !== 'idle'}
+        onOpenChange={(open) => {
+          if (!open) setForm(initial);
+        }}
+        side="bottom"
+        sideOffset={88}
+        className="w-11/12 max-w-md gap-2 border-border/80 bg-card px-3 py-2 text-card-foreground shadow-xl md:w-auto"
+      >
+        <ActionBarSelection className="border-0 bg-transparent px-1 text-sm font-semibold whitespace-nowrap">
+          {W.unsaved}
+        </ActionBarSelection>
+        <ActionBarGroup className="ml-auto flex items-center gap-1.5">
+          <ActionBarItem
+            variant="ghost"
+            size="sm"
+            className="h-11 gap-1.5 md:h-9"
+            disabled={action.status === 'loading'}
+            onClick={() => {
+              setForm(initial);
+              setTried(false);
+            }}
+          >
+            <Undo2Icon aria-hidden="true" />
+            {W.undo}
+          </ActionBarItem>
+          <ActionBarItem
+            size="sm"
+            className="h-11 gap-1.5 md:h-9"
+            disabled={!changed || action.status === 'loading'}
+            onClick={submit}
+          >
+            <SaveIcon aria-hidden="true" />
+            {action.status === 'loading' ? W.saving : W.save}
+          </ActionBarItem>
+        </ActionBarGroup>
+      </ActionBar>
     </form>
+  );
+}
+
+/** Setup A (T132): on a computer, the owner's "Where to pay" as they will see it, empty numbers included. */
+function OwnerPreview({ payTo }: { payTo: PlatformSetup['payTo'] }) {
+  const P = settingsWords.plan;
+  const rows = [
+    { id: 'gcash', label: W.gcash, number: payTo.gcash.trim() },
+    { id: 'maya', label: W.maya, number: payTo.maya.trim() },
+  ];
+  return (
+    <aside className="hidden flex-col gap-2 rounded-xl border bg-muted/40 p-3 lg:col-span-2 lg:flex">
+      <p className="text-sm font-semibold">{W.previewTitle}</p>
+      <p className="text-xs text-muted-foreground">{W.previewHint}</p>
+      {rows.map((r) => (
+        <div key={r.id} className="flex flex-col gap-0.5 rounded-lg border bg-card px-3 py-2">
+          <span className="text-xs text-muted-foreground">{r.label}</span>
+          {r.number ? (
+            <span className="font-semibold tabular-nums">{r.number}</span>
+          ) : (
+            <span className="text-sm font-medium">{P.numberNotSet}</span>
+          )}
+          <span className="text-xs text-muted-foreground">{payTo.accountName}</span>
+        </div>
+      ))}
+    </aside>
   );
 }
 

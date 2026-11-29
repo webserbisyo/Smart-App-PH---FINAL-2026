@@ -59,6 +59,8 @@ export interface AuthProvider {
    * with a 6-digit code (sendRecoveryCode). Answers the new user's id; email_taken when it exists.
    */
   createOwnerAccount(email: string, fullName: string): Promise<string>;
+  /** Deletes an account the founder just made when its shop could not be made (S10). */
+  deleteAccount(userId: string): Promise<void>;
   /** The account's email, for the owner's alerts (launch phase 5); null when the account is gone. */
   getUserEmail(userId: string): Promise<string | null>;
   refresh(refreshToken: string, client: ClientInfo): Promise<AuthSession>;

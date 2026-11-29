@@ -7,6 +7,7 @@ import {
   AdminShopListSchema,
   AdminTodaySchema,
   PlatformSetupSchema,
+  SupportEndSchema,
   SupportSessionSchema,
   TrackingSummarySchema,
 } from '@smartapp/core';
@@ -45,9 +46,9 @@ export function createApiPlatformAdapter({
 
   return {
     getAdminToday: () => call('/today', AdminTodaySchema, 'GET'),
-    listAdminShops: ({ filter, q }) =>
+    listAdminShops: ({ filter, q, test }) =>
       call(
-        `/shops?filter=${encodeURIComponent(filter)}&q=${encodeURIComponent(q ?? '')}`,
+        `/shops?filter=${encodeURIComponent(filter)}&q=${encodeURIComponent(q ?? '')}${test ? '&test=1' : ''}`,
         AdminShopListSchema,
         'GET',
       ),
@@ -79,6 +80,8 @@ export function createApiPlatformAdapter({
       call(`${shop(input.shopId)}/extra-days`, AdminShopDetailSchema, 'POST', input),
     sendPlanReminder: ({ shopId }) =>
       call(`${shop(shopId)}/reminder`, AdminShopDetailSchema, 'POST', {}),
+    sendOwnerCode: ({ shopId }) =>
+      call(`${shop(shopId)}/owner-code`, AdminShopDetailSchema, 'POST', {}),
     sendBillingNote: (input) =>
       call(`${shop(input.shopId)}/notes`, AdminShopDetailSchema, 'POST', input),
     closeShop: (input) => call(`${shop(input.shopId)}/close`, AdminShopDetailSchema, 'POST', input),
@@ -86,7 +89,7 @@ export function createApiPlatformAdapter({
     deleteShop: (input) => call(shop(input.shopId), OkSchema, 'DELETE', input),
     createClientShop: (input) => call('/shops', AdminShopDetailSchema, 'POST', input),
     startSupport: (input) => call('/support', SupportSessionSchema, 'POST', input),
-    endSupport: () => call('/support/end', OkSchema, 'POST', {}),
+    endSupport: () => call('/support/end', SupportEndSchema, 'POST', {}),
     listAdminPayments: ({ view }) =>
       call(`/payments?view=${encodeURIComponent(view)}`, AdminPaymentListSchema, 'GET'),
     getTracking: () => call('/tracking', TrackingSummarySchema, 'GET'),

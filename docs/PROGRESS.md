@@ -98,6 +98,7 @@ A short view of this page, with links, is the "Smart App PH: Start here" Claude 
 - [x] Ordering while closed: one booking rule, last orders, Walk-in and ASAP greyed, closed date ranges, Hour / Minute / AM-PM time picker (decision T129; built 2026-11-29, waiting for review)
 - [x] New version bar no longer loops: version from the shop app's files, Refresh waits for the new version, one bar per version (decision T130; built 2026-11-28, waiting for review)
 - [x] Printed order ticket laid out for the kitchen, paper size per device (80 mm, 58 mm, A4) (decision T131; built 2026-11-30, waiting for review)
+- [x] Pre-launch audit fixes: every must and should fix from both reports, Super Admin pages rebuilt on the installed grid, stepper, timeline, badges and charts, help mode top bar, the sidebar's real open state, the owner's plan banner, empty menu message (decision T132; built 2026-11-29, waiting for review)
 
 ## Phase 4: Backend, area by area
 

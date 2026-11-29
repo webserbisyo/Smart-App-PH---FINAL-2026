@@ -33,6 +33,7 @@ import {
   adminFlags,
   canAskToGoLive,
   extendPlan,
+  lastMonths,
   manilaDate,
   maskPhone,
   metaEventId,
@@ -886,7 +887,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     return (
       r.pending !== null ||
       r.stage === 'asked' ||
-      r.planStatus === 'overdue' ||
+      (r.stage === 'live' && (r.planStatus === 'overdue' || r.planStatus === 'paused')) ||
       r.flags.includes('stuck_setup')
     );
   }
@@ -928,7 +929,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       if (s.isTest && !includeTest) continue;
       for (const p of s.book.history) {
         const m = meta.get(p.id) ?? { reviewedAt: null, recorded: false, note: null };
-        out.push({ ...p, shopId: s.id, shopName: s.name, ...m });
+        out.push({ ...p, shopId: s.id, shopName: s.name, ...m, isTest: s.isTest });
       }
     }
     return out.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
@@ -970,6 +971,9 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       campaign: null,
     };
     for (const r of rows) {
+      // The founder's own test shops never ask for anything (S4). The mock's sample shops stay in, because
+      // their owner Settings shares the plan book (a payment sent there shows here).
+      if (r.isTest) continue;
       const shop = { shopId: r.id, shopName: r.name };
       if (r.pending)
         out.push({
@@ -995,6 +999,15 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           at: dayStart(r.paidUntil),
           count: daysBetween(r.paidUntil, today),
           until: r.graceUntil,
+        });
+      if (r.planStatus === 'paused' && r.paidUntil)
+        out.push({
+          ...base,
+          ...shop,
+          kind: 'paused',
+          at: dayStart(r.paidUntil),
+          count: daysBetween(r.paidUntil, today),
+          until: null,
         });
       if (r.planStatus === 'trial' && r.trialEndsAt && !r.pending) {
         const left = daysBetween(today, manilaDate(r.trialEndsAt));
@@ -1034,6 +1047,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       'go_live',
       'tracking_failed',
       'overdue',
+      'paused',
       'trial_ending',
       'due',
       'storage',
@@ -1047,12 +1061,12 @@ export function createPlatformMock(deps: PlatformMockDeps) {
   function byAd() {
     const map = new Map<
       string | null,
-      { leads: number; signedUp: number; live: number; paying: number }
+      { leads: number; signedUp: number; live: number; paying: number; money: number }
     >();
     const get = (c: string | null) => {
       let v = map.get(c);
       if (!v) {
-        v = { leads: 0, signedUp: 0, live: 0, paying: 0 };
+        v = { leads: 0, signedUp: 0, live: 0, paying: 0, money: 0 };
         map.set(c, v);
       }
       return v;
@@ -1066,10 +1080,34 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       v.signedUp += 1;
       if (r.liveAt) v.live += 1;
       if (s.book.history.some((p) => p.status === 'approved')) v.paying += 1;
+      v.money += s.book.history
+        .filter((p) => p.status === 'approved')
+        .reduce((sum, p) => sum + p.amount, 0);
     }
     return [...map.entries()]
       .map(([campaign, v]) => ({ campaign, ...v }))
       .sort((a, b) => (a.campaign === null ? 1 : b.campaign === null ? -1 : b.leads - a.leads));
+  }
+
+  // Leads, sign-ups and first approved payments per Manila day, the last 30 days (Tracking B).
+  function daily() {
+    const today = manilaDate(now());
+    return Array.from({ length: 30 }, (_, i) => addDays(today, i - 29)).map((day) => {
+      const real = [...shops.values()].filter((s) => !s.demo && !s.isTest);
+      const signedUp = real.filter((s) => manilaDate(s.createdAt) === day).length;
+      return {
+        day,
+        leads: Math.max(leads.filter((l) => manilaDate(l.createdAt) === day).length, signedUp),
+        signedUp,
+        paying: real.filter((s) => {
+          const first = adminPayments()
+            .filter((p) => p.shopId === s.id && p.status === 'approved' && p.reviewedAt)
+            .map((p) => p.reviewedAt ?? '')
+            .sort()[0];
+          return first !== undefined && manilaDate(first) === day;
+        }).length,
+      };
+    });
   }
 
   function trackingSummary() {
@@ -1080,6 +1118,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       testMode: tracking.testMode,
       lastEventAt: sorted.find((e) => e.status === 'sent')?.at ?? null,
       byAd: byAd(),
+      daily: daily(),
       events: sorted.slice(0, 60),
       failed: events.filter((e) => e.status === 'failed').length,
     });
@@ -1135,7 +1174,9 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         };
         lead.fullName = d.fullName;
         lead.phone = d.phone;
-        if (!existing) leads.push(lead);
+        // Next again, or starting over: the same lead, and no second Lead for Meta (T132).
+        if (existing) return { leadId: lead.id, isNew: false };
+        leads.push(lead);
         // The browser sent its Lead with the same id; Meta keeps one (T90).
         events.push({
           id: id('ev'),
@@ -1149,7 +1190,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           problem: tracking.sending ? null : 'off',
           test: tracking.testMode,
         });
-        return { leadId: lead.id };
+        return { leadId: lead.id, isNew: true };
       });
     },
 
@@ -1161,7 +1202,11 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const parsed = RegisterShopInputSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400);
         const d = parsed.data;
-        const lead = leads.find((l) => l.id === d.leadId) ?? null;
+        // The owner's open lead by email too, as the API does (T132).
+        const lead =
+          leads.find((l) => l.id === d.leadId) ??
+          leads.find((l) => l.email === claims.email && l.convertedAt === null) ??
+          null;
         const at = now().toISOString();
         if (lead) lead.convertedAt = at;
         const s: PShop = {
@@ -1286,6 +1331,17 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           liveShops: rows.filter((r) => r.stage === 'live' && !r.isTest).length,
           payingShops: rows.filter(isPaying).length,
           collectedThisMonth: monthTotal(),
+          moneyByMonth: lastMonths(now(), 6).map((month) => ({
+            month,
+            amount: adminPayments(false)
+              .filter(
+                (p) =>
+                  p.status === 'approved' &&
+                  p.reviewedAt &&
+                  manilaDate(p.reviewedAt).slice(0, 7) === month,
+              )
+              .reduce((sum, p) => sum + p.amount, 0),
+          })),
           monthlyRunRate: rows.filter(isPaying).reduce((sum, r) => sum + r.priceMonthly, 0),
           funnel: {
             visits,
@@ -1305,7 +1361,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       return run('platform', () => {
         const filter = input.filter;
         const q = (input.q ?? '').trim().toLowerCase();
-        const rows = [...shops.values()].map(rowOf);
+        const rows = [...shops.values()].map(rowOf).filter((r) => input.test === true || !r.isTest);
         const counts = Object.fromEntries(
           (
             [
@@ -1571,6 +1627,11 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       });
     },
 
+    sendOwnerCode: async ({ shopId }) => {
+      await init();
+      return run('platform', () => detailOf(shopById(shopId)));
+    },
+
     sendBillingNote: async ({ shopId, text }) => {
       await init();
       return run('platform', () => {
@@ -1710,7 +1771,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       await init();
       return run('platform', () => {
         deps.support.set(null);
-        return { ok: true as const };
+        return { ok: true as const, changes: 0 };
       });
     },
 

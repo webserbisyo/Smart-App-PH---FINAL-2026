@@ -197,7 +197,6 @@ export function SignupForm({
     const phone = normalisePhPhone(you.phone);
     if (!phone.ok) return;
     const eventId = newEventId('Lead');
-    pixelTrack('Lead', eventId);
     try {
       await nextAction.run(async () => {
         const res = await saveLead.mutateAsync({
@@ -210,6 +209,8 @@ export function SignupForm({
           ...ids(),
         });
         setLeadId(res.leadId);
+        // One Lead per person (T132): Back then Next, or starting over, reuses the same lead.
+        if (res.isNew) pixelTrack('Lead', eventId);
       });
       goTo(2);
     } catch (err) {
