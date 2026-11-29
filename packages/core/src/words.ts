@@ -2533,12 +2533,22 @@ export const ordersWords = {
   },
   print: {
     due: (time: string) => `Due ${time}`,
-    total: 'Total',
+    placed: (time: string) => `Placed ${time}`,
+    total: 'TOTAL',
     subtotal: 'Subtotal',
     discount: 'Discount',
+    deliveryFee: 'Delivery fee',
     code: 'Pickup code',
+    scan: 'Scan for the receipt',
     footer: 'ORDER TICKET · NOT A RECEIPT',
     payment: (method: string, status: string) => `${method} · ${status}`,
+    // Cash or cash on delivery not yet paid: what the counter or rider still collects.
+    collect: (method: string, amount: string) => `${method} · COLLECT ${amount}`,
+    note: (text: string) => `NOTE: ${text}`,
+    lineNote: (text: string) => `Note: ${text}`,
+    prize: (title: string) => `PRIZE: ${title}`,
+    deliverTo: (address: string) => `Deliver to: ${address}`,
+    memberStamps: (have: number, goal: number) => `Member ${have}/${goal}`,
   },
   states: {
     emptyBoard: 'No orders yet. New orders show here as soon as customers place them.',
@@ -3651,6 +3661,17 @@ export const settingsWords = {
     turnOff: 'Turn off',
     keepOn: 'Keep on',
     timingCard: 'Times and booking',
+    // Printed order tickets (T131): the paper this laptop or phone prints on, kept on the device only.
+    printCard: 'Printed tickets',
+    printLine: 'The paper your printer uses. Saved on this device only.',
+    paperLabel: 'Paper',
+    paper: { '80': '80 mm roll', '58': '58 mm roll', a4: 'A4 or Letter' },
+    paperHelp: {
+      '80': 'Most receipt printers.',
+      '58': 'Small and Bluetooth receipt printers.',
+      a4: 'A normal printer. The ticket prints at the top of the page.',
+    },
+    paperSaved: (paper: string) => `Tickets print on ${paper}`,
   },
   delivery: {
     offTitle: 'Delivery is off',

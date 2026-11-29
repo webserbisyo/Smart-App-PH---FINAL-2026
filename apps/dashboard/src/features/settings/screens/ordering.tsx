@@ -35,6 +35,7 @@ import {
   useDraft,
   useSectionSave,
 } from '../settings-ui.js';
+import { TicketPaperCard } from '../ticket-paper-card.js';
 
 const W = settingsWords.ordering;
 const TYPE_ICON: Record<OrderType, React.ReactNode> = {
@@ -111,6 +112,8 @@ function OrderingForm({ settings }: { settings: OwnerSettings }) {
           errors={errors}
         />
       </SettingsCard>
+
+      <TicketPaperCard />
 
       <AlertDialog
         open={confirmOff !== null}

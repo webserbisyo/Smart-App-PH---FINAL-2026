@@ -1367,7 +1367,7 @@ function PanelFooter({
               {w.changeTime}
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem onClick={() => printer.print(order.id)}>
+          <DropdownMenuItem onClick={() => printer.print(order.id, order.memberStamps)}>
             <PrinterIcon />
             {w.printTicket}
           </DropdownMenuItem>

@@ -97,6 +97,7 @@ A short view of this page, with links, is the "Smart App PH: Start here" Claude 
 - [x] One month calendar for every booking, "No times left" for today after the last time (decision T128; built 2026-11-28, waiting for review)
 - [x] Ordering while closed: one booking rule, last orders, Walk-in and ASAP greyed, closed date ranges, Hour / Minute / AM-PM time picker (decision T129; built 2026-11-29, waiting for review)
 - [x] New version bar no longer loops: version from the shop app's files, Refresh waits for the new version, one bar per version (decision T130; built 2026-11-28, waiting for review)
+- [x] Printed order ticket laid out for the kitchen, paper size per device (80 mm, 58 mm, A4) (decision T131; built 2026-11-30, waiting for review)
 
 ## Phase 4: Backend, area by area
 
