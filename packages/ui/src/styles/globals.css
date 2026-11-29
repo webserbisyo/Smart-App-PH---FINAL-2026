@@ -1355,6 +1355,25 @@
     box-shadow: none;
     padding-inline: 2mm;
   }
+  /* The paper this device chose (T131): a roll prints at its printable width (72 mm on 80 mm paper, 48 mm
+     on 58 mm), centred, and the roll's printer cuts after the ticket; A4 or Letter prints a 100 mm ticket at
+     the top of the page. Zero page margins also stop the browser printing its address and date. */
+  [data-slot='print-ticket'] {
+    margin-inline: auto;
+    width: 72mm;
+  }
+  [data-slot='print-ticket'][data-paper='58'] {
+    width: 48mm;
+  }
+  [data-slot='print-ticket'][data-paper='a4'] {
+    width: 100mm;
+    padding-top: 10mm;
+  }
+  /* The receipt's torn edges are for the screen; paper has its own. */
+  [data-slot='print-ticket'] .receipt-edge-top,
+  [data-slot='print-ticket'] .receipt-edge-bottom {
+    display: none;
+  }
   /* Every line prints whole: wrap long names, add-ons and notes instead of cutting them. */
   [data-slot='print-ticket'] [data-slot='thermal-receipt-card-items'] span {
     white-space: normal;
