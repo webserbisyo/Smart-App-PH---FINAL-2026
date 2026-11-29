@@ -2520,6 +2520,9 @@ export const signupLeads = pgTable(
     ),
     index('signup_leads_email').using('btree', table.email.asc().nullsLast().op('text_ops')),
     index('signup_leads_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    uniqueIndex('signup_leads_open_email')
+      .using('btree', table.email.asc().nullsLast().op('text_ops'))
+      .where(sql`(tenant_id IS NULL)`),
   ],
 );
 
