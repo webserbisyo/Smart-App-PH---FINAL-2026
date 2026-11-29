@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { originAllowed } from '../../src/env.js';
+import { originAllowed, originAllowedFor } from '../../src/env.js';
 import { isServerRead } from '../../src/auth/server-read.js';
 
 const exact = new Set(['https://app.webserbisyo.com']);
@@ -22,6 +22,37 @@ describe('originAllowed (X8)', () => {
     expect(originAllowed('https://.webserbisyo.com', exact, domain)).toBe(false);
     expect(originAllowed('https://-kanto.webserbisyo.com', exact, domain)).toBe(false);
     expect(originAllowed('https://kanto.webserbisyo.com:8443', exact, domain)).toBe(false);
+  });
+});
+
+describe('originAllowedFor (S8)', () => {
+  const domain = 'webserbisyo.com';
+  const shop = 'https://kanto-smash.webserbisyo.com';
+  it('lets a shop address reach its storefront, member login, maps, push key and tracking', () => {
+    for (const path of [
+      '/s/kanto-smash/order',
+      '/auth/member/code',
+      '/maps/resolve',
+      '/push/key',
+      '/track',
+    ])
+      expect(originAllowedFor(shop, path, exact, domain)).toBe(true);
+  });
+  it('keeps a shop address off owner, Super Admin and owner login routes', () => {
+    for (const path of [
+      '/owner/settings',
+      '/admin/shops',
+      '/auth/password',
+      '/auth/me',
+      '/signup/shop',
+      '/trackx',
+    ])
+      expect(originAllowedFor(shop, path, exact, domain)).toBe(false);
+  });
+  it('lets our app reach every route', () => {
+    expect(originAllowedFor('https://app.webserbisyo.com', '/owner/settings', exact, domain)).toBe(
+      true,
+    );
   });
 });
 

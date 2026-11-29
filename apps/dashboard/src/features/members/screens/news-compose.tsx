@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
 import {
   BellIcon,
-  LifeBuoyIcon,
+  LockIcon,
   TriangleAlertIcon,
   ClockIcon,
   SendIcon,
@@ -462,7 +462,7 @@ function Composer({
           )}
         >
           {helping ? (
-            <Notice tone="brand" icon={<LifeBuoyIcon className="size-4" />}>
+            <Notice tone="info" icon={<LockIcon className="size-4" />}>
               {W.helpMode}
             </Notice>
           ) : null}

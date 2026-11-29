@@ -1,9 +1,12 @@
 import * as React from 'react';
 import {
+  ArrowRightIcon,
   BellIcon,
   CalendarPlusIcon,
   CheckIcon,
+  CircleDashedIcon,
   ExternalLinkIcon,
+  KeyRoundIcon,
   LifeBuoyIcon,
   RocketIcon,
   RotateCcwIcon,
@@ -22,6 +25,7 @@ import {
   formatPeso,
   formatPhPhone,
   formatStorage,
+  goLiveWords,
   metaDaysLeft,
   PLAN_REJECT_REASONS,
   signupWords,
@@ -39,6 +43,7 @@ import {
   useReopenShop,
   useReviewPlanPayment,
   useSendBillingNote,
+  useSendOwnerCode,
   useSendPlanReminder,
   useSetTestShop,
   useUndoPlanApproval,
@@ -53,12 +58,14 @@ import {
 } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
 import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemMedia,
-  ItemTitle,
-} from '@smartapp/ui/components/item';
+  Timeline,
+  TimelineContent,
+  TimelineDate,
+  TimelineHeader,
+  TimelineIndicator,
+  TimelineItem,
+  TimelineSeparator,
+} from '@smartapp/ui/components/reui/timeline';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
@@ -69,6 +76,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { cn } from 'cn';
 import { BillingComposer, BillingThread, dayText } from '@/app/billing-thread';
+import { ShopRoad, type RoadStep } from '@/app/shop-road';
 import { env } from '@/app/env';
 import { useNow } from '@/app/orders/use-now';
 import { PesoInput } from '@/app/peso-input';
@@ -80,7 +88,7 @@ import {
   OpenAsOwnerDialog,
   RecordPaymentDialog,
 } from './dialogs.js';
-import { agoText, FlagBadge, ShopStateBadge, sourceText } from './look.js';
+import { agoText, FlagBadge, ShopStateBadge, sourceText, TestBadge } from './look.js';
 import { PANEL_TABS, type PanelTab } from './search.js';
 
 const A = adminWords;
@@ -99,12 +107,15 @@ export function ShopPanel({
   tab,
   onTab,
   onClose,
+  next = null,
 }: {
   shopId: string | undefined;
   seed: AdminShopRow | undefined;
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   onClose: () => void;
+  // Payments A (T132): once this shop's payment is checked, open the next one waiting.
+  next?: { shopName: string; onOpen: () => void } | null;
 }) {
   const [lastId, setLastId] = React.useState(shopId);
   if (shopId && shopId !== lastId) setLastId(shopId);
@@ -115,6 +126,8 @@ export function ShopPanel({
   const pending = detail?.pending ?? null;
   const now = useNow().getTime();
   const undo = detail?.undo && new Date(detail.undo.until).getTime() > now ? detail.undo : null;
+  // Lifted here so the sticky footer (U6) and the Overview's buttons open the same dialogs.
+  const [ask, setAsk] = React.useState<Ask>(null);
 
   return (
     <ResponsiveSheet
@@ -126,9 +139,16 @@ export function ShopPanel({
       header={<PanelHeader row={head} onClose={onClose} />}
       footer={
         detail && undo ? (
-          <UndoBar shop={detail} paymentId={undo.paymentId} until={undo.until} />
+          <div className="flex flex-col gap-2">
+            <UndoBar shop={detail} paymentId={undo.paymentId} until={undo.until} />
+            {next ? <CheckNext next={next} /> : null}
+          </div>
+        ) : detail && tab === 'billing' && !pending && next ? (
+          <CheckNext next={next} />
         ) : detail && tab === 'billing' && pending ? (
           <ReviewBar shop={detail} payment={pending} />
+        ) : detail && tab === 'overview' && detail.stage !== 'closed' ? (
+          <OverviewFooter shop={detail} onAsk={setAsk} />
         ) : undefined
       }
     >
@@ -152,7 +172,7 @@ export function ShopPanel({
             ))}
           </TabsList>
           <TabsContent value="overview">
-            <Overview shop={detail} onClose={onClose} />
+            <Overview shop={detail} ask={ask} onAsk={setAsk} onClose={onClose} />
           </TabsContent>
           <TabsContent value="billing">
             <Billing shop={detail} />
@@ -196,6 +216,7 @@ function PanelHeader({ row, onClose }: { row: AdminShopRow | undefined; onClose:
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <ShopStateBadge row={row} />
+              {row.isTest ? <TestBadge /> : null}
               {row.flags.map((f) => (
                 <FlagBadge key={f} flag={f} />
               ))}
@@ -222,15 +243,68 @@ function PanelHeader({ row, onClose }: { row: AdminShopRow | undefined; onClose:
 
 type Ask = 'extra' | 'record' | 'close' | 'delete' | 'owner' | null;
 
-function Overview({ shop, onClose }: { shop: AdminShopDetail; onClose: () => void }) {
-  const now = useNow().getTime();
+/**
+ * The panel's sticky footer on Overview (Shops A, U6): the one or two steps the founder takes most, always
+ * in reach however long the panel is. Approve before go-live; Open as owner and Record a payment after.
+ */
+function OverviewFooter({ shop, onAsk }: { shop: AdminShopDetail; onAsk: (ask: Ask) => void }) {
   const online = useOnlineStatus();
   const approve = useApproveGoLive();
   const approveAction = useAsyncAction();
+  const notYet = shop.stage === 'setting_up' || shop.stage === 'asked';
+  return (
+    <div className="flex gap-2 border-t bg-background px-4 py-3">
+      <Button variant="outline" className="h-11 flex-1 md:h-9" onClick={() => onAsk('owner')}>
+        <LifeBuoyIcon aria-hidden="true" />
+        {P.openAsOwner}
+      </Button>
+      {notYet ? (
+        <AsyncButton
+          status={approveAction.status}
+          busyLabel={P.approving}
+          doneLabel={P.approve}
+          disabled={!online}
+          className="h-11 flex-1 font-semibold md:h-9"
+          onClick={() =>
+            void approveAction
+              .run(async () => {
+                await approve.mutateAsync({ shopId: shop.id });
+                notify({ title: P.approved(shop.name), tone: 'success' });
+              })
+              .catch(failed)
+          }
+        >
+          <RocketIcon aria-hidden="true" />
+          {shop.setupDone === 4 ? P.approve : P.approveEarly}
+        </AsyncButton>
+      ) : (
+        <Button className="h-11 flex-1 md:h-9" onClick={() => onAsk('record')}>
+          <WalletIcon aria-hidden="true" />
+          {P.recordPayment}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Overview({
+  shop,
+  ask,
+  onAsk: setAsk,
+  onClose,
+}: {
+  shop: AdminShopDetail;
+  ask: Ask;
+  onAsk: (ask: Ask) => void;
+  onClose: () => void;
+}) {
+  const now = useNow().getTime();
+  const online = useOnlineStatus();
   const remind = useSendPlanReminder();
   const remindAction = useAsyncAction();
+  const ownerCode = useSendOwnerCode();
+  const codeAction = useAsyncAction();
   const reopen = useReopenShop();
-  const [ask, setAsk] = React.useState<Ask>(null);
   const link = `${env.VITE_STOREFRONT_URL}/${shop.slug}`;
   const live = shop.stage === 'live';
   const notYet = shop.stage === 'setting_up' || shop.stage === 'asked';
@@ -299,30 +373,36 @@ function Overview({ shop, onClose }: { shop: AdminShopDetail; onClose: () => voi
 
   return (
     <div className="flex flex-col gap-4">
+      {closed ? null : <ShopRoad done={roadOf(shop)} />}
       {notYet ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+        <section
+          aria-label={P.steps}
+          className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3"
+        >
+          <ul className="grid gap-1 text-sm sm:grid-cols-2">
+            {shop.steps.map((s) => (
+              <li key={s.step} className="flex items-center gap-2">
+                {s.done ? (
+                  <CheckIcon className="size-4 shrink-0 text-success-text" aria-hidden="true" />
+                ) : (
+                  <CircleDashedIcon
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className={s.done ? 'text-foreground' : 'text-muted-foreground'}>
+                  {goLiveWords.steps[s.step]}
+                </span>
+                <span className="sr-only">
+                  {s.done ? goLiveWords.doneAria : goLiveWords.todoAria}
+                </span>
+              </li>
+            ))}
+          </ul>
           <p className="text-sm text-foreground">
             {shop.setupDone === 4 ? P.approveHint : P.approveEarlyHint}
           </p>
-          <AsyncButton
-            status={approveAction.status}
-            busyLabel={P.approving}
-            doneLabel={P.approve}
-            disabled={!online}
-            className="h-11 font-semibold md:h-9"
-            onClick={() =>
-              void approveAction
-                .run(async () => {
-                  await approve.mutateAsync({ shopId: shop.id });
-                  notify({ title: P.approved(shop.name), tone: 'success' });
-                })
-                .catch(failed)
-            }
-          >
-            <RocketIcon aria-hidden="true" />
-            {shop.setupDone === 4 ? P.approve : P.approveEarly}
-          </AsyncButton>
-        </div>
+        </section>
       ) : null}
       {shop.closesOn ? (
         <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-text">
@@ -345,26 +425,29 @@ function Overview({ shop, onClose }: { shop: AdminShopDetail; onClose: () => voi
             <ExternalLinkIcon aria-hidden="true" />
             {P.openShop}
           </Button>
-          {!closed ? (
-            <Button
+          {notYet ? (
+            <AsyncButton
               variant="outline"
+              status={codeAction.status}
+              busyLabel={B.sending}
+              doneLabel={P.codeSent}
+              disabled={!online}
               className="h-11 justify-start md:h-9"
-              onClick={() => setAsk('owner')}
+              onClick={() =>
+                void codeAction
+                  .run(async () => {
+                    await ownerCode.mutateAsync({ shopId: shop.id });
+                    notify({ title: P.codeSentLine(shop.ownerEmail), tone: 'success' });
+                  })
+                  .catch(failed)
+              }
             >
-              <LifeBuoyIcon aria-hidden="true" />
-              {P.openAsOwner}
-            </Button>
+              <KeyRoundIcon aria-hidden="true" />
+              {P.sendCode}
+            </AsyncButton>
           ) : null}
           {live ? (
             <>
-              <Button
-                variant="outline"
-                className="h-11 justify-start md:h-9"
-                onClick={() => setAsk('record')}
-              >
-                <WalletIcon aria-hidden="true" />
-                {P.recordPayment}
-              </Button>
               <Button
                 variant="outline"
                 className="h-11 justify-start md:h-9"
@@ -538,11 +621,34 @@ function UndoBar({
 
 // ---------------------------------------------------------------- billing
 
+/** The next payment waiting, one tap away once this one is checked (Payments A, T132). */
+function CheckNext({ next }: { next: { shopName: string; onOpen: () => void } }) {
+  return (
+    <Button className="h-12 w-full gap-2 text-base font-semibold md:h-11" onClick={next.onOpen}>
+      {A.payments.checkNext(next.shopName)}
+      <ArrowRightIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
 function Billing({ shop }: { shop: AdminShopDetail }) {
   const note = useSendBillingNote();
+  const proof = shop.pending?.proofUrl ?? null;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{B.adminHint}</p>
+      {proof ? (
+        // Payments A (T132): the receipt big at the top while it waits, so the amount and reference read
+        // without zooming. The chat below still opens it full size.
+        <figure className="flex flex-col gap-1.5">
+          <img
+            src={proof}
+            alt={B.photoAlt}
+            className="max-h-96 w-full rounded-xl border bg-muted object-contain"
+          />
+          <figcaption className="text-xs text-muted-foreground">{B.photo}</figcaption>
+        </figure>
+      ) : null}
       <BillingThread
         thread={shop.thread}
         payments={shop.payments}
@@ -752,14 +858,21 @@ function closeReason(value: string | null): string {
 
 function Activity({ entries }: { entries: readonly ShopActivity[] }) {
   if (entries.length === 0) return <p className="text-sm text-muted-foreground">{P.noActivity}</p>;
+  // Shops A (T132): the ReUI Timeline the member history uses, newest first, one dot colour per actor.
   return (
-    <ol className="flex flex-col gap-2">
-      {entries.map((a) => (
-        <li key={a.id}>
-          <Item variant="outline" size="sm" className="items-start">
-            <ItemMedia
+    <Timeline defaultValue={entries.length} className="gap-0">
+      {entries.map((a, index) => (
+        <TimelineItem
+          key={a.id}
+          step={index + 1}
+          className="group-orientation-vertical/timeline:not-last:pb-4"
+        >
+          <TimelineHeader className="flex items-center gap-2.5">
+            <TimelineSeparator />
+            <TimelineIndicator
+              aria-hidden="true"
               className={cn(
-                'mt-0.5 size-2.5 rounded-full',
+                'size-3 border-none',
                 a.by === 'admin'
                   ? 'bg-primary'
                   : a.by === 'owner'
@@ -767,18 +880,36 @@ function Activity({ entries }: { entries: readonly ShopActivity[] }) {
                     : 'bg-muted-foreground',
               )}
             />
-            <ItemContent>
-              <ItemTitle className="text-sm font-medium text-wrap">{activityLine(a)}</ItemTitle>
-              <ItemDescription className="tabular-nums">
-                {A.activity.by[a.by]} · {formatManila(a.at, 'datetime')}
-                {a.events.length > 0
-                  ? ` · ${A.activity.meta(a.events.map((e) => A.tracking.names[e]).join(', '))}`
-                  : ''}
-              </ItemDescription>
-            </ItemContent>
-          </Item>
-        </li>
+            <TimelineDate className="mb-0 text-xs text-muted-foreground tabular-nums">
+              {A.activity.by[a.by]} · {formatManila(a.at, 'datetime')}
+            </TimelineDate>
+          </TimelineHeader>
+          <TimelineContent className="flex flex-col gap-0.5 text-sm">
+            <span className="font-medium text-wrap text-foreground">{activityLine(a)}</span>
+            {a.events.length > 0 ? (
+              <span className="text-xs text-muted-foreground">
+                {A.activity.meta(a.events.map((e) => A.tracking.names[e]).join(', '))}
+              </span>
+            ) : null}
+          </TimelineContent>
+        </TimelineItem>
       ))}
-    </ol>
+    </Timeline>
   );
+}
+
+/**
+ * A shop's road on the ReUI Stepper (Shops A, T132): Signed up, Set up, Asked, Live, Paying. Done steps
+ * tick; the next one is current. Shown at the top of Overview so where a shop stands reads at a glance.
+ */
+/** The road for this shop: each step done or not. */
+function roadOf(shop: AdminShopDetail): Record<RoadStep, boolean> {
+  const live = shop.stage === 'live';
+  return {
+    signed_up: true,
+    set_up: shop.setupDone === 4 || live,
+    asked: shop.stage === 'asked' || live,
+    live,
+    paying: shop.payments.some((p) => p.status === 'approved'),
+  };
 }

@@ -139,8 +139,9 @@ export type PlanPayment = z.infer<typeof PlanPaymentSchema>;
 
 export const PlanPayToSchema = z.object({
   accountName: z.string().min(1).max(80),
-  gcash: z.string().min(1).max(40),
-  maya: z.string().min(1).max(40),
+  // Empty until the founder fills Super Admin › Setup (T132, audit S13); the owner then sees "not set yet".
+  gcash: z.string().max(40),
+  maya: z.string().max(40),
 });
 export type PlanPayTo = z.infer<typeof PlanPayToSchema>;
 

@@ -274,6 +274,7 @@ export const KANTO_SMASH_PACK: ShopPack = {
         "Thin, crispy-edged smash burgers on toasted potato buns, made to order. Born as a weekend stall, now the barkada's late-night stop in Marikina.",
       kind: 'food',
       isDemo: true,
+      isTest: false,
       logo: 'demo:kanto-smash/brand/logo',
       contact: {
         phone: '0917 801 2201',

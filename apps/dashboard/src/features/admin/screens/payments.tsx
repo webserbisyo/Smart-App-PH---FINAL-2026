@@ -13,15 +13,15 @@ import {
 } from '@smartapp/core';
 import { errorCodeOf, useAdminPayments } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
-import { Skeleton } from '@smartapp/ui/components/skeleton';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@smartapp/ui/components/table';
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '@smartapp/ui/components/item';
+import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
@@ -31,7 +31,8 @@ import { dayText } from '@/app/billing-thread';
 import { Notice } from '@/app/notice';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { useOnlineStatus } from '@/app/use-online-status';
-import { PaymentBadge } from '../look.js';
+import { AdminGrid, sortHeader, type AdminColumn } from '@/app/admin-grid';
+import { PaymentBadge, TestBadge } from '../look.js';
 import { useAdminPaymentsSearch, useSetAdminPaymentsSearch } from '../search.js';
 import { ShopPanel } from '../shop-panel.js';
 
@@ -98,103 +99,55 @@ export function AdminPaymentsScreen() {
       />
     );
   } else if (isPhone) {
+    // Payments A (T132): one Item per payment on a phone; the whole row opens the shop's Billing.
     body = (
-      <ul className="flex flex-col gap-2">
+      <ItemGroup className="gap-2">
         {list.data.rows.map((p) => (
-          <li key={p.id}>
-            <button
-              type="button"
-              onClick={() => open(p)}
-              className="flex w-full min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-xs transition-colors duration-base hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
+          <Item
+            key={p.id}
+            variant="outline"
+            className="relative flex-nowrap items-center gap-3 rounded-xl bg-card px-3 py-2.5 shadow-xs focus-within:ring-2 focus-within:ring-ring"
+          >
+            <ItemMedia
+              variant="icon"
+              aria-hidden="true"
+              className="size-10 shrink-0 rounded-xl border-0 bg-muted text-muted-foreground [&_svg]:size-5"
             >
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
-              >
-                <WalletIcon className="size-5" />
+              <WalletIcon />
+            </ItemMedia>
+            <ItemContent className="min-w-0">
+              <ItemTitle className="w-full justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => open(p)}
+                  className="min-w-0 truncate text-left font-semibold after:absolute after:inset-0 focus-visible:outline-none"
+                >
+                  {p.shopName}
+                </button>
+                <span className="shrink-0 font-bold tabular-nums">{formatPeso(p.amount)}</span>
+              </ItemTitle>
+              <ItemDescription className="truncate">
+                {P.months(p.months)} · {method(p)}
+                {p.reference ? ` · ${p.reference}` : ''}
+              </ItemDescription>
+              <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <PaymentBadge status={p.status} />
+                {p.isTest ? <TestBadge /> : null}
+                {formatManila(p.submittedAt, 'date')}
+                {p.recorded ? ` · ${P.recorded}` : ''}
               </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate font-semibold">{p.shopName}</span>
-                  <span className="shrink-0 font-bold tabular-nums">{formatPeso(p.amount)}</span>
-                </span>
-                <span className="truncate text-sm text-muted-foreground">
-                  {P.months(p.months)} · {method(p)}
-                  {p.reference ? ` · ${p.reference}` : ''}
-                </span>
-                <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  <PaymentBadge status={p.status} />
-                  {formatManila(p.submittedAt, 'date')}
-                  {p.recorded ? ` · ${P.recorded}` : ''}
-                </span>
-              </span>
-            </button>
-          </li>
+            </ItemContent>
+          </Item>
         ))}
-      </ul>
+      </ItemGroup>
     );
   } else {
-    body = (
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{C.shop}</TableHead>
-              <TableHead className="text-right">{C.amount}</TableHead>
-              <TableHead>{C.months}</TableHead>
-              <TableHead>{C.method}</TableHead>
-              <TableHead>{C.reference}</TableHead>
-              <TableHead>{C.sent}</TableHead>
-              <TableHead>{C.status}</TableHead>
-              <TableHead>{C.covers}</TableHead>
-              <TableHead>
-                <span className="sr-only">{P.open}</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.data.rows.map((p) => (
-              <TableRow
-                key={p.id}
-                className={cn('cursor-pointer', search.shop === p.shopId && 'bg-accent')}
-                onClick={() => open(p)}
-              >
-                <TableCell className="font-semibold">{p.shopName}</TableCell>
-                <TableCell className="text-right font-semibold tabular-nums">
-                  {formatPeso(p.amount)}
-                </TableCell>
-                <TableCell>{P.months(p.months)}</TableCell>
-                <TableCell>{method(p)}</TableCell>
-                <TableCell className="font-mono text-xs">{p.reference ?? '—'}</TableCell>
-                <TableCell>{formatManila(p.submittedAt, 'date')}</TableCell>
-                <TableCell>
-                  <span className="flex flex-col items-start gap-0.5">
-                    <PaymentBadge status={p.status} />
-                    {p.recorded ? (
-                      <span className="text-xs text-muted-foreground">{P.recorded}</span>
-                    ) : null}
-                  </span>
-                </TableCell>
-                <TableCell>{p.status === 'approved' ? dayText(p.coversUntil) : '—'}</TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant={p.status === 'pending' ? 'default' : 'ghost'}
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      open(p);
-                    }}
-                  >
-                    {p.status === 'pending' ? A.shops.check : P.open}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    );
+    body = <PaymentsGrid rows={list.data.rows} onOpen={open} />;
   }
+
+  // "Check next" (Payments A): the next receipt waiting in another shop, oldest first.
+  const waiting = list.data?.rows.filter((p) => p.status === 'pending' && p.shopId !== search.shop);
+  const nextPayment = view === 'to_check' ? (waiting?.[0] ?? null) : null;
 
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
@@ -261,9 +214,128 @@ export function AdminPaymentsScreen() {
         tab={search.tab ?? 'billing'}
         onTab={(tab) => setSearch({ tab }, { replace: true })}
         onClose={() => setSearch({ shop: undefined, tab: undefined })}
+        next={
+          nextPayment
+            ? {
+                shopName: nextPayment.shopName,
+                onOpen: () => setSearch({ shop: nextPayment.shopId, tab: 'billing' }),
+              }
+            : null
+        }
       />
     </div>
   );
+}
+
+/** Tablet and laptop (Payments A, T132): the ReUI Data Grid; a row opens that shop's Billing chat. */
+function PaymentsGrid({
+  rows,
+  onOpen,
+}: {
+  rows: AdminPayment[];
+  onOpen: (p: AdminPayment) => void;
+}) {
+  const columns = React.useMemo<AdminColumn<AdminPayment>[]>(
+    () => [
+      {
+        accessorKey: 'shopName',
+        header: sortHeader<AdminPayment>(C.shop),
+        cell: ({ row }) => (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-semibold">{row.original.shopName}</span>
+            {row.original.isTest ? <TestBadge /> : null}
+          </span>
+        ),
+        size: 200,
+      },
+      {
+        accessorKey: 'amount',
+        header: sortHeader<AdminPayment>(C.amount, true),
+        cell: ({ row }) => (
+          <span className="block text-right font-semibold tabular-nums">
+            {formatPeso(row.original.amount)}
+          </span>
+        ),
+        size: 110,
+      },
+      {
+        accessorKey: 'method',
+        header: sortHeader<AdminPayment>(C.method),
+        cell: ({ row }) => (
+          <span className="text-sm">
+            {P.months(row.original.months)} · {method(row.original)}
+          </span>
+        ),
+        size: 160,
+      },
+      {
+        accessorKey: 'reference',
+        header: C.reference,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">{row.original.reference ?? '—'}</span>
+        ),
+        size: 140,
+      },
+      {
+        accessorKey: 'submittedAt',
+        header: sortHeader<AdminPayment>(C.sent),
+        cell: ({ row }) => (
+          <span className="text-sm tabular-nums">
+            {formatManila(row.original.submittedAt, 'date')}
+          </span>
+        ),
+        size: 110,
+      },
+      {
+        id: 'status',
+        header: C.status,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="flex flex-col items-start gap-0.5">
+            <PaymentBadge status={row.original.status} />
+            {row.original.recorded ? (
+              <span className="text-xs text-muted-foreground">{P.recorded}</span>
+            ) : null}
+          </span>
+        ),
+        size: 140,
+      },
+      {
+        id: 'covers',
+        header: C.covers,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="text-sm tabular-nums">
+            {row.original.status === 'approved' ? dayText(row.original.coversUntil) : '—'}
+          </span>
+        ),
+        size: 120,
+      },
+      {
+        id: 'open',
+        header: () => <span className="sr-only">{P.open}</span>,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="flex justify-end">
+            <Button
+              variant={row.original.status === 'pending' ? 'default' : 'ghost'}
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(row.original);
+              }}
+            >
+              {row.original.status === 'pending' ? A.shops.check : P.open}
+            </Button>
+          </span>
+        ),
+        size: 90,
+      },
+    ],
+    [onOpen],
+  );
+  return <AdminGrid rows={rows} columns={columns} onOpen={onOpen} />;
 }
 
 function csvCell(value: string): string {

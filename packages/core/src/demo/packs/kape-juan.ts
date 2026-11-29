@@ -236,6 +236,7 @@ export const KAPE_JUAN_PACK: ShopPack = {
         'A neighbourhood café on Maginhawa serving Batangas barako, tablea and Benguet arabica, with ensaymada and sandwiches from small bakers. Wi-Fi and outlets for study sessions.',
       kind: 'food',
       isDemo: true,
+      isTest: false,
       logo: 'demo:kape-juan/brand/logo',
       contact: {
         phone: '0918 672 5504',

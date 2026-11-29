@@ -71,6 +71,7 @@ import { ImageUploadRow, type UploadedImage } from '@/app/image-upload-row';
 import { Notice, type NoticeTone } from '@/app/notice';
 import { PageError } from '@/app/page-state';
 import { useSupport } from '@/app/support';
+import { SupportLockedNotice } from '@/app/support-locked';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { SettingsCard, SettingsPage, SettingsSkeleton } from '../settings-ui.js';
 import { dayLabel } from '../status.js';
@@ -208,7 +209,7 @@ function PlanView({ plan }: { plan: Plan }) {
             </Button>
           )}
         </div>
-        {helping ? <p className="text-xs text-muted-foreground">{supportWords.locked}</p> : null}
+        <SupportLockedNotice />
         <dl className="grid gap-3 sm:grid-cols-2">
           {planDates(plan).map((row) => (
             <div key={row.label} className="flex flex-col gap-0.5 rounded-lg bg-muted/60 px-3 py-2">
@@ -559,16 +560,22 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         <span className="text-sm text-muted-foreground">{W.sendTo(amount, methodName)}</span>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-col">
-            <span className="text-xl font-bold tracking-wide text-foreground tabular-nums">
-              {number}
-            </span>
+            {number ? (
+              <span className="text-xl font-bold tracking-wide text-foreground tabular-nums">
+                {number}
+              </span>
+            ) : (
+              <span className="text-sm font-medium text-foreground">{W.numberNotSet}</span>
+            )}
             <span className="text-xs text-muted-foreground">{plan.payTo.accountName}</span>
           </div>
-          <CopyButton
-            value={number.replace(/\s/g, '')}
-            label={W.copyNumber}
-            className="h-11 md:h-9"
-          />
+          {number ? (
+            <CopyButton
+              value={number.replace(/\s/g, '')}
+              label={W.copyNumber}
+              className="h-11 md:h-9"
+            />
+          ) : null}
         </div>
       </div>
 

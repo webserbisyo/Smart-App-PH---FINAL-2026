@@ -6,6 +6,7 @@ import {
   FoundMemberSchema,
   MemberDetailSchema,
   MembersOverviewSchema,
+  OkSchema,
   OwnerClaimSchema,
   StampCardImpactSchema,
   StampCardSettingsSchema,
@@ -73,6 +74,7 @@ export function createApiOwnerMembersAdapter({
       call(`${member(customerId)}/use-reward`, CounterChangeSchema, 'POST', body),
     saveMemberNote: ({ customerId, note }) =>
       call(`${member(customerId)}/note`, MemberDetailSchema, 'PUT', { note }),
+    removeMember: ({ customerId }) => call(`${member(customerId)}/remove`, OkSchema, 'POST', {}),
     listRewardClaims: () => call('/claims', z.array(OwnerClaimSchema), 'GET'),
     giveClaim: ({ claimId }) =>
       call(`/claims/${encodeURIComponent(claimId)}/give`, OwnerClaimSchema, 'POST'),

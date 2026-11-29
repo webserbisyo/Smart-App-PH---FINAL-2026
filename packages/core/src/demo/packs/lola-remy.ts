@@ -213,6 +213,7 @@ export const LOLA_REMY_PACK: ShopPack = {
         "A family bakeshop in Malolos baking pandesal twice a day (5 AM and 3 PM), Ensaymada Malolos and Bulacan pasalubong from Lola Remy's recipes, now run by her apo.",
       kind: 'food',
       isDemo: true,
+      isTest: false,
       logo: 'demo:lola-remy/brand/logo',
       contact: {
         phone: '0906 318 6605',

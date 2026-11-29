@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   Inject,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -40,6 +41,7 @@ import {
   type StartSupportInput,
   type SupportSession,
   type TrackingSummary,
+  type SupportEnd,
 } from '@smartapp/core';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -90,6 +92,7 @@ const UUID = new ParseUUIDPipe();
  */
 @Controller('admin')
 export class AdminController {
+  private readonly logger = new Logger('Admin');
   private readonly env: ApiEnv;
   private readonly secondStep: boolean;
 
@@ -117,8 +120,13 @@ export class AdminController {
   shopList(
     @Query('filter') filter: string,
     @Query('q') q: string | undefined,
+    @Query('test') test: string | undefined,
   ): Promise<AdminShopList> {
-    return this.reader.list(AdminShopFilterEnum.catch('all').parse(filter), (q ?? '').slice(0, 60));
+    return this.reader.list(
+      AdminShopFilterEnum.catch('all').parse(filter),
+      (q ?? '').slice(0, 60),
+      test === '1',
+    );
   }
 
   /**
@@ -144,34 +152,62 @@ export class AdminController {
       fullName: body.fullName,
       isAdmin: false,
     };
-    await this.db.run({ userId: ownerId, shopId: null, role: 'api' }, async () => {
-      await this.shops.setOwnerPhone(ownerId, body.phone);
-      await this.shops.registerShop(
-        owner,
-        {
-          leadId: null,
-          shop: {
-            shopName: body.shopName,
-            kind: body.kind,
-            city: body.city,
-            facebookPage: null,
-            brandColor: null,
+    // The account and the shop are made together (S10): if the shop step fails, the new account goes too,
+    // so trying again never stops at "email taken" with no shop.
+    try {
+      await this.db.run({ userId: ownerId, shopId: null, role: 'api' }, async () => {
+        await this.shops.setOwnerPhone(ownerId, body.phone);
+        await this.shops.registerShop(
+          owner,
+          {
+            leadId: null,
+            shop: {
+              shopName: body.shopName,
+              kind: body.kind,
+              city: body.city,
+              facebookPage: null,
+              brandColor: null,
+            },
+            eventId: `admin:${randomUUID()}`,
+            fbp: null,
+            fbc: null,
+            pageUrl: 'https://webserbisyo.com/admin',
           },
-          eventId: `admin:${randomUUID()}`,
-          fbp: null,
-          fbc: null,
-          pageUrl: 'https://webserbisyo.com/admin',
-        },
-        { ip: null, ua: null, adminCaller: true },
-      );
-    });
+          { ip: null, ua: null, adminCaller: true },
+        );
+      });
+    } catch (err) {
+      await this.auth
+        .deleteAccount(ownerId)
+        .catch((cleanup: unknown) =>
+          this.logger.error(`Could not remove the half-made account: ${String(cleanup)}`),
+        );
+      throw err;
+    }
     const detail = await this.db.run({ userId: user.id, shopId: null, role: 'admin' }, async () => {
       const shopId = await this.shops.shopOfOwner(ownerId);
       return this.admin.markCreatedByAdmin(shopId);
     });
-    // The owner sets a password with a 6-digit code (the same email as Forgot password).
-    await this.auth.sendRecoveryCode(body.email, clientInfo(req));
+    // The owner sets a password with a 6-digit code (the same email as Forgot password). A failed email
+    // leaves the shop made; the founder sends the code again from the shop panel (S10).
+    await this.auth
+      .sendRecoveryCode(body.email, clientInfo(req))
+      .catch((err: unknown) => this.logger.warn(`Set-password code not sent: ${String(err)}`));
     return detail;
+  }
+
+  /** Sends the owner's set-password code again (S10), e.g. when the first email never came. */
+  @Post('shops/:id/owner-code')
+  @Can('platform:admin')
+  @HttpCode(200)
+  async sendOwnerCode(
+    @Param('id', UUID) id: string,
+    @Req() req: Request,
+  ): Promise<AdminShopDetail> {
+    const email = await this.reader.ownerLoginEmail(id);
+    if (!email) throw notFound();
+    await this.auth.sendRecoveryCode(email, clientInfo(req));
+    return this.reader.detail(id);
   }
 
   @Get('shops/:id')
@@ -318,7 +354,7 @@ export class AdminController {
   @Post('support/end')
   @Can('platform:admin')
   @HttpCode(200)
-  async endSupport(@Res({ passthrough: true }) res: Response): Promise<Ok> {
+  async endSupport(@Res({ passthrough: true }) res: Response): Promise<SupportEnd> {
     clearSupportCookie(res, this.env);
     return this.admin.endSupport();
   }

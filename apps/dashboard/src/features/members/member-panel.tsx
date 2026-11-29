@@ -10,6 +10,7 @@ import {
   SparklesIcon,
   StampIcon,
   StickyNoteIcon,
+  Trash2Icon,
   Undo2Icon,
   UserPlusIcon,
   XIcon,
@@ -27,7 +28,22 @@ import {
   type StampCardSettings,
   type ShopLook,
 } from '@smartapp/core';
-import { errorCodeOf, useGiveClaim, useMember, useSaveMemberNote } from '@smartapp/data';
+import {
+  errorCodeOf,
+  useGiveClaim,
+  useMember,
+  useRemoveMember,
+  useSaveMemberNote,
+} from '@smartapp/data';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@smartapp/ui/components/alert-dialog';
 import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldLabel } from '@smartapp/ui/components/field';
 import { Badge } from '@smartapp/ui/components/reui/badge';
@@ -203,6 +219,7 @@ function PanelBody({
   busy,
   onStamp,
   onRedeem,
+  onClose,
 }: MemberPanelProps & { member: MemberDetail }) {
   const [adjustOpen, setAdjustOpen] = React.useState(false);
   const pressIndex = useJustStamped(member.balance, member.goal);
@@ -351,8 +368,69 @@ function PanelBody({
         </TabsContent>
       </Tabs>
 
+      <RemoveMember member={member} online={online} onRemoved={onClose} />
       <AdjustDialog member={member} open={adjustOpen} onOpenChange={setAdjustOpen} />
     </div>
+  );
+}
+
+/** Remove a member on request (S6): wipes their contacts, keeps their orders in the shop's sales. */
+function RemoveMember({
+  member,
+  online,
+  onRemoved,
+}: {
+  member: MemberDetail;
+  online: boolean;
+  onRemoved: () => void;
+}) {
+  const remove = useRemoveMember();
+  const action = useAsyncAction();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className="h-11 gap-2 self-start text-destructive-text md:h-9"
+        disabled={!online}
+        onClick={() => setOpen(true)}
+      >
+        <Trash2Icon className="size-4" aria-hidden="true" />
+        {W.panel.remove}
+      </Button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{W.panel.removeTitle(member.name)}</AlertDialogTitle>
+            <AlertDialogDescription>{W.panel.removeBody}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-11 md:h-9">{W.panel.removeKeep}</AlertDialogCancel>
+            <AsyncButton
+              status={action.status}
+              busyLabel={W.panel.removing}
+              doneLabel={W.panel.removed}
+              variant="destructive"
+              className="h-11 md:h-9"
+              onClick={() => {
+                action
+                  .run(() => remove.mutateAsync({ customerId: member.id }))
+                  .then(() => {
+                    setOpen(false);
+                    notify({ title: W.panel.removed, tone: 'success' });
+                    onRemoved();
+                  })
+                  .catch((err: unknown) =>
+                    notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
+                  );
+              }}
+            >
+              {W.panel.removeConfirm}
+            </AsyncButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

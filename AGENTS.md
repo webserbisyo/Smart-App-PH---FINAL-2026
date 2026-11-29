@@ -8,7 +8,7 @@ The docs map is `docs/README.md` (which doc answers what; `docs/archive/` is his
 
 ## Now
 
-Where we are (2026-11-18): every MVP A screen is built on sample data; the dashboard has the layered neutral theme (T97); `/kit` has five pages (T98); preview builds give public demo links with a Preview panel (T100, `docs/previews.md`). Frontend first with mock data. The database tables are built (53 tables, `docs/blueprints/database.md`, decision T96) but nothing reads them yet. Screens get data from `@smartapp/data` hooks, which use mock adapters until an area is wired to the API.
+Where we are (2026-11-29): every MVP A screen is built, and every area reads the NestJS API when the build says so (`API_AREAS` in `packages/data/src/api-areas.ts`: owner login, settings, editor, catalog, orders, members, news, Home, Super Admin, storefront, customer login); preview and demo builds stay on sample data. The database has 55 tables in `supabase/migrations` (`docs/blueprints/database.md`, decision T96). Launch phases 1 to 9 are built (T116 to T118); the pre-launch audit and its fixes are in `docs/audits/` (T132). By-hand launch steps: `docs/launch.md`.
 
 ## Shape
 

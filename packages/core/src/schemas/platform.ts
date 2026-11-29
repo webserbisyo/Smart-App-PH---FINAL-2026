@@ -64,7 +64,11 @@ export const SignupLeadInputSchema = z.object({
 });
 export type SignupLeadInput = z.infer<typeof SignupLeadInputSchema>;
 
-export const SignupLeadResultSchema = z.object({ leadId: IdSchema });
+export const SignupLeadResultSchema = z.object({
+  leadId: IdSchema,
+  // False when this person already had an open lead (Next again, or starting over): no second Meta Lead.
+  isNew: z.boolean().default(true),
+});
 export type SignupLeadResult = z.infer<typeof SignupLeadResultSchema>;
 
 // Step 2 "Your shop".
@@ -218,6 +222,8 @@ export type AdminShopDetail = z.infer<typeof AdminShopDetailSchema>;
 export const ListAdminShopsInputSchema = z.object({
   filter: AdminShopFilterEnum,
   q: z.string().trim().max(60).default(''),
+  // Test shops stay out of the rows and chips unless the founder turns on "Show test shops" (S4).
+  test: z.boolean().default(false),
 });
 export type ListAdminShopsInput = z.input<typeof ListAdminShopsInputSchema>;
 
@@ -329,6 +335,13 @@ export const SUPPORT_MINUTES = 60;
 export const StartSupportInputSchema = z.object({ shopId: IdSchema, reason: SupportReasonEnum });
 export type StartSupportInput = z.infer<typeof StartSupportInputSchema>;
 
+// Help mode A (T132): how many changes the founder made while helping, read from the audit log.
+export const SupportEndSchema = z.object({
+  ok: z.literal(true),
+  changes: z.number().int().min(0).default(0),
+});
+export type SupportEnd = z.infer<typeof SupportEndSchema>;
+
 export const SupportSessionSchema = z.object({
   id: IdSchema,
   shopId: IdSchema,
@@ -349,6 +362,8 @@ export const AdminPaymentSchema = PlanPaymentSchema.extend({
   // Entered by the founder (Record a payment), not sent by the owner.
   recorded: z.boolean(),
   note: z.string().max(120).nullable(),
+  // From the founder's own test shop (U5): marked in the list, left out of the month's money.
+  isTest: z.boolean().default(false),
 });
 export type AdminPayment = z.infer<typeof AdminPaymentSchema>;
 
@@ -399,6 +414,10 @@ export const AdminTodaySchema = z.object({
   monthlyRunRate: CentavosSchema,
   // The last 30 days.
   funnel: AdminFunnelSchema,
+  // Approved plan money per Manila month, the last 6 months, oldest first (Today A, T132).
+  moneyByMonth: z
+    .array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), amount: CentavosSchema }))
+    .max(12),
 });
 export type AdminToday = z.infer<typeof AdminTodaySchema>;
 
@@ -426,6 +445,8 @@ export const TrackingByAdSchema = z.object({
   signedUp: z.number().int().min(0),
   live: z.number().int().min(0),
   paying: z.number().int().min(0),
+  // Approved plan money from this ad's shops, test shops left out (Tracking B, T132).
+  money: CentavosSchema.default(0),
 });
 export type TrackingByAd = z.infer<typeof TrackingByAdSchema>;
 
@@ -438,6 +459,18 @@ export const TrackingSummarySchema = z.object({
   byAd: z.array(TrackingByAdSchema),
   events: z.array(TrackEventSchema),
   failed: z.number().int().min(0),
+  // Tracking B (T132): the last 30 Manila days, oldest first, for the daily line chart.
+  daily: z
+    .array(
+      z.object({
+        day: IsoDateSchema,
+        leads: z.number().int().min(0),
+        signedUp: z.number().int().min(0),
+        paying: z.number().int().min(0),
+      }),
+    )
+    .max(31)
+    .default([]),
 });
 export type TrackingSummary = z.infer<typeof TrackingSummarySchema>;
 

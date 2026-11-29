@@ -151,6 +151,10 @@ export class MetaSender {
       with due as (
         select e.id from public.track_events e
         where e.status = 'queued' and e.send_after <= now() ${only}
+          -- A shop marked Test after its events were queued sends nothing (T132, audit S12).
+          and not exists (
+            select 1 from public.tenants t where t.id = e.tenant_id and (t.is_test or t.is_demo)
+          )
         order by e.send_after
         limit ${BATCH}
         for update skip locked

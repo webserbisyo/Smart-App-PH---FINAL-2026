@@ -2,7 +2,7 @@ import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@ne
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { ApiFailure } from '../common/api-failure.js';
-import { corsOrigins, originAllowed } from '../env.js';
+import { corsOrigins, originAllowedFor } from '../env.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -31,7 +31,8 @@ export class OriginGuard implements CanActivate {
     const origin = req.headers.origin;
     if (
       req.headers[CSRF_HEADER] !== '1' ||
-      (origin !== undefined && !originAllowed(origin, this.origins, this.shopDomain))
+      (origin !== undefined &&
+        !originAllowedFor(origin, req.originalUrl || req.url, this.origins, this.shopDomain))
     ) {
       throw new ApiFailure('not_allowed', 403);
     }

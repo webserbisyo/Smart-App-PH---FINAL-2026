@@ -53,6 +53,7 @@ import {
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
 import { dayText } from '@/app/billing-thread';
+import { realPlatform } from '@/app/data';
 import { PesoInput } from '@/app/peso-input';
 import { saveSupport } from '@/app/support';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -687,6 +688,8 @@ function OpenAsOwnerForm({ shop, onClose }: { shop: AdminShopDetail; onClose: ()
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [reason, setReason] = React.useState<SupportReason>('set_up');
+  // On real shops help mode opens any of them (M4); sample data can only open the 5 sample shops.
+  const canOpen = realPlatform || shop.hasDemoData;
   return (
     <form
       noValidate
@@ -740,16 +743,14 @@ function OpenAsOwnerForm({ shop, onClose }: { shop: AdminShopDetail; onClose: ()
           status={action.status}
           busyLabel={supportWords.opening}
           doneLabel={supportWords.open}
-          disabled={!online || !shop.hasDemoData}
+          disabled={!online || !canOpen}
           className="h-11 font-semibold md:h-9"
         >
           <LifeBuoyIcon aria-hidden="true" />
           {supportWords.open} · {SUPPORT_MINUTES} min
         </AsyncButton>
       </div>
-      {shop.hasDemoData ? null : (
-        <p className="text-xs text-muted-foreground">{supportWords.noDemoData}</p>
-      )}
+      {canOpen ? null : <p className="text-xs text-muted-foreground">{supportWords.noDemoData}</p>}
     </form>
   );
 }

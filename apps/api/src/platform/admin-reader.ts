@@ -13,6 +13,8 @@ import {
   TrackingSummarySchema,
   UNDO_APPROVAL_MS,
   adminFlags,
+  addDays,
+  lastMonths,
   manilaDate,
   maskPhone,
   planGraceUntil,
@@ -180,7 +182,7 @@ function needsYou(r: AdminShopRow): boolean {
   return (
     r.pending !== null ||
     r.stage === 'asked' ||
-    r.planStatus === 'overdue' ||
+    (r.stage === 'live' && (r.planStatus === 'overdue' || r.planStatus === 'paused')) ||
     r.flags.includes('stuck_setup')
   );
 }
@@ -313,8 +315,9 @@ export class AdminReader {
     return out;
   }
 
-  async list(filter: AdminShopFilter, q: string): Promise<AdminShopList> {
-    const all = (await this.rows()).map((r) => r.row);
+  async list(filter: AdminShopFilter, q: string, test = false): Promise<AdminShopList> {
+    // Test shops stay out of the rows and the chip counts unless "Show test shops" is on (S4).
+    const all = (await this.rows()).map((r) => r.row).filter((r) => test || !r.isTest);
     const leads = await this.openLeadCount();
     const counts = Object.fromEntries(
       ADMIN_SHOP_FILTERS.map((f) => [
@@ -457,6 +460,7 @@ export class AdminReader {
         shopId: r.tenant_id,
         shopName: r.name,
         note: r.note ? r.note.slice(0, 120) : null,
+        isTest: r.is_test,
       });
     }
     return out;
@@ -482,6 +486,26 @@ export class AdminReader {
       where p.status = 'approved' and not t.is_test
         and to_char(p.decided_at at time zone 'Asia/Manila', 'YYYY-MM') = ${month}`);
     return z.array(z.object({ total: Num })).parse(result.rows)[0]?.total ?? 0;
+  }
+
+  /** Approved plan money per Manila month, the last 6 months, test shops left out (Today A, T132). */
+  async moneyByMonth(): Promise<{ month: string; amount: number }[]> {
+    const months = lastMonths(new Date(), 6);
+    const result = await this.db.tx.execute(sql`
+      select to_char(p.decided_at at time zone 'Asia/Manila', 'YYYY-MM') as month,
+        coalesce(sum(p.amount), 0) as total
+      from public.plan_payments p
+      join public.tenants t on t.id = p.tenant_id
+      where p.status = 'approved' and not t.is_test and p.decided_at is not null
+        and to_char(p.decided_at at time zone 'Asia/Manila', 'YYYY-MM') >= ${months[0] ?? ''}
+      group by 1`);
+    const totals = new Map(
+      z
+        .array(z.object({ month: z.string(), total: Num }))
+        .parse(result.rows)
+        .map((r) => [r.month, r.total]),
+    );
+    return months.map((month) => ({ month, amount: totals.get(month) ?? 0 }));
   }
 
   async today(): Promise<AdminToday> {
@@ -519,6 +543,7 @@ export class AdminReader {
       liveShops: counted.filter((r) => r.stage === 'live').length,
       payingShops: counted.filter(paying).length,
       collectedThisMonth: await this.monthTotal(),
+      moneyByMonth: await this.moneyByMonth(),
       monthlyRunRate: counted.filter(paying).reduce((sum, r) => sum + r.priceMonthly, 0),
       funnel: {
         visits: f?.visits ?? 0,
@@ -544,6 +569,8 @@ export class AdminReader {
       campaign: null,
     };
     for (const r of rows) {
+      // The founder's own test shops and the sample shops never ask for anything (S4).
+      if (r.isTest || r.hasDemoData) continue;
       const shop = { shopId: r.id, shopName: r.name };
       if (r.pending)
         out.push({
@@ -569,6 +596,15 @@ export class AdminReader {
           at: dayStart(r.paidUntil),
           count: daysBetween(r.paidUntil, today),
           until: r.graceUntil,
+        });
+      if (r.planStatus === 'paused' && r.paidUntil)
+        out.push({
+          ...base,
+          ...shop,
+          kind: 'paused',
+          at: dayStart(r.paidUntil),
+          count: daysBetween(r.paidUntil, today),
+          until: null,
         });
       if (r.planStatus === 'trial' && r.trialEndsAt && !r.pending) {
         const left = daysBetween(today, manilaDate(r.trialEndsAt));
@@ -607,6 +643,7 @@ export class AdminReader {
       'go_live',
       'tracking_failed',
       'overdue',
+      'paused',
       'trial_ending',
       'due',
       'storage',
@@ -643,6 +680,7 @@ export class AdminReader {
       testMode: s?.tracking_test_mode ?? true,
       lastEventAt: iso(fact?.last_sent ?? null),
       byAd: await this.byAd(),
+      daily: await this.daily(),
       events: EventRowSchema.array()
         .parse(events.rows)
         .map((e) => ({
@@ -668,19 +706,24 @@ export class AdminReader {
   private async byAd() {
     const result = await this.db.tx.execute(sql`
       with l as (
-        select campaign, count(*) as leads from public.signup_leads group by campaign
+        select coalesce(campaign, '') as k, count(*) as leads from public.signup_leads group by 1
       ), s as (
-        select t.campaign, count(*) as signed_up, count(t.live_at) as live,
-          count(distinct p.tenant_id) as paying
+        select coalesce(t.campaign, '') as k, count(*) as signed_up, count(t.live_at) as live,
+          count(*) filter (where exists (
+            select 1 from public.plan_payments p where p.tenant_id = t.id and p.status = 'approved'
+          )) as paying,
+          coalesce(sum((select sum(p.amount) from public.plan_payments p
+            where p.tenant_id = t.id and p.status = 'approved')), 0) as money
         from public.tenants t
-        left join public.plan_payments p on p.tenant_id = t.id and p.status = 'approved'
         where not t.is_demo and not t.is_test
-        group by t.campaign
+        group by 1
       )
-      select coalesce(l.campaign, s.campaign) as campaign, coalesce(l.leads, 0) as leads,
-        coalesce(s.signed_up, 0) as signed_up, coalesce(s.live, 0) as live, coalesce(s.paying, 0) as paying
-      from l full join s on l.campaign is not distinct from s.campaign
-      order by (coalesce(l.campaign, s.campaign) is null), coalesce(l.leads, 0) desc
+      -- One row per ad ('' = no ad). Each shop counts once however many payments it has.
+      select nullif(coalesce(l.k, s.k), '') as campaign, coalesce(l.leads, 0) as leads,
+        coalesce(s.signed_up, 0) as signed_up, coalesce(s.live, 0) as live, coalesce(s.paying, 0) as paying,
+        coalesce(s.money, 0) as money
+      from l full join s on l.k = s.k
+      order by (coalesce(l.k, s.k) = ''), coalesce(l.leads, 0) desc
       limit 30`);
     return z
       .array(
@@ -690,6 +733,7 @@ export class AdminReader {
           signed_up: Num,
           live: Num,
           paying: Num,
+          money: Num,
         }),
       )
       .parse(result.rows)
@@ -699,6 +743,35 @@ export class AdminReader {
         signedUp: r.signed_up,
         live: r.live,
         paying: r.paying,
+        money: r.money,
+      }));
+  }
+
+  /** Leads, sign-ups and first approved payments per Manila day, the last 30 days (Tracking B). */
+  private async daily() {
+    const today = manilaDate(new Date());
+    const days = Array.from({ length: 30 }, (_, i) => addDays(today, i - 29));
+    const from = days[0] ?? today;
+    const result = await this.db.tx.execute(sql`
+      select d.day,
+        (select count(*) from public.signup_leads l
+          where (l.created_at at time zone 'Asia/Manila')::date = d.day) as leads,
+        (select count(*) from public.tenants t where not t.is_demo and not t.is_test
+          and (t.created_at at time zone 'Asia/Manila')::date = d.day) as signed_up,
+        (select count(*) from public.tenants t where not t.is_demo and not t.is_test
+          and (select (min(p.decided_at) at time zone 'Asia/Manila')::date from public.plan_payments p
+            where p.tenant_id = t.id and p.status = 'approved') = d.day) as paying
+      from generate_series(${from}::date, ${today}::date, interval '1 day') as g(x)
+      cross join lateral (select g.x::date as day) d
+      order by d.day`);
+    return z
+      .array(z.object({ day: TimeSchema, leads: Num, signed_up: Num, paying: Num }))
+      .parse(result.rows)
+      .map((r) => ({
+        day: typeof r.day === 'string' ? r.day.slice(0, 10) : manilaDate(r.day),
+        leads: Math.max(r.leads, r.signed_up),
+        signedUp: r.signed_up,
+        paying: r.paying,
       }));
   }
 
@@ -707,6 +780,15 @@ export class AdminReader {
       sql`select count(*) as n from public.signup_leads where tenant_id is null`,
     );
     return z.array(z.object({ n: Num })).parse(result.rows)[0]?.n ?? 0;
+  }
+
+  /** The owner's sign-in email (not their alert email), for the set-password code (S10). */
+  async ownerLoginEmail(shopId: string): Promise<string | null> {
+    const result = await this.db.tx.execute(sql`
+      select tm.user_id from public.tenant_members tm
+      where tm.tenant_id = ${shopId}::uuid and tm.role = 'owner' order by tm.created_at limit 1`);
+    const ownerId = z.array(z.object({ user_id: z.string() })).parse(result.rows)[0]?.user_id;
+    return ownerId ? this.auth.getUserEmail(ownerId) : null;
   }
 
   private async ownerEmail(userId: string): Promise<string | null> {

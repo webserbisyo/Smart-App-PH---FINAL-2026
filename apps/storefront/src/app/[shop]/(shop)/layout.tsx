@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense, type ReactNode } from 'react';
-import { appNameOf, DEMO_SHOP_SLUGS, isDemoShopSlug, shopPalette } from '@smartapp/core';
+import { appNameOf, DEMO_SHOP_SLUGS, shopPalette } from '@smartapp/core';
+import { appEnv } from '@/env';
 import { getShop } from '@/server/shop-read';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
@@ -65,7 +66,11 @@ export async function generateMetadata({ params }: ShopLayoutProps): Promise<Met
     // iPhone uses the launch pictures only with Apple's own tag (T122); Next 16 writes just the standard
     // `mobile-web-app-capable` for `appleWebApp.capable`, so without this the app opened white.
     other: { 'apple-mobile-web-app-capable': 'yes' },
-    ...(isDemoShopSlug(slug) ? {} : { robots: { index: false, follow: false } }),
+    // Google (Q4): a real live shop is found in search; sample, test and not-live builds are not. Closed
+    // and unknown shops answer Not found before this.
+    ...(appEnv === 'production' && !shop.storefront.info.isDemo && !shop.storefront.info.isTest
+      ? {}
+      : { robots: { index: false, follow: false } }),
   };
 }
 

@@ -50,6 +50,7 @@ export class PlanJobs {
   @Cron('0 9 * * *', { name: 'plan-reminders', timeZone: 'Asia/Manila' })
   async reminders(now: Date = new Date()): Promise<number> {
     let sent = 0;
+    let failed = 0;
     await this.jobs.runLocked('plan-reminders', async () => {
       const result = await this.db.tx.execute(sql`
         select t.id, t.trial_ends_at, t.paid_until,
@@ -69,22 +70,67 @@ export class PlanJobs {
           select 1 from public.audit_log
           where tenant_id = ${shop.id}::uuid and action = 'plan.reminder_auto' and target = ${key} limit 1`);
         if (seen.rows.length > 0) continue;
-        await this.admin.sendReminder(shop.id, due.stage, 'system', key);
-        await this.admin.audit(shop.id, 'plan.reminder_auto', key, { stage: due.stage });
-        sent += 1;
+        const ok = await this.oneShop(shop.id, async () => {
+          await this.admin.sendReminder(shop.id, due.stage, 'system', key);
+          await this.admin.audit(shop.id, 'plan.reminder_auto', key, { stage: due.stage });
+        });
+        if (ok) sent += 1;
+        else failed += 1;
       }
     });
+    if (failed > 0) await this.alert('Plan reminders', failed, now);
     return sent;
+  }
+
+  /**
+   * One shop's step inside the job's transaction, behind a savepoint (S11): a shop that fails is rolled
+   * back and skipped, and the other shops still go through.
+   */
+  private async oneShop(shopId: string, fn: () => Promise<void>): Promise<boolean> {
+    await this.db.tx.execute(sql`savepoint plan_shop`);
+    try {
+      await fn();
+      await this.db.tx.execute(sql`release savepoint plan_shop`);
+      return true;
+    } catch (error) {
+      await this.db.tx.execute(sql`rollback to savepoint plan_shop`);
+      this.logger.error(`Shop ${shopId} skipped: ${error instanceof Error ? error.name : 'error'}`);
+      return false;
+    }
+  }
+
+  /** Tells the founder by email that a job skipped shops (S11). */
+  private async alert(job: string, count: number, now: Date): Promise<void> {
+    const to = this.adminEmail;
+    if (!to) return;
+    const date = manilaDate(now);
+    const w = planEmailWords.jobFailed;
+    const text = w.line(count);
+    const result = await this.sender.send(
+      { to, subject: w.subject(job, date), text, html: `<p>${text}</p>` },
+      `smartapp-job-${job.toLowerCase().replace(/\W+/g, '-')}-${date}`,
+    );
+    if (result !== 'sent') this.logger.warn(`Job alert not sent: ${result}`);
   }
 
   @Cron('5 0 * * *', { name: 'plan-close-on', timeZone: 'Asia/Manila' })
   async closeDue(now: Date = new Date()): Promise<void> {
+    let failed = 0;
     await this.jobs.runLocked('plan-close-on', async () => {
-      await this.db.tx.execute(sql`
-        update public.tenants set stage = 'closed', closed_at = now(), closes_on = null, updated_at = now()
+      const due = await this.db.tx.execute(sql`
+        select id from public.tenants
         where stage <> 'closed' and closes_on is not null and closes_on < ${manilaDate(now)}::date
           and close_reason is not null`);
+      for (const { id } of z.array(z.object({ id: z.string() })).parse(due.rows)) {
+        const ok = await this.oneShop(id, async () => {
+          await this.db.tx.execute(sql`
+            update public.tenants set stage = 'closed', closed_at = now(), closes_on = null, updated_at = now()
+            where id = ${id}::uuid and stage <> 'closed'`);
+        });
+        if (!ok) failed += 1;
+      }
     });
+    if (failed > 0) await this.alert('Closing shops', failed, now);
   }
 
   @Cron('0 3 * * *', { name: 'stale-leads', timeZone: 'Asia/Manila' })

@@ -5,6 +5,7 @@ import {
   SUPPORT_MINUTES,
   SupportSessionSchema,
   UNDO_APPROVAL_MS,
+  addDays,
   extendPlan,
   manilaDate,
   metaEventId,
@@ -26,6 +27,7 @@ import {
   type SupportSession,
   type TrackEventName,
   type TrackingSummary,
+  type SupportEnd,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -97,11 +99,21 @@ export class AdminService {
       throw new ApiFailure('invalid_transition', 409);
     const setup = await this.plans.setup();
     const now = new Date();
-    // The trial starts now, not at sign-up (T89).
-    const trialEndsAt = book.paidUntil ? book.trialEndsAt : trialEndsFrom(now, setup.trialDays);
+    // The trial starts now, not at sign-up (T89). An owner who already paid while setting up keeps the free
+    // trial like any web app: their paid days start the day after the trial ends (T132, audit S3).
+    const trialEnds = trialEndsFrom(now, setup.trialDays);
+    const today = manilaDate(now);
+    const paidDaysLeft =
+      book.paidUntil && book.paidUntil > today
+        ? Math.round((Date.parse(book.paidUntil) - Date.parse(today)) / 86_400_000)
+        : 0;
+    const paidUntil =
+      paidDaysLeft > 0 ? addDays(manilaDate(trialEnds), paidDaysLeft) : book.paidUntil;
+    // With paid days the shop shows its paid-until day (the trial is inside it), as after any payment.
+    const trialEndsAt = paidDaysLeft > 0 ? null : trialEnds;
     await this.db.tx.execute(sql`
       update public.tenants set stage = 'live', live_at = now(), asked_at = coalesce(asked_at, now()),
-        trial_ends_at = ${trialEndsAt}::timestamptz, updated_at = now()
+        trial_ends_at = ${trialEndsAt}::timestamptz, paid_until = ${paidUntil}::date, updated_at = now()
       where id = ${shopId}::uuid`);
     await this.line(shopId, 'system', 'live');
     // StartTrial (T118 Q3): the founder's approval, system_generated, no IP address or browser.
@@ -121,7 +133,7 @@ export class AdminService {
     this.email.platformAlert(
       shopId,
       'shop_live',
-      { shop: book.name, until: trialEndsAt ? manilaDate(trialEndsAt) : book.paidUntil },
+      { shop: book.name, until: trialEndsAt ? manilaDate(trialEndsAt) : paidUntil },
       `shop_live:${shopId}`,
       'owners',
     );
@@ -255,6 +267,12 @@ export class AdminService {
       update public.tenants set is_test = ${isTest}, updated_at = now() where id = ${shopId}::uuid
       returning id`);
     if (result.rows.length === 0) throw notFound();
+    // Its events not sent yet never go to Meta (T132, audit S12).
+    if (isTest)
+      await this.db.tx.execute(sql`
+        update public.track_events set status = 'skipped', problem = 'test_shop',
+          client_ip = null, client_ua = null
+        where tenant_id = ${shopId}::uuid and status in ('waiting', 'queued', 'failed')`);
     await this.audit(shopId, 'shop.test', shopId, { isTest });
     return this.reader.detail(shopId, false);
   }
@@ -468,16 +486,23 @@ export class AdminService {
     });
   }
 
-  async endSupport(): Promise<{ ok: true }> {
+  async endSupport(): Promise<SupportEnd> {
     const result = await this.db.tx.execute(sql`
       update public.support_sessions set ended_at = now()
       where admin_user_id = ${this.db.userId}::uuid and ended_at is null
       returning id, tenant_id`);
+    let changes = 0;
     for (const row of z
       .array(z.object({ id: z.string(), tenant_id: z.string() }))
-      .parse(result.rows))
+      .parse(result.rows)) {
+      // The exit summary (Help mode A): every write while helping left an audit row with this session.
+      const counted = await this.db.tx.execute(sql`
+        select count(*) as n from public.audit_log
+        where support_session_id = ${row.id}::uuid and action not like 'support.%'`);
+      changes += z.array(z.object({ n: z.coerce.number() })).parse(counted.rows)[0]?.n ?? 0;
       await this.audit(row.tenant_id, 'support.end', row.id, {}, row.id);
-    return { ok: true };
+    }
+    return { ok: true, changes };
   }
 
   // ---------- tracking ----------
@@ -539,10 +564,13 @@ export class AdminService {
     await this.cache.shopChanged();
   }
 
+  /** Reads one payment and locks its row until this request ends, so two taps on Approve or Reject at once
+   * run one after the other: the second sees the first's answer (T132, audit S1). */
   private async payment(shopId: string, paymentId: string) {
     const result = await this.db.tx.execute(sql`
       select id, status, months, amount, created_at from public.plan_payments
-      where id = ${paymentId}::uuid and tenant_id = ${shopId}::uuid`);
+      where id = ${paymentId}::uuid and tenant_id = ${shopId}::uuid
+      for update`);
     const row = PaymentRowSchema.array().parse(result.rows)[0];
     if (!row) throw notFound();
     return row;

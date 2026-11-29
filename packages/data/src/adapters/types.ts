@@ -126,6 +126,7 @@ import type {
   TrackInput,
   TrackingSummary,
   Showcase,
+  SupportEnd,
 } from '@smartapp/core';
 
 export interface PlacedOrder {
@@ -353,6 +354,7 @@ export interface OwnerMembersAdapter {
   adjustStamps(input: AdjustStampsInput): Promise<MemberDetail>;
   useReward(input: { customerId: string; clientKey: string }): Promise<CounterChange>;
   saveMemberNote(input: { customerId: string; note: string | null }): Promise<MemberDetail>;
+  removeMember(input: { customerId: string }): Promise<{ ok: true }>;
   listRewardClaims(): Promise<OwnerClaim[]>;
   giveClaim(input: { claimId: string }): Promise<OwnerClaim>;
   cancelClaim(input: { claimId: string; reason: ClaimCancelReason }): Promise<OwnerClaim>;
@@ -458,13 +460,14 @@ export interface PlatformAdapter {
   recordPlanPayment(input: RecordPlanPaymentInput): Promise<AdminShopDetail>;
   extendPlan(input: ExtendDaysInput): Promise<AdminShopDetail>;
   sendPlanReminder(input: ShopIdInput): Promise<AdminShopDetail>;
+  sendOwnerCode(input: ShopIdInput): Promise<AdminShopDetail>;
   sendBillingNote(input: BillingNoteInput): Promise<AdminShopDetail>;
   closeShop(input: CloseShopInput): Promise<AdminShopDetail>;
   reopenShop(input: ShopIdInput): Promise<AdminShopDetail>;
   deleteShop(input: DeleteShopInput): Promise<{ ok: true }>;
   createClientShop(input: CreateClientInput): Promise<AdminShopDetail>;
   startSupport(input: StartSupportInput): Promise<SupportSession>;
-  endSupport(): Promise<{ ok: true }>;
+  endSupport(): Promise<SupportEnd>;
   listAdminPayments(input: ListAdminPaymentsInput): Promise<AdminPaymentList>;
   getTracking(): Promise<TrackingSummary>;
   setTracking(input: SetTrackingInput): Promise<TrackingSummary>;

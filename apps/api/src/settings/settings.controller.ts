@@ -77,6 +77,8 @@ export class SettingsController {
 
   @Put('settings/payments')
   @Can('settings:manage')
+  // Where customers send money: only the owner changes it, never help mode (T132, audit S5).
+  @NotInHelp()
   savePayments(
     @Body({ schema: PaymentsInputSchema }) body: PaymentSettings,
   ): Promise<OwnerSettings> {

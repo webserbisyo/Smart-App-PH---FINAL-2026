@@ -72,6 +72,11 @@ export function useSendPlanReminder() {
   return useShopMutation((input: { shopId: string }) => platform.sendPlanReminder(input));
 }
 
+export function useSendOwnerCode() {
+  const { platform } = useAdapters();
+  return useShopMutation((input: { shopId: string }) => platform.sendOwnerCode(input));
+}
+
 export function useSendBillingNote() {
   const { platform } = useAdapters();
   return useShopMutation((input: BillingNoteInput) => platform.sendBillingNote(input));

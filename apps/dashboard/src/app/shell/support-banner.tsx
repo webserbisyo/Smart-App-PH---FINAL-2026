@@ -18,8 +18,9 @@ function subscribeMinute(listener: () => void): () => void {
 const nowMinute = () => Math.floor(Date.now() / 15_000) * 15_000;
 
 /**
- * Help mode (decision T91): a bar over the owner's dashboard while the founder helps, with the time left
- * and Exit. It ends by itself after 60 minutes.
+ * Help mode (decision T91, Help mode A in T132): a warning-colour bar across the top of every owner page
+ * while the founder helps, with the shop, a live countdown and Exit. It never floats over the page (U7).
+ * It ends by itself after 60 minutes.
  */
 export function SupportBanner() {
   const session = useSupport();
@@ -33,11 +34,16 @@ export function SupportBanner() {
 
   const leave = async (expired: boolean) => {
     const shopId = session?.shopId;
-    await end.mutateAsync().catch(() => undefined);
+    const done = await end.mutateAsync().catch(() => null);
     clearSupport();
-    qc.clear();
-    notify({ title: expired ? W.expired : W.ended, tone: expired ? 'warning' : 'info' });
+    // Help mode A (T132): the exit says how much changed, from the audit log.
+    notify({
+      title: expired ? W.expired : done ? W.endedChanges(done.changes) : W.ended,
+      tone: expired ? 'warning' : 'info',
+    });
     await navigate({ to: '/admin/shops', search: shopId ? { shop: shopId } : {} });
+    // The shop's pages are gone now, so nothing asks again for the helped shop's data (a 404 once it ended).
+    qc.clear();
   };
 
   const onExpire = useEffectEvent(() => void leave(true));
@@ -50,12 +56,12 @@ export function SupportBanner() {
     <Banner
       dismissible={false}
       role="status"
-      className="sticky top-0 z-30 flex items-center gap-2.5 rounded-none border-b border-warning/30 bg-warning-soft px-4 py-2 pt-safe text-warning-text md:fixed md:top-auto md:bottom-4 md:left-1/2 md:w-max md:max-w-2xl md:-translate-x-1/2 md:rounded-full md:border md:py-1.5 md:pt-1.5 md:pr-1.5 md:shadow-lg"
+      className="sticky top-0 z-40 flex items-center gap-2.5 rounded-none border-b border-warning bg-warning px-4 py-2 pt-safe text-warning-foreground md:py-1.5"
     >
       <BannerIcon>
         <LifeBuoyIcon className="size-4" aria-hidden="true" />
       </BannerIcon>
-      <BannerContent className="text-sm font-medium tabular-nums">
+      <BannerContent className="min-w-0 text-sm font-semibold tabular-nums">
         {W.banner(session.shopName, left)}
       </BannerContent>
       <BannerActions>

@@ -4,6 +4,7 @@ import {
   CircleCheckIcon,
   CirclePauseIcon,
   ClockIcon,
+  FlaskConicalIcon,
   GiftIcon,
   HardDriveIcon,
   MoonIcon,
@@ -21,47 +22,50 @@ import {
   type ShopStage,
   type SignupSource,
 } from '@smartapp/core';
-import { Badge } from '@smartapp/ui/components/badge';
+import { Badge } from '@smartapp/ui/components/reui/badge';
 import { cn } from 'cn';
 
 const S = adminWords.shops;
 
+// ReUI Badge everywhere in Super Admin (T132): one variant per tone, icon + word + colour.
+type Tone = NonNullable<React.ComponentProps<typeof Badge>['variant']>;
+
 interface Look {
   icon: React.ReactNode;
-  className: string;
+  variant: Tone;
   label: string;
 }
 
 const STAGE_LOOK: Record<Exclude<ShopStage, 'live'>, Look> = {
   setting_up: {
     icon: <WrenchIcon />,
-    className: 'bg-muted text-muted-foreground',
+    variant: 'secondary',
     label: S.stage.setting_up,
   },
-  asked: { icon: <RocketIcon />, className: 'bg-primary/10 text-primary', label: S.stage.asked },
+  asked: { icon: <RocketIcon />, variant: 'primary-light', label: S.stage.asked },
   closed: {
     icon: <XCircleIcon />,
-    className: 'bg-muted text-muted-foreground',
+    variant: 'secondary',
     label: S.stage.closed,
   },
 };
 
 const PLAN_LOOK: Record<PlanStatus, Look> = {
-  trial: { icon: <GiftIcon />, className: 'bg-info-soft text-info-text', label: S.plan.trial },
+  trial: { icon: <GiftIcon />, variant: 'info-light', label: S.plan.trial },
   active: {
     icon: <CircleCheckIcon />,
-    className: 'bg-success-soft text-success-text',
+    variant: 'success-light',
     label: S.plan.active,
   },
-  due: { icon: <ClockIcon />, className: 'bg-warning-soft text-warning-text', label: S.plan.due },
+  due: { icon: <ClockIcon />, variant: 'warning-light', label: S.plan.due },
   overdue: {
     icon: <CircleAlertIcon />,
-    className: 'bg-destructive/10 text-destructive-text',
+    variant: 'destructive-light',
     label: S.plan.overdue,
   },
   paused: {
     icon: <CirclePauseIcon />,
-    className: 'bg-destructive/10 text-destructive-text',
+    variant: 'destructive-light',
     label: S.plan.paused,
   },
 };
@@ -69,24 +73,24 @@ const PLAN_LOOK: Record<PlanStatus, Look> = {
 const PAYMENT_LOOK: Record<PlanPaymentStatus, Look> = {
   pending: {
     icon: <HourglassIcon />,
-    className: 'bg-warning-soft text-warning-text',
+    variant: 'warning-light',
     label: adminWords.payments.status.pending,
   },
   approved: {
     icon: <CircleCheckIcon />,
-    className: 'bg-success-soft text-success-text',
+    variant: 'success-light',
     label: adminWords.payments.status.approved,
   },
   rejected: {
     icon: <XCircleIcon />,
-    className: 'bg-destructive/10 text-destructive-text',
+    variant: 'destructive-light',
     label: adminWords.payments.status.rejected,
   },
 };
 
 function LookBadge({ look, className }: { look: Look; className?: string | undefined }) {
   return (
-    <Badge className={cn('gap-1 [&_svg]:size-3.5', look.className, className)}>
+    <Badge variant={look.variant} radius="full" className={cn('[&_svg]:size-3.5', className)}>
       {look.icon}
       {look.label}
     </Badge>
@@ -110,13 +114,13 @@ export function ShopStateBadge({
 const FLAG_LOOK: Record<AdminFlag, Look> = {
   stuck_setup: {
     icon: <WrenchIcon />,
-    className: 'bg-warning-soft text-warning-text',
+    variant: 'warning-light',
     label: S.flags.stuck_setup,
   },
-  quiet: { icon: <MoonIcon />, className: 'bg-muted text-muted-foreground', label: S.flags.quiet },
+  quiet: { icon: <MoonIcon />, variant: 'secondary', label: S.flags.quiet },
   storage_high: {
     icon: <HardDriveIcon />,
-    className: 'bg-warning-soft text-warning-text',
+    variant: 'warning-light',
     label: S.flags.storage_high,
   },
 };
@@ -124,6 +128,16 @@ const FLAG_LOOK: Record<AdminFlag, Look> = {
 /** A small warning on a shop (icon + word + colour). */
 export function FlagBadge({ flag }: { flag: AdminFlag }) {
   return <LookBadge look={FLAG_LOOK[flag]} />;
+}
+
+/** The founder's own test shop (S4, U5): kept out of counts, Needs you and Meta. */
+export function TestBadge({ className }: { className?: string | undefined }) {
+  return (
+    <LookBadge
+      look={{ icon: <FlaskConicalIcon />, variant: 'invert-light', label: S.testBadge }}
+      className={className}
+    />
+  );
 }
 
 export function PaymentBadge({ status }: { status: PlanPaymentStatus }) {

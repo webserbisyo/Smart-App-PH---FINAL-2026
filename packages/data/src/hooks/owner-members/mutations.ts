@@ -79,6 +79,19 @@ export function useSaveMemberNote() {
   });
 }
 
+export function useRemoveMember() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { customerId: string }) => ownerMembers.removeMember(input),
+    onSuccess: (_ok, input) => {
+      qc.removeQueries({ queryKey: ownerMembersQk.member(input.customerId) });
+      void qc.invalidateQueries({ queryKey: ownerMembersQk.overview() });
+      void qc.invalidateQueries({ queryKey: ownerMembersQk.lists() });
+    },
+  });
+}
+
 export function useFindMember() {
   const { ownerMembers } = useAdapters();
   return useMutation({ mutationFn: (input: { code: string }) => ownerMembers.findMember(input) });

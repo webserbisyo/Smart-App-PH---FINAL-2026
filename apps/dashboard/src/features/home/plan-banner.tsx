@@ -1,0 +1,79 @@
+import type * as React from 'react';
+import { Link } from '@tanstack/react-router';
+import { CircleAlertIcon, CirclePauseIcon, ClockIcon, GiftIcon } from 'lucide-react';
+import { formatManila, manilaToDate, settingsWords, type Plan } from '@smartapp/core';
+import { usePlan } from '@smartapp/data';
+import { Button } from '@smartapp/ui/components/button';
+import { Notice, type NoticeTone } from '@/app/notice';
+
+const W = settingsWords.plan;
+// The trial warning shows in its last 3 days (T132, U2).
+const TRIAL_WARN_MS = 3 * 24 * 60 * 60 * 1000;
+
+const dayLabel = (date: string) => formatManila(manilaToDate(date, '12:00'), 'date');
+
+function planLine(
+  plan: Plan,
+  now: Date,
+): { tone: NoticeTone; icon: React.ReactNode; text: string } | null {
+  // A payment waiting for our check: Settings › Plan says so; Home stays quiet.
+  if (plan.pending) return null;
+  switch (plan.status) {
+    case 'trial': {
+      if (!plan.trialEndsAt) return null;
+      const left = new Date(plan.trialEndsAt).getTime() - now.getTime();
+      return left <= TRIAL_WARN_MS
+        ? {
+            tone: 'brand',
+            icon: <GiftIcon className="size-4" />,
+            text: W.trialNotice(formatManila(plan.trialEndsAt, 'date')),
+          }
+        : null;
+    }
+    case 'due':
+      return plan.paidUntil
+        ? {
+            tone: 'warning',
+            icon: <ClockIcon className="size-4" />,
+            text: W.dueNotice(dayLabel(plan.paidUntil)),
+          }
+        : null;
+    case 'overdue':
+      return {
+        tone: 'error',
+        icon: <CircleAlertIcon className="size-4" />,
+        text: W.overdueNotice(plan.graceUntil ? dayLabel(plan.graceUntil) : ''),
+      };
+    case 'paused':
+      return { tone: 'error', icon: <CirclePauseIcon className="size-4" />, text: W.pausedNotice };
+    case 'active':
+      return null;
+  }
+}
+
+/**
+ * The plan on Home (T132, U2): the trial's last 3 days, due, unpaid or paused, with Pay now. The same words
+ * as Settings › Plan, so the owner learns before the shop pauses.
+ */
+export function PlanBanner({ now }: { now: Date }) {
+  const plan = usePlan();
+  const line = plan.data ? planLine(plan.data, now) : null;
+  if (!line) return null;
+  return (
+    <Notice
+      tone={line.tone}
+      icon={line.icon}
+      action={
+        <Button
+          variant={line.tone === 'error' ? 'default' : 'outline'}
+          className="h-11 w-full sm:w-auto md:h-8"
+          render={<Link to="/settings/plan" />}
+        >
+          {W.pay}
+        </Button>
+      }
+    >
+      {line.text}
+    </Notice>
+  );
+}

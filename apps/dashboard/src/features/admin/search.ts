@@ -12,6 +12,8 @@ export const AdminShopsSearchSchema = z.object({
   q: z.string().max(60).optional().catch(undefined),
   shop: z.string().min(1).max(64).optional().catch(undefined),
   tab: PanelTabEnum.optional().catch(undefined),
+  // "Show test shops" (S4): off by default, so test shops stay out of the rows and chip counts.
+  test: z.boolean().optional().catch(undefined),
 });
 export type AdminShopsSearch = z.infer<typeof AdminShopsSearchSchema>;
 
@@ -30,6 +32,7 @@ export function useAdminShopsSearch(): AdminShopsSearch {
     q: search.q,
     shop: search.shop,
     tab: search.tab,
+    test: search.test,
   });
 }
 

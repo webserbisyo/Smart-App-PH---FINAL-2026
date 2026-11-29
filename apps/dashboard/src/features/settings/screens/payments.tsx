@@ -31,6 +31,8 @@ import { Notice } from '@/app/notice';
 import { orderPhotoSrc } from '@/app/orders/order-photo';
 import { PesoInput } from '@/app/peso-input';
 import { useShop } from '@/app/shop';
+import { useSupport } from '@/app/support';
+import { SupportLockedNotice } from '@/app/support-locked';
 import { PaymentsPreview } from '../previews.js';
 import {
   SaveBar,
@@ -96,6 +98,8 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   const shop = useShop();
   const { draft, setDraft, dirty, reset } = useDraft<PaymentSettings>(settings.payments);
   const savePayments = useSavePayments();
+  // Payment accounts are locked in help mode (T132 Q3): the API refuses them too.
+  const helping = useSupport() !== null;
   const section = useSectionSave(settingsWords.sectionTitles.payments);
   // New QR photos show from this phone until the page reloads.
   const [previews, setPreviews] = React.useState<Record<string, string>>({});
@@ -145,6 +149,7 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
       id="payments"
       preview={<PaymentsPreview slug={shop.slug} payments={accounts} sampleTotal={SAMPLE_TOTAL} />}
     >
+      <SupportLockedNotice />
       {anySample ? (
         <Notice tone="warning" icon={<FlaskConicalIcon className="size-4" />}>
           {W.sample}
@@ -221,7 +226,7 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
 
       <SaveBar
         dirty={dirty}
-        valid={valid}
+        valid={valid && !helping}
         status={section.status}
         onDiscard={() => {
           reset();

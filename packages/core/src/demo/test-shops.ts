@@ -30,6 +30,7 @@ const BLANK_STOREFRONT: Storefront = {
     about: null,
     kind: 'food',
     isDemo: false,
+    isTest: true,
     logo: null,
     contact: {
       phone: null,

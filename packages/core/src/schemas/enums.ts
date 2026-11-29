@@ -633,6 +633,7 @@ export const ADMIN_NEED_KINDS = [
   'go_live',
   'tracking_failed',
   'overdue',
+  'paused',
   'trial_ending',
   'due',
   'storage',
