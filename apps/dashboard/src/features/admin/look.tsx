@@ -86,6 +86,11 @@ const PAYMENT_LOOK: Record<PlanPaymentStatus, Look> = {
     variant: 'destructive-light',
     label: adminWords.payments.status.rejected,
   },
+  voided: {
+    icon: <XCircleIcon />,
+    variant: 'secondary',
+    label: adminWords.payments.status.voided,
+  },
 };
 
 function LookBadge({ look, className }: { look: Look; className?: string | undefined }) {

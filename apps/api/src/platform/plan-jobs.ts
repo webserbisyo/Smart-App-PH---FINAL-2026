@@ -142,6 +142,16 @@ export class PlanJobs {
     });
   }
 
+  /** Retry keys live a day (T134, audit S6): long enough for any retry, short enough to stay small. */
+  @Cron('15 3 * * *', { name: 'request-keys', timeZone: 'Asia/Manila' })
+  async oldRequestKeys(): Promise<void> {
+    await this.jobs.runLocked('request-keys', async () => {
+      await this.db.tx.execute(
+        sql`delete from public.request_keys where created_at < now() - interval '1 day'`,
+      );
+    });
+  }
+
   @Cron('0 8 * * *', { name: 'daily-summary', timeZone: 'Asia/Manila' })
   async dailySummary(now: Date = new Date()): Promise<boolean> {
     const to = this.adminEmail;

@@ -44,7 +44,7 @@ import {
 import type { CallerUser } from '../auth/caller.js';
 import { TrackWriter } from '../platform/track-writer.js';
 
-const SavedLeadSchema = z.object({ lead_id: z.string().nullable(), is_new: z.boolean() });
+const SavedLeadSchema = z.object({ lead_id: z.string(), is_new: z.boolean() });
 
 /** The visitor's or owner's own request, for Meta (T118 Q2): never the founder's. */
 export interface RequestClient {
@@ -100,7 +100,17 @@ export class ShopService {
    * Sign-up step 1 (T89): saved before any account exists, with Meta's Lead (the browser's event id). One open
    * lead per email (T132): Next again, or starting over later, updates the same lead and sends no second Lead.
    */
+  /** Whether this email already owns or works at a shop (sign-up step 1 and the account step, T134). */
+  async accountHasShop(email: string): Promise<boolean> {
+    const result = await this.db.tx.execute(
+      sql`select private.account_has_shop(${email}) as has_shop`,
+    );
+    return z.array(z.object({ has_shop: z.boolean() })).parse(result.rows)[0]?.has_shop === true;
+  }
+
   async saveSignupLead(input: SignupLeadInput, client: RequestClient): Promise<SignupLeadResult> {
+    // An owner who already has a shop is told to log in: no new lead, no Meta Lead (audit S2).
+    if (await this.accountHasShop(input.email)) throw new ApiFailure('email_taken', 409);
     // A trusted function: the API's role may add a lead but not read one back (RLS).
     const result = await this.db.tx.execute(sql`
       select lead_id, is_new from private.save_signup_lead(
@@ -109,8 +119,7 @@ export class ShopService {
     const saved = SavedLeadSchema.array().parse(result.rows)[0];
     if (!saved) throw new ApiFailure('unknown', 500);
     const leadId = saved.lead_id;
-    // No lead for an email that already runs a shop (T135), and no Meta Lead for an old one.
-    if (leadId === null || !saved.is_new) return { leadId, isNew: false };
+    if (!saved.is_new) return { leadId, isNew: false };
     await this.track.write({
       name: 'Lead',
       eventId: input.eventId,
@@ -237,7 +246,8 @@ export class ShopService {
       via: 'browser_server',
       status: 'queued',
       tenantId: shopId,
-      leadId: input.leadId,
+      // The lead really claimed, never the page's id (it may be gone, audit S9).
+      leadId: lead?.id ?? null,
       person: {
         email: user.email,
         phone: lead?.phone ?? null,
@@ -358,13 +368,14 @@ export class ShopService {
   private async claimLead(
     leadId: string | null,
     email: string,
-  ): Promise<{ channel: string; campaign: string | null; phone: string } | null> {
+  ): Promise<{ id: string; channel: string; campaign: string | null; phone: string } | null> {
     const result = await this.db.tx.execute<{
+      id: string;
       channel: string;
       campaign: string | null;
       phone: string;
     }>(
-      sql`select channel, campaign, phone from private.claim_signup_lead(${leadId}::uuid, ${email})`,
+      sql`select id, channel, campaign, phone from private.claim_signup_lead(${leadId}::uuid, ${email})`,
     );
     return result.rows[0] ?? null;
   }

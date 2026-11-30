@@ -945,14 +945,14 @@ isOneToOne: false
                   ]
                 },"plan_payments": {
                   Row: {
-                    "amount": number,"covers_until": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"method": string,"months": number,"proof_media_id": string | null,"recorded_by": string | null,"reference": string | null,"reference_norm": string | null,"reject_reason": string | null,"status": string,"tenant_id": string
+                    "amount": number,"covers_until": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"method": string,"months": number,"paid_until_after": string | null,"paid_until_before": string | null,"proof_media_id": string | null,"receipt_no": string | null,"recorded_by": string | null,"reference": string | null,"reference_norm": string | null,"reject_reason": string | null,"shop_name": string | null,"status": string,"tenant_id": string | null,"trial_ends_before": string | null,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"covers_until": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method": string,"months": number,"proof_media_id"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"status"?: string,"tenant_id": string
+                    "amount": number,"covers_until": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method": string,"months": number,"paid_until_after"?: string | null,"paid_until_before"?: string | null,"proof_media_id"?: string | null,"receipt_no"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"shop_name"?: string | null,"status"?: string,"tenant_id"?: string | null,"trial_ends_before"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "amount"?: number,"covers_until"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method"?: string,"months"?: number,"proof_media_id"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"status"?: string,"tenant_id"?: string
+                    "amount"?: number,"covers_until"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method"?: string,"months"?: number,"paid_until_after"?: string | null,"paid_until_before"?: string | null,"proof_media_id"?: string | null,"receipt_no"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"shop_name"?: string | null,"status"?: string,"tenant_id"?: string | null,"trial_ends_before"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1124,6 +1124,20 @@ isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["tenant_id","id"]
     }
+                  ]
+                },"request_keys": {
+                  Row: {
+                    "created_at": string,"key": string,"response": Json | null,"route": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"key": string,"response"?: Json | null,"route": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"key"?: string,"response"?: Json | null,"route"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"reserved_slugs": {
                   Row: {

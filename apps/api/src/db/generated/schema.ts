@@ -11,6 +11,7 @@ import {
   inet,
   integer,
   jsonb,
+  pgSequence,
   pgTable,
   primaryKey,
   smallint,
@@ -65,10 +66,15 @@ export const auditLog = pgTable(
       foreignColumns: [tenants.id],
       name: 'audit_log_tenant_id_fkey',
     }).onDelete('set null'),
+    index('audit_log_action').using(
+      'btree',
+      table.action.asc().nullsLast().op('timestamptz_ops'),
+      table.at.desc().nullsFirst().op('timestamptz_ops'),
+    ),
     index('audit_log_actor').using(
       'btree',
-      table.actorUserId.asc().nullsLast().op('timestamptz_ops'),
-      table.at.desc().nullsFirst().op('uuid_ops'),
+      table.actorUserId.asc().nullsLast().op('uuid_ops'),
+      table.at.desc().nullsFirst().op('timestamptz_ops'),
     ),
     index('audit_log_support_session').using(
       'btree',
@@ -76,7 +82,7 @@ export const auditLog = pgTable(
     ),
     index('audit_log_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
+      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
       table.at.desc().nullsFirst().op('uuid_ops'),
     ),
   ],
@@ -106,7 +112,7 @@ export const billingMessages = pgTable(
     check('billing_messages_check2', sql`(kind = 'extra_days'::text) = (days IS NOT NULL)`),
     check(
       'billing_messages_check3',
-      sql`(kind <> ALL (ARRAY['payment'::text, 'approved'::text, 'rejected'::text])) OR (payment_id IS NOT NULL)`,
+      sql`(kind <> ALL (ARRAY['payment'::text, 'approved'::text, 'rejected'::text, 'voided'::text])) OR (payment_id IS NOT NULL)`,
     ),
     check('billing_messages_days_check', sql`(days >= 1) AND (days <= 365)`),
     check(
@@ -115,8 +121,9 @@ export const billingMessages = pgTable(
     ),
     check(
       'billing_messages_kind_check',
-      sql`kind = ANY (ARRAY['payment'::text, 'approved'::text, 'rejected'::text, 'note'::text, 'photo'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'live'::text])`,
+      sql`kind = ANY (ARRAY['payment'::text, 'approved'::text, 'rejected'::text, 'note'::text, 'photo'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'live'::text, 'not_yet'::text, 'voided'::text])`,
     ),
+    check('billing_messages_not_yet', sql`(kind <> 'not_yet'::text) OR (text IS NOT NULL)`),
     check(
       'billing_messages_reason_check',
       sql`reason = ANY (ARRAY['amount_short'::text, 'unreadable'::text, 'reference_not_found'::text, 'wrong_account'::text])`,
@@ -1045,7 +1052,7 @@ export const notificationOutbox = pgTable(
     ),
     check(
       'notification_outbox_kind_check',
-      sql`kind = ANY (ARRAY['new_order'::text, 'payment_to_check'::text, 'storage'::text, 'plan_payment'::text, 'shop_live'::text, 'plan_reminder'::text, 'plan_answer'::text, 'help_started'::text])`,
+      sql`kind = ANY (ARRAY['new_order'::text, 'payment_to_check'::text, 'storage'::text, 'plan_payment'::text, 'shop_live'::text, 'plan_reminder'::text, 'plan_answer'::text, 'help_started'::text, 'go_live_not_yet'::text, 'plan_voided'::text])`,
     ),
     check('notification_outbox_payload_check', sql`jsonb_typeof(payload) = 'object'::text`),
     check(
@@ -1800,7 +1807,7 @@ export const planPayments = pgTable(
   'plan_payments',
   {
     id: uuid().defaultRandom().primaryKey().notNull(),
-    tenantId: uuid('tenant_id').notNull(),
+    tenantId: uuid('tenant_id'),
     months: smallint().notNull(),
     amount: integer().notNull(),
     method: text().notNull(),
@@ -1818,6 +1825,14 @@ export const planPayments = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    shopName: text('shop_name'),
+    receiptNo: text('receipt_no'),
+    paidUntilBefore: date('paid_until_before'),
+    trialEndsBefore: timestamp('trial_ends_before', { withTimezone: true, mode: 'string' }),
+    paidUntilAfter: date('paid_until_after'),
+    voidReason: text('void_reason'),
+    voidedAt: timestamp('voided_at', { withTimezone: true, mode: 'string' }),
+    voidedBy: uuid('voided_by'),
   },
   (table) => [
     check('plan_payments_amount_check', sql`amount > 0`),
@@ -1827,11 +1842,13 @@ export const planPayments = pgTable(
       'plan_payments_check2',
       sql`(method = ANY (ARRAY['gcash'::text, 'maya'::text])) OR (recorded_by IS NOT NULL)`,
     ),
+    check('plan_payments_kept_name', sql`(tenant_id IS NOT NULL) OR (shop_name IS NOT NULL)`),
     check(
       'plan_payments_method_check',
       sql`method = ANY (ARRAY['gcash'::text, 'maya'::text, 'bank'::text, 'cash'::text])`,
     ),
     check('plan_payments_months_check', sql`months = ANY (ARRAY[1, 3, 6])`),
+    check('plan_payments_receipt_no_check', sql`receipt_no ~ '^SA-[0-9]{4}-[0-9]{4,}$'::text`),
     check(
       'plan_payments_reference_check',
       sql`(char_length(reference) >= 1) AND (char_length(reference) <= 40)`,
@@ -1841,8 +1858,20 @@ export const planPayments = pgTable(
       sql`reject_reason = ANY (ARRAY['amount_short'::text, 'unreadable'::text, 'reference_not_found'::text, 'wrong_account'::text])`,
     ),
     check(
+      'plan_payments_shop_name_check',
+      sql`(char_length(shop_name) >= 1) AND (char_length(shop_name) <= 60)`,
+    ),
+    check(
       'plan_payments_status_check',
-      sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])`,
+      sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'voided'::text])`,
+    ),
+    check(
+      'plan_payments_void_reason_check',
+      sql`(char_length(void_reason) >= 2) AND (char_length(void_reason) <= 120)`,
+    ),
+    check(
+      'plan_payments_void',
+      sql`(status = 'voided'::text) = ((void_reason IS NOT NULL) AND (voided_at IS NOT NULL))`,
     ),
     foreignKey({
       columns: [table.decidedBy],
@@ -1863,7 +1892,12 @@ export const planPayments = pgTable(
       columns: [table.tenantId],
       foreignColumns: [tenants.id],
       name: 'plan_payments_tenant_id_fkey',
-    }).onDelete('cascade'),
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.voidedBy],
+      foreignColumns: [authUsers.id],
+      name: 'plan_payments_voided_by_fkey',
+    }).onDelete('set null'),
     index('plan_payments_decided_by').using(
       'btree',
       table.decidedBy.asc().nullsLast().op('uuid_ops'),
@@ -1881,15 +1915,31 @@ export const planPayments = pgTable(
       table.tenantId.asc().nullsLast().op('uuid_ops'),
       table.createdAt.desc().nullsFirst().op('uuid_ops'),
     ),
+    index('plan_payments_voided_by').using(
+      'btree',
+      table.voidedBy.asc().nullsLast().op('uuid_ops'),
+    ),
+    unique('plan_payments_receipt_no_key').on(table.receiptNo),
     unique('plan_payments_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('plan_payments_one_pending')
       .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
       .where(sql`(status = 'pending'::text)`),
     uniqueIndex('plan_payments_reference')
       .using('btree', table.referenceNorm.asc().nullsLast().op('text_ops'))
-      .where(sql`(status <> 'rejected'::text)`),
+      .where(
+        sql`((status = ANY (ARRAY['pending'::text, 'approved'::text])) AND (method = ANY (ARRAY['gcash'::text, 'maya'::text])))`,
+      ),
   ],
 );
+
+export const planReceiptNo = pgSequence('plan_receipt_no', {
+  startWith: '1',
+  increment: '1',
+  minValue: '1',
+  maxValue: '2147483647',
+  cache: '1',
+  cycle: false,
+});
 
 export const platformSettings = pgTable(
   'platform_settings',
@@ -2281,6 +2331,35 @@ export const pushSubscriptions = pgTable(
   ],
 );
 
+export const requestKeys = pgTable(
+  'request_keys',
+  {
+    userId: uuid('user_id').notNull(),
+    key: uuid().notNull(),
+    route: text().notNull(),
+    response: jsonb(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check(
+      'request_keys_route_check',
+      sql`(char_length(route) >= 1) AND (char_length(route) <= 200)`,
+    ),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [authUsers.id],
+      name: 'request_keys_user_id_fkey',
+    }).onDelete('cascade'),
+    index('request_keys_created_at').using(
+      'btree',
+      table.createdAt.asc().nullsLast().op('timestamptz_ops'),
+    ),
+    primaryKey({ columns: [table.key, table.userId], name: 'request_keys_pkey' }),
+  ],
+);
+
 export const reservedSlugs = pgTable(
   'reserved_slugs',
   {
@@ -2378,7 +2457,7 @@ export const shopActivity = pgTable(
     ),
     check(
       'shop_activity_kind_check',
-      sql`kind = ANY (ARRAY['signed_up'::text, 'asked'::text, 'approved'::text, 'payment_sent'::text, 'payment_approved'::text, 'payment_rejected'::text, 'payment_recorded'::text, 'payment_undone'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'closed'::text, 'reopened'::text, 'created_by_admin'::text])`,
+      sql`kind = ANY (ARRAY['signed_up'::text, 'asked'::text, 'approved'::text, 'payment_sent'::text, 'payment_approved'::text, 'payment_rejected'::text, 'payment_recorded'::text, 'payment_undone'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'closed'::text, 'reopened'::text, 'created_by_admin'::text, 'not_yet'::text, 'payment_voided'::text, 'close_cancelled'::text])`,
     ),
     check('shop_activity_minutes_check', sql`minutes >= 1`),
     check('shop_activity_note_check', sql`char_length(note) <= 300`),
@@ -2829,14 +2908,14 @@ export const supportSessions = pgTable(
       foreignColumns: [tenants.id],
       name: 'support_sessions_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('support_sessions_admin')
-      .using('btree', table.adminUserId.asc().nullsLast().op('uuid_ops'))
-      .where(sql`(ended_at IS NULL)`),
     index('support_sessions_tenant').using(
       'btree',
       table.tenantId.asc().nullsLast().op('timestamptz_ops'),
       table.startedAt.desc().nullsFirst().op('timestamptz_ops'),
     ),
+    uniqueIndex('support_sessions_one_open')
+      .using('btree', table.adminUserId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(ended_at IS NULL)`),
   ],
 );
 
@@ -3017,7 +3096,7 @@ export const trackEvents = pgTable(
     ),
     check(
       'track_events_problem_check',
-      sql`problem = ANY (ARRAY['token_expired'::text, 'rejected'::text, 'timeout'::text, 'no_match_data'::text, 'off'::text, 'too_old'::text, 'not_approved'::text, 'demo_shop'::text, 'test_shop'::text, 'help_mode'::text, 'admin'::text])`,
+      sql`problem = ANY (ARRAY['token_expired'::text, 'rejected'::text, 'timeout'::text, 'no_match_data'::text, 'off'::text, 'too_old'::text, 'not_approved'::text, 'demo_shop'::text, 'test_shop'::text, 'help_mode'::text, 'admin'::text, 'no_test_code'::text, 'voided'::text])`,
     ),
     check(
       'track_events_reason_check',

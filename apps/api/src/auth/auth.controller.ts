@@ -8,7 +8,7 @@ import {
   ResetPasswordInputSchema,
   SecondStepCodeInputSchema,
   SignUpSchema,
-  VerifyCodeInputSchema,
+  SignUpVerifyInputSchema,
   type ChangePasswordInput,
   type EmailInput,
   type LoginInput,
@@ -19,7 +19,7 @@ import {
   type SecondStepSetup,
   type SendCodeResult,
   type SignUpInput,
-  type VerifyCodeInput,
+  type SignUpVerifyInput,
 } from '@smartapp/core';
 import type { Request, Response } from 'express';
 import { ApiFailure, notFound } from '../common/api-failure.js';
@@ -147,13 +147,17 @@ export class AuthController {
   @HttpCode(200)
   @Throttle(CODE_LIMIT)
   async verifySignUp(
-    @Body({ schema: VerifyCodeInputSchema }) body: VerifyCodeInput,
+    @Body({ schema: SignUpVerifyInputSchema }) body: SignUpVerifyInput,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<OwnerSession> {
     const session = await this.auth.verifySignupCode(body.email, body.code, clientInfo(req));
+    // A password sent with the code (T134 S1) is set now; the sign-up form sends it on the shop step instead
+    // (T135), so the session says whether that step still needs one.
+    if (body.password) await this.auth.setPassword(session.user.id, body.password);
     this.sessions.start(res, session);
-    return sessionWithStep(this.auth, this.secondStep, session.user);
+    const user = body.password ? { ...session.user, viaCode: false } : session.user;
+    return sessionWithStep(this.auth, this.secondStep, user);
   }
 
   @Post('sign-up/resend')

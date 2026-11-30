@@ -153,7 +153,7 @@ describe('owner accounts through NestJS (phase 2)', () => {
       .send({ email: ` ${email} `, password: 'brand-new-pass-1' })
       .expect(200);
     expect(login.body.needsPassword).toBe(false);
-    // An owner who fills step 1 again is no new lead.
+    // An owner who fills step 1 again is told to log in (T134 S2), not saved as a new lead.
     const lead = await phone(app)
       .post('/signup/leads')
       .send({
@@ -167,8 +167,8 @@ describe('owner accounts through NestJS (phase 2)', () => {
         fbc: null,
         pageUrl: 'http://localhost:5173/signup',
       })
-      .expect(201);
-    expect(lead.body).toEqual({ leadId: null, isNew: false });
+      .expect(409);
+    expect(lead.body.code).toBe('email_taken');
   });
 
   it('a taken name still gets a free link', async () => {

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Link } from '@tanstack/react-router';
 import { ArrowRightIcon, CheckIcon, PackageIcon, UtensilsIcon } from 'lucide-react';
 import {
   ApiErrorSchema,
@@ -179,6 +180,7 @@ export function SignupForm({
   const [codeNote, setCodeNote] = React.useState<string | null>(null);
   const [resendAt, setResendAt] = React.useState<string | null>(saved?.resendAt ?? null);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [emailTaken, setEmailTaken] = React.useState(false);
   const checking = React.useRef(false);
   const heading = React.useRef<HTMLHeadingElement>(null);
 
@@ -214,6 +216,7 @@ export function SignupForm({
     if (!phone.ok) return;
     const eventId = newEventId('Lead');
     setCodeNote(null);
+    setEmailTaken(false);
     try {
       await nextAction.run(async () => {
         let lead = leadId;
@@ -231,8 +234,10 @@ export function SignupForm({
           // One Lead per person (T132): Back then Next, or starting over, reuses the same lead.
           if (res.isNew) pixelTrack('Lead', eventId);
         } catch (err) {
-          // A lead that didn't save never stops a sign-up; no connection does.
-          if (codeOf(err) === 'offline') throw err;
+          // A lead that didn't save never stops a sign-up; no connection does, and an email that already
+          // runs a shop is told to log in (T134 S2).
+          const c = codeOf(err);
+          if (c === 'offline' || c === 'email_taken') throw err;
         }
         setLeadId(lead);
         let wait: string;
@@ -259,6 +264,10 @@ export function SignupForm({
       goTo(2);
     } catch (err) {
       const c = codeOf(err);
+      if (c === 'email_taken') {
+        setEmailTaken(true);
+        return;
+      }
       setFormError(c === 'offline' ? W.offline : c === 'unknown' ? W.error : errorWords(c));
     }
   };
@@ -433,7 +442,7 @@ export function SignupForm({
               </Field>
               {/* Laptops: email and mobile side by side, so the whole step fits one screen. */}
               <div className="grid gap-7 lg:grid-cols-2 lg:gap-4">
-                <Field data-invalid={show(yp, 'email') ? true : undefined}>
+                <Field data-invalid={show(yp, 'email') || emailTaken ? true : undefined}>
                   <FieldLabel htmlFor="su-email">{W.you.email}</FieldLabel>
                   <Input
                     id="su-email"
@@ -444,10 +453,20 @@ export function SignupForm({
                     placeholder={W.you.emailPlaceholder}
                     value={you.email}
                     maxLength={254}
-                    aria-invalid={show(yp, 'email') ? true : undefined}
-                    onChange={(e) => setYou({ ...you, email: e.target.value })}
+                    aria-invalid={show(yp, 'email') || emailTaken ? true : undefined}
+                    onChange={(e) => {
+                      setEmailTaken(false);
+                      setYou({ ...you, email: e.target.value });
+                    }}
                   />
-                  {show(yp, 'email') ? (
+                  {emailTaken ? (
+                    <FieldError>
+                      {W.emailTaken}{' '}
+                      <Link to="/login" className="underline underline-offset-4">
+                        {W.logIn}
+                      </Link>
+                    </FieldError>
+                  ) : show(yp, 'email') ? (
                     <FieldError>{yp.email}</FieldError>
                   ) : (
                     <FieldDescription>{W.you.emailHelp}</FieldDescription>

@@ -43,6 +43,7 @@ const BookRowSchema = z.object({
   storage_limit_bytes: z.coerce.number(),
   trial_ends_at: TimeSchema.nullable(),
   paid_until: TimeSchema.nullable(),
+  closes_on: TimeSchema.nullable(),
 });
 
 export interface PlanBookRow {
@@ -58,6 +59,8 @@ export interface PlanBookRow {
   storageLimitBytes: number;
   trialEndsAt: string | null;
   paidUntil: string | null;
+  // Closing at the end of the paid days (T88), else null.
+  closesOn: string | null;
 }
 
 const PaymentRowSchema = z.object({
@@ -72,6 +75,8 @@ const PaymentRowSchema = z.object({
   created_at: TimeSchema,
   decided_at: TimeSchema.nullable(),
   recorded_by: z.string().nullable(),
+  receipt_no: z.string().nullable(),
+  void_reason: z.string().nullable(),
   bucket: z.string().nullable(),
   path: z.string().nullable(),
 });
@@ -119,11 +124,16 @@ export class PlanReader {
     @Inject(MediaStorage) private readonly storage: MediaStorage,
   ) {}
 
-  async book(shopId: string): Promise<PlanBookRow> {
+  /**
+   * The shop's plan row. `lock` holds the row until the request ends, so two plan changes at once (Approve
+   * and Record, two taps on Give extra days) run one after the other and each adds its own days (audit M4).
+   * Every plan write locks the shop first, then a payment, so they never wait on each other in a circle.
+   */
+  async book(shopId: string, lock = false): Promise<PlanBookRow> {
     const result = await this.db.tx.execute(sql`
       select id, slug, name, kind, city, stage, is_demo, is_test, price_monthly, storage_limit_bytes,
-        trial_ends_at, paid_until
-      from public.tenants where id = ${shopId}::uuid`);
+        trial_ends_at, paid_until, closes_on
+      from public.tenants where id = ${shopId}::uuid ${lock ? sql`for update` : sql``}`);
     const row = BookRowSchema.array().parse(result.rows)[0];
     if (!row) throw notFound();
     return {
@@ -139,6 +149,7 @@ export class PlanReader {
       storageLimitBytes: row.storage_limit_bytes,
       trialEndsAt: iso(row.trial_ends_at),
       paidUntil: day(row.paid_until),
+      closesOn: day(row.closes_on),
     };
   }
 
@@ -162,13 +173,15 @@ export class PlanReader {
   }
 
   /** Newest first, with the facts Super Admin shows beside each. */
-  async payments(shopId: string): Promise<(PlanPayment & AdminPaymentFacts)[]> {
+  async payments(shopId: string | null): Promise<(PlanPayment & AdminPaymentFacts)[]> {
+    // null: the payments kept from shops deleted forever (T134, audit M2).
+    const shop = shopId === null ? sql`p.tenant_id is null` : sql`p.tenant_id = ${shopId}::uuid`;
     const result = await this.db.tx.execute(sql`
       select p.id, p.months, p.amount, p.method, p.reference, p.status, p.reject_reason, p.covers_until,
-        p.created_at, p.decided_at, p.recorded_by, m.bucket, m.path
+        p.created_at, p.decided_at, p.recorded_by, p.receipt_no, p.void_reason, m.bucket, m.path
       from public.plan_payments p
       left join public.media_files m on m.id = p.proof_media_id and m.deleted_at is null
-      where p.tenant_id = ${shopId}::uuid
+      where ${shop}
       order by p.created_at desc`);
     const rows = PaymentRowSchema.array().parse(result.rows);
     return Promise.all(
@@ -184,6 +197,8 @@ export class PlanReader {
           coversUntil: day(r.covers_until),
           rejectReason: r.reject_reason,
           proofUrl: await this.photoUrl(r.bucket, r.path),
+          receiptNo: r.receipt_no,
+          voidReason: r.void_reason,
         }),
         reviewedAt: iso(r.decided_at),
         recorded: r.recorded_by !== null,

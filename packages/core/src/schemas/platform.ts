@@ -66,8 +66,7 @@ export const SignupLeadInputSchema = z.object({
 export type SignupLeadInput = z.infer<typeof SignupLeadInputSchema>;
 
 export const SignupLeadResultSchema = z.object({
-  // Null for an email that already runs a shop (T135): no lead and no Meta Lead for an owner.
-  leadId: IdSchema.nullable(),
+  leadId: IdSchema,
   // False when this person already had an open lead (Next again, or starting over): no second Meta Lead.
   isNew: z.boolean().default(true),
 });
@@ -293,6 +292,22 @@ export const RecordPlanPaymentInputSchema = z.object({
 });
 export type RecordPlanPaymentInput = z.infer<typeof RecordPlanPaymentInputSchema>;
 
+// Void a payment (T134, audit S16): an approved payment that should not count (a mistake, money sent back).
+// Its days come off the shop's plan; the receipt number stays, marked voided.
+export const VoidPlanPaymentInputSchema = z.object({
+  shopId: IdSchema,
+  paymentId: IdSchema,
+  reason: z.string().trim().min(2).max(120),
+});
+export type VoidPlanPaymentInput = z.infer<typeof VoidPlanPaymentInputSchema>;
+
+// "Not yet" on going live (T134, audit S14): the shop goes back to setting up and the owner reads what to fix.
+export const NotYetInputSchema = z.object({
+  shopId: IdSchema,
+  text: z.string().trim().min(2).max(300),
+});
+export type NotYetInput = z.infer<typeof NotYetInputSchema>;
+
 export const ExtendDaysInputSchema = z.object({
   shopId: IdSchema,
   days: z.number().int().min(1).max(30),
@@ -360,7 +375,8 @@ export type SupportSession = z.infer<typeof SupportSessionSchema>;
 // ---------- payments ----------
 
 export const AdminPaymentSchema = PlanPaymentSchema.extend({
-  shopId: IdSchema,
+  // Null once the shop was deleted forever: its money stays in the list and the totals (T134, audit M2).
+  shopId: IdSchema.nullable(),
   shopName: z.string().min(1).max(60),
   reviewedAt: IsoDateTimeSchema.nullable(),
   // Entered by the founder (Record a payment), not sent by the owner.
@@ -459,6 +475,8 @@ export const TrackingSummarySchema = z.object({
   connected: z.boolean(),
   sending: z.boolean(),
   testMode: z.boolean(),
+  // The server has Meta's test code (META_TEST_EVENT_CODE). Without it test events wait (T134, audit S3).
+  testCodeSet: z.boolean().default(true),
   lastEventAt: IsoDateTimeSchema.nullable(),
   byAd: z.array(TrackingByAdSchema),
   events: z.array(TrackEventSchema),
