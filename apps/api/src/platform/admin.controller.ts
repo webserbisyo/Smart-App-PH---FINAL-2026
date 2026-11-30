@@ -168,6 +168,7 @@ export class AdminController {
               facebookPage: null,
               brandColor: null,
             },
+            password: null,
             eventId: `admin:${randomUUID()}`,
             fbp: null,
             fbc: null,

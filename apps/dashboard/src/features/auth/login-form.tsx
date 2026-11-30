@@ -9,11 +9,14 @@ import {
   LoginSchema,
   PLAN_TRIAL_DAYS,
   previewWords,
+  signupWords,
   words,
   type LoginInput,
 } from '@smartapp/core';
 import { errorCodeOf, useSignIn } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
+import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
+import { MailIcon } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -35,6 +38,7 @@ import { env } from '@/app/env';
 import { ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { PasswordInput } from './password-input.js';
+import { clearSignupDraft, readSignupDraft } from './signup-draft.js';
 
 /**
  * What a failed login says (rule 12: one answer for every wrong email or password). Only a wait, no connection or
@@ -54,6 +58,8 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
   const isOffline = !isOnline;
   const signIn = useSignIn(ownerAuth);
   const [formError, setFormError] = useState<string | null>(null);
+  // A sign-up left on the code step (T135): an installed app reopens here, so it offers the way back.
+  const [pending, setPending] = useState(() => readSignupDraft());
 
   const {
     register,
@@ -92,7 +98,31 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
           </CardTitle>
           <CardDescription>{authWords.welcomeLine}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-6">
+          {pending ? (
+            <Alert>
+              <MailIcon aria-hidden="true" />
+              <AlertTitle>{signupWords.resume.title}</AlertTitle>
+              <AlertDescription className="flex flex-col gap-3">
+                <span className="break-words">{signupWords.resume.line(pending.email)}</span>
+                <span className="flex flex-wrap gap-2">
+                  <Button className="h-11" nativeButton={false} render={<Link to="/signup" />}>
+                    {signupWords.resume.action}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-11"
+                    onClick={() => {
+                      clearSignupDraft();
+                      setPending(null);
+                    }}
+                  >
+                    {signupWords.resume.startOver}
+                  </Button>
+                </span>
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <form onSubmit={(e) => void handleSubmit(onSubmit)(e)}>
             <FieldGroup>
               {formError ? <FieldError>{formError}</FieldError> : null}

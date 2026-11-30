@@ -11,6 +11,8 @@ export interface CallerUser {
   demoOwner?: boolean | undefined;
   // This login passed the authenticator app code (Supabase's aal2), for Super Admin's second step (T118 Q16).
   aal2?: boolean | undefined;
+  // This login came from an email code rather than a password (Supabase's amr), T135.
+  viaCode?: boolean | undefined;
 }
 
 /** The caller's shop, from tenant_members (rule 12: never from the URL or body). */

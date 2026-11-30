@@ -63,6 +63,15 @@ function claimsOf(email: string): UserClaims {
   return { userId: `mock-${email}`, email, fullName: account?.fullName, isAdmin: false };
 }
 
+/** The password a sample owner chose on the shop step (T135), so Log in works with it afterwards. */
+export function setMockOwnerPassword(email: string, password: string): void {
+  const state = load();
+  save({
+    ...state,
+    accounts: state.accounts.map((a) => (a.email === email ? { ...a, password } : a)),
+  });
+}
+
 /** The signed-in sample owner, for the mock store (who registers a shop, whose profile). */
 export function currentMockOwner(): UserClaims | null {
   const email = load().signedIn;
@@ -83,17 +92,17 @@ export const mockOwnerAuth: OwnerAuth = {
   signOut: async () => {
     save({ ...load(), signedIn: null });
   },
-  signUp: async ({ email, fullName, password }) => {
+  // The email code comes first (T135); the password is chosen on the shop step, so it starts empty here.
+  signUp: async ({ email, fullName }) => {
     const state = load();
     const address = clean(email);
-    const existing = state.accounts.find((a) => a.email === address);
-    if (existing?.confirmed) fail('email_taken', 409);
-    const others = state.accounts.filter((a) => a.email !== address);
+    // An email with an account just gets a new code, like the real API.
+    if (state.accounts.some((a) => a.email === address)) return sent();
     save({
       ...state,
       accounts: [
-        ...others,
-        { email: address, fullName: fullName.trim(), password, confirmed: false },
+        ...state.accounts,
+        { email: address, fullName: fullName.trim(), password: '', confirmed: false },
       ],
     });
     return sent();
@@ -107,7 +116,7 @@ export const mockOwnerAuth: OwnerAuth = {
       accounts: state.accounts.map((a) => (a.email === address ? { ...a, confirmed: true } : a)),
       signedIn: address,
     });
-    return claimsOf(address);
+    return { ...claimsOf(address), needsPassword: true };
   },
   resendSignupCode: async () => sent(),
   sendResetCode: async () => sent(),

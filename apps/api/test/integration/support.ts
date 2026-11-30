@@ -85,10 +85,12 @@ export function shopInput(
   shopName: string,
   kind: 'food' | 'retail' = 'food',
   leadId: string | null = null,
+  password: string | null = null,
 ) {
   return {
     leadId,
     shop: { shopName, kind, city: 'Quezon City', facebookPage: '', brandColor: '#ff6600' },
+    password,
     eventId: `test-${randomUUID()}`,
     fbp: null,
     fbc: null,

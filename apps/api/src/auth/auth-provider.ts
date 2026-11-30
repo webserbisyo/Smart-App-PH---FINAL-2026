@@ -13,6 +13,8 @@ export interface AuthUser {
   isAdmin: boolean;
   // A demo shop's owner login (app_metadata.demo_shop, set only by `seed:demo`).
   demoOwner?: boolean | undefined;
+  // This login came from an email code rather than a password (T135): the shop step asks for a password.
+  viaCode?: boolean | undefined;
 }
 
 /** What went wrong, already in our closed list (the engine's own text never reaches a screen). */
@@ -40,11 +42,11 @@ export interface ClientInfo {
  */
 export interface AuthProvider {
   signInWithPassword(email: string, password: string, client: ClientInfo): Promise<AuthSession>;
-  /** Makes the account and emails the 6-digit code; nothing is signed in until the code is typed. */
-  signUp(
-    input: { email: string; password: string; fullName: string },
-    client: ClientInfo,
-  ): Promise<void>;
+  /**
+   * Sign-up step 1 (T135): emails the 6-digit code, making the account the first time (no password yet).
+   * The same answer whether or not the email has an account; nothing is signed in until the code is typed.
+   */
+  signUp(input: { email: string; fullName: string }, client: ClientInfo): Promise<void>;
   verifySignupCode(email: string, code: string, client: ClientInfo): Promise<AuthSession>;
   /**
    * A member's 6-digit sign-in code (launch phase 6, D2): makes the account the first time. The code is

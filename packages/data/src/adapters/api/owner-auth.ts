@@ -20,6 +20,7 @@ function claimsOf(session: OwnerSession): UserClaims {
     fullName: session.fullName ?? undefined,
     isAdmin: session.isAdmin,
     demoOwner: session.demoOwner,
+    needsPassword: session.needsPassword,
     adminStep: session.adminStep,
   };
 }

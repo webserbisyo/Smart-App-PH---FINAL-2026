@@ -24,6 +24,7 @@ import {
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ApiFailure, notFound } from '../common/api-failure.js';
+import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { Db } from '../db/db.service.js';
 import {
   items,
@@ -43,7 +44,7 @@ import {
 import type { CallerUser } from '../auth/caller.js';
 import { TrackWriter } from '../platform/track-writer.js';
 
-const SavedLeadSchema = z.object({ lead_id: z.string(), is_new: z.boolean() });
+const SavedLeadSchema = z.object({ lead_id: z.string().nullable(), is_new: z.boolean() });
 
 /** The visitor's or owner's own request, for Meta (T118 Q2): never the founder's. */
 export interface RequestClient {
@@ -65,6 +66,7 @@ export class ShopService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(TrackWriter) private readonly track: TrackWriter,
+    @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
   ) {}
 
   async isSlugFree(slug: string): Promise<boolean> {
@@ -107,7 +109,8 @@ export class ShopService {
     const saved = SavedLeadSchema.array().parse(result.rows)[0];
     if (!saved) throw new ApiFailure('unknown', 500);
     const leadId = saved.lead_id;
-    if (!saved.is_new) return { leadId, isNew: false };
+    // No lead for an email that already runs a shop (T135), and no Meta Lead for an old one.
+    if (leadId === null || !saved.is_new) return { leadId, isNew: false };
     await this.track.write({
       name: 'Lead',
       eventId: input.eventId,
@@ -159,7 +162,16 @@ export class ShopService {
     input: RegisterShopInput,
     client: RequestClient,
   ): Promise<OwnerOnboarding> {
+    // The Super Admin and the demo shop logins never get a shop from sign-up (T133, T135).
+    if (user.isAdmin || user.demoOwner === true) throw new ApiFailure('not_allowed', 403);
+    // A double tap or a second tab waits here, then finds the first one's shop (T135): one answer, not a
+    // "link taken" error for a shop that was made.
+    await this.db.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${user.id}, 35))`);
     if (await this.shopIdOf(user.id)) throw new ApiFailure('already_has_shop', 409);
+    // An owner who came in with an email code chooses their password here (T135).
+    if (user.viaCode === true && !input.password) {
+      throw new ApiFailure('invalid_input', 400, { password: ['password_required'] });
+    }
     const [platform] = await this.db.tx
       .select({ priceMonthly: platformSettings.priceMonthly })
       .from(platformSettings)
@@ -216,6 +228,8 @@ export class ShopService {
         .set({ phone: lead.phone, updatedAt: sql`now()` })
         .where(eq(profiles.id, user.id));
     }
+    // Last, so a refused password undoes the whole shop with the transaction.
+    if (input.password) await this.auth.setPassword(user.id, input.password);
     const fromLead = lead ? await this.leadCookies(shopId) : null;
     await this.track.write({
       name: 'CompleteRegistration',

@@ -70,6 +70,7 @@ import type { OnboardingAdapter, PlatformAdapter } from '../adapters/types';
 import type { PlanBook } from './settings';
 import type { MockScenario } from './scenario-state';
 import { mulberry32 } from './rng';
+import { setMockOwnerPassword } from './owner-auth';
 import type { PlatformSetupState } from './platform-setup';
 
 const DAY = 86_400_000;
@@ -1202,6 +1203,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const parsed = RegisterShopInputSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400);
         const d = parsed.data;
+        if (d.password) setMockOwnerPassword(claims.email, d.password);
         // The owner's open lead by email too, as the API does (T132).
         const lead =
           leads.find((l) => l.id === d.leadId) ??

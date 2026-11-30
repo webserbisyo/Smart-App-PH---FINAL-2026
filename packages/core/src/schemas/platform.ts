@@ -2,6 +2,7 @@
 // plan payment and tracking event in one place, so nothing needs SQL. Shops and payments here come from
 // NestJS for the platform admin only; another person gets Not found (rule 12).
 import { z } from 'zod';
+import { NewPasswordSchema } from './auth.js';
 import { ShopKindEnum } from './demo-shop.js';
 import { CentavosSchema, IdSchema, IsoDateSchema, IsoDateTimeSchema } from './common.js';
 import {
@@ -65,7 +66,8 @@ export const SignupLeadInputSchema = z.object({
 export type SignupLeadInput = z.infer<typeof SignupLeadInputSchema>;
 
 export const SignupLeadResultSchema = z.object({
-  leadId: IdSchema,
+  // Null for an email that already runs a shop (T135): no lead and no Meta Lead for an owner.
+  leadId: IdSchema.nullable(),
   // False when this person already had an open lead (Next again, or starting over): no second Meta Lead.
   isNew: z.boolean().default(true),
 });
@@ -97,6 +99,8 @@ export type SignupShopInput = z.infer<typeof SignupShopInputSchema>;
 export const RegisterShopInputSchema = z.object({
   leadId: IdSchema.nullable(),
   shop: SignupShopInputSchema,
+  // The owner's password (T135), chosen after the email code; null when they logged in with one.
+  password: NewPasswordSchema.nullable().default(null),
   eventId: z.string().min(8).max(80),
   fbp: FbIdSchema,
   fbc: FbIdSchema,

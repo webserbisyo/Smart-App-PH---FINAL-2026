@@ -43,6 +43,7 @@ function sessionOf(user: AuthUser | CallerUser): OwnerSession {
     fullName: user.fullName,
     isAdmin: user.isAdmin,
     demoOwner: user.demoOwner === true,
+    needsPassword: user.viaCode === true,
     adminStep: null,
   };
 }
@@ -136,14 +137,8 @@ export class AuthController {
     @Body({ schema: SignUpSchema }) body: SignUpInput,
     @Req() req: Request,
   ): Promise<SendCodeResult> {
-    await this.auth.signUp(
-      {
-        email: body.email.trim().toLowerCase(),
-        password: body.password,
-        fullName: body.fullName.trim(),
-      },
-      clientInfo(req),
-    );
+    // The same answer for every email (rule 12): a new account, an unconfirmed one or an owner's all get a code.
+    await this.auth.signUp({ email: body.email, fullName: body.fullName }, clientInfo(req));
     return codeSent();
   }
 
