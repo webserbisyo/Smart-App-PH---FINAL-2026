@@ -26,6 +26,7 @@ function userOf(user: User): AuthUser {
     email: user.email ?? '',
     fullName: typeof fullName === 'string' && fullName.length > 0 ? fullName : null,
     isAdmin: user.app_metadata['platform_admin'] === true,
+    demoOwner: typeof user.app_metadata['demo_shop'] === 'string',
   };
 }
 

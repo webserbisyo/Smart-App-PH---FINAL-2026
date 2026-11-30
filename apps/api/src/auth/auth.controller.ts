@@ -42,6 +42,7 @@ function sessionOf(user: AuthUser | CallerUser): OwnerSession {
     email: user.email,
     fullName: user.fullName,
     isAdmin: user.isAdmin,
+    demoOwner: user.demoOwner === true,
     adminStep: null,
   };
 }

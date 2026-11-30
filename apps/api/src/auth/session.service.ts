@@ -66,6 +66,7 @@ export class SessionService {
         email: typeof payload['email'] === 'string' ? payload['email'] : '',
         fullName: typeof fullName === 'string' && fullName.length > 0 ? fullName : null,
         isAdmin: appMeta['platform_admin'] === true,
+        demoOwner: typeof appMeta['demo_shop'] === 'string',
         aal2: payload['aal'] === 'aal2',
       };
     } catch (error) {

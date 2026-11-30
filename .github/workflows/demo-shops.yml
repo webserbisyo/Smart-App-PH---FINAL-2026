@@ -1,0 +1,85 @@
+name: Load the demo shops (dev)
+
+# The 5 demo shops on staging (founder yes, 2026-11-30): Kanto Smash, AquaLinis, Tala Apparel, Kape Juan and
+# Lola Remy at their real links, owned by the demo owner logins (`seed:demo`). It runs the API's own seed script
+# (`SEED_SET=demo`) against the DEV database only, with the secrets the migrations job already uses. Running it
+# again rebuilds the 5 shops from scratch. The live database is never touched.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Load the 5 demo shops into the dev database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_DEV_PROJECT_REF: ${{ secrets.SUPABASE_DEV_PROJECT_REF }}
+    steps:
+      - name: Check the dev database secrets are set
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$SUPABASE_DEV_PROJECT_REF" ]; then
+            echo "::error::Dev database secrets are missing (see docs/launch.md Part A)."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the API
+        run: |
+          pnpm --filter @smartapp/core run build
+          pnpm --filter @smartapp/api run build
+
+      - name: Read the dev project's connection (masked)
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$SUPABASE_DEV_PROJECT_REF"
+          auth="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          keys="$(curl -fsS -H "$auth" "$api/api-keys?reveal=true")"
+          secret="$(echo "$keys" | jq -r '[.[] | select(.type == "secret")][0].api_key // empty')"
+          if [ -z "$secret" ]; then
+            secret="$(echo "$keys" | jq -r '[.[] | select(.name == "service_role")][0].api_key // empty')"
+          fi
+          if [ -z "$secret" ]; then echo "::error::The dev project has no secret key."; exit 1; fi
+          echo "::add-mask::$secret"
+          line="$(curl -fsS -H "$auth" "$api/config/database/pooler" \
+            | jq -r '[.[] | select(.database_type == "PRIMARY")][0].connection_string // empty')"
+          if [ -z "$line" ]; then echo "::error::The dev project has no pooler address."; exit 1; fi
+          password="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))')"
+          echo "::add-mask::$password"
+          db_url="${line/\[YOUR-PASSWORD\]/$password}"
+          echo "::add-mask::$db_url"
+          seed_password="$(openssl rand -base64 24)"
+          echo "::add-mask::$seed_password"
+          {
+            echo "SUPABASE_URL=https://$SUPABASE_DEV_PROJECT_REF.supabase.co"
+            echo "SUPABASE_SECRET_KEY=$secret"
+            echo "DATABASE_URL=$db_url"
+            echo "SEED_PASSWORD=$seed_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Load the demo shops
+        env:
+          SEED_SET: demo
+        run: pnpm --filter @smartapp/api run seed:scenarios

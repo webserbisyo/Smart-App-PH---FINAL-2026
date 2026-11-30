@@ -19,6 +19,7 @@ function claimsOf(session: OwnerSession): UserClaims {
     email: session.email,
     fullName: session.fullName ?? undefined,
     isAdmin: session.isAdmin,
+    demoOwner: session.demoOwner,
     adminStep: session.adminStep,
   };
 }
