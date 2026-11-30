@@ -677,6 +677,12 @@ export function createPlatformMock(deps: PlatformMockDeps) {
             voidReason: null,
           };
           book.history.push(p);
+          // The dates its approval changed (T133), so a sample payment can be voided like a real one.
+          changed.set(p.id, {
+            paidUntilBefore: addDays(p.coversUntil, -30 * span),
+            trialEndsBefore: null,
+            paidUntilAfter: p.coversUntil,
+          });
           meta.set(p.id, {
             reviewedAt: new Date(new Date(at).getTime() + 2 * HOUR).toISOString(),
             recorded: false,
