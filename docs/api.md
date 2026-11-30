@@ -301,7 +301,7 @@ The preview is `noindex`, `no-store`, never kept by the service worker, framed o
 | `getOnboarding`  | GET `/owner/onboarding`      | → `OwnerOnboarding` (stage, the 4 steps, asked and live times)                                                                                                                                                  |
 | `askToGoLive`    | POST `/owner/onboarding/ask` | → `OwnerOnboarding`; stage `asked`; sends SubmitApplication; steps not done is `setup_incomplete`                                                                                                               |
 
-The 3 sign-up steps (T135): 1 You (lead saved, then `signUp` emails the code), 2 the email code (`verifySignupCode`, signs in), 3 Your shop with its password (`registerShop`; `password` is required after a code login, `already_has_shop` on a double tap, refused for the Super Admin and demo logins). Stages are `setting_up`, `asked`, `live`, `closed` (a CHECK, no Postgres enum). The trial starts when the founder approves.
+The 3 sign-up steps (T135): 1 You (lead saved, then `signUp` emails the code), 2 the email code (`verifySignupCode`, signs in), 3 Your shop with its password (`registerShop`; `password` is required after a code login, `already_has_shop` on a double tap, refused for the Super Admin). Stages are `setting_up`, `asked`, `live`, `closed` (a CHECK, no Postgres enum). The trial starts when the founder approves.
 
 ### Sign-up tour (T108, no route)
 
