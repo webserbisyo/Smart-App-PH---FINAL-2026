@@ -223,6 +223,11 @@ function StatusCard({ data }: { data: TrackingSummary }) {
             onCheckedChange={(testMode) => flip({ testMode })}
           />
         </Field>
+        {data.testMode && !data.testCodeSet ? (
+          <Notice tone="warning" icon={<FlaskConicalIcon className="size-4" />}>
+            {T.noTestCode}
+          </Notice>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <AsyncButton
             status={testAction.status}

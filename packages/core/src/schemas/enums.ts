@@ -345,6 +345,10 @@ export const EMAIL_KINDS = [
   'shop_live',
   'plan_reminder',
   'plan_answer',
+  'help_started',
+  // T134: "Not yet" on going live, and a voided payment.
+  'go_live_not_yet',
+  'plan_voided',
 ] as const;
 export const EmailKindEnum = z.enum(EMAIL_KINDS);
 export type EmailKind = z.infer<typeof EmailKindEnum>;
@@ -444,7 +448,8 @@ export const PlanPaidViaEnum = z.enum(PLAN_PAID_VIA);
 export type PlanPaidVia = z.infer<typeof PlanPaidViaEnum>;
 export type PlanPayMethod = z.infer<typeof PlanPayMethodEnum>;
 
-export const PLAN_PAYMENT_STATUSES = ['pending', 'approved', 'rejected'] as const;
+// voided: an approved payment the founder took back later (a mistake, a bounced transfer; T134).
+export const PLAN_PAYMENT_STATUSES = ['pending', 'approved', 'rejected', 'voided'] as const;
 export const PlanPaymentStatusEnum = z.enum(PLAN_PAYMENT_STATUSES);
 export type PlanPaymentStatus = z.infer<typeof PlanPaymentStatusEnum>;
 
@@ -576,6 +581,10 @@ export const BILLING_KINDS = [
   'extra_days',
   'support',
   'live',
+  // The founder's "Not yet" on going live, with what to fix (T134).
+  'not_yet',
+  // An approved payment taken back (T134).
+  'voided',
 ] as const;
 export const BillingKindEnum = z.enum(BILLING_KINDS);
 export type BillingKind = z.infer<typeof BillingKindEnum>;
@@ -602,6 +611,10 @@ export const SHOP_ACTIVITY_KINDS = [
   'closed',
   'reopened',
   'created_by_admin',
+  // T134: going live sent back with what to fix, a payment voided, a planned close called off.
+  'not_yet',
+  'payment_voided',
+  'close_cancelled',
 ] as const;
 export const ShopActivityKindEnum = z.enum(SHOP_ACTIVITY_KINDS);
 export type ShopActivityKind = z.infer<typeof ShopActivityKindEnum>;
@@ -638,6 +651,8 @@ export const ADMIN_NEED_KINDS = [
   'due',
   'storage',
   'stuck',
+  // The owner asked to delete their shop from Settings (T134, audit S15).
+  'delete_request',
 ] as const;
 export const AdminNeedKindEnum = z.enum(ADMIN_NEED_KINDS);
 export type AdminNeedKind = z.infer<typeof AdminNeedKindEnum>;
@@ -690,6 +705,10 @@ export const TRACK_PROBLEMS = [
   'test_shop',
   'help_mode',
   'admin',
+  // A test event with no test code on the server: never sent to the live dataset (T134, audit S3).
+  'no_test_code',
+  // Its payment was voided before it went (T134).
+  'voided',
 ] as const;
 export const TrackProblemEnum = z.enum(TRACK_PROBLEMS);
 export type TrackProblem = z.infer<typeof TrackProblemEnum>;

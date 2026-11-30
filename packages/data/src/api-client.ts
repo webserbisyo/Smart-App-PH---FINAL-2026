@@ -16,6 +16,20 @@ export function errorCodeOf(error: unknown): ErrorCode {
   return error instanceof ApiRequestError ? error.apiError.code : 'unknown';
 }
 
+// Help mode (T134, audit M3): the shop this tab helps. The API's help cookie is shared by every tab, so each
+// call names its tab's shop; when another tab moved help to another shop, the API answers support_moved
+// instead of writing into the wrong shop.
+let helpShop: string | null = null;
+
+export function setHelpShop(shopId: string | null): void {
+  helpShop = shopId;
+}
+
+/** A fresh key for one action (a dialog's Save): the API runs a retried write once (T134, audit S6). */
+export function newRequestKey(): string {
+  return crypto.randomUUID();
+}
+
 export async function fetchApi<T>(
   url: string,
   schema: z.ZodType<T>,
@@ -26,6 +40,7 @@ export async function fetchApi<T>(
   // header marks the call as ours (the API refuses writes without it: a CSRF guard).
   const headers = new Headers(options?.headers);
   headers.set('x-smartapp', '1');
+  if (helpShop) headers.set('x-help-shop', helpShop);
   try {
     res = await fetch(url, { ...options, headers, credentials: options?.credentials ?? 'include' });
   } catch {

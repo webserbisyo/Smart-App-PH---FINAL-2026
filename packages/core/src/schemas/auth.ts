@@ -54,6 +54,14 @@ export type EmailInput = z.infer<typeof EmailInputSchema>;
 export const VerifyCodeInputSchema = z.object({ email: AuthEmailSchema, code: EmailCodeSchema });
 export type VerifyCodeInput = z.input<typeof VerifyCodeInputSchema>;
 
+// Sign-up step 2 (T134, audit S1): the password typed on step 1 comes again with the code. A shop customer
+// who already has a login (no password, no shop) signs up as an owner with the same email: the code proves
+// the email is theirs, and the password is set then.
+export const SignUpVerifyInputSchema = VerifyCodeInputSchema.extend({
+  password: NewPasswordSchema.optional(),
+});
+export type SignUpVerifyInput = z.input<typeof SignUpVerifyInputSchema>;
+
 export const ResetPasswordInputSchema = z.object({
   email: AuthEmailSchema,
   code: EmailCodeSchema,

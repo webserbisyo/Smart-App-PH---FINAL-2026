@@ -6,6 +6,7 @@ import type {
   CreateClientInput,
   DeleteShopInput,
   ExtendDaysInput,
+  NotYetInput,
   PlatformSetup,
   RecordPlanPaymentInput,
   ReviewPlanPaymentInput,
@@ -14,8 +15,10 @@ import type {
   StartSupportInput,
   TrackingSummary,
   UndoApprovalInput,
+  VoidPlanPaymentInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
+import type { RequestKeyed } from '../../adapters/types';
 import { ownerSettingsQk } from '../owner-settings/qk';
 import { onboardingQk } from '../onboarding/index';
 import { platformQk } from './qk';
@@ -39,12 +42,28 @@ function useShopMutation<I>(fn: (input: I) => Promise<AdminShopDetail>) {
 
 export function useApproveGoLive() {
   const { platform } = useAdapters();
-  return useShopMutation((input: { shopId: string }) => platform.approveGoLive(input));
+  return useShopMutation((input: { shopId: string } & RequestKeyed) =>
+    platform.approveGoLive(input),
+  );
+}
+
+export function useNotYetGoLive() {
+  const { platform } = useAdapters();
+  return useShopMutation((input: NotYetInput & RequestKeyed) => platform.notYetGoLive(input));
 }
 
 export function useReviewPlanPayment() {
   const { platform } = useAdapters();
-  return useShopMutation((input: ReviewPlanPaymentInput) => platform.reviewPlanPayment(input));
+  return useShopMutation((input: ReviewPlanPaymentInput & RequestKeyed) =>
+    platform.reviewPlanPayment(input),
+  );
+}
+
+export function useVoidPlanPayment() {
+  const { platform } = useAdapters();
+  return useShopMutation((input: VoidPlanPaymentInput & RequestKeyed) =>
+    platform.voidPlanPayment(input),
+  );
 }
 
 export function useUndoPlanApproval() {
@@ -59,12 +78,14 @@ export function useSetTestShop() {
 
 export function useRecordPlanPayment() {
   const { platform } = useAdapters();
-  return useShopMutation((input: RecordPlanPaymentInput) => platform.recordPlanPayment(input));
+  return useShopMutation((input: RecordPlanPaymentInput & RequestKeyed) =>
+    platform.recordPlanPayment(input),
+  );
 }
 
 export function useExtendPlan() {
   const { platform } = useAdapters();
-  return useShopMutation((input: ExtendDaysInput) => platform.extendPlan(input));
+  return useShopMutation((input: ExtendDaysInput & RequestKeyed) => platform.extendPlan(input));
 }
 
 export function useSendPlanReminder() {
@@ -84,12 +105,12 @@ export function useSendBillingNote() {
 
 export function useCloseShop() {
   const { platform } = useAdapters();
-  return useShopMutation((input: CloseShopInput) => platform.closeShop(input));
+  return useShopMutation((input: CloseShopInput & RequestKeyed) => platform.closeShop(input));
 }
 
 export function useReopenShop() {
   const { platform } = useAdapters();
-  return useShopMutation((input: { shopId: string }) => platform.reopenShop(input));
+  return useShopMutation((input: { shopId: string } & RequestKeyed) => platform.reopenShop(input));
 }
 
 export function useCreateClientShop() {

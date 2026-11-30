@@ -298,7 +298,11 @@ export function SignupForm({
     }
     if (!verified) {
       try {
-        await verify.mutateAsync({ email: you.email.trim().toLowerCase(), code: value });
+        await verify.mutateAsync({
+          email: you.email.trim().toLowerCase(),
+          code: value,
+          password: shop.password,
+        });
         setVerified(true);
       } catch (err) {
         const c = codeOf(err);

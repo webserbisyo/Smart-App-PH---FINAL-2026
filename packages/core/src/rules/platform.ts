@@ -7,7 +7,7 @@ import type {
   TrackEventName,
   TrackProblem,
 } from '../schemas/enums.js';
-import type { OnboardingStep, SignupSource } from '../schemas/platform.js';
+import type { AdminNeed, AdminShopRow, OnboardingStep, SignupSource } from '../schemas/platform.js';
 import { PLAN_GRACE_DAYS } from './settings.js';
 import { addDays, manilaDate } from './time.js';
 
@@ -259,4 +259,164 @@ export function extendPlan(
   const today = manilaDate(now);
   const base = plan.paidUntil && plan.paidUntil >= today ? plan.paidUntil : today;
   return { trialEndsAt: plan.trialEndsAt, paidUntil: addDays(base, days) };
+}
+
+// ---------- Today's "Needs you" (T88, one rule since T134) ----------
+
+// Most urgent first; within a kind, the oldest first.
+export const ADMIN_NEED_ORDER = [
+  'payment',
+  'go_live',
+  'delete_request',
+  'tracking_failed',
+  'overdue',
+  'paused',
+  'trial_ending',
+  'due',
+  'storage',
+  'stuck',
+] as const;
+
+const dayStart = (date: string) => new Date(`${date}T00:00:00+08:00`).toISOString();
+const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / DAY,
+  );
+
+/**
+ * What needs the founder today (T88, audit M1 and F2 in T134). Today's list and the Shops "Needs you" chip
+ * both come from here, so they always name the same shops. A plan's last day is its paid-until day, or the
+ * trial's last day when it never paid, so a trial that ran out unpaid shows as late, then paused.
+ * Test shops never ask for anything; `skipDemo` leaves the sample shops out too (the live API).
+ */
+export function adminNeeds(
+  rows: readonly AdminShopRow[],
+  context: {
+    now: Date;
+    failedEvents: number;
+    // Shops whose owner asked to delete them from Settings, with when (newest request).
+    deleteRequests: ReadonlyMap<string, string>;
+    skipDemo: boolean;
+  },
+): AdminNeed[] {
+  const today = manilaDate(context.now);
+  const at = context.now.toISOString();
+  const out: AdminNeed[] = [];
+  const base = {
+    shopId: null,
+    shopName: null,
+    amount: null,
+    months: null,
+    count: null,
+    until: null,
+    campaign: null,
+  };
+  for (const r of rows) {
+    if (r.isTest || (context.skipDemo && r.hasDemoData)) continue;
+    const shop = { shopId: r.id, shopName: r.name };
+    if (r.pending)
+      out.push({
+        ...base,
+        ...shop,
+        kind: 'payment',
+        at: r.pending.submittedAt,
+        amount: r.pending.amount,
+        months: r.pending.months,
+      });
+    if (r.stage === 'asked')
+      out.push({ ...base, ...shop, kind: 'go_live', at: r.askedAt ?? r.createdAt });
+    const asked = context.deleteRequests.get(r.id);
+    if (asked && r.stage !== 'closed')
+      out.push({ ...base, ...shop, kind: 'delete_request', at: asked });
+    if (r.stage !== 'live') {
+      if (r.flags.includes('stuck_setup'))
+        out.push({ ...base, ...shop, kind: 'stuck', at: r.createdAt, count: r.setupDone });
+      continue;
+    }
+    const end = r.paidUntil ?? (r.trialEndsAt ? manilaDate(r.trialEndsAt) : null);
+    if (r.planStatus === 'overdue' && end)
+      out.push({
+        ...base,
+        ...shop,
+        kind: 'overdue',
+        at: dayStart(end),
+        count: Math.max(0, daysBetween(end, today)),
+        until: r.graceUntil,
+      });
+    if (r.planStatus === 'paused' && end)
+      out.push({
+        ...base,
+        ...shop,
+        kind: 'paused',
+        at: dayStart(end),
+        count: Math.max(0, daysBetween(end, today)),
+        until: null,
+      });
+    if (r.planStatus === 'trial' && r.trialEndsAt && !r.pending) {
+      const left = daysBetween(today, manilaDate(r.trialEndsAt));
+      if (left <= 3)
+        out.push({
+          ...base,
+          ...shop,
+          kind: 'trial_ending',
+          at: r.trialEndsAt,
+          count: Math.max(0, left),
+          until: manilaDate(r.trialEndsAt),
+        });
+    }
+    if (r.planStatus === 'due' && r.paidUntil && !r.pending)
+      out.push({
+        ...base,
+        ...shop,
+        kind: 'due',
+        at: dayStart(r.paidUntil),
+        count: Math.max(0, daysBetween(today, r.paidUntil)),
+        until: r.paidUntil,
+      });
+    if (r.flags.includes('storage_high'))
+      out.push({
+        ...base,
+        ...shop,
+        kind: 'storage',
+        at,
+        count: Math.round((r.storageUsedBytes / r.storageLimitBytes) * 100),
+      });
+  }
+  if (context.failedEvents > 0)
+    out.push({ ...base, kind: 'tracking_failed', at, count: context.failedEvents });
+  return out.sort(
+    (a, b) =>
+      ADMIN_NEED_ORDER.indexOf(a.kind) - ADMIN_NEED_ORDER.indexOf(b.kind) ||
+      a.at.localeCompare(b.at),
+  );
+}
+
+/** The shops Today names: the Shops list's "Needs you" chip (T134, audit F2). */
+export function adminNeedShopIds(needs: readonly AdminNeed[]): Set<string> {
+  return new Set(needs.flatMap((n) => (n.shopId ? [n.shopId] : [])));
+}
+
+// ---------- Undo and Void (T134, audit M4 and S16) ----------
+
+/**
+ * The shop's plan with one payment's days taken off. When nothing changed the dates since the payment,
+ * they go back exactly as they were (a trial comes back too). Otherwise (extra days, another payment) only
+ * this payment's days come off the paid-until day, and everything given after it stays.
+ */
+export function planWithoutPayment(
+  current: { paidUntil: string | null; trialEndsAt: string | null },
+  payment: {
+    paidUntilBefore: string | null;
+    trialEndsBefore: string | null;
+    paidUntilAfter: string;
+  },
+): { paidUntil: string | null; trialEndsAt: string | null } {
+  if (current.paidUntil === payment.paidUntilAfter)
+    return { paidUntil: payment.paidUntilBefore, trialEndsAt: payment.trialEndsBefore };
+  const from =
+    payment.paidUntilBefore ??
+    (payment.trialEndsBefore ? manilaDate(payment.trialEndsBefore) : null);
+  if (current.paidUntil === null || from === null) return current;
+  const added = Math.max(0, daysBetween(from, payment.paidUntilAfter));
+  return { paidUntil: addDays(current.paidUntil, -added), trialEndsAt: current.trialEndsAt };
 }

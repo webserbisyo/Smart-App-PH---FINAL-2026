@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CSRF_HEADER } from './auth/origin.guard.js';
+import { HELP_SHOP_HEADER, IDEMPOTENCY_HEADER } from './auth/scope.interceptor.js';
 import type { Request } from 'express';
 import { corsOrigins, originAllowedFor } from './env.js';
 
@@ -23,7 +24,13 @@ export function configureApp(app: NestExpressApplication): void {
         originAllowedFor(origin, req.originalUrl || req.url, exact, shopDomain),
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-      allowedHeaders: ['content-type', 'authorization', CSRF_HEADER],
+      allowedHeaders: [
+        'content-type',
+        'authorization',
+        CSRF_HEADER,
+        HELP_SHOP_HEADER,
+        IDEMPOTENCY_HEADER,
+      ],
       maxAge: 600,
     });
   });

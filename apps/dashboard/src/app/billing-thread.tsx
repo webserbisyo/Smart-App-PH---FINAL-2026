@@ -398,6 +398,11 @@ function Line({
             <span>
               {W.approved(payment ? dayText(payment.coversUntil) : '')}
               {m.text ? ` ${m.text}` : ''}
+              {payment?.receiptNo ? (
+                <span className="block text-xs tabular-nums opacity-80">
+                  {W.receipt(payment.receiptNo)}
+                </span>
+              ) : null}
             </span>
           </BubbleContent>
         </Bubble>
@@ -424,6 +429,21 @@ function Line({
       return (
         <Bubble variant="tinted">
           <BubbleContent>{W.reminder}</BubbleContent>
+        </Bubble>
+      );
+    case 'not_yet':
+      return (
+        <Bubble variant="tinted">
+          <BubbleContent className="whitespace-pre-line">{W.notYet(m.text ?? '')}</BubbleContent>
+        </Bubble>
+      );
+    case 'voided':
+      return (
+        <Bubble variant="destructive">
+          <BubbleContent className="flex items-start gap-1.5">
+            <XIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {W.voided(m.text ?? '')}
+          </BubbleContent>
         </Bubble>
       );
     case 'note':
@@ -931,6 +951,10 @@ export function billingPreview(
       return W.extraDays(m.days ?? 1);
     case 'reminder':
       return W.reminder;
+    case 'not_yet':
+      return W.notYet(m.text ?? '');
+    case 'voided':
+      return W.voided(m.text ?? '');
     case 'support':
       return W.support;
     case 'live':
