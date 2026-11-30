@@ -18,7 +18,8 @@ jobs:
   seed:
     name: Load the 5 demo shops into the dev database
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # About 5 minutes a shop from GitHub to the Singapore database (2026-11-30 run), so 5 shops need ~25.
+    timeout-minutes: 45
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
