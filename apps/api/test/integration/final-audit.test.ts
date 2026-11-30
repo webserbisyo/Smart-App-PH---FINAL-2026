@@ -25,7 +25,7 @@ import {
 } from './support.js';
 
 /**
- * Final Super Admin audit (2026-11-30, fixed in T133). Each test states the behaviour we want; the F-number
+ * Final Super Admin audit (2026-11-30, fixed in T134). Each test states the behaviour we want; the F-number
  * is the finding in docs/audits/super-admin-final-audit-2026-11-30.md. All of them failed before the fixes.
  */
 const ADMIN = { userId: null, shopId: null, role: 'admin' } as const;
@@ -429,7 +429,7 @@ describe('final audit: Super Admin', () => {
     expect(logged).toBeGreaterThan(0);
   });
 
-  // ---------------------------------------------------------------- added with the fixes (T133)
+  // ---------------------------------------------------------------- added with the fixes (T134)
 
   it('Void takes back only that payment: its days come off, its events never go, money totals drop', async () => {
     const shop = await liveShop(app, 'VoidMe');

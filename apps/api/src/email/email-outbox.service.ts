@@ -45,7 +45,7 @@ export const PlatformEmailSchema = z.object({
   reason: PlanRejectReasonEnum.nullable().default(null),
   verdict: z.enum(['approved', 'rejected']).nullable().default(null),
   minutes: z.number().int().nullable().default(null),
-  // The receipt number (T133); the founder's words for Not yet or a voided payment (no customer data).
+  // The receipt number (T134); the founder's words for Not yet or a voided payment (no customer data).
   receiptNo: z.string().nullable().default(null),
   text: z.string().max(300).nullable().default(null),
 });

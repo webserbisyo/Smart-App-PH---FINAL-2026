@@ -83,7 +83,7 @@ export class MetaSender {
     return this.graph.connected;
   }
 
-  /** Whether test events can go to Events Manager's Test events tab (T133, audit S3). */
+  /** Whether test events can go to Events Manager's Test events tab (T134, audit S3). */
   get testCodeSet(): boolean {
     return this.testCode !== null;
   }

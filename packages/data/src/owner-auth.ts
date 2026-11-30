@@ -31,7 +31,7 @@ export interface OwnerAuth {
   signOut(): Promise<void>;
   /** Makes the account and emails the 6-digit code (T89). */
   signUp(input: SignUpInput): Promise<SendCodeResult>;
-  // The password from step 2 rides along (T133, audit S1): a shop customer's account gets it here.
+  // The password from step 2 rides along (T134, audit S1): a shop customer's account gets it here.
   verifySignupCode(input: SignUpVerifyInput): Promise<UserClaims>;
   resendSignupCode(input: { email: string }): Promise<SendCodeResult>;
   /** Forgot password (T108): the same answer for every email; only rate_limited shows. */

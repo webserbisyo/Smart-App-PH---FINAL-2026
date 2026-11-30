@@ -39,7 +39,7 @@ export function createApiPlatformAdapter({
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        // The same key from a second tap or a retry answers the first result (T133, audit S6).
+        // The same key from a second tap or a retry answers the first result (T134, audit S6).
         ...(requestKey ? { 'Idempotency-Key': requestKey } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),

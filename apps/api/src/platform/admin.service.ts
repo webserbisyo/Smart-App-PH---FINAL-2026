@@ -64,7 +64,7 @@ const PaymentRowSchema = z.object({
   paid_until_after: TimeSchema.nullable(),
 });
 
-// Our receipt number, given when money is approved or recorded (T133, audit S5): SA-2026-0001.
+// Our receipt number, given when money is approved or recorded (T134, audit S5): SA-2026-0001.
 const RECEIPT_NO = sql`'SA-' || to_char(now() at time zone 'Asia/Manila', 'YYYY') || '-'
   || lpad(nextval('public.plan_receipt_no')::text, 4, '0')`;
 
@@ -180,7 +180,7 @@ export class AdminService {
   }
 
   /**
-   * "Not yet" (T133, audit S14): the shop goes back to setting up, and the owner reads what to fix in the
+   * "Not yet" (T134, audit S14): the shop goes back to setting up, and the owner reads what to fix in the
    * Billing chat and by email. They ask to go live again when it is done.
    */
   async notYet(input: NotYetInput): Promise<AdminShopDetail> {
@@ -290,7 +290,7 @@ export class AdminService {
 
   /**
    * Takes the newest approval back within its 10 minutes (T118 Q4): nothing has reached Meta or the owner.
-   * Only this payment's days come off: extra days or another payment given since stay (T133, audit M4).
+   * Only this payment's days come off: extra days or another payment given since stay (T134, audit M4).
    */
   async undoApproval(shopId: string, paymentId: string): Promise<AdminShopDetail> {
     const book = await this.plans.book(shopId, true);
@@ -336,7 +336,7 @@ export class AdminService {
   }
 
   /**
-   * Void (T133, audit S16): an approved payment that should not count, at any time (a mistake, money sent
+   * Void (T134, audit S16): an approved payment that should not count, at any time (a mistake, money sent
    * back). Its days come off the plan, events not sent yet never go, and the owner is told why. Events Meta
    * already has stay there (Meta has no take-back for a Purchase).
    */
@@ -346,7 +346,7 @@ export class AdminService {
     const payment = await this.payment(shopId, input.paymentId);
     if (payment.status !== 'approved') throw new ApiFailure('invalid_transition', 409);
     const next = this.withoutPayment(book, payment);
-    // Approved before T133 without its dates: nothing safe to take back automatically.
+    // Approved before T134 without its dates: nothing safe to take back automatically.
     if (!next) throw new ApiFailure('invalid_transition', 409);
     await this.db.tx.execute(sql`
       update public.plan_payments set status = 'voided', void_reason = ${input.reason}, voided_at = now(),
@@ -583,7 +583,7 @@ export class AdminService {
   }
 
   /**
-   * Delete forever (T88; option A of the final audit, T133 M2): only a closed real shop, and only when the
+   * Delete forever (T88; option A of the final audit, T134 M2): only a closed real shop, and only when the
    * founder types its name. The money it paid stays in Payments and the totals with the shop's name; its
    * other payments, leads, files and everything in the shop go. The link is kept so nobody else takes it,
    * and the owner's login goes when it has no other shop and no customer card anywhere.
@@ -854,7 +854,7 @@ export class AdminService {
       await this.activity(book.id, 'close_cancelled', {}, 'system');
   }
 
-  /** The plan without this payment's days, or null for an approval made before T133 (no dates kept). */
+  /** The plan without this payment's days, or null for an approval made before T134 (no dates kept). */
   private withoutPayment(
     book: PlanBookRow,
     payment: z.infer<typeof PaymentRowSchema>,

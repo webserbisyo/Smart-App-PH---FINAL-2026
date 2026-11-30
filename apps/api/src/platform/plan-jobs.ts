@@ -142,7 +142,7 @@ export class PlanJobs {
     });
   }
 
-  /** Retry keys live a day (T133, audit S6): long enough for any retry, short enough to stay small. */
+  /** Retry keys live a day (T134, audit S6): long enough for any retry, short enough to stay small. */
   @Cron('15 3 * * *', { name: 'request-keys', timeZone: 'Asia/Manila' })
   async oldRequestKeys(): Promise<void> {
     await this.jobs.runLocked('request-keys', async () => {

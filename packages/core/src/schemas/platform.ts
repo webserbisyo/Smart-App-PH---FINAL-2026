@@ -289,7 +289,7 @@ export const RecordPlanPaymentInputSchema = z.object({
 });
 export type RecordPlanPaymentInput = z.infer<typeof RecordPlanPaymentInputSchema>;
 
-// Void a payment (T133, audit S16): an approved payment that should not count (a mistake, money sent back).
+// Void a payment (T134, audit S16): an approved payment that should not count (a mistake, money sent back).
 // Its days come off the shop's plan; the receipt number stays, marked voided.
 export const VoidPlanPaymentInputSchema = z.object({
   shopId: IdSchema,
@@ -298,7 +298,7 @@ export const VoidPlanPaymentInputSchema = z.object({
 });
 export type VoidPlanPaymentInput = z.infer<typeof VoidPlanPaymentInputSchema>;
 
-// "Not yet" on going live (T133, audit S14): the shop goes back to setting up and the owner reads what to fix.
+// "Not yet" on going live (T134, audit S14): the shop goes back to setting up and the owner reads what to fix.
 export const NotYetInputSchema = z.object({
   shopId: IdSchema,
   text: z.string().trim().min(2).max(300),
@@ -372,7 +372,7 @@ export type SupportSession = z.infer<typeof SupportSessionSchema>;
 // ---------- payments ----------
 
 export const AdminPaymentSchema = PlanPaymentSchema.extend({
-  // Null once the shop was deleted forever: its money stays in the list and the totals (T133, audit M2).
+  // Null once the shop was deleted forever: its money stays in the list and the totals (T134, audit M2).
   shopId: IdSchema.nullable(),
   shopName: z.string().min(1).max(60),
   reviewedAt: IsoDateTimeSchema.nullable(),
@@ -472,7 +472,7 @@ export const TrackingSummarySchema = z.object({
   connected: z.boolean(),
   sending: z.boolean(),
   testMode: z.boolean(),
-  // The server has Meta's test code (META_TEST_EVENT_CODE). Without it test events wait (T133, audit S3).
+  // The server has Meta's test code (META_TEST_EVENT_CODE). Without it test events wait (T134, audit S3).
   testCodeSet: z.boolean().default(true),
   lastEventAt: IsoDateTimeSchema.nullable(),
   byAd: z.array(TrackingByAdSchema),

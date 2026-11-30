@@ -134,13 +134,13 @@ export const PlanPaymentSchema = z.object({
   rejectReason: PlanRejectReasonEnum.nullable().default(null),
   // The owner's photo of the payment, for the founder to check (null when recorded by hand).
   proofUrl: z.string().max(200_000).nullable().default(null),
-  // Our receipt number once approved or recorded, e.g. SA-2026-0001 (T133, audit S5).
+  // Our receipt number once approved or recorded, e.g. SA-2026-0001 (T134, audit S5).
   receiptNo: z
     .string()
     .regex(/^SA-\d{4}-\d{4,}$/)
     .nullable()
     .default(null),
-  // Why an approved payment was taken back (T133).
+  // Why an approved payment was taken back (T134).
   voidReason: z.string().max(120).nullable().default(null),
 });
 export type PlanPayment = z.infer<typeof PlanPaymentSchema>;
@@ -217,7 +217,7 @@ export const SubmitPlanPaymentInputSchema = z.object({
   months: PlanMonthsSchema,
   method: PlanPayMethodEnum,
   // The GCash or Maya reference number, at least 6 characters: the founder checks it against the account and
-  // the same number is refused twice (T133, audit S12; it was optional from T107).
+  // the same number is refused twice (T134, audit S12; it was optional from T107).
   reference: z.string().trim().min(6).max(40),
   proofPath: z.string().min(1),
 });

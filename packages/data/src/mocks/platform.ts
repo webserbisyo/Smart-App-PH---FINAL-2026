@@ -491,19 +491,19 @@ export function createPlatformMock(deps: PlatformMockDeps) {
   const meta = new Map<string, PaymentMeta>();
   const events: TrackEvent[] = [];
   const undos = new Map<string, UndoState>();
-  // The dates each approval changed, for Undo and Void (T133, audit M4 and S16).
+  // The dates each approval changed, for Undo and Void (T134, audit M4 and S16).
   const changed = new Map<
     string,
     { paidUntilBefore: string | null; trialEndsBefore: string | null; paidUntilAfter: string }
   >();
-  // Money from shops deleted forever stays in Payments and the totals (T133, audit M2).
+  // Money from shops deleted forever stays in Payments and the totals (T134, audit M2).
   const keptPayments: AdminPayment[] = [];
   let receipts = 0;
   const receiptNo = () => {
     receipts += 1;
     return `SA-${manilaDate(now()).slice(0, 4)}-${String(receipts).padStart(4, '0')}`;
   };
-  // A payment calls off a planned close: the owner paid to keep the shop (T133, audit S4).
+  // A payment calls off a planned close: the owner paid to keep the shop (T134, audit S4).
   const keepOpen = (s: PShop, at: string) => {
     if (s.closesOn === null || s.stage === 'closed') return;
     s.closesOn = null;
@@ -677,7 +677,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
             voidReason: null,
           };
           book.history.push(p);
-          // The dates its approval changed (T133), so a sample payment can be voided like a real one.
+          // The dates its approval changed (T134), so a sample payment can be voided like a real one.
           changed.set(p.id, {
             paidUntilBefore: addDays(p.coversUntil, -30 * span),
             trialEndsBefore: null,
@@ -1555,7 +1555,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const d = parsed.data;
         const s = shopById(d.shopId);
         const clean = (r: string | null) => (r ?? '').replace(/[\s-]/g, '').toUpperCase();
-        // Only a GCash or Maya number must be new; cash and bank may repeat a word (T133, audit S5).
+        // Only a GCash or Maya number must be new; cash and bank may repeat a word (T134, audit S5).
         if (
           (d.method === 'gcash' || d.method === 'maya') &&
           [...shops.values()].some((x) =>

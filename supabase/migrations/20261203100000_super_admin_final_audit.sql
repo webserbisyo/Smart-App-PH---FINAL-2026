@@ -1,4 +1,4 @@
--- Super Admin final audit fixes (decision T133; docs/audits/super-admin-final-audit-2026-11-30.md).
+-- Super Admin final audit fixes (decision T134; docs/audits/super-admin-final-audit-2026-11-30.md).
 --
 -- 1. M2: Delete forever keeps the money a shop paid. plan_payments.tenant_id becomes "on delete set null" and
 --    the payment keeps the shop's name (shop_name) for the Payments list and the monthly totals. NestJS

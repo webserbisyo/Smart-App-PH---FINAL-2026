@@ -23,9 +23,9 @@ import { secondStepRequired, type ApiEnv } from '../env.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HelpSchema = z.object({ id: z.string(), tenant_id: z.string() });
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-// The shop a dashboard tab is helping (T133, audit M3): each tab sends its own, the cookie is shared.
+// The shop a dashboard tab is helping (T134, audit M3): each tab sends its own, the cookie is shared.
 export const HELP_SHOP_HEADER = 'x-help-shop';
-// A write sent again with the same key runs once (T133, audit S6).
+// A write sent again with the same key runs once (T134, audit S6).
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
 const KeptSchema = z.object({
   route: z.string(),
@@ -48,10 +48,10 @@ function headerOf(request: Request, name: string): string | null {
  * Help mode (T91, D8): a Super Admin with an open support session (its cookie, looked up for that same login)
  * runs the shop's routes as the shop's owner, still as app_api, and every write is logged in audit_log. The
  * tab names the shop it shows (x-help-shop): help started on another shop in another tab answers
- * support_moved, never a write into the wrong shop (T133, audit M3).
+ * support_moved, never a write into the wrong shop (T134, audit M3).
  *
  * A write with an Idempotency-Key runs once per login and key: the key is kept with the answer in the same
- * transaction, so a retry (or two copies at once) gets the first answer and changes nothing (T133, audit S6).
+ * transaction, so a retry (or two copies at once) gets the first answer and changes nothing (T134, audit S6).
  */
 @Injectable()
 export class ScopeInterceptor implements NestInterceptor {

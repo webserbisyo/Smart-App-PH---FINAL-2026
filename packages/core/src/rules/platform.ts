@@ -261,7 +261,7 @@ export function extendPlan(
   return { trialEndsAt: plan.trialEndsAt, paidUntil: addDays(base, days) };
 }
 
-// ---------- Today's "Needs you" (T88, one rule since T133) ----------
+// ---------- Today's "Needs you" (T88, one rule since T134) ----------
 
 // Most urgent first; within a kind, the oldest first.
 export const ADMIN_NEED_ORDER = [
@@ -284,7 +284,7 @@ const daysBetween = (from: string, to: string) =>
   );
 
 /**
- * What needs the founder today (T88, audit M1 and F2 in T133). Today's list and the Shops "Needs you" chip
+ * What needs the founder today (T88, audit M1 and F2 in T134). Today's list and the Shops "Needs you" chip
  * both come from here, so they always name the same shops. A plan's last day is its paid-until day, or the
  * trial's last day when it never paid, so a trial that ran out unpaid shows as late, then paused.
  * Test shops never ask for anything; `skipDemo` leaves the sample shops out too (the live API).
@@ -391,12 +391,12 @@ export function adminNeeds(
   );
 }
 
-/** The shops Today names: the Shops list's "Needs you" chip (T133, audit F2). */
+/** The shops Today names: the Shops list's "Needs you" chip (T134, audit F2). */
 export function adminNeedShopIds(needs: readonly AdminNeed[]): Set<string> {
   return new Set(needs.flatMap((n) => (n.shopId ? [n.shopId] : [])));
 }
 
-// ---------- Undo and Void (T133, audit M4 and S16) ----------
+// ---------- Undo and Void (T134, audit M4 and S16) ----------
 
 /**
  * The shop's plan with one payment's days taken off. When nothing changed the dates since the payment,

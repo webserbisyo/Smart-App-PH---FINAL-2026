@@ -29,7 +29,7 @@ function read(): SupportSession | null {
     }
   }
   cached = { raw, session };
-  // Every API call from this tab names the shop it helps (T133, audit M3).
+  // Every API call from this tab names the shop it helps (T134, audit M3).
   setHelpShop(session?.shopId ?? null);
   return session;
 }

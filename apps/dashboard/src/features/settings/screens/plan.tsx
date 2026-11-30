@@ -487,7 +487,7 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const amount = formatPeso(priceOf(months));
   const methodName = words.shop.paymentMethod[method];
   const number = method === 'gcash' ? plan.payTo.gcash : plan.payTo.maya;
-  // Needed again since T133 (audit S12): the founder checks it, and the same number is refused twice.
+  // Needed again since T134 (audit S12): the founder checks it, and the same number is refused twice.
   const typed = reference.trim();
   const refProblem = typed.length >= 6 ? undefined : W.referenceBad;
   const proofProblem = proof ? undefined : W.proofRequired;

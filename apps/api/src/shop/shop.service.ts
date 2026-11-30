@@ -98,7 +98,7 @@ export class ShopService {
    * Sign-up step 1 (T89): saved before any account exists, with Meta's Lead (the browser's event id). One open
    * lead per email (T132): Next again, or starting over later, updates the same lead and sends no second Lead.
    */
-  /** Whether this email already owns or works at a shop (sign-up step 1 and the account step, T133). */
+  /** Whether this email already owns or works at a shop (sign-up step 1 and the account step, T134). */
   async accountHasShop(email: string): Promise<boolean> {
     const result = await this.db.tx.execute(
       sql`select private.account_has_shop(${email}) as has_shop`,

@@ -105,7 +105,7 @@ export function ExtraDaysDialog({ shop, open, onOpenChange }: DialogProps) {
 
 function ExtraDaysForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => void }) {
   const extend = useExtendPlan();
-  // One key per open form (T133, audit S6): a retried tap gives the days once.
+  // One key per open form (T134, audit S6): a retried tap gives the days once.
   const [requestKey] = React.useState(newRequestKey);
   const action = useAsyncAction();
   const online = useOnlineStatus();
@@ -446,7 +446,7 @@ function CloseForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => vo
 
 // ---------------------------------------------------------------- not yet
 
-/** "Not yet" on going live (T133, audit S14): the shop goes back to setting up with a note on what to fix. */
+/** "Not yet" on going live (T134, audit S14): the shop goes back to setting up with a note on what to fix. */
 export function NotYetDialog({ shop, open, onOpenChange }: DialogProps) {
   return (
     <ResponsiveDialog
@@ -519,7 +519,7 @@ function NotYetForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => v
 
 // ---------------------------------------------------------------- void a payment
 
-/** Void an approved payment (T133, audit S16): only its own days come off, with a reason the owner reads. */
+/** Void an approved payment (T134, audit S16): only its own days come off, with a reason the owner reads. */
 export function VoidPaymentDialog({
   shop,
   payment,

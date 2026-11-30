@@ -58,7 +58,7 @@ export function AdminPaymentsScreen() {
   const list = useAdminPayments(view);
   const now = new Date();
 
-  // A payment kept from a shop deleted forever (T133) has no panel to open.
+  // A payment kept from a shop deleted forever (T134) has no panel to open.
   const open = (p: AdminPayment) => {
     if (p.shopId) setSearch({ shop: p.shopId, tab: 'billing' });
   };

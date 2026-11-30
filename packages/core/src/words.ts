@@ -2677,13 +2677,13 @@ export const planEmailWords = {
     receipt: (no: string) => `Receipt number: ${no}`,
     note: 'This is a receipt note, not an official invoice.',
   },
-  // T133 (audit S16): an approved payment taken back.
+  // T134 (audit S16): an approved payment taken back.
   voided: {
     subject: 'A plan payment was taken back',
     line: (amount: string, until: string, reason: string) =>
       `We took back your payment of ${amount}: ${reason}. Your plan is now paid until ${until}. Write to us in the Billing chat if this is wrong.`,
   },
-  // T133 (audit S14): "Not yet" on going live.
+  // T134 (audit S14): "Not yet" on going live.
   notYet: {
     subject: (shop: string) => `${shop} is not live yet`,
     line: (text: string) =>
@@ -2783,7 +2783,7 @@ export const founderEmailWords = {
   deleteNext:
     'Reply to them, offer a data export first, then close the shop in Super Admin › Shops.',
   open: 'Open the shop in Super Admin',
-  // T133 (audit S10): where owners send plan money changed in Setup.
+  // T134 (audit S10): where owners send plan money changed in Setup.
   payToSubject: 'Where owners pay you was changed',
   payToLine: (before: string, after: string) =>
     `Super Admin › Setup changed where owners send plan money. Before: ${before}. Now: ${after}. If you did not do this, change it back and change your password.`,
@@ -5117,7 +5117,7 @@ export const billingWords = {
   },
   reminder: 'Reminder sent: your plan is due soon.',
   extraDays: (days: number) => `You have ${countOf(days, 'extra day', 'extra days')}.`,
-  // T133: "Not yet" on going live, and a payment taken back.
+  // T134: "Not yet" on going live, and a payment taken back.
   notYet: (text: string) => `Not live yet. What to fix: ${text}`,
   voided: (reason: string) => `Payment taken back: ${reason}`,
   receipt: (no: string) => `Receipt ${no}`,
@@ -5480,12 +5480,12 @@ export const adminWords = {
     closeShop: 'Close shop',
     reopen: 'Open again',
     reopened: 'Shop opened again.',
-    // T133 (audit S4): a close at period end can be called off.
+    // T134 (audit S4): a close at period end can be called off.
     cancelClosing: 'Cancel closing',
     closingCancelled: 'Closing called off. The shop stays open.',
-    // T133 (audit S14): send an asked shop back with what to fix.
+    // T134 (audit S14): send an asked shop back with what to fix.
     notYet: 'Not yet',
-    // T133 (audit S16): the panel's list of payments, each with its receipt number.
+    // T134 (audit S16): the panel's list of payments, each with its receipt number.
     paymentsTitle: 'Payments',
     noPayments: 'No payments yet.',
     paymentLine: (amount: string, months: string, until: string) =>
@@ -5646,7 +5646,7 @@ export const adminWords = {
       rejected: 'Not approved',
       voided: 'Voided',
     },
-    // A payment kept from a shop deleted forever (T133): it has no panel to open.
+    // A payment kept from a shop deleted forever (T134): it has no panel to open.
     deletedShop: 'Shop deleted',
     recorded: 'Recorded by you',
     months: (n: number) => countOf(n, 'month', 'months'),
@@ -5730,7 +5730,7 @@ export const adminWords = {
       no_test_code: 'No test code on the server, so it was kept from the live data',
       voided: 'The payment was voided',
     },
-    // T133 (audit S3): test mode without the code would have sent test events as real ones.
+    // T134 (audit S3): test mode without the code would have sent test events as real ones.
     noTestCode:
       'Test mode is on, but the API has no Meta test code. Test events stay here and never reach Meta. Add META_TEST_EVENT_CODE on Railway (docs/launch.md), or turn test mode off.',
     retry: 'Send again',

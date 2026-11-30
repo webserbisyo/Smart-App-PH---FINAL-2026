@@ -213,7 +213,7 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
           .expect(201)
       ).body,
     );
-    // The help-mode tab names the shop it shows on every call (T133, audit M3).
+    // The help-mode tab names the shop it shows on every call (T134, audit M3).
     adminAgent.set('x-help-shop', owner.shopId);
     const plan = await adminAgent.get('/owner/plan').expect(200);
     expect(PlanSchema.parse(plan.body).status).toBeDefined();
@@ -248,7 +248,7 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
 
   it('sends due events one by one, skips ones past 7 days, and drops the IP address once sent', async () => {
     const owner = await liveShop(app, 'Sender');
-    // Live mode: test events never go without a test code (T133, audit S3), and this run has none.
+    // Live mode: test events never go without a test code (T134, audit S3), and this run has none.
     await asAdmin(() =>
       db.tx.execute(
         sql`update public.platform_settings set tracking_sending = true, tracking_test_mode = false`,

@@ -174,7 +174,7 @@ export class PlanReader {
 
   /** Newest first, with the facts Super Admin shows beside each. */
   async payments(shopId: string | null): Promise<(PlanPayment & AdminPaymentFacts)[]> {
-    // null: the payments kept from shops deleted forever (T133, audit M2).
+    // null: the payments kept from shops deleted forever (T134, audit M2).
     const shop = shopId === null ? sql`p.tenant_id is null` : sql`p.tenant_id = ${shopId}::uuid`;
     const result = await this.db.tx.execute(sql`
       select p.id, p.months, p.amount, p.method, p.reference, p.status, p.reject_reason, p.covers_until,

@@ -446,7 +446,7 @@ export interface OnboardingAdapter {
   askToGoLive(): Promise<OwnerOnboarding>;
 }
 
-// A write the founder may tap twice or the network may send again: the same key runs it once (T133, S6).
+// A write the founder may tap twice or the network may send again: the same key runs it once (T134, S6).
 // The API adapter sends it as the Idempotency-Key header, never in the body.
 export interface RequestKeyed {
   requestKey?: string;
@@ -460,10 +460,10 @@ export interface PlatformAdapter {
   listLeads(): Promise<AdminLead[]>;
   markLeadContacted(input: LeadIdInput): Promise<AdminLead>;
   approveGoLive(input: ShopIdInput & RequestKeyed): Promise<AdminShopDetail>;
-  // "Not yet": back to setting up with what to fix (T133).
+  // "Not yet": back to setting up with what to fix (T134).
   notYetGoLive(input: NotYetInput & RequestKeyed): Promise<AdminShopDetail>;
   reviewPlanPayment(input: ReviewPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;
-  // Takes an approved payment back at any time; its days come off (T133).
+  // Takes an approved payment back at any time; its days come off (T134).
   voidPlanPayment(input: VoidPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;
   // Takes the newest approval back within its 10 minutes; its Meta events never go (T118 Q4).
   undoPlanApproval(input: UndoApprovalInput): Promise<AdminShopDetail>;
@@ -475,7 +475,7 @@ export interface PlatformAdapter {
   sendOwnerCode(input: ShopIdInput): Promise<AdminShopDetail>;
   sendBillingNote(input: BillingNoteInput): Promise<AdminShopDetail>;
   closeShop(input: CloseShopInput & RequestKeyed): Promise<AdminShopDetail>;
-  // Reopens a closed shop, or calls off a planned close (Cancel closing, T133).
+  // Reopens a closed shop, or calls off a planned close (Cancel closing, T134).
   reopenShop(input: ShopIdInput & RequestKeyed): Promise<AdminShopDetail>;
   deleteShop(input: DeleteShopInput): Promise<{ ok: true }>;
   createClientShop(input: CreateClientInput): Promise<AdminShopDetail>;

@@ -147,7 +147,7 @@ export class AuthController {
       );
     } catch (err) {
       // A shop customer already has a login with this email (a member code made it) but no shop: they get
-      // a sign-in code instead, and step 2 sets the password they typed (T133, audit S1). An owner or staff
+      // a sign-in code instead, and step 2 sets the password they typed (T134, audit S1). An owner or staff
       // of a shop is told to log in, as before.
       if (!(err instanceof ApiFailure) || err.code !== 'email_taken') throw err;
       if (await accountHasShop(this.db, email)) throw err;
@@ -297,7 +297,7 @@ export class AuthController {
   }
 }
 
-/** Whether this email already owns or works at a shop (T133, audit S1). Unsure counts as yes. */
+/** Whether this email already owns or works at a shop (T134, audit S1). Unsure counts as yes. */
 async function accountHasShop(db: Db, email: string): Promise<boolean> {
   return db.run({ userId: null, shopId: null, role: 'api' }, async () => {
     const result = await db.tx.execute(sql`select private.account_has_shop(${email}) as has_shop`);

@@ -156,7 +156,7 @@ export function ShopPanel({
         ) : detail && tab === 'billing' && !pending && next ? (
           <CheckNext next={next} />
         ) : detail && tab === 'billing' && pending ? (
-          // Keyed so each payment gets its own retry key (T133, audit S6).
+          // Keyed so each payment gets its own retry key (T134, audit S6).
           <ReviewBar key={pending.id} shop={detail} payment={pending} />
         ) : detail && tab === 'overview' && detail.stage !== 'closed' ? (
           <OverviewFooter key={detail.id} shop={detail} onAsk={setAsk} />
@@ -263,7 +263,7 @@ function OverviewFooter({ shop, onAsk }: { shop: AdminShopDetail; onAsk: (ask: A
   const online = useOnlineStatus();
   const approve = useApproveGoLive();
   const approveAction = useAsyncAction();
-  // One key per shop panel (T133, audit S6): a double tap or a retry approves once.
+  // One key per shop panel (T134, audit S6): a double tap or a retry approves once.
   const [requestKey] = React.useState(newRequestKey);
   const notYet = shop.stage === 'setting_up' || shop.stage === 'asked';
   return (
@@ -324,7 +324,7 @@ function Overview({
   const live = shop.stage === 'live';
   const notYet = shop.stage === 'setting_up' || shop.stage === 'asked';
   const closed = shop.stage === 'closed';
-  // T133 (audit S4): a close planned for the end of the paid days can be called off.
+  // T134 (audit S4): a close planned for the end of the paid days can be called off.
   const closing = !closed && shop.closesOn !== null;
   const reopenNow = () =>
     void reopen
@@ -709,7 +709,7 @@ function Billing({ shop }: { shop: AdminShopDetail }) {
 }
 
 /**
- * Every payment of the shop with its receipt number (T133, audit S5 and S16). An approved payment can be
+ * Every payment of the shop with its receipt number (T134, audit S5 and S16). An approved payment can be
  * voided once its 10-minute Undo has passed; only its own days come off the plan.
  */
 function PaymentList({
