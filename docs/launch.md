@@ -228,7 +228,17 @@ Make two **new** projects. Do not touch the `smartapp-demo-*` projects: they sta
 
 Supabase › project **Smart App PH MVP FINAL** › **Integrations** › **Data API** (on some screens: **Project Settings** › **Data API**) › turn **Enable Data API** off › **Save**. On the same page, **Automatically expose new tables**: off. The apps never call Supabase from the browser (T34), so nothing breaks; if something does, turn it back on and tell me.
 
-**Done when** you are in `/admin` on staging after the 6 digits.
+### D5. The 5 demo shops on staging (5 minutes)
+
+The demo owner logins (`+burger`, `+water`, `+tala`, `+cafe`, `+bakery`) only open a shop once the demo shops are in the dev database. Their password is `DEMO_PASSWORD` in `apps/api/.env.local` on your laptop (every `seed:demo` run sets it again; it never touches your Super Admin password).
+
+1. GitHub › the repository › **Actions** › **Load the demo shops (dev)** › **Run workflow** › branch `main` › **Run workflow**.
+2. Wait for the green tick (about 3 minutes). It makes Kanto Smash, AquaLinis, Tala Apparel, Kape Juan and Lola Remy at their real links, live, with the sample menu, the stamp card on, 4 members and 5 orders each. Running it again rebuilds them from scratch.
+3. Log in at `https://staging-app.webserbisyo.com` with `morales.juanmiguel0729+burger@gmail.com` and `DEMO_PASSWORD`: you land on Kanto Smash's Home.
+
+Laptop way (same result): `SEED_SET=demo SEED_PASSWORD=<any 12+ characters> pnpm --filter @smartapp/api seed:scenarios` after `pnpm --filter @smartapp/core build` and `pnpm --filter @smartapp/api build`.
+
+**Done when** you are in `/admin` on staging after the 6 digits, and `+burger` opens Kanto Smash.
 
 ---
 

@@ -116,6 +116,7 @@ describe('the API shell', () => {
       email: 'ana@example.com',
       fullName: 'Ana',
       isAdmin: false,
+      demoOwner: false,
       adminStep: null,
     });
     const cookies = res.headers['set-cookie'];

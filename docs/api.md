@@ -18,15 +18,15 @@ Trimmed from the old `api-surface.md` (2026-10-11) to fit the restart: NestJS fr
 
 ## Auth (NestJS `/auth`, Supabase Auth behind it)
 
-| Method                                      | Input                                       | Output / notes                                                                                                                              |
-| ------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `signUp`                                    | `SignUpSchema`                              | session (email confirmation off on dev)                                                                                                     |
-| `signIn` / `signOut`                        | `LoginSchema` / none                        | one error message for every failed login                                                                                                    |
-| `getSession`                                | none                                        | `OwnerSession \| null`; `adminStep` is `enroll`, `code` or `done` for Super Admin when the second step applies, else null (T118 Q16)        |
-| `startSecondStep`                           | none                                        | POST `/auth/second-step/setup` → `SecondStepSetup` (otpauth link and key), the founder only, only before an app is set up (`not_allowed`)   |
-| `verifySecondStep`                          | `{ code }`                                  | POST `/auth/second-step/verify` → `OwnerSession` with `adminStep: done`; new cookies carry it (`invalid_code`)                              |
-| `sendPasswordCode`, `resetPasswordWithCode` | `{ email }`, `{ email, code, newPassword }` | owners' Forgot password page `/forgot` (T108): 6-digit code, no links; sending answers the same for every email (only `rate_limited` shows) |
-| `sendCustomerCode`, `verifyCustomerCode`    | `{ email }`, `{ email, code }`              | storefront members; resend after 60 s, at most 5 codes per hour (`rate_limited`); a code older than 10 min is `code_expired`                |
+| Method                                      | Input                                       | Output / notes                                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signUp`                                    | `SignUpSchema`                              | session (email confirmation off on dev)                                                                                                                                                  |
+| `signIn` / `signOut`                        | `LoginSchema` / none                        | one error message for every failed login                                                                                                                                                 |
+| `getSession`                                | none                                        | `OwnerSession \| null`; `adminStep` is `enroll`, `code` or `done` for Super Admin when the second step applies, else null (T118 Q16); `demoOwner` is true for a demo shop's login (T133) |
+| `startSecondStep`                           | none                                        | POST `/auth/second-step/setup` → `SecondStepSetup` (otpauth link and key), the founder only, only before an app is set up (`not_allowed`)                                                |
+| `verifySecondStep`                          | `{ code }`                                  | POST `/auth/second-step/verify` → `OwnerSession` with `adminStep: done`; new cookies carry it (`invalid_code`)                                                                           |
+| `sendPasswordCode`, `resetPasswordWithCode` | `{ email }`, `{ email, code, newPassword }` | owners' Forgot password page `/forgot` (T108): 6-digit code, no links; sending answers the same for every email (only `rate_limited` shows)                                              |
+| `sendCustomerCode`, `verifyCustomerCode`    | `{ email }`, `{ email, code }`              | storefront members; resend after 60 s, at most 5 codes per hour (`rate_limited`); a code older than 10 min is `code_expired`                                                             |
 
 Codes: `invalid_login`, `email_taken`, `weak_password`, `invalid_code`, `code_expired`, `rate_limited`, `not_signed_in`, `not_allowed`.
 

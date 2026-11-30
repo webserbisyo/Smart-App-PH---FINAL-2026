@@ -11,6 +11,8 @@ export interface AuthUser {
   email: string;
   fullName: string | null;
   isAdmin: boolean;
+  // A demo shop's owner login (app_metadata.demo_shop, set only by `seed:demo`).
+  demoOwner?: boolean | undefined;
 }
 
 /** What went wrong, already in our closed list (the engine's own text never reaches a screen). */

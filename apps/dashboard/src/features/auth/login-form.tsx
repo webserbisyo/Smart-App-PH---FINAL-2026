@@ -3,14 +3,16 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
+  ApiErrorSchema,
   authWords,
+  errorWords,
   LoginSchema,
   PLAN_TRIAL_DAYS,
   previewWords,
   words,
   type LoginInput,
 } from '@smartapp/core';
-import { useSignIn } from '@smartapp/data';
+import { errorCodeOf, useSignIn } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import {
   Card,
@@ -33,6 +35,18 @@ import { env } from '@/app/env';
 import { ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { PasswordInput } from './password-input.js';
+
+/**
+ * What a failed login says (rule 12: one answer for every wrong email or password). Only a wait, no connection or
+ * our own fault get their own words, since none of them says whether the account exists.
+ */
+function loginErrorOf(err: unknown): string {
+  const fromApi = errorCodeOf(err);
+  const parsed = ApiErrorSchema.safeParse(err);
+  const code = fromApi !== 'unknown' ? fromApi : parsed.success ? parsed.data.code : 'unknown';
+  if (code === 'rate_limited' || code === 'offline' || code === 'unknown') return errorWords(code);
+  return words.errors.invalidLogin;
+}
 
 export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
   const navigate = useNavigate();
@@ -58,8 +72,8 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
     try {
       await signIn.mutateAsync(data);
       await navigate({ to: '/' });
-    } catch {
-      setFormError(words.errors.invalidLogin);
+    } catch (err) {
+      setFormError(loginErrorOf(err));
     }
   }
 

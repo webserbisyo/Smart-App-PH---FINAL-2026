@@ -20,6 +20,8 @@ export interface UserClaims {
   demoShop?: string | undefined;
   // The platform admin (Super Admin, T88): set on the account by Smart App PH, never by the user.
   isAdmin?: boolean | undefined;
+  // A demo shop's owner login with the real API: never sent to sign-up (no shop means it is not loaded yet).
+  demoOwner?: boolean | undefined;
   // Super Admin's second step (T118 Q16); absent where it does not apply.
   adminStep?: AdminStep | null | undefined;
 }

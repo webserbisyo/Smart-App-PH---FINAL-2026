@@ -1,6 +1,13 @@
 import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, PackageIcon, UtensilsIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  LogOutIcon,
+  PackageIcon,
+  UtensilsIcon,
+} from 'lucide-react';
 import {
   ApiErrorSchema,
   BRAND_COLOR_PRESETS,
@@ -316,42 +323,48 @@ export function SignupForm({
       <CardHeader className="gap-4 lg:gap-3">
         <Stepper value={step} indicators={{}} className="w-full">
           <StepperNav>
-            {([1, 2, 3] as const).map((n, i) => (
-              <StepperItem
-                key={n}
-                step={n}
-                completed={step > n}
-                className="relative items-start not-last:flex-1"
-              >
-                <div className="flex flex-col items-center gap-1.5">
-                  <StepperIndicator className="size-8">
-                    <span
+            {([1, 2, 3] as const).map((n, i) => {
+              // Finishing: the email code was already confirmed, so step 3 shows done too.
+              const done = step > n || (finishing !== null && n === 3);
+              return (
+                <StepperItem
+                  key={n}
+                  step={n}
+                  completed={done}
+                  className="relative items-start not-last:flex-1"
+                >
+                  <div className="flex flex-col items-center gap-1.5">
+                    <StepperIndicator className="size-8">
+                      <span
+                        className={cn(
+                          'flex size-8 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
+                          done
+                            ? 'bg-primary text-primary-foreground'
+                            : step === n
+                              ? 'bg-card text-primary ring-2 ring-primary ring-inset'
+                              : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        {done ? <CheckIcon className="size-4" aria-hidden="true" /> : n}
+                      </span>
+                    </StepperIndicator>
+                    <StepperTitle
                       className={cn(
-                        'flex size-8 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
-                        step > n
-                          ? 'bg-primary text-primary-foreground'
-                          : step === n
-                            ? 'bg-card text-primary ring-2 ring-primary ring-inset'
-                            : 'bg-muted text-muted-foreground',
+                        'text-xs whitespace-nowrap',
+                        step === n ? 'font-bold text-foreground' : 'text-muted-foreground',
                       )}
                     >
-                      {step > n ? <CheckIcon className="size-4" aria-hidden="true" /> : n}
-                    </span>
-                  </StepperIndicator>
-                  <StepperTitle
-                    className={cn(
-                      'text-xs whitespace-nowrap',
-                      step === n ? 'font-bold text-foreground' : 'text-muted-foreground',
-                    )}
-                  >
-                    {n === 1 ? W.steps.you : n === 2 ? W.steps.shop : W.steps.code}
-                  </StepperTitle>
-                </div>
-                {i < 2 ? (
-                  <StepperSeparator className={cn('mx-2 mt-4 flex-1', step > n && 'bg-primary')} />
-                ) : null}
-              </StepperItem>
-            ))}
+                      {n === 1 ? W.steps.you : n === 2 ? W.steps.shop : W.steps.code}
+                    </StepperTitle>
+                  </div>
+                  {i < 2 ? (
+                    <StepperSeparator
+                      className={cn('mx-2 mt-4 flex-1', step > n && 'bg-primary')}
+                    />
+                  ) : null}
+                </StepperItem>
+              );
+            })}
           </StepperNav>
         </Stepper>
         <div className="flex flex-col gap-1">
@@ -588,7 +601,18 @@ export function SignupForm({
                 </Field>
               )}
               <div className="flex gap-2">
-                {finishing ? null : (
+                {/* Finishing: step 1 is done, so the way back is logging out (a wrong account, a shared phone). */}
+                {finishing ? (
+                  <Button
+                    variant="outline"
+                    className="h-12"
+                    nativeButton={false}
+                    render={<Link to="/logout" />}
+                  >
+                    <LogOutIcon aria-hidden="true" />
+                    {W.shop.logOut}
+                  </Button>
+                ) : (
                   <Button type="button" variant="outline" className="h-12" onClick={() => goTo(1)}>
                     <ArrowLeftIcon aria-hidden="true" />
                     {W.shop.back}
