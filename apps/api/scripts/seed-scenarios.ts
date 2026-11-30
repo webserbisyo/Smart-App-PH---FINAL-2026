@@ -11,10 +11,19 @@
 //   nothing reaches a real person). Shops are marked Test, so Meta never hears of them and money totals skip them.
 // - Emails and Meta calls made while seeding go to recorders in this process, never out.
 // - Running it again deletes the previous QA shops and accounts first, so the result is always the same.
+//
+// The 5 demo shops (2026-11-30, founder yes): `SEED_SET=demo` builds Kanto Smash, AquaLinis, Tala Apparel,
+// Kape Juan and Lola Remy at their real links (`is_demo`), owned by the demo owner logins `seed:demo` keeps.
+// Their password stays DEMO_PASSWORD: the script signs them in with a one-time admin link and never changes
+// it. Customers are delivered+demo-…@resend.dev. Run it after `seed:demo`; the GitHub workflow "Load the
+// demo shops (dev)" runs it against the dev database with the repository's secrets.
+//   SEED_SET=demo SEED_PASSWORD=<a long password> pnpm --filter @smartapp/api seed:scenarios
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { DEMO_OWNER_EMAILS } from '@smartapp/core/demo/owners.js';
+import { DEMO_SHOPS } from '@smartapp/core/demo/shops.js';
 import { createClient } from '@supabase/supabase-js';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
@@ -32,6 +41,8 @@ const ORIGIN = process.env.DASHBOARD_URL ?? 'http://localhost:5173';
 const url = process.env.SUPABASE_URL ?? '';
 const secret = process.env.SUPABASE_SECRET_KEY ?? '';
 const password = process.env.SEED_PASSWORD ?? '';
+const SET = z.enum(['qa', 'demo']).catch('qa').parse(process.env.SEED_SET);
+const DEMO_SLUGS = DEMO_SHOPS.map((s) => s.slug);
 const local = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(url);
 
 if (!local && !url.includes(DEV_REF)) {
@@ -51,7 +62,7 @@ const auth = createClient(url, secret, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const ADMIN = { userId: null, shopId: null, role: 'admin' } as const;
-const emailOf = (tag: string) => `delivered+qa-${tag}@resend.dev`;
+const emailOf = (tag: string) => `delivered+${SET}-${tag}@resend.dev`;
 const report: { slug: string; scenario: string; email: string }[] = [];
 const checks: { what: string; ok: boolean; detail: string }[] = [];
 
@@ -72,6 +83,7 @@ const appEnv = z
   .catch('development')
   .parse(process.env.APP_ENV);
 const memberCookie = cookieNames(appEnv, 'member').access;
+const ownerCookie = cookieNames(appEnv, 'owner').access;
 
 // Super Admin's steps run in this process as app_admin. The actor is a plain QA account (no admin flag, so it can
 // open nothing): it only fills "decided by" and the audit rows.
@@ -107,15 +119,35 @@ async function ok(
 // ---------- clean the last run ----------
 
 async function cleanPrevious(): Promise<void> {
-  await run(sql`delete from public.tenants where slug like 'qa-%'`);
+  if (SET === 'demo') {
+    // The demo shops, and any shop a demo owner login made by mistake (sign-up step 2 before 2026-11-30).
+    const owners = new Set(Object.values(DEMO_OWNER_EMAILS));
+    const ids: string[] = [];
+    for (let page = 1; page < 20; page++) {
+      const { data } = await auth.auth.admin.listUsers({ page, perPage: 200 });
+      const users = data?.users ?? [];
+      for (const u of users) if (u.email && owners.has(u.email)) ids.push(u.id);
+      if (users.length < 200) break;
+    }
+    const list = (values: string[]) =>
+      sql.join(
+        values.map((v) => sql`${v}`),
+        sql`, `,
+      );
+    await run(sql`delete from public.tenants t where (t.is_demo and t.slug in (${list(DEMO_SLUGS)}))
+      or exists (select 1 from public.tenant_members m
+        where m.tenant_id = t.id and m.user_id::text in (${ids.length ? list(ids) : sql`''`}))`);
+  } else {
+    await run(sql`delete from public.tenants where slug like 'qa-%'`);
+  }
   await run(
-    sql`delete from public.signup_leads where email like 'delivered+qa-%@resend.dev'`,
+    sql`delete from public.signup_leads where email like ${`delivered+${SET}-%@resend.dev`}`,
   ).catch(() => undefined);
   for (let page = 1; page < 20; page++) {
     const { data } = await auth.auth.admin.listUsers({ page, perPage: 200 });
     const users = data?.users ?? [];
     for (const u of users)
-      if (u.email?.startsWith('delivered+qa-') && u.email.endsWith('@resend.dev'))
+      if (u.email?.startsWith(`delivered+${SET}-`) && u.email.endsWith('@resend.dev'))
         await auth.auth.admin.deleteUser(u.id);
     if (users.length < 200) break;
   }
@@ -145,6 +177,23 @@ async function owner(
   return { agent: a, email, userId: id };
 }
 
+/**
+ * A demo shop's owner login, made by `seed:demo` (never here). Signed in with a one-time admin link, so the
+ * script needs no password and DEMO_PASSWORD stays as it is.
+ */
+async function demoOwner(slug: string): Promise<{ agent: Agent; email: string; userId: string }> {
+  const email = DEMO_OWNER_EMAILS[slug];
+  if (!email) throw new Error(`no demo owner for ${slug}`);
+  const link = await auth.auth.admin.generateLink({ type: 'magiclink', email });
+  const tokenHash = link.data.properties?.hashed_token;
+  if (link.error || !tokenHash || !link.data.user)
+    throw new Error(`demo owner ${slug}: ${link.error?.code ?? 'missing'}. Run seed:demo first.`);
+  const { data, error } = await auth.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+  if (error || !data.session) throw new Error(`demo owner ${slug}: ${error?.code ?? 'no session'}`);
+  const a = agent().set('cookie', `${ownerCookie}=${data.session.access_token}`);
+  return { agent: a, email, userId: link.data.user.id };
+}
+
 /** A storefront customer signed in as a member (the cookie their phone gets after the emailed code). */
 async function customer(tag: string, fullName: string): Promise<{ agent: Agent; email: string }> {
   const { email } = await account(tag, fullName);
@@ -168,8 +217,9 @@ async function shop(
   city: string,
   tag: string,
   ownerName: string,
+  who?: Awaited<ReturnType<typeof owner>>,
 ): Promise<Shop> {
-  const o = await owner(tag, ownerName);
+  const o = who ?? (await owner(tag, ownerName));
   await ok(
     o.agent.post('/signup/shop').send({
       leadId: null,
@@ -208,10 +258,10 @@ async function hours(
         values (${s.id}::uuid, ${d}, ${opens}, ${closes})`);
 }
 
-async function payments(s: Shop): Promise<void> {
+async function payments(s: Shop, accountName = 'QA Owner'): Promise<void> {
   await run(sql`delete from public.payment_accounts where tenant_id = ${s.id}::uuid`);
   await run(sql`insert into public.payment_accounts (tenant_id, method, account_name, account_number, sort)
-    values (${s.id}::uuid, 'cash', null, null, 0), (${s.id}::uuid, 'gcash', 'QA Owner', '09170000000', 1)`);
+    values (${s.id}::uuid, 'cash', null, null, 0), (${s.id}::uuid, 'gcash', ${accountName}, '09170000000', 1)`);
 }
 
 async function goLive(s: Shop): Promise<void> {
@@ -229,8 +279,22 @@ const CatalogSchema = z.object({
         variants: z.array(
           z.object({ id: z.string(), availability: z.string(), price: z.number() }),
         ),
+        optionGroupIds: z.array(z.string()).default([]),
       }),
     ),
+  }),
+});
+const GroupsSchema = z.object({
+  catalog: z.object({
+    optionGroups: z
+      .array(
+        z.object({
+          id: z.string(),
+          min: z.number(),
+          options: z.array(z.object({ id: z.string(), soldOut: z.boolean() })),
+        }),
+      )
+      .default([]),
   }),
 });
 const MyShopSchema = z.object({ shop: z.object({ id: z.string(), slug: z.string() }) });
@@ -246,21 +310,36 @@ const ScheduleSchema = z.object({
 });
 const CodeSchema = z.object({ code: z.string().optional() });
 
-async function items(s: Shop): Promise<{ itemId: string; variantId: string; price: number }[]> {
-  const shopPage = CatalogSchema.parse(
-    (await ok(agent().get(`/s/${s.slug}`), `storefront ${s.slug}`)).body,
-  );
+type Line = { itemId: string; variantId: string; price: number; optionIds: string[] };
+
+async function items(s: Shop): Promise<Line[]> {
+  const body: unknown = (await ok(agent().get(`/s/${s.slug}`), `storefront ${s.slug}`)).body;
+  const shopPage = CatalogSchema.parse(body);
+  const groups = GroupsSchema.parse(body).catalog.optionGroups;
   return shopPage.catalog.items.flatMap((i) =>
     i.status === 'active'
       ? i.variants
           .filter((v) => v.availability === 'available')
-          .map((v) => ({ itemId: i.id, variantId: v.id, price: v.price }))
+          .map((v) => ({
+            itemId: i.id,
+            variantId: v.id,
+            price: v.price,
+            // A required choice (a coffee's size) gets its first options that are not sold out.
+            optionIds: groups
+              .filter((g) => i.optionGroupIds.includes(g.id))
+              .flatMap((g) =>
+                g.options
+                  .filter((o) => !o.soldOut)
+                  .slice(0, g.min)
+                  .map((o) => o.id),
+              ),
+          }))
       : [],
   );
 }
 
 function orderBody(
-  lines: { itemId: string; variantId: string; qty: number }[],
+  lines: { itemId: string; variantId: string; qty: number; optionIds?: string[] }[],
   over: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
@@ -270,7 +349,7 @@ function orderBody(
       itemId: l.itemId,
       variantId: l.variantId,
       qty: l.qty,
-      optionIds: [],
+      optionIds: l.optionIds ?? [],
       note: '',
     })),
     customer: { name: 'Juan Dela Cruz', phone: nextPhone(), email: null },
@@ -611,6 +690,130 @@ async function otherDemoShops(): Promise<void> {
   report.push({ slug: empty.slug, scenario: 'Live with an empty menu', email: empty.owner.email });
 }
 
+// ---------- the 5 demo shops (SEED_SET=demo) ----------
+
+const DEMO_EXTRA: Record<
+  string,
+  { tag: string; hours: [string, string]; people: [string, string, string, string] }
+> = {
+  'kanto-smash': {
+    tag: 'kanto',
+    hours: ['08:00', '23:00'],
+    people: ['Ana Santos', 'Ben Cruz', 'Carla Lim', 'Dino Reyes'],
+  },
+  aqualinis: {
+    tag: 'aqua',
+    hours: ['06:00', '21:00'],
+    people: ['Liza Mendoza', 'Mark Villanueva', 'Nena Aquino', 'Oscar Tan'],
+  },
+  'tala-apparel': {
+    tag: 'tala',
+    hours: ['09:00', '21:00'],
+    people: ['Gina Tan', 'Hannah Uy', 'Ivy Ramos', 'Jessa Lopez'],
+  },
+  'kape-juan': {
+    tag: 'kape',
+    hours: ['06:00', '22:00'],
+    people: ['Rico Dela Paz', 'Sofia Lim', 'Tomas Cruz', 'Uma Reyes'],
+  },
+  'lola-remy': {
+    tag: 'lola',
+    hours: ['05:00', '20:00'],
+    people: ['Vicky Santos', 'Wally Bautista', 'Xyza Cruz', 'Yolly Ramos'],
+  },
+};
+
+/** An order now, with the first item and order type the shop takes (a cake may need days of notice). */
+async function placeAny(
+  s: Shop,
+  by: Agent,
+  list: Line[],
+  over: Record<string, unknown>,
+  what: string,
+): Promise<{ orderId: string; token: string } | null> {
+  let last = '';
+  for (const type of ['pickup', 'walk_in']) {
+    for (const line of list.slice(0, 6)) {
+      const r = await by
+        .post(`/s/${s.slug}/orders`)
+        .send(orderBody([{ ...line, qty: 1 }], { type, ...over }));
+      if (r.status === 200 || r.status === 201) return PlacedSchema.parse(r.body);
+      last = `${r.status} ${String(CodeSchema.safeParse(r.body).data?.code)}`;
+    }
+  }
+  checks.push({
+    what: `${s.slug} ${what}`,
+    ok: false,
+    detail: `no item or order type took it (${last})`,
+  });
+  return null;
+}
+
+async function demoShops(): Promise<void> {
+  for (const d of DEMO_SHOPS) {
+    const extra = DEMO_EXTRA[d.slug];
+    if (!extra) throw new Error(`no demo details for ${d.slug}`);
+    const o = await demoOwner(d.slug);
+    const s = await shop(d.name, d.kind, d.city, extra.tag, d.ownerName, o);
+    // The real link (sign-up skips reserved names) and the demo flag instead of Test.
+    await run(sql`update public.tenants set slug = ${d.slug}, is_demo = true, is_test = false
+      where id = ${s.id}::uuid`);
+    s.slug = d.slug;
+    await menu(s, d.slug);
+    // Open all day while orders are placed, then the shop's own hours.
+    await hours(s, [['00:00', '23:59']]);
+    await payments(s, d.ownerName);
+    await card(s, 8);
+    await goLive(s);
+
+    const list = await items(s);
+    const people: Awaited<ReturnType<typeof customer>>[] = [];
+    // New (welcome stamp only), halfway, one away, prize ready.
+    const give = [0, 3, 6, 7];
+    for (const [i, name] of extra.people.entries()) {
+      const c = await customer(`${extra.tag}-${i + 1}`, name);
+      await join(s, c, name, nextPhone());
+      await giveStamps(s, c.email, give[i] ?? 0);
+      people.push(c);
+    }
+    const as = (i: number) => {
+      const c = people[i];
+      return c
+        ? {
+            by: c.agent,
+            over: { customer: { name: extra.people[i], phone: nextPhone(), email: c.email } },
+          }
+        : { by: agent(), over: {} };
+    };
+    // Orders on the board: New, Preparing, Ready, and two done (cash, by members).
+    await placeAny(s, agent(), list, {}, 'new order');
+    const prep = await placeAny(s, as(0).by, list, as(0).over, 'preparing');
+    if (prep) await steps(s, prep.orderId, ['preparing']);
+    const ready = await placeAny(s, agent(), list, {}, 'ready');
+    if (ready) await steps(s, ready.orderId, ['preparing', 'ready']);
+    for (const i of [1, 2]) {
+      const done = await placeAny(s, as(i).by, list, as(i).over, 'completed');
+      if (done) {
+        await cash(s, done.orderId);
+        await steps(s, done.orderId, ['preparing', 'ready', 'completed']);
+      }
+    }
+    await hours(s, [extra.hours]);
+
+    const mine = MyShopSchema.parse((await ok(o.agent.get('/owner/shop'), 'my shop')).body);
+    checks.push({
+      what: `${d.slug}: the demo login opens its shop`,
+      ok: mine.shop.slug === d.slug,
+      detail: mine.shop.slug,
+    });
+    report.push({
+      slug: d.slug,
+      scenario: `Demo ${d.kind} shop: live, sample menu, card on, 4 members, 5 orders`,
+      email: '(its demo owner login)',
+    });
+  }
+}
+
 async function planStates(): Promise<void> {
   const make = async (tag: string, name: string) => {
     const s = await shop(name, 'food', 'Manila', tag, `Owner ${tag}`);
@@ -850,20 +1053,37 @@ async function leads(): Promise<void> {
 
 try {
   await cleanPrevious();
-  actorId = (await account('founder-actor', 'QA Super Admin steps')).id;
-  await mainFood();
-  await mainRetail();
-  await otherDemoShops();
-  await planStates();
-  await leads();
+  actorId = (await account('founder-actor', 'Seed Super Admin steps')).id;
+  if (SET === 'demo') {
+    await demoShops();
+  } else {
+    await mainFood();
+    await mainRetail();
+    await otherDemoShops();
+    await planStates();
+    await leads();
+  }
+  const seeded =
+    SET === 'demo'
+      ? sql`select id from public.tenants where is_demo and slug in (${sql.join(
+          DEMO_SLUGS.map((x) => sql`${x}`),
+          sql`, `,
+        )})`
+      : sql`select id from public.tenants where slug like 'qa-%'`;
   // Nothing seeded may reach Meta or a mailbox from the API on Railway either.
-  await run(sql`update public.track_events set status = 'skipped', problem = 'test_shop', client_ip = null, client_ua = null
-    where status in ('queued', 'waiting') and tenant_id in (select id from public.tenants where slug like 'qa-%')`);
+  const problem = SET === 'demo' ? 'demo_shop' : 'test_shop';
+  await run(sql`update public.track_events set status = 'skipped', problem = ${problem}, client_ip = null, client_ua = null
+    where status in ('queued', 'waiting') and tenant_id in (${seeded})`);
   await run(sql`delete from public.notification_outbox where status = 'queued'
-    and tenant_id in (select id from public.tenants where slug like 'qa-%')`);
+    and tenant_id in (${seeded})`);
   console.table(report);
   if (checks.length) console.table(checks);
-  console.log(`Done: ${report.length} scenarios. Sign in to any QA owner with SEED_PASSWORD.`);
+  if (checks.some((c) => !c.ok)) process.exitCode = 1;
+  console.log(
+    SET === 'demo'
+      ? `Done: ${report.length} demo shops. Log in to each with its demo owner email and DEMO_PASSWORD.`
+      : `Done: ${report.length} scenarios. Sign in to any QA owner with SEED_PASSWORD.`,
+  );
 } catch (error) {
   console.error('Seeding stopped:', error instanceof Error ? error.message : error);
   process.exitCode = 1;

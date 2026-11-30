@@ -74,6 +74,8 @@ export const OwnerSessionSchema = z.object({
   fullName: z.string().nullable(),
   // The founder's Super Admin (app_metadata.platform_admin on the account, never set by the user).
   isAdmin: z.boolean(),
+  // A demo shop's owner login (app_metadata.demo_shop, set only by `seed:demo`): never sent to sign-up.
+  demoOwner: z.boolean().default(false),
   // Super Admin's second step (T118 Q16): null when it does not apply (an owner, or a laptop with it off),
   // `enroll` before the authenticator app is set up, `code` until this login's code is typed, `done` after.
   adminStep: z.enum(ADMIN_STEPS).nullable().default(null),

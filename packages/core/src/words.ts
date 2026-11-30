@@ -4913,6 +4913,8 @@ export const signupWords = {
     creating: 'Creating your shop',
     // An owner who confirmed the email code but left before the shop was made (T116).
     finishing: 'Your email is confirmed. Add your shop to finish.',
+    // The way out of this step for someone who did not mean to make a shop (a wrong account, a shared phone).
+    logOut: 'Log out',
   },
   code: {
     title: 'Check your email',
@@ -4934,6 +4936,16 @@ export const signupWords = {
   },
   haveAccount: 'Already have a shop?',
   logIn: 'Log in',
+  // Signed in without a shop: the top link logs out instead of looping back here.
+  signedInAs: (email: string) => `Logged in as ${email}`,
+  logOut: 'Log out',
+  // A demo shop's login whose shop is not loaded on this server yet: never the sign-up form.
+  demoMissing: {
+    pageTitle: 'Demo shop not loaded',
+    title: 'This demo shop is not loaded here yet',
+    line: (email: string) =>
+      `${email} is a demo shop login, but its shop is not on this server yet. Log out, then log in with another account.`,
+  },
   emailTaken: 'This email already has a shop. Log in instead.',
   included: [
     'Your own ordering link and QR',

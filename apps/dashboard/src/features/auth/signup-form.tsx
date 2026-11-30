@@ -1,6 +1,13 @@
 import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, PackageIcon, UtensilsIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  LogOutIcon,
+  PackageIcon,
+  UtensilsIcon,
+} from 'lucide-react';
 import {
   ApiErrorSchema,
   BRAND_COLOR_PRESETS,
@@ -584,7 +591,18 @@ export function SignupForm({
                 </Field>
               )}
               <div className="flex gap-2">
-                {finishing ? null : (
+                {/* Finishing: step 1 is done, so the way back is logging out (a wrong account, a shared phone). */}
+                {finishing ? (
+                  <Button
+                    variant="outline"
+                    className="h-12"
+                    nativeButton={false}
+                    render={<Link to="/logout" />}
+                  >
+                    <LogOutIcon aria-hidden="true" />
+                    {W.shop.logOut}
+                  </Button>
+                ) : (
                   <Button type="button" variant="outline" className="h-12" onClick={() => goTo(1)}>
                     <ArrowLeftIcon aria-hidden="true" />
                     {W.shop.back}

@@ -59,6 +59,10 @@ const SignupScreen = lazyRouteComponent(
   () => import('../features/auth/screens/signup.js'),
   'SignupScreen',
 );
+const DemoMissingScreen = lazyRouteComponent(
+  () => import('../features/auth/screens/demo-missing.js'),
+  'DemoMissingScreen',
+);
 const CatalogAddOnsScreen = lazyRouteComponent(
   () => import('../features/catalog/screens/add-ons.js'),
   'CatalogAddOnsScreen',
@@ -208,6 +212,8 @@ const signupRoute = createRoute({
 
 function SignupPage() {
   const { finishing } = signupRoute.useRouteContext();
+  // A demo shop's login with no shop here is not a sign-up that stopped halfway: it gets a way out instead.
+  if (finishing?.demoOwner) return <DemoMissingScreen email={finishing.email} />;
   return <SignupScreen finishing={finishing} />;
 }
 
