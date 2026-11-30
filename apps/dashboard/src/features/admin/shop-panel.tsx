@@ -1,10 +1,12 @@
 import * as React from 'react';
 import {
   ArrowRightIcon,
+  BanIcon,
   BellIcon,
   CalendarPlusIcon,
   CheckIcon,
   CircleDashedIcon,
+  CornerUpLeftIcon,
   ExternalLinkIcon,
   KeyRoundIcon,
   LifeBuoyIcon,
@@ -38,6 +40,7 @@ import {
 } from '@smartapp/core';
 import {
   errorCodeOf,
+  newRequestKey,
   useAdminShop,
   useApproveGoLive,
   useReopenShop,
@@ -85,10 +88,12 @@ import {
   CloseShopDialog,
   DeleteShopDialog,
   ExtraDaysDialog,
+  NotYetDialog,
   OpenAsOwnerDialog,
   RecordPaymentDialog,
+  VoidPaymentDialog,
 } from './dialogs.js';
-import { agoText, FlagBadge, ShopStateBadge, sourceText, TestBadge } from './look.js';
+import { agoText, FlagBadge, PaymentBadge, ShopStateBadge, sourceText, TestBadge } from './look.js';
 import { PANEL_TABS, type PanelTab } from './search.js';
 
 const A = adminWords;
@@ -140,20 +145,27 @@ export function ShopPanel({
       footer={
         detail && undo ? (
           <div className="flex flex-col gap-2">
-            <UndoBar shop={detail} paymentId={undo.paymentId} until={undo.until} />
+            <UndoBar
+              key={undo.paymentId}
+              shop={detail}
+              paymentId={undo.paymentId}
+              until={undo.until}
+            />
             {next ? <CheckNext next={next} /> : null}
           </div>
         ) : detail && tab === 'billing' && !pending && next ? (
           <CheckNext next={next} />
         ) : detail && tab === 'billing' && pending ? (
-          <ReviewBar shop={detail} payment={pending} />
+          // Keyed so each payment gets its own retry key (T133, audit S6).
+          <ReviewBar key={pending.id} shop={detail} payment={pending} />
         ) : detail && tab === 'overview' && detail.stage !== 'closed' ? (
-          <OverviewFooter shop={detail} onAsk={setAsk} />
+          <OverviewFooter key={detail.id} shop={detail} onAsk={setAsk} />
         ) : undefined
       }
     >
       {detail ? (
         <Tabs
+          key={detail.id}
           value={tab}
           onValueChange={(value) => {
             const next = PANEL_TABS.find((t) => t === value);
@@ -241,7 +253,7 @@ function PanelHeader({ row, onClose }: { row: AdminShopRow | undefined; onClose:
 
 // ---------------------------------------------------------------- overview
 
-type Ask = 'extra' | 'record' | 'close' | 'delete' | 'owner' | null;
+type Ask = 'extra' | 'record' | 'close' | 'delete' | 'owner' | 'not_yet' | null;
 
 /**
  * The panel's sticky footer on Overview (Shops A, U6): the one or two steps the founder takes most, always
@@ -251,6 +263,8 @@ function OverviewFooter({ shop, onAsk }: { shop: AdminShopDetail; onAsk: (ask: A
   const online = useOnlineStatus();
   const approve = useApproveGoLive();
   const approveAction = useAsyncAction();
+  // One key per shop panel (T133, audit S6): a double tap or a retry approves once.
+  const [requestKey] = React.useState(newRequestKey);
   const notYet = shop.stage === 'setting_up' || shop.stage === 'asked';
   return (
     <div className="flex gap-2 border-t bg-background px-4 py-3">
@@ -268,7 +282,7 @@ function OverviewFooter({ shop, onAsk }: { shop: AdminShopDetail; onAsk: (ask: A
           onClick={() =>
             void approveAction
               .run(async () => {
-                await approve.mutateAsync({ shopId: shop.id });
+                await approve.mutateAsync({ shopId: shop.id, requestKey });
                 notify({ title: P.approved(shop.name), tone: 'success' });
               })
               .catch(failed)
@@ -305,10 +319,21 @@ function Overview({
   const ownerCode = useSendOwnerCode();
   const codeAction = useAsyncAction();
   const reopen = useReopenShop();
+  const [reopenKey, setReopenKey] = React.useState(newRequestKey);
   const link = `${env.VITE_STOREFRONT_URL}/${shop.slug}`;
   const live = shop.stage === 'live';
   const notYet = shop.stage === 'setting_up' || shop.stage === 'asked';
   const closed = shop.stage === 'closed';
+  // T133 (audit S4): a close planned for the end of the paid days can be called off.
+  const closing = !closed && shop.closesOn !== null;
+  const reopenNow = () =>
+    void reopen
+      .mutateAsync({ shopId: shop.id, requestKey: reopenKey })
+      .then(() => {
+        setReopenKey(newRequestKey());
+        notify({ title: closed ? P.reopened : P.closingCancelled, tone: 'success' });
+      })
+      .catch(failed);
 
   const rows: InfoRow[] = [
     { id: 'owner', label: P.owner, value: shop.ownerName },
@@ -446,6 +471,16 @@ function Overview({
               {P.sendCode}
             </AsyncButton>
           ) : null}
+          {shop.stage === 'asked' ? (
+            <Button
+              variant="outline"
+              className="h-11 justify-start md:h-9"
+              onClick={() => setAsk('not_yet')}
+            >
+              <CornerUpLeftIcon aria-hidden="true" />
+              {P.notYet}
+            </Button>
+          ) : null}
           {live ? (
             <>
               <Button
@@ -477,20 +512,15 @@ function Overview({
               </AsyncButton>
             </>
           ) : null}
-          {closed ? (
+          {closed || closing ? (
             <Button
               variant="outline"
               className="h-11 justify-start md:h-9"
               disabled={!online || reopen.isPending}
-              onClick={() =>
-                void reopen
-                  .mutateAsync({ shopId: shop.id })
-                  .then(() => notify({ title: P.reopened, tone: 'success' }))
-                  .catch(failed)
-              }
+              onClick={reopenNow}
             >
               <RotateCcwIcon aria-hidden="true" />
-              {P.reopen}
+              {closed ? P.reopen : P.cancelClosing}
             </Button>
           ) : (
             <Button
@@ -547,6 +577,11 @@ function Overview({
         shop={shop}
         open={ask === 'owner'}
         onOpenChange={(o) => setAsk(o ? 'owner' : null)}
+      />
+      <NotYetDialog
+        shop={shop}
+        open={ask === 'not_yet'}
+        onOpenChange={(o) => setAsk(o ? 'not_yet' : null)}
       />
     </div>
   );
@@ -634,6 +669,7 @@ function CheckNext({ next }: { next: { shopName: string; onOpen: () => void } })
 function Billing({ shop }: { shop: AdminShopDetail }) {
   const note = useSendBillingNote();
   const proof = shop.pending?.proofUrl ?? null;
+  const [voiding, setVoiding] = React.useState<PlanPayment | null>(null);
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{B.adminHint}</p>
@@ -660,7 +696,76 @@ function Billing({ shop }: { shop: AdminShopDetail }) {
           await note.mutateAsync({ shopId: shop.id, text });
         }}
       />
+      <PaymentList shop={shop} onVoid={setVoiding} />
+      <VoidPaymentDialog
+        shop={shop}
+        payment={voiding}
+        onOpenChange={(o) => {
+          if (!o) setVoiding(null);
+        }}
+      />
     </div>
+  );
+}
+
+/**
+ * Every payment of the shop with its receipt number (T133, audit S5 and S16). An approved payment can be
+ * voided once its 10-minute Undo has passed; only its own days come off the plan.
+ */
+function PaymentList({
+  shop,
+  onVoid,
+}: {
+  shop: AdminShopDetail;
+  onVoid: (payment: PlanPayment) => void;
+}) {
+  const online = useOnlineStatus();
+  const now = useNow().getTime();
+  const undoing =
+    shop.undo && new Date(shop.undo.until).getTime() > now ? shop.undo.paymentId : null;
+  return (
+    <section className="flex flex-col gap-2" aria-label={P.paymentsTitle}>
+      <h3 className="text-sm font-semibold text-foreground">{P.paymentsTitle}</h3>
+      {shop.payments.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{P.noPayments}</p>
+      ) : (
+        <ul className="flex flex-col divide-y rounded-xl border">
+          {shop.payments.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="truncate text-sm font-semibold tabular-nums">
+                  {P.paymentLine(
+                    formatPeso(p.amount),
+                    A.payments.months(p.months),
+                    dayText(p.coversUntil),
+                  )}
+                </span>
+                <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <PaymentBadge status={p.status} />
+                  {formatManila(p.submittedAt, 'date')}
+                  {p.receiptNo ? ` · ${B.receipt(p.receiptNo)}` : ''}
+                </span>
+                {p.voidReason ? (
+                  <span className="text-xs text-muted-foreground">{B.voided(p.voidReason)}</span>
+                ) : null}
+              </div>
+              {p.status === 'approved' && p.id !== undoing ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-11 shrink-0 text-destructive-text md:h-8"
+                  disabled={!online}
+                  onClick={() => onVoid(p)}
+                >
+                  <BanIcon aria-hidden="true" />
+                  {P.voidPayment}
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -672,6 +777,7 @@ function ReviewBar({ shop, payment }: { shop: AdminShopDetail; payment: PlanPaym
   const online = useOnlineStatus();
   const review = useReviewPlanPayment();
   const approve = useAsyncAction();
+  const [requestKey] = React.useState(newRequestKey);
   const [mode, setMode] = React.useState<'ask' | 'reject' | 'amount'>('ask');
   const [amount, setAmount] = React.useState<number>(payment.amount);
   const [why, setWhy] = React.useState('');
@@ -688,6 +794,7 @@ function ReviewBar({ shop, payment }: { shop: AdminShopDetail; payment: PlanPaym
           throw new Error('reason');
         }
         await review.mutateAsync({
+          requestKey,
           shopId: shop.id,
           paymentId: payment.id,
           verdict: 'approve',
@@ -703,7 +810,13 @@ function ReviewBar({ shop, payment }: { shop: AdminShopDetail; payment: PlanPaym
 
   const doReject = (reason: PlanRejectReason) =>
     void review
-      .mutateAsync({ shopId: shop.id, paymentId: payment.id, verdict: 'reject', reason })
+      .mutateAsync({
+        requestKey,
+        shopId: shop.id,
+        paymentId: payment.id,
+        verdict: 'reject',
+        reason,
+      })
       .then(() => {
         notify({ title: B.rejectedToast, tone: 'success' });
         setMode('ask');
@@ -830,6 +943,12 @@ function activityLine(a: ShopActivity): string {
       return L.reopened;
     case 'created_by_admin':
       return L.created_by_admin;
+    case 'not_yet':
+      return L.not_yet(a.note ?? '');
+    case 'payment_voided':
+      return L.payment_voided(amount, a.note ?? '');
+    case 'close_cancelled':
+      return L.close_cancelled;
   }
 }
 

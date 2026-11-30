@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   PlatformSetupSchema,
   SUPPORT_MINUTES,
@@ -7,10 +8,12 @@ import {
   UNDO_APPROVAL_MS,
   addDays,
   extendPlan,
+  founderEmailWords,
   manilaDate,
   metaEventId,
   planCoversUntil,
   planReminderStage,
+  planWithoutPayment,
   planStatus,
   trialEndsFrom,
   type AdminLead,
@@ -18,6 +21,7 @@ import {
   type BillingNoteInput,
   type CloseShopInput,
   type ExtendDaysInput,
+  type NotYetInput,
   type PlanReminderStage,
   type PlatformSetup,
   type RecordPlanPaymentInput,
@@ -28,6 +32,7 @@ import {
   type TrackEventName,
   type TrackingSummary,
   type SupportEnd,
+  type VoidPlanPaymentInput,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -35,10 +40,12 @@ import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { EmailOutbox } from '../email/email-outbox.service.js';
+import { EmailSender } from '../email/email-sender.js';
+import { MediaStorage, type StorageBucket } from '../media/media-storage.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminReader } from './admin-reader.js';
 import { MetaSender } from './meta-sender.js';
-import { PlanReader, iso } from './plan-reader.js';
+import { PlanReader, day, iso, type PlanBookRow } from './plan-reader.js';
 import { TrackWriter, type TrackPerson } from './track-writer.js';
 
 const TimeSchema = z.union([z.string(), z.date()]);
@@ -51,7 +58,25 @@ const PaymentRowSchema = z.object({
   months: z.number(),
   amount: z.number(),
   created_at: TimeSchema,
+  receipt_no: z.string().nullable(),
+  paid_until_before: TimeSchema.nullable(),
+  trial_ends_before: TimeSchema.nullable(),
+  paid_until_after: TimeSchema.nullable(),
 });
+
+// Our receipt number, given when money is approved or recorded (T133, audit S5): SA-2026-0001.
+const RECEIPT_NO = sql`'SA-' || to_char(now() at time zone 'Asia/Manila', 'YYYY') || '-'
+  || lpad(nextval('public.plan_receipt_no')::text, 4, '0')`;
+
+const FileRowSchema = z.object({ bucket: z.string(), path: z.string() });
+const BUCKETS: readonly StorageBucket[] = [
+  'menu',
+  'look',
+  'qr',
+  'profile',
+  'proofs',
+  'plan-proofs',
+];
 
 const UndoDetailsSchema = z.object({
   paidUntil: z.string().nullable(),
@@ -67,6 +92,10 @@ const UndoDetailsSchema = z.object({
  */
 @Injectable()
 export class AdminService {
+  private readonly logger = new Logger('Admin');
+  private readonly founder: string | undefined;
+  private readonly dashboardUrl: string;
+
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(AdminReader) private readonly reader: AdminReader,
@@ -76,7 +105,14 @@ export class AdminService {
     @Inject(MetaSender) private readonly meta: MetaSender,
     @Inject(StorefrontCache) private readonly cache: StorefrontCache,
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
-  ) {}
+    @Inject(MediaStorage) private readonly storage: MediaStorage,
+    @Inject(EmailSender) private readonly sender: EmailSender,
+    @Inject(ConfigService) config: ConfigService,
+  ) {
+    this.founder = config.get<string>('ADMIN_EMAIL')?.trim().toLowerCase() || undefined;
+    const url = config.get<string>('DASHBOARD_URL') ?? 'http://localhost:5173';
+    this.dashboardUrl = url.endsWith('/') ? url.slice(0, -1) : url;
+  }
 
   // ---------- leads ----------
 
@@ -94,7 +130,8 @@ export class AdminService {
   // ---------- going live ----------
 
   async approveGoLive(shopId: string): Promise<AdminShopDetail> {
-    const book = await this.plans.book(shopId);
+    // Locked: a second tap waits, then finds the shop live and is refused (audit F8).
+    const book = await this.plans.book(shopId, true);
     if (book.stage !== 'asked' && book.stage !== 'setting_up')
       throw new ApiFailure('invalid_transition', 409);
     const setup = await this.plans.setup();
@@ -142,11 +179,34 @@ export class AdminService {
     return this.reader.detail(shopId, false);
   }
 
+  /**
+   * "Not yet" (T133, audit S14): the shop goes back to setting up, and the owner reads what to fix in the
+   * Billing chat and by email. They ask to go live again when it is done.
+   */
+  async notYet(input: NotYetInput): Promise<AdminShopDetail> {
+    const book = await this.plans.book(input.shopId, true);
+    if (book.stage !== 'asked') throw new ApiFailure('invalid_transition', 409);
+    await this.db.tx.execute(sql`
+      update public.tenants set stage = 'setting_up', updated_at = now() where id = ${input.shopId}::uuid`);
+    await this.line(input.shopId, 'admin', 'not_yet', { text: input.text });
+    await this.activity(input.shopId, 'not_yet', { note: input.text });
+    await this.audit(input.shopId, 'shop.not_yet', input.shopId);
+    this.email.platformAlert(
+      input.shopId,
+      'go_live_not_yet',
+      { shop: book.name, text: input.text },
+      `go_live_not_yet:${input.shopId}:${Date.now()}`,
+      'owners',
+    );
+    return this.reader.detail(input.shopId, false);
+  }
+
   // ---------- plan payments ----------
 
   async reviewPayment(input: ReviewPlanPaymentInput): Promise<AdminShopDetail> {
     const shopId = input.shopId;
-    const book = await this.plans.book(shopId);
+    // The shop first, then the payment: every plan write takes them in this order (audit M4).
+    const book = await this.plans.book(shopId, true);
     const payment = await this.payment(shopId, input.paymentId);
     if (payment.status !== 'pending') throw new ApiFailure('payment_not_pending', 409);
 
@@ -187,13 +247,17 @@ export class AdminService {
       new Date(),
       book.trialEndsAt,
     );
-    await this.db.tx.execute(sql`
+    const receipt = await this.db.tx.execute(sql`
       update public.plan_payments set status = 'approved', amount = ${amount},
-        covers_until = ${coversUntil}::date, decided_at = now(), decided_by = ${this.db.userId}::uuid
-      where id = ${payment.id}::uuid`);
-    await this.db.tx.execute(sql`
-      update public.tenants set paid_until = ${coversUntil}::date, trial_ends_at = null, updated_at = now()
-      where id = ${shopId}::uuid`);
+        covers_until = ${coversUntil}::date, decided_at = now(), decided_by = ${this.db.userId}::uuid,
+        paid_until_before = ${book.paidUntil}::date, trial_ends_before = ${book.trialEndsAt}::timestamptz,
+        paid_until_after = ${coversUntil}::date, receipt_no = ${RECEIPT_NO}
+      where id = ${payment.id}::uuid
+      returning receipt_no`);
+    const receiptNo = z
+      .array(z.object({ receipt_no: z.string() }))
+      .parse(receipt.rows)[0]?.receipt_no;
+    await this.paidUntil(book, coversUntil);
     await this.line(shopId, 'admin', 'approved', { paymentId: payment.id, text: note });
     // The owner's waiting events go after the 10 minutes, with the true amount (T118 Q1, Q4).
     const sendAfter = new Date(Date.now() + HOLD_MS).toISOString();
@@ -215,7 +279,7 @@ export class AdminService {
     this.email.platformAlert(
       shopId,
       'plan_answer',
-      { shop: book.name, verdict: 'approved', amount, until: coversUntil },
+      { shop: book.name, verdict: 'approved', amount, until: coversUntil, receiptNo },
       `plan_answer:${payment.id}`,
       'plan',
       HOLD_MS,
@@ -224,8 +288,12 @@ export class AdminService {
     return this.reader.detail(shopId, false);
   }
 
-  /** Takes the newest approval back within its 10 minutes (T118 Q4): nothing has reached Meta or the owner. */
+  /**
+   * Takes the newest approval back within its 10 minutes (T118 Q4): nothing has reached Meta or the owner.
+   * Only this payment's days come off: extra days or another payment given since stay (T133, audit M4).
+   */
   async undoApproval(shopId: string, paymentId: string): Promise<AdminShopDetail> {
+    const book = await this.plans.book(shopId, true);
     const payment = await this.payment(shopId, paymentId);
     const open = await this.reader.undoOf(shopId);
     if (!open || open.paymentId !== payment.id || payment.status !== 'approved')
@@ -236,14 +304,19 @@ export class AdminService {
     const parsed = z.array(z.object({ details: UndoDetailsSchema })).parse(before.rows)[0];
     if (!parsed) throw new ApiFailure('approval_undo_expired', 409);
     const prev = parsed.details;
+    const next = this.withoutPayment(book, payment) ?? {
+      paidUntil: prev.paidUntil,
+      trialEndsAt: prev.trialEndsAt,
+    };
     await this.db.tx.execute(sql`
       update public.plan_payments set status = 'pending', amount = ${prev.amount},
-        covers_until = ${planCoversUntil(prev.paidUntil, payment.months, new Date(), prev.trialEndsAt)}::date,
-        decided_at = null, decided_by = null
+        covers_until = ${planCoversUntil(next.paidUntil, payment.months, new Date(), next.trialEndsAt)}::date,
+        decided_at = null, decided_by = null, receipt_no = null, paid_until_before = null,
+        trial_ends_before = null, paid_until_after = null
       where id = ${payment.id}::uuid`);
     await this.db.tx.execute(sql`
-      update public.tenants set paid_until = ${prev.paidUntil}::date,
-        trial_ends_at = ${prev.trialEndsAt}::timestamptz, updated_at = now()
+      update public.tenants set paid_until = ${next.paidUntil}::date,
+        trial_ends_at = ${next.trialEndsAt}::timestamptz, updated_at = now()
       where id = ${shopId}::uuid`);
     await this.db.tx.execute(sql`
       delete from public.billing_messages
@@ -262,7 +335,62 @@ export class AdminService {
     return this.reader.detail(shopId, false);
   }
 
+  /**
+   * Void (T133, audit S16): an approved payment that should not count, at any time (a mistake, money sent
+   * back). Its days come off the plan, events not sent yet never go, and the owner is told why. Events Meta
+   * already has stay there (Meta has no take-back for a Purchase).
+   */
+  async voidPayment(input: VoidPlanPaymentInput): Promise<AdminShopDetail> {
+    const shopId = input.shopId;
+    const book = await this.plans.book(shopId, true);
+    const payment = await this.payment(shopId, input.paymentId);
+    if (payment.status !== 'approved') throw new ApiFailure('invalid_transition', 409);
+    const next = this.withoutPayment(book, payment);
+    // Approved before T133 without its dates: nothing safe to take back automatically.
+    if (!next) throw new ApiFailure('invalid_transition', 409);
+    await this.db.tx.execute(sql`
+      update public.plan_payments set status = 'voided', void_reason = ${input.reason}, voided_at = now(),
+        voided_by = ${this.db.userId}::uuid
+      where id = ${payment.id}::uuid`);
+    await this.db.tx.execute(sql`
+      update public.tenants set paid_until = ${next.paidUntil}::date,
+        trial_ends_at = ${next.trialEndsAt}::timestamptz, updated_at = now()
+      where id = ${shopId}::uuid`);
+    await this.db.tx.execute(sql`
+      update public.track_events set status = 'skipped', problem = 'voided', client_ip = null, client_ua = null
+      where plan_payment_id = ${payment.id}::uuid and status in ('waiting', 'queued', 'failed')`);
+    // A held "Payment received" email (inside the 10 minutes) never goes.
+    await this.db.tx.execute(sql`
+      delete from public.notification_outbox
+      where tenant_id = ${shopId}::uuid and kind = 'plan_answer' and status = 'queued'
+        and dedupe_key like ${`plan_answer:${payment.id}:%`}`);
+    await this.line(shopId, 'admin', 'voided', { paymentId: payment.id, text: input.reason });
+    await this.activity(shopId, 'payment_voided', { amount: payment.amount, note: input.reason });
+    await this.audit(shopId, 'payment.void', payment.id, {
+      reason: input.reason,
+      paidUntil: book.paidUntil,
+      trialEndsAt: book.trialEndsAt,
+    });
+    const until = next.paidUntil ?? (next.trialEndsAt ? manilaDate(next.trialEndsAt) : null);
+    this.email.platformAlert(
+      shopId,
+      'plan_voided',
+      {
+        shop: book.name,
+        amount: payment.amount,
+        until,
+        text: input.reason,
+        receiptNo: payment.receipt_no,
+      },
+      `plan_voided:${payment.id}`,
+      'plan',
+    );
+    await this.storefrontChanged(shopId);
+    return this.reader.detail(shopId, false);
+  }
+
   async setTestShop(shopId: string, isTest: boolean): Promise<AdminShopDetail> {
+    await this.plans.book(shopId, true);
     const result = await this.db.tx.execute(sql`
       update public.tenants set is_test = ${isTest}, updated_at = now() where id = ${shopId}::uuid
       returning id`);
@@ -280,19 +408,23 @@ export class AdminService {
   /** Money taken outside the app (T90): approved at once, sent to Meta as `other`, never with an IP address. */
   async recordPayment(input: RecordPlanPaymentInput): Promise<AdminShopDetail> {
     const shopId = input.shopId;
-    const book = await this.plans.book(shopId);
+    const book = await this.plans.book(shopId, true);
     const first = !(await this.plans.payments(shopId)).some((p) => p.status === 'approved');
     const coversUntil = planCoversUntil(book.paidUntil, input.months, new Date(), book.trialEndsAt);
     const paymentId = randomUUID();
-    await this.db.tx.execute(sql`
+    const receipt = await this.db.tx.execute(sql`
       insert into public.plan_payments (id, tenant_id, months, amount, method, reference, status,
-        covers_until, recorded_by, decided_at, decided_by)
+        covers_until, recorded_by, decided_at, decided_by, paid_until_before, trial_ends_before,
+        paid_until_after, receipt_no)
       values (${paymentId}::uuid, ${shopId}::uuid, ${input.months}, ${input.amount}, ${input.method},
         ${input.reference}, 'approved', ${coversUntil}::date, ${this.db.userId}::uuid, now(),
-        ${this.db.userId}::uuid)`);
-    await this.db.tx.execute(sql`
-      update public.tenants set paid_until = ${coversUntil}::date, trial_ends_at = null, updated_at = now()
-      where id = ${shopId}::uuid`);
+        ${this.db.userId}::uuid, ${book.paidUntil}::date, ${book.trialEndsAt}::timestamptz,
+        ${coversUntil}::date, ${RECEIPT_NO})
+      returning receipt_no`);
+    const receiptNo = z
+      .array(z.object({ receipt_no: z.string() }))
+      .parse(receipt.rows)[0]?.receipt_no;
+    await this.paidUntil(book, coversUntil);
     await this.line(shopId, 'admin', 'approved', { paymentId, text: input.note });
     const person = await this.ownerPerson(shopId, book.city);
     const events: TrackEventName[] = first ? ['Subscribe', 'Purchase'] : ['Purchase'];
@@ -320,7 +452,13 @@ export class AdminService {
     this.email.platformAlert(
       shopId,
       'plan_answer',
-      { shop: book.name, verdict: 'approved', amount: input.amount, until: coversUntil },
+      {
+        shop: book.name,
+        verdict: 'approved',
+        amount: input.amount,
+        until: coversUntil,
+        receiptNo,
+      },
       `plan_answer:${paymentId}`,
       'plan',
     );
@@ -329,12 +467,18 @@ export class AdminService {
   }
 
   async extend(input: ExtendDaysInput): Promise<AdminShopDetail> {
-    const book = await this.plans.book(input.shopId);
+    // Locked: two taps at once each add their days, one after the other (audit F7b).
+    const book = await this.plans.book(input.shopId, true);
     if (book.stage !== 'live') throw new ApiFailure('invalid_transition', 409);
     const next = extendPlan(book, input.days, new Date());
+    // A shop closing at the end of its paid days keeps the extra days, then closes (audit S4).
     await this.db.tx.execute(sql`
       update public.tenants set trial_ends_at = ${next.trialEndsAt}::timestamptz,
-        paid_until = ${next.paidUntil}::date, updated_at = now()
+        paid_until = ${next.paidUntil}::date,
+        closes_on = case when closes_on is null then null
+          else coalesce(${next.paidUntil}::date, (${next.trialEndsAt}::timestamptz at time zone 'Asia/Manila')::date)
+        end,
+        updated_at = now()
       where id = ${input.shopId}::uuid`);
     await this.line(input.shopId, 'admin', 'extra_days', { days: input.days });
     await this.activity(input.shopId, 'extra_days', { days: input.days, note: input.reason });
@@ -348,7 +492,7 @@ export class AdminService {
 
   /** A reminder by hand: the same email the daily job sends, for where the plan stands today. */
   async remind(shopId: string): Promise<AdminShopDetail> {
-    const book = await this.plans.book(shopId);
+    const book = await this.plans.book(shopId, true);
     if (book.stage !== 'live') throw new ApiFailure('invalid_transition', 409);
     await this.sendReminder(shopId, manualStage(book), 'admin', `reminder:manual:${Date.now()}`);
     await this.audit(shopId, 'plan.reminder', shopId);
@@ -388,7 +532,7 @@ export class AdminService {
   // ---------- closing ----------
 
   async close(input: CloseShopInput): Promise<AdminShopDetail> {
-    const book = await this.plans.book(input.shopId);
+    const book = await this.plans.book(input.shopId, true);
     if (book.stage === 'closed') throw new ApiFailure('invalid_transition', 409);
     const today = manilaDate(new Date());
     if (input.when === 'period_end' && book.paidUntil && book.paidUntil >= today) {
@@ -412,8 +556,21 @@ export class AdminService {
     return this.reader.detail(input.shopId, false);
   }
 
+  /**
+   * Reopen a closed shop, or call off a planned close ("Cancel closing", audit S4). Any other shop is
+   * refused, so an asked shop keeps its request (audit S8).
+   */
   async reopen(shopId: string): Promise<AdminShopDetail> {
-    await this.plans.book(shopId);
+    const book = await this.plans.book(shopId, true);
+    if (book.stage !== 'closed') {
+      if (book.closesOn === null) throw new ApiFailure('invalid_transition', 409);
+      await this.db.tx.execute(sql`
+        update public.tenants set closes_on = null, close_reason = null, updated_at = now()
+        where id = ${shopId}::uuid`);
+      await this.activity(shopId, 'close_cancelled', {});
+      await this.audit(shopId, 'shop.close_cancel', shopId);
+      return this.reader.detail(shopId, false);
+    }
     await this.db.tx.execute(sql`
       update public.tenants set stage = case when live_at is not null then 'live' else 'setting_up' end,
         closed_at = null, closes_on = null, close_reason = null, updated_at = now()
@@ -425,14 +582,75 @@ export class AdminService {
     return this.reader.detail(shopId, false);
   }
 
-  /** Only a closed, real shop, and only when the founder types its name. */
+  /**
+   * Delete forever (T88; option A of the final audit, T133 M2): only a closed real shop, and only when the
+   * founder types its name. The money it paid stays in Payments and the totals with the shop's name; its
+   * other payments, leads, files and everything in the shop go. The link is kept so nobody else takes it,
+   * and the owner's login goes when it has no other shop and no customer card anywhere.
+   * A test shop leaves nothing behind (its payments were never real money) and frees its link.
+   */
   async remove(shopId: string, confirmName: string): Promise<{ ok: true }> {
-    const book = await this.plans.book(shopId);
+    const book = await this.plans.book(shopId, true);
     if (book.stage !== 'closed' || book.isDemo) throw new ApiFailure('invalid_transition', 409);
     if (confirmName.trim().toLowerCase() !== book.name.toLowerCase())
       throw new ApiFailure('name_mismatch', 400, { confirmName: ['mismatch'] });
-    await this.audit(null, 'shop.delete', shopId, { slug: book.slug });
+    const keep = book.isTest ? sql`false` : sql`p.status in ('approved', 'voided')`;
+    // The payments that go take their Meta rows with them (none of them was ever sent as money).
+    await this.db.tx.execute(sql`
+      delete from public.track_events e using public.plan_payments p
+      where e.plan_payment_id = p.id and p.tenant_id = ${shopId}::uuid and not (${keep})`);
+    await this.db.tx.execute(sql`
+      delete from public.plan_payments p where p.tenant_id = ${shopId}::uuid and not (${keep})`);
+    await this.db.tx.execute(sql`
+      update public.plan_payments set shop_name = ${book.name}, proof_media_id = null
+      where tenant_id = ${shopId}::uuid`);
+    // Its lead would turn back into an open lead (on delete set null).
+    await this.db.tx.execute(
+      sql`delete from public.signup_leads where tenant_id = ${shopId}::uuid`,
+    );
+    if (!book.isTest)
+      await this.db.tx.execute(sql`
+        insert into public.reserved_slugs (slug) values (${book.slug}) on conflict (slug) do nothing`);
+    const files = FileRowSchema.array().parse(
+      (
+        await this.db.tx.execute(sql`
+          select bucket, path from public.media_files where tenant_id = ${shopId}::uuid`)
+      ).rows,
+    );
+    // Owners with no other shop and no customer card anywhere; never the founder's own login.
+    const owners = z
+      .array(z.object({ user_id: z.string() }))
+      .parse(
+        (
+          await this.db.tx.execute(sql`
+            select tm.user_id from public.tenant_members tm
+            where tm.tenant_id = ${shopId}::uuid and tm.user_id <> ${this.db.userId}::uuid
+              and not exists (select 1 from public.tenant_members o
+                where o.user_id = tm.user_id and o.tenant_id <> ${shopId}::uuid)
+              and not exists (select 1 from public.members m where m.user_id = tm.user_id)`)
+        ).rows,
+      )
+      .map((r) => r.user_id);
+    await this.audit(null, 'shop.delete', shopId, {
+      slug: book.slug,
+      name: book.name,
+      files: files.length,
+      logins: owners.length,
+    });
     await this.db.tx.execute(sql`delete from public.tenants where id = ${shopId}::uuid`);
+    this.db.afterCommit(async () => {
+      for (const bucket of BUCKETS) {
+        const paths = files.filter((f) => f.bucket === bucket).map((f) => f.path);
+        for (let i = 0; i < paths.length; i += 100)
+          await this.storage
+            .remove(bucket, paths.slice(i, i + 100))
+            .catch((err: unknown) => this.logger.warn(`Files not removed: ${String(err)}`));
+      }
+      for (const id of owners)
+        await this.auth
+          .deleteAccount(id)
+          .catch((err: unknown) => this.logger.warn(`Owner login not removed: ${String(err)}`));
+    });
     return { ok: true };
   }
 
@@ -448,10 +666,15 @@ export class AdminService {
   async startSupport(input: StartSupportInput): Promise<SupportSession> {
     const book = await this.plans.book(input.shopId);
     if (book.stage === 'closed') throw notFound();
-    // One open session per founder: a new one ends the old.
-    await this.db.tx.execute(sql`
+    // One open session per founder: a new one ends the old, with its own end row in the log.
+    const ended = await this.db.tx.execute(sql`
       update public.support_sessions set ended_at = now()
-      where admin_user_id = ${this.db.userId}::uuid and ended_at is null`);
+      where admin_user_id = ${this.db.userId}::uuid and ended_at is null
+      returning id, tenant_id`);
+    for (const row of z
+      .array(z.object({ id: z.string(), tenant_id: z.string() }))
+      .parse(ended.rows))
+      await this.audit(row.tenant_id, 'support.end', row.id, { movedTo: input.shopId }, row.id);
     const id = randomUUID();
     const result = await this.db.tx.execute(sql`
       insert into public.support_sessions (id, tenant_id, admin_user_id, reason, ends_at)
@@ -543,13 +766,53 @@ export class AdminService {
 
   // ---------- setup ----------
 
+  /**
+   * Setup (T92). The log keeps the values before and after (audit S10); a change to where owners send money
+   * also emails the founder, so a stolen login cannot quietly send shops' money elsewhere.
+   */
   async saveSetup(input: PlatformSetup): Promise<PlatformSetup> {
+    const before = await this.plans.setup();
     await this.db.tx.execute(sql`
       update public.platform_settings set price_monthly = ${input.priceMonthly},
         trial_days = ${input.trialDays}, six_month_bonus = ${input.sixMonthBonus},
         pay_to_name = ${input.payTo.accountName}, pay_to_gcash = ${input.payTo.gcash},
         pay_to_maya = ${input.payTo.maya}, messenger_url = ${input.messengerUrl}, updated_at = now()`);
-    await this.audit(null, 'setup.save', null, { priceMonthly: input.priceMonthly });
+    const changed = Object.fromEntries(
+      (
+        [
+          ['priceMonthly', before.priceMonthly, input.priceMonthly],
+          ['trialDays', before.trialDays, input.trialDays],
+          ['sixMonthBonus', before.sixMonthBonus, input.sixMonthBonus],
+          ['payToName', before.payTo.accountName, input.payTo.accountName],
+          ['payToGcash', before.payTo.gcash, input.payTo.gcash],
+          ['payToMaya', before.payTo.maya, input.payTo.maya],
+          ['messengerUrl', before.messengerUrl, input.messengerUrl],
+        ] as const
+      )
+        .filter(([, a, b]) => a !== b)
+        .map(([key, a, b]) => [key, { before: a, after: b }]),
+    );
+    await this.audit(null, 'setup.save', null, changed);
+    const payTo = (p: PlatformSetup['payTo']) =>
+      `${p.accountName}, GCash ${p.gcash || '-'}, Maya ${p.maya || '-'}`;
+    if (payTo(before.payTo) !== payTo(input.payTo) && this.founder) {
+      const to = this.founder;
+      const w = founderEmailWords;
+      const line = w.payToLine(payTo(before.payTo), payTo(input.payTo));
+      const link = `${this.dashboardUrl}/admin/setup`;
+      this.db.afterCommit(async () => {
+        const result = await this.sender.send(
+          {
+            to,
+            subject: w.payToSubject,
+            text: `${line}\n\n${w.openSetup}: ${link}`,
+            html: `<p>${escapeHtml(line)}</p><p><a href="${escapeHtml(link)}">${escapeHtml(w.openSetup)}</a></p>`,
+          },
+          `smartapp-payto-${Date.now()}`,
+        );
+        if (result !== 'sent') this.logger.warn(`Pay-to alert not sent: ${result}`);
+      });
+    }
     return PlatformSetupSchema.parse(await this.plans.setup());
   }
 
@@ -568,12 +831,41 @@ export class AdminService {
    * run one after the other: the second sees the first's answer (T132, audit S1). */
   private async payment(shopId: string, paymentId: string) {
     const result = await this.db.tx.execute(sql`
-      select id, status, months, amount, created_at from public.plan_payments
+      select id, status, months, amount, created_at, receipt_no, paid_until_before, trial_ends_before,
+        paid_until_after
+      from public.plan_payments
       where id = ${paymentId}::uuid and tenant_id = ${shopId}::uuid
       for update`);
     const row = PaymentRowSchema.array().parse(result.rows)[0];
     if (!row) throw notFound();
     return row;
+  }
+
+  /**
+   * A payment moves the paid-until day. It also calls off a planned close: the owner paid to keep the shop
+   * (audit S4); the Activity tab says so.
+   */
+  private async paidUntil(book: PlanBookRow, coversUntil: string): Promise<void> {
+    await this.db.tx.execute(sql`
+      update public.tenants set paid_until = ${coversUntil}::date, trial_ends_at = null, closes_on = null,
+        close_reason = case when stage = 'closed' then close_reason else null end, updated_at = now()
+      where id = ${book.id}::uuid`);
+    if (book.closesOn !== null && book.stage !== 'closed')
+      await this.activity(book.id, 'close_cancelled', {}, 'system');
+  }
+
+  /** The plan without this payment's days, or null for an approval made before T133 (no dates kept). */
+  private withoutPayment(
+    book: PlanBookRow,
+    payment: z.infer<typeof PaymentRowSchema>,
+  ): { paidUntil: string | null; trialEndsAt: string | null } | null {
+    const after = day(payment.paid_until_after);
+    if (!after) return null;
+    return planWithoutPayment(book, {
+      paidUntilBefore: day(payment.paid_until_before),
+      trialEndsBefore: iso(payment.trial_ends_before),
+      paidUntilAfter: after,
+    });
   }
 
   private async line(
@@ -679,4 +971,13 @@ function manualStage(book: {
     default:
       return 'due_7d';
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

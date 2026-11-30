@@ -24,11 +24,13 @@ import {
   CreateClientInputSchema,
   DeleteShopInputSchema,
   ExtendDaysInputSchema,
+  NotYetInputSchema,
   PlatformSetupSchema,
   RecordPlanPaymentInputSchema,
   ReviewPlanPaymentInputSchema,
   SetTrackingInputSchema,
   StartSupportInputSchema,
+  VoidPlanPaymentInputSchema,
   type AdminLead,
   type AdminPaymentList,
   type AdminShopDetail,
@@ -80,6 +82,10 @@ const CloseBodySchema = CloseShopInputSchema.omit({ shopId: true });
 type CloseBody = z.infer<typeof CloseBodySchema>;
 const DeleteBodySchema = DeleteShopInputSchema.omit({ shopId: true });
 type DeleteBody = z.infer<typeof DeleteBodySchema>;
+const VoidBodySchema = VoidPlanPaymentInputSchema.omit({ shopId: true, paymentId: true });
+type VoidBody = z.infer<typeof VoidBodySchema>;
+const NotYetBodySchema = NotYetInputSchema.omit({ shopId: true });
+type NotYetBody = z.infer<typeof NotYetBodySchema>;
 const TestBodySchema = z.object({ isTest: z.boolean() });
 type TestBody = z.infer<typeof TestBodySchema>;
 
@@ -207,6 +213,8 @@ export class AdminController {
     const email = await this.reader.ownerLoginEmail(id);
     if (!email) throw notFound();
     await this.auth.sendRecoveryCode(email, clientInfo(req));
+    // A code that lets someone set the owner's password is in the log (audit S13).
+    await this.admin.audit(id, 'shop.owner_code', id);
     return this.reader.detail(id);
   }
 
@@ -244,6 +252,27 @@ export class AdminController {
     return this.admin.reviewPayment(
       ReviewPlanPaymentInputSchema.parse({ ...body, shopId: id, paymentId }),
     );
+  }
+
+  @Post('shops/:id/not-yet')
+  @Can('platform:admin')
+  @HttpCode(200)
+  notYet(
+    @Param('id', UUID) id: string,
+    @Body({ schema: NotYetBodySchema }) body: NotYetBody,
+  ): Promise<AdminShopDetail> {
+    return this.admin.notYet({ ...body, shopId: id });
+  }
+
+  @Post('shops/:id/payments/:paymentId/void')
+  @Can('platform:admin')
+  @HttpCode(200)
+  voidPayment(
+    @Param('id', UUID) id: string,
+    @Param('paymentId', UUID) paymentId: string,
+    @Body({ schema: VoidBodySchema }) body: VoidBody,
+  ): Promise<AdminShopDetail> {
+    return this.admin.voidPayment({ ...body, shopId: id, paymentId });
   }
 
   @Post('shops/:id/payments/:paymentId/undo')

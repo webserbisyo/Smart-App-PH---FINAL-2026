@@ -213,6 +213,8 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
           .expect(201)
       ).body,
     );
+    // The help-mode tab names the shop it shows on every call (T133, audit M3).
+    adminAgent.set('x-help-shop', owner.shopId);
     const plan = await adminAgent.get('/owner/plan').expect(200);
     expect(PlanSchema.parse(plan.body).status).toBeDefined();
     const shop = await adminAgent.get('/owner/shop').expect(200);
@@ -221,7 +223,7 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
     const proof = await upload(adminAgent, 'plan_proof');
     const locked = await adminAgent
       .post('/owner/plan/payments')
-      .send({ months: 1, method: 'gcash', reference: null, proofPath: proof.ref })
+      .send({ months: 1, method: 'gcash', reference: 'HELP123456', proofPath: proof.ref })
       .expect(403);
     expect(locked.body).toMatchObject({ code: 'support_locked' });
 
@@ -246,8 +248,11 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
 
   it('sends due events one by one, skips ones past 7 days, and drops the IP address once sent', async () => {
     const owner = await liveShop(app, 'Sender');
+    // Live mode: test events never go without a test code (T133, audit S3), and this run has none.
     await asAdmin(() =>
-      db.tx.execute(sql`update public.platform_settings set tracking_sending = true`),
+      db.tx.execute(
+        sql`update public.platform_settings set tracking_sending = true, tracking_test_mode = false`,
+      ),
     );
     try {
       const paid = PlanSchema.parse((await sendPayment(owner.agent)).body);
@@ -283,7 +288,9 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
       expect(rows.find((e) => e.name === 'Purchase')?.status).toBe('waiting');
     } finally {
       await asAdmin(() =>
-        db.tx.execute(sql`update public.platform_settings set tracking_sending = false`),
+        db.tx.execute(
+          sql`update public.platform_settings set tracking_sending = false, tracking_test_mode = true`,
+        ),
       );
     }
   });

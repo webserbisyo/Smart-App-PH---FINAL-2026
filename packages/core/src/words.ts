@@ -1325,6 +1325,8 @@ export const words = {
       setup_incomplete: 'Finish the 4 steps first: items, look, hours and how customers pay.',
       support_locked:
         'This is locked while you help as the owner. The owner can do it from their own login.',
+      support_moved:
+        'Help mode moved to another shop in another tab. Open Super Admin and start help for this shop again.',
       name_mismatch: "The name doesn't match. Type the shop's name exactly as shown.",
       approval_undo_expired:
         'Too late to undo: the 10 minutes passed. Write to the owner in the chat if something is wrong.',
@@ -2672,7 +2674,21 @@ export const planEmailWords = {
     subject: 'Payment received. Salamat!',
     line: (amount: string, until: string) =>
       `We received your payment of ${amount}. Your plan is paid until ${until}.`,
+    receipt: (no: string) => `Receipt number: ${no}`,
     note: 'This is a receipt note, not an official invoice.',
+  },
+  // T133 (audit S16): an approved payment taken back.
+  voided: {
+    subject: 'A plan payment was taken back',
+    line: (amount: string, until: string, reason: string) =>
+      `We took back your payment of ${amount}: ${reason}. Your plan is now paid until ${until}. Write to us in the Billing chat if this is wrong.`,
+  },
+  // T133 (audit S14): "Not yet" on going live.
+  notYet: {
+    subject: (shop: string) => `${shop} is not live yet`,
+    line: (text: string) =>
+      `We looked at your shop and it needs a few changes before it goes live: ${text}`,
+    next: 'Fix these in your dashboard, then tap Ask to go live again.',
   },
   rejected: {
     subject: 'We could not approve your payment',
@@ -2767,6 +2783,11 @@ export const founderEmailWords = {
   deleteNext:
     'Reply to them, offer a data export first, then close the shop in Super Admin › Shops.',
   open: 'Open the shop in Super Admin',
+  // T133 (audit S10): where owners send plan money changed in Setup.
+  payToSubject: 'Where owners pay you was changed',
+  payToLine: (before: string, after: string) =>
+    `Super Admin › Setup changed where owners send plan money. Before: ${before}. Now: ${after}. If you did not do this, change it back and change your password.`,
+  openSetup: 'Open Setup',
 } as const;
 
 // The receipt's day words (Q10, T117): a small export, so every page that shows a time can use it.
@@ -3903,7 +3924,13 @@ export const settingsWords = {
     historyCard: 'Payments',
     noHistory: 'No payments yet.',
     historyRow: (months: number) => `Pro · ${months} ${months === 1 ? 'month' : 'months'}`,
-    paymentStatus: { pending: 'Checking', approved: 'Paid', rejected: 'Not accepted' },
+    paymentStatus: {
+      pending: 'Checking',
+      approved: 'Paid',
+      rejected: 'Not accepted',
+      voided: 'Taken back',
+    },
+    receipt: (no: string) => `Receipt ${no}`,
     covers: (date: string) => `until ${date}`,
     payTitle: (amount: string) => `Pay ${amount} for Pro`,
     months: 'How many months',
@@ -3913,9 +3940,9 @@ export const settingsWords = {
     copyNumber: 'Copy',
     numberCopied: 'Number copied',
     numberNotSet: 'Number not set yet. Ask us in Messages below.',
-    reference: 'Reference number (optional)',
-    referenceHelp: 'The 13-digit number on your receipt. Your screenshot shows it too.',
-    referenceBad: 'A reference number has at least 6 characters. Check it, or leave it empty.',
+    reference: 'Reference number',
+    referenceHelp: 'The 13-digit number on your receipt. We check it in our GCash or Maya.',
+    referenceBad: 'Type the reference number from your receipt (at least 6 characters).',
     proof: 'Screenshot of your receipt',
     proofRequired: 'Add the screenshot of your receipt.',
     submit: 'Send payment',
@@ -5090,6 +5117,10 @@ export const billingWords = {
   },
   reminder: 'Reminder sent: your plan is due soon.',
   extraDays: (days: number) => `You have ${countOf(days, 'extra day', 'extra days')}.`,
+  // T133: "Not yet" on going live, and a payment taken back.
+  notYet: (text: string) => `Not live yet. What to fix: ${text}`,
+  voided: (reason: string) => `Payment taken back: ${reason}`,
+  receipt: (no: string) => `Receipt ${no}`,
   support: 'Smart App PH support opened your dashboard to help.',
   live: 'Your shop is live. Your free trial has started.',
   you: 'You',
@@ -5256,6 +5287,8 @@ export const adminWords = {
       stuckLine: (days: number) => `Signed up ${countOf(days, 'day', 'days')} ago`,
       tracking_failed: 'Meta events failed',
       tracking_failedLine: (n: number) => `${countOf(n, 'event', 'events')} to send again`,
+      delete_request: (shop: string) => `${shop} asked to delete their shop`,
+      delete_requestLine: 'Reply first and offer their data, then close the shop',
     },
     action: {
       payment: 'Check',
@@ -5267,6 +5300,7 @@ export const adminWords = {
       storage: 'Open',
       stuck: 'Open',
       tracking_failed: 'Open',
+      delete_request: 'Open',
     },
     stats: {
       live: 'Live shops',
@@ -5289,6 +5323,7 @@ export const adminWords = {
     groups: {
       payments: 'Payments to check',
       goLive: 'Asking to go live',
+      deleteRequests: 'Asking to delete',
       unpaid: 'Unpaid',
       soon: 'Ending soon',
       other: 'Other',
@@ -5445,6 +5480,17 @@ export const adminWords = {
     closeShop: 'Close shop',
     reopen: 'Open again',
     reopened: 'Shop opened again.',
+    // T133 (audit S4): a close at period end can be called off.
+    cancelClosing: 'Cancel closing',
+    closingCancelled: 'Closing called off. The shop stays open.',
+    // T133 (audit S14): send an asked shop back with what to fix.
+    notYet: 'Not yet',
+    // T133 (audit S16): the panel's list of payments, each with its receipt number.
+    paymentsTitle: 'Payments',
+    noPayments: 'No payments yet.',
+    paymentLine: (amount: string, months: string, until: string) =>
+      `${amount} · ${months} · until ${until}`,
+    voidPayment: 'Void',
     deleteForever: 'Delete forever',
     noActivity: 'Nothing here yet.',
     testShop: 'Test shop',
@@ -5480,8 +5526,31 @@ export const adminWords = {
     closed: (reason: string) => `You closed the shop: ${reason}`,
     reopened: 'You opened the shop again',
     created_by_admin: 'You created this shop for the owner',
+    not_yet: (text: string) => `You said not yet: ${text}`,
+    payment_voided: (amount: string, reason: string) => `You voided ${amount}: ${reason}`,
+    close_cancelled: 'Closing called off',
     by: { owner: 'Owner', admin: 'You', system: 'Automatic' },
     meta: (names: string) => `Meta: ${names}`,
+  },
+  notYet: {
+    title: 'Not yet',
+    line: 'The shop goes back to setting up. The owner reads your note in their Billing chat and by email, then asks again.',
+    label: 'What should the owner fix?',
+    placeholder: 'e.g. Add photos to your 3 best items',
+    bad: 'Write what to fix.',
+    send: 'Send back',
+    sending: 'Sending',
+    sent: (shop: string) => `${shop} is back in setting up. The owner got your note.`,
+  },
+  void: {
+    title: (amount: string) => `Void ${amount}?`,
+    line: "Only this payment's days come off the plan. The owner gets an email. A Purchase Meta already heard stays there.",
+    reason: 'Why',
+    placeholder: 'e.g. Recorded twice, money sent back',
+    bad: 'Type a short reason.',
+    confirm: 'Void payment',
+    voiding: 'Voiding',
+    voided: 'Payment voided. Its days came off the plan.',
   },
   extra: {
     title: 'Give extra days',
@@ -5571,7 +5640,14 @@ export const adminWords = {
       status: 'Status',
       covers: 'Covers until',
     },
-    status: { pending: 'To check', approved: 'Approved', rejected: 'Not approved' },
+    status: {
+      pending: 'To check',
+      approved: 'Approved',
+      rejected: 'Not approved',
+      voided: 'Voided',
+    },
+    // A payment kept from a shop deleted forever (T133): it has no panel to open.
+    deletedShop: 'Shop deleted',
     recorded: 'Recorded by you',
     months: (n: number) => countOf(n, 'month', 'months'),
     open: 'Open',
@@ -5587,6 +5663,7 @@ export const adminWords = {
       'Covers until',
       'Recorded by you',
       'Note',
+      'Receipt',
     ],
   },
   tracking: {
@@ -5650,7 +5727,12 @@ export const adminWords = {
       test_shop: 'A test shop',
       help_mode: 'Done in help mode',
       admin: 'Done by you, not the owner',
+      no_test_code: 'No test code on the server, so it was kept from the live data',
+      voided: 'The payment was voided',
     },
+    // T133 (audit S3): test mode without the code would have sent test events as real ones.
+    noTestCode:
+      'Test mode is on, but the API has no Meta test code. Test events stay here and never reach Meta. Add META_TEST_EVENT_CODE on Railway (docs/launch.md), or turn test mode off.',
     retry: 'Send again',
     retrying: 'Sending',
     retried: 'Sent again.',

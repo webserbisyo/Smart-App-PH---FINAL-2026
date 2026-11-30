@@ -2,7 +2,7 @@
 // tab only (sessionStorage), so closing the tab ends it; NestJS holds the real one and logs every change.
 import { useSyncExternalStore } from 'react';
 import { SupportSessionSchema, type SupportSession } from '@smartapp/core';
-import { setMockSupportSession } from '@smartapp/data';
+import { setHelpShop, setMockSupportSession } from '@smartapp/data';
 
 const KEY = 'smartapp.support';
 const listeners = new Set<() => void>();
@@ -29,6 +29,8 @@ function read(): SupportSession | null {
     }
   }
   cached = { raw, session };
+  // Every API call from this tab names the shop it helps (T133, audit M3).
+  setHelpShop(session?.shopId ?? null);
   return session;
 }
 
@@ -50,6 +52,7 @@ export function saveSupport(session: SupportSession): void {
     // Private mode: the session still works until the page reloads.
   }
   cached = { raw: JSON.stringify(session), session };
+  setHelpShop(session.shopId);
   setMockSupportSession(session);
   for (const l of listeners) l();
 }
@@ -61,6 +64,7 @@ export function clearSupport(): void {
     // nothing kept
   }
   cached = { raw: null, session: null };
+  setHelpShop(null);
   setMockSupportSession(null);
   for (const l of listeners) l();
 }
@@ -74,3 +78,6 @@ function subscribe(listener: () => void): () => void {
 export function useSupport(): SupportSession | null {
   return useSyncExternalStore(subscribe, read, () => null);
 }
+
+// A reload of a helping tab names its shop from the first call.
+setHelpShop(read()?.shopId ?? null);

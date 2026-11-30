@@ -104,6 +104,7 @@ import type {
   CreateClientInput,
   DeleteShopInput,
   ExtendDaysInput,
+  NotYetInput,
   LeadIdInput,
   ListAdminPaymentsInput,
   ListAdminShopsInput,
@@ -111,6 +112,7 @@ import type {
   MyShop,
   PlatformSetup,
   RecordPlanPaymentInput,
+  VoidPlanPaymentInput,
   RegisterShopInput,
   ReviewPlanPaymentInput,
   SetTestShopInput,
@@ -444,6 +446,12 @@ export interface OnboardingAdapter {
   askToGoLive(): Promise<OwnerOnboarding>;
 }
 
+// A write the founder may tap twice or the network may send again: the same key runs it once (T133, S6).
+// The API adapter sends it as the Idempotency-Key header, never in the body.
+export interface RequestKeyed {
+  requestKey?: string;
+}
+
 // Super Admin (decisions T88 to T92): the platform admin only; anyone else gets Not found (rule 12).
 export interface PlatformAdapter {
   getAdminToday(): Promise<AdminToday>;
@@ -451,19 +459,24 @@ export interface PlatformAdapter {
   getAdminShop(input: ShopIdInput): Promise<AdminShopDetail>;
   listLeads(): Promise<AdminLead[]>;
   markLeadContacted(input: LeadIdInput): Promise<AdminLead>;
-  approveGoLive(input: ShopIdInput): Promise<AdminShopDetail>;
-  reviewPlanPayment(input: ReviewPlanPaymentInput): Promise<AdminShopDetail>;
+  approveGoLive(input: ShopIdInput & RequestKeyed): Promise<AdminShopDetail>;
+  // "Not yet": back to setting up with what to fix (T133).
+  notYetGoLive(input: NotYetInput & RequestKeyed): Promise<AdminShopDetail>;
+  reviewPlanPayment(input: ReviewPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;
+  // Takes an approved payment back at any time; its days come off (T133).
+  voidPlanPayment(input: VoidPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;
   // Takes the newest approval back within its 10 minutes; its Meta events never go (T118 Q4).
   undoPlanApproval(input: UndoApprovalInput): Promise<AdminShopDetail>;
   // Marks a shop as a test: no Meta events, left out of Today's money (T118 Q7).
   setTestShop(input: SetTestShopInput): Promise<AdminShopDetail>;
-  recordPlanPayment(input: RecordPlanPaymentInput): Promise<AdminShopDetail>;
-  extendPlan(input: ExtendDaysInput): Promise<AdminShopDetail>;
+  recordPlanPayment(input: RecordPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;
+  extendPlan(input: ExtendDaysInput & RequestKeyed): Promise<AdminShopDetail>;
   sendPlanReminder(input: ShopIdInput): Promise<AdminShopDetail>;
   sendOwnerCode(input: ShopIdInput): Promise<AdminShopDetail>;
   sendBillingNote(input: BillingNoteInput): Promise<AdminShopDetail>;
-  closeShop(input: CloseShopInput): Promise<AdminShopDetail>;
-  reopenShop(input: ShopIdInput): Promise<AdminShopDetail>;
+  closeShop(input: CloseShopInput & RequestKeyed): Promise<AdminShopDetail>;
+  // Reopens a closed shop, or calls off a planned close (Cancel closing, T133).
+  reopenShop(input: ShopIdInput & RequestKeyed): Promise<AdminShopDetail>;
   deleteShop(input: DeleteShopInput): Promise<{ ok: true }>;
   createClientShop(input: CreateClientInput): Promise<AdminShopDetail>;
   startSupport(input: StartSupportInput): Promise<SupportSession>;

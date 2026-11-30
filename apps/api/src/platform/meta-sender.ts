@@ -76,11 +76,16 @@ export class MetaSender {
     @Inject(JobsService) private readonly jobs: JobsService,
     @Inject(ConfigService) config: ConfigService,
   ) {
-    this.testCode = config.get<string>('META_TEST_EVENT_CODE') ?? null;
+    this.testCode = config.get<string>('META_TEST_EVENT_CODE')?.trim() || null;
   }
 
   get connected(): boolean {
     return this.graph.connected;
+  }
+
+  /** Whether test events can go to Events Manager's Test events tab (T133, audit S3). */
+  get testCodeSet(): boolean {
+    return this.testCode !== null;
   }
 
   @Interval('meta-sender', 30_000)
@@ -99,6 +104,12 @@ export class MetaSender {
   async sendDue(ids?: readonly string[], now: Date = new Date()): Promise<number> {
     const sending = await this.db.run(ADMIN, async () => {
       await this.skipTooOld(now);
+      // A test event without the test code would land in the live dataset: it never goes (audit S3).
+      if (!this.testCode)
+        await this.db.tx.execute(sql`
+          update public.track_events
+          set status = 'skipped', problem = 'no_test_code', client_ip = null, client_ua = null
+          where status = 'queued' and test`);
       const result = await this.db.tx.execute(
         sql`select tracking_sending from public.platform_settings limit 1`,
       );

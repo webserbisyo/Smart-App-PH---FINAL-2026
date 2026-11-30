@@ -13,6 +13,8 @@ import {
   TrackingSummarySchema,
   UNDO_APPROVAL_MS,
   adminFlags,
+  adminNeedShopIds,
+  adminNeeds,
   addDays,
   lastMonths,
   manilaDate,
@@ -42,7 +44,6 @@ import { Db } from '../db/db.service.js';
 import { MetaSender } from './meta-sender.js';
 import { PlanReader, day, iso } from './plan-reader.js';
 
-const DAY = 86_400_000;
 const TimeSchema = z.union([z.string(), z.date()]);
 const Num = z.coerce.number();
 
@@ -178,19 +179,15 @@ function stepsOf(r: ShopDbRow): OnboardingStep[] {
   ];
 }
 
-function needsYou(r: AdminShopRow): boolean {
-  return (
-    r.pending !== null ||
-    r.stage === 'asked' ||
-    (r.stage === 'live' && (r.planStatus === 'overdue' || r.planStatus === 'paused')) ||
-    r.flags.includes('stuck_setup')
-  );
-}
-
-export function matchesFilter(r: AdminShopRow, filter: AdminShopFilter): boolean {
+/** One chip's rows. "Needs you" is the shops Today names (`needing`, from the same rule, audit F2). */
+export function matchesFilter(
+  r: AdminShopRow,
+  filter: AdminShopFilter,
+  needing: ReadonlySet<string>,
+): boolean {
   switch (filter) {
     case 'needs_you':
-      return needsYou(r);
+      return needing.has(r.id);
     case 'leads':
       return false;
     case 'setting_up':
@@ -207,12 +204,6 @@ export function matchesFilter(r: AdminShopRow, filter: AdminShopFilter): boolean
       return true;
   }
 }
-
-const dayStart = (date: string) => new Date(`${date}T00:00:00+08:00`).toISOString();
-const daysBetween = (from: string, to: string) =>
-  Math.round(
-    (new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / DAY,
-  );
 
 /**
  * What Super Admin reads (api.md "Super Admin", T88 to T92, T118): the shop list with its chips, one shop,
@@ -237,7 +228,7 @@ export class AdminReader {
     const pending = new Map<string, AdminPayment>();
     if (rows.some((r) => r.pending_id))
       for (const p of await this.payments(sql`where p.status = 'pending'`))
-        pending.set(p.shopId, p);
+        if (p.shopId) pending.set(p.shopId, p);
     const now = new Date();
     const out: { row: AdminShopRow; db: ShopDbRow }[] = [];
     for (const r of rows) {
@@ -304,6 +295,8 @@ export class AdminReader {
               coversUntil: p.coversUntil,
               rejectReason: p.rejectReason,
               proofUrl: p.proofUrl,
+              receiptNo: p.receiptNo,
+              voidReason: p.voidReason,
             }
           : null,
         setupDone: setupDoneCount(steps),
@@ -317,18 +310,20 @@ export class AdminReader {
 
   async list(filter: AdminShopFilter, q: string, test = false): Promise<AdminShopList> {
     // Test shops stay out of the rows and the chip counts unless "Show test shops" is on (S4).
-    const all = (await this.rows()).map((r) => r.row).filter((r) => test || !r.isTest);
+    const every = (await this.rows()).map((r) => r.row);
+    const all = every.filter((r) => test || !r.isTest);
     const leads = await this.openLeadCount();
+    const needing = adminNeedShopIds(await this.needs(every));
     const counts = Object.fromEntries(
       ADMIN_SHOP_FILTERS.map((f) => [
         f,
-        f === 'leads' ? leads : all.filter((r) => matchesFilter(r, f)).length,
+        f === 'leads' ? leads : all.filter((r) => matchesFilter(r, f, needing)).length,
       ]),
     );
     const query = q.trim().toLowerCase();
     const digits = query.replace(/\D/g, '');
     const rows = all
-      .filter((r) => matchesFilter(r, filter))
+      .filter((r) => matchesFilter(r, filter, needing))
       .filter(
         (r) =>
           query === '' ||
@@ -428,16 +423,16 @@ export class AdminReader {
   /** Every shop's plan payments, newest first; `where` narrows them (alias p). */
   async payments(where: SQL = sql``): Promise<AdminPayment[]> {
     const result = await this.db.tx.execute(sql`
-      select p.tenant_id, p.id, t.name, t.is_test,
+      select p.tenant_id, p.id, coalesce(t.name, p.shop_name) as name, coalesce(t.is_test, false) as is_test,
         (select b.text from public.billing_messages b
           where b.payment_id = p.id and b.kind = 'approved' order by b.created_at desc limit 1) as note
-      from public.plan_payments p join public.tenants t on t.id = p.tenant_id
+      from public.plan_payments p left join public.tenants t on t.id = p.tenant_id
       ${where}
       order by p.created_at desc limit 500`);
     const rows = z
       .array(
         z.object({
-          tenant_id: z.string(),
+          tenant_id: z.string().nullable(),
           id: z.string(),
           name: z.string(),
           is_test: z.boolean(),
@@ -445,7 +440,7 @@ export class AdminReader {
         }),
       )
       .parse(result.rows);
-    const byShop = new Map<string, Awaited<ReturnType<PlanReader['payments']>>>();
+    const byShop = new Map<string | null, Awaited<ReturnType<PlanReader['payments']>>>();
     const out: AdminPayment[] = [];
     for (const r of rows) {
       let list = byShop.get(r.tenant_id);
@@ -482,8 +477,8 @@ export class AdminReader {
     const month = manilaDate(new Date()).slice(0, 7);
     const result = await this.db.tx.execute(sql`
       select coalesce(sum(p.amount), 0) as total from public.plan_payments p
-      join public.tenants t on t.id = p.tenant_id
-      where p.status = 'approved' and not t.is_test
+      left join public.tenants t on t.id = p.tenant_id
+      where p.status = 'approved' and not coalesce(t.is_test, false)
         and to_char(p.decided_at at time zone 'Asia/Manila', 'YYYY-MM') = ${month}`);
     return z.array(z.object({ total: Num })).parse(result.rows)[0]?.total ?? 0;
   }
@@ -495,8 +490,8 @@ export class AdminReader {
       select to_char(p.decided_at at time zone 'Asia/Manila', 'YYYY-MM') as month,
         coalesce(sum(p.amount), 0) as total
       from public.plan_payments p
-      join public.tenants t on t.id = p.tenant_id
-      where p.status = 'approved' and not t.is_test and p.decided_at is not null
+      left join public.tenants t on t.id = p.tenant_id
+      where p.status = 'approved' and not coalesce(t.is_test, false) and p.decided_at is not null
         and to_char(p.decided_at at time zone 'Asia/Manila', 'YYYY-MM') >= ${months[0] ?? ''}
       group by 1`);
     const totals = new Map(
@@ -515,8 +510,9 @@ export class AdminReader {
       r.stage === 'live' && r.paidUntil !== null && r.planStatus !== 'paused';
     const funnel = await this.db.tx.execute(sql`
       select
+        -- Real visits only: our own test events never count (audit S11).
         (select count(*) from public.track_events
-          where name = 'PageView' and created_at > now() - interval '30 days') as visits,
+          where name = 'PageView' and not test and created_at > now() - interval '30 days') as visits,
         (select count(*) from public.signup_leads where created_at > now() - interval '30 days') as leads,
         (select count(*) from public.tenants
           where created_at > now() - interval '30 days' and not is_demo and not is_test) as signed_up,
@@ -539,7 +535,7 @@ export class AdminReader {
       )
       .parse(funnel.rows)[0];
     return AdminTodaySchema.parse({
-      needs: this.needs(rows, f?.failed ?? 0),
+      needs: await this.needs(rows, f?.failed ?? 0),
       liveShops: counted.filter((r) => r.stage === 'live').length,
       payingShops: counted.filter(paying).length,
       collectedThisMonth: await this.monthTotal(),
@@ -556,101 +552,40 @@ export class AdminReader {
     });
   }
 
-  private needs(rows: AdminShopRow[], failed: number): AdminNeed[] {
-    const today = manilaDate(new Date());
-    const out: AdminNeed[] = [];
-    const base = {
-      shopId: null,
-      shopName: null,
-      amount: null,
-      months: null,
-      count: null,
-      until: null,
-      campaign: null,
-    };
-    for (const r of rows) {
-      // The founder's own test shops and the sample shops never ask for anything (S4).
-      if (r.isTest || r.hasDemoData) continue;
-      const shop = { shopId: r.id, shopName: r.name };
-      if (r.pending)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'payment',
-          at: r.pending.submittedAt,
-          amount: r.pending.amount,
-          months: r.pending.months,
-        });
-      if (r.stage === 'asked')
-        out.push({ ...base, ...shop, kind: 'go_live', at: r.askedAt ?? r.createdAt });
-      if (r.stage !== 'live') {
-        if (r.flags.includes('stuck_setup'))
-          out.push({ ...base, ...shop, kind: 'stuck', at: r.createdAt, count: r.setupDone });
-        continue;
-      }
-      if (r.planStatus === 'overdue' && r.paidUntil)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'overdue',
-          at: dayStart(r.paidUntil),
-          count: daysBetween(r.paidUntil, today),
-          until: r.graceUntil,
-        });
-      if (r.planStatus === 'paused' && r.paidUntil)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'paused',
-          at: dayStart(r.paidUntil),
-          count: daysBetween(r.paidUntil, today),
-          until: null,
-        });
-      if (r.planStatus === 'trial' && r.trialEndsAt && !r.pending) {
-        const left = daysBetween(today, manilaDate(r.trialEndsAt));
-        if (left <= 3)
-          out.push({
-            ...base,
-            ...shop,
-            kind: 'trial_ending',
-            at: r.trialEndsAt,
-            count: Math.max(0, left),
-            until: manilaDate(r.trialEndsAt),
-          });
-      }
-      if (r.planStatus === 'due' && r.paidUntil && !r.pending)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'due',
-          at: dayStart(r.paidUntil),
-          count: Math.max(0, daysBetween(today, r.paidUntil)),
-          until: r.paidUntil,
-        });
-      if (r.flags.includes('storage_high'))
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'storage',
-          at: new Date().toISOString(),
-          count: Math.round((r.storageUsedBytes / r.storageLimitBytes) * 100),
-        });
-    }
-    if (failed > 0)
-      out.push({ ...base, kind: 'tracking_failed', at: new Date().toISOString(), count: failed });
-    const order = [
-      'payment',
-      'go_live',
-      'tracking_failed',
-      'overdue',
-      'paused',
-      'trial_ending',
-      'due',
-      'storage',
-      'stuck',
-    ];
-    return out.sort(
-      (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.at.localeCompare(b.at),
+  /** Today's list (one rule with the Shops chip, in core). */
+  private async needs(rows: AdminShopRow[], failed?: number): Promise<AdminNeed[]> {
+    const failedEvents =
+      failed ??
+      z
+        .array(z.object({ n: Num }))
+        .parse(
+          (
+            await this.db.tx.execute(
+              sql`select count(*) as n from public.track_events where status = 'failed'`,
+            )
+          ).rows,
+        )[0]?.n ??
+      0;
+    return adminNeeds(rows, {
+      now: new Date(),
+      failedEvents,
+      deleteRequests: await this.deleteRequests(),
+      skipDemo: true,
+    });
+  }
+
+  /** Owners who asked to delete their shop from Settings, newest request per shop (audit S15). */
+  private async deleteRequests(): Promise<Map<string, string>> {
+    const result = await this.db.tx.execute(sql`
+      select tenant_id, max(at) as at from public.audit_log
+      where action = 'account.delete_request' and tenant_id is not null
+        and at > now() - interval '90 days'
+      group by tenant_id`);
+    return new Map(
+      z
+        .array(z.object({ tenant_id: z.string(), at: TimeSchema }))
+        .parse(result.rows)
+        .map((r) => [r.tenant_id, iso(r.at)]),
     );
   }
 
@@ -678,6 +613,7 @@ export class AdminReader {
       connected: this.meta.connected,
       sending: s?.tracking_sending ?? false,
       testMode: s?.tracking_test_mode ?? true,
+      testCodeSet: this.meta.testCodeSet,
       lastEventAt: iso(fact?.last_sent ?? null),
       byAd: await this.byAd(),
       daily: await this.daily(),

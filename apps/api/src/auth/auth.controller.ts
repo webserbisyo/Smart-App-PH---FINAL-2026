@@ -8,7 +8,7 @@ import {
   ResetPasswordInputSchema,
   SecondStepCodeInputSchema,
   SignUpSchema,
-  VerifyCodeInputSchema,
+  SignUpVerifyInputSchema,
   type ChangePasswordInput,
   type EmailInput,
   type LoginInput,
@@ -19,10 +19,13 @@ import {
   type SecondStepSetup,
   type SendCodeResult,
   type SignUpInput,
-  type VerifyCodeInput,
+  type SignUpVerifyInput,
 } from '@smartapp/core';
+import { sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { ApiFailure, notFound } from '../common/api-failure.js';
+import { Db } from '../db/db.service.js';
 import { secondStepRequired, type ApiEnv } from '../env.js';
 import { AUTH_PROVIDER, type AuthProvider, type AuthUser } from './auth-provider.js';
 import type { CallerUser } from './caller.js';
@@ -82,6 +85,7 @@ export class AuthController {
   constructor(
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(Db) private readonly db: Db,
     @Inject(ConfigService) config: ConfigService,
   ) {
     this.secondStep = secondStepRequired(
@@ -135,14 +139,20 @@ export class AuthController {
     @Body({ schema: SignUpSchema }) body: SignUpInput,
     @Req() req: Request,
   ): Promise<SendCodeResult> {
-    await this.auth.signUp(
-      {
-        email: body.email.trim().toLowerCase(),
-        password: body.password,
-        fullName: body.fullName.trim(),
-      },
-      clientInfo(req),
-    );
+    const email = body.email.trim().toLowerCase();
+    try {
+      await this.auth.signUp(
+        { email, password: body.password, fullName: body.fullName.trim() },
+        clientInfo(req),
+      );
+    } catch (err) {
+      // A shop customer already has a login with this email (a member code made it) but no shop: they get
+      // a sign-in code instead, and step 2 sets the password they typed (T133, audit S1). An owner or staff
+      // of a shop is told to log in, as before.
+      if (!(err instanceof ApiFailure) || err.code !== 'email_taken') throw err;
+      if (await accountHasShop(this.db, email)) throw err;
+      await this.auth.sendEmailCode(email, clientInfo(req));
+    }
     return codeSent();
   }
 
@@ -151,11 +161,13 @@ export class AuthController {
   @HttpCode(200)
   @Throttle(CODE_LIMIT)
   async verifySignUp(
-    @Body({ schema: VerifyCodeInputSchema }) body: VerifyCodeInput,
+    @Body({ schema: SignUpVerifyInputSchema }) body: SignUpVerifyInput,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<OwnerSession> {
     const session = await this.auth.verifySignupCode(body.email, body.code, clientInfo(req));
+    // The code proved the email; a customer's login gets the password typed on sign-up step 2 (S1).
+    if (body.password) await this.auth.setPassword(session.user.id, body.password);
     this.sessions.start(res, session);
     return sessionWithStep(this.auth, this.secondStep, session.user);
   }
@@ -283,4 +295,12 @@ export class AuthController {
     this.sessions.start(res, session);
     return sessionWithStep(this.auth, this.secondStep, session.user, true);
   }
+}
+
+/** Whether this email already owns or works at a shop (T133, audit S1). Unsure counts as yes. */
+async function accountHasShop(db: Db, email: string): Promise<boolean> {
+  return db.run({ userId: null, shopId: null, role: 'api' }, async () => {
+    const result = await db.tx.execute(sql`select private.account_has_shop(${email}) as has_shop`);
+    return z.array(z.object({ has_shop: z.boolean() })).parse(result.rows)[0]?.has_shop !== false;
+  });
 }

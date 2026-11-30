@@ -13,6 +13,7 @@ import {
   DEMO_SHOPS,
   DeleteShopInputSchema,
   ExtendDaysInputSchema,
+  NotYetInputSchema,
   OwnerOnboardingSchema,
   PlatformSetupSchema,
   PRO_STORAGE_BYTES,
@@ -29,8 +30,11 @@ import {
   TrackInputSchema,
   UNDO_APPROVAL_MS,
   UndoApprovalInputSchema,
+  VoidPlanPaymentInputSchema,
   addDays,
   adminFlags,
+  adminNeedShopIds,
+  adminNeeds,
   canAskToGoLive,
   extendPlan,
   lastMonths,
@@ -40,6 +44,7 @@ import {
   planCoversUntil,
   planGraceUntil,
   planStatus,
+  planWithoutPayment,
   setupDoneCount,
   trialEndsFrom,
   type AdminFlag,
@@ -486,6 +491,25 @@ export function createPlatformMock(deps: PlatformMockDeps) {
   const meta = new Map<string, PaymentMeta>();
   const events: TrackEvent[] = [];
   const undos = new Map<string, UndoState>();
+  // The dates each approval changed, for Undo and Void (T133, audit M4 and S16).
+  const changed = new Map<
+    string,
+    { paidUntilBefore: string | null; trialEndsBefore: string | null; paidUntilAfter: string }
+  >();
+  // Money from shops deleted forever stays in Payments and the totals (T133, audit M2).
+  const keptPayments: AdminPayment[] = [];
+  let receipts = 0;
+  const receiptNo = () => {
+    receipts += 1;
+    return `SA-${manilaDate(now()).slice(0, 4)}-${String(receipts).padStart(4, '0')}`;
+  };
+  // A payment calls off a planned close: the owner paid to keep the shop (T133, audit S4).
+  const keepOpen = (s: PShop, at: string) => {
+    if (s.closesOn === null || s.stage === 'closed') return;
+    s.closesOn = null;
+    s.closeReason = null;
+    activity(s, 'close_cancelled', 'system', at);
+  };
   const tracking = { sending: true, testMode: false };
   // Visits to the sign-up page in the last 30 days (from the PageView events the server sent).
   let visits = 412;
@@ -649,6 +673,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
             coversUntil: addDays(book.paidUntil, -30 * m),
             rejectReason: null,
             proofUrl: null,
+            receiptNo: receiptNo(),
+            voidReason: null,
           };
           book.history.push(p);
           meta.set(p.id, {
@@ -683,6 +709,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           coversUntil: planCoversUntil(book.paidUntil, l.pending.months, now(), book.trialEndsAt),
           rejectReason: null,
           proofUrl: null,
+          receiptNo: null,
+          voidReason: null,
         };
         book.history.push(p);
         meta.set(p.id, { reviewedAt: null, recorded: false, note: null });
@@ -883,19 +911,14 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     return { paymentId: u.paymentId, until: u.until };
   }
 
-  function needsYou(r: AdminShopRow): boolean {
-    return (
-      r.pending !== null ||
-      r.stage === 'asked' ||
-      (r.stage === 'live' && (r.planStatus === 'overdue' || r.planStatus === 'paused')) ||
-      r.flags.includes('stuck_setup')
-    );
-  }
-
-  function matches(r: AdminShopRow, filter: AdminShopFilter): boolean {
+  function matches(
+    r: AdminShopRow,
+    filter: AdminShopFilter,
+    needing: ReadonlySet<string>,
+  ): boolean {
     switch (filter) {
       case 'needs_you':
-        return needsYou(r);
+        return needing.has(r.id);
       case 'leads':
         return false;
       case 'setting_up':
@@ -932,6 +955,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         out.push({ ...p, shopId: s.id, shopName: s.name, ...m, isTest: s.isTest });
       }
     }
+    out.push(...keptPayments);
     return out.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
   }
 
@@ -949,113 +973,15 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     return !r.isTest && r.stage === 'live' && r.paidUntil !== null && r.planStatus !== 'paused';
   }
 
-  // A Manila day as the instant it starts.
-  const dayStart = (date: string) => new Date(`${date}T00:00:00+08:00`).toISOString();
-
-  function daysBetween(from: string, to: string): number {
-    return Math.round(
-      (new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / DAY,
-    );
-  }
-
+  // One rule with the API (core adminNeeds). The mock's sample shops stay in, because their owner Settings
+  // shares the plan book (a payment sent there shows here).
   function needs(rows: AdminShopRow[]): AdminNeed[] {
-    const today = manilaDate(now());
-    const out: AdminNeed[] = [];
-    const base = {
-      shopId: null,
-      shopName: null,
-      amount: null,
-      months: null,
-      count: null,
-      until: null,
-      campaign: null,
-    };
-    for (const r of rows) {
-      // The founder's own test shops never ask for anything (S4). The mock's sample shops stay in, because
-      // their owner Settings shares the plan book (a payment sent there shows here).
-      if (r.isTest) continue;
-      const shop = { shopId: r.id, shopName: r.name };
-      if (r.pending)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'payment',
-          at: r.pending.submittedAt,
-          amount: r.pending.amount,
-          months: r.pending.months,
-        });
-      if (r.stage === 'asked')
-        out.push({ ...base, ...shop, kind: 'go_live', at: r.askedAt ?? r.createdAt });
-      if (r.stage !== 'live') {
-        if (r.flags.includes('stuck_setup'))
-          out.push({ ...base, ...shop, kind: 'stuck', at: r.createdAt, count: r.setupDone });
-        continue;
-      }
-      if (r.planStatus === 'overdue' && r.paidUntil)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'overdue',
-          at: dayStart(r.paidUntil),
-          count: daysBetween(r.paidUntil, today),
-          until: r.graceUntil,
-        });
-      if (r.planStatus === 'paused' && r.paidUntil)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'paused',
-          at: dayStart(r.paidUntil),
-          count: daysBetween(r.paidUntil, today),
-          until: null,
-        });
-      if (r.planStatus === 'trial' && r.trialEndsAt && !r.pending) {
-        const left = daysBetween(today, manilaDate(r.trialEndsAt));
-        if (left <= 3)
-          out.push({
-            ...base,
-            ...shop,
-            kind: 'trial_ending',
-            at: r.trialEndsAt,
-            count: left,
-            until: manilaDate(r.trialEndsAt),
-          });
-      }
-      if (r.planStatus === 'due' && r.paidUntil && !r.pending)
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'due',
-          at: dayStart(r.paidUntil),
-          count: daysBetween(today, r.paidUntil),
-          until: r.paidUntil,
-        });
-      if (r.flags.includes('storage_high'))
-        out.push({
-          ...base,
-          ...shop,
-          kind: 'storage',
-          at: now().toISOString(),
-          count: Math.round((r.storageUsedBytes / r.storageLimitBytes) * 100),
-        });
-    }
-    const failed = events.filter((e) => e.status === 'failed').length;
-    if (failed > 0)
-      out.push({ ...base, kind: 'tracking_failed', at: now().toISOString(), count: failed });
-    const order = [
-      'payment',
-      'go_live',
-      'tracking_failed',
-      'overdue',
-      'paused',
-      'trial_ending',
-      'due',
-      'storage',
-      'stuck',
-    ];
-    return out.sort(
-      (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.at.localeCompare(b.at),
-    );
+    return adminNeeds(rows, {
+      now: now(),
+      failedEvents: events.filter((e) => e.status === 'failed').length,
+      deleteRequests: new Map(),
+      skipDemo: false,
+    });
   }
 
   function byAd() {
@@ -1116,6 +1042,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       connected: true,
       sending: tracking.sending,
       testMode: tracking.testMode,
+      testCodeSet: true,
       lastEventAt: sorted.find((e) => e.status === 'sent')?.at ?? null,
       byAd: byAd(),
       daily: daily(),
@@ -1361,7 +1288,9 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       return run('platform', () => {
         const filter = input.filter;
         const q = (input.q ?? '').trim().toLowerCase();
-        const rows = [...shops.values()].map(rowOf).filter((r) => input.test === true || !r.isTest);
+        const every = [...shops.values()].map(rowOf);
+        const rows = every.filter((r) => input.test === true || !r.isTest);
+        const needing = adminNeedShopIds(needs(every));
         const counts = Object.fromEntries(
           (
             [
@@ -1378,12 +1307,12 @@ export function createPlatformMock(deps: PlatformMockDeps) {
             ] as const
           ).map((f) => [
             f,
-            f === 'leads' ? openLeads().length : rows.filter((r) => matches(r, f)).length,
+            f === 'leads' ? openLeads().length : rows.filter((r) => matches(r, f, needing)).length,
           ]),
         );
         const digits = q.replace(/\D/g, '');
         const found = rows
-          .filter((r) => matches(r, filter))
+          .filter((r) => matches(r, filter, needing))
           .filter(
             (r) =>
               q === '' ||
@@ -1441,6 +1370,21 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       });
     },
 
+    notYetGoLive: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = NotYetInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const s = shopById(parsed.data.shopId);
+        if (s.stage !== 'asked') fail('invalid_transition', 409);
+        const at = now().toISOString();
+        s.stage = 'setting_up';
+        s.book.thread.push(deps.billingLine('admin', 'not_yet', at, { text: parsed.data.text }));
+        activity(s, 'not_yet', 'admin', at, { note: parsed.data.text });
+        return detailOf(s);
+      });
+    },
+
     reviewPlanPayment: async (input) => {
       await init();
       return run('platform', () => {
@@ -1482,8 +1426,15 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         }
         p.status = 'approved';
         p.coversUntil = planCoversUntil(s.book.paidUntil, p.months, now(), s.book.trialEndsAt);
+        p.receiptNo = receiptNo();
+        changed.set(p.id, {
+          paidUntilBefore: s.book.paidUntil,
+          trialEndsBefore: s.book.trialEndsAt,
+          paidUntilAfter: p.coversUntil,
+        });
         s.book.paidUntil = p.coversUntil;
         s.book.trialEndsAt = null;
+        keepOpen(s, at);
         const line = deps.billingLine('admin', 'approved', at, { paymentId: p.id, text: m.note });
         s.book.thread.push(line);
         undo.lineId = line.id;
@@ -1519,11 +1470,18 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         if (!u || u.paymentId !== p.id || new Date(u.until).getTime() <= now().getTime())
           fail('approval_undo_expired', 409);
         undos.delete(s.id);
+        // Only this payment's days come off: extra days or another payment since stay (audit M4).
+        const dates = changed.get(p.id);
+        const next = dates
+          ? planWithoutPayment(s.book, dates)
+          : { paidUntil: u.paidUntil, trialEndsAt: u.trialEndsAt };
+        changed.delete(p.id);
         p.status = 'pending';
         p.amount = u.amount;
-        p.coversUntil = planCoversUntil(u.paidUntil, p.months, now(), u.trialEndsAt);
-        s.book.paidUntil = u.paidUntil;
-        s.book.trialEndsAt = u.trialEndsAt;
+        p.receiptNo = null;
+        p.coversUntil = planCoversUntil(next.paidUntil, p.months, now(), next.trialEndsAt);
+        s.book.paidUntil = next.paidUntil;
+        s.book.trialEndsAt = next.trialEndsAt;
         s.book.thread = s.book.thread.filter((l) => l.id !== u.lineId);
         const m = meta.get(p.id);
         if (m) {
@@ -1534,6 +1492,40 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         for (const e of events)
           if (u.eventIds.includes(e.id) && e.status === 'queued') e.status = 'waiting';
         activity(s, 'payment_undone', 'admin', now().toISOString(), { amount: p.amount });
+        return detailOf(s);
+      });
+    },
+
+    voidPlanPayment: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = VoidPlanPaymentInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const d = parsed.data;
+        const s = shopById(d.shopId);
+        const p = s.book.history.find((x) => x.id === d.paymentId);
+        if (!p) fail('not_found', 404);
+        const dates = changed.get(p.id);
+        if (p.status !== 'approved' || !dates) fail('invalid_transition', 409);
+        const next = planWithoutPayment(s.book, dates);
+        s.book.paidUntil = next.paidUntil;
+        s.book.trialEndsAt = next.trialEndsAt;
+        p.status = 'voided';
+        p.voidReason = d.reason;
+        undos.delete(s.id);
+        for (const e of events)
+          if (
+            e.eventId.endsWith(p.id) &&
+            (e.status === 'waiting' || e.status === 'queued' || e.status === 'failed')
+          ) {
+            e.status = 'skipped';
+            e.problem = 'voided';
+          }
+        const at = now().toISOString();
+        s.book.thread.push(
+          deps.billingLine('admin', 'voided', at, { paymentId: p.id, text: d.reason }),
+        );
+        activity(s, 'payment_voided', 'admin', at, { amount: p.amount, note: d.reason });
         return detailOf(s);
       });
     },
@@ -1557,9 +1549,16 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const d = parsed.data;
         const s = shopById(d.shopId);
         const clean = (r: string | null) => (r ?? '').replace(/[\s-]/g, '').toUpperCase();
+        // Only a GCash or Maya number must be new; cash and bank may repeat a word (T133, audit S5).
         if (
-          s.book.history.some(
-            (p) => clean(p.reference) === clean(d.reference) && p.status !== 'rejected',
+          (d.method === 'gcash' || d.method === 'maya') &&
+          [...shops.values()].some((x) =>
+            x.book.history.some(
+              (p) =>
+                (p.method === 'gcash' || p.method === 'maya') &&
+                clean(p.reference) === clean(d.reference) &&
+                (p.status === 'pending' || p.status === 'approved'),
+            ),
           )
         )
           fail('duplicate_reference', 409);
@@ -1576,11 +1575,19 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           coversUntil: planCoversUntil(s.book.paidUntil, d.months, now(), s.book.trialEndsAt),
           rejectReason: null,
           proofUrl: null,
+          receiptNo: receiptNo(),
+          voidReason: null,
         };
         s.book.history.push(p);
         meta.set(p.id, { reviewedAt: at, recorded: true, note: d.note });
+        changed.set(p.id, {
+          paidUntilBefore: s.book.paidUntil,
+          trialEndsBefore: s.book.trialEndsAt,
+          paidUntilAfter: p.coversUntil,
+        });
         s.book.paidUntil = p.coversUntil;
         s.book.trialEndsAt = null;
+        keepOpen(s, at);
         s.book.thread.push(
           deps.billingLine('admin', 'approved', at, { paymentId: p.id, text: d.note }),
         );
@@ -1608,6 +1615,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const next = extendPlan(s.book, d.days, now());
         s.book.trialEndsAt = next.trialEndsAt;
         s.book.paidUntil = next.paidUntil;
+        // A planned close moves with the extra days (audit S4).
+        if (s.closesOn !== null)
+          s.closesOn =
+            next.paidUntil ?? (next.trialEndsAt ? manilaDate(next.trialEndsAt) : s.closesOn);
         const at = now().toISOString();
         s.book.thread.push(deps.billingLine('admin', 'extra_days', at, { days: d.days }));
         activity(s, 'extra_days', 'admin', at, { days: d.days, note: d.reason });
@@ -1671,6 +1682,14 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       return run('platform', () => {
         const s = shopById(shopId);
         const at = now().toISOString();
+        // Only a closed shop, or one closing at period end (Cancel closing, audit S4 and S8).
+        if (s.stage !== 'closed') {
+          if (s.closesOn === null) fail('invalid_transition', 409);
+          s.closesOn = null;
+          s.closeReason = null;
+          activity(s, 'close_cancelled', 'admin', at);
+          return detailOf(s);
+        }
         s.stage = s.liveAt ? 'live' : 'setting_up';
         s.closedAt = null;
         s.closesOn = null;
@@ -1689,6 +1708,20 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         if (s.stage !== 'closed' || s.demo) fail('invalid_transition', 409);
         if (parsed.data.confirmName.trim().toLowerCase() !== s.name.toLowerCase())
           fail('name_mismatch', 400, { confirmName: ['mismatch'] });
+        // The money it paid stays, under its name (audit M2); a test shop leaves nothing.
+        if (!s.isTest)
+          for (const p of s.book.history)
+            if (p.status === 'approved' || p.status === 'voided') {
+              const m = meta.get(p.id) ?? { reviewedAt: null, recorded: false, note: null };
+              keptPayments.push({
+                ...p,
+                proofUrl: null,
+                shopId: null,
+                shopName: s.name,
+                ...m,
+                isTest: false,
+              });
+            }
         shops.delete(s.id);
         return { ok: true as const };
       });

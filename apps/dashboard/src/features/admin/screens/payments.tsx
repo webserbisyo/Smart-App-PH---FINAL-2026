@@ -58,7 +58,10 @@ export function AdminPaymentsScreen() {
   const list = useAdminPayments(view);
   const now = new Date();
 
-  const open = (p: AdminPayment) => setSearch({ shop: p.shopId, tab: 'billing' });
+  // A payment kept from a shop deleted forever (T133) has no panel to open.
+  const open = (p: AdminPayment) => {
+    if (p.shopId) setSearch({ shop: p.shopId, tab: 'billing' });
+  };
 
   let body: React.ReactNode;
   if (list.isPending) {
@@ -117,13 +120,17 @@ export function AdminPaymentsScreen() {
             </ItemMedia>
             <ItemContent className="min-w-0">
               <ItemTitle className="w-full justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => open(p)}
-                  className="min-w-0 truncate text-left font-semibold after:absolute after:inset-0 focus-visible:outline-none"
-                >
-                  {p.shopName}
-                </button>
+                {p.shopId ? (
+                  <button
+                    type="button"
+                    onClick={() => open(p)}
+                    className="min-w-0 truncate text-left font-semibold after:absolute after:inset-0 focus-visible:outline-none"
+                  >
+                    {p.shopName}
+                  </button>
+                ) : (
+                  <span className="min-w-0 truncate font-semibold">{p.shopName}</span>
+                )}
                 <span className="shrink-0 font-bold tabular-nums">{formatPeso(p.amount)}</span>
               </ItemTitle>
               <ItemDescription className="truncate">
@@ -135,6 +142,7 @@ export function AdminPaymentsScreen() {
                 {p.isTest ? <TestBadge /> : null}
                 {formatManila(p.submittedAt, 'date')}
                 {p.recorded ? ` · ${P.recorded}` : ''}
+                {p.shopId ? '' : ` · ${P.deletedShop}`}
               </span>
             </ItemContent>
           </Item>
@@ -218,7 +226,7 @@ export function AdminPaymentsScreen() {
           nextPayment
             ? {
                 shopName: nextPayment.shopName,
-                onOpen: () => setSearch({ shop: nextPayment.shopId, tab: 'billing' }),
+                onOpen: () => open(nextPayment),
               }
             : null
         }
@@ -244,6 +252,9 @@ function PaymentsGrid({
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate font-semibold">{row.original.shopName}</span>
             {row.original.isTest ? <TestBadge /> : null}
+            {row.original.shopId ? null : (
+              <span className="shrink-0 text-xs text-muted-foreground">{P.deletedShop}</span>
+            )}
           </span>
         ),
         size: 200,
@@ -316,20 +327,21 @@ function PaymentsGrid({
         id: 'open',
         header: () => <span className="sr-only">{P.open}</span>,
         enableSorting: false,
-        cell: ({ row }) => (
-          <span className="flex justify-end">
-            <Button
-              variant={row.original.status === 'pending' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpen(row.original);
-              }}
-            >
-              {row.original.status === 'pending' ? A.shops.check : P.open}
-            </Button>
-          </span>
-        ),
+        cell: ({ row }) =>
+          row.original.shopId ? (
+            <span className="flex justify-end">
+              <Button
+                variant={row.original.status === 'pending' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpen(row.original);
+                }}
+              >
+                {row.original.status === 'pending' ? A.shops.check : P.open}
+              </Button>
+            </span>
+          ) : null,
         size: 90,
       },
     ],
@@ -358,6 +370,7 @@ function saveCsv(rows: AdminPayment[], now: Date) {
         p.status === 'approved' ? p.coversUntil : '',
         p.recorded ? 'yes' : '',
         p.note ?? '',
+        p.receiptNo ?? '',
       ]
         .map(csvCell)
         .join(','),

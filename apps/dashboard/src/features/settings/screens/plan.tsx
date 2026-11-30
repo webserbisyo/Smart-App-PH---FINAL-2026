@@ -92,6 +92,7 @@ const PAYMENT_LOOK: Record<PlanPaymentStatus, { icon: React.ReactNode; className
   pending: { icon: <HourglassIcon />, className: 'bg-warning-soft text-warning-text' },
   approved: { icon: <CircleCheckIcon />, className: 'bg-success-soft text-success-text' },
   rejected: { icon: <XCircleIcon />, className: 'bg-destructive/10 text-destructive-text' },
+  voided: { icon: <XCircleIcon />, className: 'bg-muted text-muted-foreground' },
 };
 
 export function PlanSettingsScreen() {
@@ -275,6 +276,11 @@ function PlanView({ plan }: { plan: Plan }) {
                       {p.status === 'approved' ? (
                         <span className="text-xs text-muted-foreground tabular-nums">
                           {W.covers(dayLabel(p.coversUntil))}
+                        </span>
+                      ) : null}
+                      {p.receiptNo ? (
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {W.receipt(p.receiptNo)}
                         </span>
                       ) : null}
                     </div>
@@ -481,9 +487,9 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const amount = formatPeso(priceOf(months));
   const methodName = words.shop.paymentMethod[method];
   const number = method === 'gcash' ? plan.payTo.gcash : plan.payTo.maya;
-  // Optional since T107 (the screenshot shows it); when typed, at least 6 characters.
+  // Needed again since T133 (audit S12): the founder checks it, and the same number is refused twice.
   const typed = reference.trim();
-  const refProblem = typed === '' || typed.length >= 6 ? undefined : W.referenceBad;
+  const refProblem = typed.length >= 6 ? undefined : W.referenceBad;
   const proofProblem = proof ? undefined : W.proofRequired;
   const covers = planCoversUntil(plan.paidUntil, months, new Date(), plan.trialEndsAt);
 

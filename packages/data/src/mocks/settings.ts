@@ -345,6 +345,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         coversUntil: covers,
         rejectReason: null,
         proofUrl: null,
+        receiptNo: null,
+        voidReason: null,
       });
     }
     // The Billing chat so far: each past payment and its approval, oldest first.
@@ -1035,6 +1037,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
           submittedAt: at,
           coversUntil: planCoversUntil(o.paidUntil, parsed.data.months, now(), o.trialEndsAt),
           rejectReason: null,
+          receiptNo: null,
+          voidReason: null,
           proofUrl: sampleReceiptUrl({
             method: words.shop.paymentMethod[parsed.data.method],
             amount,

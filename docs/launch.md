@@ -284,6 +284,8 @@ Do this on staging first; live gets the same values in Part G.
 4. Send a second payment, approve, press **Undo approval**: nothing new appears in Meta.
 5. Turn Test mode off. Railway › delete `META_TEST_EVENT_CODE`. Close the test shop in `/admin`.
 
+   While Test mode is on, events are sent only with `META_TEST_EVENT_CODE` set. Without it they are skipped (Sent to Meta shows "No test code") and Tracking shows a warning, so a test never lands in the live Meta data (T133, audit S3).
+
 The events and their rules are in `docs/meta.md`.
 
 **Done when** every event showed once and the Undo sent nothing.

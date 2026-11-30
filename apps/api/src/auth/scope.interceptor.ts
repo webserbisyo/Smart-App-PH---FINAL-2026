@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import { needsShop, roleAllows, ShopRoleEnum } from '@smartapp/core';
+import { needsShop, roleAllows, ShopRoleEnum, type Permission } from '@smartapp/core';
 import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -23,6 +23,19 @@ import { secondStepRequired, type ApiEnv } from '../env.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HelpSchema = z.object({ id: z.string(), tenant_id: z.string() });
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+// The shop a dashboard tab is helping (T133, audit M3): each tab sends its own, the cookie is shared.
+export const HELP_SHOP_HEADER = 'x-help-shop';
+// A write sent again with the same key runs once (T133, audit S6).
+export const IDEMPOTENCY_HEADER = 'idempotency-key';
+const KeptSchema = z.object({
+  route: z.string(),
+  response: z.object({ body: z.unknown() }).nullable(),
+});
+
+function headerOf(request: Request, name: string): string | null {
+  const value = request.headers[name];
+  return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
+}
 
 /**
  * Runs each route inside one database transaction as the caller (decision T116):
@@ -33,7 +46,12 @@ const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * No shop, or the founder's routes for anyone else, answers Not found (rule 12).
  *
  * Help mode (T91, D8): a Super Admin with an open support session (its cookie, looked up for that same login)
- * runs the shop's routes as the shop's owner, still as app_api, and every write is logged in audit_log.
+ * runs the shop's routes as the shop's owner, still as app_api, and every write is logged in audit_log. The
+ * tab names the shop it shows (x-help-shop): help started on another shop in another tab answers
+ * support_moved, never a write into the wrong shop (T133, audit M3).
+ *
+ * A write with an Idempotency-Key runs once per login and key: the key is kept with the answer in the same
+ * transaction, so a retry (or two copies at once) gets the first answer and changes nothing (T133, audit S6).
  */
 @Injectable()
 export class ScopeInterceptor implements NestInterceptor {
@@ -79,44 +97,81 @@ export class ScopeInterceptor implements NestInterceptor {
           },
           async () => {
             if (admin && !user?.isAdmin) throw notFound();
-            if (help && permission) {
-              if (!roleAllows('owner', permission)) throw new ApiFailure('not_allowed', 403);
-              if (this.reflector.getAllAndOverride<boolean>(NOT_IN_HELP_KEY, targets) === true) {
-                throw new ApiFailure('support_locked', 403);
+            const key =
+              user && WRITES.has(request.method) ? headerOf(request, IDEMPOTENCY_HEADER) : null;
+            const route = `${request.method} ${request.originalUrl.split('?')[0] ?? ''}`.slice(
+              0,
+              200,
+            );
+            if (key && user) {
+              const claimed = await this.db.tx.execute(sql`
+                insert into public.request_keys (user_id, key, route) values (${user.id}::uuid, ${key}::uuid, ${route})
+                on conflict (user_id, key) do nothing returning key`);
+              if (claimed.rows.length === 0) {
+                const kept = await this.db.tx.execute(sql`
+                  select route, response from public.request_keys
+                  where user_id = ${user.id}::uuid and key = ${key}::uuid`);
+                const row = KeptSchema.array().parse(kept.rows)[0];
+                if (!row || row.route !== route || !row.response)
+                  throw new ApiFailure('invalid_input', 400);
+                return row.response.body;
               }
-              await this.db.useShop(help.tenant_id);
-              caller.shop = { id: help.tenant_id, role: 'owner' };
-              const result: unknown = await lastValueFrom(next.handle(), {
-                defaultValue: undefined,
-              });
-              if (WRITES.has(request.method)) {
-                const route: unknown = Reflect.get(request, 'route');
-                const path =
-                  typeof route === 'object' && route !== null ? Reflect.get(route, 'path') : null;
-                await this.db.tx.execute(sql`
-                insert into public.audit_log (actor_user_id, tenant_id, support_session_id, action, target)
-                values (${user?.id ?? null}::uuid, ${help.tenant_id}::uuid, ${help.id}::uuid,
-                  ${`help.${request.method.toLowerCase()}`}, ${typeof path === 'string' ? path.slice(0, 200) : null})`);
-              }
-              return result;
             }
-            if (permission && user && needsShop(permission)) {
-              const [member] = await this.db.tx
-                .select({ tenantId: tenantMembers.tenantId, role: tenantMembers.role })
-                .from(tenantMembers)
-                .where(eq(tenantMembers.userId, user.id))
-                .limit(1);
-              if (!member) throw notFound();
-              const role = ShopRoleEnum.parse(member.role);
-              if (!roleAllows(role, permission)) throw new ApiFailure('not_allowed', 403);
-              await this.db.useShop(member.tenantId);
-              caller.shop = { id: member.tenantId, role };
-            }
-            return lastValueFrom(next.handle(), { defaultValue: undefined });
+            const answer = await this.handle(context, next, request, permission, help);
+            if (key && user)
+              await this.db.tx.execute(sql`
+                update public.request_keys set response = ${JSON.stringify({ body: answer ?? null })}::jsonb
+                where user_id = ${user.id}::uuid and key = ${key}::uuid`);
+            return answer;
           },
         );
       })(),
     );
+  }
+
+  /** The route itself, as the shop's owner (help mode) or as the caller in their own shop. */
+  private async handle(
+    context: ExecutionContext,
+    next: CallHandler,
+    request: Request,
+    permission: Permission | undefined,
+    help: { id: string; tenant_id: string } | null,
+  ): Promise<unknown> {
+    const targets = [context.getHandler(), context.getClass()];
+    const caller = callerOf(request);
+    const user = caller.user;
+    if (help && permission) {
+      if (!roleAllows('owner', permission)) throw new ApiFailure('not_allowed', 403);
+      if (this.reflector.getAllAndOverride<boolean>(NOT_IN_HELP_KEY, targets) === true) {
+        throw new ApiFailure('support_locked', 403);
+      }
+      await this.db.useShop(help.tenant_id);
+      caller.shop = { id: help.tenant_id, role: 'owner' };
+      const result: unknown = await lastValueFrom(next.handle(), { defaultValue: undefined });
+      if (WRITES.has(request.method)) {
+        const route: unknown = Reflect.get(request, 'route');
+        const path =
+          typeof route === 'object' && route !== null ? Reflect.get(route, 'path') : null;
+        await this.db.tx.execute(sql`
+          insert into public.audit_log (actor_user_id, tenant_id, support_session_id, action, target)
+          values (${user?.id ?? null}::uuid, ${help.tenant_id}::uuid, ${help.id}::uuid,
+            ${`help.${request.method.toLowerCase()}`}, ${typeof path === 'string' ? path.slice(0, 200) : null})`);
+      }
+      return result;
+    }
+    if (permission && user && needsShop(permission)) {
+      const [member] = await this.db.tx
+        .select({ tenantId: tenantMembers.tenantId, role: tenantMembers.role })
+        .from(tenantMembers)
+        .where(eq(tenantMembers.userId, user.id))
+        .limit(1);
+      if (!member) throw notFound();
+      const role = ShopRoleEnum.parse(member.role);
+      if (!roleAllows(role, permission)) throw new ApiFailure('not_allowed', 403);
+      await this.db.useShop(member.tenantId);
+      caller.shop = { id: member.tenantId, role };
+    }
+    return lastValueFrom(next.handle(), { defaultValue: undefined });
   }
 
   /** The caller's own open support session from its cookie, or null (an ended or someone else's is ignored). */
@@ -126,12 +181,17 @@ export class ScopeInterceptor implements NestInterceptor {
   ): Promise<{ id: string; tenant_id: string } | null> {
     const id = readCookie(request.headers.cookie, this.supportCookie);
     if (!id || !UUID.test(id)) return null;
+    // A tab that is not helping (no header) is the founder's own login, never the shop's owner.
+    const tabShop = headerOf(request, HELP_SHOP_HEADER);
+    if (!tabShop) return null;
     const rows = await this.db.run({ userId, shopId: null, role: 'admin' }, async () => {
       const result = await this.db.tx.execute(sql`
         select id, tenant_id from public.support_sessions
         where id = ${id}::uuid and admin_user_id = ${userId}::uuid and ended_at is null and ends_at > now()`);
       return z.array(HelpSchema).parse(result.rows);
     });
-    return rows[0] ?? null;
+    const open = rows[0] ?? null;
+    if (open && open.tenant_id !== tabShop) throw new ApiFailure('support_moved', 409);
+    return open;
   }
 }

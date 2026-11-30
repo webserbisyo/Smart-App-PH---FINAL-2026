@@ -13,7 +13,7 @@ import {
 } from '@smartapp/core';
 import { z } from 'zod';
 import { fetchApi } from '../../api-client';
-import type { PlatformAdapter } from '../types';
+import type { PlatformAdapter, RequestKeyed } from '../types';
 
 export interface ApiPlatformOptions {
   baseUrl: string;
@@ -31,6 +31,7 @@ export function createApiPlatformAdapter({
     schema: z.ZodType<T>,
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     body?: unknown,
+    requestKey?: string,
   ): Promise<T> => {
     const token = await getToken();
     return fetchApi(`${baseUrl}/admin${path}`, schema, {
@@ -38,9 +39,16 @@ export function createApiPlatformAdapter({
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        // The same key from a second tap or a retry answers the first result (T133, audit S6).
+        ...(requestKey ? { 'Idempotency-Key': requestKey } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+  };
+  // The key rides in the header, never in the body.
+  const keyed = <T extends RequestKeyed>(input: T): [Omit<T, 'requestKey'>, string | undefined] => {
+    const { requestKey, ...body } = input;
+    return [body, requestKey];
   };
   const shop = (id: string) => `/shops/${encodeURIComponent(id)}`;
 
@@ -56,15 +64,32 @@ export function createApiPlatformAdapter({
     listLeads: () => call('/leads', z.array(AdminLeadSchema), 'GET'),
     markLeadContacted: ({ leadId }) =>
       call(`/leads/${encodeURIComponent(leadId)}/contacted`, AdminLeadSchema, 'POST', {}),
-    approveGoLive: ({ shopId }) =>
-      call(`${shop(shopId)}/approve`, AdminShopDetailSchema, 'POST', {}),
-    reviewPlanPayment: (input) =>
-      call(
+    approveGoLive: ({ shopId, requestKey }) =>
+      call(`${shop(shopId)}/approve`, AdminShopDetailSchema, 'POST', {}, requestKey),
+    notYetGoLive: (input) => {
+      const [body, key] = keyed(input);
+      return call(`${shop(input.shopId)}/not-yet`, AdminShopDetailSchema, 'POST', body, key);
+    },
+    reviewPlanPayment: (input) => {
+      const [body, key] = keyed(input);
+      return call(
         `${shop(input.shopId)}/payments/${encodeURIComponent(input.paymentId)}/review`,
         AdminShopDetailSchema,
         'POST',
-        input,
-      ),
+        body,
+        key,
+      );
+    },
+    voidPlanPayment: (input) => {
+      const [body, key] = keyed(input);
+      return call(
+        `${shop(input.shopId)}/payments/${encodeURIComponent(input.paymentId)}/void`,
+        AdminShopDetailSchema,
+        'POST',
+        { reason: body.reason },
+        key,
+      );
+    },
     undoPlanApproval: (input) =>
       call(
         `${shop(input.shopId)}/payments/${encodeURIComponent(input.paymentId)}/undo`,
@@ -74,18 +99,26 @@ export function createApiPlatformAdapter({
       ),
     setTestShop: (input) =>
       call(`${shop(input.shopId)}/test`, AdminShopDetailSchema, 'PUT', { isTest: input.isTest }),
-    recordPlanPayment: (input) =>
-      call(`${shop(input.shopId)}/payments`, AdminShopDetailSchema, 'POST', input),
-    extendPlan: (input) =>
-      call(`${shop(input.shopId)}/extra-days`, AdminShopDetailSchema, 'POST', input),
+    recordPlanPayment: (input) => {
+      const [body, key] = keyed(input);
+      return call(`${shop(input.shopId)}/payments`, AdminShopDetailSchema, 'POST', body, key);
+    },
+    extendPlan: (input) => {
+      const [body, key] = keyed(input);
+      return call(`${shop(input.shopId)}/extra-days`, AdminShopDetailSchema, 'POST', body, key);
+    },
     sendPlanReminder: ({ shopId }) =>
       call(`${shop(shopId)}/reminder`, AdminShopDetailSchema, 'POST', {}),
     sendOwnerCode: ({ shopId }) =>
       call(`${shop(shopId)}/owner-code`, AdminShopDetailSchema, 'POST', {}),
     sendBillingNote: (input) =>
       call(`${shop(input.shopId)}/notes`, AdminShopDetailSchema, 'POST', input),
-    closeShop: (input) => call(`${shop(input.shopId)}/close`, AdminShopDetailSchema, 'POST', input),
-    reopenShop: ({ shopId }) => call(`${shop(shopId)}/reopen`, AdminShopDetailSchema, 'POST', {}),
+    closeShop: (input) => {
+      const [body, key] = keyed(input);
+      return call(`${shop(input.shopId)}/close`, AdminShopDetailSchema, 'POST', body, key);
+    },
+    reopenShop: ({ shopId, requestKey }) =>
+      call(`${shop(shopId)}/reopen`, AdminShopDetailSchema, 'POST', {}, requestKey),
     deleteShop: (input) => call(shop(input.shopId), OkSchema, 'DELETE', input),
     createClientShop: (input) => call('/shops', AdminShopDetailSchema, 'POST', input),
     startSupport: (input) => call('/support', SupportSessionSchema, 'POST', input),

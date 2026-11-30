@@ -6,7 +6,7 @@ import type {
   ResetPasswordInput,
   SecondStepCodeInput,
   SignUpInput,
-  VerifyCodeInput,
+  SignUpVerifyInput,
 } from '@smartapp/core';
 import type { OwnerAuth, UserClaims } from '../owner-auth';
 
@@ -39,7 +39,7 @@ export function useSignUp(auth: OwnerAuth) {
 export function useVerifySignupCode(auth: OwnerAuth) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: VerifyCodeInput) => auth.verifySignupCode(input),
+    mutationFn: (input: SignUpVerifyInput) => auth.verifySignupCode(input),
     onSuccess: (claims) => queryClient.setQueryData(authKeys.session, claims),
   });
 }

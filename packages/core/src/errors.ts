@@ -84,6 +84,8 @@ export const ErrorCode = [
   // Sign-up, going live and Super Admin (T88 to T91)
   'setup_incomplete',
   'support_locked',
+  // Help mode moved to another shop in another tab (T133, audit M3).
+  'support_moved',
   'name_mismatch',
   // Undo approval after its 10 minutes (T118 Q4)
   'approval_undo_expired',

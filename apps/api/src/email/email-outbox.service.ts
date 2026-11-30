@@ -27,7 +27,13 @@ const PARALLEL = 4;
 export type OwnerEmailKind = 'new_order' | 'payment_to_check';
 // The plan's emails (T118, task 7.8). plan_payment goes to the founder; the rest to the shop's owners.
 export type PlatformEmailKind =
-  'shop_live' | 'plan_reminder' | 'plan_answer' | 'help_started' | 'plan_payment';
+  | 'shop_live'
+  | 'plan_reminder'
+  | 'plan_answer'
+  | 'help_started'
+  | 'plan_payment'
+  | 'go_live_not_yet'
+  | 'plan_voided';
 
 // Names and numbers only, like the order emails.
 export const PlatformEmailSchema = z.object({
@@ -39,6 +45,9 @@ export const PlatformEmailSchema = z.object({
   reason: PlanRejectReasonEnum.nullable().default(null),
   verdict: z.enum(['approved', 'rejected']).nullable().default(null),
   minutes: z.number().int().nullable().default(null),
+  // The receipt number (T133); the founder's words for Not yet or a voided payment (no customer data).
+  receiptNo: z.string().nullable().default(null),
+  text: z.string().max(300).nullable().default(null),
 });
 export type PlatformEmail = z.input<typeof PlatformEmailSchema>;
 
@@ -340,7 +349,9 @@ function platformMessage(
         return {
           subject: w.approved.subject,
           line: w.approved.line(amount, until),
-          extra: w.approved.note,
+          extra: e.receiptNo
+            ? `${w.approved.receipt(e.receiptNo)}\n${w.approved.note}`
+            : w.approved.note,
           admin: false,
         };
       if (e.verdict === 'rejected' && e.reason)
@@ -351,6 +362,21 @@ function platformMessage(
           admin: false,
         };
       return null;
+    case 'go_live_not_yet':
+      if (!e.text) return null;
+      return {
+        subject: w.notYet.subject(e.shop),
+        line: w.notYet.line(e.text),
+        extra: w.notYet.next,
+        admin: false,
+      };
+    case 'plan_voided':
+      return {
+        subject: w.voided.subject,
+        line: w.voided.line(amount, until, e.text ?? ''),
+        extra: e.receiptNo ? w.approved.receipt(e.receiptNo) : null,
+        admin: false,
+      };
     case 'help_started':
       return {
         subject: w.helpStarted.subject,

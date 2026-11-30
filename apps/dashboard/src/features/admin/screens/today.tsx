@@ -14,6 +14,7 @@ import {
   TrendingUpIcon,
   WalletIcon,
   WifiOffIcon,
+  Trash2Icon,
   WrenchIcon,
   ChevronDownIcon,
 } from 'lucide-react';
@@ -84,6 +85,7 @@ const NEED_LOOK: Record<AdminNeedKind, { icon: React.ReactNode; tone: string }> 
   due: { icon: <ClockIcon />, tone: 'bg-warning-soft text-warning-text' },
   storage: { icon: <HardDriveIcon />, tone: 'bg-muted text-muted-foreground' },
   stuck: { icon: <WrenchIcon />, tone: 'bg-muted text-muted-foreground' },
+  delete_request: { icon: <Trash2Icon />, tone: 'bg-destructive/10 text-destructive-text' },
 };
 
 const failed = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
@@ -166,6 +168,7 @@ export function AdminTodayScreen() {
 const NEED_GROUPS = [
   { id: 'payments', kinds: ['payment'] },
   { id: 'goLive', kinds: ['go_live'] },
+  { id: 'deleteRequests', kinds: ['delete_request'] },
   { id: 'unpaid', kinds: ['overdue', 'paused'] },
   { id: 'soon', kinds: ['trial_ending', 'due'] },
   { id: 'other', kinds: ['tracking_failed', 'storage', 'stuck'] },
@@ -279,6 +282,8 @@ function needText(need: AdminNeed): { title: string; line: string } {
       return { title: N.stuck(shop), line: N.stuckLine(need.count ?? 0) };
     case 'tracking_failed':
       return { title: N.tracking_failed, line: N.tracking_failedLine(need.count ?? 0) };
+    case 'delete_request':
+      return { title: N.delete_request(shop), line: N.delete_requestLine };
   }
 }
 
