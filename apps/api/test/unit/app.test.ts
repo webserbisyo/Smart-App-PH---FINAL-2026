@@ -117,6 +117,7 @@ describe('the API shell', () => {
       fullName: 'Ana',
       isAdmin: false,
       demoOwner: false,
+      needsPassword: false,
       adminStep: null,
     });
     const cookies = res.headers['set-cookie'];

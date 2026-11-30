@@ -93,6 +93,8 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
 
   const reduce = useReducedMotion();
   const [draft, setDraft] = React.useState<ShopDraft | null>(null);
+  // Signed in: on arrival with no shop yet, or once the email code is typed here (T135).
+  const [signedInAs, setSignedInAs] = React.useState<string | null>(finishing?.email ?? null);
   const formBox = React.useRef<HTMLDivElement>(null);
   const formInView = useInView(formBox);
   const toForm = () => {
@@ -118,9 +120,9 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
           <div className="flex items-center justify-between gap-3">
             <BrandLockup name={words.appName} size="sm" />
             {/* Signed in without a shop: Log in would only bring them back here, so the link logs out. */}
-            {finishing ? (
+            {signedInAs ? (
               <p className="min-w-0 text-right text-sm text-muted-foreground">
-                <span className="hidden sm:inline">{W.signedInAs(finishing.email)} · </span>
+                <span className="hidden sm:inline">{W.signedInAs(signedInAs)} · </span>
                 <Link
                   to="/logout"
                   className="-my-3 inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
@@ -180,7 +182,12 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
           {wide ? null : tour}
           <div ref={formBox} className="scroll-mt-4">
             <div className="relative rounded-xl">
-              <SignupForm attribution={attribution} onDraft={setDraft} finishing={finishing} />
+              <SignupForm
+                attribution={attribution}
+                onDraft={setDraft}
+                onSignedIn={setSignedInAs}
+                finishing={finishing}
+              />
               {/* The moving border runs on every frame, so phones skip it (T110): the tour above is the
                   motion there. */}
               {reduce || !wide ? null : (

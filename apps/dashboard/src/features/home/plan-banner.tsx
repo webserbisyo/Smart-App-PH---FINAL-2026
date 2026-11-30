@@ -67,6 +67,7 @@ export function PlanBanner({ now }: { now: Date }) {
         <Button
           variant={line.tone === 'error' ? 'default' : 'outline'}
           className="h-11 w-full sm:w-auto md:h-8"
+          nativeButton={false}
           render={<Link to="/settings/plan" />}
         >
           {W.pay}

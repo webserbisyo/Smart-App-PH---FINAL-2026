@@ -22,6 +22,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+/** Whether this login started with a password (Supabase's `amr` list on the token). */
+function passwordUsed(amr: unknown): boolean {
+  return Array.isArray(amr) && amr.some((m) => isRecord(m) && m['method'] === 'password');
+}
+
 /** The phone's address as Express sees it (trust proxy set from TRUST_PROXY_HOPS in main.ts). */
 export function clientInfo(req: Request): ClientInfo {
   return { ip: req.ip ?? null };
@@ -68,6 +73,7 @@ export class SessionService {
         isAdmin: appMeta['platform_admin'] === true,
         demoOwner: typeof appMeta['demo_shop'] === 'string',
         aal2: payload['aal'] === 'aal2',
+        viaCode: !passwordUsed(payload['amr']),
       };
     } catch (error) {
       // A project still signing with the shared secret has no public key: ask Supabase instead.
@@ -126,7 +132,8 @@ export class SessionService {
     try {
       const session = await this.auth.refresh(refresh, clientInfo(req));
       setSessionCookies(res, this.env, session, audience);
-      return session.user;
+      // The new token still says how this login started (amr), which the engine's user object does not.
+      return (await this.verify(session.accessToken)) ?? session.user;
     } catch {
       clearSessionCookies(res, this.env, audience);
       return null;

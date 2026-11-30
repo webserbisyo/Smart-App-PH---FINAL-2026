@@ -24,6 +24,7 @@ import {
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ApiFailure, notFound } from '../common/api-failure.js';
+import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { Db } from '../db/db.service.js';
 import {
   items,
@@ -65,6 +66,7 @@ export class ShopService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(TrackWriter) private readonly track: TrackWriter,
+    @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
   ) {}
 
   async isSlugFree(slug: string): Promise<boolean> {
@@ -169,7 +171,18 @@ export class ShopService {
     input: RegisterShopInput,
     client: RequestClient,
   ): Promise<OwnerOnboarding> {
+    // The Super Admin never gets a shop from sign-up (T135). Demo shop logins do, from `seed:scenarios`
+    // only: the sign-up page sends them to their dashboard instead (T133).
+    if (user.isAdmin) throw new ApiFailure('not_allowed', 403);
+    // A double tap or a second tab waits here, then finds the first one's shop (T135): one answer, not a
+    // "link taken" error for a shop that was made.
+    await this.db.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${user.id}, 35))`);
     if (await this.shopIdOf(user.id)) throw new ApiFailure('already_has_shop', 409);
+    // An owner who came in with an email code chooses their password here (T135).
+    // A demo shop's login keeps DEMO_PASSWORD (seed:scenarios signs it in with a one-time link, T133).
+    if (user.viaCode === true && user.demoOwner !== true && !input.password) {
+      throw new ApiFailure('invalid_input', 400, { password: ['password_required'] });
+    }
     const [platform] = await this.db.tx
       .select({ priceMonthly: platformSettings.priceMonthly })
       .from(platformSettings)
@@ -226,6 +239,8 @@ export class ShopService {
         .set({ phone: lead.phone, updatedAt: sql`now()` })
         .where(eq(profiles.id, user.id));
     }
+    // Last, so a refused password undoes the whole shop with the transaction.
+    if (input.password) await this.auth.setPassword(user.id, input.password);
     const fromLead = lead ? await this.leadCookies(shopId) : null;
     await this.track.write({
       name: 'CompleteRegistration',

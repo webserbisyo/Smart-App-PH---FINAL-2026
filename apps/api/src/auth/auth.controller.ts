@@ -21,11 +21,8 @@ import {
   type SignUpInput,
   type SignUpVerifyInput,
 } from '@smartapp/core';
-import { sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
-import { z } from 'zod';
 import { ApiFailure, notFound } from '../common/api-failure.js';
-import { Db } from '../db/db.service.js';
 import { secondStepRequired, type ApiEnv } from '../env.js';
 import { AUTH_PROVIDER, type AuthProvider, type AuthUser } from './auth-provider.js';
 import type { CallerUser } from './caller.js';
@@ -46,6 +43,7 @@ function sessionOf(user: AuthUser | CallerUser): OwnerSession {
     fullName: user.fullName,
     isAdmin: user.isAdmin,
     demoOwner: user.demoOwner === true,
+    needsPassword: user.viaCode === true,
     adminStep: null,
   };
 }
@@ -86,7 +84,6 @@ export class AuthController {
   constructor(
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
     @Inject(SessionService) private readonly sessions: SessionService,
-    @Inject(Db) private readonly db: Db,
     @Inject(ConfigService) config: ConfigService,
   ) {
     this.secondStep = secondStepRequired(
@@ -140,20 +137,8 @@ export class AuthController {
     @Body({ schema: SignUpSchema }) body: SignUpInput,
     @Req() req: Request,
   ): Promise<SendCodeResult> {
-    const email = body.email.trim().toLowerCase();
-    try {
-      await this.auth.signUp(
-        { email, password: body.password, fullName: body.fullName.trim() },
-        clientInfo(req),
-      );
-    } catch (err) {
-      // A shop customer already has a login with this email (a member code made it) but no shop: they get
-      // a sign-in code instead, and step 2 sets the password they typed (T134, audit S1). An owner or staff
-      // of a shop is told to log in, as before.
-      if (!(err instanceof ApiFailure) || err.code !== 'email_taken') throw err;
-      if (await accountHasShop(this.db, email)) throw err;
-      await this.auth.sendEmailCode(email, clientInfo(req));
-    }
+    // The same answer for every email (rule 12): a new account, an unconfirmed one or an owner's all get a code.
+    await this.auth.signUp({ email: body.email, fullName: body.fullName }, clientInfo(req));
     return codeSent();
   }
 
@@ -167,10 +152,12 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<OwnerSession> {
     const session = await this.auth.verifySignupCode(body.email, body.code, clientInfo(req));
-    // The code proved the email; a customer's login gets the password typed on sign-up step 2 (S1).
+    // A password sent with the code (T134 S1) is set now; the sign-up form sends it on the shop step instead
+    // (T135), so the session says whether that step still needs one.
     if (body.password) await this.auth.setPassword(session.user.id, body.password);
     this.sessions.start(res, session);
-    return sessionWithStep(this.auth, this.secondStep, session.user);
+    const user = body.password ? { ...session.user, viaCode: false } : session.user;
+    return sessionWithStep(this.auth, this.secondStep, user);
   }
 
   @Post('sign-up/resend')
@@ -296,12 +283,4 @@ export class AuthController {
     this.sessions.start(res, session);
     return sessionWithStep(this.auth, this.secondStep, session.user, true);
   }
-}
-
-/** Whether this email already owns or works at a shop (T134, audit S1). Unsure counts as yes. */
-async function accountHasShop(db: Db, email: string): Promise<boolean> {
-  return db.run({ userId: null, shopId: null, role: 'api' }, async () => {
-    const result = await db.tx.execute(sql`select private.account_has_shop(${email}) as has_shop`);
-    return z.array(z.object({ has_shop: z.boolean() })).parse(result.rows)[0]?.has_shop !== false;
-  });
 }

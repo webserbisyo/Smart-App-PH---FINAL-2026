@@ -22,6 +22,8 @@ export interface UserClaims {
   isAdmin?: boolean | undefined;
   // A demo shop's owner login with the real API: never sent to sign-up (no shop means it is not loaded yet).
   demoOwner?: boolean | undefined;
+  // This login came from an email code (T135): the shop step asks the owner to choose a password.
+  needsPassword?: boolean | undefined;
   // Super Admin's second step (T118 Q16); absent where it does not apply.
   adminStep?: AdminStep | null | undefined;
 }

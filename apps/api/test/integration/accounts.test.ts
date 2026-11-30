@@ -47,7 +47,7 @@ describe('owner accounts through NestJS (phase 2)', () => {
     await agent
       .post('/auth/sign-up')
       .set('x-smartapp', '1')
-      .send({ fullName: 'Ana Cruz', email, password: PASSWORD })
+      .send({ fullName: 'Ana Cruz', email })
       .expect(200);
 
     // Not signed in until the code is typed.
@@ -73,7 +73,7 @@ describe('owner accounts through NestJS (phase 2)', () => {
     const made = await agent
       .post('/signup/shop')
       .set('x-smartapp', '1')
-      .send(shopInput("Ana's Bakeshop", 'food', leadId))
+      .send(shopInput("Ana's Bakeshop", 'food', leadId, PASSWORD))
       .expect(201);
     expect(made.body.stage).toBe('setting_up');
     expect(made.body.steps).toHaveLength(4);
@@ -103,6 +103,72 @@ describe('owner accounts through NestJS (phase 2)', () => {
       .send(shopInput('Second shop'))
       .expect(409)
       .expect((res) => expect(res.body.code).toBe('already_has_shop'));
+  });
+
+  it('T135: the code comes first; trying again keeps no old password; the shop step sets it', async () => {
+    const email = uniqueEmail('retry');
+    const agent = phone(app);
+    await agent
+      .post('/auth/sign-up')
+      .set('x-smartapp', '1')
+      .send({ fullName: 'Retry One', email })
+      .expect(200);
+    // No password yet, so no login, and a second try just sends a code (no "taken", no old password).
+    await agent
+      .post('/auth/sign-in')
+      .send({ email, password: PASSWORD })
+      .expect(401)
+      .expect((res) => expect(res.body.code).toBe('invalid_login'));
+    await new Promise((done) => setTimeout(done, 1100));
+    await agent
+      .post('/auth/sign-up')
+      .set('x-smartapp', '1')
+      .send({ fullName: 'Retry Two', email: ` ${email.toUpperCase()} ` })
+      .expect(200);
+    const code = await latestCode(email, /code/i);
+    const who = await agent
+      .post('/auth/sign-up/verify')
+      .set('x-smartapp', '1')
+      .send({ email, code })
+      .expect(200);
+    expect(who.body.needsPassword).toBe(true);
+    // The shop step needs the password from a code login.
+    await agent
+      .post('/signup/shop')
+      .set('x-smartapp', '1')
+      .send(shopInput('Retry Shop'))
+      .expect(400)
+      .expect((res) => expect(res.body.fieldErrors).toHaveProperty('password'));
+    // A double tap: one shop, and the second answer says it is there (not "link taken").
+    const input = shopInput(`Retry Shop ${Date.now()}`, 'food', null, 'brand-new-pass-1');
+    const [a, b] = await Promise.all([
+      agent.post('/signup/shop').set('x-smartapp', '1').send(input),
+      agent.post('/signup/shop').set('x-smartapp', '1').send(input),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect([a.body.code, b.body.code]).toContain('already_has_shop');
+    // The chosen password now logs in, with spaces around the email.
+    const login = await phone(app)
+      .post('/auth/sign-in')
+      .send({ email: ` ${email} `, password: 'brand-new-pass-1' })
+      .expect(200);
+    expect(login.body.needsPassword).toBe(false);
+    // An owner who fills step 1 again is told to log in (T134 S2), not saved as a new lead.
+    const lead = await phone(app)
+      .post('/signup/leads')
+      .send({
+        fullName: 'Retry Two',
+        email,
+        phone: '+639171234567',
+        termsVersion: '2026-11',
+        source: { channel: 'direct', campaign: null },
+        eventId: 'lead-event-retry',
+        fbp: null,
+        fbc: null,
+        pageUrl: 'http://localhost:5173/signup',
+      })
+      .expect(409);
+    expect(lead.body.code).toBe('email_taken');
   });
 
   it('a taken name still gets a free link', async () => {

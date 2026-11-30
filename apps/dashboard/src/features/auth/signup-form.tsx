@@ -1,13 +1,6 @@
 import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CheckIcon,
-  LogOutIcon,
-  PackageIcon,
-  UtensilsIcon,
-} from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, PackageIcon, UtensilsIcon } from 'lucide-react';
 import {
   ApiErrorSchema,
   BRAND_COLOR_PRESETS,
@@ -61,12 +54,16 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
 import { cn } from 'cn';
 import { newEventId, pixelTrack, readFbp, type Attribution } from '@/app/meta-pixel';
-import { ownerAuth } from '@/app/data';
+import { adapters, ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { PasswordInput } from './password-input.js';
+import { clearSignupDraft, readSignupDraft, saveSignupDraft } from './signup-draft.js';
 
 const W = signupWords;
 const TERMS_VERSION = '2026-11';
+// Step 1 again within a minute: the code from a moment ago still works, so the code step opens with Resend
+// waiting this long (Supabase's 60 s between two codes).
+const RESEND_WAIT_MS = 60_000;
 // The ready moment's confetti and toast show this long before the dashboard loads.
 const READY_PAUSE_MS = 1400;
 const KIND_ICON: Record<ShopKind, React.ReactNode> = {
@@ -125,20 +122,23 @@ function shopProblems(shop: Shop, needsPassword: boolean): Partial<Record<keyof 
 }
 
 /**
- * The sign-up form (decision T89, slimmer step 1 in T108 L3): 1 You (name, email, mobile), saved as a lead on
- * Continue; 2 Your shop, its colour and the password; 3 the email code. Every step tells Meta through NestJS
- * with the same id the pixel used (T90). The shop name, kind and colour go up to the page for the phone.
- * `finishing` is an owner who confirmed the code but has no shop yet: the form opens on step 2, without the
- * password, and makes the shop (T116).
+ * The sign-up form (decisions T89, T108 L3, order T135): 1 You (name, email, mobile), saved as a lead and
+ * answered with a 6-digit email code; 2 the code, which signs the owner in; 3 Your shop and its password,
+ * which makes the shop. The code comes before the shop so nothing typed is lost while the owner reads the
+ * email, and trying again with the same email only sends a new code. Every step tells Meta through NestJS
+ * with the same id the pixel used (T90). `finishing` is an owner signed in with no shop yet: the form opens
+ * on step 3.
  */
 export function SignupForm({
   attribution,
   onDraft,
+  onSignedIn,
   finishing = null,
   className,
 }: {
   attribution: Attribution;
   onDraft?: ((draft: ShopDraft) => void) | undefined;
+  onSignedIn?: ((email: string) => void) | undefined;
   finishing?: UserClaims | null | undefined;
   className?: string | undefined;
 }) {
@@ -150,16 +150,18 @@ export function SignupForm({
   const register = useRegisterShop();
   const nextAction = useAsyncAction();
   const createAction = useAsyncAction();
-  const [step, setStep] = React.useState<Step>(finishing ? 2 : 1);
+  // A sign-up left on the code step comes back there (the app reloaded while the owner read the email).
+  const [saved] = React.useState(() => (finishing ? null : readSignupDraft()));
+  const [step, setStep] = React.useState<Step>(finishing ? 3 : saved ? 2 : 1);
   const [tried, setTried] = React.useState(false);
-  const [leadId, setLeadId] = React.useState<string | null>(null);
-  // The code was right: a second press only makes the shop again (a used code would fail).
-  const [verified, setVerified] = React.useState(finishing !== null);
+  const [leadId, setLeadId] = React.useState<string | null>(saved?.leadId ?? null);
+  // Who the code signed in: their password step, and the name for the welcome.
+  const [claims, setClaims] = React.useState<UserClaims | null>(finishing);
   const [you, setYou] = React.useState<You>({
-    fullName: finishing?.fullName ?? '',
-    email: finishing?.email ?? '',
-    phone: '',
-    terms: finishing !== null,
+    fullName: finishing?.fullName ?? saved?.fullName ?? '',
+    email: finishing?.email ?? saved?.email ?? '',
+    phone: saved?.phone ?? '',
+    terms: finishing !== null || saved !== null,
   });
   const [shop, setShopState] = React.useState<Shop>({
     shopName: '',
@@ -175,19 +177,24 @@ export function SignupForm({
   };
   const [code, setCode] = React.useState('');
   const [codeError, setCodeError] = React.useState<string | null>(null);
-  const [resendAt, setResendAt] = React.useState<string | null>(null);
+  const [codeNote, setCodeNote] = React.useState<string | null>(null);
+  const [resendAt, setResendAt] = React.useState<string | null>(saved?.resendAt ?? null);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [emailTaken, setEmailTaken] = React.useState(false);
+  const checking = React.useRef(false);
   const heading = React.useRef<HTMLHeadingElement>(null);
 
+  // An account made by the founder, a reset password or a password login already has one.
+  const needsPassword = claims?.needsPassword !== false;
   const yp = youProblems(you);
-  const sp = shopProblems(shop, !verified);
+  const sp = shopProblems(shop, needsPassword);
   const show = <T extends string>(problems: Partial<Record<T, string>>, key: T) =>
     tried ? problems[key] : undefined;
 
   const pageUrl = () => window.location.href.split('#')[0] ?? window.location.href;
   const ids = () => ({ fbp: readFbp(), fbc: attribution.fbc, pageUrl: pageUrl() });
   const source: SignupSource = attribution.source;
+  const email = () => you.email.trim().toLowerCase();
 
   const goTo = (next: Step) => {
     setStep(next);
@@ -196,29 +203,64 @@ export function SignupForm({
     requestAnimationFrame(() => heading.current?.focus());
   };
 
-  // Step 1: the lead is saved now, so the founder can call someone who stops here.
+  const openDashboard = () => {
+    clearSignupDraft();
+    window.location.assign('/');
+  };
+
+  // Step 1: the lead is saved first, so the founder can call someone who stops here; then the code goes out.
   const onYou = async () => {
     setTried(true);
-    setEmailTaken(false);
     if (Object.keys(yp).length > 0) return;
     const phone = normalisePhPhone(you.phone);
     if (!phone.ok) return;
     const eventId = newEventId('Lead');
+    setCodeNote(null);
+    setEmailTaken(false);
     try {
       await nextAction.run(async () => {
-        const res = await saveLead.mutateAsync({
+        let lead = leadId;
+        try {
+          const res = await saveLead.mutateAsync({
+            fullName: you.fullName.trim(),
+            email: email(),
+            phone: phone.e164,
+            termsVersion: TERMS_VERSION,
+            source,
+            eventId,
+            ...ids(),
+          });
+          lead = res.leadId;
+          // One Lead per person (T132): Back then Next, or starting over, reuses the same lead.
+          if (res.isNew) pixelTrack('Lead', eventId);
+        } catch (err) {
+          // A lead that didn't save never stops a sign-up; no connection does, and an email that already
+          // runs a shop is told to log in (T134 S2).
+          const c = codeOf(err);
+          if (c === 'offline' || c === 'email_taken') throw err;
+        }
+        setLeadId(lead);
+        let wait: string;
+        try {
+          wait = (await signUp.mutateAsync({ fullName: you.fullName.trim(), email: email() }))
+            .resendAt;
+        } catch (err) {
+          if (codeOf(err) !== 'rate_limited') throw err;
+          // A code went out a moment ago (a second try, a reload): that one still works.
+          wait = new Date(Date.now() + RESEND_WAIT_MS).toISOString();
+          setCodeNote(W.code.alreadySent);
+        }
+        setResendAt(wait);
+        saveSignupDraft({
           fullName: you.fullName.trim(),
-          email: you.email.trim().toLowerCase(),
-          phone: phone.e164,
-          termsVersion: TERMS_VERSION,
-          source,
-          eventId,
-          ...ids(),
+          email: email(),
+          phone: you.phone,
+          leadId: lead,
+          resendAt: wait,
         });
-        setLeadId(res.leadId);
-        // One Lead per person (T132): Back then Next, or starting over, reuses the same lead.
-        if (res.isNew) pixelTrack('Lead', eventId);
       });
+      setCode('');
+      setCodeError(null);
       goTo(2);
     } catch (err) {
       const c = codeOf(err);
@@ -226,95 +268,91 @@ export function SignupForm({
         setEmailTaken(true);
         return;
       }
-      // A lead that didn't save never stops a sign-up.
-      if (c === 'offline') setFormError(W.offline);
-      else goTo(2);
+      setFormError(c === 'offline' ? W.offline : c === 'unknown' ? W.error : errorWords(c));
     }
   };
 
-  const finish = async () => {
-    const eventId = newEventId('CompleteRegistration');
-    pixelTrack('CompleteRegistration', eventId);
-    await register.mutateAsync({
-      leadId,
-      shop: {
-        shopName: shop.shopName.trim(),
-        kind: shop.kind,
-        city: shop.city.trim(),
-        facebookPage: shop.facebookPage.trim() === '' ? null : shop.facebookPage.trim(),
-        brandColor: shop.colour,
-      },
-      eventId,
-      ...ids(),
-    });
-    // The ready moment (T108): the reward confetti, then the dashboard.
-    void rewardReady();
-    notify({
-      title: W.done.title(you.fullName.trim().split(/\s+/)[0] ?? ''),
-      description: W.done.line,
-      tone: 'success',
-    });
-    // A full page load into the dashboard leaves Meta's pixel behind on /signup (T118): it never sees the
-    // owner's pages. The short wait lets the confetti and the toast show first.
-    await new Promise((done) => window.setTimeout(done, READY_PAUSE_MS));
-    window.location.assign('/');
-  };
-
-  // Step 2: the account (Supabase Auth behind NestJS, T34) emails the code; an owner who already confirmed it
-  // makes the shop straight away.
-  const onShop = async () => {
-    setTried(true);
-    if (Object.keys(sp).length > 0) return;
-    try {
-      await createAction.run(async () => {
-        if (verified) {
-          await finish();
-          return;
-        }
-        const res = await signUp.mutateAsync({
-          fullName: you.fullName.trim(),
-          email: you.email.trim().toLowerCase(),
-          password: shop.password,
-        });
-        setResendAt(res.resendAt);
-        goTo(3);
-      });
-    } catch (err) {
-      const c = codeOf(err);
-      if (c === 'email_taken') {
-        setEmailTaken(true);
-        goTo(1);
-        return;
-      }
-      setFormError(c === 'unknown' ? W.error : errorWords(c));
-    }
-  };
-
+  // Step 2: the code signs the owner in. An email that already runs a shop (or the Super Admin, or a demo
+  // shop's login) goes to its dashboard; anyone else makes their shop on step 3.
   const onCode = async (value: string) => {
     setCodeError(null);
     if (!/^\d{6}$/.test(value)) {
       setCodeError(W.code.bad);
       return;
     }
-    if (!verified) {
-      try {
-        await verify.mutateAsync({
-          email: you.email.trim().toLowerCase(),
-          code: value,
-          password: shop.password,
-        });
-        setVerified(true);
-      } catch (err) {
-        const c = codeOf(err);
-        setCodeError(errorWords(c === 'unknown' ? 'invalid_code' : c));
+    // The last digit and the Confirm button can both ask; the first one checks.
+    if (checking.current) return;
+    checking.current = true;
+    try {
+      const who = await verify.mutateAsync({ email: email(), code: value });
+      clearSignupDraft();
+      if (who.isAdmin || who.demoOwner) {
+        openDashboard();
         return;
       }
-    }
-    try {
-      await finish();
+      const mine = await adapters.onboarding.getMyShop().catch(() => null);
+      if (mine) {
+        notify({ title: W.welcomeBack, tone: 'success' });
+        openDashboard();
+        return;
+      }
+      setClaims(who);
+      onSignedIn?.(who.email);
+      goTo(3);
     } catch (err) {
       const c = codeOf(err);
-      setCodeError(c === 'unknown' ? W.error : errorWords(c));
+      setCodeError(c === 'invalid_code' || c === 'unknown' ? W.code.wrong : errorWords(c));
+    } finally {
+      checking.current = false;
+    }
+  };
+
+  // Step 3: the shop and the password, in one call.
+  const onShop = async () => {
+    setTried(true);
+    if (Object.keys(sp).length > 0) return;
+    try {
+      await createAction.run(async () => {
+        const eventId = newEventId('CompleteRegistration');
+        pixelTrack('CompleteRegistration', eventId);
+        try {
+          await register.mutateAsync({
+            leadId,
+            shop: {
+              shopName: shop.shopName.trim(),
+              kind: shop.kind,
+              city: shop.city.trim(),
+              facebookPage: shop.facebookPage.trim() === '' ? null : shop.facebookPage.trim(),
+              brandColor: shop.colour,
+            },
+            password: needsPassword ? shop.password : null,
+            eventId,
+            ...ids(),
+          });
+        } catch (err) {
+          // A double tap or a second tab made the shop already: open it instead of an error.
+          const c = codeOf(err);
+          if (c === 'already_has_shop' || c === 'not_allowed') {
+            openDashboard();
+            return;
+          }
+          throw err;
+        }
+        // The ready moment (T108): the reward confetti, then the dashboard.
+        void rewardReady();
+        notify({
+          title: W.done.title((claims?.fullName ?? you.fullName).trim().split(/\s+/)[0] ?? ''),
+          description: W.done.line,
+          tone: 'success',
+        });
+        // A full page load into the dashboard leaves Meta's pixel behind on /signup (T118): it never sees the
+        // owner's pages. The short wait lets the confetti and the toast show first.
+        await new Promise((done) => window.setTimeout(done, READY_PAUSE_MS));
+        openDashboard();
+      });
+    } catch (err) {
+      const c = codeOf(err);
+      setFormError(c === 'unknown' ? W.error : errorWords(c));
     }
   };
 
@@ -324,8 +362,7 @@ export function SignupForm({
         <Stepper value={step} indicators={{}} className="w-full">
           <StepperNav>
             {([1, 2, 3] as const).map((n, i) => {
-              // Finishing: the email code was already confirmed, so step 3 shows done too.
-              const done = step > n || (finishing !== null && n === 3);
+              const done = step > n;
               return (
                 <StepperItem
                   key={n}
@@ -354,7 +391,7 @@ export function SignupForm({
                         step === n ? 'font-bold text-foreground' : 'text-muted-foreground',
                       )}
                     >
-                      {n === 1 ? W.steps.you : n === 2 ? W.steps.shop : W.steps.code}
+                      {n === 1 ? W.steps.you : n === 2 ? W.steps.code : W.steps.shop}
                     </StepperTitle>
                   </div>
                   {i < 2 ? (
@@ -371,11 +408,11 @@ export function SignupForm({
           <p className="sr-only">{W.progress(step)}</p>
           <CardTitle>
             <h2 ref={heading} tabIndex={-1} className="outline-none">
-              {step === 1 ? W.you.title : step === 2 ? W.shop.title : W.code.title}
+              {step === 1 ? W.you.title : step === 2 ? W.code.title : W.shop.title}
             </h2>
           </CardTitle>
-          {step === 3 ? <CardDescription>{W.code.sent(you.email.trim())}</CardDescription> : null}
-          {step === 2 && finishing ? <CardDescription>{W.shop.finishing}</CardDescription> : null}
+          {step === 2 ? <CardDescription>{W.code.sent(you.email.trim())}</CardDescription> : null}
+          {step === 3 ? <CardDescription>{W.shop.confirmed}</CardDescription> : null}
         </div>
       </CardHeader>
       <CardContent>
@@ -495,6 +532,65 @@ export function SignupForm({
         ) : null}
 
         {step === 2 ? (
+          <div className="flex flex-col gap-4">
+            {codeNote ? <p className="text-sm text-muted-foreground">{codeNote}</p> : null}
+            <OtpResend
+              id="su-code"
+              value={code}
+              onChange={(v) => {
+                setCode(v);
+                setCodeError(null);
+              }}
+              onComplete={(v) => void onCode(v)}
+              label={W.code.label}
+              sentLine={W.code.sent(you.email.trim())}
+              hint={W.code.hint}
+              resendAt={resendAt}
+              resending={resend.isPending}
+              onResend={() => {
+                void resend
+                  .mutateAsync({ email: email() })
+                  .then((res) => {
+                    setResendAt(res.resendAt);
+                    setCodeNote(null);
+                    saveSignupDraft({
+                      fullName: you.fullName.trim(),
+                      email: email(),
+                      phone: you.phone,
+                      leadId,
+                      resendAt: res.resendAt,
+                    });
+                    notify({ title: W.code.resent, tone: 'success' });
+                  })
+                  .catch((err: unknown) =>
+                    notify({ title: errorWords(codeOf(err)), tone: 'error' }),
+                  );
+              }}
+              resendLabel={W.code.resend}
+              resendInLabel={W.code.resendIn}
+              error={codeError}
+              disabled={verify.isPending}
+            />
+            <Button
+              className="h-12 w-full text-base font-semibold"
+              disabled={!online || verify.isPending}
+              onClick={() => void onCode(code)}
+            >
+              {verify.isPending ? W.code.confirming : online ? W.code.confirm : W.offline}
+            </Button>
+            <Button
+              variant="link"
+              className="h-11 self-center"
+              onClick={() => {
+                clearSignupDraft();
+                goTo(1);
+              }}
+            >
+              {W.code.wrongEmail}
+            </Button>
+          </div>
+        ) : null}
+        {step === 3 ? (
           <form
             noValidate
             onSubmit={(e) => {
@@ -581,7 +677,7 @@ export function SignupForm({
                 />
                 <FieldDescription>{W.shop.facebookHelp}</FieldDescription>
               </Field>
-              {verified ? null : (
+              {needsPassword ? (
                 <Field data-invalid={show(sp, 'password') ? true : undefined}>
                   <FieldLabel htmlFor="su-password">{W.shop.password}</FieldLabel>
                   <PasswordInput
@@ -599,25 +695,8 @@ export function SignupForm({
                     <FieldDescription>{W.shop.passwordHelp}</FieldDescription>
                   )}
                 </Field>
-              )}
+              ) : null}
               <div className="flex gap-2">
-                {/* Finishing: step 1 is done, so the way back is logging out (a wrong account, a shared phone). */}
-                {finishing ? (
-                  <Button
-                    variant="outline"
-                    className="h-12"
-                    nativeButton={false}
-                    render={<Link to="/logout" />}
-                  >
-                    <LogOutIcon aria-hidden="true" />
-                    {W.shop.logOut}
-                  </Button>
-                ) : (
-                  <Button type="button" variant="outline" className="h-12" onClick={() => goTo(1)}>
-                    <ArrowLeftIcon aria-hidden="true" />
-                    {W.shop.back}
-                  </Button>
-                )}
                 <AsyncButton
                   type="submit"
                   status={createAction.status}
@@ -631,52 +710,6 @@ export function SignupForm({
               </div>
             </FieldGroup>
           </form>
-        ) : null}
-
-        {step === 3 ? (
-          <div className="flex flex-col gap-4">
-            <OtpResend
-              id="su-code"
-              value={code}
-              onChange={(v) => {
-                setCode(v);
-                setCodeError(null);
-              }}
-              onComplete={(v) => void onCode(v)}
-              label={W.code.label}
-              sentLine={W.code.sent(you.email.trim())}
-              hint={W.code.hint}
-              resendAt={resendAt}
-              resending={resend.isPending}
-              onResend={() => {
-                void resend
-                  .mutateAsync({ email: you.email.trim().toLowerCase() })
-                  .then((res) => {
-                    setResendAt(res.resendAt);
-                    notify({ title: W.code.resent, tone: 'success' });
-                  })
-                  .catch((err: unknown) =>
-                    notify({ title: errorWords(codeOf(err)), tone: 'error' }),
-                  );
-              }}
-              resendLabel={W.code.resend}
-              resendInLabel={W.code.resendIn}
-              error={codeError}
-              disabled={verify.isPending || register.isPending}
-            />
-            <Button
-              className="h-12 w-full text-base font-semibold"
-              disabled={!online || verify.isPending || register.isPending}
-              onClick={() => void onCode(code)}
-            >
-              {verify.isPending || register.isPending ? W.code.confirming : W.code.confirm}
-            </Button>
-            {verified ? null : (
-              <Button variant="link" className="h-11 self-center" onClick={() => goTo(1)}>
-                {W.code.wrongEmail}
-              </Button>
-            )}
-          </div>
         ) : null}
       </CardContent>
     </Card>

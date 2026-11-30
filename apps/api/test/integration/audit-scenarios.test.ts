@@ -285,7 +285,7 @@ describe('audit: Super Admin and plan scenarios', () => {
     await agent
       .post('/auth/sign-up')
       .set('x-smartapp', '1')
-      .send({ fullName: 'Lead Again', email, password: PASSWORD })
+      .send({ fullName: 'Lead Again', email })
       .expect(200);
     const code = await latestCode(email, /code/i);
     await agent
@@ -296,7 +296,7 @@ describe('audit: Super Admin and plan scenarios', () => {
     await agent
       .post('/signup/shop')
       .set('x-smartapp', '1')
-      .send(shopInput('Lead Once Shop'))
+      .send(shopInput('Lead Once Shop', 'food', null, PASSWORD))
       .expect(201);
     expect(
       await count(

@@ -49,7 +49,7 @@ export const ShopInfoSchema = z.object({
   kind: ShopKindEnum,
   isDemo: z.boolean(),
   // The founder's own test shop (T88): kept out of Google like the sample shops (Q4).
-  isTest: z.boolean(),
+  isTest: z.boolean().default(false),
   logo: MediaRefSchema.nullable(),
   contact: ShopContactSchema,
 });

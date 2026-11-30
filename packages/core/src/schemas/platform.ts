@@ -2,6 +2,7 @@
 // plan payment and tracking event in one place, so nothing needs SQL. Shops and payments here come from
 // NestJS for the platform admin only; another person gets Not found (rule 12).
 import { z } from 'zod';
+import { NewPasswordSchema } from './auth.js';
 import { ShopKindEnum } from './demo-shop.js';
 import { CentavosSchema, IdSchema, IsoDateSchema, IsoDateTimeSchema } from './common.js';
 import {
@@ -97,6 +98,8 @@ export type SignupShopInput = z.infer<typeof SignupShopInputSchema>;
 export const RegisterShopInputSchema = z.object({
   leadId: IdSchema.nullable(),
   shop: SignupShopInputSchema,
+  // The owner's password (T135), chosen after the email code; null when they logged in with one.
+  password: NewPasswordSchema.nullable().default(null),
   eventId: z.string().min(8).max(80),
   fbp: FbIdSchema,
   fbc: FbIdSchema,

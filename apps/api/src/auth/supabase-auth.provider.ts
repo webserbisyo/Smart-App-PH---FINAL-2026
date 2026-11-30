@@ -128,19 +128,14 @@ export class SupabaseAuthProvider implements AuthProvider {
     return sessionOf(data.session, data.user);
   }
 
-  async signUp(
-    input: { email: string; password: string; fullName: string },
-    info: ClientInfo,
-  ): Promise<void> {
-    const { data, error } = await this.client(info).auth.signUp({
+  async signUp(input: { email: string; fullName: string }, info: ClientInfo): Promise<void> {
+    // An email code, not a password (T135): trying again with the same email sends a new code and never
+    // keeps a password from an earlier try. The name goes on a new account only.
+    const { error } = await this.client(info).auth.signInWithOtp({
       email: input.email,
-      password: input.password,
-      options: { data: { full_name: input.fullName } },
+      options: { shouldCreateUser: true, data: { full_name: input.fullName } },
     });
     if (error) throw this.mapped(error, 'unknown');
-    // With confirmations on, Supabase answers an existing address with a user that has no identities
-    // instead of an error (it hides who has an account). Our sign-up page says so instead (api.md).
-    if (data.user && (data.user.identities ?? []).length === 0) throw failure('email_taken');
   }
 
   async verifySignupCode(email: string, code: string, info: ClientInfo): Promise<AuthSession> {
@@ -150,7 +145,8 @@ export class SupabaseAuthProvider implements AuthProvider {
       type: 'email',
     });
     if (error) throw this.mapped(error, 'invalid_code');
-    return sessionOf(data.session, data.user);
+    const session = sessionOf(data.session, data.user);
+    return { ...session, user: { ...session.user, viaCode: true } };
   }
 
   async sendEmailCode(email: string, info: ClientInfo): Promise<void> {
@@ -162,8 +158,7 @@ export class SupabaseAuthProvider implements AuthProvider {
   }
 
   async resendSignupCode(email: string, info: ClientInfo): Promise<void> {
-    const { error } = await this.client(info).auth.resend({ type: 'signup', email });
-    if (error) throw this.mapped(error, 'unknown');
+    await this.sendEmailCode(email, info);
   }
 
   async sendRecoveryCode(email: string, info: ClientInfo): Promise<void> {

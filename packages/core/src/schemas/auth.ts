@@ -5,8 +5,10 @@ export const ADMIN_STEPS = ['enroll', 'code', 'done'] as const;
 export type AdminStep = (typeof ADMIN_STEPS)[number];
 
 export const LoginSchema = z.object({
+  // Trimmed first: phone keyboards add a space after a suggested email (T135).
   email: z
     .string(words.validation.emailRequired)
+    .trim()
     .min(1, words.validation.emailRequired)
     .email(words.validation.emailInvalid),
   password: z.string(words.validation.passwordRequired).min(1, words.validation.passwordRequired),
@@ -14,16 +16,20 @@ export const LoginSchema = z.object({
 
 export type LoginInput = z.infer<typeof LoginSchema>;
 
+// Sign-up step 1 (T135): name and email only. The email code comes first; the password is chosen on the shop
+// step, after the code, so a second try with the same email never keeps an old password.
 export const SignUpSchema = z.object({
   fullName: z
     .string(words.validation.fullNameRequired)
+    .trim()
     .min(1, words.validation.fullNameRequired)
     .max(80, words.validation.fullNameTooLong),
   email: z
     .string(words.validation.emailRequired)
+    .trim()
+    .toLowerCase()
     .min(1, words.validation.emailRequired)
     .email(words.validation.emailInvalid),
-  password: z.string(words.validation.passwordMinLength).min(8, words.validation.passwordMinLength),
 });
 
 export type SignUpInput = z.infer<typeof SignUpSchema>;
@@ -84,6 +90,8 @@ export const OwnerSessionSchema = z.object({
   isAdmin: z.boolean(),
   // A demo shop's owner login (app_metadata.demo_shop, set only by `seed:demo`): never sent to sign-up.
   demoOwner: z.boolean().default(false),
+  // This login came from an email code, not a password (T135): the shop step asks the owner to choose one.
+  needsPassword: z.boolean().default(false),
   // Super Admin's second step (T118 Q16): null when it does not apply (an owner, or a laptop with it off),
   // `enroll` before the authenticator app is set up, `code` until this login's code is typed, `done` after.
   adminStep: z.enum(ADMIN_STEPS).nullable().default(null),

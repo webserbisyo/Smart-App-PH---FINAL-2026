@@ -4892,7 +4892,8 @@ export const signupWords = {
   sample: 'See the sample shops',
   messenger: 'Ask us on Messenger',
   progress: (step: number) => `Step ${step} of 3`,
-  steps: { you: 'You', shop: 'Your shop', code: 'Email code' },
+  // The order (T135): You, then the email code, then the shop and its password.
+  steps: { you: 'You', code: 'Email code', shop: 'Your shop' },
   you: {
     title: 'Tell us about you',
     fullName: 'Full name',
@@ -4900,21 +4901,19 @@ export const signupWords = {
     fullNameBad: 'Type your first and last name.',
     email: 'Email',
     emailPlaceholder: 'you@gmail.com',
-    emailHelp: 'Your login, and where we send your code and receipts.',
+    emailHelp: 'Your login. We send a 6-digit code here next.',
     emailBad: 'Type an email like maria@gmail.com.',
     phone: 'Mobile number',
     phonePlaceholder: '0917 555 0142',
     phoneHelp: 'So we can text you when your shop is live.',
     phoneBad: 'Type a PH mobile number, like 0917 555 0142.',
-    password: 'Password',
-    passwordHelp: 'At least 8 characters',
     passwordBad: 'Use at least 8 characters.',
     terms: 'I agree to the Terms and the Privacy notice.',
     termsLink: 'Terms',
     privacyLink: 'Privacy notice',
     termsBad: 'Tick the box to agree before you continue.',
-    next: 'Continue',
-    nexting: 'Saving',
+    next: 'Send my code',
+    nexting: 'Sending your code',
   },
   shop: {
     title: 'Your shop',
@@ -4935,13 +4934,10 @@ export const signupWords = {
     colourName: (n: number) => `Colour ${n}`,
     password: 'Make a password',
     passwordHelp: 'At least 8 characters. You log in with your email and this.',
-    back: 'Back',
     create: 'Create my shop',
     creating: 'Creating your shop',
-    // An owner who confirmed the email code but left before the shop was made (T116).
-    finishing: 'Your email is confirmed. Add your shop to finish.',
-    // The way out of this step for someone who did not mean to make a shop (a wrong account, a shared phone).
-    logOut: 'Log out',
+    // The email code is done (T135): this step, or an owner who left before the shop was made (T116).
+    confirmed: 'Your email is confirmed. Add your shop to finish.',
   },
   code: {
     title: 'Check your email',
@@ -4952,9 +4948,22 @@ export const signupWords = {
     resend: 'Send a new code',
     wrongEmail: 'Wrong email? Go back',
     bad: 'Type the 6 numbers from the email.',
+    // A wrong code, or an older one after Send a new code (T135).
+    wrong: "That code didn't work. Use the newest code we sent, or send a new one.",
+    // Step 1 again within a minute: the code from a moment ago still works.
+    alreadySent: 'We sent you a code a moment ago. Check your email.',
     resendIn: (seconds: number) => `New code in ${seconds} s`,
     hint: 'Not there? Check Spam or Promotions.',
     resent: 'New code sent.',
+  },
+  // An email that already runs a shop typed its code: the dashboard opens (T135).
+  welcomeBack: 'Welcome back. Opening your shop.',
+  // A sign-up left on the code step (the app closed while the owner read the email), offered on Log in too.
+  resume: {
+    title: 'Finish signing up',
+    line: (email: string) => `We sent a code to ${email}. Type it to keep going.`,
+    action: 'Continue sign-up',
+    startOver: 'Start over',
   },
   done: {
     ready: 'Your app is ready',
@@ -4966,6 +4975,7 @@ export const signupWords = {
   // Signed in without a shop: the top link logs out instead of looping back here.
   signedInAs: (email: string) => `Logged in as ${email}`,
   logOut: 'Log out',
+  emailTaken: 'This email already has a shop. Log in instead.',
   // A demo shop's login whose shop is not loaded on this server yet: never the sign-up form.
   demoMissing: {
     pageTitle: 'Demo shop not loaded',
@@ -4973,7 +4983,6 @@ export const signupWords = {
     line: (email: string) =>
       `${email} is a demo shop login, but its shop is not on this server yet. Log out, then log in with another account.`,
   },
-  emailTaken: 'This email already has a shop. Log in instead.',
   included: [
     'Your own ordering link and QR',
     'Members and a digital stamp card',
