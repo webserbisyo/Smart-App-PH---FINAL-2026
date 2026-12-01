@@ -3570,9 +3570,9 @@ export const settingsWords = {
     notificationsOn: (n: number) =>
       n === 0 ? 'All emails off' : `${n} ${n === 1 ? 'email' : 'emails'} on`,
     plan: {
-      trial: (date: string) => `Pro · free until ${date}`,
-      active: (date: string) => `Pro · paid until ${date}`,
-      due: (date: string) => `Pro · due ${date}`,
+      trial: (date: string) => `Starter · free until ${date}`,
+      active: (date: string) => `Starter · paid until ${date}`,
+      due: (date: string) => `Starter · due ${date}`,
       overdue: (date: string) => `Unpaid · shop pauses ${date}`,
       paused: 'Unpaid · shop paused',
     },
@@ -3599,7 +3599,7 @@ export const settingsWords = {
     account: 'You, the owner. Customers never see this page.',
     notifications:
       'Alerts on this device and the emails we send you. The order sound is the bell on the Orders page.',
-    plan: 'One plan with everything. You pay Smart App PH by GCash or Maya.',
+    plan: 'Your Smart App PH plan. You pay Smart App PH by GCash or Maya.',
     storage: 'Your 500 MB, what uses it, and how to save a copy.',
   },
   shop: {
@@ -3888,7 +3888,8 @@ export const settingsWords = {
   },
   plan: {
     yourPlan: 'Your plan',
-    pro: 'Pro',
+    // The plan names (T136); every shop is on Starter until Pro and Business are built.
+    tier: { starter: 'Starter', pro: 'Pro', business: 'Business' },
     perMonth: (price: string) => `${price} / month`,
     state: {
       trial: 'Free trial',
@@ -3913,7 +3914,7 @@ export const settingsWords = {
     pausedNotice:
       "Your shop is paused because the plan is unpaid. Customers see it but can't order. Pay to open it again.",
     trialNotice: (date: string) => `Your free trial ends on ${date}. Pay any time before then.`,
-    includedCard: "What's in Pro",
+    includedCard: "What's in Starter",
     included: [
       'Your own ordering app and dashboard',
       'Unlimited orders and menu items',
@@ -3923,7 +3924,7 @@ export const settingsWords = {
     ],
     historyCard: 'Payments',
     noHistory: 'No payments yet.',
-    historyRow: (months: number) => `Pro · ${months} ${months === 1 ? 'month' : 'months'}`,
+    historyRow: (months: number) => `Starter · ${months} ${months === 1 ? 'month' : 'months'}`,
     paymentStatus: {
       pending: 'Checking',
       approved: 'Paid',
@@ -3932,7 +3933,7 @@ export const settingsWords = {
     },
     receipt: (no: string) => `Receipt ${no}`,
     covers: (date: string) => `until ${date}`,
-    payTitle: (amount: string) => `Pay ${amount} for Pro`,
+    payTitle: (amount: string) => `Pay ${amount} for Starter`,
     months: 'How many months',
     monthsOption: (n: number) => `${n} ${n === 1 ? 'month' : 'months'}`,
     method: 'Paid with',
@@ -5457,7 +5458,7 @@ export const adminWords = {
     city: 'City',
     facebook: 'Facebook page',
     plan: 'Plan',
-    planValue: (price: string) => `Pro · ${price} a month`,
+    planValue: (price: string) => `Starter · ${price} a month`,
     status: 'Status',
     trialUntil: 'Trial until',
     paidUntil: 'Paid until',
@@ -5781,7 +5782,7 @@ export const adminWords = {
     title: 'Setup',
     line: 'The plan, the trial and where owners send money. Changes apply to new sign-ups and new payments.',
     priceCard: 'Plan and trial',
-    price: 'Monthly price',
+    price: 'Starter monthly price',
     priceHelp: 'Shops keep the price they signed up at.',
     trialDays: 'Free trial days',
     trialHelp: 'Starts when you approve a shop.',

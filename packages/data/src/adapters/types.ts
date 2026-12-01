@@ -374,7 +374,7 @@ export interface OwnerNewsAdapter {
 }
 
 // Owner Settings (decisions T64 to T68): one read for the shop's settings, one save per section, the
-// owner's profile and emails, the Pro plan, storage, cleanups and exports. No method takes a slug (T34).
+// owner's profile and emails, the plan, storage, cleanups and exports. No method takes a slug (T34).
 export interface OwnerSettingsAdapter {
   getSettings(): Promise<OwnerSettings>;
   saveShopFacts(input: ShopFacts): Promise<OwnerSettings>;

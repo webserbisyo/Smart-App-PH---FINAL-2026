@@ -175,6 +175,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 ### 5.1 Set up live
 
 - [x] One launch guide with every by-hand step in order, Parts A to H (`launch.md`, 2026-11-26)
+- [x] Request logs on Railway (pino, no customer data) and the four launch tests: shop wall on every owner route, demo login, rate limits, payment photo checks (T136, 2026-12-01)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off
 - [ ] Railway API on its domain, Singapore, health check set
@@ -203,4 +204,4 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 ### 5.3 First paying shop
 
 - [ ] A pilot shop set up, approved and taking real orders on the live database
-- [ ] First plan payment approved (₱399, T92)
+- [ ] First plan payment approved (Starter ₱399, T92, T136)

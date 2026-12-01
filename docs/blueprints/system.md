@@ -73,7 +73,7 @@ Owner, founder ─ Dashboard (Vite on Vercel) ────┘                 �
 
 ## 9. Business model
 
-₱399 Pro per shop per month, one plan, 500 MB storage, 14-day trial from approval, 6 months for ₱1,995 (T92). Owners pay by GCash or Maya with a receipt; the founder approves. Shops come from Facebook ads to the sign-up page, measured with the Meta Pixel and Conversions API (T90, `meta.md`).
+Starter at ₱399 per shop per month (Pro ₱999 and Business ₱2,999 come later, T136), 500 MB storage, 14-day trial from approval, 6 months for ₱1,995 (T92). Owners pay by GCash or Maya with a receipt; the founder approves. Shops come from Facebook ads to the sign-up page, measured with the Meta Pixel and Conversions API (T90, `meta.md`).
 
 ## 10. Method
 

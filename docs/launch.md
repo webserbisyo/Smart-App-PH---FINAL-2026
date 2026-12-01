@@ -222,7 +222,7 @@ Make two **new** projects. Do not touch the `smartapp-demo-*` projects: they sta
 3. Terminal, from the repo folder: `pnpm --filter @smartapp/api seed:demo`. It ends with `<your email>: Super Admin`.
 4. Log out and log in. You go to the **second step**: install Google Authenticator, Microsoft Authenticator or 1Password on your phone, scan the QR code on screen (or copy the key), type the 6 digits › **Verify**. You land on `/admin`. Every later Super Admin login asks for the 6 digits.
    - Lost phone: Supabase › **Authentication** › **Users** › your account › **Multi-Factor** › delete the factor, then log in and set it up again.
-5. `/admin/setup`: Monthly price ₱399, trial 14 days, 6 months ₱1,995 on; your GCash and Maya account name and numbers exactly as the apps show them; Messenger link › **Save**.
+5. `/admin/setup`: Starter monthly price ₱399, trial 14 days, 6 months ₱1,995 on; your GCash and Maya account name and numbers exactly as the apps show them; Messenger link › **Save**.
 
 ### D4. Data API off (last step on dev)
 
@@ -441,6 +441,7 @@ Purchase and Subscribe carry the time the owner sent the payment and wait out th
 | `META_PIXEL_ID`, `META_CAPI_TOKEN`, `META_GRAPH_VERSION`                 | Railway                               | token   | Part F                | same              |
 | `META_TEST_EVENT_CODE`                                                   | Railway                               | no      | only while testing    | never             |
 | `TRUST_PROXY_HOPS`, `DB_POOL_MAX`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | Railway                               | no      | `1`, `5`, `15`        | same              |
+| `LOG_LEVEL` (optional, T136; leave unset for `info`)                     | Railway                               | no      | unset                 | unset             |
 | `NEXT_PUBLIC_*` (storefront)                                             | Vercel storefront                     | no      | D1                    | G4                |
 | `VITE_*` (dashboard)                                                     | Vercel dashboard                      | no      | D2                    | G4                |
 

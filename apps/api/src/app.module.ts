@@ -2,17 +2,19 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { OriginGuard } from './auth/origin.guard.js';
 import { ScopeInterceptor } from './auth/scope.interceptor.js';
 import { serverReadSkip } from './auth/server-read.js';
+import { pinoHttpOptions } from './common/logging.js';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { createStandardSchemaValidationPipe } from './common/pipes/validation.pipe.js';
 import { DbModule } from './db/db.module.js';
 import { EditorModule } from './editor/editor.module.js';
-import { validateEnv } from './env.js';
+import { validateEnv, type ApiEnv, type LogLevel } from './env.js';
 import { HealthModule } from './health/health.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { HomeModule } from './home/home.module.js';
@@ -31,6 +33,16 @@ import { StorefrontCacheModule } from './public/pages-cache.module.js';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    // One log line per request (T136): JSON on Railway, readable on a laptop, no customer data (rule 12).
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        pinoHttp: pinoHttpOptions(
+          config.getOrThrow<ApiEnv>('APP_ENV'),
+          config.getOrThrow<LogLevel>('LOG_LEVEL'),
+        ),
+      }),
+    }),
     // 120 calls a minute per address by default; sign-in and sign-up routes set stricter limits. The
     // storefront's server reads carry the shared secret and skip it (launch phase 5).
     ThrottlerModule.forRootAsync({

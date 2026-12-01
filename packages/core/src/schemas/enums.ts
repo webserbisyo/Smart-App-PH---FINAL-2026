@@ -308,7 +308,7 @@ export const SORT_KINDS = ['category', 'item', 'option'] as const;
 export const SortKindEnum = z.enum(SORT_KINDS);
 export type SortKind = z.infer<typeof SortKindEnum>;
 
-// What an owner upload is for. Avatar is the owner's own photo; plan_proof is the receipt for the Pro plan,
+// What an owner upload is for. Avatar is the owner's own photo; plan_proof is the receipt for the plan,
 // which never counts against the shop's storage (decision T66).
 export const UPLOAD_KINDS = [
   'logo',
@@ -435,7 +435,7 @@ export const EXPORT_STATUSES = ['preparing', 'ready', 'failed', 'expired'] as co
 export const ExportStatusEnum = z.enum(EXPORT_STATUSES);
 export type ExportStatus = z.infer<typeof ExportStatusEnum>;
 
-// The Pro plan (T67): trial, paid and due soon, unpaid within the 7-day grace, then paused.
+// The plan (T67): trial, paid and due soon, unpaid within the 7-day grace, then paused.
 export const PLAN_STATUSES = ['trial', 'active', 'due', 'overdue', 'paused'] as const;
 export const PlanStatusEnum = z.enum(PLAN_STATUSES);
 export type PlanStatus = z.infer<typeof PlanStatusEnum>;
@@ -727,3 +727,9 @@ export type TrackCausedBy = z.infer<typeof TrackCausedByEnum>;
 export const TRACK_VIA = ['browser_server', 'server', 'browser'] as const;
 export const TrackViaEnum = z.enum(TRACK_VIA);
 export type TrackVia = z.infer<typeof TrackViaEnum>;
+
+// The plans (T136): Starter ₱399, Pro ₱999 and Business ₱2,999 a month. Every shop is on Starter (its price lives
+// in platform_settings and on the shop); Pro and Business come with MVP B's modules. Not stored yet, so no CHECK.
+export const PLAN_TIERS = ['starter', 'pro', 'business'] as const;
+export const PlanTierEnum = z.enum(PLAN_TIERS);
+export type PlanTier = z.infer<typeof PlanTierEnum>;
