@@ -15,6 +15,7 @@ export default defineConfig({
     hookTimeout: 60_000,
     env: {
       APP_ENV: 'development',
+      LOG_LEVEL: 'silent',
       SUPABASE_URL: 'http://127.0.0.1:54321',
       DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres',
       MAILPIT_URL: 'http://127.0.0.1:54324',

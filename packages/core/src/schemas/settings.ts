@@ -1,5 +1,5 @@
 // Owner Settings (decisions T64 to T68): the shop's facts, hours, ordering, delivery and payments; the owner's
-// profile and emails; the Pro plan, storage and exports. The shop always comes from the owner's login (T34).
+// profile and emails; the plan, storage and exports. The shop always comes from the owner's login (T34).
 import { z } from 'zod';
 import { OwnerAvatarSchema } from './owner-avatar.js';
 import { ShopKindEnum } from './demo-shop.js';
@@ -25,6 +25,7 @@ import {
   PlanPayMethodEnum,
   PlanRejectReasonEnum,
   PlanStatusEnum,
+  PlanTierEnum,
   StorageFolderEnum,
   StorageKindEnum,
 } from './enums.js';
@@ -177,7 +178,8 @@ export const BillingMessageSchema = z.object({
 export type BillingMessage = z.infer<typeof BillingMessageSchema>;
 
 export const PlanSchema = z.object({
-  name: z.literal('pro'),
+  // Starter ₱399, Pro ₱999, Business ₱2,999 a month (T136). Only Starter is sold until the others are built.
+  name: PlanTierEnum,
   priceMonthly: CentavosSchema,
   // Pay 6 months, get 1 free (T92): 6 months cost 5 times the monthly price.
   sixMonthBonus: z.boolean().default(false),

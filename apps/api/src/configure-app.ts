@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Logger } from 'nestjs-pino';
 import { CSRF_HEADER } from './auth/origin.guard.js';
 import { HELP_SHOP_HEADER, IDEMPOTENCY_HEADER } from './auth/scope.interceptor.js';
 import type { Request } from 'express';
@@ -8,6 +9,8 @@ import { corsOrigins, originAllowedFor } from './env.js';
 /** Settings shared by main.ts and the tests, so tests run the app exactly as it ships. */
 export function configureApp(app: NestExpressApplication): void {
   const config = app.get(ConfigService);
+  // Nest's own lines and every `new Logger(...)` go through pino too (T136).
+  app.useLogger(app.get(Logger));
   const hops = config.getOrThrow<number>('TRUST_PROXY_HOPS');
   // Behind Railway's proxy the phone's address is in X-Forwarded-For; trust only that many hops.
   if (hops > 0) app.set('trust proxy', hops);

@@ -2,6 +2,7 @@
 
 One line per merged PR, newest first: `- YYYY-MM-DD T<nn> what changed (#PR)`.
 
+- 2026-12-01 T136 Plans Starter ₱399, Pro ₱999, Business ₱2,999 recorded (screens say Starter); pino request logs in the API (JSON on Railway, no customer data, request ids); four launch tests: shop wall on every owner id route, demo login, rate limits, payment photo type and size
 - 2026-11-30 T135 Sign-up in a new order (You, Email code, Your shop + password): retries never keep an old password, a reload or a closed app comes back to the code (Continue sign-up on Log in), double tap makes one shop, login trims the email, clearer code and wait messages
 - 2026-11-30 T134 Super Admin final audit fixes: unpaid ended trials on Today, Delete forever keeps the money and removes the rest, help mode follows the tab, Undo and the new Void take off only their own days with row locks, Not yet for go-live, Cancel closing, receipt numbers, cash and bank references may repeat, retried writes run once (Idempotency-Key), test mode never sends without a test code, real visits only in the funnel, pay-to changes logged and emailed, delete requests on Today, member emails can sign up as owners, one migration
 - 2026-11-30 T133 Demo shop login no longer sends owners to sign-up with no way out: Log out on sign-up step 2 and in the top link, demo login without a shop gets its own message, login errors worded per code, `SEED_SET=demo` seed and the "Load the demo shops (dev)" workflow for the 5 demo shops on staging (#58)

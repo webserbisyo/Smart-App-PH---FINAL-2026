@@ -35,7 +35,7 @@ Versions are checked with `npm view <pkg> version` at install time and pinned ex
 
 The storefront is one Next.js app and is also the installable PWA (no separate Vite storefront). Serwist precaches the app shell and caches shop pages stale-while-revalidate, so the installed app opens the saved copy instantly and refreshes menu, stock and open/closed in the background. Stock, prices and open/closed are always fetched fresh before checkout. See T6 in `decisions.md`.
 
-Approved, not installed yet: `web-push` for news and order pushes from NestJS with the shop's VAPID keys (T106, P8; installed with the push plumbing, version chosen then, at least 7 days old). Named for later, each needs the founder's yes: pino logs, Playwright with axe checks, knip. Zundo's last release was November 2024, so the Editor's Undo stays behind one small store (`features/editor/editor-store.ts`) that can be swapped.
+Approved, not installed yet: `web-push` for news and order pushes from NestJS with the shop's VAPID keys (T106, P8; installed with the push plumbing, version chosen then, at least 7 days old). Installed 2026-12-01 (T136): pino request logs in the API (`nestjs-pino`, `pino-http`, `pino`; `pino-pretty` on laptops). Named for later, each needs the founder's yes: Playwright with axe checks, knip. Zundo's last release was November 2024, so the Editor's Undo stays behind one small store (`features/editor/editor-store.ts`) that can be swapped.
 
 ## 3. Folders
 

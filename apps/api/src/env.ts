@@ -7,6 +7,10 @@ export const API_ENVS = ['development', 'staging', 'production'] as const;
 export const ApiEnvEnum = z.enum(API_ENVS);
 export type ApiEnv = z.infer<typeof ApiEnvEnum>;
 
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export const LogLevelEnum = z.enum(LOG_LEVELS);
+export type LogLevel = z.infer<typeof LogLevelEnum>;
+
 const optionalText = (schema: z.ZodString) =>
   schema.optional().or(z.literal('').transform(() => undefined));
 
@@ -63,6 +67,9 @@ export const EnvSchema = z
     // Super Admin's authenticator app code (T118 Q16). Always on in staging and production; `on` tries it
     // on a laptop (local Supabase needs TOTP turned on in supabase/config.toml, which it is).
     ADMIN_SECOND_STEP: z.enum(['on', 'off']).default('off'),
+    // How much the API logs (pino, T136): `info` on Railway, `silent` in tests. One JSON line per request on
+    // staging and production; readable lines on a laptop.
+    LOG_LEVEL: LogLevelEnum.default('info'),
     META_GRAPH_VERSION: z
       .string()
       .regex(/^v\d+\.\d+$/)

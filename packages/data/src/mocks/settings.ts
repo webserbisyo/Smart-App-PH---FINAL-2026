@@ -769,7 +769,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     const pending = o.history.find((p) => p.status === 'pending') ?? null;
     const end = paidUntil ?? (trialEndsAt ? manilaDate(trialEndsAt) : null);
     return PlanSchema.parse({
-      name: 'pro',
+      name: 'starter',
       priceMonthly: setup.priceMonthly,
       sixMonthBonus: setup.sixMonthBonus,
       storageLimitBytes: PRO_STORAGE_BYTES,

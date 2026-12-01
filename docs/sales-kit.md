@@ -5,7 +5,7 @@ nothing promised that the app does not do today. The founder records the video a
 
 Facts every line below rests on (change them here first if they change):
 
-- One plan, Pro: **₱399 a month**, or **₱1,995 for 6 months** (a month free). Super Admin › Setup holds the live
+- Plans (T136): **Starter ₱399 a month**, or **₱1,995 for 6 months** (a month free), is what we sell today. Pro (₱999) and Business (₱2,999) are coming; don't promise what they include yet. Super Admin › Setup holds the live
   numbers.
 - **14-day free trial** from the day we approve the shop. No card, no payment details at sign-up.
 - Owners pay us by **GCash or Maya** and send the receipt photo in Settings › Plan. We check it by hand,
@@ -61,7 +61,7 @@ message below with every link filled in.
 
 ## 3. FAQ
 
-**How much is it?** ₱399 a month, or ₱1,995 for 6 months. One plan with everything; no fee per order.
+**How much is it?** ₱399 a month, or ₱1,995 for 6 months. Starter has everything you see; no fee per order.
 
 **Is there a free trial?** Yes, 14 days from the day your shop goes live. No card needed.
 

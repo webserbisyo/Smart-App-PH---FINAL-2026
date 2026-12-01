@@ -174,7 +174,7 @@ export class OwnerPlanService {
     const plan = { trialEndsAt: book.trialEndsAt, paidUntil: book.paidUntil };
     const end = book.paidUntil ?? (book.trialEndsAt ? manilaDate(book.trialEndsAt) : null);
     return PlanSchema.parse({
-      name: 'pro',
+      name: 'starter',
       priceMonthly: book.priceMonthly,
       sixMonthBonus: setup.sixMonthBonus,
       storageLimitBytes: book.storageLimitBytes,

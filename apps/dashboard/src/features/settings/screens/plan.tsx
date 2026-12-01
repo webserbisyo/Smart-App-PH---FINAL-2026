@@ -193,7 +193,9 @@ function PlanView({ plan }: { plan: Plan }) {
       >
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-0.5">
-            <span className="text-2xl font-bold tracking-tight text-foreground">{W.pro}</span>
+            <span className="text-2xl font-bold tracking-tight text-foreground">
+              {W.tier[plan.name]}
+            </span>
             <span className="text-sm text-muted-foreground tabular-nums">
               {W.perMonth(formatPeso(plan.priceMonthly))}
             </span>

@@ -10,6 +10,7 @@ export default defineConfig({
     include: ['test/unit/**/*.test.ts'],
     env: {
       APP_ENV: 'development',
+      LOG_LEVEL: 'silent',
       SUPABASE_URL: 'http://127.0.0.1:54321',
       DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres',
       PORT: '4000',
