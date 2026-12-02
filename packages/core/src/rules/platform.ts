@@ -2,6 +2,7 @@
 // shapes Meta receives are tested once. Hashing (SHA-256) happens in NestJS; these only normalise.
 import type {
   AdminFlag,
+  PlanTier,
   ShopStage,
   SignupChannel,
   TrackEventName,
@@ -12,6 +13,38 @@ import { PLAN_GRACE_DAYS } from './settings.js';
 import { addDays, manilaDate } from './time.js';
 
 const DAY = 86_400_000;
+
+// ---------- emails and plans (T139) ----------
+
+/** The plan every shop is on until a second plan is sold (T136): the API answers it for every shop. */
+export const SHOP_PLAN_TIER: PlanTier = 'starter';
+
+/** Order emails to the owner (new order, payment to check) come with Pro and Business; Starter has push. */
+export const ORDER_EMAIL_TIERS: readonly PlanTier[] = ['pro', 'business'];
+
+export function orderEmailsIncluded(tier: PlanTier): boolean {
+  return ORDER_EMAIL_TIERS.includes(tier);
+}
+
+/**
+ * Resend's free plan: 100 emails a UTC day (it resets at 8 AM Manila), shared by every email we send, login
+ * codes included. Super Admin warns at 80; at 95 the extras (order emails) stop so login codes keep room.
+ */
+export const EMAIL_DAILY_LIMIT = 100;
+export const EMAIL_WARN_AT = 80;
+export const EMAIL_EXTRAS_STOP_AT = 95;
+
+export type EmailLevel = 'ok' | 'warn' | 'full';
+
+export function emailLevel(sent: number): EmailLevel {
+  if (sent >= EMAIL_DAILY_LIMIT) return 'full';
+  return sent >= EMAIL_WARN_AT ? 'warn' : 'ok';
+}
+
+/** The UTC day Resend counts against, as YYYY-MM-DD. */
+export function emailDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
 
 // ---------- Meta's customer information shapes (developers.facebook.com, read 2026-11-13) ----------
 

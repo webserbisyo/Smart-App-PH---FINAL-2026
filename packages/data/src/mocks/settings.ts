@@ -60,6 +60,8 @@ import {
   type StoredFile as StoredFileView,
   type StorageSummary,
   type UploadKind,
+  orderEmailsIncluded,
+  SHOP_PLAN_TIER,
 } from '@smartapp/core';
 import type { OwnerSettingsAdapter } from '../adapters/types';
 import type { MockScenario } from './scenario-state';
@@ -371,7 +373,14 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     const state: OwnerState = {
       slug,
       profile: OwnerProfileSchema.parse({ name, email, avatar: startingAvatar(name) }),
-      prefs: { newOrder: true, paymentToCheck: true, storage: true, planPayment: true, email },
+      prefs: {
+        newOrder: true,
+        paymentToCheck: true,
+        storage: true,
+        planPayment: true,
+        email,
+        orderEmails: orderEmailsIncluded(SHOP_PLAN_TIER),
+      },
       deviceAlerts: false,
       trialEndsAt:
         story.paidDays === null ? new Date(now().getTime() + 9 * DAY).toISOString() : null,
@@ -984,7 +993,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       return run('settings', () => {
         const parsed = NotificationPrefsSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400, { email: ['invalid'] });
-        o.prefs = parsed.data;
+        // The plan decides the order emails (T139), never the save.
+        o.prefs = { ...parsed.data, orderEmails: orderEmailsIncluded(SHOP_PLAN_TIER) };
         return o.prefs;
       });
     },
@@ -1232,6 +1242,10 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     /** The plan book Super Admin reads and changes (T88). */
     book: (slug: string): Promise<PlanBook> => owner(slug),
     billingLine,
+    /** The owner's devices with order alerts on, for Home's nudge (T139): sample data has one device. */
+    async alertDevices(slug: string): Promise<number> {
+      return (await owner(slug)).deviceAlerts ? 1 : 0;
+    },
     /** Bytes the shop keeps, for the admin's storage column. */
     async storageUsed(slug: string): Promise<number> {
       return summaryOf(await owner(slug)).usedBytes;

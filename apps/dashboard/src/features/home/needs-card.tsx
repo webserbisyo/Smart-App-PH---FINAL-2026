@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   AlarmClockIcon,
+  BellOffIcon,
   BellRingIcon,
   CakeSliceIcon,
   ChevronRightIcon,
@@ -49,6 +50,7 @@ const LOOK: Readonly<Record<HomeNeedKind, { icon: LucideIcon; tone: string }>> =
   sold_out: { icon: PackageXIcon, tone: 'text-muted-foreground' },
   bookings: { icon: CakeSliceIcon, tone: 'text-stage-preparing' },
   plan: { icon: CreditCardIcon, tone: 'text-warning' },
+  alerts: { icon: BellOffIcon, tone: 'text-warning' },
   storage: { icon: HardDriveIcon, tone: 'text-warning' },
 };
 
@@ -74,6 +76,8 @@ function NeedLink({
       return <Link {...props} to="/orders" search={{ view: 'list', day: 'upcoming' }} />;
     case 'plan':
       return <Link {...props} to="/settings/plan" />;
+    case 'alerts':
+      return <Link {...props} to="/settings/notifications" />;
     case 'storage':
       return <Link {...props} to="/settings/storage" />;
   }
@@ -124,6 +128,8 @@ function detail(
       return W.bookings;
     case 'plan':
       return W.plan;
+    case 'alerts':
+      return W.alerts;
     case 'storage':
       return W.storage(storagePercent);
   }

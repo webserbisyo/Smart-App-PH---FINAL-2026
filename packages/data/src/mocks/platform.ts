@@ -4,6 +4,7 @@
 // here shows on the owner's Plan at once; 15 lighter shops and 6 leads fill the lists.
 import {
   AdminLeadSchema,
+  EMAIL_DAILY_LIMIT,
   AdminPaymentListSchema,
   AdminShopDetailSchema,
   AdminShopListSchema,
@@ -79,6 +80,7 @@ import { setMockOwnerPassword } from './owner-auth';
 import type { PlatformSetupState } from './platform-setup';
 
 const DAY = 86_400_000;
+const SAMPLE_EMAILS_TODAY = 14;
 const HOUR = 3_600_000;
 const MB = 1024 * 1024;
 
@@ -1278,6 +1280,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
               .reduce((sum, p) => sum + p.amount, 0),
           })),
           monthlyRunRate: rows.filter(isPaying).reduce((sum, r) => sum + r.priceMonthly, 0),
+          // A quiet sample day of login codes and plan emails (T139).
+          emails: { sent: SAMPLE_EMAILS_TODAY, limit: EMAIL_DAILY_LIMIT },
           funnel: {
             visits,
             leads: recentLeads.length + recent.length,

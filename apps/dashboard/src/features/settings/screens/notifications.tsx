@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { BellRingIcon, GemIcon, HardDriveIcon, MegaphoneIcon, ReceiptIcon } from 'lucide-react';
+import { BellRingIcon, GemIcon, MegaphoneIcon, ReceiptIcon } from 'lucide-react';
 import { errorWords, newsWords, settingsWords, type NotificationPrefs } from '@smartapp/core';
 import { errorCodeOf, useNotificationPrefs, useSaveNotificationPrefs } from '@smartapp/data';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/components/field';
@@ -17,16 +17,30 @@ import {
 } from '../settings-ui.js';
 
 const W = settingsWords.notifications;
+// T139: the two order emails come with Pro and Business (`pro`); Starter shops get the push on their devices.
+// Storage has no email yet, so it has no switch.
 const ROWS = [
-  { key: 'newOrder', icon: <BellRingIcon />, label: W.newOrder, help: W.newOrderHelp },
+  {
+    key: 'newOrder',
+    icon: <BellRingIcon />,
+    label: W.newOrder,
+    help: W.newOrderHelp,
+    pro: W.newOrderPro,
+  },
   {
     key: 'paymentToCheck',
     icon: <ReceiptIcon />,
     label: W.paymentToCheck,
     help: W.paymentToCheckHelp,
+    pro: W.paymentToCheckPro,
   },
-  { key: 'storage', icon: <HardDriveIcon />, label: W.storage, help: W.storageHelp },
-  { key: 'planPayment', icon: <GemIcon />, label: W.planPayment, help: W.planPaymentHelp },
+  {
+    key: 'planPayment',
+    icon: <GemIcon />,
+    label: W.planPayment,
+    help: W.planPaymentHelp,
+    pro: null,
+  },
 ] as const;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -57,17 +71,21 @@ function NotificationsForm({ prefs }: { prefs: NotificationPrefs }) {
       <DeviceAlertsCard />
       <SettingsCard title={W.emailCard}>
         <div className="flex flex-col gap-3">
-          {ROWS.map((row) => (
-            <SwitchRow
-              key={row.key}
-              id={`notify-${row.key}`}
-              icon={row.icon}
-              label={row.label}
-              help={row.help}
-              checked={draft[row.key]}
-              onCheckedChange={(on) => setDraft((d) => ({ ...d, [row.key]: on }))}
-            />
-          ))}
+          {ROWS.map((row) => {
+            const locked = row.pro !== null && !prefs.orderEmails;
+            return (
+              <SwitchRow
+                key={row.key}
+                id={`notify-${row.key}`}
+                icon={row.icon}
+                label={row.label}
+                help={locked ? row.pro : row.help}
+                checked={locked ? false : draft[row.key]}
+                disabled={locked}
+                onCheckedChange={(on) => setDraft((d) => ({ ...d, [row.key]: on }))}
+              />
+            );
+          })}
         </div>
         <Field data-invalid={emailProblem ? true : undefined}>
           <FieldLabel htmlFor="notify-email">{W.sendTo}</FieldLabel>

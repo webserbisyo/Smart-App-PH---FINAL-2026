@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import { manilaDate, planEmailWords, planReminderStage } from '@smartapp/core';
+import { EMAIL_DAILY_LIMIT, manilaDate, planEmailWords, planReminderStage } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db, type TxScope } from '../db/db.service.js';
+import { EmailCounter } from '../email/email-counter.js';
 import { EmailSender } from '../email/email-sender.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { AdminService } from './admin.service.js';
@@ -42,6 +43,7 @@ export class PlanJobs {
     @Inject(JobsService) private readonly jobs: JobsService,
     @Inject(AdminService) private readonly admin: AdminService,
     @Inject(EmailSender) private readonly sender: EmailSender,
+    @Inject(EmailCounter) private readonly emailCount: EmailCounter,
     @Inject(ConfigService) config: ConfigService,
   ) {
     this.adminEmail = config.get<string>('ADMIN_EMAIL') ?? null;
@@ -191,6 +193,9 @@ export class PlanJobs {
       failed: facts.failed,
       tooOld: facts.too_old,
       tokenProblem: facts.token_problem,
+      // 8 AM Manila is midnight UTC: Resend's day just ended (T139).
+      emails: await this.emailCount.sentOn(new Date(now.getTime() - 60 * 60 * 1000)),
+      emailLimit: EMAIL_DAILY_LIMIT,
     });
     const result = await this.sender.send(
       {

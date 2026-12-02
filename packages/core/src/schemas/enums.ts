@@ -522,6 +522,8 @@ export const HOME_NEED_KINDS = [
   'sold_out',
   'bookings',
   'plan',
+  // No owner device has order alerts on (T139): order emails are a Pro extra, so push is how orders arrive.
+  'alerts',
   'storage',
 ] as const;
 export const HomeNeedKindEnum = z.enum(HOME_NEED_KINDS);

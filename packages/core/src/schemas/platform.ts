@@ -438,6 +438,10 @@ export const AdminTodaySchema = z.object({
   moneyByMonth: z
     .array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), amount: CentavosSchema }))
     .max(12),
+  // Emails sent since Resend's day began (midnight UTC, 8 AM Manila), against its free daily limit (T139).
+  emails: z
+    .object({ sent: z.number().int().min(0), limit: z.number().int().positive() })
+    .default({ sent: 0, limit: 100 }),
 });
 export type AdminToday = z.infer<typeof AdminTodaySchema>;
 

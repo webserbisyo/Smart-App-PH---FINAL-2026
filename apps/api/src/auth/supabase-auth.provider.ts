@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   createClient,
@@ -10,6 +10,7 @@ import {
 } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { ApiFailure } from '../common/api-failure.js';
+import { EmailCounter } from '../email/email-counter.js';
 import type {
   AuthFailureCode,
   AuthProvider,
@@ -83,7 +84,11 @@ export class SupabaseAuthProvider implements AuthProvider {
   private readonly url: string;
   private readonly key: string | undefined;
 
-  constructor(@Inject(ConfigService) config: ConfigService) {
+  constructor(
+    @Inject(ConfigService) config: ConfigService,
+    // Each code email goes out through Resend SMTP, so it counts against the day's 100 (T139).
+    @Optional() @Inject(EmailCounter) private readonly emails?: EmailCounter,
+  ) {
     this.url = config.getOrThrow<string>('SUPABASE_URL');
     this.key = config.get<string>('SUPABASE_SECRET_KEY');
   }
@@ -136,6 +141,7 @@ export class SupabaseAuthProvider implements AuthProvider {
       options: { shouldCreateUser: true, data: { full_name: input.fullName } },
     });
     if (error) throw this.mapped(error, 'unknown');
+    await this.emails?.add();
   }
 
   async verifySignupCode(email: string, code: string, info: ClientInfo): Promise<AuthSession> {
@@ -155,6 +161,7 @@ export class SupabaseAuthProvider implements AuthProvider {
       options: { shouldCreateUser: true },
     });
     if (error) throw this.mapped(error, 'unknown');
+    await this.emails?.add();
   }
 
   async resendSignupCode(email: string, info: ClientInfo): Promise<void> {
@@ -168,6 +175,7 @@ export class SupabaseAuthProvider implements AuthProvider {
       throw failure('rate_limited');
     }
     if (error) this.logger.warn(`Recovery code not sent: ${error.code ?? 'no code'}`);
+    else await this.emails?.add();
   }
 
   async verifyRecoveryCode(email: string, code: string, info: ClientInfo): Promise<AuthSession> {

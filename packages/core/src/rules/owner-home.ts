@@ -155,6 +155,8 @@ export interface NeedsInput {
   // The plan needs paying, or storage is nearly full (from Settings).
   plan: boolean;
   storage: boolean;
+  // No owner phone or laptop has order alerts on (T139).
+  alertsOff: boolean;
 }
 
 function orderNeed(kind: HomeNeedKind, orders: readonly NeedOrder[]): HomeNeed {
@@ -202,6 +204,7 @@ export function homeNeeds(input: NeedsInput): HomeNeed[] {
     sold_out: { kind: 'sold_out', count: input.soldOut, orderId: null, orderIds: [] },
     bookings: { kind: 'bookings', count: input.noticeTomorrow, orderId: null, orderIds: [] },
     plan: { kind: 'plan', count: input.plan ? 1 : 0, orderId: null, orderIds: [] },
+    alerts: { kind: 'alerts', count: input.alertsOff ? 1 : 0, orderId: null, orderIds: [] },
     storage: { kind: 'storage', count: input.storage ? 1 : 0, orderId: null, orderIds: [] },
   };
   return HOME_NEED_KINDS.map((k) => rows[k]).filter((r) => r.count > 0);
@@ -569,6 +572,8 @@ export function buildHomeSummary(input: HomeSummaryInput): HomeSummary {
     },
     setup: input.setup,
     daysWithOrders: [...days.values()].filter((d) => d.orders > 0).length,
+    // The devices come from the push store (the API or the sample data), T139.
+    alertDevices: 0,
   };
 }
 

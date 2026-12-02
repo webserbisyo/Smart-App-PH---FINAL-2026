@@ -2717,9 +2717,13 @@ export const planEmailWords = {
       failed: number;
       tooOld: number;
       tokenProblem: boolean;
+      // T139: emails on Resend's day that just ended, against its free daily limit.
+      emails: number;
+      emailLimit: number;
     }) =>
       [
         `Live shops: ${parts.live}`,
+        `Emails sent yesterday: ${parts.emails} of ${parts.emailLimit}`,
         `Payments to check: ${parts.toCheck}`,
         `Meta events sent in the last day: ${parts.sent}`,
         `Meta events failed: ${parts.failed}`,
@@ -3874,6 +3878,9 @@ export const settingsWords = {
     storageHelp: 'At 80% and when full',
     planPayment: 'Plan payment',
     planPaymentHelp: "7 days and 1 day before it's due",
+    // T139: on Starter the order emails are off; the push on this device does the job.
+    newOrderPro: 'Comes with the Pro plan. Turn on alerts on this device above instead.',
+    paymentToCheckPro: 'Comes with the Pro plan. Alerts on this device cover payment photos.',
     sendTo: 'Send to',
     sendToBad: 'Type an email address, like you@example.com.',
     sendToHelp: 'Usually your login email. A shared shop inbox works too.',
@@ -4229,6 +4236,7 @@ export const homeWords = {
       sold_out: (n: number) => `${n} ${plural(n, 'item', 'items')} sold out`,
       bookings: (n: number) => `${n} ${plural(n, 'booking', 'bookings')} for tomorrow need notice`,
       plan: () => 'Your plan needs paying',
+      alerts: () => 'Order alerts are off',
       storage: () => 'Storage is almost full',
     },
     wasDue: (name: string, time: string) => `${name} · was due ${time}`,
@@ -4237,6 +4245,7 @@ export const homeWords = {
     prizes: 'Members who claimed a prize',
     bookings: 'Items that need days of notice',
     plan: 'Pay to keep the shop open',
+    alerts: 'Turn them on so new orders reach your phone',
     storage: (percent: number) => `${percent}% of your storage used`,
     more: (names: string, more: number) => (more > 0 ? `${names} and ${more} more` : names),
     allClear: 'Nothing needs you right now.',
@@ -5334,6 +5343,17 @@ export const adminWords = {
       collected: (month: string) => `Collected in ${month}`,
       runRate: 'Monthly run-rate',
       runRateHint: 'What paying shops bring each month at their own price.',
+    },
+    // Resend's free daily emails (T139): login codes, billing and your own alerts share them.
+    emails: {
+      title: 'Emails today',
+      hint: 'Login codes, billing and your alerts. Resets at 8 AM.',
+      count: (sent: number, limit: number) => `${sent} of ${limit}`,
+      bar: (sent: number, limit: number) => `${sent} of ${limit} emails used today`,
+      warn: (sent: number, limit: number) =>
+        `${sent} of ${limit} emails used today. Order emails stop at 95 so login codes still go out. If this keeps happening, move Resend to Pro.`,
+      full: (limit: number) =>
+        `All ${limit} emails for today are used. Login codes can't go out until 8 AM. Move Resend to Pro to lift the limit.`,
     },
     funnel: 'Last 30 days',
     funnelSteps: {

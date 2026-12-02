@@ -152,6 +152,9 @@ export const HomeSummarySchema = z.object({
   setup: z.array(HomeSetupStepSchema).nullable(),
   // Days with at least one order, so new shops get friendly empty charts.
   daysWithOrders: CountSchema,
+  // The owners' phones and laptops with order alerts on (T139). At 0 Home asks to turn them on: order emails
+  // are a Pro extra, so a Starter shop hears about orders by push only.
+  alertDevices: CountSchema.default(0),
 });
 export type HomeSummary = z.infer<typeof HomeSummarySchema>;
 

@@ -425,6 +425,18 @@ export const deliveryZones = pgTable(
   ],
 );
 
+export const emailSends = pgTable(
+  'email_sends',
+  {
+    day: date().primaryKey().notNull(),
+    sent: integer().default(0).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  () => [check('email_sends_sent_check', sql`sent >= 0`)],
+);
+
 export const itemAxes = pgTable(
   'item_axes',
   {

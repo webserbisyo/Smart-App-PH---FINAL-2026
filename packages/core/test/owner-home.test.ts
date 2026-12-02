@@ -246,6 +246,7 @@ describe('needs you (H8)', () => {
       noticeTomorrow: 1,
       plan: false,
       storage: true,
+      alertsOff: true,
     });
     expect(needs.map((n) => [n.kind, n.count])).toEqual([
       ['to_check', 1],
@@ -254,6 +255,7 @@ describe('needs you (H8)', () => {
       ['waiting', 1],
       ['prizes', 2],
       ['bookings', 1],
+      ['alerts', 1],
       ['storage', 1],
     ]);
     expect(needs[0]?.orderId).toBe('check');

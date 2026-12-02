@@ -111,6 +111,7 @@ export class OwnerHomeService {
       }),
       upcoming: upcoming.list,
       upcomingCount: upcoming.count,
+      alertDevices: await this.alertDevices(),
     });
   }
 
@@ -244,6 +245,14 @@ export class OwnerHomeService {
       .from(members)
       .where(and(eq(members.tenantId, this.db.shopId), sql`${members.erasedAt} is null`));
     return rows.map((r) => iso(r.joinedAt));
+  }
+
+  /** The owners' devices with order alerts on (T139): push subscriptions that belong to an owner login. */
+  private async alertDevices(): Promise<number> {
+    const result = await this.db.tx.execute(sql`
+      select count(*)::int as n from public.push_subscriptions
+      where tenant_id = ${this.db.shopId}::uuid and user_id is not null`);
+    return z.array(z.object({ n: z.number() })).parse(result.rows)[0]?.n ?? 0;
   }
 
   private async anyOrder(): Promise<boolean> {

@@ -17,9 +17,11 @@ import {
   Trash2Icon,
   WrenchIcon,
   ChevronDownIcon,
+  MailIcon,
 } from 'lucide-react';
 import {
   adminWords,
+  emailLevel,
   errorWords,
   formatPeso,
   manilaParts,
@@ -129,6 +131,7 @@ export function AdminTodayScreen() {
         <div className="grid gap-3 md:gap-4 lg:grid-cols-5">
           <NeedsCard needs={data.needs} className="min-w-0 lg:col-span-3" />
           <div className="flex min-w-0 flex-col gap-3 md:gap-4 lg:col-span-2">
+            <EmailsCard emails={data.emails} />
             <MoneyCard months={data.moneyByMonth} />
             <FunnelCard funnel={data.funnel} />
           </div>
@@ -493,6 +496,47 @@ function FunnelCard({ funnel }: { funnel: AdminFunnel }) {
   );
 }
 
+/** Resend's free daily emails (T139): the bar turns amber at 80 and red at the limit, with what to do. */
+function EmailsCard({ emails }: { emails: AdminToday['emails'] }) {
+  const level = emailLevel(emails.sent);
+  const percent = Math.min(100, Math.round((emails.sent / emails.limit) * 100));
+  return (
+    <Card className="gap-3">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <MailIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          {T.emails.title}
+          <span className="ml-auto text-base font-bold tabular-nums">
+            {T.emails.count(emails.sent, emails.limit)}
+          </span>
+        </CardTitle>
+        <CardDescription>{T.emails.hint}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <Progress
+          value={percent}
+          aria-label={T.emails.bar(emails.sent, emails.limit)}
+          className={cn(
+            'h-2',
+            level === 'warn' && '[&_[data-slot=progress-indicator]]:bg-warning',
+            level === 'full' && '[&_[data-slot=progress-indicator]]:bg-destructive',
+          )}
+        />
+        {level === 'ok' ? null : (
+          <Notice
+            tone={level === 'full' ? 'error' : 'warning'}
+            icon={<CircleAlertIcon className="size-4" />}
+          >
+            {level === 'full'
+              ? T.emails.full(emails.limit)
+              : T.emails.warn(emails.sent, emails.limit)}
+          </Notice>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 const MoneyChart = React.lazy(() => import('../money-chart.js'));
 
 function MoneyCard({ months }: { months: AdminToday['moneyByMonth'] }) {
@@ -532,6 +576,7 @@ function TodaySkeleton() {
           ))}
         </div>
         <div className="flex flex-col gap-3 lg:col-span-2">
+          <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-56 rounded-xl" />
           <Skeleton className="h-64 rounded-xl" />
         </div>

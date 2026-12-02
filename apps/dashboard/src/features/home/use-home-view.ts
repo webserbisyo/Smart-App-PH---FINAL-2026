@@ -72,6 +72,7 @@ export function useHomeView(): HomeView {
         storage: storage.data
           ? STORAGE_NEEDS.has(storageLevel(storage.data.usedBytes, storage.data.limitBytes))
           : false,
+        alertsOff: summary ? summary.alertDevices === 0 : false,
       }),
     [live, now, summary, plan.data, storage.data],
   );

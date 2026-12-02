@@ -5,6 +5,8 @@ import {
   hoursProblems,
   normalisePhPhone,
   NotificationPrefsSchema,
+  orderEmailsIncluded,
+  SHOP_PLAN_TIER,
   OrderTypeEnum,
   OwnerAvatarSchema,
   OwnerProfileSchema,
@@ -512,6 +514,7 @@ export class SettingsService {
       storage: m.notifyStorage,
       planPayment: m.notifyPlanPayment,
       email,
+      orderEmails: orderEmailsIncluded(SHOP_PLAN_TIER),
     });
   }
 

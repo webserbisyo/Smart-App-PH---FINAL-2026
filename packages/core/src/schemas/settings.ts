@@ -115,6 +115,9 @@ export const NotificationPrefsSchema = z.object({
   storage: z.boolean(),
   planPayment: z.boolean(),
   email: z.email(),
+  // T139: order emails (new order, payment to check) come with Pro and Business. Read only: the API answers it
+  // from the shop's plan, and a save ignores it.
+  orderEmails: z.boolean().default(false),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefsSchema>;
 

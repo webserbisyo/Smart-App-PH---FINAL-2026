@@ -23,7 +23,7 @@ Phases 1 to 9 are built and merged (T116, T117, T118). The code is done. What is
 | `demo.webserbisyo.com`        | The five sample shops on sample data (for selling)            | G    |
 | `mail.webserbisyo.com`        | Where our emails come from (Resend)                           | B    |
 
-**Money each month:** Railway Hobby about $5 (staging and live can share it at first), Supabase Pro about $25 (live only), Vercel Pro about $20 (when you take paying shops), Resend free (100 emails a day) until the third busy shop, the domain $12 a year. Check each price on its own pricing page when you sign up.
+**Money each month:** Railway Hobby about $5 (staging and live can share it at first), Supabase Pro about $25 (live only), Vercel Pro about $20 (when you take paying shops), Resend free (100 emails a day) until about 10 busy shops (T139: order alerts go by push, so email is only login codes, billing and your alerts; Super Admin › Today shows the day's count and warns at 80, then move Resend to Pro, $20 a month), the domain $12 a year. Check each price on its own pricing page when you sign up.
 
 **Time:** Parts A to E about one afternoon. Part F one hour. Part G one afternoon. Part H is ongoing.
 
@@ -77,7 +77,7 @@ Open supabase.com › project **Smart App PH MVP FINAL**.
    - Sender name: `Smart App PH`
    - Host: `smtp.resend.com` · Port: `465` · Username: `resend` · Password: the `supabase-dev-smtp` key from B2
    - Minimum interval between emails: leave `60` › **Save changes**.
-2. **Authentication** › **Rate Limits** › "Rate limit for sending emails": `100` per hour › **Save**. On the same page find **IP Address Forwarding** and turn it **on** › **Save**. (Login limits then count each phone, not Railway's one address.)
+2. **Authentication** › **Rate Limits** › "Rate limit for sending emails": `100` per hour › **Save** (Supabase sets 30 once custom SMTP is on; a lunch rush of new members across a few shops can pass 30 an hour, T139). On the same page find **IP Address Forwarding** and turn it **on** › **Save**. (Login limits then count each phone, not Railway's one address.)
 3. **Authentication** › **Sign In / Providers** › **Email** (open it):
    - **Confirm email**: on
    - **Email OTP Expiration**: `600` (seconds)

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  EMAIL_DAILY_LIMIT,
   ADMIN_SHOP_FILTERS,
   AdminLeadSchema,
   AdminPaymentListSchema,
@@ -38,6 +39,7 @@ import {
 } from '@smartapp/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { EmailCounter } from '../email/email-counter.js';
 import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
@@ -220,6 +222,7 @@ export class AdminReader {
     @Inject(PlanReader) private readonly plans: PlanReader,
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
     @Inject(MetaSender) private readonly meta: MetaSender,
+    @Inject(EmailCounter) private readonly emailCount: EmailCounter,
   ) {}
 
   async rows(where: SQL = sql``): Promise<{ row: AdminShopRow; db: ShopDbRow }[]> {
@@ -540,6 +543,7 @@ export class AdminReader {
       payingShops: counted.filter(paying).length,
       collectedThisMonth: await this.monthTotal(),
       moneyByMonth: await this.moneyByMonth(),
+      emails: { sent: await this.emailCount.sentOn(), limit: EMAIL_DAILY_LIMIT },
       monthlyRunRate: counted.filter(paying).reduce((sum, r) => sum + r.priceMonthly, 0),
       funnel: {
         visits: f?.visits ?? 0,

@@ -42,6 +42,8 @@ export interface HomeMockDeps {
   seed: number;
   // The board card of a stored order (T113), for Home's Upcoming list.
   boardOrder: (s: ShopState, o: ShopState['orders'][number]) => BoardOrder;
+  // The owner's devices with order alerts on (T139).
+  alertDevices: (slug: string) => Promise<number>;
 }
 
 const UPCOMING_MAX = 5;
@@ -152,6 +154,7 @@ export function createHomeMock(deps: HomeMockDeps): {
   const adapter: OwnerHomeAdapter = {
     getHome: async () => {
       const slug = await deps.ownerShop();
+      const alertDevices = await deps.alertDevices(slug);
       return deps.run('home', () => {
         const r = read(slug);
         const overview = deps.membersOverview(r.s);
@@ -178,6 +181,7 @@ export function createHomeMock(deps: HomeMockDeps): {
           }),
           upcoming: r.upcoming.slice(0, UPCOMING_MAX),
           upcomingCount: r.upcoming.length,
+          alertDevices,
         });
       });
     },

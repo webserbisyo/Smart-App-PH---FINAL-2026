@@ -5,6 +5,11 @@ export interface EmailMessage {
   html: string;
 }
 
+/** Adds 1 to the day's email count (T139, EmailCounter); never throws. */
+export interface EmailCount {
+  add(): Promise<void>;
+}
+
 /** `sent`; `refused` = Resend will never take it (a bad address), so it is not tried again; `retry`. */
 export type EmailResult = 'sent' | 'refused' | 'retry';
 
@@ -23,6 +28,7 @@ export class ResendEmailSender extends EmailSender {
   constructor(
     private readonly apiKey: string,
     private readonly from: string,
+    private readonly count?: EmailCount,
   ) {
     super();
   }
@@ -46,7 +52,10 @@ export class ResendEmailSender extends EmailSender {
         }),
         signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       });
-      if (response.ok) return 'sent';
+      if (response.ok) {
+        await this.count?.add();
+        return 'sent';
+      }
       // Too many at once, or Resend's own trouble: later. Anything else is about this email: give up.
       return response.status === 429 || response.status >= 500 ? 'retry' : 'refused';
     } catch {
@@ -59,8 +68,13 @@ export class ResendEmailSender extends EmailSender {
 export class RecordingEmailSender extends EmailSender {
   readonly sent: EmailMessage[] = [];
 
-  send(message: EmailMessage): Promise<EmailResult> {
+  constructor(private readonly count?: EmailCount) {
+    super();
+  }
+
+  async send(message: EmailMessage): Promise<EmailResult> {
     this.sent.push(message);
-    return Promise.resolve('sent');
+    await this.count?.add();
+    return 'sent';
   }
 }

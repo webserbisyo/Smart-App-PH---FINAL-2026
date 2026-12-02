@@ -213,6 +213,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"email_sends": {
+                  Row: {
+                    "day": string,"sent": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day": string,"sent"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "day"?: string,"sent"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"item_axes": {
                   Row: {
                     "id": string,"item_id": string,"name": string,"position": number,"template_id": string | null,"tenant_id": string

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { OrderPayload } from '@smartapp/core';
+import { emailDay, HomeSummarySchema, type OrderPayload } from '@smartapp/core';
 import { Db } from '../../src/db/db.service.js';
+import { EmailCounter } from '../../src/email/email-counter.js';
+import { EmailOutbox } from '../../src/email/email-outbox.service.js';
 import { EmailSender, RecordingEmailSender } from '../../src/email/email-sender.js';
 import { OrderJobs } from '../../src/orders/order-jobs.js';
 import { PushDelivery } from '../../src/push/push-delivery.service.js';
@@ -90,6 +92,21 @@ describe('pushes and owner emails (phase 5)', () => {
     });
   }
 
+  /** The shop's queued and sent emails (T139: none for orders on Starter). */
+  async function emailRows(shopId: string) {
+    return db.run(ADMIN, async () => {
+      const result = await db.tx.execute(
+        sql`select kind from public.notification_outbox where tenant_id = ${shopId}::uuid order by created_at`,
+      );
+      return z
+        .array(z.object({ kind: z.string() }))
+        .parse(result.rows)
+        .map((r) => r.kind);
+    });
+  }
+
+  const settle = () => new Promise((r) => setTimeout(r, 300));
+
   async function outbox(shopId: string) {
     return db.run(ADMIN, async () => {
       const result = await db.tx.execute(
@@ -162,7 +179,7 @@ describe('pushes and owner emails (phase 5)', () => {
     expect(sent).toEqual([`http://localhost:3000/${shop.slug}/o/${other.token}`]);
   });
 
-  it("tells the owner's device and email about a new order, then the customer about each step", async () => {
+  it("tells the owner's device about a new order (no email on Starter), then the customer about each step", async () => {
     const shop = await liveShop(app, 'push-steps');
     const ownerDevice = subscription('web.push.apple.com');
     await shop.agent.post('/owner/push').send({ subscription: ownerDevice }).expect(200);
@@ -184,11 +201,10 @@ describe('pushes and owner emails (phase 5)', () => {
       `http://localhost:5173/orders/${placed.orderId}`,
     );
     expect(alert?.options.urgency).toBe('high');
-    await until(() => emails.sent.some((m) => m.to === shop.email.toLowerCase()));
-    const mail = emails.sent.find((m) => m.to === shop.email.toLowerCase());
-    expect(mail?.subject).toContain(`new order #${String(placed.orderNo).padStart(3, '0')}`);
-    expect(mail?.text).toContain(`/orders/${placed.orderId}`);
-    expect(mail?.text).not.toContain('Ana');
+    // T139: order emails come with Pro and Business, so a Starter shop gets the push only.
+    await settle();
+    expect(await emailRows(shop.shopId)).toEqual([]);
+    expect(emails.sent.some((m) => m.text.includes(`/orders/${placed.orderId}`))).toBe(false);
 
     // Notify me on the receipt; asking twice keeps one row.
     const customer = subscription();
@@ -303,7 +319,8 @@ describe('pushes and owner emails (phase 5)', () => {
           p.target.endpoint === ownerDevice.endpoint && p.body.includes('Payment photo to check'),
       ),
     );
-    await until(() => emails.sent.some((m) => m.subject.includes('payment photo to check')));
+    await settle();
+    expect(await emailRows(shop.shopId)).toEqual([]);
 
     await shop.agent
       .post(`/owner/payments/${placed.orderId}/review`)
@@ -314,6 +331,54 @@ describe('pushes and owner emails (phase 5)', () => {
         (p) => p.target.endpoint === customer.endpoint && p.body.includes('was not approved'),
       ),
     );
+  });
+
+  it('emails orders on Pro, counts each email and stops the extras at 95 a day (T139)', async () => {
+    const shop = await liveShop(app, 'email-pro');
+    const counter = app.get(EmailCounter);
+    const tier = vi.spyOn(app.get(EmailOutbox), 'planTier').mockResolvedValue('pro');
+    const day = emailDay(new Date());
+    const setCount = (n: number) =>
+      db.run(ADMIN, async () => {
+        await db.tx.execute(sql`
+          insert into public.email_sends (day, sent) values (${day}::date, ${n})
+          on conflict (day) do update set sent = ${n}`);
+      });
+    const start = await counter.sentOn();
+    try {
+      await setCount(10);
+      const placed = await place(shop);
+      await until(() => emails.sent.some((m) => m.text.includes(`/orders/${placed.orderId}`)));
+      const mail = emails.sent.find((m) => m.text.includes(`/orders/${placed.orderId}`));
+      expect(mail?.to).toBe(shop.email.toLowerCase());
+      expect(mail?.subject).toContain(`new order #${String(placed.orderNo).padStart(3, '0')}`);
+      expect(mail?.text).not.toContain('Ana');
+      await settle();
+      expect(await counter.sentOn()).toBe(11);
+
+      // Near Resend's 100 the order emails stop, so login codes keep their room.
+      await setCount(95);
+      const late = await place(shop);
+      await settle();
+      expect(emails.sent.some((m) => m.text.includes(`/orders/${late.orderId}`))).toBe(false);
+      expect(await emailRows(shop.shopId)).toEqual(['new_order']);
+    } finally {
+      tier.mockRestore();
+      await setCount(start);
+    }
+  });
+
+  it('shows the email count to the founder and the alerts nudge to an owner (T139)', async () => {
+    const shop = await liveShop(app, 'email-home');
+    const prefs = z
+      .object({ orderEmails: z.boolean() })
+      .parse((await shop.agent.get('/owner/notifications').expect(200)).body);
+    expect(prefs.orderEmails).toBe(false);
+    const before = HomeSummarySchema.parse((await shop.agent.get('/owner/home').expect(200)).body);
+    expect(before.alertDevices).toBe(0);
+    await shop.agent.post('/owner/push').send({ subscription: subscription() }).expect(200);
+    const after = HomeSummarySchema.parse((await shop.agent.get('/owner/home').expect(200)).body);
+    expect(after.alertDevices).toBe(1);
   });
 
   it('expires an unpaid transfer past its time and tells the phone', async () => {

@@ -668,6 +668,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     scenario: () => scenario(),
     seed,
     boardOrder: (s, o) => toBoardOrder(s, o),
+    alertDevices: (slug) => settingsMock.alertDevices(slug),
   });
 
   // Push News (T106): sample news per shop, a send that goes out over a few seconds, the phone's news choice.

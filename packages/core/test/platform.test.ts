@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EMAIL_DAILY_LIMIT,
+  EMAIL_EXTRAS_STOP_AT,
+  EMAIL_WARN_AT,
+  emailDay,
+  emailLevel,
   META_SEND_WINDOW_MS,
   metaDaysLeft,
   metaEmail,
@@ -7,7 +12,9 @@ import {
   metaNameParts,
   metaPhone,
   metaTooOld,
+  orderEmailsIncluded,
   planReminderStage,
+  SHOP_PLAN_TIER,
   trackingBlock,
 } from '../src/index.js';
 
@@ -76,5 +83,32 @@ describe('plan reminders (T118 Q9)', () => {
   it('still sends a reminder a day late, never older', () => {
     expect(planReminderStage(paid, mnl('2026-12-14 09:00'))?.stage).toBe('due_7d');
     expect(planReminderStage(paid, mnl('2026-12-15 09:00'))).toBeNull();
+  });
+});
+
+describe('emails and plans (T139)', () => {
+  it('sends order emails only on Pro and Business, and Starter is every shop for now', () => {
+    expect(orderEmailsIncluded('starter')).toBe(false);
+    expect(orderEmailsIncluded('pro')).toBe(true);
+    expect(orderEmailsIncluded('business')).toBe(true);
+    expect(orderEmailsIncluded(SHOP_PLAN_TIER)).toBe(false);
+  });
+
+  it('warns at 80 of the 100 a day and is full at 100', () => {
+    expect([0, 79, 80, 99, 100, 120].map(emailLevel)).toEqual([
+      'ok',
+      'ok',
+      'warn',
+      'warn',
+      'full',
+      'full',
+    ]);
+    expect(EMAIL_WARN_AT).toBeLessThan(EMAIL_EXTRAS_STOP_AT);
+    expect(EMAIL_EXTRAS_STOP_AT).toBeLessThan(EMAIL_DAILY_LIMIT);
+  });
+
+  it("counts on Resend's UTC day: 7:59 AM Manila is still yesterday", () => {
+    expect(emailDay(new Date('2026-12-02T23:59:00Z'))).toBe('2026-12-02');
+    expect(emailDay(new Date('2026-12-03T00:00:00Z'))).toBe('2026-12-03');
   });
 });

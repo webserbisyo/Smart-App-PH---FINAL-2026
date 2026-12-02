@@ -128,7 +128,11 @@ describe('final audit: Super Admin', () => {
         where id = ${paused.shopId}::uuid`);
     });
     const today = z
-      .object({ needs: z.array(z.object({ shopId: z.string().nullable(), kind: z.string() })) })
+      .object({
+        needs: z.array(z.object({ shopId: z.string().nullable(), kind: z.string() })),
+        // T139: the day's emails against Resend's free 100.
+        emails: z.object({ sent: z.number().int().min(0), limit: z.literal(100) }),
+      })
       .parse((await adminAgent.get('/admin/today').expect(200)).body);
     const ids = today.needs.map((n) => n.shopId);
     expect(ids).toContain(grace.shopId);

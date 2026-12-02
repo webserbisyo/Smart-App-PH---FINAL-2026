@@ -355,6 +355,8 @@ describe('shop setup (phase 3)', () => {
       storage: true,
       planPayment: true,
       email,
+      // T139: order emails come with Pro and Business; every shop is on Starter.
+      orderEmails: false,
     });
     const changed = (
       await agent
