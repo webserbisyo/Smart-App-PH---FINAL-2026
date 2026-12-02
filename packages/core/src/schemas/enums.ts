@@ -594,6 +594,20 @@ export const SUPPORT_REASONS = ['set_up', 'fix_problem', 'owner_asked'] as const
 export const SupportReasonEnum = z.enum(SUPPORT_REASONS);
 export type SupportReason = z.infer<typeof SupportReasonEnum>;
 
+// What help mode changed, by area (Part E): the end of a help session lists these on the shop's Activity tab.
+export const SUPPORT_CHANGE_AREAS = [
+  'menu',
+  'page',
+  'orders',
+  'members',
+  'news',
+  'settings',
+  'plan',
+  'files',
+] as const;
+export const SupportChangeAreaEnum = z.enum(SUPPORT_CHANGE_AREAS);
+export type SupportChangeArea = z.infer<typeof SupportChangeAreaEnum>;
+
 // One line on a shop's Activity tab (T88).
 export const SHOP_ACTIVITY_KINDS = [
   'signed_up',

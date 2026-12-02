@@ -265,15 +265,16 @@ export class StorageService {
     const path = `${DOWNLOADS_FOLDER}/${today}/${shopId}-${randomUUID()}.zip`;
     const zip = zipSync(files);
     await this.storage.put('exports', path, Buffer.from(zip), 'application/zip', 0);
-    const url = await this.storage.signedRead('exports', path, EXPORT_LINK_HOURS * 3600);
-    if (!url) throw new ApiFailure('unknown', 502);
     const [shop] = (
       await this.db.tx.execute<{ slug: string }>(
         sql`select slug from public.tenants where id = ${shopId}`,
       )
     ).rows;
+    const fileName = `${shop?.slug ?? 'shop'}-files-${today}.zip`;
+    const url = await this.storage.signedRead('exports', path, EXPORT_LINK_HOURS * 3600, fileName);
+    if (!url) throw new ApiFailure('unknown', 502);
     return FilesDownloadSchema.parse({
-      fileName: `${shop?.slug ?? 'shop'}-files-${today}.zip`,
+      fileName,
       url,
       files: count,
     });

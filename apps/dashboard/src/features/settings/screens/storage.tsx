@@ -617,7 +617,7 @@ function PickStep({ last, onMade }: { last: DataExport | null; onMade: () => voi
   const create = useCreateExport();
   const action = useAsyncAction();
   const online = useOnlineStatus();
-  const [range, setRange] = React.useState<ExportRange>('last_month');
+  const [range, setRange] = React.useState<ExportRange>('this_month');
   const [parts, setParts] = React.useState<CreateExportInput['parts']>({
     orders: true,
     payments: true,

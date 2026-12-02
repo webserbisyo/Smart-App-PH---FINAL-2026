@@ -252,7 +252,7 @@ Use one Android phone and one iPhone, plus your laptop. I watch the logs while y
 4. **Members:** on the customer phone, Join with an email code; earn a stamp on the next order; claim a prize.
 5. **News:** Members › News › send one news; the customer phone gets it; tap it.
 6. **Install:** on both phones, Add to Home Screen; open it with airplane mode on (you see the offline page).
-7. **Export:** Home or Orders › Download; the file arrives.
+7. **Export:** Settings › Storage and data › Save a copy › pick This month › Download; the ZIP saves as `<shop>-<month>-xxxx.zip` with orders, payments and photos.
 8. **Help mode:** in `/admin`, open the retail shop › **Open as owner**, type a reason; change one item; leave; check the shop's **Activity** tab.
 9. **Plan payment:** in the retail shop, Settings › Plan › send ₱399 by GCash with the receipt photo (send it to yourself); in `/admin` approve it, then press **Undo approval** within 10 minutes and approve again.
 

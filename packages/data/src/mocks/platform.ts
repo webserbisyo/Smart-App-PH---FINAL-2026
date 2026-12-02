@@ -1811,6 +1811,22 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     endSupport: async () => {
       await init();
       return run('platform', () => {
+        const session = deps.support.get();
+        if (session) {
+          // The end line on the Activity tab (Part E); the mock does not track what changed.
+          const t = now();
+          const minutes = Math.max(
+            1,
+            Math.ceil((t.getTime() - new Date(session.startedAt).getTime()) / 60_000),
+          );
+          const s = shops.get(session.shopId);
+          if (s)
+            activity(s, 'support', 'admin', t.toISOString(), {
+              minutes,
+              reason: session.reason,
+              note: '',
+            });
+        }
         deps.support.set(null);
         return { ok: true as const, changes: 0 };
       });

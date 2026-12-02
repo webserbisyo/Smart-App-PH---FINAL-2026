@@ -306,13 +306,16 @@ export class ExportsService {
             group by l.order_id
           )
           select o.id, o.order_no, o.placed_at, o.business_date::text as business_date, o.type, o.status,
-            o.customer_name, o.customer_phone, o.customer_email,
+            o.customer_name, o.customer_phone,
+            -- A member's order keeps the member's email when checkout left it blank (Part E).
+            coalesce(nullif(o.customer_email, ''), m.email) as customer_email,
             concat_ws(', ', nullif(o.house_no, ''), nullif(o.floor, ''), nullif(o.address_line, ''),
               nullif(o.landmark, '')) as address,
             o.subtotal, o.discount, o.delivery_fee, o.total, o.payment_method, o.payment_status,
             o.refund_amount, o.note, o.reward_title, coalesce(i.items, '') as items
           from public.orders o
           left join items i on i.order_id = o.id
+          left join public.members m on m.tenant_id = o.tenant_id and m.id = o.member_id
           where o.tenant_id = ${shopId} and ${days}
           order by o.placed_at, o.order_no`)
       ).rows,
@@ -430,7 +433,12 @@ export class ExportsService {
     const status = row.status === 'ready' && left <= 0 ? 'expired' : row.status;
     const url =
       status === 'ready' && row.path
-        ? await this.storage.signedRead('exports', row.path, Math.max(60, Math.floor(left / 1000)))
+        ? await this.storage.signedRead(
+            'exports',
+            row.path,
+            Math.max(60, Math.floor(left / 1000)),
+            row.file_name,
+          )
         : null;
     return DataExportSchema.parse({
       id: row.id,

@@ -532,6 +532,8 @@ export const words = {
     toggleSummary: 'Show or hide your order',
     rememberHint: 'Saves your name, phone and address on this phone for your next order.',
     rewardHint: 'Apply this reward to your order',
+    rewardAddItem: (item: string) => `Add ${item} to your basket. It will be free.`,
+    rewardAddItemButton: 'Add it',
     rewardFree: (item: string) => `free ${item}`,
     rewardOff: (amount: string) => `${amount} off`,
     qrHint: 'Scan or save this QR',
@@ -3345,8 +3347,9 @@ export const membersWords = {
     bar: (stamps: number, goal: number) =>
       stamps >= goal ? 'Reward ready' : stamps === 1 ? '1 stamp' : `${stamps} stamps`,
     count: (n: number) => (n === 1 ? '1 member' : `${n} members`),
+    // Part E: with every member reward-ready there is no "most" group to name.
     summary: (most: number, mostCount: number, ready: number) =>
-      `Most members (${mostCount}) have ${most === 1 ? '1 stamp' : `${most} stamps`}. ${ready} ${ready === 1 ? 'has' : 'have'} a reward ready.`,
+      `${mostCount > 0 ? `Most members (${mostCount}) have ${most === 1 ? '1 stamp' : `${most} stamps`}. ` : ''}${ready} ${ready === 1 ? 'has' : 'have'} a reward ready.`,
     empty: 'No members yet.',
   },
   // The Stamp card tab (T60): status, how to earn, the reward, a live preview and the effect of a change.
@@ -5544,8 +5547,23 @@ export const adminWords = {
     extra_days: (days: number, reason: string) =>
       `You gave ${countOf(days, 'extra day', 'extra days')}: ${reason}`,
     support: (minutes: number, reason: string) =>
-      `You opened the shop as owner for ${minutes} min (${reason})`,
+      `You opened the shop as owner for up to ${minutes} min (${reason})`,
     supportNow: (reason: string) => `You opened the shop as owner (${reason})`,
+    // Part E: the end of help mode, with what changed.
+    supportEnd: (minutes: number, areas: string) =>
+      areas
+        ? `You left help mode after ${minutes} min. Changed: ${areas}`
+        : `You left help mode after ${minutes} min. Nothing changed`,
+    areas: {
+      menu: 'Menu',
+      page: 'Shop page',
+      orders: 'Orders',
+      members: 'Members',
+      news: 'News',
+      settings: 'Settings',
+      plan: 'Plan',
+      files: 'Saved files',
+    },
     closed: (reason: string) => `You closed the shop: ${reason}`,
     reopened: 'You opened the shop again',
     created_by_admin: 'You created this shop for the owner',

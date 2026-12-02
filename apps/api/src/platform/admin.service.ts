@@ -32,6 +32,7 @@ import {
   type TrackEventName,
   type TrackingSummary,
   type SupportEnd,
+  type SupportChangeArea,
   type VoidPlanPaymentInput,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
@@ -713,17 +714,41 @@ export class AdminService {
     const result = await this.db.tx.execute(sql`
       update public.support_sessions set ended_at = now()
       where admin_user_id = ${this.db.userId}::uuid and ended_at is null
-      returning id, tenant_id`);
+      returning id, tenant_id, reason, started_at, ended_at`);
     let changes = 0;
     for (const row of z
-      .array(z.object({ id: z.string(), tenant_id: z.string() }))
+      .array(
+        z.object({
+          id: z.string(),
+          tenant_id: z.string(),
+          reason: z.string(),
+          started_at: TimeSchema,
+          ended_at: TimeSchema,
+        }),
+      )
       .parse(result.rows)) {
       // The exit summary (Help mode A): every write while helping left an audit row with this session.
-      const counted = await this.db.tx.execute(sql`
-        select count(*) as n from public.audit_log
+      const written = await this.db.tx.execute(sql`
+        select target from public.audit_log
         where support_session_id = ${row.id}::uuid and action not like 'support.%'`);
-      changes += z.array(z.object({ n: z.coerce.number() })).parse(counted.rows)[0]?.n ?? 0;
-      await this.audit(row.tenant_id, 'support.end', row.id, {}, row.id);
+      const targets = z
+        .array(z.object({ target: z.string().nullable() }))
+        .parse(written.rows)
+        .map((w) => w.target ?? '')
+        .filter((t) => !NOT_A_CHANGE.test(t));
+      changes += targets.length;
+      // The Activity tab's end line (Part E): how long, and which parts of the shop changed.
+      const areas = [...new Set(targets.map(supportArea).filter((a) => a !== null))];
+      const minutes = Math.max(
+        1,
+        Math.ceil((new Date(row.ended_at).getTime() - new Date(row.started_at).getTime()) / 60_000),
+      );
+      await this.activity(row.tenant_id, 'support', {
+        minutes,
+        reason: row.reason,
+        note: areas.join(','),
+      });
+      await this.audit(row.tenant_id, 'support.end', row.id, { changes }, row.id);
     }
     return { ok: true, changes };
   }
@@ -980,4 +1005,52 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+// Help-mode writes that change nothing the owner keeps: a preview link, a price check, a read mark.
+const NOT_A_CHANGE =
+  /(preview-token|orders\/quote|orders\/schedule|\/seen$|stamp-card\/preview|news\/test|push\/news\/check|files\/download|news\/opened|uploads)/;
+
+/** The part of the shop a help-mode write touched, from its route (`/owner/items/:id` is the menu). */
+function supportArea(target: string): SupportChangeArea | null {
+  const path = target.replace(/^\/?(owner\/|s\/:slug\/)?/, '');
+  const first = path.split('/')[0] ?? '';
+  switch (first) {
+    case 'categories':
+    case 'items':
+    case 'option-groups':
+    case 'variants':
+    case 'variant-templates':
+    case 'sort':
+      return 'menu';
+    case 'storefront':
+      return 'page';
+    case 'orders':
+    case 'payments':
+    case 'chats':
+    case 'booking-rules':
+    case 'pause':
+      return 'orders';
+    case 'stamp-card':
+    case 'members':
+    case 'claims':
+      return 'members';
+    case 'news':
+    case 'push':
+    case 'push-settings':
+      return 'news';
+    case 'settings':
+    case 'hours':
+    case 'profile':
+    case 'notifications':
+    case 'account':
+      return 'settings';
+    case 'plan':
+      return 'plan';
+    case 'exports':
+    case 'storage':
+      return 'files';
+    default:
+      return null;
+  }
 }

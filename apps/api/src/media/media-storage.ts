@@ -101,9 +101,19 @@ export class MediaStorage {
     return `${this.url}/storage/v1/object/public/${bucket}/`;
   }
 
-  /** A private file's short link (proofs and plan receipts). */
-  async signedRead(bucket: StorageBucket, path: string, seconds: number): Promise<string | null> {
-    const { data, error } = await this.storage().from(bucket).createSignedUrl(path, seconds);
+  /**
+   * A private file's short link (proofs and plan receipts). With `downloadAs`, the browser saves it under that
+   * name (Part E: the `download` attribute does nothing on another site's link, so the file kept its path name).
+   */
+  async signedRead(
+    bucket: StorageBucket,
+    path: string,
+    seconds: number,
+    downloadAs?: string,
+  ): Promise<string | null> {
+    const { data, error } = await this.storage()
+      .from(bucket)
+      .createSignedUrl(path, seconds, downloadAs ? { download: downloadAs } : undefined);
     return error ? null : data.signedUrl;
   }
 

@@ -55,6 +55,8 @@ export function HomeBanners({ storefront, show, bannerText }: HomeBannersProps) 
         tagline={tagline ?? undefined}
         logo={logo ? imageSources(logo) : null}
         ratio="21:9"
+        // Part E: 21:9 on a wide screen is a tall empty panel; from tablet up it keeps a fixed height.
+        className="md:aspect-auto md:h-60"
       />
     );
   }

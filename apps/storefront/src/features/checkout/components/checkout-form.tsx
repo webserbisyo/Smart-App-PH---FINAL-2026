@@ -12,6 +12,7 @@ import {
   goesWellWith,
   lineIdentity,
   normalisePhPhone,
+  quickAddLine,
   rewardState,
   variantAvailability,
   vocab,
@@ -272,6 +273,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     let freeItemAvailable = false;
     let soldOutToday = false;
     let title = '';
+    // Part E: the free item must be in the basket, so the card says which one to add.
+    let missing: { itemId: string; name: string } | null = null;
 
     if (reward.kind === 'free_item') {
       const freeItem = catalog.items.find((i) => i.id === reward.itemId);
@@ -281,6 +284,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
         const avail = variantAvailability(freeVariant, now);
         freeItemAvailable = avail === 'available';
         soldOutToday = avail === 'sold_out_today' || avail === 'sold_out';
+        if (!basket.lines.some((l) => l.variantId === reward.variantId))
+          missing = { itemId: freeItem.id, name: freeItem.name };
       }
     } else if (reward.kind === 'discount') {
       title = words.checkout.rewardOff(formatPeso(reward.amount ?? 0));
@@ -294,8 +299,26 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       kind: reward.kind,
       title,
       soldOutToday,
+      missing,
     };
-  }, [sf.stampCard, member, catalog.items, now]);
+  }, [sf.stampCard, member, catalog.items, now, basket.lines]);
+
+  /** Puts the free item in the basket: straight in when it needs no choice, else its sheet opens. */
+  const addRewardItem = () => {
+    const reward = sf.stampCard.reward;
+    const item = readyReward?.missing
+      ? catalog.items.find((i) => i.id === readyReward.missing?.itemId)
+      : undefined;
+    if (!item || reward.kind !== 'free_item') return;
+    const line = quickAddLine(item, catalog.optionGroups, stockAt);
+    if (line && line.variantId === reward.variantId) {
+      basket.add(line);
+      setUseReward(true);
+    } else {
+      setUseReward(true);
+      openSheet({ itemId: item.id, edit: null });
+    }
+  };
 
   // Construct quote payload
   const quotePayload: OrderPayload | null = useMemo(() => {
@@ -622,7 +645,11 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       ? words.checkout.placing
       : eligibility.canPlace
         ? words.checkout.placeOrder
-        : (eligibility.reason ?? words.checkout.placeOrder);
+        : useReward &&
+            readyReward?.missing &&
+            quote?.problems.some((p) => p.code === 'reward_unavailable')
+          ? words.checkout.rewardAddItem(readyReward.missing.name)
+          : (eligibility.reason ?? words.checkout.placeOrder);
 
   // Nothing to check out (and no order just placed): one way back to the menu.
   if (basket.lines.length === 0 && !placedOk) {
@@ -708,6 +735,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
         readyReward={readyReward}
         useReward={useReward}
         onUseRewardChange={setUseReward}
+        onAddRewardItem={addRewardItem}
         note={note}
         onNoteChange={setNote}
         subtotalCentavos={subtotal}

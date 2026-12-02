@@ -30,6 +30,7 @@ import {
   goLiveWords,
   metaDaysLeft,
   PLAN_REJECT_REASONS,
+  SupportChangeAreaEnum,
   signupWords,
   supportWords,
   type AdminShopDetail,
@@ -936,7 +937,10 @@ function activityLine(a: ShopActivity): string {
     case 'extra_days':
       return L.extra_days(a.days ?? 0, a.note ?? '');
     case 'support':
-      return L.support(a.minutes ?? 0, supportReason(a.reason));
+      // The start line has no note; the end line lists the changed areas (Part E).
+      return a.note === null
+        ? L.support(a.minutes ?? 0, supportReason(a.reason))
+        : L.supportEnd(a.minutes ?? 0, supportAreas(a.note));
     case 'closed':
       return L.closed(closeReason(a.reason));
     case 'reopened':
@@ -961,6 +965,16 @@ function supportReason(value: string | null): string {
     return supportWords.reasons[value];
   return '';
 }
+
+function supportAreas(note: string): string {
+  return note
+    .split(',')
+    .map((key) => SupportChangeAreaEnum.safeParse(key))
+    .flatMap((parsed) => (parsed.success ? [L_AREAS[parsed.data]] : []))
+    .join(', ');
+}
+
+const L_AREAS = A.activity.areas;
 
 function closeReason(value: string | null): string {
   switch (value) {

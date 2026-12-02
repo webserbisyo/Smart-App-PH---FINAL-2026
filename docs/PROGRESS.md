@@ -177,6 +177,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] One launch guide with every by-hand step in order, Parts A to H (`launch.md`, 2026-11-26)
 - [x] Request logs on Railway (pino, no customer data) and the four launch tests: shop wall on every owner route, demo login, rate limits, payment photo checks (T136, 2026-12-01)
 - [x] Staging test fixes from launch Part E: menu and category photos upload, no unpaid banner before go-live, sign-up console clean (T137, 2026-12-02)
+- [x] Part E follow-ups: help-mode end on Activity, reward add-item hint, export name/range/email, members summary, desktop brand panel (T138, 2026-12-02)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off
 - [ ] Railway API on its domain, Singapore, health check set
