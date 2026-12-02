@@ -269,7 +269,7 @@ describe('joining, stamps and prizes (phase 6)', () => {
     await nina
       .post(`/s/${shop.slug}/me/welcome`)
       .send({ subscription: pushSubscription('https://example.com/push/1') })
-      .expect(422);
+      .expect(400);
 
     // The phone's push service did not take the push: still waiting.
     pushes.answer = 'retry';
