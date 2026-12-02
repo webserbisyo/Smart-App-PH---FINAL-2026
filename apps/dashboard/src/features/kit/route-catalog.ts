@@ -104,6 +104,7 @@ export const STOREFRONT_ROUTES: readonly CatalogRoute[] = [
   { path: '/rewards', open: '/rewards', label: 'Rewards', scan: true },
   { path: '/account', open: '/account', label: 'Account', scan: true },
   { path: '/join', open: '/join', label: 'Join (become a member)', scan: true },
+  { path: '/app', open: '/app', label: 'Get the app (welcome stamp steps)', scan: true },
   { path: '/privacy', open: '/privacy', label: 'Privacy', scan: true },
   { path: '/o/[token]', label: 'Receipt link', scan: false, note: 'Needs an order link' },
   {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { installPlatform, type InstallPlatform } from './install-rules';
+import { installGuide, type InstallGuide } from './install-rules';
 
 // Chrome's install prompt event (not in the DOM types yet).
 interface InstallPromptEvent extends Event {
@@ -73,16 +73,16 @@ export function isStandalone(): boolean {
   return window.matchMedia('(display-mode: standalone)').matches || iosStandalone;
 }
 
-function snapshot(): InstallPlatform {
-  return installPlatform({
+function snapshot(): InstallGuide {
+  return installGuide({
     standalone: installedHere || isStandalone(),
     hasPrompt: deferred !== null,
     userAgent: navigator.userAgent,
   });
 }
 
-/** How this browser can install the shop; 'installed' on the server so nothing flashes. */
-export function useInstallPlatform(): InstallPlatform {
+/** Which install steps this browser gets; 'installed' on the server so nothing flashes. */
+export function useInstallGuide(): InstallGuide {
   return useSyncExternalStore(subscribe, snapshot, () => 'installed');
 }
 

@@ -25,6 +25,7 @@ import {
   signedIn,
   uniqueEmail,
   upload,
+  welcomeOn,
 } from './support.js';
 
 /**
@@ -387,6 +388,7 @@ describe('audit: members, stamps and orders', () => {
       .post(`/s/${shop.slug}/members`)
       .send({ name: 'Rina Cruz', phone: mobile })
       .expect(200);
+    await welcomeOn(agent, shop.slug);
     await db.run(ADMIN, () =>
       db.tx.execute(sql`
         insert into public.stamp_entries (tenant_id, member_id, kind, delta, reason_category)

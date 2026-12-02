@@ -276,8 +276,11 @@ export const words = {
         guestTitle: (needed: number, reward: string) => `${needed} stamps = ${reward}`,
         guestBody: (welcome: number) =>
           welcome > 0
-            ? `Join free and get ${welcome} ${welcome === 1 ? 'stamp' : 'stamps'} now.`
+            ? `Join free, turn on notifications and get ${welcome} ${welcome === 1 ? 'stamp' : 'stamps'}.`
             : 'Join free and start collecting.',
+        // T141: joined, but the welcome stamp waits for notifications.
+        waitingBody: 'Your welcome stamp is waiting. Turn on notifications to get it.',
+        getStamp: 'Get my stamp',
         memberTitle: (left: number) =>
           left === 1 ? '1 more stamp to go' : `${left} more stamps to go`,
         readyTitle: (reward: string) => `${reward} is ready`,
@@ -836,9 +839,10 @@ export const words = {
     metaDescription: (shop: string) => `Join ${shop} and collect stamps for rewards.`,
     title: 'Join free',
     perk: (needed: number, reward: string) => `${needed} stamps = ${reward}`,
+    // The welcome stamp lands once notifications are on (T141).
     welcome: (stamps: number) =>
       stamps > 0
-        ? `${stamps} free ${stamps === 1 ? 'stamp' : 'stamps'} when you join`
+        ? `${stamps} free ${stamps === 1 ? 'stamp' : 'stamps'} when you join and turn on notifications`
         : 'Start collecting with your next order',
     noCardPerk: 'Keep your orders on any phone',
     name: 'Your name',
@@ -868,6 +872,8 @@ export const words = {
     doneTitle: (name: string) => `Welcome, ${name}!`,
     doneBody: (stamps: number) =>
       stamps === 1 ? 'You have 1 stamp.' : `You have ${stamps} stamps.`,
+    doneWaiting: 'One more step and your welcome stamp lands on your card.',
+    waitingTitle: 'Welcome stamp waiting',
     seeCard: 'See my stamp card',
     steps: 'Join steps',
     stepDetails: 'Your details',
@@ -959,6 +965,9 @@ export const words = {
     shortcuts: 'Shortcuts',
     privacy: 'Privacy notice',
     deleteHint: 'To delete your data, contact the shop.',
+    // Get the app (T141): always here, even after the install card was hidden.
+    appRow: 'Get the app',
+    appLine: (shop: string) => `Add ${shop} to your home screen`,
     signOut: 'Sign out',
     signOutTitle: 'Sign out on this phone?',
     signOutBody:
@@ -975,16 +984,7 @@ export const words = {
   install: {
     title: (shop: string) => `Add ${shop} to your home screen`,
     text: 'Order faster next time and open your receipts even offline.',
-    install: 'Install',
     dismiss: 'Hide this',
-    iosTitle: 'On iPhone, 3 taps',
-    iosSteps: 'Steps to add it',
-    iosShare: 'Tap Share',
-    iosShareHint: 'The square with an arrow, at the bottom of Safari',
-    iosAdd: 'Tap Add to Home Screen',
-    iosAddHint: 'Scroll down the list if you don’t see it',
-    iosConfirm: 'Tap Add',
-    iosConfirmHint: 'The shop’s icon shows on your home screen',
     installed: (shop: string) => `${shop} is on your home screen`,
     updateReady: 'New version ready',
     refresh: 'Refresh',
@@ -1339,6 +1339,12 @@ export const words = {
       news_no_audience: 'No phones in that group get news. Pick another.',
       news_link_gone: 'That item is gone. Pick another link.',
       news_already_sent: 'It already went out. Copy it to send again.',
+      push_blocked:
+        'Notifications are blocked. Allow them in your phone settings, then tap Turn on again.',
+      push_not_reached:
+        'We could not reach this phone. Check your connection, then tap Turn on again.',
+      welcome_phone_used:
+        'This phone already got a welcome stamp. Your stamps from orders still count.',
     },
   },
 } as const;
@@ -2611,6 +2617,9 @@ export const pushWords = {
     doneReward: (no: string, reward: string) =>
       `Order ${no} is done. Your reward is ready: ${reward}.`,
   },
+  // The push that proves notifications work and brings the welcome stamp (T141).
+  welcome: (have: number, goal: number) =>
+    `Thanks for joining. Your welcome stamp is in: ${have} of ${goal}.`,
   owner: {
     newOrder: (no: string, total: string) => `New order ${no} · ${total}`,
     newOrderBody: (name: string, type: string) => `${name} · ${type}. Open Orders to accept it.`,

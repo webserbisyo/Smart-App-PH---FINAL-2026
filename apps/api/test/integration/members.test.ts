@@ -4,7 +4,17 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../../src/db/db.service.js';
-import { integrationApp, latestCode, liveShop, nextPhone, phone, uniqueEmail } from './support.js';
+import { PushSender, RecordingPushSender } from '../../src/push/push-sender.js';
+import {
+  integrationApp,
+  latestCode,
+  liveShop,
+  nextPhone,
+  phone,
+  pushSubscription,
+  uniqueEmail,
+  welcomeOn,
+} from './support.js';
 
 describe('members on the storefront (phase 6)', () => {
   let app: NestExpressApplication;
@@ -131,17 +141,22 @@ describe('joining, stamps and prizes (phase 6)', () => {
       .post(`/s/${shop.slug}/members`)
       .send({ name: 'Mila Reyes', phone: mobile, avatar: { kind: 'initials', theme: 'sky' } })
       .expect(200);
+    // The welcome stamp waits until notifications are on (T141).
     expect(joined.body).toMatchObject({
       name: 'Mila Reyes',
       email,
       phone: `+63${mobile.slice(1)}`,
-      balance: 1,
+      balance: 0,
       pendingStamps: 1,
       rewardReady: false,
       avatar: { kind: 'initials', theme: 'sky' },
+      welcomeWaiting: true,
     });
     expect(joined.body.memberCode).toMatch(/^[A-Z]{2}-\d{4,6}$/);
-    expect(joined.body.history.map((h: { kind: string }) => h.kind)).toEqual([
+    await welcomeOn(agent, shop.slug);
+    const welcomed = await agent.get(`/s/${shop.slug}/me`).expect(200);
+    expect(welcomed.body).toMatchObject({ balance: 1, welcomeWaiting: false });
+    expect(welcomed.body.history.map((h: { kind: string }) => h.kind)).toEqual([
       'welcome',
       'pending',
     ]);
@@ -159,7 +174,12 @@ describe('joining, stamps and prizes (phase 6)', () => {
       .send({ name: 'Lito', phone: mobile })
       .expect(200);
     expect(lito.body.memberCode).not.toBe(joined.body.memberCode);
-    expect(lito.body).toMatchObject({ name: 'Lito', balance: 1, pendingStamps: 0 });
+    expect(lito.body).toMatchObject({
+      name: 'Lito',
+      balance: 0,
+      pendingStamps: 0,
+      welcomeWaiting: true,
+    });
 
     // My orders shows the member's order without any token kept on the phone.
     const mine = await agent.post(`/s/${shop.slug}/my-orders`).send({ tokens: [] }).expect(200);
@@ -230,6 +250,81 @@ describe('joining, stamps and prizes (phase 6)', () => {
     expect(back.body.history[0]).toMatchObject({ kind: 'returned', delta: 4 });
   });
 
+  it('gives the welcome stamp only after a push reaches the phone, once per member and per phone', async () => {
+    const shop = await liveShop(app, 'welcome');
+    await card(shop.shopId, "status = 'on'");
+    const pushes = app.get(PushSender);
+    if (!(pushes instanceof RecordingPushSender)) throw new Error('Tests run without push keys.');
+    const sub = pushSubscription();
+
+    const nina = await member(uniqueEmail('nina'));
+    const joined = await nina
+      .post(`/s/${shop.slug}/members`)
+      .send({ name: 'Nina', phone: nextPhone() })
+      .expect(200);
+    expect(joined.body).toMatchObject({ balance: 0, welcomeWaiting: true });
+    // Not signed in: no stamp.
+    await phone(app).post(`/s/${shop.slug}/me/welcome`).send({ subscription: sub }).expect(401);
+    // An address that is not a push service is refused before anything is sent.
+    await nina
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: pushSubscription('https://example.com/push/1') })
+      .expect(422);
+
+    // The phone's push service did not take the push: still waiting.
+    pushes.answer = 'retry';
+    await nina
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: sub })
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('push_not_reached'));
+    pushes.answer = 'sent';
+    expect((await nina.get(`/s/${shop.slug}/me`).expect(200)).body.balance).toBe(0);
+
+    const sentBefore = pushes.sent.length;
+    const got = await nina
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: sub })
+      .expect(200);
+    expect(got.body).toMatchObject({ balance: 1, welcomeWaiting: false });
+    expect(pushes.sent.length).toBe(sentBefore + 1);
+    expect(pushes.sent.at(-1)?.body).toContain('welcome stamp');
+    // Again: the same card, no second stamp and no second push.
+    const again = await nina
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: sub })
+      .expect(200);
+    expect(again.body.balance).toBe(1);
+    expect(pushes.sent.length).toBe(sentBefore + 1);
+
+    // Another account on the same phone: no second welcome stamp from it.
+    const owen = await member(uniqueEmail('owen'));
+    await owen
+      .post(`/s/${shop.slug}/members`)
+      .send({ name: 'Owen', phone: nextPhone() })
+      .expect(200);
+    await owen
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: sub })
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('welcome_phone_used'));
+    expect((await owen.get(`/s/${shop.slug}/me`).expect(200)).body).toMatchObject({
+      balance: 0,
+      welcomeWaiting: true,
+    });
+
+    // Not a member of this shop: nothing to give.
+    const stranger = await member(uniqueEmail('stranger'));
+    await stranger
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: pushSubscription() })
+      .expect(404);
+
+    // A card that is Off has no welcome stamp waiting.
+    await card(shop.shopId, "status = 'off'");
+    expect((await owen.get(`/s/${shop.slug}/me`).expect(200)).body.welcomeWaiting).toBe(false);
+  });
+
   it('claims a limited custom prize once, and keeps the picture and addresses', async () => {
     const shop = await liveShop(app, 'prize');
     await card(
@@ -241,6 +336,7 @@ describe('joining, stamps and prizes (phase 6)', () => {
         .post(`/s/${shop.slug}/members`)
         .send({ name: 'Ana', phone: mobile })
         .expect(200);
+      await welcomeOn(agent, shop.slug);
       await db.run(ADMIN, async () => {
         await db.tx.execute(sql`
           insert into public.stamp_entries (tenant_id, member_id, kind, delta, reason_category)
@@ -251,6 +347,7 @@ describe('joining, stamps and prizes (phase 6)', () => {
 
     const ana = await member(uniqueEmail('ana'));
     await ana.post(`/s/${shop.slug}/members`).send({ name: 'Ana', phone: nextPhone() }).expect(200);
+    await welcomeOn(ana, shop.slug);
     await ana
       .post(`/s/${shop.slug}/me/claims`)
       .send({})

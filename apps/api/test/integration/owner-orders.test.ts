@@ -24,6 +24,7 @@ import {
   phone,
   uniqueEmail,
   WEBP,
+  welcomeOn,
 } from './support.js';
 
 type Shop = Awaited<ReturnType<typeof liveShop>>;
@@ -385,6 +386,7 @@ describe('owner Orders (phase 5)', () => {
       .post(`/s/${shop.slug}/members`)
       .send({ name: 'Rosa', phone: nextPhone() })
       .expect(200);
+    await welcomeOn(member, shop.slug);
     const found = await shop.agent
       .get(`/owner/members/find?code=${encodeURIComponent(String(joined.body.memberCode))}`)
       .expect(200);

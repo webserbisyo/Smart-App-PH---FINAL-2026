@@ -3,7 +3,13 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { CalendarCheckIcon, PauseCircleIcon, RotateCwIcon, WifiOffIcon } from 'lucide-react';
+import {
+  CalendarCheckIcon,
+  PauseCircleIcon,
+  RotateCwIcon,
+  StampIcon,
+  WifiOffIcon,
+} from 'lucide-react';
 import {
   imageSources,
   rewardState,
@@ -244,6 +250,31 @@ export function RewardsScreen() {
           </TabsList>
 
           <TabsContent value="card" className="flex flex-col gap-4">
+            {member.welcomeWaiting ? (
+              // T141: the welcome stamp waits for notifications; Get the app has the steps.
+              <section
+                id="welcome-waiting"
+                aria-label={words.join.waitingTitle}
+                className="flex flex-col gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground sm:flex-row sm:items-center"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-member text-member-foreground">
+                    <StampIcon aria-hidden="true" className="size-5" />
+                  </span>
+                  <div className="flex min-w-0 flex-col">
+                    <p className="font-semibold">{words.join.waitingTitle}</p>
+                    <p className="text-sm">{words.storefrontShell.home.stampCard.waitingBody}</p>
+                  </div>
+                </div>
+                <Button
+                  nativeButton={false}
+                  render={<Link href={`/${slug}/app`} />}
+                  className="h-11 rounded-full px-5"
+                >
+                  {words.storefrontShell.home.stampCard.getStamp}
+                </Button>
+              </section>
+            ) : null}
             {stampCard}
             <div className="flex items-center gap-4 rounded-3xl bg-member-soft p-4 text-member-soft-foreground">
               <CircularProgress value={progress.filled} max={needed} size={64} thickness={6}>

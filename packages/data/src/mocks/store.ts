@@ -626,7 +626,18 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((c) => RewardClaimSchema.parse(c)),
       avatar: member.avatar ?? null,
+      welcomeWaiting: welcomeWaiting(s, member),
     });
+  }
+
+  // T141: an On card with a welcome stamp, and this member has never had one.
+  function welcomeWaiting(s: ShopState, member: MemberRecord): boolean {
+    const card = s.shop.storefront.stampCard;
+    return (
+      card.status === 'on' &&
+      card.rule.welcomeStamps > 0 &&
+      !member.ledger.some((e) => e.kind === 'welcome')
+    );
   }
 
   function currentMember(s: ShopState): MemberRecord | null {
@@ -1376,19 +1387,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           phone: normal.e164,
           memberCode: `${slug.slice(0, 2).toUpperCase()}-${String(Math.floor(rng() * 9000) + 1000)}`,
           joinedAt: at,
-          ledger:
-            // Only an On card gives the welcome stamp (M3); paused stops new stamps (M1).
-            card.status === 'on' && card.rule.welcomeStamps > 0
-              ? [
-                  {
-                    kind: 'welcome',
-                    delta: card.rule.welcomeStamps,
-                    reasonCategory: null,
-                    orderNo: null,
-                    at,
-                  },
-                ]
-              : [],
+          // The welcome stamp waits until notifications are on (T141, claimWelcomeStamp).
+          ledger: [],
           addresses: [],
           claims: [],
           byCustomer: true,
@@ -1412,6 +1412,29 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         persist();
         return accountFor(s, member);
       }),
+
+    // Sample data has no push service: the phone's yes stands in for the push the API sends (T141).
+    async claimWelcomeStamp({ slug }) {
+      if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+        if ((await Notification.requestPermission()) !== 'granted') fail('push_blocked', 409);
+      }
+      return run('account', () => {
+        const s = requireShop(slug);
+        const member = currentMember(s);
+        if (!member) fail('not_signed_in', 401);
+        if (welcomeWaiting(s, member)) {
+          member.ledger.push({
+            kind: 'welcome',
+            delta: s.shop.storefront.stampCard.rule.welcomeStamps,
+            reasonCategory: null,
+            orderNo: null,
+            at: now().toISOString(),
+          });
+          persist();
+        }
+        return accountFor(s, member);
+      });
+    },
 
     getMyAccount: ({ slug }) =>
       run('account', () => {

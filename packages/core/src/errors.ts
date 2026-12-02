@@ -98,6 +98,10 @@ export const ErrorCode = [
   'news_no_audience',
   'news_link_gone',
   'news_already_sent',
+  // Welcome stamp after notifications (T141)
+  'push_blocked',
+  'push_not_reached',
+  'welcome_phone_used',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

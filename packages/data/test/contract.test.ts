@@ -104,7 +104,11 @@ describe('contract: outputs parse with their schemas', () => {
       phone: '0917 555 0001',
     });
     expect(MemberAccountSchema.safeParse(account).success).toBe(true);
-    expect(account.balance).toBe(1);
+    // The welcome stamp waits for notifications (T141).
+    expect(account).toMatchObject({ balance: 0, welcomeWaiting: true });
+    const welcomed = await store.storefront.claimWelcomeStamp({ slug });
+    expect(welcomed).toMatchObject({ balance: 1, welcomeWaiting: false });
+    expect((await store.storefront.claimWelcomeStamp({ slug })).balance).toBe(1);
 
     const board = await store.ownerOrders.listOrders({ slug, open: true });
     expect(board.length).toBeGreaterThan(0);

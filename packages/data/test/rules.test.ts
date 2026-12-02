@@ -299,6 +299,7 @@ describe('stamps and rewards', () => {
     const slug = 'kanto-smash';
     await signIn(store, 'suki@example.com');
     await store.storefront.joinAsMember({ slug, name: 'Suki', phone: '0917 111 0004' });
+    await store.storefront.claimWelcomeStamp({ slug });
     const classic = item(store, slug, 'Classic Smash');
     const double = classic.variants.find((v) => v.values[0] === 'Double')?.id ?? '';
     const payload = pickupPayload(

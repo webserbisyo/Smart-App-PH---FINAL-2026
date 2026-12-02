@@ -46,6 +46,7 @@ export function lazyShopAdapters(load: () => Promise<ShopAdapters>): ShopAdapter
     resolveMapsLink: async (input) => (await real()).storefront.resolveMapsLink(input),
     joinAsMember: async (input) => (await real()).storefront.joinAsMember(input),
     getMyAccount: async (input) => (await real()).storefront.getMyAccount(input),
+    claimWelcomeStamp: async (input) => (await real()).storefront.claimWelcomeStamp(input),
     saveMyAvatar: async (input) => (await real()).storefront.saveMyAvatar(input),
     saveAddress: async (input) => (await real()).storefront.saveAddress(input),
     removeAddress: async (input) => (await real()).storefront.removeAddress(input),
