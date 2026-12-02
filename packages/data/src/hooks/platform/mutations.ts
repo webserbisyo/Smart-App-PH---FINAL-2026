@@ -11,6 +11,7 @@ import type {
   RecordPlanPaymentInput,
   ReviewPlanPaymentInput,
   SetTestShopInput,
+  TestPlanInput,
   SetTrackingInput,
   StartSupportInput,
   TrackingSummary,
@@ -74,6 +75,11 @@ export function useUndoPlanApproval() {
 export function useSetTestShop() {
   const { platform } = useAdapters();
   return useShopMutation((input: SetTestShopInput) => platform.setTestShop(input));
+}
+
+export function useTestPlan() {
+  const { platform } = useAdapters();
+  return useShopMutation((input: TestPlanInput) => platform.testPlan(input));
 }
 
 export function useRecordPlanPayment() {

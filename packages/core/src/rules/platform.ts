@@ -168,6 +168,7 @@ export const PLAN_REMINDER_STAGES = [
   'due_7d',
   'end_day',
   'grace_3d',
+  'grace_last',
   'paused',
 ] as const;
 export type PlanReminderStage = (typeof PLAN_REMINDER_STAGES)[number];
@@ -175,7 +176,7 @@ export type PlanReminderStage = (typeof PLAN_REMINDER_STAGES)[number];
 /**
  * The reminder a shop is owed on a Manila day, with the end day it is about (the dedupe key), or null.
  * Trial: 3 days before and on the last day. Paid plan: 7 days before, on the end day. Both: 3 days into the
- * grace and the day it pauses. A missed day is still sent the next day; an older one is not.
+ * grace, its last day ("pauses tomorrow", T140) and the day it pauses. A missed day is still sent the next day; an older one is not.
  */
 export function planReminderStage(
   plan: { trialEndsAt: string | null; paidUntil: string | null },
@@ -193,7 +194,11 @@ export function planReminderStage(
         ['due_7d', addDays(end, -7)],
         ['end_day', end],
       ];
-  days.push(['grace_3d', addDays(end, 3)], ['paused', addDays(end, PLAN_GRACE_DAYS + 1)]);
+  days.push(
+    ['grace_3d', addDays(end, 3)],
+    ['grace_last', addDays(end, PLAN_GRACE_DAYS)],
+    ['paused', addDays(end, PLAN_GRACE_DAYS + 1)],
+  );
   const today = manilaDate(now);
   const yesterday = addDays(today, -1);
   let found: { stage: PlanReminderStage; end: string } | null = null;

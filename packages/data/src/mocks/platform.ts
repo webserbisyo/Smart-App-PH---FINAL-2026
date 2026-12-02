@@ -22,6 +22,7 @@ import {
   RegisterShopInputSchema,
   ReviewPlanPaymentInputSchema,
   SetTestShopInputSchema,
+  TestPlanInputSchema,
   SetTrackingInputSchema,
   SignupLeadInputSchema,
   StartSupportInputSchema,
@@ -40,6 +41,7 @@ import {
   extendPlan,
   lastMonths,
   manilaDate,
+  manilaToDate,
   maskPhone,
   metaEventId,
   planCoversUntil,
@@ -841,7 +843,14 @@ export function createPlatformMock(deps: PlatformMockDeps) {
 
   function statusOf(s: PShop): PlanStatus | null {
     if (s.stage !== 'live') return null;
-    return planStatus({ trialEndsAt: s.book.trialEndsAt, paidUntil: s.book.paidUntil }, now());
+    return planStatus(
+      {
+        trialEndsAt: s.book.trialEndsAt,
+        paidUntil: s.book.paidUntil,
+        pendingSentAt: pendingOf(s)?.submittedAt ?? null,
+      },
+      now(),
+    );
   }
 
   function pendingOf(s: PShop): PlanPayment | null {
@@ -879,7 +888,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       planStatus: statusOf(s),
       trialEndsAt: s.book.trialEndsAt,
       paidUntil: s.book.paidUntil,
-      graceUntil: planGraceUntil(end),
+      graceUntil: planGraceUntil(end, pendingOf(s)?.submittedAt ?? null),
       priceMonthly: s.priceMonthly,
       storageUsedBytes: s.storageUsedBytes,
       storageLimitBytes: PRO_STORAGE_BYTES,
@@ -911,6 +920,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       activity: [...s.activity].sort((a, b) => b.at.localeCompare(a.at)),
       remindedAt: s.remindedAt,
       undo: undoOf(s),
+      // Sample data is never live money: the Test tools card shows on any live test shop (T140).
+      testTools: s.isTest && s.stage === 'live',
     });
   }
 
@@ -1549,6 +1560,80 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         if (!parsed.success) fail('invalid_input', 400);
         const s = shopById(parsed.data.shopId);
         s.isTest = parsed.data.isTest;
+        return detailOf(s);
+      });
+    },
+
+    testPlan: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = TestPlanInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const s = shopById(parsed.data.shopId);
+        if (!s.isTest || s.stage !== 'live') fail('invalid_transition', 409);
+        const t = now();
+        const today = manilaDate(t);
+        const setPlan = (trialEndsAt: string | null, paidUntil: string | null) => {
+          s.book.trialEndsAt = trialEndsAt;
+          s.book.paidUntil = paidUntil;
+        };
+        const addPayment = (at: Date) => {
+          if (pendingOf(s)) fail('payment_not_pending', 409);
+          const id = `${s.slug}-test-${s.book.history.length + 1}`;
+          s.book.history.push({
+            id,
+            months: 1,
+            amount: s.priceMonthly,
+            method: 'gcash',
+            reference: `TEST${String(s.book.history.length + 1).padStart(6, '0')}`,
+            status: 'pending',
+            submittedAt: at.toISOString(),
+            coversUntil: planCoversUntil(s.book.paidUntil, 1, at, s.book.trialEndsAt),
+            rejectReason: null,
+            proofUrl: null,
+            receiptNo: null,
+            voidReason: null,
+          });
+          s.book.thread.push(
+            deps.billingLine('owner', 'payment', at.toISOString(), { paymentId: id }),
+          );
+        };
+        switch (parsed.data.action) {
+          case 'trial_ending':
+            setPlan(new Date(t.getTime() + 2 * DAY).toISOString(), null);
+            break;
+          case 'due':
+            setPlan(null, addDays(today, 3));
+            break;
+          case 'overdue':
+            setPlan(null, addDays(today, -2));
+            break;
+          case 'grace_last':
+            setPlan(null, addDays(today, -7));
+            break;
+          case 'paused':
+            setPlan(null, addDays(today, -10));
+            break;
+          case 'held': {
+            setPlan(null, addDays(today, -9));
+            const sent = manilaToDate(addDays(today, -2), '12:00');
+            const waiting = pendingOf(s);
+            if (waiting) waiting.submittedAt = sent.toISOString();
+            else addPayment(sent);
+            break;
+          }
+          case 'paid':
+            setPlan(null, addDays(today, 30));
+            break;
+          case 'payment':
+            addPayment(t);
+            break;
+          case 'reminders':
+            s.remindedAt = t.toISOString();
+            s.book.thread.push(deps.billingLine('system', 'reminder', t.toISOString()));
+            activity(s, 'reminder', 'system', t.toISOString());
+            break;
+        }
         return detailOf(s);
       });
     },

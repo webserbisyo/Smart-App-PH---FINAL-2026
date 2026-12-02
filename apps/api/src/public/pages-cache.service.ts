@@ -47,6 +47,16 @@ export class StorefrontCache {
     this.db.afterCommit(() => this.revalidate([tag]));
   }
 
+  /**
+   * Shops whose pages changed without an edit of theirs, such as a plan that paused at midnight (T140): one
+   * call after the commit for all of them.
+   */
+  slugsChanged(slugs: readonly string[]): void {
+    if (slugs.length === 0) return;
+    const tags = slugs.map(shopTag);
+    this.db.afterCommit(() => this.revalidate(tags));
+  }
+
   private async revalidate(tags: string[]): Promise<void> {
     const url = this.url;
     const secret = this.secret;

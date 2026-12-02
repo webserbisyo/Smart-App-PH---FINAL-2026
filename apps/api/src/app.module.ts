@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConditionalModule, ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
@@ -23,6 +23,8 @@ import { MembersModule } from './members/members.module.js';
 import { MediaModule } from './media/media.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PlatformModule } from './platform/platform.module.js';
+import { TestToolsModule } from './platform/test-tools.module.js';
+import { testToolsAllowed } from './platform/test-tools-env.js';
 import { PublicModule } from './public/public.module.js';
 import { PushModule } from './push/push.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -69,6 +71,8 @@ import { StorefrontCacheModule } from './public/pages-cache.module.js';
     HomeModule,
     SamplesModule,
     PlatformModule,
+    // Billing Test tools (T140): only on a laptop or staging; the live API never has the route.
+    ConditionalModule.registerWhen(TestToolsModule, (env) => testToolsAllowed(env.APP_ENV)),
   ],
   providers: [
     { provide: APP_GUARD, useClass: OriginGuard },

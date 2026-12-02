@@ -17,6 +17,8 @@ import {
   ownerAvatarFile,
   personInitials,
   planCoversUntil,
+  planGraceUntil,
+  planHeldByCheck,
   planStatus,
   sniffImage,
   startingAvatar,
@@ -112,6 +114,28 @@ describe('plan (T67)', () => {
     expect(planStatus({ trialEndsAt: null, paidUntil: '2026-11-08' }, now)).toBe('due');
     expect(planStatus({ trialEndsAt: null, paidUntil: '2026-11-01' }, now)).toBe('overdue');
     expect(planStatus({ trialEndsAt: null, paidUntil: '2026-10-25' }, now)).toBe('paused');
+  });
+
+  it('a payment sent by the last day of grace holds the pause for 3 days (T140)', () => {
+    // Paid until Nov 1: grace to Nov 8, pauses Nov 9.
+    const plan = { trialEndsAt: null, paidUntil: '2026-11-01' };
+    const sentLastDay = mnl('2026-11-08 21:00');
+    const held = { ...plan, pendingSentAt: sentLastDay };
+    expect(planStatus(plan, mnl('2026-11-09 08:00'))).toBe('paused');
+    expect(planStatus(held, mnl('2026-11-09 08:00'))).toBe('overdue');
+    expect(planHeldByCheck(held, mnl('2026-11-09 08:00'))).toBe(true);
+    // The shop's last open day moves to 3 days after the send.
+    expect(planGraceUntil('2026-11-01', sentLastDay)).toBe('2026-11-11');
+    expect(planGraceUntil('2026-11-01', null)).toBe('2026-11-08');
+    // Up to 3 days after the day it was sent, then paused even if nobody answered.
+    expect(planStatus(held, mnl('2026-11-11 23:00'))).toBe('overdue');
+    expect(planStatus(held, mnl('2026-11-12 00:30'))).toBe('paused');
+    expect(planHeldByCheck(held, mnl('2026-11-12 00:30'))).toBe(false);
+    // Sent after the pause: it stays paused until approved.
+    const late = { ...plan, pendingSentAt: mnl('2026-11-09 10:00') };
+    expect(planStatus(late, mnl('2026-11-09 11:00'))).toBe('paused');
+    // Inside the grace a waiting payment changes nothing.
+    expect(planHeldByCheck(held, mnl('2026-11-05 12:00'))).toBe(false);
   });
   it('a payment adds months from the paid-until day, or from today when late', () => {
     expect(planCoversUntil('2026-12-05', 1, now)).toBe('2027-01-05');

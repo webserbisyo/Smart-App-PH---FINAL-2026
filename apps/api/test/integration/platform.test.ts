@@ -322,4 +322,65 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
     const page = await adminAgent.get(`/s/${owner.slug}`).expect(200);
     expect(page.body).toMatchObject({ storefront: { pause: { paused: true } } });
   });
+
+  it('marks a plan pause, holds it for a payment sent in grace, and refreshes pages at midnight (T140)', async () => {
+    const owner = await liveShop(app, 'Held');
+    const setPaid = (daysFromToday: number) =>
+      asAdmin(() =>
+        db.tx.execute(sql`
+          update public.tenants set trial_ends_at = null,
+            paid_until = (now() at time zone 'Asia/Manila')::date + ${daysFromToday}::int
+          where id = ${owner.shopId}::uuid`),
+      );
+    // Grace ended 2 days ago: paused, and the owner's dashboard knows the plan did it.
+    await setPaid(-9);
+    const pausedPage = await adminAgent.get(`/s/${owner.slug}`).expect(200);
+    expect(pausedPage.body).toMatchObject({ storefront: { pause: { paused: true, plan: true } } });
+    const mine = await owner.agent.get('/owner/storefront').expect(200);
+    expect(mine.body).toMatchObject({ storefront: { pause: { paused: true, plan: true } } });
+
+    // A payment sent on the last day of grace keeps it open while the founder checks.
+    await asAdmin(() =>
+      db.tx.execute(sql`
+        insert into public.plan_payments (tenant_id, months, amount, method, reference, covers_until, created_at)
+        values (${owner.shopId}::uuid, 1, 39900, 'gcash', ${`HOLD${randomUUID().slice(0, 8)}`},
+          (now() at time zone 'Asia/Manila')::date + 20,
+          (((now() at time zone 'Asia/Manila')::date - 2) + time '12:00') at time zone 'Asia/Manila')`),
+    );
+    const heldPage = await adminAgent.get(`/s/${owner.slug}`).expect(200);
+    expect(heldPage.body).toMatchObject({ storefront: { pause: { paused: false } } });
+    const plan = PlanSchema.parse((await owner.agent.get('/owner/plan').expect(200)).body);
+    expect(plan.status).toBe('overdue');
+    expect(plan.pending).not.toBeNull();
+
+    // The midnight job reads again the pages of a shop that paused since yesterday.
+    await asAdmin(() =>
+      db.tx.execute(sql`delete from public.plan_payments where tenant_id = ${owner.shopId}::uuid`),
+    );
+    await setPaid(-8);
+    expect(await app.get(PlanJobs).pausedPages()).toContain(owner.slug);
+    await setPaid(-20);
+    expect(await app.get(PlanJobs).pausedPages()).not.toContain(owner.slug);
+  });
+
+  it('runs billing Test tools on a live test shop only (T140)', async () => {
+    const owner = await liveShop(app, 'Tools');
+    const url = `/admin/shops/${owner.shopId}/test-plan`;
+    await owner.agent.post(url).send({ action: 'paused' }).expect(404);
+    const refused = await adminAgent.post(url).send({ action: 'paused' }).expect(409);
+    expect(refused.body).toMatchObject({ code: 'invalid_transition' });
+    await adminAgent.put(`/admin/shops/${owner.shopId}/test`).send({ isTest: true }).expect(200);
+    const run = async (action: string) =>
+      AdminShopDetailSchema.parse((await adminAgent.post(url).send({ action }).expect(200)).body);
+    const paused = await run('paused');
+    expect(paused.testTools).toBe(true);
+    expect(paused.planStatus).toBe('paused');
+    // The last day of grace owes the "pauses tomorrow" reminder.
+    expect((await run('grace_last')).planStatus).toBe('overdue');
+    expect((await run('reminders')).thread.some((l) => l.kind === 'reminder')).toBe(true);
+    const held = await run('held');
+    expect(held.planStatus).toBe('overdue');
+    expect(held.pending).not.toBeNull();
+    expect((await run('paid')).planStatus).toBe('active');
+  });
 });

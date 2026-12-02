@@ -116,6 +116,7 @@ import type {
   RegisterShopInput,
   ReviewPlanPaymentInput,
   SetTestShopInput,
+  TestPlanInput,
   UndoApprovalInput,
   SendBillingNoteInput,
   SendBillingPhotoInput,
@@ -469,6 +470,8 @@ export interface PlatformAdapter {
   undoPlanApproval(input: UndoApprovalInput): Promise<AdminShopDetail>;
   // Marks a shop as a test: no Meta events, left out of Today's money (T118 Q7).
   setTestShop(input: SetTestShopInput): Promise<AdminShopDetail>;
+  // Billing Test tools on a test shop (T140): staging and sample data only.
+  testPlan(input: TestPlanInput): Promise<AdminShopDetail>;
   recordPlanPayment(input: RecordPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;
   extendPlan(input: ExtendDaysInput & RequestKeyed): Promise<AdminShopDetail>;
   sendPlanReminder(input: ShopIdInput): Promise<AdminShopDetail>;

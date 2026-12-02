@@ -163,6 +163,8 @@ export type Closure = z.infer<typeof ClosureSchema>;
 export const ShopPauseSchema = z.object({
   busyUntil: IsoDateTimeSchema.nullable(),
   paused: z.boolean(),
+  // The unpaid plan paused it, not the owner (T140): the owner's own Resume cannot open it, paying does.
+  plan: z.boolean().optional(),
 });
 export type ShopPause = z.infer<typeof ShopPauseSchema>;
 

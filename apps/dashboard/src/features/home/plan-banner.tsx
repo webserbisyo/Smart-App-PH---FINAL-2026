@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { CircleAlertIcon, CirclePauseIcon, ClockIcon, GiftIcon } from 'lucide-react';
+import { CircleAlertIcon, CirclePauseIcon, ClockIcon, GiftIcon, HourglassIcon } from 'lucide-react';
 import { formatManila, manilaToDate, settingsWords, type Plan } from '@smartapp/core';
 import { usePlan } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -15,9 +15,15 @@ const dayLabel = (date: string) => formatManila(manilaToDate(date, '12:00'), 'da
 function planLine(
   plan: Plan,
   now: Date,
-): { tone: NoticeTone; icon: React.ReactNode; text: string } | null {
-  // A payment waiting for our check: Settings › Plan says so; Home stays quiet.
-  if (plan.pending) return null;
+): { tone: NoticeTone; icon: React.ReactNode; text: string; checking?: boolean } | null {
+  // A payment waiting for our check (T140): say so, so a paused or held shop never looks unexplained.
+  if (plan.pending)
+    return {
+      tone: 'info',
+      icon: <HourglassIcon className="size-4" />,
+      text: plan.status === 'paused' ? W.checkingPausedNotice : W.checkingNotice,
+      checking: true,
+    };
   switch (plan.status) {
     case 'trial': {
       if (!plan.trialEndsAt) return null;
@@ -53,7 +59,8 @@ function planLine(
 
 /**
  * The plan on Home (T132, U2): the trial's last 3 days, due, unpaid or paused, with Pay now. The same words
- * as Settings › Plan, so the owner learns before the shop pauses.
+ * as Settings › Plan, so the owner learns before the shop pauses. A payment waiting for our check shows
+ * "We're checking" with See plan (T140).
  */
 export function PlanBanner({ now }: { now: Date }) {
   const plan = usePlan();
@@ -70,7 +77,7 @@ export function PlanBanner({ now }: { now: Date }) {
           nativeButton={false}
           render={<Link to="/settings/plan" />}
         >
-          {W.pay}
+          {line.checking ? W.seePlan : W.pay}
         </Button>
       }
     >

@@ -40,6 +40,7 @@ import { TrackModule } from './track.module.js';
       },
     },
   ],
-  exports: [MetaSender, MetaGraph],
+  // The Test tools (T140) reuse the plan reader, Super Admin and the reminder job.
+  exports: [MetaSender, MetaGraph, PlanReader, AdminReader, AdminService, PlanJobs],
 })
 export class PlatformModule {}

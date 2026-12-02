@@ -199,13 +199,17 @@ export const PRO_PRICE_MONTHLY = 39_900;
 export const PLAN_GRACE_DAYS = 7;
 export const PLAN_DUE_DAYS = 7;
 export const PLAN_TRIAL_DAYS = 14;
+// A payment sent by the last day of grace keeps the shop open while the founder checks it, for up to 3 days
+// after it was sent (T140). One sent after the pause does not reopen the shop before it is approved.
+export const PLAN_CHECK_HOLD_DAYS = 3;
 
 /**
  * Where the plan stands on a Manila day: on the free trial, paid (active), due within 7 days, unpaid but
- * still open for the 7 days of grace (overdue), then paused (the storefront takes no orders).
+ * still open for the 7 days of grace (overdue), then paused (the storefront takes no orders). A payment
+ * waiting for the founder's check that was sent by the last day of grace holds the pause (T140).
  */
 export function planStatus(
-  plan: { trialEndsAt: string | null; paidUntil: string | null },
+  plan: { trialEndsAt: string | null; paidUntil: string | null; pendingSentAt?: string | null },
   now: string | Date,
 ): PlanStatus {
   const today = manilaDate(now);
@@ -216,12 +220,44 @@ export function planStatus(
   if (!end) return 'paused';
   if (today <= end) return addDays(today, PLAN_DUE_DAYS) > end ? 'due' : 'active';
   if (today <= addDays(end, PLAN_GRACE_DAYS)) return 'overdue';
-  return 'paused';
+  return planCheckHold(end, plan.pendingSentAt ?? null, today) ? 'overdue' : 'paused';
 }
 
-/** The last day of grace for a paid-until day. */
-export function planGraceUntil(paidUntil: string | null): string | null {
-  return paidUntil ? addDays(paidUntil, PLAN_GRACE_DAYS) : null;
+/**
+ * True while a waiting payment keeps a shop open past its grace (T140): sent on or before the last day of
+ * grace, and today is at most 3 days after the day it was sent.
+ */
+function planCheckHold(end: string, pendingSentAt: string | null, today: string): boolean {
+  if (!pendingSentAt) return false;
+  const sent = manilaDate(pendingSentAt);
+  return sent <= addDays(end, PLAN_GRACE_DAYS) && today <= addDays(sent, PLAN_CHECK_HOLD_DAYS);
+}
+
+/** True when the shop is open only because a payment waits for the founder's check (T140). */
+export function planHeldByCheck(
+  plan: { trialEndsAt: string | null; paidUntil: string | null; pendingSentAt: string | null },
+  now: string | Date,
+): boolean {
+  return (
+    planStatus({ ...plan, pendingSentAt: null }, now) === 'paused' &&
+    planStatus(plan, now) !== 'paused'
+  );
+}
+
+/**
+ * The last day of grace for a paid-until day: the last day the shop takes orders unpaid. A payment waiting
+ * for the founder that was sent by then moves it to 3 days after it was sent (T140).
+ */
+export function planGraceUntil(
+  paidUntil: string | null,
+  pendingSentAt: string | null = null,
+): string | null {
+  if (!paidUntil) return null;
+  const grace = addDays(paidUntil, PLAN_GRACE_DAYS);
+  if (!pendingSentAt) return grace;
+  const sent = manilaDate(pendingSentAt);
+  const held = addDays(sent, PLAN_CHECK_HOLD_DAYS);
+  return sent <= grace && held > grace ? held : grace;
 }
 
 /**

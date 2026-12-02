@@ -38,6 +38,7 @@ const CampaignSchema = z.object({
   stage: z.string(),
   is_demo: z.boolean(),
   trial_ends_at: z.string().nullable(),
+  pending_sent_at: z.string().nullable(),
   paid_until: z.string().nullable(),
 });
 
@@ -142,6 +143,9 @@ export class NewsSender {
               where i.tenant_id = c.tenant_id and i.id = c.link_item_id and i.status = 'active')) as item_ok,
             coalesce(ss.paused, false) as paused,
             t.stage, t.is_demo, t.paid_until::text as paid_until,
+            (select to_char(min(p.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+              from public.plan_payments p where p.tenant_id = c.tenant_id and p.status = 'pending')
+              as pending_sent_at,
             to_char(t.trial_ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as trial_ends_at
           from public.push_campaigns c
           join public.tenants t on t.id = c.tenant_id
@@ -159,6 +163,7 @@ export class NewsSender {
           {
             trialEndsAt: c.trial_ends_at,
             paidUntil: c.paid_until,
+            pendingSentAt: c.pending_sent_at,
           },
           now,
         ) === 'paused');

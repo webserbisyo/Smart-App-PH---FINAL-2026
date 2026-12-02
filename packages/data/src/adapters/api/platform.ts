@@ -99,6 +99,10 @@ export function createApiPlatformAdapter({
       ),
     setTestShop: (input) =>
       call(`${shop(input.shopId)}/test`, AdminShopDetailSchema, 'PUT', { isTest: input.isTest }),
+    testPlan: (input) =>
+      call(`${shop(input.shopId)}/test-plan`, AdminShopDetailSchema, 'POST', {
+        action: input.action,
+      }),
     recordPlanPayment: (input) => {
       const [body, key] = keyed(input);
       return call(`${shop(input.shopId)}/payments`, AdminShopDetailSchema, 'POST', body, key);

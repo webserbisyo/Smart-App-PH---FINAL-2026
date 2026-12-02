@@ -764,6 +764,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     voidPlanPayment: async (input) => (await loadPlatform()).platform.voidPlanPayment(input),
     notYetGoLive: async (input) => (await loadPlatform()).platform.notYetGoLive(input),
     setTestShop: async (input) => (await loadPlatform()).platform.setTestShop(input),
+    testPlan: async (input) => (await loadPlatform()).platform.testPlan(input),
     recordPlanPayment: async (input) => (await loadPlatform()).platform.recordPlanPayment(input),
     extendPlan: async (input) => (await loadPlatform()).platform.extendPlan(input),
     sendPlanReminder: async (input) => (await loadPlatform()).platform.sendPlanReminder(input),
@@ -820,6 +821,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     }
     if (sc.closed) shop.storefront.closures.push({ date: manilaDate(now()), reason: null });
     if (sc.noCard) shop.storefront.stampCard.status = 'off';
+    // The unpaid plan paused the shop, as the API's readForCustomers does (T140).
+    if (sc.plan === 'paused')
+      shop.storefront.pause = { ...shop.storefront.pause, paused: true, plan: true };
     return PublicShopSchema.parse(shop);
   }
 

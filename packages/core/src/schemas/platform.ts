@@ -219,6 +219,8 @@ export const AdminShopDetailSchema = AdminShopRowSchema.extend({
   remindedAt: IsoDateTimeSchema.nullable(),
   // The last approval can be taken back until `until` (10 minutes, T118 Q4).
   undo: z.object({ paymentId: IdSchema, until: IsoDateTimeSchema }).nullable().default(null),
+  // Staging and sample data only, on a test shop (T140): the billing Test tools card. Never on the live API.
+  testTools: z.boolean().default(false),
 });
 export type AdminShopDetail = z.infer<typeof AdminShopDetailSchema>;
 
@@ -276,6 +278,24 @@ export type ReviewPlanPaymentInput = z.infer<typeof ReviewPlanPaymentInputSchema
 // Undo approval (T118 Q4): only the newest approval, within its 10 minutes.
 export const UndoApprovalInputSchema = z.object({ shopId: IdSchema, paymentId: IdSchema });
 export type UndoApprovalInput = z.infer<typeof UndoApprovalInputSchema>;
+
+// Billing Test tools (T140): jump a test shop's plan to a state, add a waiting payment, or run today's
+// reminder now. Staging and sample data only; the live API has no such route.
+export const TEST_PLAN_ACTIONS = [
+  'trial_ending',
+  'due',
+  'overdue',
+  'grace_last',
+  'paused',
+  'held',
+  'paid',
+  'payment',
+  'reminders',
+] as const;
+export const TestPlanActionEnum = z.enum(TEST_PLAN_ACTIONS);
+export type TestPlanAction = z.infer<typeof TestPlanActionEnum>;
+export const TestPlanInputSchema = z.object({ shopId: IdSchema, action: TestPlanActionEnum });
+export type TestPlanInput = z.infer<typeof TestPlanInputSchema>;
 
 // Mark a shop as a test (T118 Q7): no Meta events, left out of Today's money and funnel.
 export const SetTestShopInputSchema = z.object({ shopId: IdSchema, isTest: z.boolean() });

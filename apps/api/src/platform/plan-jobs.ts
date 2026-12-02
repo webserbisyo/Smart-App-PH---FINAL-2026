@@ -1,13 +1,22 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import { EMAIL_DAILY_LIMIT, manilaDate, planEmailWords, planReminderStage } from '@smartapp/core';
+import {
+  EMAIL_DAILY_LIMIT,
+  manilaDate,
+  planEmailWords,
+  planHeldByCheck,
+  planReminderStage,
+  planStatus,
+  type PlanReminderStage,
+} from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db, type TxScope } from '../db/db.service.js';
 import { EmailCounter } from '../email/email-counter.js';
 import { EmailSender } from '../email/email-sender.js';
 import { JobsService } from '../jobs/jobs.service.js';
+import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminService } from './admin.service.js';
 import { day, iso } from './plan-reader.js';
 
@@ -23,13 +32,25 @@ const ShopSchema = z.object({
   paid_until: TimeSchema.nullable(),
   pending: z.boolean(),
 });
+type ShopRow = z.infer<typeof ShopSchema>;
+
+// Live shops with the plan dates and their waiting payment's send time (T140).
+const PlanRowSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  trial_ends_at: TimeSchema.nullable(),
+  paid_until: TimeSchema.nullable(),
+  pending_sent_at: TimeSchema.nullable(),
+});
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The plan's daily jobs (T118, phases-7-9.md tasks 7.5 and 8.6), each under its own lock so two API copies
  * never both run one:
  * - 9:00 Manila: the reminders (Q9), each stage once per end day, by email and a Billing line; a shop with a
  *   payment waiting for the founder gets none.
- * - 0:05 Manila: shops set to close at the end of their paid time close.
+ * - 0:05 Manila: shops set to close at the end of their paid time close, and the pages of shops whose plan
+ *   paused overnight are read again, so customers see Paused at once (T140).
  * - 3:00 Manila: sign-ups that stopped after step 1 for 180 days are deleted (D6).
  * - 8:00 Manila: the founder's "all good" summary email (Q17).
  */
@@ -44,6 +65,7 @@ export class PlanJobs {
     @Inject(AdminService) private readonly admin: AdminService,
     @Inject(EmailSender) private readonly sender: EmailSender,
     @Inject(EmailCounter) private readonly emailCount: EmailCounter,
+    @Inject(StorefrontCache) private readonly cache: StorefrontCache,
     @Inject(ConfigService) config: ConfigService,
   ) {
     this.adminEmail = config.get<string>('ADMIN_EMAIL') ?? null;
@@ -60,28 +82,74 @@ export class PlanJobs {
         from public.tenants t
         where t.stage = 'live' and not t.is_demo and t.closes_on is null`);
       for (const shop of ShopSchema.array().parse(result.rows)) {
-        if (shop.pending) continue;
-        const due = planReminderStage(
-          { trialEndsAt: iso(shop.trial_ends_at), paidUntil: day(shop.paid_until) },
-          now,
-        );
-        if (!due) continue;
-        const key = `reminder:${due.stage}:${due.end}`;
-        // Once per stage and end day: the job's own audit row says it went (the email is queued after commit).
-        const seen = await this.db.tx.execute(sql`
-          select 1 from public.audit_log
-          where tenant_id = ${shop.id}::uuid and action = 'plan.reminder_auto' and target = ${key} limit 1`);
-        if (seen.rows.length > 0) continue;
-        const ok = await this.oneShop(shop.id, async () => {
-          await this.admin.sendReminder(shop.id, due.stage, 'system', key);
-          await this.admin.audit(shop.id, 'plan.reminder_auto', key, { stage: due.stage });
-        });
-        if (ok) sent += 1;
-        else failed += 1;
+        const outcome = await this.remindOne(shop, now);
+        if (outcome === 'sent') sent += 1;
+        if (outcome === 'failed') failed += 1;
       }
     });
     if (failed > 0) await this.alert('Plan reminders', failed, now);
     return sent;
+  }
+
+  /**
+   * One shop's reminder for the day, if it is owed one and has not had it: once per stage and end day (the
+   * job's own audit row says it went; the email is queued after the commit). Also run by the staging Test
+   * tools (T140) for a single shop.
+   */
+  async remindOne(
+    shop: ShopRow,
+    now: Date,
+  ): Promise<'sent' | 'failed' | 'none' | PlanReminderStage> {
+    if (shop.pending) return 'none';
+    const due = planReminderStage(
+      { trialEndsAt: iso(shop.trial_ends_at), paidUntil: day(shop.paid_until) },
+      now,
+    );
+    if (!due) return 'none';
+    const key = `reminder:${due.stage}:${due.end}`;
+    const seen = await this.db.tx.execute(sql`
+      select 1 from public.audit_log
+      where tenant_id = ${shop.id}::uuid and action = 'plan.reminder_auto' and target = ${key} limit 1`);
+    if (seen.rows.length > 0) return 'none';
+    const ok = await this.oneShop(shop.id, async () => {
+      await this.admin.sendReminder(shop.id, due.stage, 'system', key);
+      await this.admin.audit(shop.id, 'plan.reminder_auto', key, { stage: due.stage });
+    });
+    return ok ? 'sent' : 'failed';
+  }
+
+  /** Live shops (not demo, not closing) with their plan dates and waiting payment (T140). */
+  private async planRows(): Promise<z.infer<typeof PlanRowSchema>[]> {
+    const result = await this.db.tx.execute(sql`
+      select t.id, t.slug, t.trial_ends_at, t.paid_until,
+        (select min(p.created_at) from public.plan_payments p
+          where p.tenant_id = t.id and p.status = 'pending') as pending_sent_at
+      from public.tenants t
+      where t.stage = 'live' and not t.is_demo`);
+    return PlanRowSchema.array().parse(result.rows);
+  }
+
+  /**
+   * Midnight pauses change no row, so nothing told the storefront: read the pages of shops whose plan
+   * paused since yesterday again (T140). Orders were refused either way; this is what customers see.
+   */
+  @Cron('5 0 * * *', { name: 'plan-paused-pages', timeZone: 'Asia/Manila' })
+  async pausedPages(now: Date = new Date()): Promise<string[]> {
+    const slugs: string[] = [];
+    await this.jobs.runLocked('plan-paused-pages', async () => {
+      const before = new Date(now.getTime() - DAY_MS);
+      for (const r of await this.planRows()) {
+        const plan = {
+          trialEndsAt: iso(r.trial_ends_at),
+          paidUntil: day(r.paid_until),
+          pendingSentAt: iso(r.pending_sent_at),
+        };
+        if (planStatus(plan, now) === 'paused' && planStatus(plan, before) !== 'paused')
+          slugs.push(r.slug);
+      }
+      this.cache.slugsChanged(slugs);
+    });
+    return slugs;
   }
 
   /**
@@ -184,6 +252,23 @@ export class PlanJobs {
         .parse(result.rows)[0];
     });
     if (!facts) return false;
+    // T140: shops open only because a payment waits, and payments waiting over a day.
+    const watch = await this.db.run(ADMIN, async () => {
+      let held = 0;
+      for (const r of await this.planRows()) {
+        const plan = {
+          trialEndsAt: iso(r.trial_ends_at),
+          paidUntil: day(r.paid_until),
+          pendingSentAt: iso(r.pending_sent_at),
+        };
+        if (planHeldByCheck(plan, now)) held += 1;
+      }
+      const old = await this.db.tx.execute(sql`
+        select count(*) as n from public.plan_payments
+        where status = 'pending' and created_at < ${new Date(now.getTime() - DAY_MS).toISOString()}::timestamptz`);
+      const oldChecks = z.array(z.object({ n: Num })).parse(old.rows)[0]?.n ?? 0;
+      return { held, oldChecks };
+    });
     const date = manilaDate(now);
     const w = planEmailWords.summary;
     const text = w.line({
@@ -196,6 +281,8 @@ export class PlanJobs {
       // 8 AM Manila is midnight UTC: Resend's day just ended (T139).
       emails: await this.emailCount.sentOn(new Date(now.getTime() - 60 * 60 * 1000)),
       emailLimit: EMAIL_DAILY_LIMIT,
+      oldChecks: watch.oldChecks,
+      held: watch.held,
     });
     const result = await this.sender.send(
       {

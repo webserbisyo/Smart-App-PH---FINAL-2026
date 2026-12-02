@@ -94,13 +94,17 @@ export class ShopReader {
   /**
    * The shop for a customer's page, quote or order: a live shop whose plan has paused (T118 Q11) shows
    * "Not taking orders right now" and refuses orders, like the owner's own pause. Demo shops never pause.
+   * `pause.plan` tells the owner's dashboard the plan did it, so it offers Pay instead of Resume (T140).
    */
   async readForCustomers(): Promise<PublicShop> {
     const shop = await this.read('published');
     if (!(await this.planPaused())) return shop;
     return {
       ...shop,
-      storefront: { ...shop.storefront, pause: { ...shop.storefront.pause, paused: true } },
+      storefront: {
+        ...shop.storefront,
+        pause: { ...shop.storefront.pause, paused: true, plan: true },
+      },
     };
   }
 
@@ -115,9 +119,14 @@ export class ShopReader {
       .from(tenants)
       .where(eq(tenants.id, this.db.shopId));
     if (!row || row.isDemo || row.stage !== 'live') return false;
+    // A payment waiting for the founder's check holds the pause for a few days (T140).
+    const pending = await this.db.tx.execute<{ sent: string | null }>(sql`
+      select to_char(min(created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as sent
+      from public.plan_payments where tenant_id = ${this.db.shopId}::uuid and status = 'pending'`);
     const plan = {
       trialEndsAt: iso(row.trialEndsAt),
       paidUntil: row.paidUntil?.slice(0, 10) ?? null,
+      pendingSentAt: pending.rows[0]?.sent ?? null,
     };
     return planStatus(plan, new Date()) === 'paused';
   }
