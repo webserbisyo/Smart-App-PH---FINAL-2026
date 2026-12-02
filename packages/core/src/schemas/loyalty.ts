@@ -95,6 +95,9 @@ export const MemberAccountSchema = z.object({
   // The member's picture (T95), the same shape as the owner's; null until they pick one (the shop then
   // shows defaultMemberFace).
   avatar: OwnerAvatarSchema.nullable().default(null),
+  // The welcome stamp waits until this member turns on notifications on a phone (T141): true while the card
+  // is On, gives a welcome stamp and this member has not had one.
+  welcomeWaiting: z.boolean().default(false),
 });
 export type MemberAccount = z.infer<typeof MemberAccountSchema>;
 

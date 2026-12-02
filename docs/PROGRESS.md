@@ -180,6 +180,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Part E follow-ups: help-mode end on Activity, reward add-item hint, export name/range/email, members summary, desktop brand panel (T138, 2026-12-02)
 - [x] Email only for logins, accounts and billing; order alerts by push; daily email counter with a warning at 80 (T139, 2026-12-02)
 - [x] Billing ready for paying shops: plan pause told apart from the owner's pause, a waiting payment holds the pause, last-day notice, midnight page refresh, billing Test tools (T140, 2026-12-02)
+- [x] Welcome stamp after notifications, with join, add-to-home-screen and notification steps and a Get the app page for every phone (T141, 2026-12-02)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off
 - [ ] Railway API on its domain, Singapore, health check set

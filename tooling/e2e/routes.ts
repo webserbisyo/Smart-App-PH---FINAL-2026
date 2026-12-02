@@ -27,6 +27,8 @@ export const ROUTES: readonly SmokeRoute[] = [
   { name: 'lola-remy menu', path: '/lola-remy/menu', server: 'prod' },
   { name: 'aqualinis menu', path: '/aqualinis/menu', server: 'prod' },
   { name: 'kanto-smash checkout', path: '/kanto-smash/checkout', server: 'prod' },
+  { name: 'kanto-smash get the app', path: '/kanto-smash/app', server: 'prod' },
+  { name: 'tala-apparel get the app', path: '/tala-apparel/app', server: 'prod' },
   {
     name: 'kanto-smash receipt placed',
     path: '/kanto-smash/o/demo-placed-transfer',

@@ -1,9 +1,10 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   CustomerAddressSchema,
   normalisePhPhone,
   OwnerAvatarSchema,
+  pushWords,
   words,
   type CustomerAddress,
   type MemberAccount,
@@ -14,17 +15,41 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import type { CallerUser } from '../auth/caller.js';
 import { ApiFailure, notSignedIn } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
-import { consents, memberAddresses, members, rewardClaims } from '../db/generated/schema.js';
+import {
+  consents,
+  memberAddresses,
+  members,
+  pushSubscriptions,
+  rewardClaims,
+  stampEntries,
+  tenants,
+} from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
 import { MemberAccounts, type MemberRow } from '../members/member-accounts.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { uuidOrNull } from '../orders/order-book.js';
+import { platformOf, type PushSubscriptionInput } from '../push/push-endpoints.js';
+import { pushMessage } from '../push/push-messages.js';
+import { PushOutbox } from '../push/push-outbox.service.js';
+import { PushSender } from '../push/push-sender.js';
+import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { ShopReader } from './shop-reader.js';
 
 // What "By joining you agree…" points at (Data Privacy Act record). Bump when the words change.
 export const MEMBER_TERMS_VERSION = '2026-11';
 const MAX_ADDRESSES = 10;
 const CLAIM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// The welcome push lives an hour on the push service while the phone is off.
+const WELCOME_TTL_SECONDS = 3600;
+
+/**
+ * The welcome entry's `client_key` (T141): one welcome stamp per phone per shop. The unique index on
+ * (tenant_id, client_key) keeps it once even when two accounts try at the same moment; only a hash of the
+ * push address is kept.
+ */
+export function welcomeKey(endpoint: string): string {
+  return `welcome:${createHash('sha256').update(endpoint).digest('base64url')}`;
+}
 
 export interface JoinInput {
   name: string;
@@ -46,6 +71,9 @@ export class MembersService {
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
     @Inject(MediaService) private readonly media: MediaService,
+    @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
+    @Inject(PushSender) private readonly sender: PushSender,
+    @Inject(PushOutbox) private readonly outbox: PushOutbox,
   ) {}
 
   /**
@@ -107,14 +135,7 @@ export class MembersService {
       { tenantId: shopId, memberId: member.id, kind: 'terms', version: MEMBER_TERMS_VERSION },
       { tenantId: shopId, memberId: member.id, kind: 'privacy', version: MEMBER_TERMS_VERSION },
     ]);
-    // Only an On card gives the welcome stamp (M3); one per member (unique index).
-    if (!taken && card.status === 'on' && card.rule.welcomeStamps > 0) {
-      await this.ledger.add({
-        memberId: member.id,
-        kind: 'welcome',
-        delta: card.rule.welcomeStamps,
-      });
-    }
+    // The welcome stamp no longer comes with Join: it waits until notifications are on (T141, `welcome`).
     // A receipt link only adds a guest order when it was placed with the joiner's own phone (S7).
     const token = input.orderToken && input.orderToken.length <= 64 ? input.orderToken : null;
     await this.db.tx.execute(sql`
@@ -122,6 +143,73 @@ export class MembersService {
       where tenant_id = ${shopId} and member_id is null
         and (lower(customer_email) = ${email}
           or (token = ${token} and customer_phone = ${phone.e164}))`);
+    return this.accounts.account(member, card);
+  }
+
+  /**
+   * The welcome stamp (T141): this phone's notifications are on, proven by a real push the phone's push service
+   * accepts ("Your welcome stamp is in"). Once per member and once per phone; the phone is marked as the
+   * member's either way, so their stamp and order pushes reach it. Turning notifications off later keeps the
+   * stamp. A member who already has it gets their card back unchanged.
+   */
+  async welcome(
+    slug: string,
+    user: CallerUser | null,
+    subscription: PushSubscriptionInput,
+    userAgent: string | undefined,
+  ): Promise<MemberAccount> {
+    if (!user) throw notSignedIn();
+    const shopId = await this.shops.enterShop(slug);
+    await this.db.tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`member:${shopId}:${user.id}`}, 0))`,
+    );
+    const member = await this.accounts.byUser(user.id);
+    if (!member) throw new ApiFailure('not_found', 404);
+    const card = await this.shops.stampCard();
+    const subscriptionId = await this.subscriptions.save(subscription, platformOf(userAgent), null);
+    await this.subscriptions.linkMember(subscriptionId, member.id);
+    const before = await this.accounts.account(member, card);
+    if (!before.welcomeWaiting) return before;
+
+    const key = welcomeKey(subscription.endpoint);
+    const [used] = await this.db.tx
+      .select({ id: stampEntries.id })
+      .from(stampEntries)
+      .where(and(eq(stampEntries.tenantId, shopId), eq(stampEntries.clientKey, key)));
+    if (used) throw new ApiFailure('welcome_phone_used', 409);
+
+    const balance = await this.ledger.lock(member.id);
+    const goal = card.rule.stampsNeeded;
+    const [shop] = await this.db.tx
+      .select({ name: tenants.name })
+      .from(tenants)
+      .where(eq(tenants.id, shopId));
+    const message = pushMessage({
+      title: shop?.name ?? slug,
+      body: pushWords.welcome(Math.min(balance + card.rule.welcomeStamps, goal), goal),
+      navigate: this.outbox.shopUrl(slug, `/${slug}/rewards`),
+      tag: 'welcome',
+    });
+    const sent = await this.sender.send(
+      {
+        endpoint: subscription.endpoint,
+        p256dh: subscription.keys.p256dh,
+        auth: subscription.keys.auth,
+      },
+      JSON.stringify(message),
+      { ttl: WELCOME_TTL_SECONDS, urgency: 'high', topic: null },
+    );
+    // The phone's push service did not take it: no stamp (a dropped address is cleaned up by the next send).
+    if (sent !== 'sent') throw new ApiFailure('push_not_reached', 409);
+
+    await this.ledger.add(
+      { memberId: member.id, kind: 'welcome', delta: card.rule.welcomeStamps, clientKey: key },
+      balance,
+    );
+    await this.db.tx
+      .update(pushSubscriptions)
+      .set({ lastOkAt: sql`now()`, failCount: 0 })
+      .where(and(eq(pushSubscriptions.tenantId, shopId), eq(pushSubscriptions.id, subscriptionId)));
     return this.accounts.account(member, card);
   }
 

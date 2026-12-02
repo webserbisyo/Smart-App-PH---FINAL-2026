@@ -42,14 +42,12 @@ import { Pending } from '@smartapp/ui/components/pending';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { AsyncButton } from '@smartapp/ui/compositions/async-button';
-import { stampBurst } from '@smartapp/ui/compositions/celebrate';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { useShop } from '../../shell/components/shop-context';
 import { maskEmail } from '../rewards-rules';
 
-// The install card shows only after the customer joins, so its code loads then, as on the receipt (R49).
 // The face row sits under the form's fields, so it loads after the first paint (decision R49); the
 // same height stands in until then.
 const JoinFace = dynamic(() => import('./join-face').then((m) => m.JoinFace), {
@@ -57,8 +55,9 @@ const JoinFace = dynamic(() => import('./join-face').then((m) => m.JoinFace), {
   loading: () => <div aria-hidden="true" className="h-48" />,
 });
 
-const InstallCard = lazy(() =>
-  import('../../install/components/install-card').then((m) => ({ default: m.InstallCard })),
+// The welcome stamp steps show only after the customer joins, so their code loads then (T141).
+const GetAppSteps = lazy(() =>
+  import('../../install/components/get-app-steps').then((m) => ({ default: m.GetAppSteps })),
 );
 
 const W = words.join;
@@ -177,19 +176,10 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
           join.mutate(
             { name: name.trim(), phone, orderToken: tokens.at(-1), avatar: face ?? undefined },
             {
+              // The welcome stamp waits for notifications (T141): the steps below bring it.
               onSuccess: (member) => {
                 setJoined(member);
                 setStep('done');
-                const tile = document.querySelector('[data-slot="stamp-card"] [role="img"]');
-                const box = tile?.getBoundingClientRect();
-                void stampBurst(
-                  box
-                    ? {
-                        x: (box.left + 24) / window.innerWidth,
-                        y: (box.top + 24) / window.innerHeight,
-                      }
-                    : { x: 0.5, y: 0.4 },
-                );
               },
               onError: (error) => setCodeError(errorWords(errorCodeOf(error))),
             },
@@ -212,7 +202,10 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
   }
 
   if (step === 'done' && joined) {
-    const stamps = joined.balance;
+    // The card the steps update in place (the welcome stamp lands on it), else the one Join returned.
+    const member = account.data ?? joined;
+    const stamps = member.balance;
+    const waiting = member.welcomeWaiting;
     return (
       <div className="mx-auto flex w-full max-w-lg flex-col gap-4 pt-2 pb-6">
         <h1
@@ -220,19 +213,23 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
           tabIndex={-1}
           className="text-2xl font-bold tracking-tight outline-none"
         >
-          {W.doneTitle(joined.name.split(' ')[0] ?? joined.name)}
+          {W.doneTitle(member.name.split(' ')[0] ?? member.name)}
         </h1>
-        <p className="text-muted-foreground">{W.doneBody(stamps)}</p>
+        <p className="text-muted-foreground">{waiting ? W.doneWaiting : W.doneBody(stamps)}</p>
         {cardOn ? (
           <StampCard
             needed={card.rule.stampsNeeded}
             stamped={Math.min(stamps, card.rule.stampsNeeded)}
-            pending={joined.pendingStamps}
+            pending={member.pendingStamps}
             pressIndex={stamps > 0 ? stamps - 1 : undefined}
-            title={words.rewards.toGo(
-              Math.max(0, card.rule.stampsNeeded - stamps),
-              card.reward.title,
-            )}
+            title={
+              waiting
+                ? W.waitingTitle
+                : words.rewards.toGo(
+                    Math.max(0, card.rule.stampsNeeded - stamps),
+                    card.reward.title,
+                  )
+            }
             progressLabel={words.storefrontShell.home.stampCard.progress(
               stamps,
               card.rule.stampsNeeded,
@@ -262,7 +259,12 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
           </Button>
         )}
         <Suspense fallback={null}>
-          <InstallCard slug={slug} shopName={shop.storefront.info.name} />
+          <GetAppSteps
+            slug={slug}
+            shopName={shop.storefront.info.name}
+            account={member}
+            card={card}
+          />
         </Suspense>
       </div>
     );

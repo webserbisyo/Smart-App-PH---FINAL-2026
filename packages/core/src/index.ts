@@ -7,6 +7,7 @@ export * from './order-flow-words.js';
 export * from './closed-shop-words.js';
 export * from './closed-days-words.js';
 export * from './face-words.js';
+export * from './get-app-words.js';
 export * from './errors.js';
 export * from './permissions.js';
 export * from './icons.js';

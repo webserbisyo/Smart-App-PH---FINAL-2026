@@ -27,6 +27,7 @@ import {
   signedIn,
   uniqueEmail,
   WEBP,
+  welcomeOn,
 } from './support.js';
 
 // The four checks added before launch (T136): one shop can never reach another's data on any owner route,
@@ -172,6 +173,7 @@ describe('launch guards (T136)', () => {
         .post(`/s/${b.slug}/members`)
         .send({ name: 'Ben', phone: nextPhone() })
         .expect(200);
+      await welcomeOn(member, b.slug);
       const memberCode = z.string().parse(joined.body.memberCode);
       const found = await b.agent.get(`/owner/members/find?code=${memberCode}`).expect(200);
       ids['members'] = z.string().parse(found.body.customerId);

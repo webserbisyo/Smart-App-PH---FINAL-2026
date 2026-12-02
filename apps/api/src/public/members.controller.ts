@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Headers,
   Req,
   Res,
 } from '@nestjs/common';
@@ -23,6 +24,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { Public } from '../auth/decorators.js';
 import { SessionService } from '../auth/session.service.js';
+import { PushSubscriptionInputSchema } from '../push/push-endpoints.js';
 import { MembersService } from './members.service.js';
 import { STOREFRONT_LIMIT } from './storefront.controller.js';
 
@@ -35,6 +37,9 @@ const JoinInputSchema = z
   })
   .strict();
 type JoinBody = z.infer<typeof JoinInputSchema>;
+
+const WelcomeInputSchema = z.object({ subscription: PushSubscriptionInputSchema }).strict();
+type WelcomeBody = z.infer<typeof WelcomeInputSchema>;
 
 const AvatarInputSchema = z.object({ avatar: OwnerAvatarSchema.nullable() }).strict();
 type AvatarBody = z.infer<typeof AvatarInputSchema>;
@@ -68,6 +73,24 @@ export class MembersController {
   async me(@Param('slug') slug: string, @Req() req: Request, @Res() res: Response): Promise<void> {
     const account = await this.members.me(slug, await this.sessions.member(req, res));
     res.status(200).json(account);
+  }
+
+  // The welcome stamp once this phone's notifications are on (T141); the server proves it with a push.
+  @Post('me/welcome')
+  @HttpCode(200)
+  async welcome(
+    @Param('slug') slug: string,
+    @Body({ schema: WelcomeInputSchema }) body: WelcomeBody,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MemberAccount> {
+    return this.members.welcome(
+      slug,
+      await this.sessions.member(req, res),
+      body.subscription,
+      userAgent,
+    );
   }
 
   @Put('me/avatar')

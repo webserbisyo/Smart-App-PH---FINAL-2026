@@ -187,6 +187,9 @@ export interface StorefrontAdapter {
     avatar?: OwnerAvatar | undefined;
   }): Promise<MemberAccount>;
   getMyAccount(input: { slug: string }): Promise<MemberAccount | null>;
+  // The welcome stamp (T141): asks this phone for notifications on the tap, then the server proves them with
+  // a push before the stamp lands. `push_blocked` when the customer says no.
+  claimWelcomeStamp(input: { slug: string }): Promise<MemberAccount>;
   // The member's picture (T95): a face, a customised face, initials or a photo; null goes back to the
   // Fun face the shop gives.
   saveMyAvatar(input: { slug: string; avatar: OwnerAvatar | null }): Promise<MemberAccount>;

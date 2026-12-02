@@ -11,7 +11,15 @@ import {
   type StampCardSettings,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { integrationApp, latestCode, liveShop, nextPhone, phone, uniqueEmail } from './support.js';
+import {
+  integrationApp,
+  latestCode,
+  liveShop,
+  nextPhone,
+  phone,
+  uniqueEmail,
+  welcomeOn,
+} from './support.js';
 
 type Shop = Awaited<ReturnType<typeof liveShop>>;
 
@@ -53,6 +61,7 @@ describe('owner Members (phase 6)', () => {
       .post(`/s/${shop.slug}/members`)
       .send({ name, phone: mobile })
       .expect(200);
+    await welcomeOn(agent, shop.slug);
     return { agent, code: z.string().parse(joined.body.memberCode) };
   }
 

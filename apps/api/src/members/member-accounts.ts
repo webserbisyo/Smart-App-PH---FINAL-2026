@@ -149,6 +149,11 @@ export class MemberAccounts {
       history,
       claims: await this.claims(member.id),
       avatar: avatar.success ? avatar.data : null,
+      // The welcome stamp waits for notifications (T141); one per member, ever (unique index).
+      welcomeWaiting:
+        card.status === 'on' &&
+        card.rule.welcomeStamps > 0 &&
+        !entries.rows.some((e) => e.kind === 'welcome'),
     });
   }
 

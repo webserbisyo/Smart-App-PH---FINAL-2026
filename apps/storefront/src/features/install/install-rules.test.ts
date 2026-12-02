@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   IOS_SCREENS,
+  inAppName,
   installCardVisible,
-  installPlatform,
+  installGuide,
+  iosMajor,
   isIosSafari,
+  manualGuide,
   shortName,
   splashMedia,
   splashScreen,
@@ -16,6 +19,17 @@ const IPHONE_CHROME =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0 Mobile/15E148 Safari/604.1';
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
+// iOS 26 keeps "OS 18_6" in the line; Safari's own version says 26.
+const IPHONE_SAFARI_26 =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
+const IPHONE_FACEBOOK =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/470.0.0.40.97;FBBV/1;FBDV/iPhone14,5;FBMD/iPhone;FBSN/iOS;FBSV/17.5;FBSS/3;FBCR/;FBID/phone;FBLC/en_US;FBOP/80]';
+const ANDROID_MESSENGER =
+  'Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/470.0]';
+const SAMSUNG =
+  'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0 Mobile Safari/537.36';
+const DESKTOP_CHROME =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 describe('install rules', () => {
   it('shows iPhone steps only in Safari', () => {
@@ -24,31 +38,44 @@ describe('install rules', () => {
     expect(isIosSafari(ANDROID_CHROME)).toBe(false);
   });
 
-  it('picks the platform', () => {
-    expect(installPlatform({ standalone: true, hasPrompt: true, userAgent: ANDROID_CHROME })).toBe(
-      'installed',
-    );
-    expect(installPlatform({ standalone: false, hasPrompt: true, userAgent: ANDROID_CHROME })).toBe(
-      'prompt',
-    );
-    expect(installPlatform({ standalone: false, hasPrompt: false, userAgent: IPHONE_SAFARI })).toBe(
-      'ios',
-    );
-    expect(
-      installPlatform({ standalone: false, hasPrompt: false, userAgent: ANDROID_CHROME }),
-    ).toBe('none');
+  it('picks the steps for each phone and browser', () => {
+    const pick = (userAgent: string, hasPrompt = false, standalone = false) =>
+      installGuide({ standalone, hasPrompt, userAgent });
+    expect(pick(ANDROID_CHROME, true, true)).toBe('installed');
+    expect(pick(ANDROID_CHROME, true)).toBe('prompt');
+    expect(pick(ANDROID_CHROME)).toBe('android');
+    expect(pick(SAMSUNG)).toBe('samsung');
+    expect(pick(SAMSUNG, true)).toBe('prompt');
+    expect(manualGuide(SAMSUNG)).toBe('samsung');
+    expect(manualGuide(ANDROID_CHROME)).toBe('android');
+    expect(pick(IPHONE_SAFARI)).toBe('ios_old');
+    expect(pick(IPHONE_SAFARI_26)).toBe('ios_safari');
+    expect(pick(IPHONE_CHROME)).toBe('ios_chrome');
+    expect(pick(IPHONE_FACEBOOK)).toBe('in_app');
+    // A web view never gets the pop-up, even if it says it has one.
+    expect(pick(ANDROID_MESSENGER, true)).toBe('in_app');
+    expect(pick(DESKTOP_CHROME)).toBe('desktop');
   });
 
-  it('hides the card when installed, unsupported or hidden in the last 30 days', () => {
+  it('reads Safari 26 and names the app that opened the link', () => {
+    expect(iosMajor(IPHONE_SAFARI_26)).toBe(26);
+    expect(iosMajor(IPHONE_SAFARI)).toBe(17);
+    expect(inAppName(IPHONE_FACEBOOK)).toBe('Facebook');
+    expect(inAppName(ANDROID_MESSENGER)).toBe('Messenger');
+    expect(inAppName(ANDROID_CHROME)).toBeNull();
+  });
+
+  it('hides the card when installed, on a computer or hidden in the last 30 days', () => {
     const now = '2026-10-26T00:00:00.000Z';
-    expect(installCardVisible({ platform: 'prompt', dismissedAt: null, now })).toBe(true);
-    expect(installCardVisible({ platform: 'installed', dismissedAt: null, now })).toBe(false);
-    expect(installCardVisible({ platform: 'none', dismissedAt: null, now })).toBe(false);
+    expect(installCardVisible({ guide: 'prompt', dismissedAt: null, now })).toBe(true);
+    expect(installCardVisible({ guide: 'android', dismissedAt: null, now })).toBe(true);
+    expect(installCardVisible({ guide: 'installed', dismissedAt: null, now })).toBe(false);
+    expect(installCardVisible({ guide: 'desktop', dismissedAt: null, now })).toBe(false);
     expect(
-      installCardVisible({ platform: 'ios', dismissedAt: '2026-10-20T00:00:00.000Z', now }),
+      installCardVisible({ guide: 'ios_safari', dismissedAt: '2026-10-20T00:00:00.000Z', now }),
     ).toBe(false);
     expect(
-      installCardVisible({ platform: 'ios', dismissedAt: '2026-09-20T00:00:00.000Z', now }),
+      installCardVisible({ guide: 'ios_safari', dismissedAt: '2026-09-20T00:00:00.000Z', now }),
     ).toBe(true);
   });
 

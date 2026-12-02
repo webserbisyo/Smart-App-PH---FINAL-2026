@@ -1,6 +1,6 @@
 'use client';
 
-import { isIosSafari } from './install-rules';
+import { isInApp, isIos } from './install-rules';
 import { isStandalone } from './install-store';
 
 // Order status notifications (T13). iPhone only allows them once the shop is on the home screen.
@@ -8,7 +8,9 @@ export const PUSH_STATES = ['unsupported', 'needs_install', 'denied', 'ask', 'gr
 export type PushState = (typeof PUSH_STATES)[number];
 
 export function pushState(): PushState {
-  if (isIosSafari(navigator.userAgent) && !isStandalone()) return 'needs_install';
+  // Every iPhone browser (Safari, Chrome…) only allows them in the app added to the Home Screen.
+  if (isIos(navigator.userAgent) && !isStandalone()) return 'needs_install';
+  if (isInApp(navigator.userAgent)) return 'unsupported';
   if (
     !('serviceWorker' in navigator) ||
     !('PushManager' in window) ||

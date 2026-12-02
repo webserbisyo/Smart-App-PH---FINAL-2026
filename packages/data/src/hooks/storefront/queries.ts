@@ -236,6 +236,18 @@ export function useJoin(slug: string) {
   });
 }
 
+/** The welcome stamp once this phone's notifications are on (T141); the card updates in place. */
+export function useClaimWelcomeStamp(slug: string) {
+  const { storefront } = useShopAdapters();
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: () => storefront.claimWelcomeStamp({ slug }),
+    onSuccess: (account) => client.setQueryData(qk.account(slug), account),
+  });
+}
+
 /** Saves the member's picture on their account (T95); null goes back to the Fun face. */
 export function useSaveMyAvatar(slug: string) {
   const { storefront } = useShopAdapters();

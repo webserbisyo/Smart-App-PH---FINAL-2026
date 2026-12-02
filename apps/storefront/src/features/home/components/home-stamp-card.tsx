@@ -45,6 +45,12 @@ function HomeStampCardContent({ slug, stampCard }: HomeStampCardProps) {
     body = pending > 0 ? W.pending(pending) : reward.title;
     action = W.view;
   }
+  // T141: joined, but the welcome stamp waits for notifications; Get the app has the steps.
+  const waiting = Boolean(account?.welcomeWaiting) && !ready && status === 'on';
+  if (waiting) {
+    body = W.waitingBody;
+    action = W.getStamp;
+  }
 
   return (
     <StampCard
@@ -60,10 +66,10 @@ function HomeStampCardContent({ slug, stampCard }: HomeStampCardProps) {
       action={
         <Button
           size="lg"
-          variant={account && !ready ? 'outline' : 'default'}
+          variant={account && !ready && !waiting ? 'outline' : 'default'}
           className="h-11"
           nativeButton={false}
-          render={<Link href={href} />}
+          render={<Link href={waiting ? `/${slug}/app` : href} />}
         >
           {action}
         </Button>

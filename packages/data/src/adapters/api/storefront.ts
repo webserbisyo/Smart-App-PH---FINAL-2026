@@ -42,6 +42,11 @@ async function currentSubscription(): Promise<PushSubscriptionJSON | null> {
   return subscription ? subscription.toJSON() : null;
 }
 
+/** A push step that failed on the phone itself, worded from its code like a server answer (T141). */
+function blocked(code: 'push_blocked' | 'push_not_reached'): ApiRequestError {
+  return new ApiRequestError({ status: 0, code, message: code });
+}
+
 /** The base64url key from the API as the bytes `pushManager.subscribe` takes. */
 function keyBytes(key: string): Uint8Array<ArrayBuffer> {
   const base64 = (key + '='.repeat((4 - (key.length % 4)) % 4))
@@ -115,6 +120,28 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
         ...(avatar ? { avatar } : {}),
       }),
     getMyAccount: ({ slug }) => call(`${shop(slug)}/me`, MemberAccountSchema.nullable(), 'GET'),
+    // Notifications on for this phone on the customer's tap, then the server sends the welcome push (T141).
+    async claimWelcomeStamp({ slug }) {
+      let subscription = await currentSubscription();
+      if (!subscription) {
+        if (typeof window === 'undefined' || !('PushManager' in window)) {
+          throw blocked('push_blocked');
+        }
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          throw blocked('push_blocked');
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const { key } = await call('/push/key', PushKeySchema, 'GET');
+        if (!key) throw blocked('push_not_reached');
+        const made = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: keyBytes(key),
+        });
+        subscription = made.toJSON();
+      }
+      return call(`${shop(slug)}/me/welcome`, MemberAccountSchema, 'POST', { subscription });
+    },
     saveMyAvatar: ({ slug, avatar }) =>
       call(`${shop(slug)}/me/avatar`, MemberAccountSchema, 'PUT', { avatar }),
     saveAddress: ({ slug, address }) =>

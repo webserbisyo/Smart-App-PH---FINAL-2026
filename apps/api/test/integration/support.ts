@@ -257,3 +257,17 @@ export function nextPhone(): string {
   phoneSeq = (phoneSeq + 1) % 10_000_000;
   return `0919${String(phoneSeq).padStart(7, '0')}`;
 }
+
+/** A phone's push subscription on a real push service's address (the test sender only records it). */
+export function pushSubscription(endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`) {
+  return {
+    endpoint,
+    expirationTime: null,
+    keys: { p256dh: `B${'a'.repeat(86)}`, auth: 'abcdefghijklmnopqrstuv' },
+  };
+}
+
+/** The member turns on notifications on their phone: the welcome stamp lands (T141). */
+export async function welcomeOn(agent: ReturnType<typeof phone>, slug: string): Promise<void> {
+  await agent.post(`/s/${slug}/me/welcome`).send({ subscription: pushSubscription() }).expect(200);
+}

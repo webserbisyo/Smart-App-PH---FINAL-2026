@@ -9,6 +9,7 @@ import {
   LogOutIcon,
   ReceiptTextIcon,
   ShieldCheckIcon,
+  SmartphoneIcon,
 } from 'lucide-react';
 import { artPath, errorWords, formatManila, words } from '@smartapp/core';
 import {
@@ -188,6 +189,19 @@ export function AccountScreen() {
         <Link href={`/${slug}/orders`} className={`${ROW} hover:bg-muted/50`}>
           <ReceiptTextIcon aria-hidden="true" className="size-5 text-shop-10-text" />
           <span className="flex-1 font-medium">{words.storefrontShell.myOrders}</span>
+          <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+        </Link>
+        {/* T141: the install and notification steps, always here even after the card was hidden. */}
+        <Link href={`/${slug}/app`} className={`${ROW} hover:bg-muted/50`}>
+          <SmartphoneIcon aria-hidden="true" className="size-5 text-shop-10-text" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium">{W.appRow}</span>
+            <span className="text-sm text-muted-foreground">
+              {member.welcomeWaiting
+                ? words.join.waitingTitle
+                : W.appLine(shop.storefront.info.name)}
+            </span>
+          </span>
           <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
         </Link>
         <Suspense
