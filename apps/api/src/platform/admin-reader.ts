@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   EMAIL_DAILY_LIMIT,
   ADMIN_SHOP_FILTERS,
@@ -45,6 +46,7 @@ import { notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { MetaSender } from './meta-sender.js';
 import { PlanReader, day, iso } from './plan-reader.js';
+import { testToolsAllowed } from './test-tools-env.js';
 
 const TimeSchema = z.union([z.string(), z.date()]);
 const Num = z.coerce.number();
@@ -223,7 +225,12 @@ export class AdminReader {
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
     @Inject(MetaSender) private readonly meta: MetaSender,
     @Inject(EmailCounter) private readonly emailCount: EmailCounter,
-  ) {}
+    @Inject(ConfigService) config: ConfigService,
+  ) {
+    this.testTools = testToolsAllowed(config.get<string>('APP_ENV'));
+  }
+  // Staging and laptops: the billing Test tools card on test shops (T140).
+  private readonly testTools: boolean;
 
   async rows(where: SQL = sql``): Promise<{ row: AdminShopRow; db: ShopDbRow }[]> {
     const result = await this.db.tx.execute(shopsQuery(where));
@@ -257,10 +264,13 @@ export class AdminReader {
         ownerEmail: ownerEmail ?? 'unknown@webserbisyo.com',
         ownerPhone: phoneOrNull(r.phone) ?? phoneOrNull(r.lead_phone),
         stage,
-        planStatus: stage === 'live' ? planStatus({ trialEndsAt, paidUntil }, now) : null,
+        planStatus:
+          stage === 'live'
+            ? planStatus({ trialEndsAt, paidUntil, pendingSentAt: p?.submittedAt ?? null }, now)
+            : null,
         trialEndsAt,
         paidUntil,
-        graceUntil: planGraceUntil(end),
+        graceUntil: planGraceUntil(end, p?.submittedAt ?? null),
         priceMonthly: r.price_monthly,
         storageUsedBytes: storageUsed,
         storageLimitBytes: r.storage_limit_bytes,
@@ -360,6 +370,7 @@ export class AdminReader {
       activity,
       remindedAt: iso(found.db.reminded_at),
       undo: await this.undoOf(shopId),
+      testTools: this.testTools && found.row.isTest && found.row.stage === 'live',
     });
   }
 

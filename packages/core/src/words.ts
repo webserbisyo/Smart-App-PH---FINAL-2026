@@ -2584,6 +2584,8 @@ export const ordersWords = {
       resume: 'Resume',
       busyUntil: (time: string) => `Busy until ${time}`,
       paused: 'Paused',
+      // T140: the unpaid plan paused the shop; the button opens Plan instead of the menu.
+      planPaused: 'Paused · Pay plan',
     },
   },
 } as const;
@@ -2667,6 +2669,12 @@ export const planEmailWords = {
       line: (end: string, amount: string) =>
         `Your plan ended on ${end}. Your shop still takes orders for a few more days. Pay ${amount} in Plan so it does not pause.`,
     },
+    // T140: the last day of grace, the final notice before the pause.
+    grace_last: {
+      subject: () => 'Your shop pauses tomorrow',
+      line: (end: string, amount: string) =>
+        `Your plan ended on ${end}. Today is the last day your shop takes orders. Pay ${amount} in Plan today so it does not pause tomorrow.`,
+    },
     paused: {
       subject: () => 'Your shop is paused',
       line: (end: string, amount: string) =>
@@ -2720,8 +2728,21 @@ export const planEmailWords = {
       // T139: emails on Resend's day that just ended, against its free daily limit.
       emails: number;
       emailLimit: number;
+      // T140: payments waiting over a day, and shops open only because a payment waits.
+      oldChecks: number;
+      held: number;
     }) =>
       [
+        ...(parts.held > 0
+          ? [
+              `${parts.held} ${parts.held === 1 ? 'shop is' : 'shops are'} open only because a payment waits for you. Check today, or they pause within 3 days of sending.`,
+            ]
+          : []),
+        ...(parts.oldChecks > 0
+          ? [
+              `${parts.oldChecks} ${parts.oldChecks === 1 ? 'payment has' : 'payments have'} waited over a day. Check them in Super Admin › Payments.`,
+            ]
+          : []),
         `Live shops: ${parts.live}`,
         `Emails sent yesterday: ${parts.emails} of ${parts.emailLimit}`,
         `Payments to check: ${parts.toCheck}`,
@@ -3925,13 +3946,16 @@ export const settingsWords = {
     pausedNotice:
       "Your shop is paused because the plan is unpaid. Customers see it but can't order. Pay to open it again.",
     trialNotice: (date: string) => `Your free trial ends on ${date}. Pay any time before then.`,
+    // T140: a payment waits for our check. Open (or held open) while we check; paused stays until approved.
+    checkingNotice: "We're checking your payment. Your shop keeps taking orders while we check.",
+    checkingPausedNotice: "We're checking your payment. Your shop opens again once it's approved.",
+    seePlan: 'See plan',
     includedCard: "What's in Starter",
     included: [
       'Your own ordering app and dashboard',
       'Unlimited orders and menu items',
       'Members and the stamp card',
       '500 MB for photos and payment proofs',
-      'New order emails',
     ],
     historyCard: 'Payments',
     noHistory: 'No payments yet.',
@@ -5544,6 +5568,22 @@ export const adminWords = {
       'For your own tries: Meta hears nothing from it and its money stays out of Today.',
     testOn: 'Marked as a test shop',
     testOff: 'No longer a test shop',
+    // T140: staging and sample data only.
+    testTools: 'Test tools',
+    testToolsLine:
+      "Moves this test shop's plan so you can see each state. Only on staging and sample data.",
+    testActions: {
+      trial_ending: 'Trial ends in 2 days',
+      due: 'Due in 3 days',
+      overdue: 'Overdue',
+      grace_last: 'Last day of grace',
+      paused: 'Paused',
+      held: 'Paused, payment waiting',
+      paid: 'Paid for a month',
+      payment: 'Add a waiting payment',
+      reminders: "Send today's reminder",
+    },
+    testDone: 'Done. The shop shows its new plan.',
     undoLine: (time: string) =>
       `Approved. Meta and the owner's email wait until ${time}, so you can still take it back.`,
     undo: 'Undo approval',
@@ -5897,6 +5937,9 @@ export const previewWords = {
     'plan-due': 'Plan: payment due',
     'plan-overdue': 'Plan: overdue',
     'plan-paused': 'Plan: paused',
+    'plan-checking': 'Plan: payment being checked',
+    'plan-held': 'Plan: paused, payment waiting',
+    'plan-rejected': 'Plan: payment rejected',
     'storage-full': 'Storage full',
     'export-fail': 'Export fails',
     'stage-setting-up': 'Shop still setting up',

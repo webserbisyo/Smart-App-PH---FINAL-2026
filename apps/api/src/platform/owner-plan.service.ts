@@ -172,7 +172,13 @@ export class OwnerPlanService {
     const setup = await this.reader.setup();
     const payments = await this.reader.payments(shopId);
     const thread = await this.reader.thread(shopId);
-    const plan = { trialEndsAt: book.trialEndsAt, paidUntil: book.paidUntil };
+    const pending = payments.find((p) => p.status === 'pending') ?? null;
+    // A payment waiting for the founder holds the pause (T140).
+    const plan = {
+      trialEndsAt: book.trialEndsAt,
+      paidUntil: book.paidUntil,
+      pendingSentAt: pending?.submittedAt ?? null,
+    };
     const end = book.paidUntil ?? (book.trialEndsAt ? manilaDate(book.trialEndsAt) : null);
     return PlanSchema.parse({
       name: SHOP_PLAN_TIER,
@@ -184,10 +190,10 @@ export class OwnerPlanService {
         book.stage === 'setting_up' || book.stage === 'asked' ? 'trial' : planStatus(plan, now),
       trialEndsAt: book.trialEndsAt,
       paidUntil: book.paidUntil,
-      graceUntil: planGraceUntil(end),
+      graceUntil: planGraceUntil(end, plan.pendingSentAt),
       payTo: setup.payTo,
       // The schema keeps the owner's fields only (Super Admin's facts drop off).
-      pending: payments.find((p) => p.status === 'pending') ?? null,
+      pending,
       history: payments,
       thread,
     });

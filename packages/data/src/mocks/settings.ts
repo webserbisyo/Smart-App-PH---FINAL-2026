@@ -36,6 +36,7 @@ import {
   hoursProblems,
   isFinal,
   manilaDate,
+  manilaToDate,
   normalisePhPhone,
   planCoversUntil,
   planAmount,
@@ -754,6 +755,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     // A payment waits until the founder approves it in Super Admin (T88).
     let trialEndsAt = o.trialEndsAt;
     let paidUntil = o.paidUntil;
+    // T140 demo states: a payment waiting (sent now, or on the last day of grace) or just rejected.
+    let extra: { status: 'pending' | 'rejected'; at: Date } | null = null;
     switch (scenario().plan) {
       case 'trial':
         trialEndsAt = new Date(t.getTime() + 10 * DAY).toISOString();
@@ -771,25 +774,79 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         trialEndsAt = null;
         paidUntil = addDays(today, -10);
         break;
+      case 'checking':
+        trialEndsAt = null;
+        paidUntil = addDays(today, -2);
+        extra = { status: 'pending', at: new Date(t.getTime() - 2 * 3_600_000) };
+        break;
+      case 'held':
+        trialEndsAt = null;
+        paidUntil = addDays(today, -9);
+        extra = { status: 'pending', at: manilaToDate(addDays(today, -2), '12:00') };
+        break;
+      case 'rejected':
+        trialEndsAt = null;
+        paidUntil = addDays(today, -2);
+        extra = { status: 'rejected', at: new Date(t.getTime() - 5 * 3_600_000) };
+        break;
       case 'default':
         break;
     }
     markSeenByUs(o, t);
-    const pending = o.history.find((p) => p.status === 'pending') ?? null;
+    let history = o.history;
+    let thread = o.thread;
+    if (extra && !history.some((p) => p.status === 'pending')) {
+      const shown: PlanPayment = {
+        id: `${o.slug}-plan-demo`,
+        months: 1,
+        amount: setup.priceMonthly,
+        method: 'gcash',
+        reference: '7034 551 902118',
+        status: extra.status,
+        submittedAt: extra.at.toISOString(),
+        coversUntil: planCoversUntil(paidUntil, 1, extra.at, trialEndsAt),
+        rejectReason: extra.status === 'rejected' ? 'unreadable' : null,
+        proofUrl: null,
+        receiptNo: null,
+        voidReason: null,
+      };
+      history = [...history, shown];
+      thread = [
+        ...thread,
+        billingLine('owner', 'payment', extra.at.toISOString(), { paymentId: shown.id }),
+        ...(extra.status === 'rejected'
+          ? [
+              billingLine(
+                'admin',
+                'rejected',
+                new Date(extra.at.getTime() + 3_600_000).toISOString(),
+                {
+                  paymentId: shown.id,
+                  reason: 'unreadable',
+                },
+              ),
+            ]
+          : []),
+      ];
+    }
+    const pending = history.find((p) => p.status === 'pending') ?? null;
     const end = paidUntil ?? (trialEndsAt ? manilaDate(trialEndsAt) : null);
     return PlanSchema.parse({
       name: 'starter',
       priceMonthly: setup.priceMonthly,
       sixMonthBonus: setup.sixMonthBonus,
       storageLimitBytes: PRO_STORAGE_BYTES,
-      status: planStatus({ trialEndsAt, paidUntil }, t),
+      status: planStatus(
+        { trialEndsAt, paidUntil, pendingSentAt: pending?.submittedAt ?? null },
+        t,
+      ),
       trialEndsAt,
       paidUntil,
-      graceUntil: planGraceUntil(end),
+      graceUntil: planGraceUntil(end, pending?.submittedAt ?? null),
       payTo: setup.payTo,
       pending,
-      history: [...o.history].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
-      thread: o.thread,
+      history: [...history].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
+      thread,
     });
   }
 

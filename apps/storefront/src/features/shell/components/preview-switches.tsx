@@ -17,6 +17,8 @@ const SCENARIOS = [
   'closed',
   'nocard',
   'basket',
+  // The unpaid plan paused the shop (T140): what customers see.
+  'plan-paused',
 ] as const satisfies readonly (keyof typeof previewWords.scenarios)[];
 
 const CUSTOMERS = [

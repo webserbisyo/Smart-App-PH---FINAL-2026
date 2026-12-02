@@ -76,6 +76,9 @@ const MOCK_VALUES = [
   'plan-due',
   'plan-overdue',
   'plan-paused',
+  'plan-checking',
+  'plan-held',
+  'plan-rejected',
   'storage-full',
   'export-fail',
   'stage-setting-up',
@@ -135,6 +138,15 @@ export function parseMockScenario(params: URLSearchParams): UrlScenario {
       break;
     case 'plan-paused':
       out.scenario.plan = 'paused';
+      break;
+    case 'plan-checking':
+      out.scenario.plan = 'checking';
+      break;
+    case 'plan-held':
+      out.scenario.plan = 'held';
+      break;
+    case 'plan-rejected':
+      out.scenario.plan = 'rejected';
       break;
     case 'storage-full':
       out.scenario.storage = 'full';

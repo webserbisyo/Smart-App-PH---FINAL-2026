@@ -23,7 +23,17 @@ export const MOCK_AREAS = [
   'all',
 ] as const;
 // Settings demo states (T66, T67): the plan's place in its month, and a full storage.
-export const MOCK_PLAN_STATES = ['default', 'trial', 'due', 'overdue', 'paused'] as const;
+// T140: a payment waiting for the check, paused but held open by one, and a rejected payment.
+export const MOCK_PLAN_STATES = [
+  'default',
+  'trial',
+  'due',
+  'overdue',
+  'paused',
+  'checking',
+  'held',
+  'rejected',
+] as const;
 export const MOCK_STORAGE_STATES = ['default', 'full'] as const;
 export const DEMO_CUSTOMER_STATES = [
   'guest',

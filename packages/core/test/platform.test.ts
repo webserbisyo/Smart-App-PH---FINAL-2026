@@ -76,6 +76,8 @@ describe('plan reminders (T118 Q9)', () => {
     expect(planReminderStage(paid, mnl('2026-12-13 09:00'))?.stage).toBe('due_7d');
     expect(planReminderStage(paid, mnl('2026-12-20 09:00'))?.stage).toBe('end_day');
     expect(planReminderStage(paid, mnl('2026-12-23 09:00'))?.stage).toBe('grace_3d');
+    // The final notice on the last day of grace (T140), then paused the next day.
+    expect(planReminderStage(paid, mnl('2026-12-27 09:00'))?.stage).toBe('grace_last');
     expect(planReminderStage(paid, mnl('2026-12-28 09:00'))?.stage).toBe('paused');
     expect(planReminderStage(paid, mnl('2026-12-18 09:00'))).toBeNull();
   });

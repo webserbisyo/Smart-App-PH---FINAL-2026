@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Link } from '@tanstack/react-router';
 import { CoffeeIcon, PauseCircleIcon, PlayCircleIcon } from 'lucide-react';
 import type { OpenState, PauseMode } from '@smartapp/core';
 import {
@@ -44,6 +45,8 @@ export function BusyMenu({ slug, openState: given, className }: BusyMenuProps) {
   const openState = given ?? ownState;
 
   const isPaused = openState?.paused === true;
+  // The unpaid plan paused the shop (T140): Busy and Resume cannot change that, so the button opens Plan.
+  const planPaused = sf?.pause.plan === true;
   const isBusy = Boolean(openState?.busyUntil);
   const busyUntilText = openState?.busyUntil ? formatClock(openState.busyUntil) : null;
 
@@ -52,6 +55,23 @@ export function BusyMenu({ slug, openState: given, className }: BusyMenuProps) {
       .mutateAsync({ mode })
       .then((open) => notify({ title: pauseToast(open), tone: 'success' }))
       .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
+
+  if (planPaused)
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        nativeButton={false}
+        render={<Link to="/settings/plan" />}
+        className={cn(
+          'h-11 min-w-11 gap-1.5 rounded-lg border-destructive/30 bg-destructive/10 text-xs font-semibold text-destructive md:h-9 md:min-w-0',
+          className,
+        )}
+      >
+        <PauseCircleIcon className="size-3.5 text-destructive" />
+        <span className="sr-only md:not-sr-only">{ordersWords.states.busyMenu.planPaused}</span>
+      </Button>
+    );
 
   return (
     <DropdownMenu>

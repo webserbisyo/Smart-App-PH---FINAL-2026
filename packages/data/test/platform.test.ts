@@ -187,4 +187,33 @@ describe('Super Admin mock (T88 to T92)', () => {
     const leads = await s.platform.listLeads();
     expect(leads[0]?.fullName).toBe('Ana Reyes');
   });
+
+  it('billing Test tools move a test shop through every plan state (T140)', async () => {
+    const s = store();
+    const { rows } = await s.platform.listAdminShops({ filter: 'all' });
+    const live = rows.find((r) => r.stage === 'live' && !r.hasDemoData && r.pending === null);
+    expect(live).toBeDefined();
+    const shopId = live?.id ?? '';
+    // Not a test shop: no card, and the tools refuse.
+    expect((await s.platform.getAdminShop({ shopId })).testTools).toBe(false);
+    expect(await errorCode(s.platform.testPlan({ shopId, action: 'paused' }))).toBe(
+      'invalid_transition',
+    );
+    expect((await s.platform.setTestShop({ shopId, isTest: true })).testTools).toBe(true);
+    const status = async (action: Parameters<typeof s.platform.testPlan>[0]['action']) =>
+      (await s.platform.testPlan({ shopId, action })).planStatus;
+    expect(await status('trial_ending')).toBe('trial');
+    expect(await status('due')).toBe('due');
+    expect(await status('overdue')).toBe('overdue');
+    expect(await status('grace_last')).toBe('overdue');
+    expect(await status('paused')).toBe('paused');
+    // Paused, but the payment went in on the last day of grace: open while it waits.
+    const held = await s.platform.testPlan({ shopId, action: 'held' });
+    expect(held.planStatus).toBe('overdue');
+    expect(held.pending).not.toBeNull();
+    expect(await errorCode(s.platform.testPlan({ shopId, action: 'payment' }))).toBe(
+      'payment_not_pending',
+    );
+    expect(await status('paid')).toBe('active');
+  });
 });

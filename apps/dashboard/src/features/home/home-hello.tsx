@@ -11,7 +11,7 @@ import {
   type HomeSummary,
   type OpenState,
 } from '@smartapp/core';
-import { errorCodeOf, useSetPause } from '@smartapp/data';
+import { errorCodeOf, useSetPause, useStorefront } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { notify } from '@smartapp/ui/compositions/notify';
@@ -113,8 +113,10 @@ export function PauseNotice({
   online: boolean;
 }) {
   const setPause = useSetPause(slug);
+  // The unpaid plan paused the shop (T140): the plan notice above says so, and Resume could not open it.
+  const planPaused = useStorefront(slug).data?.storefront.pause.plan === true;
   const busyUntil = open?.busyUntil ?? null;
-  if (!open || (!open.paused && !busyUntil)) return null;
+  if (!open || planPaused || (!open.paused && !busyUntil)) return null;
   const resume = () =>
     setPause
       .mutateAsync({ mode: 'resume' })

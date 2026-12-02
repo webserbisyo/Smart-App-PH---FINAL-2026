@@ -231,6 +231,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     voidPlanPayment: async (input) => (await real()).platform.voidPlanPayment(input),
     notYetGoLive: async (input) => (await real()).platform.notYetGoLive(input),
     setTestShop: async (input) => (await real()).platform.setTestShop(input),
+    testPlan: async (input) => (await real()).platform.testPlan(input),
     recordPlanPayment: async (input) => (await real()).platform.recordPlanPayment(input),
     extendPlan: async (input) => (await real()).platform.extendPlan(input),
     sendPlanReminder: async (input) => (await real()).platform.sendPlanReminder(input),

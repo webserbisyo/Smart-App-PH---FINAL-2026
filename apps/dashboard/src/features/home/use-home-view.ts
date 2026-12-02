@@ -68,7 +68,8 @@ export function useHomeView(): HomeView {
         prizesToGive: summary?.members.prizesToGive ?? 0,
         soldOut: summary?.soldOut.length ?? 0,
         noticeTomorrow: summary?.noticeTomorrow ?? 0,
-        plan: plan.data ? PLAN_NEEDS.has(plan.data.status) : false,
+        // A payment waiting for our check is not a need: the plan notice says we're checking (T140).
+        plan: plan.data ? PLAN_NEEDS.has(plan.data.status) && !plan.data.pending : false,
         storage: storage.data
           ? STORAGE_NEEDS.has(storageLevel(storage.data.usedBytes, storage.data.limitBytes))
           : false,

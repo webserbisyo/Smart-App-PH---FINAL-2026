@@ -14,6 +14,7 @@ import {
   RotateCcwIcon,
   ShieldCheckIcon,
   StoreIcon,
+  FlaskConicalIcon,
   Trash2Icon,
   WalletIcon,
   XCircleIcon,
@@ -30,6 +31,7 @@ import {
   goLiveWords,
   metaDaysLeft,
   PLAN_REJECT_REASONS,
+  TEST_PLAN_ACTIONS,
   SupportChangeAreaEnum,
   signupWords,
   supportWords,
@@ -50,6 +52,7 @@ import {
   useSendOwnerCode,
   useSendPlanReminder,
   useSetTestShop,
+  useTestPlan,
   useUndoPlanApproval,
 } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -552,6 +555,7 @@ function Overview({
       </section>
 
       {!shop.hasDemoData ? <TestShopSwitch shop={shop} /> : null}
+      {shop.testTools ? <TestTools shop={shop} /> : null}
 
       <ExtraDaysDialog
         shop={shop}
@@ -610,6 +614,45 @@ function TestShopSwitch({ shop }: { shop: AdminShopDetail }) {
         }
       />
     </Field>
+  );
+}
+
+/**
+ * Billing Test tools (T140): staging and sample data only, on a live test shop. Each button moves the plan
+ * (or adds a waiting payment, or sends today's reminder) so every state can be seen; Approve, Reject, Undo
+ * and Void stay the real buttons above.
+ */
+function TestTools({ shop }: { shop: AdminShopDetail }) {
+  const online = useOnlineStatus();
+  const run = useTestPlan();
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-3">
+      <div className="flex items-start gap-2">
+        <FlaskConicalIcon className="mt-0.5 size-4 text-muted-foreground" />
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-sm font-semibold text-foreground">{P.testTools}</h3>
+          <p className="text-sm text-muted-foreground">{P.testToolsLine}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {TEST_PLAN_ACTIONS.map((action) => (
+          <Button
+            key={action}
+            variant="outline"
+            className="h-11 justify-start md:h-9"
+            disabled={!online || run.isPending}
+            onClick={() =>
+              void run
+                .mutateAsync({ shopId: shop.id, action })
+                .then(() => notify({ title: P.testDone, tone: 'success' }))
+                .catch(failed)
+            }
+          >
+            {P.testActions[action]}
+          </Button>
+        ))}
+      </div>
+    </section>
   );
 }
 
