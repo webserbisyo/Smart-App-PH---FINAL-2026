@@ -76,6 +76,9 @@ export function SplashScreen({
       aria-hidden="true"
       data-motion={opening.motion}
       data-play={play}
+      // InstallWatcher sets data-ready outside React, sometimes before this part hydrates (the intermittent
+      // hydration warning in CI): React leaves that one attribute alone.
+      suppressHydrationWarning
       style={cssVars({ '--splash-bg': colours.background, '--splash-fg': colours.foreground })}
       className={cn('fixed inset-0 z-splash bg-(--splash-bg) text-(--splash-fg)', className)}
     >
