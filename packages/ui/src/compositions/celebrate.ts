@@ -1,15 +1,23 @@
 // Confetti for the two happy moments. canvas-confetti loads only when one is called, and never fires under
 // reduced motion (disableForReducedMotion).
 
+import type { CreateTypes } from 'canvas-confetti';
+
 export interface Point {
   // 0..1 of the viewport, like canvas-confetti's origin.
   x: number;
   y: number;
 }
 
+// One instance that draws on the page itself. The library's default runs in a blob: worker, which the
+// dashboard's Content Security Policy (worker-src 'self') blocks with a console error.
+let instance: CreateTypes | null = null;
+
 async function confetti() {
+  if (instance) return instance;
   const mod = await import('canvas-confetti');
-  return mod.default;
+  instance = mod.default.create(undefined, { resize: true, useWorker: false });
+  return instance;
 }
 
 const Z_CONFETTI = 70; // --z-confetti

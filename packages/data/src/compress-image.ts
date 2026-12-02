@@ -151,3 +151,16 @@ export function cropImage(
     img.src = src;
   });
 }
+
+/**
+ * A data: picture (what cropImage gives) as a file to upload. Read here, not with fetch, because the page's
+ * rules can block fetching a data: address.
+ */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const comma = dataUrl.indexOf(',');
+  const type = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? 'image/jpeg';
+  const bytes = atob(dataUrl.slice(comma + 1));
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) out[i] = bytes.charCodeAt(i);
+  return new Blob([out], { type });
+}

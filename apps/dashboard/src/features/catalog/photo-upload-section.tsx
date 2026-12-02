@@ -16,7 +16,13 @@ import {
   errorWords,
   settingsWords,
 } from '@smartapp/core';
-import { cropImage, errorCodeOf, prepareImage, useCreateUploadUrl } from '@smartapp/data';
+import {
+  cropImage,
+  dataUrlToBlob,
+  errorCodeOf,
+  prepareImage,
+  useUploadImage,
+} from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Badge } from '@smartapp/ui/components/badge';
 import { Progress } from '@smartapp/ui/components/progress';
@@ -52,6 +58,8 @@ export interface PhotoUploadSectionProps {
   photos: string[];
   onChange: (photos: string[]) => void;
   disabled?: boolean | undefined;
+  /** True while a photo is still on its way to storage, or failed and waits for Retry or Remove. */
+  onPendingChange?: ((pending: boolean) => void) | undefined;
 }
 
 const MAX_PHOTOS = 5;
@@ -67,7 +75,12 @@ interface UploadState {
   blob?: Blob;
 }
 
-export function PhotoUploadSection({ photos, onChange, disabled }: PhotoUploadSectionProps) {
+export function PhotoUploadSection({
+  photos,
+  onChange,
+  disabled,
+  onPendingChange,
+}: PhotoUploadSectionProps) {
   const [uploads, setUploads] = React.useState<Map<string, UploadState>>(new Map());
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [isCompressing, setIsCompressing] = React.useState(false);
@@ -77,7 +90,20 @@ export function PhotoUploadSection({ photos, onChange, disabled }: PhotoUploadSe
   const [cropArea, setCropArea] = React.useState<CropperAreaData | null>(null);
   const cropAction = useAsyncAction();
 
-  const createUpload = useCreateUploadUrl();
+  const sendImage = useUploadImage();
+  // The newest list, so an upload that ends later swaps its own photo without undoing other changes.
+  const photosRef = React.useRef(photos);
+  React.useLayoutEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+  const setPhotos = (next: string[]) => {
+    photosRef.current = next;
+    onChange(next);
+  };
+
+  React.useEffect(() => {
+    onPendingChange?.(uploads.size > 0);
+  }, [uploads, onPendingChange]);
 
   const setUpload = (url: string, state: UploadState | null) =>
     setUploads((prev) => {
@@ -87,11 +113,18 @@ export function PhotoUploadSection({ photos, onChange, disabled }: PhotoUploadSe
       return next;
     });
 
+  // Room, the file straight to storage, then NestJS checks it (T116). The phone's own copy (a blob:
+  // address) is swapped for the saved address, because an item only saves addresses from our storage.
   const upload = async (url: string, blob: Blob) => {
     setUpload(url, { uploading: true, progress: 30, failed: false, blob });
     try {
-      await createUpload.mutateAsync({ kind: 'item', bytes: blob.size });
+      const sent = await sendImage.mutateAsync({ kind: 'item', blob });
       setUpload(url, null);
+      if (sent.sample) return;
+      if (photosRef.current.includes(url)) {
+        setPhotos(photosRef.current.map((p) => (p === url ? sent.ref : p)));
+      }
+      URL.revokeObjectURL(url);
     } catch (err) {
       setErrorMsg(errorWords(errorCodeOf(err)));
       setUpload(url, { uploading: false, progress: 0, failed: true, blob });
@@ -121,7 +154,7 @@ export function PhotoUploadSection({ photos, onChange, disabled }: PhotoUploadSe
     }
     setIsCompressing(false);
     if (!added.length) return;
-    onChange([...photos, ...added.map((a) => a.url)]);
+    setPhotos([...photosRef.current, ...added.map((a) => a.url)]);
     for (const a of added) void upload(a.url, a.blob);
   };
 
@@ -131,13 +164,13 @@ export function PhotoUploadSection({ photos, onChange, disabled }: PhotoUploadSe
       setUpload(target, null);
       if (target.startsWith('blob:')) URL.revokeObjectURL(target);
     }
-    onChange(photos.filter((_, i) => i !== index));
+    setPhotos(photos.filter((_, i) => i !== index));
   };
 
   const handleMakeCover = (index: number) => {
     const target = photos[index];
     if (!target || index === 0) return;
-    onChange([target, ...photos.filter((_, i) => i !== index)]);
+    setPhotos([target, ...photos.filter((_, i) => i !== index)]);
   };
 
   const openCrop = (index: number) => {
@@ -154,9 +187,14 @@ export function PhotoUploadSection({ photos, onChange, disabled }: PhotoUploadSe
     try {
       const side = Math.min(PHOTO_SIDE, Math.round(cropArea.width));
       const cropped = await cropAction.run(() => cropImage(cropTarget.src, cropArea, side));
+      // The crop comes back as a picture in memory: it goes to storage like a new photo.
+      const blob = dataUrlToBlob(cropped);
+      const url = URL.createObjectURL(blob);
       const previous = photos[cropTarget.index];
+      if (previous) setUpload(previous, null);
       if (previous?.startsWith('blob:')) URL.revokeObjectURL(previous);
-      onChange(photos.map((p, i) => (i === cropTarget.index ? cropped : p)));
+      setPhotos(photos.map((p, i) => (i === cropTarget.index ? url : p)));
+      void upload(url, blob);
       setCropTarget(null);
     } catch {
       setCropTarget(null);

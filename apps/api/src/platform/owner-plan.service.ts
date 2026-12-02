@@ -178,7 +178,8 @@ export class OwnerPlanService {
       priceMonthly: book.priceMonthly,
       sixMonthBonus: setup.sixMonthBonus,
       storageLimitBytes: book.storageLimitBytes,
-      status: planStatus(plan, now),
+      // Before go-live the free days have not started, so nothing is due yet: never "paused, unpaid".
+      status: book.stage === 'setting_up' || book.stage === 'asked' ? 'trial' : planStatus(plan, now),
       trialEndsAt: book.trialEndsAt,
       paidUntil: book.paidUntil,
       graceUntil: planGraceUntil(end),

@@ -15,7 +15,14 @@ import {
   type CategoryIconStyle,
   type IconKey,
 } from '@smartapp/core';
-import { useSaveCategory, useOwnerCategories, cropImage, errorCodeOf } from '@smartapp/data';
+import {
+  useSaveCategory,
+  useOwnerCategories,
+  useUploadImage,
+  cropImage,
+  dataUrlToBlob,
+  errorCodeOf,
+} from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
 import { Input } from '@smartapp/ui/components/input';
@@ -407,6 +414,7 @@ function IconUpload({
   const [crop, setCrop] = React.useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [area, setArea] = React.useState<CropperAreaData | null>(null);
   const applyAction = useAsyncAction();
+  const send = useUploadImage();
 
   React.useEffect(() => {
     return () => {
@@ -424,11 +432,20 @@ function IconUpload({
   const handleUse = async () => {
     if (!source || !area) return;
     try {
-      const ref = await applyAction.run(() => cropImage(source, area, 128));
-      onPick({ kind: 'image', ref });
+      // The crop goes to storage first: a category only saves an address from our storage (T116).
+      const sent = await applyAction.run(async () => {
+        const cropped = await cropImage(source, area, 128);
+        const uploaded = await send.mutateAsync({ kind: 'category', blob: dataUrlToBlob(cropped) });
+        return uploaded.sample ? cropped : uploaded.ref;
+      });
+      onPick({ kind: 'image', ref: sent });
       setSource(null);
-    } catch {
-      notify({ title: catalogWords.photoProcessFailed, tone: 'error' });
+    } catch (err) {
+      const code = errorCodeOf(err);
+      notify({
+        title: code === 'unknown' ? catalogWords.photoProcessFailed : errorWords(code),
+        tone: 'error',
+      });
     }
   };
 

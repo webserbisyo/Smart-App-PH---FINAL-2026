@@ -222,6 +222,8 @@ function ItemEditorForm({
   const [freeConfirmOpen, setFreeConfirmOpen] = React.useState(false);
   const [addOnSheetOpen, setAddOnSheetOpen] = React.useState(false);
   const [categorySheetOpen, setCategorySheetOpen] = React.useState(false);
+  // A photo still uploading (or failed) has no saved address yet, so Save waits for it.
+  const [photosPending, setPhotosPending] = React.useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
   const leaving = React.useRef(false);
   const errorRef = React.useRef<HTMLDivElement>(null);
@@ -280,6 +282,10 @@ function ItemEditorForm({
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (el instanceof HTMLInputElement || el instanceof HTMLButtonElement)
         el.focus({ preventScroll: true });
+      return;
+    }
+    if (photosPending) {
+      showError(catalogWords.photosPending);
       return;
     }
     if (!allowFree && draft.variants.some((v) => v.price === 0)) {
@@ -487,6 +493,7 @@ function ItemEditorForm({
               photos={form.photos}
               disabled={!isOnline}
               onChange={(photos) => update({ photos })}
+              onPendingChange={setPhotosPending}
             />
           </section>
 

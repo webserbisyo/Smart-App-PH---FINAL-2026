@@ -1537,6 +1537,7 @@ export const catalogWords = {
   photoMakeCover: 'Make cover',
   photoMakeCoverAria: (n: number) => `Make photo ${n} the cover`,
   photoUploading: 'Uploading…',
+  photosPending: 'Wait for the photos to finish uploading, or remove the one that failed.',
   photoAddMore: 'Add photo',
   photoShow: (n: number) => `Show photo ${n}`,
   photoRetry: 'Retry',
