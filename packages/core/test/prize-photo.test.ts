@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withPrizePhoto } from '../src/index.js';
+import { withPrizePhoto, withShopPrizePhoto } from '../src/index.js';
 
 const items = [
   { id: 'pint', photos: ['https://x/pint.jpg', 'https://x/pint-2.jpg'] },
@@ -34,5 +34,28 @@ describe('withPrizePhoto', () => {
     expect(
       withPrizePhoto(card({ kind: 'custom', itemId: null, image: null }), items).reward.image,
     ).toBeNull();
+  });
+});
+
+describe('withShopPrizePhoto', () => {
+  it("fills the shop's card from its own menu and leaves the shop alone otherwise", () => {
+    const shop = {
+      storefront: {
+        slug: 'halo',
+        stampCard: card({ kind: 'free_item', itemId: 'pint', image: null }),
+      },
+      catalog: { items },
+    };
+    const filled = withShopPrizePhoto(shop);
+    expect(filled.storefront.stampCard.reward.image).toBe('https://x/pint.jpg');
+    expect(filled.storefront.slug).toBe('halo');
+    const own = {
+      ...shop,
+      storefront: {
+        ...shop.storefront,
+        stampCard: card({ kind: 'free_item', itemId: 'pint', image: 'own.jpg' }),
+      },
+    };
+    expect(withShopPrizePhoto(own)).toBe(own);
   });
 });

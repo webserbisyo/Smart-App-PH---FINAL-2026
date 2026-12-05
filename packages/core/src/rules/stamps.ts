@@ -108,3 +108,16 @@ export function withPrizePhoto<Card extends { reward: Pick<Reward, 'kind' | 'ite
   const photo = items.find((item) => item.id === reward.itemId)?.photos[0];
   return photo ? { ...card, reward: { ...reward, image: photo } } : card;
 }
+
+/** `withPrizePhoto` on a whole shop, with its own menu. */
+export function withShopPrizePhoto<
+  Shop extends {
+    storefront: { stampCard: { reward: Pick<Reward, 'kind' | 'itemId' | 'image'> } };
+    catalog: { items: readonly { id: string; photos: readonly string[] }[] };
+  },
+>(shop: Shop): Shop {
+  const stampCard = withPrizePhoto(shop.storefront.stampCard, shop.catalog.items);
+  return stampCard === shop.storefront.stampCard
+    ? shop
+    : { ...shop, storefront: { ...shop.storefront, stampCard } };
+}

@@ -20,7 +20,6 @@ import {
   imageSources,
   normalisePhPhone,
   vocab,
-  withPrizePhoto,
   words,
   type MemberAccount,
   type OwnerAvatar,
@@ -90,8 +89,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
   const sendCode = useSendCode();
   const verifyCode = useVerifyCode();
   const join = useJoin(slug);
-  // The prize shows the free item's photo when the owner added no prize photo.
-  const card = withPrizePhoto(shop.storefront.stampCard, shop.catalog.items);
+  const card = shop.storefront.stampCard;
   const cardOn = card.status !== 'off';
 
   const [step, setStep] = useState<Step>('details');

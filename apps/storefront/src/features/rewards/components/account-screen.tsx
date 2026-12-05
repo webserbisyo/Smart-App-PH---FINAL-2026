@@ -11,7 +11,7 @@ import {
   ShieldCheckIcon,
   SmartphoneIcon,
 } from 'lucide-react';
-import { artPath, errorWords, formatManila, withPrizePhoto, words } from '@smartapp/core';
+import { artPath, errorWords, formatManila, words } from '@smartapp/core';
 import {
   errorCodeOf,
   useHydrated,
@@ -81,10 +81,7 @@ export function AccountScreen() {
           <p className="text-sm text-muted-foreground">{W.guestBody}</p>
         </div>
         <div id="account-guest">
-          <HomeStampCard
-            slug={slug}
-            stampCard={withPrizePhoto(shop.storefront.stampCard, shop.catalog.items)}
-          />
+          <HomeStampCard slug={slug} stampCard={shop.storefront.stampCard} />
         </div>
       </div>
     );
