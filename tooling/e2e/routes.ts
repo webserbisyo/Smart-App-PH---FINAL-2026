@@ -104,6 +104,8 @@ export const ROUTES: readonly SmokeRoute[] = [
   { name: 'kanto-smash my orders (member)', path: '/kanto-smash/orders?as=member', server: 'dev' },
   { name: 'kanto-smash join', path: '/kanto-smash/join', server: 'prod' },
   { name: 'tala-apparel join', path: '/tala-apparel/join', server: 'prod' },
+  { name: 'kanto-smash login', path: '/kanto-smash/login', server: 'prod' },
+  { name: 'tala-apparel login', path: '/tala-apparel/login', server: 'prod' },
   { name: 'kanto-smash rewards', path: '/kanto-smash/rewards', server: 'prod' },
   { name: 'kanto-smash rewards (member)', path: '/kanto-smash/rewards?as=member', server: 'dev' },
   {

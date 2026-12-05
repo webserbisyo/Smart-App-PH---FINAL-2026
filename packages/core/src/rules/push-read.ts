@@ -8,6 +8,10 @@ export interface ShownPush {
   /** A path on the worker's own address, so the backup address opens its own copy. */
   path: string;
   tag: string | undefined;
+  /** Android's pictures (2026-12-05): the shop icon, the status-bar badge and the news photo. */
+  icon: string | undefined;
+  badge: string | undefined;
+  image: string | undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,6 +20,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function text(value: unknown, max: number): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.slice(0, max) : null;
+}
+
+/** A picture address a notification may load: https only (a picture is fetched, never opened). */
+function pictureUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 512) return undefined;
+  try {
+    return new URL(value).protocol === 'https:' ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A same-site path from an absolute link or a path; never another site's address. */
@@ -36,11 +50,23 @@ export function readPushMessage(
   fallback: { title: string; body: string },
 ): ShownPush {
   const shape = isRecord(value) && isRecord(value.notification) ? value.notification : value;
-  if (!isRecord(shape)) return { ...fallback, path: '/', tag: undefined };
+  if (!isRecord(shape)) {
+    return {
+      ...fallback,
+      path: '/',
+      tag: undefined,
+      icon: undefined,
+      badge: undefined,
+      image: undefined,
+    };
+  }
   return {
     title: text(shape.title, 80) ?? fallback.title,
     body: text(shape.body, 240) ?? fallback.body,
     path: pushPath(shape.navigate) ?? pushPath(shape.url) ?? '/',
     tag: text(shape.tag, 64) ?? undefined,
+    icon: pictureUrl(shape.icon),
+    badge: pictureUrl(shape.badge),
+    image: pictureUrl(shape.image),
   };
 }

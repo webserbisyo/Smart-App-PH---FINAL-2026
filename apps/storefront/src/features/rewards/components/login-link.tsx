@@ -1,0 +1,18 @@
+import Link from 'next/link';
+import { words } from '@smartapp/core';
+import { cn } from '@smartapp/ui/lib/utils';
+
+/** "Already a member? Log in" under every Join button (T144): a returning member's way back in. */
+export function LoginLink({ slug, className }: { slug: string; className?: string }) {
+  return (
+    <p className={cn('flex items-center justify-center gap-1 text-sm', className)}>
+      <span>{words.login.haveCard}</span>
+      <Link
+        href={`/${slug}/login`}
+        className="inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4"
+      >
+        {words.login.link}
+      </Link>
+    </p>
+  );
+}

@@ -31,6 +31,41 @@ function hex(value: string): string {
   return color ? oklchToHex(color) : value;
 }
 
+const BADGE_NAME = 'badge-96.png';
+const BADGE_SIZE = 96;
+
+/**
+ * Android's status-bar badge for a push (2026-12-05): the shop's initials in white on a clear square. Android
+ * keeps only the shape (the alpha), so a coloured logo would show as a blank blob.
+ */
+async function badge(slug: string): Promise<Response> {
+  const shop = await getShop(slug);
+  if (!shop) return new Response(null, { status: 404 });
+  const { look, info } = shop.storefront;
+  const picture = el(
+    'div',
+    {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: '100%',
+      height: '100%',
+      color: '#ffffff', // brand-guard-ignore: Android badges are white on transparent (only the alpha is used)
+      fontSize: Math.round(BADGE_SIZE * 0.5),
+      fontWeight: 700,
+      fontFamily: 'sans-serif',
+    },
+    personInitials(appNameOf(info.name, look.opening)),
+  );
+  return new ImageResponse(picture, {
+    width: BADGE_SIZE,
+    height: BADGE_SIZE,
+    headers: {
+      'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
+    },
+  });
+}
+
 /**
  * A real shop's app icons as PNG (T121): the owner's logo on the opening colour, or the shop's initials on
  * its brand colour while there is no logo the renderer can draw. The manifest and the iPhone home screen
@@ -38,7 +73,22 @@ function hex(value: string): string {
  */
 export async function GET(request: Request, { params }: RouteProps): Promise<Response> {
   const { shop: slug, name } = await params;
-  if (!isShopIconName(name) || demoBrandFiles(slug)) return new Response(null, { status: 404 });
+  if (name === BADGE_NAME) return badge(slug);
+  if (!isShopIconName(name)) return new Response(null, { status: 404 });
+  // A push names one icon address for every shop (2026-12-05): a demo shop's goes to its ready-made file.
+  const demo = demoBrandFiles(slug);
+  if (demo) {
+    const file =
+      name === 'icon-192.png'
+        ? demo.icon
+        : name === 'apple-touch-icon.png'
+          ? demo.apple
+          : demo.splash;
+    return new Response(null, {
+      status: 308,
+      headers: { Location: file, 'Cache-Control': 'public, max-age=86400, s-maxage=86400' },
+    });
+  }
   const shop = await getShop(slug);
   if (!shop) return new Response(null, { status: 404 });
 

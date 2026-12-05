@@ -184,12 +184,15 @@ export class MembersService {
       .select({ name: tenants.name })
       .from(tenants)
       .where(eq(tenants.id, shopId));
-    const message = pushMessage({
-      title: shop?.name ?? slug,
-      body: pushWords.welcome(Math.min(balance + card.rule.welcomeStamps, goal), goal),
-      navigate: this.outbox.shopUrl(slug, `/${slug}/rewards`),
-      tag: 'welcome',
-    });
+    const message = pushMessage(
+      {
+        title: shop?.name ?? slug,
+        body: pushWords.welcome(Math.min(balance + card.rule.welcomeStamps, goal), goal),
+        navigate: this.outbox.shopUrl(slug, `/${slug}/rewards`),
+        tag: 'welcome',
+      },
+      this.outbox.shopPictures(slug),
+    );
     const sent = await this.sender.send(
       {
         endpoint: subscription.endpoint,

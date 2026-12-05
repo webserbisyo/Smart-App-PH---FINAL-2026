@@ -182,6 +182,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Billing ready for paying shops: plan pause told apart from the owner's pause, a waiting payment holds the pause, last-day notice, midnight page refresh, billing Test tools (T140, 2026-12-02)
 - [x] Welcome stamp after notifications, with join, add-to-home-screen and notification steps and a Get the app page for every phone (T141, 2026-12-02)
 - [x] iPhone test follow-ups: demo shops keep their logo and colour on staging, tagged and early-fetched shop icons, Editor icon note, prize shows the free item's photo, checkout phone prefill fix (T143, 2026-12-05)
+- [x] Customer Log in page (email code) linked from every Join place, and Android pushes with shop icon, badge and News photo (T144, 2026-12-05)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate; Enforce SSL on live Supabase (T142, to-do in `launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off

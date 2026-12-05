@@ -25,6 +25,25 @@ describe('readPushMessage (X9)', () => {
     });
   });
 
+  it('keeps https pictures for Android and drops anything else', () => {
+    const shown = readPushMessage(
+      {
+        web_push: 8030,
+        notification: {
+          title: 'Halo',
+          navigate: '/halo/',
+          icon: 'https://staging.webserbisyo.com/halo/icon/icon-192.png',
+          badge: 'http://staging.webserbisyo.com/halo/icon/badge-96.png',
+          image: 'javascript:alert(1)',
+        },
+      },
+      fallback,
+    );
+    expect(shown.icon).toBe('https://staging.webserbisyo.com/halo/icon/icon-192.png');
+    expect(shown.badge).toBeUndefined();
+    expect(shown.image).toBeUndefined();
+  });
+
   it('reads the older flat shape', () => {
     expect(readPushMessage({ title: 'A', body: 'B', url: '/s/o/1' }, fallback).path).toBe('/s/o/1');
   });

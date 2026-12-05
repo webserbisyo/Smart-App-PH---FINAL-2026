@@ -28,6 +28,7 @@ import {
   splitOrders,
   type OrderTab,
 } from '../orders-rules';
+import { LoginLink } from '../../rewards/components/login-link';
 import { useOrderAgain } from '../use-order-again';
 import { ActiveOrderCard, PastOrderRow } from './order-parts';
 import { OrdersSkeleton } from './orders-skeleton';
@@ -214,6 +215,7 @@ export function OrdersScreen() {
               {W.joinTitle}
             </h2>
             <p className="text-sm">{W.joinBody}</p>
+            <LoginLink slug={slug} className="-mb-2 justify-start" />
           </div>
           <Button
             nativeButton={false}
