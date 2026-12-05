@@ -317,6 +317,13 @@ Make it in its **own organization**, so only the live project is on Pro and dev 
    - **Authentication** › **Attack Protection** (or **Sign In / Providers** › **Email**) › **Prevent use of leaked passwords**: on (Pro only).
    - Secret key named `railway-live`, and the live transaction pooler line and certificate.
 5. **Project Settings** › **Add-ons** / **Database** › **Backups**: check daily backups are listed (Pro has 7 days).
+6. **Project Settings** › **Database** › **SSL Configuration** › turn **Enforce SSL on incoming connections** on (T142, M4). The database restarts for a few seconds, so do it now, before any shop is live.
+
+**Before G3, ask a Claude session for the T142 code fix** (about 2 hours, no migration; done when CI is green and staging `/health/ready` answers):
+
+- M2: on staging and production the API refuses to start without `DATABASE_CA_CERT`, and `apps/api/src/db/db.module.ts` never falls back to `rejectUnauthorized: false` (only a laptop in `development` may, with a warning).
+- M3: `APP_ENV` has no default in `apps/api/src/env.ts`, so a server that lost it stops instead of running as a laptop (Super Admin second step off, plain cookies, Test tools). Add `APP_ENV=development` to the seed step of `.github/workflows/demo-shops.yml` in the same change.
+- Check first that Railway staging and live both list `DATABASE_CA_CERT` and `APP_ENV` (staging had both on 2026-12-05).
 
 ### G2. GitHub environments (the live database only changes when you press Run)
 

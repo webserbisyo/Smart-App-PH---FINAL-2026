@@ -9,7 +9,7 @@ Smart App PH gives each small shop (café, burger stand, bakeshop, water refilli
 
 Flat monthly fee, no commission per order, and the shop owns its customer list. "May app ka na, may website ka pa."
 
-**Status:** building Launch MVP A, frontend first with mock data. Task progress: [`docs/PROGRESS.md`](docs/PROGRESS.md).
+**Status:** every Launch MVP A area is built and reads the NestJS API on the dev database (staging); preview and demo builds use sample data. Next is going live (`docs/launch.md` Part G). The live status is [`docs/PROGRESS.md`](docs/PROGRESS.md); the feature boxes below are not kept up to date.
 
 ---
 
