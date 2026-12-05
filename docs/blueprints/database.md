@@ -9,7 +9,7 @@ Source-of-truth order when things disagree: `decisions.md` → `api.md` + the Zo
 ## 1. Shape
 
 ```
-browser ─HTTPS─► NestJS (Railway, Singapore) ─pooler 5432─► Postgres (Supabase, Singapore)
+browser ─HTTPS─► NestJS (Railway, Singapore) ─pooler 6543─► Postgres (Supabase, Singapore)
                      │                                       ├─ auth  (Supabase Auth: owners, members)
                      ├─ supabase-js: Auth + Storage only      └─ storage (files; bytes counted in media_files)
                      └─ jobs: expire unpaid, delete old proofs, clear unconfirmed uploads, send outbox
@@ -185,7 +185,7 @@ Size estimate (not measured): about 2 to 3 KB per order with its lines, events a
 
 ## 8. Files and Storage
 
-Buckets: `menu`, `look`, `qr`, `profile` (public read through the CDN), `proofs` and `plan-proofs` (private, short signed links). Paths are `<tenant_id>/<kind>/<uuid>.<ext>`. Uploads are shrunk on the phone (T65), go through a signed upload URL for the exact size, and count only after NestJS confirms them. Storage objects are not in Supabase backups: the export (T66) and a weekly bucket copy are the file backup.
+Buckets: `menu`, `look`, `qr`, `profile` (public read through the CDN), `proofs` and `plan-proofs` (private, short signed links). Paths are `<tenant_id>/<kind>/<uuid>.<ext>`. Uploads are shrunk on the phone (T65), go through a signed upload URL for the exact size, and count only after NestJS confirms them. Storage objects are not in Supabase backups. At launch the owner's export ZIP (T66) is the only file backup; no automatic bucket copy exists yet (T142: decide by about 10 shops, never into GitHub artifacts while the repo is public, because payment proofs are customer data).
 
 ## 9. Personal data (Data Privacy Act, not legal advice)
 
