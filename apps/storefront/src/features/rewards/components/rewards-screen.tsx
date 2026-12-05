@@ -40,6 +40,7 @@ import { rewardReady } from '@smartapp/ui/compositions/celebrate';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { useShop } from '../../shell/components/shop-context';
 import { capReached, rewardRound, ruleLine } from '../rewards-rules';
+import { LoginLink } from './login-link';
 import { RewardCard } from './reward-card';
 import { RewardsSkeleton } from './rewards-skeleton';
 import { SukiInvite } from './suki-invite';
@@ -173,14 +174,17 @@ export function RewardsScreen() {
       readyLine={S.ready}
       action={
         member ? undefined : (
-          <Button
-            id="rewards-join"
-            nativeButton={false}
-            render={<Link href={`/${slug}/join`} />}
-            className="h-12 rounded-full bg-shop-10 text-base font-semibold text-shop-10-foreground hover:bg-shop-10-hover"
-          >
-            {W.join}
-          </Button>
+          <div className="flex flex-col gap-1">
+            <Button
+              id="rewards-join"
+              nativeButton={false}
+              render={<Link href={`/${slug}/join`} />}
+              className="h-12 rounded-full bg-shop-10 text-base font-semibold text-shop-10-foreground hover:bg-shop-10-hover"
+            >
+              {W.join}
+            </Button>
+            <LoginLink slug={slug} />
+          </div>
         )
       }
     />

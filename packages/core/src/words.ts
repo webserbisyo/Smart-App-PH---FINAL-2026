@@ -879,6 +879,22 @@ export const words = {
     stepDetails: 'Your details',
     stepCode: 'Email code',
   },
+  // Log in (T144): a member back on a new phone, or after removing the app, signs in with an email code.
+  login: {
+    metaTitle: (shop: string) => `Log in · ${shop}`,
+    metaDescription: (shop: string) => `Log in to see your stamps and orders at ${shop}.`,
+    title: 'Log in',
+    intro: 'Use the email you joined with. We send a 6-digit code. No password needed.',
+    stepEmail: 'Your email',
+    verify: 'Log in',
+    newHere: 'New here?',
+    haveCard: 'Already a member?',
+    link: 'Log in',
+    noCardTitle: 'No card here yet',
+    noCardBody: (email: string) =>
+      `${email} isn’t a member of this shop yet. Join free to start collecting.`,
+    otherEmail: 'Try another email',
+  },
   rewards: {
     metaTitle: (shop: string) => `Rewards · ${shop}`,
     metaDescription: (shop: string) => `Collect stamps at ${shop} and get rewards.`,
@@ -971,7 +987,7 @@ export const words = {
     signOut: 'Sign out',
     signOutTitle: 'Sign out on this phone?',
     signOutBody:
-      'Your basket and favourites stay on this phone. Sign in again with your email code.',
+      'Your basket and favourites stay on this phone. Log in again with your email code.',
     cancel: 'Cancel',
     signedOut: 'Signed out',
     guestTitle: 'You’re not signed in',

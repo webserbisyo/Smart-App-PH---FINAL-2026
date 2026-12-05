@@ -134,12 +134,15 @@ export class PushOutbox {
     const shop = await this.shop();
     const payload: OutboxPayload = {
       message: {
-        ...pushMessage({
-          title: shop.name,
-          body,
-          navigate: this.receiptUrl(shop.slug, order.token),
-          tag: `order-${topicOf(order.id)}`,
-        }),
+        ...pushMessage(
+          {
+            title: shop.name,
+            body,
+            navigate: this.receiptUrl(shop.slug, order.token),
+            tag: `order-${topicOf(order.id)}`,
+          },
+          this.shopPictures(shop.slug),
+        ),
       },
       ...(eventId ? { eventId } : {}),
     };
@@ -162,6 +165,14 @@ export class PushOutbox {
    */
   private receiptUrl(slug: string, token: string): string {
     return this.shopUrl(slug, `/${slug}/o/${encodeURIComponent(token)}`);
+  }
+
+  /** The shop's app icon and status-bar badge, drawn by the storefront (Android shows them on a push). */
+  shopPictures(slug: string): { icon: string; badge: string } {
+    return {
+      icon: this.shopUrl(slug, `/${slug}/icon/icon-192.png`),
+      badge: this.shopUrl(slug, `/${slug}/icon/badge-96.png`),
+    };
   }
 
   /** A path on the shop's own address (its subdomain when there is one). */

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { GiftIcon, ReceiptTextIcon, UserRoundIcon } from 'lucide-react';
+import { GiftIcon, LogInIcon, ReceiptTextIcon, UserRoundIcon } from 'lucide-react';
 import { words } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import {
@@ -67,6 +67,12 @@ export function AccountMenu({
           <DropdownMenuItem className={ITEM_CLASS} render={<Link href={`/${slug}/join`} />}>
             <UserRoundIcon aria-hidden="true" />
             {words.storefrontShell.join}
+          </DropdownMenuItem>
+        )}
+        {member ? null : (
+          <DropdownMenuItem className={ITEM_CLASS} render={<Link href={`/${slug}/login`} />}>
+            <LogInIcon aria-hidden="true" />
+            {words.login.link}
           </DropdownMenuItem>
         )}
         {member && stampsOn ? (

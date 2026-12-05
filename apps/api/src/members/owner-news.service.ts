@@ -265,16 +265,27 @@ export class OwnerNewsService {
       sql`select endpoint, p256dh, auth from public.push_subscriptions
         where tenant_id = ${this.db.shopId} and user_id = ${userId}::uuid`,
     );
+    // The test shows what customers get: the shop's icon, and the photo when it is one of the shop's files.
+    const photo = input.imageUrl
+      ? await this.media.fileOf(input.imageUrl, ['news_photo', 'item'])
+      : null;
+    const image = photo ? this.media.refFor(photo.bucket, photo.path) : null;
     const message = JSON.stringify(
-      pushMessage({
-        title: input.title.trim(),
-        body: input.body.trim(),
-        navigate: this.outbox.shopUrl(
-          shop.slug,
-          newsPath(shop.slug, { kind: 'home', itemId: null }),
-        ),
-        tag: 'news-test',
-      }),
+      pushMessage(
+        {
+          title: input.title.trim(),
+          body: input.body.trim(),
+          navigate: this.outbox.shopUrl(
+            shop.slug,
+            newsPath(shop.slug, { kind: 'home', itemId: null }),
+          ),
+          tag: 'news-test',
+        },
+        {
+          ...this.outbox.shopPictures(shop.slug),
+          ...(image?.startsWith('https://') ? { image } : {}),
+        },
+      ),
     );
     const targets = devices.rows.map((d) => ({
       endpoint: d.endpoint,

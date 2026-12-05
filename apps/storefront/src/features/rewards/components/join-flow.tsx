@@ -12,7 +12,7 @@ import {
 } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { GiftIcon, MailIcon, StampIcon } from 'lucide-react';
 import {
   CustomerEmailSchema,
@@ -47,6 +47,7 @@ import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { useShop } from '../../shell/components/shop-context';
 import { maskEmail } from '../rewards-rules';
+import { LoginLink } from './login-link';
 
 // The face row sits under the form's fields, so it loads after the first paint (decision R49); the
 // same height stands in until then.
@@ -89,6 +90,8 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
   const sendCode = useSendCode();
   const verifyCode = useVerifyCode();
   const join = useJoin(slug);
+  // From Log in with no card here (T144): that email is already proven, so Join needs no second code.
+  const proven = useSearchParams().get('email');
   const card = shop.storefront.stampCard;
   const cardOn = card.status !== 'off';
 
@@ -99,7 +102,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
   const [typedEmail, setEmail] = useState<string | null>(null);
   const name = typedName ?? draft?.name ?? '';
   const phone = typedPhone ?? draft?.phone ?? '';
-  const email = typedEmail ?? draft?.email ?? '';
+  const email = typedEmail ?? proven ?? draft?.email ?? '';
   const [code, setCode] = useState('');
   const [resendAt, setResendAt] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ name?: string; phone?: string; email?: string }>({});
@@ -158,12 +161,35 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
     setErrors(next);
     setFormError(null);
     if (Object.keys(next).length > 0) return;
-    send(() => {
-      setCode('');
-      setCodeError(null);
-      setNotice(null);
-      setStep('code');
-    });
+    const toCode = () =>
+      send(() => {
+        setCode('');
+        setCodeError(null);
+        setNotice(null);
+        setStep('code');
+      });
+    if (proven && email.trim() === proven) finish(toCode);
+    else toCode();
+  }
+
+  // Joins with this phone's session; without one (or after Sign out) the email code comes first.
+  function finish(signedOut: () => void) {
+    join.mutate(
+      { name: name.trim(), phone, orderToken: tokens.at(-1), avatar: face ?? undefined },
+      {
+        // The welcome stamp waits for notifications (T141): the steps below bring it.
+        onSuccess: (member) => {
+          setJoined(member);
+          setStep('done');
+        },
+        onError: (error) => {
+          const errorCode = errorCodeOf(error);
+          if (errorCode === 'not_signed_in') signedOut();
+          else if (step === 'code') setCodeError(errorWords(errorCode));
+          else setFormError(errorWords(errorCode));
+        },
+      },
+    );
   }
 
   function handleVerify(value: string) {
@@ -172,19 +198,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
     verifyCode.mutate(
       { email: email.trim(), code: value },
       {
-        onSuccess: () => {
-          join.mutate(
-            { name: name.trim(), phone, orderToken: tokens.at(-1), avatar: face ?? undefined },
-            {
-              // The welcome stamp waits for notifications (T141): the steps below bring it.
-              onSuccess: (member) => {
-                setJoined(member);
-                setStep('done');
-              },
-              onError: (error) => setCodeError(errorWords(errorCodeOf(error))),
-            },
-          );
-        },
+        onSuccess: () => finish(() => setCodeError(errorWords('not_signed_in'))),
         onError: (error) => {
           const errorCode = errorCodeOf(error);
           if (errorCode === 'code_expired') {
@@ -270,6 +284,9 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
     );
   }
 
+  // A proven email joins at once, so the button says Join instead of Send code.
+  const submitLabel = proven && email.trim() === proven ? W.verify : W.sendCode;
+
   if (!hydrated || account.isPending || isMember) {
     return (
       <div className="flex justify-center py-16">
@@ -291,6 +308,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {step === 'details' ? W.stepDetails : W.stepCode} · {step === 'details' ? '1' : '2'}/2
         </p>
+        {step === 'details' ? <LoginLink slug={slug} className="-my-2 justify-start" /> : null}
       </div>
 
       {step === 'details' ? (
@@ -400,16 +418,16 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
               </Alert>
             ) : null}
 
-            <Pending isPending={sendCode.isPending}>
+            <Pending isPending={sendCode.isPending || join.isPending}>
               <AsyncButton
                 id="join-send-code"
                 type="submit"
-                status={sendCode.isPending ? 'loading' : 'idle'}
-                busyLabel={W.sending}
-                doneLabel={W.sendCode}
+                status={sendCode.isPending || join.isPending ? 'loading' : 'idle'}
+                busyLabel={join.isPending ? W.verifying : W.sending}
+                doneLabel={submitLabel}
                 className="h-12 w-full rounded-full text-base font-semibold"
               >
-                {W.sendCode}
+                {submitLabel}
               </AsyncButton>
             </Pending>
             <p className="text-center text-xs text-muted-foreground">

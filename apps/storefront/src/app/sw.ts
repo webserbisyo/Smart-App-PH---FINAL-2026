@@ -101,13 +101,17 @@ self.addEventListener('push', (event) => {
     title: pushWords.fallbackTitle,
     body: pushWords.fallbackBody,
   });
-  event.waitUntil(
-    self.registration.showNotification(push.title, {
-      body: push.body,
-      ...(push.tag ? { tag: push.tag } : {}),
-      data: { url: push.path },
-    }),
-  );
+  // Android shows the shop's icon, its badge in the status bar and the news photo (iPhone ignores them).
+  // `image` is a Chrome option the DOM types leave out, so the options are built apart from the call.
+  const options: NotificationOptions & { image?: string } = {
+    body: push.body,
+    ...(push.tag ? { tag: push.tag } : {}),
+    ...(push.icon ? { icon: push.icon } : {}),
+    ...(push.badge ? { badge: push.badge } : {}),
+    ...(push.image ? { image: push.image } : {}),
+    data: { url: push.path },
+  };
+  event.waitUntil(self.registration.showNotification(push.title, options));
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {

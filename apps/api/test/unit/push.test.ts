@@ -59,6 +59,18 @@ describe('push (phase 5)', () => {
     expect(message.web_push).toBe(8030);
     expect(message.notification.body).toHaveLength(240);
     expect(JSON.stringify(message).length).toBeLessThan(4000);
+    expect(message.notification.icon).toBeUndefined();
+    // Android's pictures ride along and the push stays far under the 4 KB limit.
+    const withPictures = pushMessage(
+      { title: 'Halo', body: 'x'.repeat(500), navigate: '/halo-dessert-bar', tag: 'news-1' },
+      {
+        icon: 'https://halo-dessert-bar.webserbisyo.com/halo-dessert-bar/icon/icon-192.png',
+        badge: 'https://halo-dessert-bar.webserbisyo.com/halo-dessert-bar/icon/badge-96.png',
+        image: `https://abc.supabase.co/storage/v1/object/public/look/${'a'.repeat(36)}/news_photo/${'b'.repeat(36)}`,
+      },
+    );
+    expect(withPictures.notification.image).toContain('/news_photo/');
+    expect(JSON.stringify(withPictures).length).toBeLessThan(4000);
     expect(firstName('  Maria Clara Santos ')).toBe('Maria');
     const alert = ownerNewOrder({
       orderNo: 45,

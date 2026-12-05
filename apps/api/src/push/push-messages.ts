@@ -12,18 +12,35 @@ export interface PushMessage {
     navigate: string;
     lang: 'en';
     tag: string;
+    icon?: string;
+    badge?: string;
+    image?: string;
   };
+}
+
+/**
+ * The pictures a push carries (2026-12-05). Android shows `icon` (the shop's app icon) beside the words,
+ * `badge` (white on clear) in the status bar and `image` when the person pulls the notice down. iPhone always
+ * shows the Home Screen icon and no photo, whatever the push says.
+ */
+export interface PushPictures {
+  icon?: string;
+  badge?: string;
+  image?: string;
 }
 
 const TITLE_MAX = 80;
 const BODY_MAX = 240;
 
-export function pushMessage(input: {
-  title: string;
-  body: string;
-  navigate: string;
-  tag: string;
-}): PushMessage {
+export function pushMessage(
+  input: {
+    title: string;
+    body: string;
+    navigate: string;
+    tag: string;
+  },
+  pictures: PushPictures = {},
+): PushMessage {
   return {
     web_push: 8030,
     notification: {
@@ -32,6 +49,9 @@ export function pushMessage(input: {
       navigate: input.navigate,
       lang: 'en',
       tag: input.tag,
+      ...(pictures.icon ? { icon: pictures.icon } : {}),
+      ...(pictures.badge ? { badge: pictures.badge } : {}),
+      ...(pictures.image ? { image: pictures.image } : {}),
     },
   };
 }

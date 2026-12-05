@@ -27,6 +27,7 @@ import { HomeStampCard } from '../../home/components/home-stamp-card';
 import { useShop } from '../../shell/components/shop-context';
 import { useLaterPart } from '../../shell/use-when-idle';
 import { AvatarPicker } from './avatar-picker';
+import { LoginLink } from './login-link';
 
 const W = words.account;
 
@@ -83,6 +84,7 @@ export function AccountScreen() {
         <div id="account-guest">
           <HomeStampCard slug={slug} stampCard={shop.storefront.stampCard} />
         </div>
+        <LoginLink slug={slug} className="-mt-2" />
       </div>
     );
   }
@@ -107,7 +109,9 @@ export function AccountScreen() {
               {W.join}
             </Button>
           }
-        />
+        >
+          <LoginLink slug={slug} className="-mt-2" />
+        </EmptyState>
       </div>
     );
   }

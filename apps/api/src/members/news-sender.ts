@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../db/db.service.js';
 import { JobsService, type JobOutcome } from '../jobs/jobs.service.js';
+import { MediaService } from '../media/media.service.js';
 import { mapLimit, PUSH_MAX_ATTEMPTS } from '../push/push-delivery.service.js';
 import { pushMessage } from '../push/push-messages.js';
 import { PushOutbox } from '../push/push-outbox.service.js';
@@ -56,6 +57,8 @@ const QueuedSchema = z.object({
   link_kind: NewsLinkKindEnum,
   link_item_id: z.string().nullable(),
   slug: z.string(),
+  image_bucket: z.string().nullable(),
+  image_path: z.string().nullable(),
 });
 type Queued = z.infer<typeof QueuedSchema>;
 type Outcome = PushResult | 'drop';
@@ -78,6 +81,7 @@ export class NewsSender {
     @Inject(NewsAudiences) private readonly audiences: NewsAudiences,
     @Inject(PushSender) private readonly sender: PushSender,
     @Inject(PushOutbox) private readonly outbox: PushOutbox,
+    @Inject(MediaService) private readonly media: MediaService,
   ) {}
 
   @Interval('push-news', 30_000)
@@ -212,10 +216,12 @@ export class NewsSender {
           await this.db.tx.execute(sql`
             select d.id, d.campaign_id, d.subscription_id, d.attempts,
               s.endpoint, s.p256dh, s.auth, s.news,
-              c.title, c.body, c.link_kind, c.link_item_id, t.slug
+              c.title, c.body, c.link_kind, c.link_item_id, t.slug,
+              m.bucket as image_bucket, m.path as image_path
             from public.push_deliveries d
             join public.push_campaigns c on c.tenant_id = d.tenant_id and c.id = d.campaign_id
             join public.tenants t on t.id = d.tenant_id
+            left join public.media_files m on m.tenant_id = c.tenant_id and m.id = c.image_media_id
             left join public.push_subscriptions s on s.tenant_id = d.tenant_id and s.id = d.subscription_id
             where d.status = 'queued' and c.status = 'sending' and not (d.id = any(${skip}::uuid[]))
             order by d.created_at
@@ -242,12 +248,23 @@ export class NewsSender {
       return Promise.resolve('drop');
     }
     const path = `${newsPath(row.slug, { kind: row.link_kind, itemId: row.link_item_id })}&d=${row.id}`;
-    const message = pushMessage({
-      title: row.title,
-      body: row.body,
-      navigate: this.outbox.shopUrl(row.slug, path),
-      tag: `news-${row.campaign_id.replace(/-/g, '').slice(0, 24)}`,
-    });
+    const image =
+      row.image_bucket && row.image_path
+        ? this.media.refFor(row.image_bucket, row.image_path)
+        : null;
+    const message = pushMessage(
+      {
+        title: row.title,
+        body: row.body,
+        navigate: this.outbox.shopUrl(row.slug, path),
+        tag: `news-${row.campaign_id.replace(/-/g, '').slice(0, 24)}`,
+      },
+      // The news photo shows big on Android when pulled down; only a public address can be fetched.
+      {
+        ...this.outbox.shopPictures(row.slug),
+        ...(image?.startsWith('https://') ? { image } : {}),
+      },
+    );
     return this.sender.send(
       { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
       JSON.stringify(message),
