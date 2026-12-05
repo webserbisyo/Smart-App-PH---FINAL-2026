@@ -3,6 +3,7 @@ import { ShoppingBagIcon } from 'lucide-react';
 import { imageUrl, manilaParts, newsWords } from '@smartapp/core';
 import { Avatar, AvatarFallback, AvatarImage } from '@smartapp/ui/components/avatar';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
+import { useStorefront } from '@smartapp/data';
 import { env } from '@/app/env';
 import { useShop } from '@/app/shop';
 import { cn } from 'cn';
@@ -60,7 +61,9 @@ function useManilaClock(): { clock: string; date: string } {
 
 function ShopIcon({ className }: { className?: string }) {
   const shop = useShop();
-  const logo = imageUrl(`demo:${shop.slug}/brand/logo`, 96, env.VITE_STOREFRONT_URL);
+  // The shop's own published logo (it read only the demo shops' logos, so a real shop showed initials, T143).
+  const ref = useStorefront(shop.slug).data?.storefront.info.logo;
+  const logo = ref ? imageUrl(ref, 96, env.VITE_STOREFRONT_URL) : null;
   return (
     <Avatar className={cn('rounded-lg after:rounded-lg', className)}>
       {logo ? <AvatarImage src={logo} alt="" className="rounded-lg" /> : null}
