@@ -1,6 +1,7 @@
 // A shop's app icons and launch logo (T13, R51, T121): the demo shops' ready-made brand files, or for a real
 // shop the logo the owner uploaded, drawn into PNG icons by /<slug>/icon/<name>.
 import {
+  appNameOf,
   DEMO_MEDIA,
   imageUrl,
   isDemoShopSlug,
@@ -72,8 +73,34 @@ export function isShopIconName(name: string): name is ShopIconName {
   return Object.hasOwn(SHOP_ICONS, name);
 }
 
-/** A shop's icon files: the demo files, or the drawn ones. */
-export function shopIconUrls(slug: string) {
+// Bump when the icon's drawing changes (app/[shop]/icon/[name]/route.ts), so phones get new addresses.
+const ICON_DRAWING = 'i1';
+
+/**
+ * The tag on a shop's drawn icon addresses (2026-12-05): it changes with everything the icon shows (logo,
+ * colours, app name), so the route can keep each tagged icon for a year on Vercel's edge and a new logo gets
+ * a new address. iPhone still keeps the icon it got when the app was added; only re-adding changes it.
+ */
+export function shopIconVersion(
+  slug: string,
+  look: Parameters<typeof openingColours>[0] & { opening: Parameters<typeof appNameOf>[1] },
+  name: string,
+  logo: string | null,
+): string {
+  return splashVersion(
+    ICON_DRAWING,
+    openingColours(look).background,
+    look.brandColor,
+    look.surface,
+    look.pageColor ?? '',
+    look.cardColor ?? '',
+    appNameOf(name, look.opening),
+    splashIconUrl(slug, logo) ?? '',
+  );
+}
+
+/** A shop's icon files: the demo files, or the drawn ones (tagged with `shopIconVersion` when given). */
+export function shopIconUrls(slug: string, tag?: string) {
   const demo = demoBrandFiles(slug);
   if (demo) {
     const base = `/demo/${slug}/brand`;
@@ -85,11 +112,12 @@ export function shopIconUrls(slug: string) {
     };
   }
   const base = `/${slug}/icon`;
+  const v = tag ? `?v=${tag}` : '';
   return {
-    icon192: `${base}/icon-192.png`,
-    icon512: `${base}/icon-512.png`,
-    maskable512: `${base}/icon-maskable-512.png`,
-    apple: `${base}/apple-touch-icon.png`,
+    icon192: `${base}/icon-192.png${v}`,
+    icon512: `${base}/icon-512.png${v}`,
+    maskable512: `${base}/icon-maskable-512.png${v}`,
+    apple: `${base}/apple-touch-icon.png${v}`,
   };
 }
 

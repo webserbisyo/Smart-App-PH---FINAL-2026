@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { vocab, words, type Catalog, type EditorSection, type Storefront } from '@smartapp/core';
+import {
+  vocab,
+  withPrizePhoto,
+  words,
+  type Catalog,
+  type EditorSection,
+  type Storefront,
+} from '@smartapp/core';
 import { MembersPill } from '../../shop-info/components/members-pill';
 import { resolveHomeSections } from '../rules';
 import { AnnouncementStrip } from './announcement-strip';
@@ -72,7 +79,10 @@ export function HomeSections({
           {visibility.rewards
             ? wrap(
                 'rewards',
-                <HomeStampCard slug={storefront.slug} stampCard={storefront.stampCard} />,
+                <HomeStampCard
+                  slug={storefront.slug}
+                  stampCard={withPrizePhoto(storefront.stampCard, catalog.items)}
+                />,
               )
             : null}
           {emptyMenu ? (

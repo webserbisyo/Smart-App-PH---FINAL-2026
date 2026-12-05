@@ -8,7 +8,7 @@ import {
   shortName,
 } from '@smartapp/core';
 import { getShop } from '@/server/shop-read';
-import { shopIconUrls } from '@/features/install/shop-icons';
+import { shopIconUrls, shopIconVersion } from '@/features/install/shop-icons';
 
 interface ManifestContext {
   params: Promise<{ shop: string }>;
@@ -27,8 +27,8 @@ function hex(value: string): string {
 
 // PNG icons for every shop (T121): the demo shops' ready-made files, else drawn from the owner's logo or
 // initials (Android's launch screen needs a PNG of 512 px or more).
-function icons(slug: string) {
-  const urls = shopIconUrls(slug);
+function icons(slug: string, tag: string) {
+  const urls = shopIconUrls(slug, tag);
   return [
     { src: urls.icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: urls.icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -66,7 +66,7 @@ export async function GET(_request: Request, { params }: ManifestContext) {
     dir: 'ltr',
     theme_color: page,
     background_color: opening,
-    icons: icons(slug),
+    icons: icons(slug, shopIconVersion(slug, look, name, shop.storefront.info.logo)),
   };
   return Response.json(manifest, { headers: { 'Content-Type': 'application/manifest+json' } });
 }

@@ -93,3 +93,18 @@ export function quantityLabel(
   if (left <= total * 0.2) return { kind: 'left', left };
   return { kind: 'only', total };
 }
+
+/**
+ * The card with the prize's picture filled in (2026-12-05): the owner's prize photo, else, for a free item,
+ * that item's first menu photo, so a free item never shows a plain gift while the menu has its picture.
+ * Display only: the owner's saved card keeps its own photo choice.
+ */
+export function withPrizePhoto<Card extends { reward: Pick<Reward, 'kind' | 'itemId' | 'image'> }>(
+  card: Card,
+  items: readonly { id: string; photos: readonly string[] }[],
+): Card {
+  const { reward } = card;
+  if (reward.image || reward.kind !== 'free_item' || !reward.itemId) return card;
+  const photo = items.find((item) => item.id === reward.itemId)?.photos[0];
+  return photo ? { ...card, reward: { ...reward, image: photo } } : card;
+}

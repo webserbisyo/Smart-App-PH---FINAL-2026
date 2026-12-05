@@ -24,6 +24,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { DEMO_OWNER_EMAILS } from '@smartapp/core/demo/owners.js';
 import { DEMO_SHOPS } from '@smartapp/core/demo/shops.js';
+import { isDemoShopSlug, SHOP_PACKS, StorefrontDraftStateSchema } from '@smartapp/core';
 import { createClient } from '@supabase/supabase-js';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
@@ -749,6 +750,40 @@ async function placeAny(
   return null;
 }
 
+/**
+ * A demo shop's own logo, words and brand colour (2026-12-05): sign-up starts every shop on the default blue
+ * with no logo, and the sample pack keeps the shop's own colour, so without this all 5 demo shops showed
+ * initials on blue. Saved and published through the Editor's routes, as the owner would.
+ */
+async function brand(s: Shop, slug: string): Promise<void> {
+  if (!isDemoShopSlug(slug)) throw new Error(`no demo pack for ${slug}`);
+  const pack = SHOP_PACKS[slug].storefront;
+  const state = StorefrontDraftStateSchema.parse(
+    (await ok(s.owner.agent.get('/owner/storefront/draft'), `${slug} draft`)).body,
+  );
+  const content = {
+    ...state.draft,
+    logo: pack.info.logo,
+    tagline: pack.info.tagline,
+    about: pack.info.about,
+    look: { ...state.draft.look, brandColor: pack.look.brandColor },
+  };
+  const saved = StorefrontDraftStateSchema.parse(
+    (
+      await ok(
+        s.owner.agent
+          .put('/owner/storefront/draft')
+          .send({ content, baseVersion: state.baseVersion }),
+        `${slug} look`,
+      )
+    ).body,
+  );
+  await ok(
+    s.owner.agent.post('/owner/storefront/draft').send({ baseVersion: saved.baseVersion }),
+    `${slug} publish`,
+  );
+}
+
 async function demoShops(): Promise<void> {
   for (const d of DEMO_SHOPS) {
     const extra = DEMO_EXTRA[d.slug];
@@ -760,6 +795,7 @@ async function demoShops(): Promise<void> {
       where id = ${s.id}::uuid`);
     s.slug = d.slug;
     await menu(s, d.slug);
+    await brand(s, d.slug);
     // Open all day while orders are placed, then the shop's own hours.
     await hours(s, [['00:00', '23:59']]);
     await payments(s, d.ownerName);

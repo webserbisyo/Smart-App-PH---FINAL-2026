@@ -15,6 +15,7 @@ import {
   rewardState,
   stampProgress,
   variantAvailability,
+  withPrizePhoto,
   words,
 } from '@smartapp/core';
 import {
@@ -85,7 +86,8 @@ export function RewardsScreen() {
   // Loading look until the page is awake, so it always matches the server's copy (T110).
   const hydrated = useHydrated();
   const member = account.data ?? null;
-  const card = shop.storefront.stampCard;
+  // The prize shows the free item's photo when the owner added no prize photo.
+  const card = withPrizePhoto(shop.storefront.stampCard, shop.catalog.items);
   const kind = shop.storefront.info.kind;
   const { celebrated, remember } = useCelebratedReward(slug);
   const { seen, remember: rememberSeen } = useSeenStamps(slug);

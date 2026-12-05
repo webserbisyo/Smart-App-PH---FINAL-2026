@@ -4638,6 +4638,8 @@ export const editorWords = {
     placeIcon: 'App icon',
     placeSplash: 'Opening screen',
     placeShare: 'Shared link',
+    iconNote:
+      'A phone that already added your app keeps its old icon. On iPhone, it changes only after the app is removed and added again. Android updates it within a day or two.',
     fonts: 'Fonts',
     fontsNote: 'One font for titles and one for the rest, on every page of your shop.',
     fontOn: (name: string) => `${name} fonts on`,

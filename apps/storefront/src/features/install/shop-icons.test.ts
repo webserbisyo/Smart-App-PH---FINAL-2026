@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isShopIconName, shopIconUrls, splashIconUrl, splashPictureVersion } from './shop-icons';
+import {
+  isShopIconName,
+  shopIconUrls,
+  shopIconVersion,
+  splashIconUrl,
+  splashPictureVersion,
+} from './shop-icons';
 
 describe('shop icons (T121)', () => {
   it('keeps the demo shops on their ready-made files', () => {
@@ -57,5 +63,30 @@ describe('shop icons (T121)', () => {
       ),
     ).not.toBe(same);
     expect(splashPictureVersion('kanto-smash', look, null)).toMatch(/^[0-9a-z]+$/);
+  });
+
+  it('tags drawn icons with what they show, so a new logo gets new addresses', () => {
+    const look = {
+      brandColor: '#2456d3',
+      surface: 'light',
+      pageColor: null,
+      cardColor: null,
+      opening: { background: 'page', color: null, appName: null },
+    } as const;
+    const logo = 'https://example.supabase.co/storage/v1/object/public/look/shop/logo/1';
+    const tag = shopIconVersion('aling-nena', look, 'Aling Nena', logo);
+    expect(shopIconVersion('aling-nena', look, 'Aling Nena', logo)).toBe(tag);
+    expect(shopIconVersion('aling-nena', look, 'Aling Nena', `${logo}2`)).not.toBe(tag);
+    expect(
+      shopIconVersion('aling-nena', { ...look, brandColor: '#7a53bd' }, 'Aling Nena', logo),
+    ).not.toBe(tag);
+    expect(shopIconVersion('aling-nena', look, 'Nena Bakery', null)).not.toBe(tag);
+    expect(shopIconUrls('aling-nena', tag).apple).toBe(
+      `/aling-nena/icon/apple-touch-icon.png?v=${tag}`,
+    );
+    // The demo shops keep their ready-made files, with no tag.
+    expect(shopIconUrls('kanto-smash', tag).apple).toBe(
+      '/demo/kanto-smash/brand/apple-touch-icon.png',
+    );
   });
 });
