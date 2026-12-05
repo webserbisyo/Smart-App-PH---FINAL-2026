@@ -144,11 +144,12 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   // The "added · View basket" toast sat on Place order (T127).
   useEffect(() => closeAddedToast(), []);
 
-  // Customer details state (prefill from draft, fallback to member account). The member's +63 number
-  // goes in as 09…, the way the field's 0917-123-4567 mask reads it (it showed 6391-812-3456, T143).
-  const memberPhone = member?.phone ? formatPhPhone(member.phone).replace(/\s/g, '') : '';
+  // Customer details state (prefill from draft, fallback to member account). A +63 number (the member's,
+  // or one an older draft saved) goes in as 09…, the way the field's 0917-123-4567 mask reads it (it
+  // showed 6391-812-3456, T143).
+  const startPhone = formatPhPhone(draft?.phone ?? member?.phone ?? '').replace(/\s/g, '');
   const [name, setName] = useState(draft?.name ?? member?.name ?? '');
-  const [phone, setPhone] = useState(draft?.phone ?? memberPhone);
+  const [phone, setPhone] = useState(startPhone);
   const [email, setEmail] = useState(draft?.email ?? member?.email ?? '');
   const [rememberMe, setRememberMe] = useState(draft?.rememberMe ?? true);
 
@@ -216,7 +217,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   const lastSavedJsonRef = useRef<string>(
     JSON.stringify({
       name: draft?.name ?? member?.name ?? '',
-      phone: draft?.phone ?? memberPhone,
+      phone: startPhone,
       email: draft?.email ?? member?.email ?? '',
       rememberMe: draft?.rememberMe ?? true,
       paymentMethod: draft?.paymentMethod ?? null,
