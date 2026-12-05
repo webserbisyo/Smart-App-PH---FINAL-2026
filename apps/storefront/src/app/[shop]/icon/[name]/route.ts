@@ -50,7 +50,7 @@ async function badge(slug: string): Promise<Response> {
       justifyContent: 'center',
       width: '100%',
       height: '100%',
-      color: '#ffffff',
+      color: '#ffffff', // brand-guard-ignore: Android badges are white on transparent (only the alpha is used)
       fontSize: Math.round(BADGE_SIZE * 0.5),
       fontWeight: 700,
       fontFamily: 'sans-serif',
