@@ -12,6 +12,10 @@ export const qk = {
     ['storefront', slug, 'my-orders', tokens] as const,
   account: (slug: string) => ['storefront', slug, 'account'] as const,
   pushKey: () => ['storefront', 'push-key'] as const,
+  // T145: this phone and the shop's pushes, and whether it follows one order (read from the server).
+  pushAll: (slug: string) => ['storefront', slug, 'push'] as const,
+  phonePush: (slug: string) => ['storefront', slug, 'push', 'phone'] as const,
+  orderPush: (slug: string, token: string) => ['storefront', slug, 'push', 'order', token] as const,
   schedule: (slug: string, type: string, lines: readonly { itemId: string; qty: number }[]) =>
     ['storefront', slug, 'schedule', type, lines] as const,
 };

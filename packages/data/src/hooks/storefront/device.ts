@@ -211,22 +211,6 @@ export function useLastShop(): LastShop | null {
   return useDeviceEntry(getDeviceStorage().lastShop, LAST_SHOP_SCOPE).value;
 }
 
-/** Order status notifications switched on for these receipts (mock: kept on the phone). */
-export function usePushOrders(slug: string) {
-  const storage = getDeviceStorage();
-  const tokens = useDeviceEntry(storage.pushOrders, slug).value ?? [];
-  return {
-    isOn: (token: string) => tokens.includes(token),
-    set: (token: string, on: boolean) =>
-      storage.pushOrders.write(
-        slug,
-        on
-          ? [...tokens.filter((t) => t !== token), token].slice(-20)
-          : tokens.filter((t) => t !== token),
-      ),
-  };
-}
-
 export function useCheckoutDraft(slug: string) {
   const storage = getDeviceStorage();
   const draft = useDeviceEntry(storage.checkoutDraft, slug).value;

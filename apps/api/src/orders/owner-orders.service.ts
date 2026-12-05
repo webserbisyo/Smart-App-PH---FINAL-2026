@@ -69,6 +69,7 @@ import { MediaStorage } from '../media/media-storage.js';
 import { MemberAccounts } from '../members/member-accounts.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
+import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { failOnQuote, OrderBook, uuidOrNull } from './order-book.js';
 import { OrderReader, type OrderView } from './order-reader.js';
@@ -149,6 +150,7 @@ export class OwnerOrdersService {
     @Inject(StorefrontCache) private readonly storefront: StorefrontCache,
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
+    @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
   ) {}
 
   // ---- Lists ----------------------------------------------------------------------------------------
@@ -617,6 +619,8 @@ export class OwnerOrdersService {
       by: 'shop',
       at: placedAt,
     });
+    // The member's phones get its steps and the stamp push, a walk-in handed over at once too (T145).
+    if (who.memberId) await this.subscriptions.linkMemberPhones(order.id, who.memberId);
     let status: OwnerOrderCreated['status'] = 'placed';
     if (handedOver) {
       await this.steps.completeAtCounter(order.id, placedAt);

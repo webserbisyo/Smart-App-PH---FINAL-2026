@@ -267,7 +267,11 @@ export function pushSubscription(endpoint = `https://fcm.googleapis.com/fcm/send
   };
 }
 
-/** The member turns on notifications on their phone: the welcome stamp lands (T141). */
-export async function welcomeOn(agent: ReturnType<typeof phone>, slug: string): Promise<void> {
-  await agent.post(`/s/${slug}/me/welcome`).send({ subscription: pushSubscription() }).expect(200);
+/** The member turns on notifications and ticks shop news on their phone: the welcome stamp lands (T141, T145). */
+export async function welcomeOn(
+  agent: ReturnType<typeof phone>,
+  slug: string,
+  subscription = pushSubscription(),
+): Promise<void> {
+  await agent.post(`/s/${slug}/me/welcome`).send({ subscription, news: true }).expect(200);
 }

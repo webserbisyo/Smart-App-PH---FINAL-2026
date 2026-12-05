@@ -13,7 +13,7 @@ export const getAppWords = {
   // The steps card (Join done, Get the app).
   stampTitle: 'Get your welcome stamp',
   plainTitle: 'Set up the app',
-  stampHelp: 'Your stamp lands as soon as notifications are on.',
+  stampHelp: 'Your stamp lands as soon as notifications and shop news are on.',
   plainHelp: 'Order updates, stamps and rewards reach you even when the page is closed.',
   stepsLabel: 'Steps',
   progress: (done: number, total: number) => `${done} of ${total} done`,
@@ -33,6 +33,13 @@ export const getAppWords = {
   notify: {
     title: 'Turn on notifications',
     hint: 'For your orders, stamps and rewards. Shop news stays off unless you tick it.',
+    stampHint: 'For your orders, stamps and rewards, plus shop news for the welcome stamp.',
+    // The Shop news tick (T145): unticked until the customer ticks it; the welcome stamp needs it.
+    newsStamp: 'Send me shop news',
+    newsStampHelp:
+      'Needed for the welcome stamp. At most 1 a day. Turn it off any time, your stamp stays.',
+    newsPlain: 'Also send me shop news',
+    newsPlainHelp: 'New items and deals, at most 1 a day. Order updates come either way.',
     turnOn: 'Turn on notifications',
     getStamp: 'Get my stamp',
     busy: 'Turning on…',

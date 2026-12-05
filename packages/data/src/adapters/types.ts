@@ -177,6 +177,15 @@ export interface StorefrontAdapter {
   unsubscribePush(input: { slug: string; token: string; endpoint: string }): Promise<{ ok: true }>;
   // The platform's push key (launch phase 5, Q5); null where pushes are only recorded (sample data, a laptop).
   getPushKey(): Promise<{ key: string | null }>;
+  // T145: whether this phone gets the order's steps, read from the server (Notify me on the receipt).
+  checkOrderPush(input: { slug: string; token: string }): Promise<{ on: boolean }>;
+  // T145: a phone that already has notifications on follows a new order without a tap (after Place order).
+  linkPhoneToOrder(input: { slug: string; token: string }): Promise<{ on: boolean }>;
+  // T145 Account › Notifications: this phone gets the shop's pushes; on keeps it (and marks it as the
+  // signed-in member's), off drops it with its order links and news yes.
+  getPhonePush(input: { slug: string }): Promise<{ on: boolean }>;
+  turnOnPhonePush(input: { slug: string }): Promise<{ on: boolean }>;
+  turnOffPhonePush(input: { slug: string }): Promise<{ on: boolean }>;
   resolveMapsLink(input: { url: string }): Promise<LatLng>;
   joinAsMember(input: {
     slug: string;
@@ -188,8 +197,9 @@ export interface StorefrontAdapter {
   }): Promise<MemberAccount>;
   getMyAccount(input: { slug: string }): Promise<MemberAccount | null>;
   // The welcome stamp (T141): asks this phone for notifications on the tap, then the server proves them with
-  // a push before the stamp lands. `push_blocked` when the customer says no.
-  claimWelcomeStamp(input: { slug: string }): Promise<MemberAccount>;
+  // a push before the stamp lands. `push_blocked` when the customer says no. `news` is the Shop news tick:
+  // it is kept for the phone, and the stamp needs it (`welcome_needs_news`, T145).
+  claimWelcomeStamp(input: { slug: string; news: boolean }): Promise<MemberAccount>;
   // The member's picture (T95): a face, a customised face, initials or a photo; null goes back to the
   // Fun face the shop gives.
   saveMyAvatar(input: { slug: string; avatar: OwnerAvatar | null }): Promise<MemberAccount>;

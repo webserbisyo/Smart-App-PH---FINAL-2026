@@ -7,9 +7,12 @@ import { formatManila, imageSources, shopNewsWords, type ShopNewsItem } from '@s
 import {
   useNewsChoice,
   useOnline,
+  usePhonePush,
   usePushKey,
   useSetNewsChoice,
   useShopNews,
+  useTurnOffPhonePush,
+  useTurnOnPhonePush,
 } from '@smartapp/data';
 import {
   Drawer,
@@ -45,8 +48,18 @@ export function AccountNews({ slug, shopName }: { slug: string; shopName: string
   const state = usePushState();
   const choice = useNewsChoice(slug);
   const inbox = useShopNews(slug);
+  const phone = usePhonePush(slug);
   const news = choice.data?.news ?? false;
-  const line = state === 'granted' ? W.notificationsLine.on(news) : W.notificationsLine[state];
+  // The phone said yes once, but it gets nothing while it has no push address for this shop (T145).
+  const phoneOn = phone.data?.on === true;
+  const line =
+    state !== 'granted'
+      ? W.notificationsLine[state]
+      : phoneOn
+        ? W.notificationsLine.on(news)
+        : phone.isPending
+          ? ' '
+          : W.notificationsLine.off;
 
   return (
     <>
@@ -78,7 +91,13 @@ export function AccountNews({ slug, shopName }: { slug: string; shopName: string
         title={W.notifications}
         description={W.notificationsHelp(shopName)}
       >
-        <SettingsBody slug={slug} state={state} news={news} loading={choice.isPending} />
+        <SettingsBody
+          slug={slug}
+          state={state}
+          phoneOn={phoneOn}
+          news={news}
+          loading={choice.isPending || phone.isPending}
+        />
       </NewsDrawer>
       <NewsDrawer
         open={open === 'inbox'}
@@ -129,25 +148,53 @@ function NewsDrawer({
 function SettingsBody({
   slug,
   state: first,
+  phoneOn,
   news,
   loading,
 }: {
   slug: string;
   state: PushState;
+  phoneOn: boolean;
   news: boolean;
   loading: boolean;
 }) {
   const [state, setState] = useState(first);
   const [asking, setAsking] = useState(false);
   const save = useSetNewsChoice(slug);
+  const on = useTurnOnPhonePush(slug);
+  const off = useTurnOffPhonePush(slug);
   const online = useOnline();
-  const pushKey = usePushKey(state === 'ask');
+  const pushKey = usePushKey(state === 'ask' || state === 'granted');
+  // Allowed on the phone, but no push address for this shop (turned off here, or dropped): Turn on again.
+  const shown: PushState = state === 'granted' && !phoneOn && !loading ? 'ask' : state;
 
+  // Asks on the tap (iPhone wants it there), then the server keeps this phone for the shop and the member.
   async function turnOn() {
     setAsking(true);
     const result = await enablePush(pushKey.data?.key ?? null).catch(() => null);
-    setAsking(false);
-    if (result) setState(result.ok ? 'granted' : 'denied');
+    if (!result) {
+      setAsking(false);
+      notify({ title: W.offline, tone: 'error' });
+      return;
+    }
+    if (!result.ok) {
+      setAsking(false);
+      setState('denied');
+      return;
+    }
+    setState('granted');
+    on.mutate(undefined, {
+      onSuccess: () => notify({ title: W.turnedOn, tone: 'success' }),
+      onError: () => notify({ title: W.offline, tone: 'error' }),
+      onSettled: () => setAsking(false),
+    });
+  }
+
+  function turnOff() {
+    off.mutate(undefined, {
+      onSuccess: () => notify({ title: W.turnedOff, tone: 'success' }),
+      onError: () => notify({ title: W.offline, tone: 'error' }),
+    });
   }
 
   function setNews(next: boolean) {
@@ -160,10 +207,11 @@ function SettingsBody({
   return (
     <>
       <PushUpdatesCard
-        state={state}
-        asking={asking}
-        disabled={!online}
+        state={shown}
+        asking={asking || off.isPending}
+        disabled={!online || loading}
         onTurnOn={() => void turnOn()}
+        onTurnOff={turnOff}
       />
       <ShopNewsCard
         checked={news}

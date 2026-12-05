@@ -23,7 +23,11 @@ export function useSetNewsChoice(slug: string) {
     networkMode: 'always',
     retry: false,
     mutationFn: (news: boolean) => storefront.setNewsChoice({ slug, news }),
-    onSuccess: (result) => client.setQueryData(newsQk.choice(slug), result),
+    onSuccess: (result) => {
+      client.setQueryData(newsQk.choice(slug), result);
+      // Ticking news on may have turned this phone's notifications on (T145).
+      void client.invalidateQueries({ queryKey: ['storefront', slug, 'push', 'phone'] });
+    },
   });
 }
 

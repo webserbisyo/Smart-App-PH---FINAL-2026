@@ -8,7 +8,6 @@ import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldDescription } from '@smartapp/ui/components/field';
 import { AVATAR_BG, PersonAvatar } from '@smartapp/ui/compositions/person-avatar';
 import { cn } from '@smartapp/ui/lib/utils';
-import { NewsBox } from '../../news/news-box';
 
 // The full picker loads only when More or Photo is tapped (decision R49).
 const AvatarPickerDialog = dynamic(
@@ -138,8 +137,6 @@ export function JoinFace({
           />
         ) : null}
       </Field>
-      {/* Shop news (T106): unticked; it rides in this late part so Join's first JS stays the same. */}
-      <NewsBox slug={slug} place="join" />
     </>
   );
 }

@@ -102,6 +102,8 @@ export const ErrorCode = [
   'push_blocked',
   'push_not_reached',
   'welcome_phone_used',
+  // The welcome stamp needs shop news ticked (T145)
+  'welcome_needs_news',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

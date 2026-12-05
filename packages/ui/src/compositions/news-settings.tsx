@@ -32,12 +32,15 @@ export function PushUpdatesCard({
   asking = false,
   disabled = false,
   onTurnOn,
+  onTurnOff,
   className,
 }: {
   state: NotifyState;
   asking?: boolean | undefined;
   disabled?: boolean | undefined;
   onTurnOn: () => void;
+  // T145: when given, an On phone offers "Turn off on this phone" (order updates and news both stop).
+  onTurnOff?: (() => void) | undefined;
   className?: string | undefined;
 }) {
   const blocked = state !== 'ask' && state !== 'granted';
@@ -69,6 +72,16 @@ export function PushUpdatesCard({
           onClick={onTurnOn}
         >
           {W.turnOn}
+        </Button>
+      ) : null}
+      {state === 'granted' && onTurnOff ? (
+        <Button
+          variant="outline"
+          className="h-11 rounded-full"
+          disabled={asking || disabled}
+          onClick={onTurnOff}
+        >
+          {W.turnOff}
         </Button>
       ) : null}
       {blocked ? (

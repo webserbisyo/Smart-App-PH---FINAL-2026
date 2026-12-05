@@ -149,13 +149,15 @@ export class MembersService {
   /**
    * The welcome stamp (T141): this phone's notifications are on, proven by a real push the phone's push service
    * accepts ("Your welcome stamp is in"). Once per member and once per phone; the phone is marked as the
-   * member's either way, so their stamp and order pushes reach it. Turning notifications off later keeps the
-   * stamp. A member who already has it gets their card back unchanged.
+   * member's either way, so their stamp and order pushes reach it. The stamp also needs the phone's shop news
+   * yes, ticked by the customer (T145); turning notifications or news off later keeps the stamp. A member who
+   * already has it gets their card back unchanged.
    */
   async welcome(
     slug: string,
     user: CallerUser | null,
     subscription: PushSubscriptionInput,
+    news: boolean,
     userAgent: string | undefined,
   ): Promise<MemberAccount> {
     if (!user) throw notSignedIn();
@@ -168,8 +170,10 @@ export class MembersService {
     const card = await this.shops.stampCard();
     const subscriptionId = await this.subscriptions.save(subscription, platformOf(userAgent), null);
     await this.subscriptions.linkMember(subscriptionId, member.id);
+    if (news) await this.subscriptions.setNews(subscriptionId, true);
     const before = await this.accounts.account(member, card);
     if (!before.welcomeWaiting) return before;
+    if (!news) throw new ApiFailure('welcome_needs_news', 409);
 
     const key = welcomeKey(subscription.endpoint);
     const [used] = await this.db.tx

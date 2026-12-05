@@ -221,8 +221,10 @@ describe('joining, stamps and prizes (phase 6)', () => {
           ).rows,
         ),
     );
-    // Completed is one push with the stamp, then with the reward when the card is full (T106).
-    expect(done.map((d) => d.kind)).toEqual(['stamp_added', 'reward_ready']);
+    // Completed is one push with the stamp, then with the reward when the card is full (T106), to each of the
+    // member's phones: the welcome phone follows every new order too (T145).
+    expect([...new Set(done.map((d) => d.kind))]).toEqual(['stamp_added', 'reward_ready']);
+    expect(done.filter((d) => d.kind === 'stamp_added')).toHaveLength(2);
 
     // Use the reward at checkout: ₱50 off, the stamps go; a cancel gives them back.
     const quote = await agent
@@ -271,11 +273,25 @@ describe('joining, stamps and prizes (phase 6)', () => {
       .send({ subscription: pushSubscription('https://example.com/push/1') })
       .expect(400);
 
+    // Shop news is part of the welcome stamp (T145): without the tick, no stamp and no push.
+    const quiet = pushes.sent.length;
+    await nina
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: sub })
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('welcome_needs_news'));
+    await nina
+      .post(`/s/${shop.slug}/me/welcome`)
+      .send({ subscription: sub, news: false })
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('welcome_needs_news'));
+    expect(pushes.sent.length).toBe(quiet);
+
     // The phone's push service did not take the push: still waiting.
     pushes.answer = 'retry';
     await nina
       .post(`/s/${shop.slug}/me/welcome`)
-      .send({ subscription: sub })
+      .send({ subscription: sub, news: true })
       .expect(409)
       .expect((res) => expect(res.body.code).toBe('push_not_reached'));
     pushes.answer = 'sent';
@@ -284,11 +300,21 @@ describe('joining, stamps and prizes (phase 6)', () => {
     const sentBefore = pushes.sent.length;
     const got = await nina
       .post(`/s/${shop.slug}/me/welcome`)
-      .send({ subscription: sub })
+      .send({ subscription: sub, news: true })
       .expect(200);
     expect(got.body).toMatchObject({ balance: 1, welcomeWaiting: false });
     expect(pushes.sent.length).toBe(sentBefore + 1);
     expect(pushes.sent.at(-1)?.body).toContain('welcome stamp');
+    // The phone's news yes was kept with the stamp; turning it off later keeps the stamp.
+    expect(
+      (await phone(app).post(`/s/${shop.slug}/push/news/check`).send({ endpoint: sub.endpoint }))
+        .body,
+    ).toEqual({ news: true });
+    await nina
+      .put(`/s/${shop.slug}/push/news`)
+      .send({ subscription: sub, news: false })
+      .expect(200);
+    expect((await nina.get(`/s/${shop.slug}/me`).expect(200)).body.balance).toBe(1);
     // Again: the same card, no second stamp and no second push.
     const again = await nina
       .post(`/s/${shop.slug}/me/welcome`)
@@ -305,7 +331,7 @@ describe('joining, stamps and prizes (phase 6)', () => {
       .expect(200);
     await owen
       .post(`/s/${shop.slug}/me/welcome`)
-      .send({ subscription: sub })
+      .send({ subscription: sub, news: true })
       .expect(409)
       .expect((res) => expect(res.body.code).toBe('welcome_phone_used'));
     expect((await owen.get(`/s/${shop.slug}/me`).expect(200)).body).toMatchObject({
@@ -317,7 +343,7 @@ describe('joining, stamps and prizes (phase 6)', () => {
     const stranger = await member(uniqueEmail('stranger'));
     await stranger
       .post(`/s/${shop.slug}/me/welcome`)
-      .send({ subscription: pushSubscription() })
+      .send({ subscription: pushSubscription(), news: true })
       .expect(404);
 
     // A card that is Off has no welcome stamp waiting.

@@ -131,6 +131,17 @@ export class ReceiptsController {
     );
   }
 
+  /** Whether this phone gets the order's steps: the receipt's Notify me shows the server's answer (T145). */
+  @Post('o/:token/push/check')
+  @HttpCode(200)
+  checkPush(
+    @Param('slug') slug: string,
+    @Param('token') token: string,
+    @Body({ schema: PushOffSchema }) body: PushOff,
+  ): Promise<{ on: boolean }> {
+    return this.receipts.checkPush(slug, token, body.endpoint);
+  }
+
   /** Notify me off: this phone stops getting the order's steps. */
   @Post('o/:token/push/off')
   @HttpCode(200)

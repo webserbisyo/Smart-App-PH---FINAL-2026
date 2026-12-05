@@ -71,6 +71,30 @@ export class PushSubscriptions {
       .onConflictDoNothing();
   }
 
+  /**
+   * A member's new order (T145): every phone they turned notifications on for gets its steps, without a tap on
+   * Notify me; Notify me off on the receipt still stops it for that order. Owner devices are never linked.
+   */
+  async linkMemberPhones(orderId: string, memberId: string): Promise<void> {
+    await this.db.tx.execute(sql`
+      insert into public.order_push (tenant_id, order_id, subscription_id)
+      select s.tenant_id, ${orderId}::uuid, s.id
+      from public.push_subscriptions s
+      where s.tenant_id = ${this.db.shopId}::uuid and s.member_id = ${memberId}::uuid and s.user_id is null
+      on conflict do nothing`);
+  }
+
+  /** Whether this phone gets the order's steps (the receipt's Notify me reads the server, T145). */
+  async isOrderLinked(endpoint: string, orderId: string): Promise<boolean> {
+    const result = await this.db.tx.execute(sql`
+      select 1 from public.order_push p
+      join public.push_subscriptions s on s.tenant_id = p.tenant_id and s.id = p.subscription_id
+      where p.tenant_id = ${this.db.shopId}::uuid and p.order_id = ${orderId}::uuid
+        and s.endpoint = ${endpoint}
+      limit 1`);
+    return result.rows.length > 0;
+  }
+
   /** Notify me off on the receipt: this phone stops getting the order's steps (its other orders stay). */
   async unlinkOrder(endpoint: string, orderId: string): Promise<void> {
     await this.db.tx.execute(sql`
@@ -78,6 +102,25 @@ export class PushSubscriptions {
       using public.push_subscriptions s
       where p.tenant_id = ${this.db.shopId}::uuid and p.order_id = ${orderId}::uuid
         and s.tenant_id = p.tenant_id and s.id = p.subscription_id and s.endpoint = ${endpoint}`);
+  }
+
+  /** Shop news on or off for this phone (T106); the time it changed is kept for the owner's Stopped count. */
+  async setNews(subscriptionId: string, news: boolean): Promise<void> {
+    await this.db.tx.execute(sql`
+      update public.push_subscriptions
+      set news_changed_at = case when news is distinct from ${news} then now() else news_changed_at end,
+        news = ${news}
+      where tenant_id = ${this.db.shopId} and id = ${subscriptionId}::uuid`);
+  }
+
+  /**
+   * A customer turned notifications off on this phone (Account, T145): its row goes, and with it the phone's
+   * order links and news yes. An owner's device is never removed here.
+   */
+  async removeCustomerPhone(endpoint: string): Promise<void> {
+    await this.db.tx.execute(sql`
+      delete from public.push_subscriptions
+      where tenant_id = ${this.db.shopId} and endpoint = ${endpoint} and user_id is null`);
   }
 
   /** The phone belongs to this member (signed in on it). */

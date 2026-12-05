@@ -100,8 +100,6 @@ export interface DeviceStorage {
   // The stamp count the member last saw, so the counter only moves when it changed.
   seenStamps: DeviceEntry<number>;
   lastShop: DeviceEntry<LastShop>;
-  // Order tokens with status notifications on (per shop).
-  pushOrders: DeviceEntry<string[]>;
   // Mock mode only: what the customer created on this phone (orders, proofs, member account).
   mockState: DeviceEntry<unknown>;
   // Mock mode only: the owner's Editor draft (per shop).
@@ -241,7 +239,6 @@ export function createDeviceStorage(backend: Backend = pickBackend()): DeviceSto
     celebratedReward: entry('celebratedReward', 1, z.number().int().min(0)),
     seenStamps: entry('seenStamps', 1, z.number().int().min(0)),
     lastShop: entry('lastShop', 1, LastShopSchema),
-    pushOrders: entry('pushOrders', 1, z.array(z.string().max(80)).max(20)),
     mockState: entry('mockState', 1, z.unknown()),
     editorDraft: entry('editorDraft', 1, StoredEditorSchema),
     customerAvatar: entry('customerAvatar', 1, CustomerAvatarSchema),

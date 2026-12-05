@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Interval } from '@nestjs/schedule';
+import { Cron, Interval } from '@nestjs/schedule';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db, type TxScope } from '../db/db.service.js';
@@ -11,6 +11,9 @@ const ADMIN: TxScope = { userId: null, shopId: null, role: 'admin' };
 export const PUSH_MAX_ATTEMPTS = 4;
 const BATCH = 50;
 const PARALLEL = 8;
+// Sent and failed pushes are kept this long, then the daily clean-up removes them (T145).
+export const PUSH_OUTBOX_KEEP_DAYS = 30;
+const PURGE_BATCH = 5000;
 
 // What a push_outbox row keeps: the message the phone gets, and (for an order step) the step it belongs to,
 // so an owner's Undo within 10 seconds stops the push before it goes.
@@ -76,6 +79,27 @@ export class PushDelivery {
     } catch (error) {
       this.logger.error(`Push outbox failed: ${error instanceof Error ? error.name : 'error'}`);
     }
+  }
+
+  /**
+   * Daily, 3:45 AM Manila (T145): sent and failed pushes older than 30 days leave the queue, a batch at a time,
+   * so the table stays small. Waiting pushes are never touched. Answers how many went.
+   */
+  @Cron('45 3 * * *', { name: 'push-outbox-old', timeZone: 'Asia/Manila' })
+  async purgeOld(): Promise<number> {
+    let removed = 0;
+    await this.jobs.runLocked('push-outbox-old', async () => {
+      const result = await this.db.tx.execute(sql`
+        delete from public.push_outbox
+        where id in (
+          select id from public.push_outbox
+          where status in ('sent', 'failed')
+            and created_at < now() - make_interval(days => ${PUSH_OUTBOX_KEEP_DAYS})
+          limit ${PURGE_BATCH})`);
+      removed = result.rowCount ?? 0;
+    });
+    if (removed > 0) this.logger.log(`Removed ${removed} old pushes`);
+    return removed;
   }
 
   /** Sends the due rows (only `ids` when given); answers how many it claimed. */

@@ -30,6 +30,7 @@ const PlacedOrderSchema = z.object({
 const ProofUploadSchema = z.object({ uploadUrl: z.string(), path: z.string() });
 const OkSchema = z.object({ ok: z.literal(true) });
 const NewsChoiceSchema = z.object({ news: z.boolean() });
+const PushOnSchema = z.object({ on: z.boolean() });
 const PushKeySchema = z.object({ key: z.string().nullable() });
 
 const part = (value: string) => encodeURIComponent(value);
@@ -111,6 +112,41 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
     unsubscribePush: ({ slug, token, endpoint }) =>
       call(`${order(slug, token)}/push/off`, OkSchema, 'POST', { endpoint }),
     getPushKey: () => call('/push/key', PushKeySchema, 'GET'),
+    // T145: the receipt reads the server; a phone without a push address follows nothing.
+    async checkOrderPush({ slug, token }) {
+      const subscription = await currentSubscription();
+      if (!subscription?.endpoint) return { on: false };
+      return call(`${order(slug, token)}/push/check`, PushOnSchema, 'POST', {
+        endpoint: subscription.endpoint,
+      });
+    },
+    // T145: after Place order, a phone that already said yes follows the new order (Notify me stays its Off).
+    async linkPhoneToOrder({ slug, token }) {
+      const subscription = await currentSubscription();
+      if (!subscription?.endpoint) return { on: false };
+      await call(`${order(slug, token)}/push`, OkSchema, 'POST', { subscription });
+      return { on: true };
+    },
+    // T145 Account › Notifications. On: the phone's push address, kept for this shop (asked for first, on the
+    // customer's tap, by the page). Off: the server forgets it, then the browser drops it too.
+    async getPhonePush() {
+      return { on: (await currentSubscription())?.endpoint !== undefined };
+    },
+    async turnOnPhonePush({ slug }) {
+      const subscription = await currentSubscription();
+      if (!subscription?.endpoint) return { on: false };
+      await call(`${shop(slug)}/push/on`, OkSchema, 'POST', { subscription });
+      return { on: true };
+    },
+    async turnOffPhonePush({ slug }) {
+      if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return { on: false };
+      const registration = await navigator.serviceWorker.getRegistration();
+      const live = registration ? await registration.pushManager.getSubscription() : null;
+      if (!live) return { on: false };
+      await call(`${shop(slug)}/push/off`, OkSchema, 'POST', { endpoint: live.endpoint });
+      await live.unsubscribe().catch(() => false);
+      return { on: false };
+    },
     resolveMapsLink: ({ url }) => call('/maps/resolve', LatLngSchema, 'POST', { url }),
     joinAsMember: ({ slug, name, phone, orderToken, avatar }) =>
       call(`${shop(slug)}/members`, MemberAccountSchema, 'POST', {
@@ -121,7 +157,7 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
       }),
     getMyAccount: ({ slug }) => call(`${shop(slug)}/me`, MemberAccountSchema.nullable(), 'GET'),
     // Notifications on for this phone on the customer's tap, then the server sends the welcome push (T141).
-    async claimWelcomeStamp({ slug }) {
+    async claimWelcomeStamp({ slug, news }) {
       let subscription = await currentSubscription();
       if (!subscription) {
         if (typeof window === 'undefined' || !('PushManager' in window)) {
@@ -140,7 +176,7 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
         });
         subscription = made.toJSON();
       }
-      return call(`${shop(slug)}/me/welcome`, MemberAccountSchema, 'POST', { subscription });
+      return call(`${shop(slug)}/me/welcome`, MemberAccountSchema, 'POST', { subscription, news });
     },
     saveMyAvatar: ({ slug, avatar }) =>
       call(`${shop(slug)}/me/avatar`, MemberAccountSchema, 'PUT', { avatar }),

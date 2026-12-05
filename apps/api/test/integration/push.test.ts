@@ -9,9 +9,18 @@ import { EmailCounter } from '../../src/email/email-counter.js';
 import { EmailOutbox } from '../../src/email/email-outbox.service.js';
 import { EmailSender, RecordingEmailSender } from '../../src/email/email-sender.js';
 import { OrderJobs } from '../../src/orders/order-jobs.js';
-import { PushDelivery } from '../../src/push/push-delivery.service.js';
+import { PUSH_OUTBOX_KEEP_DAYS, PushDelivery } from '../../src/push/push-delivery.service.js';
 import { PushSender, RecordingPushSender } from '../../src/push/push-sender.js';
-import { integrationApp, liveShop, nextPhone, phone, WEBP } from './support.js';
+import {
+  integrationApp,
+  latestCode,
+  liveShop,
+  nextPhone,
+  phone,
+  uniqueEmail,
+  WEBP,
+  welcomeOn,
+} from './support.js';
 
 type Shop = Awaited<ReturnType<typeof liveShop>>;
 
@@ -379,6 +388,173 @@ describe('pushes and owner emails (phase 5)', () => {
     await shop.agent.post('/owner/push').send({ subscription: subscription() }).expect(200);
     const after = HomeSummarySchema.parse((await shop.agent.get('/owner/home').expect(200)).body);
     expect(after.alertDevices).toBe(1);
+  });
+
+  it("sends a member's new orders to their phone without Notify me, and stops when they turn it off (T145)", async () => {
+    const shop = await liveShop(app, 'push-member');
+    await shop.agent
+      .put('/owner/stamp-card')
+      .send({
+        status: 'on',
+        rule: { minOrderTotal: 0, stampsNeeded: 4, welcomeStamps: 1, maxEarned: 1, period: 'day' },
+        reward: {
+          kind: 'discount',
+          amount: 5000,
+          itemId: null,
+          variantId: null,
+          title: '₱50 off',
+          description: null,
+          image: null,
+          quantityTotal: null,
+          quantityLeft: null,
+          onePerCustomer: false,
+        },
+      })
+      .expect(200);
+    const email = uniqueEmail('rosa');
+    const member = phone(app);
+    await member.post('/auth/member/code').send({ email }).expect(200);
+    await member
+      .post('/auth/member/verify')
+      .send({ email, code: await latestCode(email, /code/i) })
+      .expect(200);
+    const joined = await member
+      .post(`/s/${shop.slug}/members`)
+      .send({ name: 'Rosa', phone: nextPhone() })
+      .expect(200);
+    const rosaPhone = subscription();
+    await welcomeOn(member, shop.slug, rosaPhone);
+
+    // An order from the storefront: no Notify me tap, the receipt still shows On from the server.
+    const placed = PlacedSchema.parse(
+      (await member.post(`/s/${shop.slug}/orders`).send(payload(shop)).expect(200)).body,
+    );
+    const check = (token: string, endpoint: string) =>
+      phone(app).post(`/s/${shop.slug}/o/${token}/push/check`).send({ endpoint }).expect(200);
+    expect((await check(placed.token, rosaPhone.endpoint)).body).toEqual({ on: true });
+    expect((await check(placed.token, subscription().endpoint)).body).toEqual({ on: false });
+    await phone(app)
+      .post(`/s/${shop.slug}/o/${'x'.repeat(24)}/push/check`)
+      .send({ endpoint: rosaPhone.endpoint })
+      .expect(404);
+    await shop.agent
+      .post(`/owner/orders/${placed.orderId}/advance`)
+      .send({ toStatus: 'preparing' })
+      .expect(200);
+    await dueNow(shop.shopId);
+    let before = pushes.sent.length;
+    await delivery.sendDue();
+    expect(
+      pushes.sent.slice(before).filter((p) => p.target.endpoint === rosaPhone.endpoint),
+    ).toHaveLength(1);
+    // Notify me off on this receipt still wins for this order.
+    await phone(app)
+      .post(`/s/${shop.slug}/o/${placed.token}/push/off`)
+      .send({ endpoint: rosaPhone.endpoint })
+      .expect(200);
+    expect((await check(placed.token, rosaPhone.endpoint)).body).toEqual({ on: false });
+
+    // A walk-in the owner hands over for her: the stamp push reaches her phone too.
+    const found = await shop.agent
+      .get(`/owner/members/find?code=${encodeURIComponent(String(joined.body.memberCode))}`)
+      .expect(200);
+    const memberId = z.string().parse(found.body.customerId);
+    await shop.agent
+      .post('/owner/orders')
+      .send({
+        payload: {
+          type: 'walk_in',
+          scheduledAt: null,
+          lines: [
+            { itemId: shop.itemId, variantId: shop.variantId, optionIds: [], qty: 1, note: '' },
+          ],
+          customer: { kind: 'member', memberId },
+          delivery: null,
+          deliveryFee: null,
+          paymentMethod: 'cash',
+          paymentAccountId: null,
+          note: null,
+          useReward: false,
+          override: false,
+        },
+        pay: { kind: 'paid', amount: null },
+        handedOver: true,
+        clientKey: randomUUID(),
+      })
+      .expect(200);
+    await dueNow(shop.shopId);
+    before = pushes.sent.length;
+    await delivery.sendDue();
+    const stamped = pushes.sent
+      .slice(before)
+      .filter((p) => p.target.endpoint === rosaPhone.endpoint)
+      .map((p) => MessageSchema.parse(JSON.parse(p.body)).notification.body);
+    expect(stamped).toHaveLength(1);
+    expect(stamped[0]).toMatch(/stamp/i);
+
+    // Account › Turn off on this phone: the phone goes, so the next order reaches nothing and news is off.
+    await phone(app)
+      .post(`/s/${shop.slug}/push/off`)
+      .send({ endpoint: rosaPhone.endpoint })
+      .expect(200);
+    const next = PlacedSchema.parse(
+      (await member.post(`/s/${shop.slug}/orders`).send(payload(shop)).expect(200)).body,
+    );
+    expect((await check(next.token, rosaPhone.endpoint)).body).toEqual({ on: false });
+    expect(
+      (
+        await phone(app)
+          .post(`/s/${shop.slug}/push/news/check`)
+          .send({ endpoint: rosaPhone.endpoint })
+          .expect(200)
+      ).body,
+    ).toEqual({ news: false });
+    // Turn on again from Account: kept as hers, so her next order reaches it again.
+    await member.post(`/s/${shop.slug}/push/on`).send({ subscription: rosaPhone }).expect(200);
+    const third = PlacedSchema.parse(
+      (await member.post(`/s/${shop.slug}/orders`).send(payload(shop)).expect(200)).body,
+    );
+    expect((await check(third.token, rosaPhone.endpoint)).body).toEqual({ on: true });
+    // Never an address that is not a push service.
+    await member
+      .post(`/s/${shop.slug}/push/on`)
+      .send({ subscription: { ...subscription(), endpoint: 'https://evil.example.com/x1234567' } })
+      .expect(400);
+  });
+
+  it('clears sent and failed pushes after 30 days, never waiting ones (T145)', async () => {
+    const shop = await liveShop(app, 'push-purge');
+    const placed = await place(shop);
+    await phone(app)
+      .post(`/s/${shop.slug}/o/${placed.token}/push`)
+      .send({ subscription: subscription() })
+      .expect(200);
+    for (const toStatus of ['preparing', 'ready']) {
+      await shop.agent
+        .post(`/owner/orders/${placed.orderId}/advance`)
+        .send({ toStatus })
+        .expect(200);
+    }
+    await dueNow(shop.shopId);
+    await delivery.sendDue();
+    const old = `${PUSH_OUTBOX_KEEP_DAYS + 1} days`;
+    await db.run(ADMIN, async () => {
+      await db.tx.execute(
+        sql`update public.push_outbox set created_at = now() - ${old}::interval where tenant_id = ${shop.shopId}::uuid`,
+      );
+    });
+    const rows = await outbox(shop.shopId);
+    expect(rows.filter((r) => r.status === 'sent').length).toBeGreaterThan(0);
+    // One more step that has not gone yet (it waits out the Undo).
+    await shop.agent
+      .post(`/owner/orders/${placed.orderId}/advance`)
+      .send({ toStatus: 'completed' })
+      .expect((res) => expect([200, 409]).toContain(res.status));
+    const waiting = (await outbox(shop.shopId)).filter((r) => r.status === 'queued').length;
+    expect(await delivery.purgeOld()).toBeGreaterThan(0);
+    const left = await outbox(shop.shopId);
+    expect(left.every((r) => r.status === 'queued')).toBe(true);
+    expect(left).toHaveLength(waiting);
   });
 
   it('expires an unpaid transfer past its time and tells the phone', async () => {
