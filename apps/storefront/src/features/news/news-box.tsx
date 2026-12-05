@@ -11,9 +11,10 @@ const W = shopNewsWords;
 
 /**
  * Shop news, yes or no, for this phone (decision T106, P5): always unticked until the customer ticks it.
- * Used on Join and under Notify me on an order's page; both load late, so it stays out of first JS (T31).
+ * Used under Notify me on an order's page (it loads late, so it stays out of first JS, T31). The welcome
+ * stamp steps ask on their own tick (T145), so Join no longer asks before the phone can say yes.
  */
-export function NewsBox({ slug, place }: { slug: string; place: 'join' | 'order' }) {
+export function NewsBox({ slug }: { slug: string }) {
   const id = useId();
   const choice = useNewsChoice(slug);
   const save = useSetNewsChoice(slug);
@@ -22,10 +23,7 @@ export function NewsBox({ slug, place }: { slug: string; place: 'join' | 'order'
 
   function handleChange(next: boolean) {
     save.mutate(next, {
-      onSuccess: () => {
-        // Join says it once the form is sent; the order page answers the tap at once.
-        if (place === 'order') notify({ title: next ? W.boxOn : W.boxOff, tone: 'success' });
-      },
+      onSuccess: () => notify({ title: next ? W.boxOn : W.boxOff, tone: 'success' }),
       onError: () => notify({ title: W.offline, tone: 'error' }),
     });
   }
@@ -42,11 +40,9 @@ export function NewsBox({ slug, place }: { slug: string; place: 'join' | 'order'
       />
       <FieldContent>
         <FieldLabel htmlFor={id} className="text-base font-medium">
-          {place === 'join' ? W.joinBox : W.box}
+          {W.box}
         </FieldLabel>
-        <FieldDescription id={`${id}-help`}>
-          {place === 'join' ? W.joinHelp : W.boxHelp}
-        </FieldDescription>
+        <FieldDescription id={`${id}-help`}>{W.boxHelp}</FieldDescription>
       </FieldContent>
     </Field>
   );

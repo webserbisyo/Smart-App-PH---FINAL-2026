@@ -1337,6 +1337,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     setNewsChoice: ({ slug, news }) =>
       run('storefront', () => {
         requireShop(slug);
+        // Like the API: news on keeps this phone for the shop.
+        if (news) newsMock.setPhoneOn(slug, true);
         return { news: newsMock.setChoice(slug, news) };
       }),
     listShopNews: ({ slug }) => run('storefront', () => newsMock.inbox(slug)),
@@ -1349,13 +1351,46 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     subscribePush: ({ slug, token }) =>
       run('storefront', () => {
         orderByToken(requireShop(slug), token);
+        newsMock.setOrderOn(slug, token, true);
         return { ok: true as const };
       }),
 
     unsubscribePush: ({ slug, token }) =>
       run('storefront', () => {
         orderByToken(requireShop(slug), token);
+        newsMock.setOrderOn(slug, token, false);
         return { ok: true as const };
+      }),
+
+    checkOrderPush: ({ slug, token }) =>
+      run('storefront', () => {
+        orderByToken(requireShop(slug), token);
+        return { on: newsMock.orderOn(slug, token) };
+      }),
+
+    linkPhoneToOrder: ({ slug, token }) =>
+      run('storefront', () => {
+        orderByToken(requireShop(slug), token);
+        if (!newsMock.phoneOn(slug)) return { on: false };
+        return { on: newsMock.setOrderOn(slug, token, true) };
+      }),
+
+    getPhonePush: ({ slug }) =>
+      run('storefront', () => {
+        requireShop(slug);
+        return { on: newsMock.phoneOn(slug) };
+      }),
+
+    turnOnPhonePush: ({ slug }) =>
+      run('storefront', () => {
+        requireShop(slug);
+        return { on: newsMock.setPhoneOn(slug, true) };
+      }),
+
+    turnOffPhonePush: ({ slug }) =>
+      run('storefront', () => {
+        requireShop(slug);
+        return { on: newsMock.setPhoneOn(slug, false) };
       }),
 
     // Sample data sends no pushes: Notify me is kept on the phone only.
@@ -1414,7 +1449,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       }),
 
     // Sample data has no push service: the phone's yes stands in for the push the API sends (T141).
-    async claimWelcomeStamp({ slug }) {
+    async claimWelcomeStamp({ slug, news }) {
       if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
         if ((await Notification.requestPermission()) !== 'granted') fail('push_blocked', 409);
       }
@@ -1422,6 +1457,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const s = requireShop(slug);
         const member = currentMember(s);
         if (!member) fail('not_signed_in', 401);
+        // Shop news is part of the welcome stamp (T145); like the API, nothing is kept without it.
+        if (welcomeWaiting(s, member) && !news) fail('welcome_needs_news', 409);
+        newsMock.setPhoneOn(slug, true);
+        if (news) newsMock.setChoice(slug, true);
         if (welcomeWaiting(s, member)) {
           member.ledger.push({
             kind: 'welcome',

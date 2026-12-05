@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CheckIcon } from 'lucide-react';
 import {
@@ -12,6 +12,8 @@ import {
 } from '@smartapp/core';
 import { errorCodeOf, useClaimWelcomeStamp } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
+import { Checkbox } from '@smartapp/ui/components/checkbox';
+import { Field, FieldContent, FieldDescription, FieldLabel } from '@smartapp/ui/components/field';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import {
   Stepper,
@@ -84,6 +86,10 @@ export function GetAppSteps({
   // The phone's yes is read once per render; this keeps it after the tap.
   const [turnedOn, setTurnedOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The Shop news tick (T145): always unticked until the customer ticks it; the welcome stamp needs it.
+  const [news, setNews] = useState(false);
+  const newsId = useId();
+  const newsBox = useRef<HTMLButtonElement>(null);
 
   const guestStamp = card.status === 'on' && card.rule.welcomeStamps > 0;
   const stampMode = earned || (account ? account.welcomeWaiting : guestStamp);
@@ -93,7 +99,13 @@ export function GetAppSteps({
 
   function turnOn() {
     setError(null);
-    claim.mutate(undefined, {
+    // Asked here first, so the phone's Allow question only comes once the tick is there.
+    if (stampMode && !news) {
+      setError(errorWords('welcome_needs_news'));
+      newsBox.current?.focus();
+      return;
+    }
+    claim.mutate(news, {
       onSuccess: (next) => {
         setTurnedOn(true);
         if (!stampMode) return;
@@ -132,6 +144,29 @@ export function GetAppSteps({
     }
     return (
       <div className="flex flex-col gap-3">
+        <Field orientation="horizontal" className="items-start gap-3">
+          <Checkbox
+            id={newsId}
+            ref={newsBox}
+            checked={news}
+            disabled={claim.isPending}
+            onCheckedChange={(next) => {
+              setNews(next);
+              if (next) setError(null);
+            }}
+            aria-describedby={`${newsId}-help`}
+            aria-invalid={error !== null && stampMode && !news}
+            className="mt-0.5 size-5 border-muted-foreground"
+          />
+          <FieldContent>
+            <FieldLabel htmlFor={newsId} className="text-base font-medium">
+              {stampMode ? W.notify.newsStamp : W.notify.newsPlain}
+            </FieldLabel>
+            <FieldDescription id={`${newsId}-help`}>
+              {stampMode ? W.notify.newsStampHelp : W.notify.newsPlainHelp}
+            </FieldDescription>
+          </FieldContent>
+        </Field>
         <AsyncButton
           id="get-app-notify"
           type="button"
@@ -179,7 +214,7 @@ export function GetAppSteps({
   const notifyStep: Step = {
     id: 'notify',
     title: notifyDone ? W.notify.done : W.notify.title,
-    hint: W.notify.hint,
+    hint: stampMode ? W.notify.stampHint : W.notify.hint,
     done: notifyDone,
     optional: false,
     body: notifyBody(),

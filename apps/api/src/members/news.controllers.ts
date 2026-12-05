@@ -104,6 +104,8 @@ const ChoiceSchema = z
   .object({ subscription: PushSubscriptionInputSchema, news: z.boolean() })
   .strict();
 type ChoiceInput = z.infer<typeof ChoiceSchema>;
+const PhoneOnSchema = z.object({ subscription: PushSubscriptionInputSchema }).strict();
+type PhoneOnInput = z.infer<typeof PhoneOnSchema>;
 const OpenedSchema = z.object({ deliveryId: z.string().min(1).max(64) }).strict();
 type OpenedInput = z.infer<typeof OpenedSchema>;
 
@@ -136,6 +138,34 @@ export class ShopNewsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ news: boolean }> {
     return this.news.setChoice(slug, body, await this.sessions.member(req, res), userAgent);
+  }
+
+  // Account › Notifications › Turn on (T145): the phone is kept and marked as the member's.
+  @Post('push/on')
+  @HttpCode(200)
+  async turnOn(
+    @Param('slug') slug: string,
+    @Body({ schema: PhoneOnSchema }) body: PhoneOnInput,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ ok: true }> {
+    return this.news.turnOn(
+      slug,
+      body.subscription,
+      await this.sessions.member(req, res),
+      userAgent,
+    );
+  }
+
+  // Account › Notifications › Turn off on this phone (T145).
+  @Post('push/off')
+  @HttpCode(200)
+  turnOff(
+    @Param('slug') slug: string,
+    @Body({ schema: EndpointSchema }) body: EndpointInput,
+  ): Promise<{ ok: true }> {
+    return this.news.turnOff(slug, body.endpoint);
   }
 
   @Get('news')

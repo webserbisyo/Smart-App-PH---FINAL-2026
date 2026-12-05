@@ -154,6 +154,12 @@ export class ReceiptsService {
     return { ok: true };
   }
 
+  /** Whether this phone gets the order's steps (T145); the address goes in the body, never in a log. */
+  async checkPush(slug: string, token: string, endpoint: string): Promise<{ on: boolean }> {
+    const view = await this.order(slug, token);
+    return { on: await this.subscriptions.isOrderLinked(endpoint, view.id) };
+  }
+
   /** Notify me off: this phone stops getting the order's steps (a push already on its way may still come). */
   async unsubscribePush(slug: string, token: string, endpoint: string): Promise<{ ok: true }> {
     const view = await this.order(slug, token);

@@ -132,10 +132,17 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const open = windows.find((client) => new URL(client.url).pathname === url);
-      if (open) {
-        await open.focus();
+      const exact = windows.find((client) => client.url.endsWith(url));
+      if (exact) {
+        await exact.focus();
         return;
+      }
+      // The app is already open on another page: move that window, so a tap never stacks a second one (T145).
+      const open = windows[0];
+      if (open) {
+        const focused = await open.focus().catch(() => open);
+        const moved = await focused.navigate(url).catch(() => null);
+        if (moved) return;
       }
       await self.clients.openWindow(url);
     })(),

@@ -88,6 +88,12 @@ export function usePlaceOrder(slug: string) {
     // (decision R32). A failed fetch only means the receipt loads as usual.
     onSuccess: async (placed) => {
       rememberOrderToken(slug, placed.token, new Date());
+      // A phone that already said yes follows the new order without a tap (T145); a failure only means the
+      // receipt's Notify me shows Off.
+      void storefront
+        .linkPhoneToOrder({ slug, token: placed.token })
+        .then((result) => client.setQueryData(qk.orderPush(slug, placed.token), result))
+        .catch(() => undefined);
       void client.invalidateQueries({ queryKey: qk.myOrdersAll(slug) });
       void client.invalidateQueries({ queryKey: qk.account(slug) });
       await client.prefetchQuery({
@@ -191,24 +197,80 @@ export function usePushKey(enabled: boolean) {
   });
 }
 
-// Notify me on the receipt (T10). The mock stores nothing; T13 passes the service worker's subscription.
+/** Whether this phone follows the order, as the server says (T145): the receipt's Notify me switch. */
+export function useOrderPush(slug: string, token: string, enabled: boolean) {
+  const { storefront } = useShopAdapters();
+  return useQuery({
+    queryKey: qk.orderPush(slug, token),
+    queryFn: () => storefront.checkOrderPush({ slug, token }),
+    enabled,
+  });
+}
+
+// Notify me on the receipt (T10). T13 passes the service worker's subscription.
 export function useSubscribePush(slug: string, token: string) {
   const { storefront } = useShopAdapters();
+  const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
     retry: false,
     mutationFn: (subscription: PushSubscriptionJSON | null) =>
       storefront.subscribePush({ slug, token, subscription }),
+    onSuccess: () => {
+      client.setQueryData(qk.orderPush(slug, token), { on: true });
+      // The phone now gets this shop's pushes (Account › Notifications shows On).
+      client.setQueryData(qk.phonePush(slug), { on: true });
+    },
   });
 }
 
 /** Notify me off: the server stops the order's steps to this phone's push address. */
 export function useUnsubscribePush(slug: string, token: string) {
   const { storefront } = useShopAdapters();
+  const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
     retry: false,
     mutationFn: (endpoint: string) => storefront.unsubscribePush({ slug, token, endpoint }),
+    onSuccess: () => client.setQueryData(qk.orderPush(slug, token), { on: false }),
+  });
+}
+
+/** Account › Notifications (T145): whether this phone gets the shop's pushes. */
+export function usePhonePush(slug: string, enabled = true) {
+  const { storefront } = useShopAdapters();
+  return useQuery({
+    queryKey: qk.phonePush(slug),
+    queryFn: () => storefront.getPhonePush({ slug }),
+    enabled,
+  });
+}
+
+/** Turn on (after the phone said yes on the tap): the server keeps this phone for the shop and the member. */
+export function useTurnOnPhonePush(slug: string) {
+  const { storefront } = useShopAdapters();
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: () => storefront.turnOnPhonePush({ slug }),
+    onSuccess: (result) => client.setQueryData(qk.phonePush(slug), result),
+  });
+}
+
+/** Turn off on this phone: order updates and news both stop; each receipt's Notify me can turn it on again. */
+export function useTurnOffPhonePush(slug: string) {
+  const { storefront } = useShopAdapters();
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: () => storefront.turnOffPhonePush({ slug }),
+    onSuccess: (result) => {
+      client.setQueryData(qk.phonePush(slug), result);
+      void client.invalidateQueries({ queryKey: qk.pushAll(slug) });
+      void client.invalidateQueries({ queryKey: ['storefront', slug, 'news-choice'] });
+    },
   });
 }
 
@@ -243,8 +305,12 @@ export function useClaimWelcomeStamp(slug: string) {
   return useMutation({
     networkMode: 'always',
     retry: false,
-    mutationFn: () => storefront.claimWelcomeStamp({ slug }),
-    onSuccess: (account) => client.setQueryData(qk.account(slug), account),
+    mutationFn: (news: boolean) => storefront.claimWelcomeStamp({ slug, news }),
+    onSuccess: (account, news) => {
+      client.setQueryData(qk.account(slug), account);
+      client.setQueryData(qk.phonePush(slug), { on: true });
+      if (news) client.setQueryData(['storefront', slug, 'news-choice'], { news: true });
+    },
   });
 }
 

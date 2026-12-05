@@ -27,6 +27,7 @@ import type { CallerUser } from '../auth/caller.js';
 import { MemberAccounts, type MemberRow } from '../members/member-accounts.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { PushOutbox } from '../push/push-outbox.service.js';
+import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { failOnQuote, OrderBook, uuidOrNull } from '../orders/order-book.js';
 import { ShopReader } from './shop-reader.js';
 
@@ -58,6 +59,7 @@ export class StorefrontService {
     @Inject(EmailOutbox) private readonly emails: EmailOutbox,
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
+    @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
   ) {}
 
   /** A live or demo shop as customers see it; anything else is Not found (rule 12). */
@@ -249,6 +251,8 @@ export class StorefrontService {
       by: 'customer',
       at: placedAt,
     });
+    // A member's phones with notifications on get this order's steps without a tap (T145).
+    if (member) await this.subscriptions.linkMemberPhones(order.id, member.id);
     // The owner hears about it on their own devices (Q2) and, when they want it, by email.
     await this.push.toOwner(
       'owner_new_order',

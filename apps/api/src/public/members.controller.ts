@@ -38,7 +38,10 @@ const JoinInputSchema = z
   .strict();
 type JoinBody = z.infer<typeof JoinInputSchema>;
 
-const WelcomeInputSchema = z.object({ subscription: PushSubscriptionInputSchema }).strict();
+// `news`: the phone's shop news yes, ticked on the welcome step; the stamp needs it (T145).
+const WelcomeInputSchema = z
+  .object({ subscription: PushSubscriptionInputSchema, news: z.boolean().optional() })
+  .strict();
 type WelcomeBody = z.infer<typeof WelcomeInputSchema>;
 
 const AvatarInputSchema = z.object({ avatar: OwnerAvatarSchema.nullable() }).strict();
@@ -89,6 +92,7 @@ export class MembersController {
       slug,
       await this.sessions.member(req, res),
       body.subscription,
+      body.news === true,
       userAgent,
     );
   }

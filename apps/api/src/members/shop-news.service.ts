@@ -59,11 +59,7 @@ export class ShopNewsService {
     await this.shops.enterShop(slug);
     const id = await this.subscriptions.save(input.subscription, platformOf(userAgent), null);
     const member = user ? await this.accounts.byUser(user.id) : null;
-    await this.db.tx.execute(sql`
-      update public.push_subscriptions
-      set news_changed_at = case when news is distinct from ${input.news} then now() else news_changed_at end,
-        news = ${input.news}
-      where tenant_id = ${this.db.shopId} and id = ${id}::uuid`);
+    await this.subscriptions.setNews(id, input.news);
     if (member) await this.subscriptions.linkMember(id, member.id);
     if (!input.news) {
       await this.db.tx.execute(sql`
@@ -76,6 +72,30 @@ export class ShopNewsService {
           limit 1)`);
     }
     return { news: input.news };
+  }
+
+  /**
+   * Notifications on for this phone (Account, T145): it is kept, and a signed-in member's phone is marked as
+   * theirs, so their next orders reach it. News stays as it was (off for a new phone).
+   */
+  async turnOn(
+    slug: string,
+    subscription: PushSubscriptionInput,
+    user: CallerUser | null,
+    userAgent: string | undefined,
+  ): Promise<{ ok: true }> {
+    await this.shops.enterShop(slug);
+    const id = await this.subscriptions.save(subscription, platformOf(userAgent), null);
+    const member = user ? await this.accounts.byUser(user.id) : null;
+    if (member) await this.subscriptions.linkMember(id, member.id);
+    return { ok: true };
+  }
+
+  /** Notifications off on this phone (Account, T145): order updates and news both stop. */
+  async turnOff(slug: string, endpoint: string): Promise<{ ok: true }> {
+    await this.shops.enterShop(slug);
+    await this.subscriptions.removeCustomerPhone(endpoint);
+    return { ok: true };
   }
 
   /** Sent news of the last 30 days, newest first. */

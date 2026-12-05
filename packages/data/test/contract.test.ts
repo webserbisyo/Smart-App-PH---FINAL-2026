@@ -106,9 +106,32 @@ describe('contract: outputs parse with their schemas', () => {
     expect(MemberAccountSchema.safeParse(account).success).toBe(true);
     // The welcome stamp waits for notifications (T141).
     expect(account).toMatchObject({ balance: 0, welcomeWaiting: true });
-    const welcomed = await store.storefront.claimWelcomeStamp({ slug });
+    // Shop news is part of the welcome stamp (T145).
+    await expect(store.storefront.claimWelcomeStamp({ slug, news: false })).rejects.toMatchObject({
+      apiError: { code: 'welcome_needs_news' },
+    });
+    expect((await store.storefront.getPhonePush({ slug })).on).toBe(false);
+    const welcomed = await store.storefront.claimWelcomeStamp({ slug, news: true });
+    expect((await store.storefront.getPhonePush({ slug })).on).toBe(true);
+    expect((await store.storefront.getNewsChoice({ slug })).news).toBe(true);
     expect(welcomed).toMatchObject({ balance: 1, welcomeWaiting: false });
-    expect((await store.storefront.claimWelcomeStamp({ slug })).balance).toBe(1);
+    expect((await store.storefront.claimWelcomeStamp({ slug, news: true })).balance).toBe(1);
+
+    // A phone with notifications on follows its next order; Notify me off and Turn off on this phone stop it.
+    const next = await store.storefront.placeOrder({
+      slug,
+      payload: pickupPayload(lines),
+      clientKey: 'contract-2',
+    });
+    expect((await store.storefront.checkOrderPush({ slug, token: next.token })).on).toBe(false);
+    expect((await store.storefront.linkPhoneToOrder({ slug, token: next.token })).on).toBe(true);
+    expect((await store.storefront.checkOrderPush({ slug, token: next.token })).on).toBe(true);
+    await store.storefront.unsubscribePush({ slug, token: next.token, endpoint: 'x' });
+    expect((await store.storefront.checkOrderPush({ slug, token: next.token })).on).toBe(false);
+    expect((await store.storefront.turnOffPhonePush({ slug })).on).toBe(false);
+    expect((await store.storefront.getNewsChoice({ slug })).news).toBe(false);
+    expect((await store.storefront.linkPhoneToOrder({ slug, token: next.token })).on).toBe(false);
+    expect((await store.storefront.turnOnPhonePush({ slug })).on).toBe(true);
 
     const board = await store.ownerOrders.listOrders({ slug, open: true });
     expect(board.length).toBeGreaterThan(0);

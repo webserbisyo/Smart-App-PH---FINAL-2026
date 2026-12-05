@@ -80,6 +80,48 @@ function writeChoices(value: Record<string, boolean>): void {
   }
 }
 
+// Sample data has no push service (T145): "this phone gets notifications" and the orders it follows are kept on
+// the phone, so Account, the welcome step and the receipt behave as they do on the API.
+const PHONE_KEY = 'smartapp:mock-phone-push';
+
+interface PhonePush {
+  phones: Record<string, boolean>;
+  orders: Record<string, string[]>;
+}
+
+function readPhonePush(): PhonePush {
+  const empty: PhonePush = { phones: {}, orders: {} };
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(PHONE_KEY) : null;
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') return empty;
+    const phones: Record<string, boolean> = {};
+    const orders: Record<string, string[]> = {};
+    const p = 'phones' in parsed ? parsed.phones : null;
+    const o = 'orders' in parsed ? parsed.orders : null;
+    if (p && typeof p === 'object') {
+      for (const [k, v] of Object.entries(p)) if (typeof v === 'boolean') phones[k] = v;
+    }
+    if (o && typeof o === 'object') {
+      for (const [k, v] of Object.entries(o)) {
+        if (Array.isArray(v)) orders[k] = v.filter((t): t is string => typeof t === 'string');
+      }
+    }
+    return { phones, orders };
+  } catch {
+    return empty;
+  }
+}
+
+function writePhonePush(value: PhonePush): void {
+  try {
+    if (typeof window !== 'undefined')
+      window.localStorage.setItem(PHONE_KEY, JSON.stringify(value));
+  } catch {
+    // Blocked storage: it lasts until reload.
+  }
+}
+
 export function createNewsMock(deps: NewsMockDeps) {
   const shops = new Map<string, ShopNews>();
   let choices: Record<string, boolean> | null = null;
@@ -433,15 +475,57 @@ export function createNewsMock(deps: NewsMockDeps) {
     return news;
   }
 
+  let phone: PhonePush | null = null;
+
+  /** This phone gets the shop's pushes (sample data). */
+  function phoneOn(slug: string): boolean {
+    phone ??= readPhonePush();
+    return phone.phones[slug] === true;
+  }
+
+  /** On keeps the phone; off drops it with every order it followed and its news yes, like the API. */
+  function setPhoneOn(slug: string, on: boolean): boolean {
+    phone ??= readPhonePush();
+    phone = {
+      phones: { ...phone.phones, [slug]: on },
+      orders: on ? phone.orders : { ...phone.orders, [slug]: [] },
+    };
+    writePhonePush(phone);
+    if (!on) setChoice(slug, false);
+    return on;
+  }
+
+  function orderOn(slug: string, token: string): boolean {
+    phone ??= readPhonePush();
+    return phone.orders[slug]?.includes(token) === true;
+  }
+
+  function setOrderOn(slug: string, token: string, on: boolean): boolean {
+    phone ??= readPhonePush();
+    const list = (phone.orders[slug] ?? []).filter((t) => t !== token);
+    phone = {
+      phones: on ? { ...phone.phones, [slug]: true } : phone.phones,
+      orders: { ...phone.orders, [slug]: on ? [...list, token].slice(-50) : list },
+    };
+    writePhonePush(phone);
+    return on;
+  }
+
   return {
     adapter,
     inbox,
     choice,
     setChoice,
+    phoneOn,
+    setPhoneOn,
+    orderOn,
+    setOrderOn,
     reset() {
       shops.clear();
       choices = {};
       writeChoices({});
+      phone = { phones: {}, orders: {} };
+      writePhonePush(phone);
     },
   };
 }

@@ -166,10 +166,16 @@ describe('Push News (phase 6)', () => {
       ).body,
     );
     expect(later.phones).toBe(1);
-    // Two in 7 days is the most; nothing goes from 9 PM to 8 AM.
+    // Five in 7 days is the most (T145); nothing goes from 9 PM to 8 AM.
+    for (const day of [2, 4, 5]) {
+      await shop.agent
+        .post('/owner/news')
+        .send(news(shop, { mode: 'later', sendAt: noonIn(day).toISOString() }))
+        .expect(200);
+    }
     await shop.agent
       .post('/owner/news')
-      .send(news(shop, { mode: 'later', sendAt: noonIn(5).toISOString() }))
+      .send(news(shop, { mode: 'later', sendAt: noonIn(6).toISOString() }))
       .expect(422)
       .expect((res) => expect(res.body.code).toBe('news_week_limit'));
     const night = manilaToDate(addDays(manilaDate(new Date()), 5), '22:00');

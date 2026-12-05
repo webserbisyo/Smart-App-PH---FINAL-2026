@@ -110,7 +110,7 @@ New migrations in these phases: X1 + X2 (phase 4), X5 + X6 (phase 5), X10 (phase
 | Order status      | The customer's phone that tapped "Notify me" on the receipt | Accepted (preparing), Ready, On the way, Not approved (proof rejected), Cancelled, Expired | 5     |
 | Done + stamp      | The customer                                                | Completed and a stamp was added: one push, not two (T106)                                  | 6     |
 | Reward ready      | The member                                                  | The card is full                                                                           | 6     |
-| News              | Phones with news on, by audience                            | Sent or scheduled by the owner, within 2 a week, 1 a day, never 9 PM to 8 AM               | 6     |
+| News              | Phones with news on, by audience                            | Sent or scheduled by the owner, within 1 a day and 5 a week, never 9 PM to 8 AM            | 6     |
 | New order (if Q2) | The owner's phone or laptop                                 | A new storefront order, and a payment photo to check                                       | 5     |
 
 **How it works.**
