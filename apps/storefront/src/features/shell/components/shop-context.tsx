@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { withShopPrizePhoto, type PreviewPage, type PublicShop } from '@smartapp/core';
+import type { PreviewPage, PublicShop } from '@smartapp/core';
 import { useStorefront } from '@smartapp/data';
 
 interface ShopContextValue {
@@ -37,8 +37,7 @@ export function ShopProvider({
 }) {
   const slug = initialShop.storefront.slug;
   const fresh = useStorefront(slug).data;
-  // The server's copy already has the prize photo filled in (T143); a fresh read gets it here.
-  const shop = preview || !fresh ? initialShop : withShopPrizePhoto(fresh);
+  const shop = preview ? initialShop : (fresh ?? initialShop);
   const [basketOpen, setBasketOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   return (

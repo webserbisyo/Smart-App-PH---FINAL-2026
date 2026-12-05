@@ -2,7 +2,7 @@
 // are cached under the tag `shop:<slug>`; NestJS calls /api/revalidate after a menu, look or settings change
 // (R8). Prices, stock and open or closed are still checked fresh by the phone and at checkout (T6).
 import { cacheTag } from 'next/cache';
-import { withShopPrizePhoto, type OrderReceipt, type PublicShop } from '@smartapp/core';
+import type { OrderReceipt, PublicShop } from '@smartapp/core';
 import {
   getOrderReceiptForServer,
   getStorefrontForServer,
@@ -22,9 +22,7 @@ export async function getShop(slug: string): Promise<PublicShop | null> {
   'use cache';
   cacheTag(shopTag(slug));
   if (!storefrontOnApi || !apiUrl) return getStorefrontForServer(slug);
-  // A free-item prize with no prize photo shows the item's photo (T143).
-  const shop = await readShopFromApi(slug, { apiUrl, secret: serverReadSecret });
-  return shop ? withShopPrizePhoto(shop) : null;
+  return readShopFromApi(slug, { apiUrl, secret: serverReadSecret });
 }
 
 /** One order's receipt for the first paint; the phone keeps it fresh. Never cached. */
@@ -42,8 +40,7 @@ export async function getPreviewShop(
   token: string | null,
 ): Promise<PublicShop | null> {
   if (storefrontOnApi && apiUrl && token) {
-    const shop = await readShopPreviewFromApi(slug, token, { apiUrl, secret: serverReadSecret });
-    return shop ? withShopPrizePhoto(shop) : null;
+    return readShopPreviewFromApi(slug, token, { apiUrl, secret: serverReadSecret });
   }
   return getShop(slug);
 }

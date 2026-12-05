@@ -24,12 +24,9 @@ export function InstallWatcher() {
       () => document.getElementById(SPLASH_ID)?.setAttribute('data-ready', ''),
       SPLASH_MIN_MS - performance.now(),
     );
-  }, []);
-  useEffect(() => {
-    // iPhone Safari only, not the installed app: the icon is ready before Add to Home Screen.
-    if (!isIosSafari(navigator.userAgent) || isStandalone()) return;
-    const timer = setTimeout(warmHomeScreenIcon, ICON_WARM_MS);
-    return () => clearTimeout(timer);
+    // iPhone Safari only, not the installed app: the icon is ready before Add to Home Screen (T143).
+    if (isIosSafari(navigator.userAgent) && !isStandalone())
+      setTimeout(warmHomeScreenIcon, ICON_WARM_MS);
   }, []);
   useEffect(
     () => watchInstall(() => notify({ title: words.install.installed(name), tone: 'success' })),
