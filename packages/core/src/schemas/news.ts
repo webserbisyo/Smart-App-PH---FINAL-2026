@@ -7,8 +7,8 @@ import { MEMBER_SEGMENTS } from './enums.js';
 
 export const NEWS_TITLE_MAX = 40;
 export const NEWS_BODY_MAX = 120;
-// At most 2 news in any 7 days and 1 a day per shop (P5).
-export const NEWS_WEEK_LIMIT = 2;
+// At most 5 news in any 7 days and 1 a day per shop (P5; 5 a week from T145).
+export const NEWS_WEEK_LIMIT = 5;
 export const NEWS_DAY_LIMIT = 1;
 // Nothing sends from 9 PM to 8 AM Manila time (P5); news set inside it moves to 8 AM.
 export const NEWS_QUIET_FROM = '21:00';

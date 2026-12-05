@@ -80,7 +80,7 @@ export function PushUpdatesCard({
   );
 }
 
-/** Shop news on or off (T106): at most 2 a week, never at night. */
+/** Shop news on or off (T106): at most 1 a day and 5 a week, never at night. */
 export function ShopNewsCard({
   checked,
   disabled = false,

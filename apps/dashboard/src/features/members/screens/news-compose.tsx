@@ -14,6 +14,7 @@ import {
   NEWS_LINK_KINDS,
   NEWS_STARTERS,
   NEWS_TITLE_MAX,
+  NEWS_WEEK_LIMIT,
   actionWords,
   addDays,
   errorWords,
@@ -422,7 +423,7 @@ function Composer({
   };
 
   const preview = <NewsPreview title={form.title} body={form.body} photo={form.photo} />;
-  const left = overview.audiences.length > 0 ? Math.max(0, 2 - overview.weekUsed) : 0;
+  const left = overview.audiences.length > 0 ? Math.max(0, NEWS_WEEK_LIMIT - overview.weekUsed) : 0;
   const sendLabel = later ? W.schedule : W.sendNow(NW.phones(phones));
 
   return (
