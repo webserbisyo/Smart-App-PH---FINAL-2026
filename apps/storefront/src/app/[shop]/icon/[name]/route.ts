@@ -14,6 +14,7 @@ import {
   drawableImage,
   isShopIconName,
   SHOP_ICONS,
+  shopIconVersion,
   splashIconUrl,
 } from '@/features/install/shop-icons';
 
@@ -82,11 +83,18 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
     );
   }
 
+  // A tagged address that matches what was drawn is kept for a year on Vercel's edge (2026-12-05), so the
+  // phone gets the icon at once when the app is added. A tag from another look (an old page, or a page read
+  // just before a change reached this server) is never kept, so no address keeps the wrong picture.
+  const tag = new URL(request.url).searchParams.get('v');
+  const current = shopIconVersion(slug, look, info.name, info.logo);
+  let cacheControl = 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800';
+  if (tag === current) cacheControl = 'public, max-age=31536000, s-maxage=31536000, immutable';
+  else if (tag !== null) cacheControl = 'no-store';
+
   return new ImageResponse(picture, {
     width: size,
     height: size,
-    headers: {
-      'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
-    },
+    headers: { 'Cache-Control': cacheControl },
   });
 }

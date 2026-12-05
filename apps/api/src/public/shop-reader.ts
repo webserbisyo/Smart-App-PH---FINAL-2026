@@ -7,6 +7,7 @@ import {
   type PublicShop,
   type PublicStampCard,
   planStatus,
+  withPrizePhoto,
 } from '@smartapp/core';
 import { and, asc, count, eq, gte, isNull, sql } from 'drizzle-orm';
 import { CatalogReader } from '../catalog/catalog-reader.js';
@@ -218,6 +219,7 @@ export class ShopReader {
     if (s.pickupOn) orderTypes.push('pickup');
     if (s.deliveryOn) orderTypes.push('delivery');
 
+    const catalog = await this.menu(shop.isDemo);
     return PublicShopSchema.parse({
       storefront: {
         slug: shop.slug,
@@ -263,10 +265,12 @@ export class ShopReader {
           zones: zones.map((z) => ({ id: z.id, name: z.name, fee: z.fee, etaText: z.etaText })),
           freeDeliveryFrom: s.freeDeliveryFrom,
         },
-        stampCard: await this.stampCard(),
+        // A free-item prize with no prize photo shows the item's photo (T143). Customers' read only: the
+        // owner's card settings keep their own choice.
+        stampCard: withPrizePhoto(await this.stampCard(), catalog.items),
         membersCount: joined?.n ?? 0,
       },
-      catalog: await this.menu(shop.isDemo),
+      catalog,
     });
   }
 

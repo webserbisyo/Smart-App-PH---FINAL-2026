@@ -17,6 +17,7 @@ import {
 import {
   demoBrandFiles,
   shopIconUrls,
+  shopIconVersion,
   splashIconUrl,
   splashPictureUrl,
   splashPictureVersion,
@@ -43,6 +44,11 @@ export async function generateMetadata({ params }: ShopLayoutProps): Promise<Met
   const appName = appNameOf(name, shop.storefront.look.opening);
   // Tagged with what the picture shows, so each one is kept for a year and a new look gets new addresses (T123).
   const splashTag = splashPictureVersion(slug, shop.storefront.look, shop.storefront.info.logo);
+  // Tagged the same way (2026-12-05): a new logo or colour gets new icon addresses, each kept for a year.
+  const icons = shopIconUrls(
+    slug,
+    shopIconVersion(slug, shop.storefront.look, name, shop.storefront.info.logo),
+  );
   return {
     title: name,
     description: tagline ?? name,
@@ -59,7 +65,7 @@ export async function generateMetadata({ params }: ShopLayoutProps): Promise<Met
       })),
     },
     // Every shop gets a PNG home screen icon (T121): the demo files, else drawn from its logo or initials.
-    icons: { icon: shopIconUrls(slug).icon192, apple: shopIconUrls(slug).apple },
+    icons: { icon: icons.icon192, apple: icons.apple },
     ...(files
       ? { openGraph: { title: name, description: tagline ?? name, images: [files.og] } }
       : {}),

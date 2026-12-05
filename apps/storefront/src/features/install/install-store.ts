@@ -99,3 +99,13 @@ export function warmLaunchPicture(): void {
     }
   }
 }
+
+/**
+ * Fetches the home screen icon a few seconds after an iPhone visitor opens the shop in Safari (2026-12-05),
+ * so it is on Vercel's edge and in the phone's cache before they tap Add to Home Screen. iPhone keeps a grey
+ * letter for good when the icon is slow at that moment. About 20 KB, once a year per phone.
+ */
+export function warmHomeScreenIcon(): void {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+  if (link) new Image().src = link.href;
+}

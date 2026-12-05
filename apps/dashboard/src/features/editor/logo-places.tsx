@@ -88,6 +88,8 @@ export function LogoPlaces({
           <span className={caption}>{W.placeShare}</span>
         </div>
       </div>
+      {/* iPhone never updates an added app's icon (2026-12-05), so a new logo needs a word here. */}
+      <p className={caption}>{W.iconNote}</p>
     </section>
   );
 }
