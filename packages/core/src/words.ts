@@ -1352,7 +1352,7 @@ export const words = {
       second_step_needed: 'Type the 6-digit code from your authenticator app to open Super Admin.',
       news_week_limit: '5 news a week is the most. Pick a later day.',
       news_day_limit: 'One news a day. Pick another day.',
-      news_quiet_hours: 'News waits for 8 AM. Pick a time from 8 AM to 9 PM.',
+      news_quiet_hours: 'News waits for 7 AM. Pick a time from 7 AM to 10 PM.',
       news_no_audience: 'No phones in that group get news. Pick another.',
       news_link_gone: 'That item is gone. Pick another link.',
       news_already_sent: 'It already went out. Copy it to send again.',
@@ -6013,6 +6013,8 @@ export const newsWords = {
     weekLeft: (left: number, limit: number) => `${left} of ${limit} left`,
     weekFree: (when: string) => `Next one from ${when}`,
     weekOk: 'Counted over 7 days',
+    weekTesting: 'No limit',
+    weekTestingLine: 'Test mode on staging',
     last30: 'Last 30 days',
     last30Value: (orders: number, sales: string) =>
       `${orders} ${orders === 1 ? 'order' : 'orders'} · ${sales}`,
@@ -6079,7 +6081,10 @@ export const newsWords = {
   },
   phones: (n: number) => `${n.toLocaleString('en-PH')} ${n === 1 ? 'phone' : 'phones'}`,
   limits:
-    'Customers choose to get news. At most 1 a day and 5 a week, never from 9 PM to 8 AM. Order updates are separate and always on.',
+    'Customers choose to get news. At most 1 a day and 5 a week, only from 7 AM to 10 PM. Order updates are separate and always on.',
+  // Staging only (T146): the API runs News with no hours and no limits so push can be tested any time.
+  testing:
+    'Test mode (staging): news sends at any hour with no limits. Live shops send 7 AM to 10 PM, at most 1 a day and 5 a week.',
   empty: {
     noPhonesTitle: 'No customers get news yet',
     noPhonesBody:
@@ -6149,12 +6154,11 @@ export const newsWords = {
     now: 'Now',
     pick: 'Pick a day',
     best: { lunch: 'Before lunch', merienda: 'Merienda', dinner: 'Before dinner' },
-    bestNote:
-      'Best times come from your own busiest hours on Home. Nothing sends from 9 PM to 8 AM.',
+    bestNote: 'Best times come from your own busiest hours on Home. News sends from 7 AM to 10 PM.',
     day: 'Day',
     time: 'Time',
-    quietNow: 'It is quiet hours now. Now sends at 8:00 AM.',
-    quietPicked: 'That time is in quiet hours. Pick a time from 8 AM to 9 PM.',
+    quietNow: 'It is quiet hours now. Now sends at 7:00 AM.',
+    quietPicked: 'That time is in quiet hours. Pick a time from 7 AM to 10 PM.',
     pastPicked: 'That time has passed. Pick a later one.',
     weekFull: (when: string) =>
       `You used 5 of 5 news this week. Pick ${when} or later, or save a draft.`,
@@ -6279,7 +6283,7 @@ export const shopNewsWords = {
   turnedOff: 'Notifications are off on this phone. Turn them on here or on any receipt.',
   turnedOn: 'Notifications are on. Your next orders come to this phone.',
   news: 'Shop news',
-  newsHelp: 'New items and deals, at most 1 a day, never 9 PM to 8 AM',
+  newsHelp: 'New items and deals, at most 1 a day, only 7 AM to 10 PM',
   turnOn: 'Turn on notifications',
   deniedHelp:
     'Blocked on this phone. iPhone: Settings › Notifications › this shop › Allow. Android: hold the shop icon › App info › Notifications.',

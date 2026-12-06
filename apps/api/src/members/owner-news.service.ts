@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   errorWords,
   isQuietTime,
@@ -20,6 +21,7 @@ import {
   OwnerNewsSchema,
   PushSettingsSchema,
   clockMinutes,
+  type NewsMode,
   type NewsOverview,
   type NewsResults,
   type NewsSlot,
@@ -38,6 +40,7 @@ import { pushMessage } from '../push/push-messages.js';
 import { PushOutbox } from '../push/push-outbox.service.js';
 import { PushSender } from '../push/push-sender.js';
 import { NewsAudiences } from './news-audience.js';
+import { newsModeFor } from './news-mode.js';
 import { NewsSender } from './news-sender.js';
 
 const MINUTE = 60_000;
@@ -79,6 +82,9 @@ const num = (value: unknown) => Number(value ?? 0);
  */
 @Injectable()
 export class OwnerNewsService {
+  // `testing` on the staging API only: no quiet hours, no limits (T146).
+  private readonly mode: NewsMode;
+
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(NewsAudiences) private readonly audiences: NewsAudiences,
@@ -86,7 +92,10 @@ export class OwnerNewsService {
     @Inject(PushSender) private readonly sender: PushSender,
     @Inject(PushOutbox) private readonly outbox: PushOutbox,
     @Inject(NewsSender) private readonly news: NewsSender,
-  ) {}
+    @Inject(ConfigService) config: ConfigService,
+  ) {
+    this.mode = newsModeFor(config.get<string>('APP_ENV'));
+  }
 
   async overview(): Promise<NewsOverview> {
     const now = new Date();
@@ -113,8 +122,8 @@ export class OwnerNewsService {
       guestPhones: counts.everyone - counts.members,
       newThisWeek: num(fresh.rows[0]?.n),
       weekUsed: Math.min(NEWS_WEEK_LIMIT, newsWeekUsed(slots, now)),
-      nextFreeAt: newsNextFree(slots, now)?.toISOString() ?? null,
-      dayUsed: newsDayUsed(slots, now),
+      nextFreeAt: newsNextFree(slots, now, this.mode)?.toISOString() ?? null,
+      dayUsed: newsDayUsed(slots, now, this.mode),
       last30: {
         news: recent.length,
         ordered: recent.reduce((sum, n) => sum + (n.results?.ordered ?? 0), 0),
@@ -123,6 +132,7 @@ export class OwnerNewsService {
       audiences: NEWS_AUDIENCES.map((audience) => ({ audience, phones: counts[audience] })),
       auto: await this.pushSettings(),
       bestTimes: await this.bestTimes(),
+      mode: this.mode,
       news: list,
     });
   }
@@ -170,15 +180,19 @@ export class OwnerNewsService {
     if (sending && counts[input.audience] === 0) throw new ApiFailure('news_no_audience', 422);
 
     let sendAt: Date | null = null;
-    if (input.mode === 'now') sendAt = outOfQuiet(now);
+    if (input.mode === 'now') sendAt = outOfQuiet(now, this.mode);
     if (input.mode === 'later') {
       if (!input.sendAt) throw new ApiFailure('invalid_input', 422);
       sendAt = new Date(input.sendAt);
       if (sendAt.getTime() < now.getTime() - MINUTE) throw new ApiFailure('invalid_input', 422);
-      if (isQuietTime(sendAt)) throw new ApiFailure('news_quiet_hours', 422);
+      if (isQuietTime(sendAt, this.mode)) throw new ApiFailure('news_quiet_hours', 422);
     }
     if (sendAt) {
-      const block = newsSendBlock(slotsOf(await this.campaigns(), existing?.id ?? null), sendAt);
+      const block = newsSendBlock(
+        slotsOf(await this.campaigns(), existing?.id ?? null),
+        sendAt,
+        this.mode,
+      );
       if (block === 'week') throw new ApiFailure('news_week_limit', 422);
       if (block === 'day') throw new ApiFailure('news_day_limit', 422);
     }

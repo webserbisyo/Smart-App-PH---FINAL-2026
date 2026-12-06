@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import {
   isQuietTime,
@@ -7,6 +8,7 @@ import {
   newsPath,
   outOfQuiet,
   planStatus,
+  type NewsMode,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -18,6 +20,7 @@ import { pushMessage } from '../push/push-messages.js';
 import { PushOutbox } from '../push/push-outbox.service.js';
 import { PushSender, type PushResult } from '../push/push-sender.js';
 import { NewsAudiences } from './news-audience.js';
+import { newsModeFor } from './news-mode.js';
 
 // A news waits on a phone that is off for a day at most, then it is old news.
 const NEWS_TTL_SECONDS = 24 * 3600;
@@ -75,6 +78,9 @@ export class NewsSender {
   private running: Promise<JobOutcome> | null = null;
   private again = false;
 
+  // `testing` on the staging API only: a news due at night goes at once (T146).
+  private readonly mode: NewsMode;
+
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(JobsService) private readonly jobs: JobsService,
@@ -82,7 +88,10 @@ export class NewsSender {
     @Inject(PushSender) private readonly sender: PushSender,
     @Inject(PushOutbox) private readonly outbox: PushOutbox,
     @Inject(MediaService) private readonly media: MediaService,
-  ) {}
+    @Inject(ConfigService) config: ConfigService,
+  ) {
+    this.mode = newsModeFor(config.get<string>('APP_ENV'));
+  }
 
   @Interval('push-news', 30_000)
   async tick(): Promise<void> {
@@ -178,10 +187,10 @@ export class NewsSender {
         where id = ${c.id}::uuid`);
       return;
     }
-    // A run that came late into quiet hours moves the news to 8 AM instead of waking anyone.
-    if (isQuietTime(now)) {
+    // A run that came late into quiet hours moves the news to 7 AM instead of waking anyone.
+    if (isQuietTime(now, this.mode)) {
       await this.db.tx.execute(sql`
-        update public.push_campaigns set send_at = ${outOfQuiet(now).toISOString()}::timestamptz
+        update public.push_campaigns set send_at = ${outOfQuiet(now, this.mode).toISOString()}::timestamptz
         where id = ${c.id}::uuid`);
       return;
     }

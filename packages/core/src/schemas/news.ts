@@ -10,9 +10,14 @@ export const NEWS_BODY_MAX = 120;
 // At most 5 news in any 7 days and 1 a day per shop (P5; 5 a week from T145).
 export const NEWS_WEEK_LIMIT = 5;
 export const NEWS_DAY_LIMIT = 1;
-// Nothing sends from 9 PM to 8 AM Manila time (P5); news set inside it moves to 8 AM.
-export const NEWS_QUIET_FROM = '21:00';
-export const NEWS_QUIET_UNTIL = '08:00';
+// News sends from 7 AM to 10 PM Manila time (T146; was 8 AM to 9 PM); news set outside it moves to 7 AM.
+export const NEWS_QUIET_FROM = '22:00';
+export const NEWS_QUIET_UNTIL = '07:00';
+// Which News rules a server runs (T146): `live` keeps the hours and the limits; `testing` (the staging API
+// only, APP_ENV=staging) sends at any hour with no limits so push can be tested any time.
+export const NEWS_MODES = ['live', 'testing'] as const;
+export const NewsModeEnum = z.enum(NEWS_MODES);
+export type NewsMode = z.infer<typeof NewsModeEnum>;
 // The customer's inbox shows the last 30 days.
 export const NEWS_INBOX_DAYS = 30;
 
@@ -122,6 +127,8 @@ export const NewsOverviewSchema = z.object({
   auto: PushSettingsSchema,
   // The shop's own busiest hours on Home, as "HH:MM" Manila clocks, best first.
   bestTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).max(3),
+  // `testing` on staging only: no hours, no limits (T146).
+  mode: NewsModeEnum,
   news: z.array(OwnerNewsSchema),
 });
 export type NewsOverview = z.infer<typeof NewsOverviewSchema>;

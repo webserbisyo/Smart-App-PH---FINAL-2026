@@ -143,7 +143,7 @@ describe('Push News (phase 6)', () => {
     expect(counted.newThisWeek).toBe(2);
     expect(counted.audiences.find((a) => a.audience === 'members')?.phones).toBe(1);
 
-    // The draft goes now (or at 8 AM in quiet hours); a second one the same day waits for tomorrow.
+    // The draft goes now (or at 7 AM in quiet hours); a second one the same day waits for tomorrow.
     // Count pushes from here: in the daytime, saving a news for now sends it at once (runSoon), before
     // the send job below runs.
     const before = pushes.sent.length;
@@ -166,7 +166,7 @@ describe('Push News (phase 6)', () => {
       ).body,
     );
     expect(later.phones).toBe(1);
-    // Five in 7 days is the most (T145); nothing goes from 9 PM to 8 AM.
+    // Five in 7 days is the most (T145); nothing goes from 10 PM to 7 AM (T146).
     for (const day of [2, 4, 5]) {
       await shop.agent
         .post('/owner/news')
