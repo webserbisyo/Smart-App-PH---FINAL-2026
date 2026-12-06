@@ -93,6 +93,8 @@ function NewsBody({ data, online }: { data: NewsOverview; online: boolean }) {
   const [filter, setFilter] = React.useState<Filter>('all');
   const shown = data.news.filter((n) => inFilter(n, filter));
   const left = Math.max(0, NEWS_WEEK_LIMIT - data.weekUsed);
+  // Staging runs News with no hours and no limits (T146).
+  const testing = data.mode === 'testing';
 
   return (
     <div className="flex flex-col gap-4">
@@ -139,16 +141,22 @@ function NewsBody({ data, online }: { data: NewsOverview; online: boolean }) {
           <StatCard label={W.stats.phones} value={data.phones.toLocaleString('en-PH')}>
             {W.stats.phonesLine(data.memberPhones, data.guestPhones, data.newThisWeek)}
           </StatCard>
-          <StatCard label={W.stats.week} value={W.stats.weekLeft(left, NEWS_WEEK_LIMIT)}>
-            <Progress
-              value={(100 * data.weekUsed) / NEWS_WEEK_LIMIT}
-              aria-label={W.stats.weekLeft(left, NEWS_WEEK_LIMIT)}
-              className="mt-1"
-            />
-            <span className="mt-1.5 block">
-              {data.nextFreeAt ? W.stats.weekFree(formatManila(data.nextFreeAt)) : W.stats.weekOk}
-            </span>
-          </StatCard>
+          {testing ? (
+            <StatCard label={W.stats.week} value={W.stats.weekTesting}>
+              {W.stats.weekTestingLine}
+            </StatCard>
+          ) : (
+            <StatCard label={W.stats.week} value={W.stats.weekLeft(left, NEWS_WEEK_LIMIT)}>
+              <Progress
+                value={(100 * data.weekUsed) / NEWS_WEEK_LIMIT}
+                aria-label={W.stats.weekLeft(left, NEWS_WEEK_LIMIT)}
+                className="mt-1"
+              />
+              <span className="mt-1.5 block">
+                {data.nextFreeAt ? W.stats.weekFree(formatManila(data.nextFreeAt)) : W.stats.weekOk}
+              </span>
+            </StatCard>
+          )}
           <StatCard
             label={W.stats.last30}
             value={W.stats.last30Value(data.last30.ordered, formatPeso(data.last30.sales))}
@@ -217,7 +225,7 @@ function NewsBody({ data, online }: { data: NewsOverview; online: boolean }) {
           </ul>
         )}
       </section>
-      <p className="text-xs text-muted-foreground">{W.limits}</p>
+      <p className="text-xs text-muted-foreground">{testing ? W.testing : W.limits}</p>
     </div>
   );
 }

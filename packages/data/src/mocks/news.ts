@@ -334,6 +334,8 @@ export function createNewsMock(deps: NewsMockDeps) {
       audiences: NEWS_AUDIENCES.map((audience) => ({ audience, phones: counts[audience] })),
       auto: n.auto,
       bestTimes: ['11:00', '14:30', '17:00'],
+      // Sample data shows the live rules (T146).
+      mode: 'live',
       news: news.map((x) => OwnerNewsSchema.parse(x)),
     });
   }

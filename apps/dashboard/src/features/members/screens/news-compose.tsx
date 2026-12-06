@@ -326,6 +326,9 @@ function Composer({
   const phonesFor = (a: NewsAudience) =>
     overview.audiences.find((x) => x.audience === a)?.phones ?? 0;
   const phones = phonesFor(form.audience);
+  // Staging runs News with no hours and no limits (T146).
+  const mode = overview.mode;
+  const testing = mode === 'testing';
   const slots = overview.news
     .filter((n) => n.id !== editing?.id)
     .map((n) => ({ status: n.status, at: n.sentAt ?? n.sendAt }));
@@ -333,21 +336,21 @@ function Composer({
   // When it would go, and what stops it.
   const at: Date | null =
     form.when === 'now'
-      ? outOfQuiet(now)
+      ? outOfQuiet(now, mode)
       : form.when === 'pick'
         ? /^\d{4}-\d{2}-\d{2}$/.test(form.day) && /^\d{2}:\d{2}$/.test(form.time)
           ? manilaToDate(form.day, form.time)
           : null
         : bestAt(form.when.slice(5), now);
-  const quietNow = form.when === 'now' && isQuietTime(now);
+  const quietNow = form.when === 'now' && isQuietTime(now, mode);
   let whenProblem: string | null = null;
   if (!at) whenProblem = W.pastPicked;
   else if (form.when !== 'now' && at.getTime() < now.getTime()) whenProblem = W.pastPicked;
-  else if (form.when !== 'now' && isQuietTime(at)) whenProblem = W.quietPicked;
+  else if (form.when !== 'now' && isQuietTime(at, mode)) whenProblem = W.quietPicked;
   else {
-    const block = newsSendBlock(slots, at);
+    const block = newsSendBlock(slots, at, mode);
     if (block === 'week') {
-      const free = newsNextFree(slots, at);
+      const free = newsNextFree(slots, at, mode);
       whenProblem = W.weekFull(free ? formatManila(free, 'date') : '');
     } else if (block === 'day') whenProblem = W.dayFull;
   }
@@ -642,7 +645,7 @@ function Composer({
               className="flex-wrap"
             >
               <ToggleGroupItem value="now" className={CHIP}>
-                {quietNow ? formatClock(outOfQuiet(now)) : W.now}
+                {quietNow ? formatClock(outOfQuiet(now, mode)) : W.now}
               </ToggleGroupItem>
               {overview.bestTimes.map((clock) => (
                 <ToggleGroupItem key={clock} value={`best:${clock}`} className={CHIP}>
@@ -690,7 +693,7 @@ function Composer({
                 {whenProblem}
               </Notice>
             ) : null}
-            <p className="text-xs text-muted-foreground">{W.bestNote}</p>
+            <p className="text-xs text-muted-foreground">{testing ? NW.testing : W.bestNote}</p>
           </section>
 
           <div>
@@ -721,7 +724,7 @@ function Composer({
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:mx-auto lg:w-full lg:max-w-6xl lg:border-t lg:bg-transparent lg:px-6 lg:backdrop-blur-none">
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto hidden text-xs text-muted-foreground md:inline">
-            {NW.stats.weekLeft(left, 2)}
+            {testing ? NW.stats.weekTestingLine : NW.stats.weekLeft(left, NEWS_WEEK_LIMIT)}
           </span>
           <AsyncButton
             variant="outline"
@@ -754,7 +757,8 @@ function Composer({
                 : W.confirmNowTitle(NW.phones(phones))}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {later ? W.confirmLaterBody : W.confirmNowBody} {W.confirmUses(left)}
+              {later ? W.confirmLaterBody : W.confirmNowBody}{' '}
+              {testing ? NW.testing : W.confirmUses(left)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

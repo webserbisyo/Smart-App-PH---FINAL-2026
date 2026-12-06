@@ -6,6 +6,7 @@ import {
   NEWS_QUIET_UNTIL,
   NEWS_WEEK_LIMIT,
   type NewsLink,
+  type NewsMode,
   type NewsStatus,
 } from '../schemas/news.js';
 import { addDays, clockMinutes, manilaDate, manilaParts, manilaToDate } from './time.js';
@@ -18,16 +19,17 @@ export function newsCounts(status: NewsStatus): boolean {
   return COUNTING.includes(status);
 }
 
-/** True from 9 PM to 8 AM Manila time. */
-export function isQuietTime(at: Date): boolean {
+/** True from 10 PM to 7 AM Manila time; never in `testing` mode (staging, T146). */
+export function isQuietTime(at: Date, mode: NewsMode = 'live'): boolean {
+  if (mode === 'testing') return false;
   const { hour, minute } = manilaParts(at);
   const m = hour * 60 + minute;
   return m >= clockMinutes(NEWS_QUIET_FROM) || m < clockMinutes(NEWS_QUIET_UNTIL);
 }
 
-/** The time itself, or 8 AM Manila when it falls in quiet hours. */
-export function outOfQuiet(at: Date): Date {
-  if (!isQuietTime(at)) return at;
+/** The time itself, or 7 AM Manila when it falls in quiet hours. */
+export function outOfQuiet(at: Date, mode: NewsMode = 'live'): Date {
+  if (!isQuietTime(at, mode)) return at;
   const { hour } = manilaParts(at);
   const day = manilaDate(at);
   const target = hour < 12 ? day : addDays(day, 1);
@@ -48,8 +50,13 @@ export function newsWeekUsed(slots: readonly NewsSlot[], at: Date): number {
   ).length;
 }
 
-/** A news already goes out on that Manila day. */
-export function newsDayUsed(slots: readonly NewsSlot[], at: Date): boolean {
+/** A news already goes out on that Manila day (never counted in `testing` mode). */
+export function newsDayUsed(
+  slots: readonly NewsSlot[],
+  at: Date,
+  mode: NewsMode = 'live',
+): boolean {
+  if (mode === 'testing') return false;
   const day = manilaDate(at);
   return (
     slots.filter((s) => newsCounts(s.status) && s.at && manilaDate(s.at) === day).length >=
@@ -57,19 +64,26 @@ export function newsDayUsed(slots: readonly NewsSlot[], at: Date): boolean {
   );
 }
 
-/** Can one more news go at `at`? Checks the week, the day and quiet hours. */
+/** Can one more news go at `at`? Checks the week, the day and quiet hours (none in `testing` mode). */
 export function newsSendBlock(
   slots: readonly NewsSlot[],
   at: Date,
+  mode: NewsMode = 'live',
 ): 'week' | 'day' | 'quiet' | null {
+  if (mode === 'testing') return null;
   if (isQuietTime(at)) return 'quiet';
   if (newsWeekUsed(slots, at) >= NEWS_WEEK_LIMIT) return 'week';
   if (newsDayUsed(slots, at)) return 'day';
   return null;
 }
 
-/** When the next news can go: 7 days after the oldest one inside the window, at 8 AM or later. */
-export function newsNextFree(slots: readonly NewsSlot[], now: Date): Date | null {
+/** When the next news can go: 7 days after the oldest one inside the window, at 7 AM or later. */
+export function newsNextFree(
+  slots: readonly NewsSlot[],
+  now: Date,
+  mode: NewsMode = 'live',
+): Date | null {
+  if (mode === 'testing') return null;
   const t = now.getTime();
   const inWindow = slots
     .filter(
