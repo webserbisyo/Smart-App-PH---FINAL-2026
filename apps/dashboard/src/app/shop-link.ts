@@ -1,0 +1,12 @@
+import { env } from './env.js';
+
+/**
+ * A shop's link for customers: its own address on live (`https://kanto-smash.webserbisyo.com`, decision
+ * T105), else the storefront's `/<slug>` (laptop, staging, demo). Paths after it work on both (the
+ * storefront's proxy maps `/join` on the shop's address to `/<slug>/join`).
+ */
+export function storefrontUrl(slug: string): string {
+  return env.VITE_SHOP_DOMAIN
+    ? `https://${slug}.${env.VITE_SHOP_DOMAIN}`
+    : `${env.VITE_STOREFRONT_URL}/${slug}`;
+}

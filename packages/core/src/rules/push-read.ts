@@ -70,3 +70,14 @@ export function readPushMessage(
     image: pictureUrl(shape.image),
   };
 }
+
+/**
+ * What a service worker tells the open pages when a push arrives (T147): they ask the server again at once,
+ * so an order or payment photo shows about a second after its push instead of at the next 5 to 15 s check.
+ * It carries nothing about the push itself.
+ */
+export const PUSH_ARRIVED = 'smartapp:push-arrived';
+
+export function isPushArrived(data: unknown): boolean {
+  return isRecord(data) && data.type === PUSH_ARRIVED;
+}

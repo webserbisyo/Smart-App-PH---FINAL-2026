@@ -224,7 +224,10 @@ export class OrderSteps {
       )
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
     await this.markChatSeen(view.id, at);
-    if (!approve && proof) await this.push.proofRejected(pushOrderOf(view), proof.id);
+    if (proof) {
+      if (approve) await this.push.paymentReceived(pushOrderOf(view), proof.id);
+      else await this.push.proofRejected(pushOrderOf(view), proof.id);
+    }
     return this.reader.payment(await this.fresh(view.id));
   }
 

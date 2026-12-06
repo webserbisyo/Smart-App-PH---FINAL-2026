@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cn } from 'cn';
 import { Outlet, useRouterState } from '@tanstack/react-router';
 import { words } from '@smartapp/core';
-import { useQueryClient, type UserClaims } from '@smartapp/data';
+import { useOwnerLiveRefresh, useQueryClient, type UserClaims } from '@smartapp/data';
 import { BottomDock } from '@smartapp/ui/compositions/bottom-dock';
 import { PullRing, usePullToRefresh } from '@smartapp/ui/compositions/pull-to-refresh';
 import { Sheet, SheetContent, SheetTitle } from '@smartapp/ui/components/sheet';
@@ -45,6 +45,8 @@ function Shell({ claims }: { claims: UserClaims }) {
   const nav = useNavItems({ onShare: () => setShareOpen(true) });
   useNewOrderKey(true);
   usePageTitle(page.title);
+  // A new-order or payment push refreshes the open screens at once (T147).
+  useOwnerLiveRefresh();
   const queryClient = useQueryClient();
   const { ref: pageRef, store: pullStore } = usePullToRefresh(
     () => queryClient.refetchQueries({ type: 'active' }),

@@ -53,6 +53,22 @@ export function isTransfer(method: PaymentMethod): boolean {
 }
 
 /**
+ * An open order whose payment is on the move (T147): a transfer not paid yet (a photo may come any second)
+ * or a photo waiting for the owner's check. Both apps check such orders every few seconds.
+ */
+export function paymentInMotion(order: {
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod;
+}): boolean {
+  if (isFinal(order.status)) return false;
+  return (
+    order.paymentStatus === 'pending' ||
+    (order.paymentStatus === 'unpaid' && isTransfer(order.paymentMethod))
+  );
+}
+
+/**
  * The shop account an order pays (T84): the one picked when it takes this method, else the first account
  * for the method. Null when the shop has no account for it.
  */

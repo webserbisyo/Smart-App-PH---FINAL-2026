@@ -2247,9 +2247,12 @@ export const ordersWords = {
     due: (time: string) => `Due ${time}`,
     dueOn: (date: string, time: string) => `Due ${date}, ${time}`,
     soon: (minutes: number) => `${minutes} min left`,
-    late: (minutes: number) => `Late ${minutes} min`,
-    waiting: (minutes: number) => `Waiting ${minutes} min`,
-    out: (minutes: number) => `Out ${minutes} min`,
+    // Minutes up to an hour, then hours, then days (T147): never "Late 936 min".
+    late: (minutes: number) => `Late ${spanText(minutes)}`,
+    // An order still open from an earlier day: "Late since Sun 6 Dec".
+    lateSince: (date: string) => `Late since ${date}`,
+    waiting: (minutes: number) => `Waiting ${spanText(minutes)}`,
+    out: (minutes: number) => `Out ${spanText(minutes)}`,
     minutesBetween: (minutes: number) => `${minutes} min`,
   },
   schedule: {
@@ -2629,6 +2632,8 @@ export const pushWords = {
     expired: (no: string) => `Order ${no} was cancelled: the payment did not come in time.`,
     proofRejected: (no: string) =>
       `Your payment photo for order ${no} was not approved. Open it to send another.`,
+    // The owner approved the payment photo (T147).
+    paymentReceived: (no: string) => `Payment received for order ${no}. Thank you!`,
     // Completed is one push with the stamp (T106): sent only when the order earned one.
     doneStamp: (no: string, have: number, goal: number) =>
       `Order ${no} is done. You got a stamp: ${have} of ${goal}.`,
@@ -4231,6 +4236,14 @@ export const settingsWords = {
 // Owner Home (decisions T69 to T71, T83): plain facts for the picked period, no comparisons.
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
+/** A wait in the owner's words (T147): "12 min", "15 h", "2 days". */
+function spanText(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
+  const days = Math.floor(minutes / (24 * 60));
+  return `${days} ${plural(days, 'day', 'days')}`;
+}
+
 export const homeWords = {
   hello: {
     greeting: (hour: number, name: string | null) => {
@@ -4291,7 +4304,7 @@ export const homeWords = {
       storage: () => 'Storage is almost full',
     },
     wasDue: (name: string, time: string) => `${name} · was due ${time}`,
-    readyFor: (name: string, minutes: number) => `${name} · ready for ${minutes} min`,
+    readyFor: (name: string, minutes: number) => `${name} · ready for ${spanText(minutes)}`,
     checkOne: (name: string, method: string, total: string) => `${name} · ${method} ${total}`,
     prizes: 'Members who claimed a prize',
     bookings: 'Items that need days of notice',

@@ -11,7 +11,7 @@ export interface TimeChipProps {
 }
 
 /**
- * The ticket's time (D10): "Due 2:33", amber "4 min left", red "Late 4 min" for New and Preparing; calm
+ * The ticket's time (D10): "Due 2:33", amber "4 min left", red "Late 4 min" (or "Late since Sun 6 Dec" from an earlier day, T147) for New and Preparing; calm
  * "Waiting 12 min" for Ready and "Out 18 min" for Out. Icon + word + colour.
  */
 export function TimeChip({ order, now, className }: TimeChipProps) {
@@ -22,7 +22,9 @@ export function TimeChip({ order, now, className }: TimeChipProps) {
     return (
       <Badge variant="destructive-light" size="lg" radius="full" className={cn(base, className)}>
         <AlarmClockIcon aria-hidden="true" />
-        {ordersWords.time.late(t.minutes)}
+        {manilaDate(order.dueAt) !== manilaDate(now)
+          ? ordersWords.time.lateSince(formatManila(order.dueAt, 'date'))
+          : ordersWords.time.late(t.minutes)}
       </Badge>
     );
   }

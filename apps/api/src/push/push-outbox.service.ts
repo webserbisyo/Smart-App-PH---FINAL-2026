@@ -86,6 +86,16 @@ export class PushOutbox {
     );
   }
 
+  /** The owner approved the payment photo (T147): the customer hears it without opening the app. */
+  async paymentReceived(order: PushOrder, proofId: string): Promise<void> {
+    await this.toCustomer(
+      order,
+      pushWords.status.paymentReceived(orderNoText(order.orderNo)),
+      `paid:${proofId}`,
+      undefined,
+    );
+  }
+
   /**
    * A new storefront order or a payment photo to check, to every device the shop's owner turned on (Q2).
    * `holdUntil`: an order placed while the shop is closed waits for the opening (T129), so the owner's

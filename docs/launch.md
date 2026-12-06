@@ -358,7 +358,7 @@ github.com › the repo › **Settings** › left **Environments** › **New env
 1. Vercel › team **Settings** › **Billing** › upgrade to **Pro** (the free Hobby plan is for non-commercial use).
 2. Two new projects as in D1 and D2, named `smartapp-live-storefront` and `smartapp-live-dashboard`, with these differences:
    - Storefront: `NEXT_PUBLIC_API_URL=https://api.webserbisyo.com`, `NEXT_PUBLIC_DASHBOARD_URL=https://app.webserbisyo.com`, `NEXT_PUBLIC_SHOP_DOMAIN=webserbisyo.com`, the **live** `SERVER_READ_SECRET` and `STOREFRONT_REVALIDATE_SECRET`.
-   - Dashboard: `VITE_API_URL=https://api.webserbisyo.com`, `VITE_STOREFRONT_URL=https://shop.webserbisyo.com`, `VITE_SAMPLES_URL=https://demo.webserbisyo.com`, `VITE_META_PIXEL_ID`, `VITE_MESSENGER_URL`.
+   - Dashboard: `VITE_API_URL=https://api.webserbisyo.com`, `VITE_STOREFRONT_URL=https://shop.webserbisyo.com`, `VITE_SAMPLES_URL=https://demo.webserbisyo.com`, `VITE_SHOP_DOMAIN=webserbisyo.com` (so Share my shop, the QR and the posters print `<slug>.webserbisyo.com`, T147), `VITE_META_PIXEL_ID`, `VITE_MESSENGER_URL`.
 3. Both live projects › **Settings** › **Deployment Checks** › **Add Checks** › GitHub › tick **Lint, Check, Build & Scan** and **API integration tests** › **Save**. A red build then never reaches the live addresses.
 4. The security headers come from the repo; nothing to set.
 

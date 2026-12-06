@@ -7,13 +7,27 @@ const W = settingsWords.shop;
 // The QR draws on a canvas first; the dialog waits for it (the same wait as an order ticket).
 const QR_WAIT_MS = 2000;
 
-export type PosterSize = 'a4' | 'a6';
+// 'qr' prints the code alone (T147), from Share my shop: no name, no words, nothing to cut around.
+export type PosterSize = 'a4' | 'a6' | 'qr';
 
 /**
  * The shop's QR poster (T118 task 9.2), black on paper white so any phone reads it and any printer prints
  * it cheaply. A4 for a wall, A6 for the counter; globals.css picks the paper size from `data-size`.
  */
 function Poster({ size, name, link }: { size: PosterSize; name: string; link: string }) {
+  if (size === 'qr') {
+    return (
+      <div
+        data-slot="print-poster"
+        data-size={size}
+        className="hidden flex-col items-center justify-center print:flex"
+      >
+        <QRCode value={link} size={1024}>
+          <QRCodeSvg className="size-80 *:size-full" />
+        </QRCode>
+      </div>
+    );
+  }
   const big = size === 'a4';
   return (
     <div

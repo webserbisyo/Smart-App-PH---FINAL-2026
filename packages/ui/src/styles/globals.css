@@ -1403,6 +1403,10 @@
     min-height: 148mm;
     padding: 8mm;
   }
+  /* The QR alone (T147): centred on the printer's own paper. */
+  [data-slot='print-poster'][data-size='qr'] {
+    min-height: 90vh;
+  }
 }
 @page poster-a4 {
   size: A4 portrait;

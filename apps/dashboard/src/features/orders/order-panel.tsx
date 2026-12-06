@@ -153,6 +153,11 @@ const CANCEL_REASON_KEYS = [
 type CancelReasonKey = (typeof CANCEL_REASON_KEYS)[number];
 
 /** The board's card shape from the full order, for an order opened from a link (no card loaded yet). */
+/** What the board and the full order must agree on: a difference means the panel is behind. */
+function liveKey(o: BoardOrder): string {
+  return [o.status, o.paymentStatus, o.lastStepAt, o.paidAmount].join('|');
+}
+
 function boardShape(o: OwnerOrder): BoardOrder {
   return {
     id: o.id,
@@ -259,6 +264,19 @@ export function OrderPanel({
           lines: base.lines.some((l) => l.photo) ? base.lines : fromDetail.lines,
         }
       : base;
+
+  // The board asks every few seconds; when its row for this order moves (a payment photo, a step), the
+  // panel asks for the full order at once, so the photo shows without a reload (T147). Once per change.
+  const seedKey = seed && seed.id === id ? liveKey(seed) : '';
+  const detailKey = fromDetail ? liveKey(fromDetail) : '';
+  const refetchDetail = detailQuery.refetch;
+  const followed = React.useRef('');
+  React.useEffect(() => {
+    if (!open || !seedKey || !detailKey || seedKey === detailKey) return;
+    if (followed.current === seedKey) return;
+    followed.current = seedKey;
+    void refetchDetail();
+  }, [open, seedKey, detailKey, refetchDetail]);
 
   const today = manilaDate(useNow(60_000));
   const ct = useChangeTime({

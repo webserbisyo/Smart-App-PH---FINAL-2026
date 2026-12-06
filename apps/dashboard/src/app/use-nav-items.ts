@@ -3,7 +3,6 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { CalendarDaysIcon, PlusIcon, UserIcon } from 'lucide-react';
 import { manilaDate, vocab, words } from '@smartapp/core';
 import type { NavItem } from '@smartapp/ui/lib/nav';
-import { env } from './env.js';
 import { useOpenOrders, useStorefront } from '@smartapp/data';
 import { calendarLink } from './orders/calendar-link.js';
 import { CATALOG_ICONS, FOOTER_ICONS, NAV, type NavPath } from './nav.js';
@@ -14,9 +13,9 @@ export function isActivePath(pathname: string, path: string): boolean {
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-export function storefrontUrl(slug: string): string {
-  return `${env.VITE_STOREFRONT_URL}/${slug}`;
-}
+import { storefrontUrl } from './shop-link.js';
+
+export { storefrontUrl };
 
 function navLink(to: NavPath | '/settings/account' | '/orders/new') {
   return createElement(Link, { to, preload: 'intent' });
