@@ -1,14 +1,33 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { OwnerOrderPayload } from '@smartapp/core';
+import {
+  manilaDate,
+  paymentInMotion,
+  type BoardOrder,
+  type OwnerOrderPayload,
+} from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 import { ownerOrdersQk } from './qk';
+
+// How often the owner's order screens ask again (T147): every 15 s, every 5 s while a payment is on the
+// move. Hidden tabs wait; a push from the service worker asks at once (live-refresh.ts).
+const LIVE_MS = 15_000;
+const PAYMENT_LIVE_MS = 5_000;
+
+function liveInterval(orders: readonly BoardOrder[] | undefined): number {
+  return orders?.some(paymentInMotion) ? PAYMENT_LIVE_MS : LIVE_MS;
+}
+
+// Days before today don't change by themselves, so only a range that reaches today keeps asking.
+function reachesToday(to: string): boolean {
+  return to >= manilaDate(new Date());
+}
 
 export function useOpenOrders(slug: string, q?: string) {
   const { ownerOrders } = useAdapters();
   return useQuery({
     queryKey: ownerOrdersQk.open(slug, q),
     queryFn: () => ownerOrders.listOrders({ slug, open: true, q }),
-    refetchInterval: 15_000,
+    refetchInterval: (query) => liveInterval(query.state.data),
     refetchOnWindowFocus: true,
     refetchIntervalInBackground: false,
     enabled: Boolean(slug),
@@ -25,6 +44,8 @@ export function useOrdersInRange(slug: string, from: string, to: string, q?: str
   return useQuery({
     queryKey: ownerOrdersQk.byRange(slug, from, to, q),
     queryFn: () => ownerOrders.listOrders({ slug, from, to, q }),
+    refetchInterval: (query) => (reachesToday(to) ? liveInterval(query.state.data) : false),
+    refetchIntervalInBackground: false,
     enabled: Boolean(slug && from && to),
   });
 }
@@ -46,15 +67,27 @@ export function useScheduledOrders(slug: string, from: string, to: string) {
   return useQuery({
     queryKey: ownerOrdersQk.scheduled(slug, from, to),
     queryFn: () => ownerOrders.listScheduled({ slug, from, to }),
+    refetchInterval: (query) => (reachesToday(to) ? liveInterval(query.state.data?.orders) : false),
+    refetchIntervalInBackground: false,
     enabled: Boolean(slug && from && to),
   });
 }
 
+/**
+ * One order with its payment photos and chat. While its panel is open it asks again like the board (T147),
+ * and the panel also asks at once when the board's row for it changes (useDetailFollowsBoard).
+ */
 export function useOrderDetail(slug: string, orderId: string) {
   const { ownerOrders } = useAdapters();
   return useQuery({
     queryKey: ownerOrdersQk.detail(slug, orderId),
     queryFn: () => ownerOrders.getOrderDetail({ slug, orderId }),
+    refetchInterval: (query) => {
+      const order = query.state.data;
+      if (!order) return false;
+      return paymentInMotion(order) ? PAYMENT_LIVE_MS : LIVE_MS;
+    },
+    refetchIntervalInBackground: false,
     enabled: Boolean(slug && orderId),
   });
 }
@@ -93,20 +126,26 @@ export function useChats(slug: string, enabled = true) {
   return useQuery({
     queryKey: ownerOrdersQk.chats(slug),
     queryFn: () => ownerOrders.listChats({ slug }),
-    refetchInterval: 15_000,
+    refetchInterval: LIVE_MS,
     refetchOnWindowFocus: true,
     refetchIntervalInBackground: false,
     enabled: Boolean(slug) && enabled,
   });
 }
 
-// A payment photo's address. Signed links run out, so it is fetched when shown, not stored.
+// The server's signed photo links last 5 minutes (PROOF_LINK_SECONDS); a fresh one comes a minute early.
+const PROOF_LINK_FRESH_MS = 4 * 60_000;
+
+// A payment photo's address. Signed links run out, so it is fetched when shown, not stored. A photo shown
+// again after 4 minutes asks for a fresh link (T147), so it never opens as a broken box; one already on
+// screen stays (the browser keeps it) and is not downloaded again.
 export function useProofUrl(slug: string, path: string | null) {
   const { ownerOrders } = useAdapters();
   return useQuery({
     queryKey: ownerOrdersQk.proofUrl(slug, path ?? ''),
     queryFn: () => ownerOrders.getProofUrl({ slug, path: path ?? '' }),
-    staleTime: 5 * 60_000,
+    staleTime: PROOF_LINK_FRESH_MS,
+    gcTime: PROOF_LINK_FRESH_MS,
     enabled: Boolean(slug && path),
   });
 }

@@ -24,7 +24,13 @@ import {
   salesTotal,
   statusStage,
 } from '@smartapp/core';
-import { errorCodeOf, useOrderSearch, useOrdersInRange, useScheduledOrders } from '@smartapp/data';
+import {
+  errorCodeOf,
+  useOpenOrders,
+  useOrderSearch,
+  useOrdersInRange,
+  useScheduledOrders,
+} from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import {
@@ -262,9 +268,17 @@ function RowStatus({
   );
 }
 
-/** "9:30 AM", or "Sat 14 Nov · 9:30 AM" when the list covers more than one day. */
-function whenText(order: BoardOrder, withDate: boolean): string {
-  return withDate
+/** A day after today's (Manila): an order booked for later is not carried into today. */
+function isFutureDay(at: string, now: Date): boolean {
+  return manilaDate(at) > manilaDate(now);
+}
+
+/**
+ * "9:30 AM", or "Sat 14 Nov · 9:30 AM" when the list covers more than one day or the order is still open
+ * from an earlier day (T147).
+ */
+function whenText(order: BoardOrder, withDate: boolean, today: string): string {
+  return withDate || isStillOpenPast(order, today)
     ? `${formatManila(order.dueAt, 'date')} · ${formatClock(order.dueAt)}`
     : formatClock(order.dueAt);
 }
@@ -319,11 +333,16 @@ export function ListView({
     [sortPick, anyDay],
   );
 
-  // Days up to today list the orders made then; later days list the orders due then (from the Calendar).
+  // Days up to today list the orders made then; today and later days also list the orders due then (from
+  // the Calendar), so an order booked yesterday for today shows under Today (T147).
   const madeTo = dates.to < today ? dates.to : today;
-  const dueFrom = dates.from > today ? dates.from : addDays(today, 1);
+  const dueFrom = dates.from > today ? dates.from : today;
   const wantsMade = !anyDay && dates.from <= today;
-  const wantsDue = !anyDay && dates.to > today;
+  const wantsDue = !anyDay && dates.to >= today;
+  // A period that reaches today also lists orders still open from before it (T147): the Board shows them,
+  // so the List never hides an order the owner still has to finish. Same query as the Board (cached).
+  const wantsCarried = wantsMade && dates.to >= today;
+  const carried = useOpenOrders(wantsCarried ? slug : '', query || undefined);
   const made = useOrdersInRange(
     slug,
     wantsMade ? dates.from : '',
@@ -346,11 +365,26 @@ export function ListView({
   const madeData = made.data;
   const dueData = due.data;
   const foundData = found.data;
+  const carriedData = carried.data;
+  const periodFrom = dates.from;
+  // Still open from before the period and due by today: first, marked Still open with their date.
+  const carriedRows = React.useMemo(
+    () =>
+      (wantsCarried ? (carriedData ?? []) : []).filter(
+        (o) => manilaDate(o.placedAt) < periodFrom && !isFutureDay(o.dueAt, now),
+      ),
+    [wantsCarried, carriedData, periodFrom, now],
+  );
   const all = React.useMemo(() => {
     if (anyDay) return (foundData ?? []).filter(matches);
     const seen = new Set<string>();
     const out: BoardOrder[] = [];
+    for (const o of carriedRows) {
+      seen.add(o.id);
+      out.push(o);
+    }
     for (const o of wantsMade ? (madeData ?? []) : []) {
+      if (seen.has(o.id)) continue;
       seen.add(o.id);
       out.push(o);
     }
@@ -367,7 +401,7 @@ export function ListView({
       out.push(o);
     }
     return out.filter(matches);
-  }, [anyDay, foundData, wantsMade, wantsDue, madeData, dueData, query, matches]);
+  }, [anyDay, foundData, carriedRows, wantsMade, wantsDue, madeData, dueData, query, matches]);
 
   const counts = React.useMemo(() => {
     const out: Record<ListStatus, number> = {
@@ -639,7 +673,7 @@ function PhoneRows({
                     aria-hidden="true"
                   />
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatClock(order.dueAt)}
+                    {whenText(order, false, today)}
                   </span>
                   <span className="ml-auto">
                     <RowStatus order={order} kind={kind} now={now} today={today} />
@@ -757,7 +791,7 @@ function OrdersGrid({
         ),
         cell: ({ row }) => (
           <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
-            {whenText(row.original, multiDay)}
+            {whenText(row.original, multiDay, today)}
           </span>
         ),
         size: multiDay ? 170 : 96,

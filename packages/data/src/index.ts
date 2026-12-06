@@ -83,3 +83,4 @@ export * from './hooks/onboarding/index';
 export * from './hooks/platform/index';
 export { createApiOnboardingAdapter, type ApiOnboardingOptions } from './adapters/api/onboarding';
 export { createApiPlatformAdapter, type ApiPlatformOptions } from './adapters/api/platform';
+export * from './hooks/live/index';

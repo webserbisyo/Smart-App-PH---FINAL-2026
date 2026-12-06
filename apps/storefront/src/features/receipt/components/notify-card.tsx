@@ -3,8 +3,10 @@
 import { useId, useState, useSyncExternalStore } from 'react';
 import { words } from '@smartapp/core';
 import {
+  useNewsChoice,
   useOnline,
   useOrderPush,
+  useStorefrontLiveRefresh,
   usePushKey,
   useSubscribePush,
   useUnsubscribePush,
@@ -24,7 +26,9 @@ function noSubscribe() {
 /**
  * Notify me (T13): order updates as phone notifications, asked for only on this switch. Once on, the
  * unticked Also send me shop news box shows under it (decision T106). On or off is the server's answer for
- * this phone (T145): a phone that said yes before follows a new order without a tap.
+ * this phone (T145): a phone that said yes before follows a new order without a tap. Hidden when this
+ * phone already gets both the order's updates and the shop's news (T147); Account › Notifications turns
+ * them off.
  */
 export function NotifyCard({ slug, token }: { slug: string; token: string }) {
   const state = useSyncExternalStore<PushState>(noSubscribe, pushState, () => 'unsupported');
@@ -33,12 +37,27 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
   const unsubscribe = useUnsubscribePush(slug, token);
   const followed = useOrderPush(slug, token, state === 'granted');
   const pushKey = usePushKey(state === 'ask' || state === 'granted');
+  const news = useNewsChoice(slug);
+  // A push to this phone (a step, a payment check) makes the order's page ask again at once (T147). Here,
+  // in the card that loads late, so the receipt's first JS does not grow; it runs even while the card hides.
+  useStorefrontLiveRefresh(slug);
   const [asking, setAsking] = useState(false);
+  // Decided once, when the answers are in (T147): a phone that already gets this order's updates and the
+  // shop's news sees no card, so nothing to tap by mistake. A tick made here never hides the card mid-tap.
+  const [allOn, setAllOn] = useState<boolean | null>(null);
   const switchId = useId();
   const W = words.receipt.notify;
 
-  if (state === 'unsupported') return null;
   const on = state === 'granted' && followed.data?.on === true;
+  // A failed answer counts as settled: the card then shows, so the customer can still turn things on.
+  const settled = state !== 'granted' || (followed.isFetched && (!on || news.isFetched));
+  if (allOn === null && settled && state !== 'unsupported') {
+    setAllOn(on && news.data?.news === true);
+  }
+
+  if (state === 'unsupported') return null;
+  // Waiting for the server's answer draws nothing, so the card never flashes in and out.
+  if (allOn === null || allOn) return null;
   const blocked = state === 'needs_install' || state === 'denied';
   const line =
     state === 'needs_install'

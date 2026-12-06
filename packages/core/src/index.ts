@@ -81,3 +81,4 @@ export {
   type TestShopSlug,
 } from './demo/test-shops.js';
 export * from './rules/push-read.js';
+export * from './share-words.js';

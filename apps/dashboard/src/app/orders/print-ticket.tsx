@@ -17,7 +17,7 @@ import {
   ThermalReceiptCard,
   type ThermalReceiptItem,
 } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
-import { env } from '../env.js';
+import { storefrontUrl } from '../shop-link.js';
 import { useShop } from '../shop.js';
 import { useTicketPaper } from './ticket-paper.js';
 import { orderNoLabel } from './order-ticket-label.js';
@@ -25,7 +25,7 @@ import { lineDetails, ticketPaymentLine } from './ticket-lines.js';
 
 /** The customer's receipt link, the same one the QR on their phone opens. */
 export function receiptLink(slug: string, token: string): string {
-  return `${env.VITE_STOREFRONT_URL}/${slug}/o/${token}`;
+  return `${storefrontUrl(slug)}/o/${token}`;
 }
 
 export interface PrintTicketProps {

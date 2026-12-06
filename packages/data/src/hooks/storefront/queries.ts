@@ -18,6 +18,7 @@ import { rememberOrderToken, saveReceipt, useGuestOrderTokens, useOnline } from 
 import { qk } from './qk';
 
 const ORDER_POLL_MS = 15_000;
+const PAYMENT_POLL_MS = 5_000;
 const QUOTE_DEBOUNCE_MS = 400;
 
 function offlineError(): ApiRequestError {
@@ -105,7 +106,7 @@ export function usePlaceOrder(slug: string) {
   return { ...mutation, canPlace: online };
 }
 
-/** Polls every 15 s while the order is open and stops when it ends; keeps a copy on the phone for offline. */
+/** Polls every 15 s (5 s while a payment photo waits for the check, T147) while the order is open and stops when it ends; keeps a copy on the phone for offline. */
 export function useOrder(slug: string, token: string, initialOrder?: OrderReceipt | null) {
   const { storefront } = useShopAdapters();
   const query = useQuery({
@@ -115,8 +116,10 @@ export function useOrder(slug: string, token: string, initialOrder?: OrderReceip
     // The server copy paints first; the phone asks for the live order right away.
     initialDataUpdatedAt: 0,
     refetchInterval: (q) => {
-      const status = q.state.data?.status;
-      return status && isFinal(status) ? false : ORDER_POLL_MS;
+      const order = q.state.data;
+      if (order && isFinal(order.status)) return false;
+      // A payment photo waiting for the shop's check asks every 5 s (T147).
+      return order?.paymentStatus === 'pending' ? PAYMENT_POLL_MS : ORDER_POLL_MS;
     },
   });
   const data = query.data;

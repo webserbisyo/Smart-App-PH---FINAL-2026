@@ -2,7 +2,7 @@
 // shares it at scope "/". Caching table: docs/decisions.md T26 and the PR body.
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from 'serwist';
 import { CacheFirst, ExpirationPlugin, NetworkOnly, Serwist, StaleWhileRevalidate } from 'serwist';
-import { pushWords, readPushMessage } from '@smartapp/core';
+import { PUSH_ARRIVED, pushWords, readPushMessage } from '@smartapp/core';
 import { isPrivateUrl, keepsOffline } from '../features/install/cache-rules';
 
 declare global {
@@ -111,8 +111,17 @@ self.addEventListener('push', (event) => {
     ...(push.image ? { image: push.image } : {}),
     data: { url: push.path },
   };
-  event.waitUntil(self.registration.showNotification(push.title, options));
+  event.waitUntil(
+    Promise.all([self.registration.showNotification(push.title, options), tellOpenPages()]),
+  );
 });
+
+// Open pages of the shop ask the server again at once (T147): the order step or payment check shows in about
+// a second. The message carries nothing about the push.
+async function tellOpenPages(): Promise<void> {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const page of windows) page.postMessage({ type: PUSH_ARRIVED });
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;

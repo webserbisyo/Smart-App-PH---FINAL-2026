@@ -12,6 +12,13 @@ const envSchema = z.object({
     .url()
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  // Live only (decision T105, T147): each shop's main link is https://<slug>.<VITE_SHOP_DOMAIN>, the one we
+  // print on QR codes and share. Empty (laptop, staging, demo): VITE_STOREFRONT_URL/<slug>.
+  VITE_SHOP_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   VITE_SHOW_KIT: z.enum(['true', 'false']).default('false'),
   // development, preview (hosted sample data with the Preview panel, T100) or production.
   VITE_APP_ENV: AppEnvSchema,

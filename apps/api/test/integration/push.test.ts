@@ -292,7 +292,7 @@ describe('pushes and owner emails (phase 5)', () => {
     expect(off.body).toEqual({ on: false });
   });
 
-  it('tells the owner about a payment photo and the customer about a No', async () => {
+  it('tells the owner about a payment photo and the customer about a No and a Yes', async () => {
     const shop = await liveShop(app, 'push-pay', { gcash: true });
     const ownerDevice = subscription();
     await shop.agent.post('/owner/push').send({ subscription: ownerDevice }).expect(200);
@@ -338,6 +338,36 @@ describe('pushes and owner emails (phase 5)', () => {
     await until(() =>
       pushes.sent.some(
         (p) => p.target.endpoint === customer.endpoint && p.body.includes('was not approved'),
+      ),
+    );
+
+    // A second photo, approved: the customer hears "Payment received" (T147).
+    const again = z
+      .object({ uploadUrl: z.string(), path: z.string() })
+      .parse(
+        (
+          await phone(app)
+            .post(`/s/${shop.slug}/o/${placed.token}/proof-upload`)
+            .send({})
+            .expect(200)
+        ).body,
+      );
+    await fetch(again.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/webp' },
+      body: WEBP,
+    });
+    await phone(app)
+      .post(`/s/${shop.slug}/o/${placed.token}/proof`)
+      .send({ method: 'gcash', referenceNo: '5551113333', path: again.path })
+      .expect(200);
+    await shop.agent
+      .post(`/owner/payments/${placed.orderId}/review`)
+      .send({ approve: true })
+      .expect(200);
+    await until(() =>
+      pushes.sent.some(
+        (p) => p.target.endpoint === customer.endpoint && p.body.includes('Payment received'),
       ),
     );
   });

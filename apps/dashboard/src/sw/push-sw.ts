@@ -1,7 +1,7 @@
 // The dashboard's only service worker (launch phase 5, Q2): new-order and payment-photo alerts. It caches
 // nothing and handles no page loads, so the dashboard behaves exactly as it does without it. It is registered
 // only when the owner turns alerts on in Settings › Notifications.
-import { pushWords, readPushMessage } from '@smartapp/core';
+import { PUSH_ARRIVED, pushWords, readPushMessage } from '@smartapp/core';
 
 declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: unknown };
 
@@ -31,15 +31,25 @@ self.addEventListener('push', (event) => {
     body: pushWords.fallbackBody,
   });
   event.waitUntil(
-    self.registration.showNotification(push.title, {
-      body: push.body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      ...(push.tag ? { tag: push.tag } : {}),
-      data: { path: push.path },
-    }),
+    Promise.all([
+      self.registration.showNotification(push.title, {
+        body: push.body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        ...(push.tag ? { tag: push.tag } : {}),
+        data: { path: push.path },
+      }),
+      tellOpenPages(),
+    ]),
   );
 });
+
+// Open dashboard tabs ask the server again at once (T147), so the order or payment photo shows in about a
+// second. The message carries nothing about the push.
+async function tellOpenPages(): Promise<void> {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const page of windows) page.postMessage({ type: PUSH_ARRIVED });
+}
 
 function pathOf(data: unknown): string {
   if (typeof data !== 'object' || data === null || !('path' in data)) return '/orders';
