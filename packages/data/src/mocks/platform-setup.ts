@@ -17,7 +17,14 @@ export function defaultPlatformSetup(priceMonthly: number): PlatformSetupState {
     trialDays: PLAN_TRIAL_DAYS,
     // Approved 2026-11-13 (T92): pay 6 months, get 1 free.
     sixMonthBonus: true,
-    payTo: { accountName: 'Smart App PH', gcash: '0917 000 0399', maya: '0917 000 0399' },
+    payTo: {
+      accountName: 'Smart App PH',
+      gcash: '0917 000 0399',
+      maya: '0917 000 0399',
+      // Sample QRs (T156): the sample QR picture, so the owner's Pay screen shows one in previews.
+      gcashQr: 'demo:tala-apparel/brand/qr',
+      mayaQr: null,
+    },
     messengerUrl: 'https://m.me/smartappph',
   };
 }

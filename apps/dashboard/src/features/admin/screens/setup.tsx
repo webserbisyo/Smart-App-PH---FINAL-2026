@@ -3,14 +3,21 @@ import { MailIcon, SaveIcon, Undo2Icon, WifiOffIcon } from 'lucide-react';
 import {
   adminWords,
   DEMO_SHOPS,
+  PLAN_PAY_METHODS,
   errorWords,
   formatPeso,
   planAmount,
   PlatformSetupSchema,
   settingsWords,
+  type PlanPayMethod,
   type PlatformSetup,
 } from '@smartapp/core';
-import { errorCodeOf, usePlatformSetup, useSavePlatformSetup } from '@smartapp/data';
+import {
+  errorCodeOf,
+  usePlatformSetup,
+  useSavePlatformSetup,
+  useUploadSetupQr,
+} from '@smartapp/data';
 import {
   ActionBar,
   ActionBarGroup,
@@ -36,17 +43,24 @@ import { Input } from '@smartapp/ui/components/input';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
 import { useAsyncAction } from '@smartapp/ui/compositions/async-button';
+import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
 import { env } from '@/app/env';
+import { ImageUploadRow } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
+import { orderPhotoSrc } from '@/app/orders/order-photo';
 import { PageError } from '@/app/page-state';
 import { PesoInput } from '@/app/peso-input';
 import { useOnlineStatus } from '@/app/use-online-status';
 
 const A = adminWords;
 const W = A.setup;
+// The QR is kept sharp so it scans (T65); smaller than QR_MIN and phone cameras struggle.
+const QR_SIDE = 1000;
+const QR_MIN = 300;
+type QrKey = 'gcashQr' | 'mayaQr';
 
 /**
  * Setup (decision T92): the price, the free trial, the 6-month bonus, where owners send money and the
@@ -102,8 +116,13 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
 
   const set = <K extends keyof PlatformSetup>(key: K, value: PlatformSetup[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
-  const setPay = (key: keyof PlatformSetup['payTo'], value: string) =>
+  const setPay = (key: 'accountName' | 'gcash' | 'maya', value: string) =>
     setForm((prev) => ({ ...prev, payTo: { ...prev.payTo, [key]: value } }));
+  const setQr = (key: QrKey, value: string | null) =>
+    setForm((prev) => ({ ...prev, payTo: { ...prev.payTo, [key]: value } }));
+  // New QR photos show from this computer until the page reloads.
+  const [previews, setPreviews] = React.useState<Record<string, string>>({});
+  const qrSrc = (ref: string | null) => (ref ? (previews[ref] ?? orderPhotoSrc(ref, 400)) : null);
 
   const submit = () => {
     setTried(true);
@@ -187,7 +206,10 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={payIssue('gcash') || undefined}>
-                <FieldLabel htmlFor="setup-gcash">{W.gcash}</FieldLabel>
+                <FieldLabel htmlFor="setup-gcash">
+                  <BrandMark name="gcash" className="size-4" />
+                  {W.gcash}
+                </FieldLabel>
                 <Input
                   id="setup-gcash"
                   inputMode="tel"
@@ -199,7 +221,10 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
                 />
               </Field>
               <Field data-invalid={payIssue('maya') || undefined}>
-                <FieldLabel htmlFor="setup-maya">{W.maya}</FieldLabel>
+                <FieldLabel htmlFor="setup-maya">
+                  <BrandMark name="maya" className="h-2.5 w-8" />
+                  {W.maya}
+                </FieldLabel>
                 <Input
                   id="setup-maya"
                   inputMode="tel"
@@ -210,6 +235,22 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
                   className="h-11 text-base md:h-9 md:text-sm"
                 />
               </Field>
+            </div>
+            {/* One QR row under the other: side by side they are too narrow for their buttons. */}
+            <div className="flex flex-col gap-4">
+              {PLAN_PAY_METHODS.map((m) => (
+                <SetupQrRow
+                  key={m}
+                  method={m}
+                  src={qrSrc(m === 'gcash' ? form.payTo.gcashQr : form.payTo.mayaQr)}
+                  invalid={payIssue(`${m}Qr`)}
+                  onUploaded={(ref, preview) => {
+                    setPreviews((p) => ({ ...p, [ref]: preview }));
+                    setQr(`${m}Qr`, ref);
+                  }}
+                  onRemove={() => setQr(`${m}Qr`, null)}
+                />
+              ))}
             </div>
             <Field data-invalid={issue('messengerUrl') || undefined}>
               <FieldLabel htmlFor="setup-messenger">{W.messenger}</FieldLabel>
@@ -229,7 +270,7 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
               )}
             </Field>
           </FieldGroup>
-          <OwnerPreview payTo={form.payTo} />
+          <OwnerPreview payTo={form.payTo} qrSrc={qrSrc} />
         </CardContent>
       </Card>
 
@@ -298,28 +339,88 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
 }
 
 /** Setup A (T132): on a computer, the owner's "Where to pay" as they will see it, empty numbers included. */
-function OwnerPreview({ payTo }: { payTo: PlatformSetup['payTo'] }) {
+function OwnerPreview({
+  payTo,
+  qrSrc,
+}: {
+  payTo: PlatformSetup['payTo'];
+  qrSrc: (ref: string | null) => string | null;
+}) {
   const P = settingsWords.plan;
-  const rows = [
-    { id: 'gcash', label: W.gcash, number: payTo.gcash.trim() },
-    { id: 'maya', label: W.maya, number: payTo.maya.trim() },
+  const rows: { id: PlanPayMethod; label: string; number: string; qr: string | null }[] = [
+    { id: 'gcash', label: W.gcash, number: payTo.gcash.trim(), qr: qrSrc(payTo.gcashQr) },
+    { id: 'maya', label: W.maya, number: payTo.maya.trim(), qr: qrSrc(payTo.mayaQr) },
   ];
   return (
     <aside className="hidden flex-col gap-2 rounded-xl border bg-muted/40 p-3 lg:col-span-2 lg:flex">
       <p className="text-sm font-semibold">{W.previewTitle}</p>
       <p className="text-xs text-muted-foreground">{W.previewHint}</p>
       {rows.map((r) => (
-        <div key={r.id} className="flex flex-col gap-0.5 rounded-lg border bg-card px-3 py-2">
-          <span className="text-xs text-muted-foreground">{r.label}</span>
-          {r.number ? (
-            <span className="font-semibold tabular-nums">{r.number}</span>
+        <div key={r.id} className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <BrandMark name={r.id} className={r.id === 'maya' ? 'h-2 w-7' : 'size-3.5'} />
+              {r.label}
+            </span>
+            {r.number ? (
+              <span className="font-semibold tabular-nums">{r.number}</span>
+            ) : (
+              <span className="text-sm font-medium">{P.numberNotSet}</span>
+            )}
+            <span className="text-xs text-muted-foreground">{payTo.accountName}</span>
+          </div>
+          {r.qr ? (
+            <span className="shrink-0 rounded-md bg-paper p-1 ring-1 ring-foreground/8">
+              <img src={r.qr} alt="" className="size-14 object-contain" />
+            </span>
           ) : (
-            <span className="text-sm font-medium">{P.numberNotSet}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{W.qrNotSet}</span>
           )}
-          <span className="text-xs text-muted-foreground">{payTo.accountName}</span>
         </div>
       ))}
     </aside>
+  );
+}
+
+/** One of the founder's wallet QRs (T156): the shared photo row, sent to Setup's own storage place. */
+function SetupQrRow({
+  method,
+  src,
+  invalid,
+  onUploaded,
+  onRemove,
+}: {
+  method: PlanPayMethod;
+  src: string | null;
+  invalid: boolean;
+  onUploaded: (ref: string, preview: string) => void;
+  onRemove: () => void;
+}) {
+  const upload = useUploadSetupQr(method);
+  return (
+    <div className="flex flex-col gap-1">
+      <ImageUploadRow
+        id={`setup-${method}-qr`}
+        kind="qr"
+        maxSide={QR_SIDE}
+        label={method === 'gcash' ? W.gcashQr : W.mayaQr}
+        help={W.qrHelp}
+        src={src}
+        crop={{
+          aspect: 1,
+          side: QR_SIDE,
+          pad: 0.06,
+          minSide: QR_MIN,
+          help: settingsWords.upload.qrCropHelp,
+        }}
+        frame={{ shape: 'square', minSide: QR_MIN }}
+        qrCheck
+        uploader={(blob) => upload.mutateAsync({ blob })}
+        onUploaded={(done) => onUploaded(done.ref, done.preview)}
+        onRemove={onRemove}
+      />
+      {invalid ? <FieldError>{errorWords('invalid_input')}</FieldError> : null}
+    </div>
   );
 }
 

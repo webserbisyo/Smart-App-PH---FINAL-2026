@@ -29,6 +29,7 @@ import { CountUp } from '@smartapp/ui/compositions/count-up';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
+import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { PLACE_ICON, placeName, placeTone, type PlaceTone } from '@/app/pay-place';
 import { HomeCard } from '@/app/home/home-card';
 
@@ -291,9 +292,21 @@ function PlaceRow({
   const inner = (
     <>
       <ItemMedia>
-        <IconTile variant="soft" size="default" aria-hidden="true" className={tone.text}>
-          <Icon />
-        </IconTile>
+        {place.kind === 'gcash' || place.kind === 'maya' ? (
+          // T156: GCash and Maya show their own marks, on white as the brands ask.
+          <IconTile
+            variant="outline"
+            size="default"
+            aria-hidden="true"
+            className="border-brand-chip-edge bg-brand-chip dark:bg-brand-chip"
+          >
+            <BrandMark name={place.kind} className={place.kind === 'maya' ? 'h-2 w-7' : 'size-5'} />
+          </IconTile>
+        ) : (
+          <IconTile variant="soft" size="default" aria-hidden="true" className={tone.text}>
+            <Icon />
+          </IconTile>
+        )}
       </ItemMedia>
       <ItemContent className="min-w-0 gap-0.5">
         <ItemTitle className="w-full min-w-0 font-semibold">

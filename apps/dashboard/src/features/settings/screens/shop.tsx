@@ -8,8 +8,11 @@ import {
   XIcon,
 } from 'lucide-react';
 import {
+  facebookPageUrl,
   formatPhPhone,
+  googleReviewUrl,
   isShortMapsLink,
+  messengerHandle,
   normalisePhPhone,
   parseMapsLink,
   settingsWords,
@@ -23,6 +26,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/co
 import { Input } from '@smartapp/ui/components/input';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { Textarea } from '@smartapp/ui/components/textarea';
+import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { useQrPoster } from '@/app/qr-poster';
 import { useShop } from '@/app/shop';
@@ -71,14 +75,9 @@ function draftOf(settings: OwnerSettings): ShopDraft {
 
 const orNull = (text: string): string | null => (text.trim() ? text.trim() : null);
 
-function isHttpsUrl(text: string): boolean {
-  if (!text.trim()) return true;
-  try {
-    return new URL(text.trim()).protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
+// What is saved (T156): the tidy form when the box reads well, what was typed otherwise (Save is off then).
+const tidy = (result: { ok: true; value: string } | { ok: false } | null, text: string) =>
+  result === null ? null : result.ok ? result.value : text.trim();
 
 function factsOf(d: ShopDraft): ShopFacts {
   const phone = normalisePhPhone(d.phone);
@@ -86,9 +85,9 @@ function factsOf(d: ShopDraft): ShopFacts {
     name: d.name.trim(),
     contact: {
       phone: d.phone.trim() && phone.ok ? phone.e164 : null,
-      messengerUsername: orNull(d.messenger.replace(/^@/, '').replace(/^https?:\/\/m\.me\//, '')),
-      facebookUrl: orNull(d.facebook),
-      googleReviewUrl: orNull(d.review),
+      messengerUsername: tidy(messengerHandle(d.messenger), d.messenger),
+      facebookUrl: tidy(facebookPageUrl(d.facebook), d.facebook),
+      googleReviewUrl: tidy(googleReviewUrl(d.review), d.review),
       address: orNull(d.address),
       showAddress: d.showAddress,
       pin: d.pin,
@@ -114,9 +113,21 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
   const problems = {
     name: draft.name.trim() ? undefined : W.nameRequired,
     phone: draft.phone.trim() && !normalisePhPhone(draft.phone).ok ? W.phoneBad : undefined,
-    facebook: isHttpsUrl(draft.facebook) ? undefined : W.facebookBad,
-    review: isHttpsUrl(draft.review) ? undefined : W.facebookBad,
+    messenger: messengerHandle(draft.messenger)?.ok === false ? W.messengerBad : undefined,
+    facebook: facebookPageUrl(draft.facebook)?.ok === false ? W.facebookBad : undefined,
+    review: googleReviewUrl(draft.review)?.ok === false ? W.reviewBad : undefined,
   };
+  const chat = messengerHandle(draft.messenger);
+  const page = facebookPageUrl(draft.facebook);
+  const pageHandle = page?.ok ? messengerHandle(page.value) : null;
+  // One tap fills Messenger from the Facebook page, when the page can open a chat and differs.
+  const fromPage =
+    pageHandle?.ok && !(chat?.ok && chat.value === pageHandle.value) ? pageHandle.value : null;
+  const messengerError =
+    problems.messenger ?? serverError(section.fieldErrors, 'messenger', W.messengerBad);
+  const facebookError =
+    problems.facebook ?? serverError(section.fieldErrors, 'facebook', W.facebookBad);
+  const reviewError = problems.review ?? serverError(section.fieldErrors, 'review', W.reviewBad);
   const valid = Object.values(problems).every((p) => p === undefined);
   const phoneError = problems.phone ?? serverError(section.fieldErrors, 'phone', W.phoneBad);
 
@@ -218,45 +229,102 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
               <FieldDescription>{W.phoneHelp}</FieldDescription>
             )}
           </Field>
-          <Field>
-            <FieldLabel htmlFor="shop-messenger">{W.messenger}</FieldLabel>
+          <Field data-invalid={facebookError ? true : undefined}>
+            <FieldLabel htmlFor="shop-facebook" className="gap-2">
+              <BrandMark name="facebook" className="size-4" />
+              {W.facebook}
+            </FieldLabel>
+            <Input
+              className="h-11 md:h-9"
+              id="shop-facebook"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={draft.facebook}
+              placeholder="facebook.com/yourshop"
+              aria-invalid={facebookError ? true : undefined}
+              onChange={(e) => set({ facebook: e.target.value })}
+              onBlur={() => {
+                if (page?.ok && page.value !== draft.facebook) set({ facebook: page.value });
+              }}
+            />
+            {facebookError ? (
+              <FieldError>{facebookError}</FieldError>
+            ) : (
+              <FieldDescription>{W.facebookHelp}</FieldDescription>
+            )}
+          </Field>
+          <Field data-invalid={messengerError ? true : undefined}>
+            <FieldLabel htmlFor="shop-messenger" className="gap-2">
+              <BrandMark name="messenger" className="size-4" />
+              {W.messenger}
+            </FieldLabel>
             <Input
               className="h-11 md:h-9"
               id="shop-messenger"
               value={draft.messenger}
+              inputMode="url"
               autoCapitalize="none"
               spellCheck={false}
+              placeholder="facebook.com/yourshop"
+              aria-invalid={messengerError ? true : undefined}
               onChange={(e) => set({ messenger: e.target.value })}
+              onBlur={() => {
+                if (chat?.ok && chat.value !== draft.messenger) set({ messenger: chat.value });
+              }}
             />
-            <FieldDescription>{W.messengerHelp}</FieldDescription>
+            {messengerError ? (
+              <FieldError>{messengerError}</FieldError>
+            ) : chat?.ok ? (
+              <FieldDescription className="flex flex-wrap items-center gap-x-2">
+                <CheckCircle2Icon aria-hidden="true" className="size-4 text-success-text" />
+                <span className="break-all">{W.messengerOpens(chat.value)}</span>
+                <a
+                  href={`https://m.me/${encodeURIComponent(chat.value)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {W.messengerTest}
+                </a>
+              </FieldDescription>
+            ) : (
+              <FieldDescription>{W.messengerHelp}</FieldDescription>
+            )}
+            {fromPage ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11 self-start md:h-8"
+                onClick={() => set({ messenger: fromPage })}
+              >
+                {W.messengerFromFacebook}
+              </Button>
+            ) : null}
           </Field>
-          <Field data-invalid={problems.facebook ? true : undefined}>
-            <FieldLabel htmlFor="shop-facebook">{W.facebook}</FieldLabel>
-            <Input
-              className="h-11 md:h-9"
-              id="shop-facebook"
-              type="url"
-              inputMode="url"
-              value={draft.facebook}
-              placeholder="https://facebook.com/"
-              aria-invalid={problems.facebook ? true : undefined}
-              onChange={(e) => set({ facebook: e.target.value })}
-            />
-            {problems.facebook ? <FieldError>{problems.facebook}</FieldError> : null}
-          </Field>
-          <Field data-invalid={problems.review ? true : undefined}>
-            <FieldLabel htmlFor="shop-review">{W.review}</FieldLabel>
+          <Field data-invalid={reviewError ? true : undefined}>
+            <FieldLabel htmlFor="shop-review" className="gap-2">
+              <BrandMark name="google" className="size-4" />
+              {W.review}
+            </FieldLabel>
             <Input
               className="h-11 md:h-9"
               id="shop-review"
-              type="url"
               inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
               value={draft.review}
-              aria-invalid={problems.review ? true : undefined}
+              placeholder="g.page/r/…"
+              aria-invalid={reviewError ? true : undefined}
               onChange={(e) => set({ review: e.target.value })}
+              onBlur={() => {
+                const r = googleReviewUrl(draft.review);
+                if (r?.ok && r.value !== draft.review) set({ review: r.value });
+              }}
             />
-            {problems.review ? (
-              <FieldError>{problems.review}</FieldError>
+            {reviewError ? (
+              <FieldError>{reviewError}</FieldError>
             ) : (
               <FieldDescription>{W.reviewHelp}</FieldDescription>
             )}
@@ -345,7 +413,10 @@ function PinField({
 
   return (
     <Field data-invalid={bad ? true : undefined}>
-      <FieldLabel htmlFor="shop-pin">{W.pin}</FieldLabel>
+      <FieldLabel htmlFor="shop-pin" className="gap-2">
+        <BrandMark name="google-maps" className="size-4" />
+        {W.pin}
+      </FieldLabel>
       {pin ? (
         <div className="flex min-h-11 items-center gap-2 rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-sm text-success-soft-foreground">
           <CheckCircle2Icon className="size-4 shrink-0" aria-hidden />

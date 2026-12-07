@@ -1,14 +1,5 @@
 import * as React from 'react';
-import {
-  BanknoteIcon,
-  Building2Icon,
-  FlaskConicalIcon,
-  PlusIcon,
-  QrCodeIcon,
-  SmartphoneIcon,
-  Trash2Icon,
-  TruckIcon,
-} from 'lucide-react';
+import { FlaskConicalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   BANK_ACCOUNTS_MAX,
   PAYMENT_METHODS,
@@ -26,6 +17,7 @@ import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
 import { NativeSelect, NativeSelectOption } from '@smartapp/ui/components/native-select';
+import { PayMethodIcon } from '@smartapp/ui/compositions/pay-method-icon';
 import { ImageUploadRow } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
 import { orderPhotoSrc } from '@/app/orders/order-photo';
@@ -46,16 +38,13 @@ import {
 
 const W = settingsWords.payments;
 const TRANSFERS: readonly PaymentMethod[] = ['gcash', 'maya', 'bank', 'qr_ph'];
-const ICON: Record<PaymentMethod, React.ReactNode> = {
-  cash: <BanknoteIcon />,
-  cod: <TruckIcon />,
-  gcash: <SmartphoneIcon />,
-  maya: <SmartphoneIcon />,
-  bank: <Building2Icon />,
-  qr_ph: <QrCodeIcon />,
-};
+// GCash and Maya show their own marks on a white chip (T156); the rest keep Lucide icons.
+const BRANDED: readonly PaymentMethod[] = ['gcash', 'maya'];
 // The QR is kept sharp so it scans (T65).
 const QR_SIDE = 1000;
+// Smaller than this and a phone camera struggles to read the code.
+const QR_MIN = 300;
+const U = settingsWords.upload;
 const SAMPLE_TOTAL = 34500;
 
 function blankAccount(method: PaymentMethod): PaymentAccount {
@@ -147,7 +136,14 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   return (
     <SettingsPage
       id="payments"
-      preview={<PaymentsPreview slug={shop.slug} payments={accounts} sampleTotal={SAMPLE_TOTAL} />}
+      preview={
+        <PaymentsPreview
+          slug={shop.slug}
+          payments={accounts}
+          sampleTotal={SAMPLE_TOTAL}
+          qrSrc={(a) => (a.qr ? (previews[a.qr] ?? orderPhotoSrc(a.qr, 400)) : null)}
+        />
+      }
     >
       <SupportLockedNotice />
       {anySample ? (
@@ -165,7 +161,13 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
               <li key={method} className="flex flex-col gap-3 py-3">
                 <SwitchRow
                   id={`pay-${method}`}
-                  icon={ICON[method]}
+                  icon={
+                    <PayMethodIcon
+                      method={method}
+                      className={method === 'maya' ? 'h-2.5 w-7' : undefined}
+                    />
+                  }
+                  brandIcon={BRANDED.includes(method)}
                   label={words.shop.paymentMethod[method]}
                   help={last ? W.lastMethod : W.help[method]}
                   checked={on}
@@ -328,6 +330,10 @@ function AccountFields({
         label={method === 'qr_ph' ? W.qrRequired : W.qr}
         help={W.qrHelp}
         src={qrSrc}
+        // T156: square crop with a white border, the shape said up front, and the code read before saving.
+        crop={{ aspect: 1, side: QR_SIDE, pad: 0.06, minSide: QR_MIN, help: U.qrCropHelp }}
+        frame={{ shape: 'square', minSide: QR_MIN }}
+        qrCheck
         onUploaded={(done) => {
           onPreview(done.ref, done.preview);
           onChange({ qr: done.ref });

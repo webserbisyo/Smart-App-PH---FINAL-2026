@@ -7,6 +7,7 @@ import {
   CircleCheckIcon,
   CirclePauseIcon,
   ClockIcon,
+  DownloadIcon,
   GiftIcon,
   HardDriveIcon,
   HourglassIcon,
@@ -22,6 +23,7 @@ import {
   formatManila,
   formatPeso,
   formatStorage,
+  payQrWords,
   planAmount,
   planCoversUntil,
   settingsWords,
@@ -52,12 +54,14 @@ import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-gro
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { PayMethodIcon } from '@smartapp/ui/compositions/pay-method-icon';
 import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
+import { saveQr } from '@smartapp/ui/lib/save-qr';
 import { cn } from 'cn';
 import {
   BillingChat,
@@ -69,6 +73,7 @@ import {
 } from '@/app/billing-thread';
 import { ImageUploadRow, type UploadedImage } from '@/app/image-upload-row';
 import { Notice, type NoticeTone } from '@/app/notice';
+import { orderPhotoSrc } from '@/app/orders/order-photo';
 import { PageError } from '@/app/page-state';
 import { useSupport } from '@/app/support';
 import { SupportLockedNotice } from '@/app/support-locked';
@@ -489,6 +494,8 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const amount = formatPeso(priceOf(months));
   const methodName = words.shop.paymentMethod[method];
   const number = method === 'gcash' ? plan.payTo.gcash : plan.payTo.maya;
+  // T156: the founder's QR for this wallet, when one is set in Super Admin › Setup.
+  const qrSrc = orderPhotoSrc(method === 'gcash' ? plan.payTo.gcashQr : plan.payTo.mayaQr, 640);
   // Needed again since T134 (audit S12): the founder checks it, and the same number is refused twice.
   const typed = reference.trim();
   const refProblem = typed.length >= 6 ? undefined : W.referenceBad;
@@ -557,7 +564,11 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
           className="grid w-full grid-cols-2"
         >
           {PLAN_PAY_METHODS.map((m) => (
-            <ToggleGroupItem key={m} value={m} className="h-11 md:h-9">
+            <ToggleGroupItem key={m} value={m} className="h-11 gap-2 md:h-9">
+              {/* T156: the wallet's own mark, on white as the brands ask. */}
+              <span className="flex h-6 w-11 items-center justify-center rounded-md bg-brand-chip ring-1 ring-brand-chip-edge">
+                <PayMethodIcon method={m} className={m === 'maya' ? 'h-2.5 w-8' : 'size-4'} />
+              </span>
               {words.shop.paymentMethod[m]}
             </ToggleGroupItem>
           ))}
@@ -585,6 +596,7 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
             />
           ) : null}
         </div>
+        {qrSrc ? <PlanPayQr key={qrSrc} src={qrSrc} methodName={methodName} /> : null}
       </div>
 
       <Field data-invalid={tried && refProblem ? true : undefined}>
@@ -645,5 +657,48 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         </div>
       </ResponsiveDialogFooter>
     </form>
+  );
+}
+
+/**
+ * The founder's GCash or Maya QR on the owner's Pay form (T156): dark on white with its border, and
+ * Save QR, so an owner on a phone saves it and picks Upload QR in the wallet app.
+ */
+function PlanPayQr({ src, methodName }: { src: string; methodName: string }) {
+  const [failed, setFailed] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  if (failed) return null;
+  return (
+    <div className="flex flex-col items-center gap-2 border-t border-primary/15 pt-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="rounded-xl bg-paper p-2 ring-1 ring-foreground/8">
+        <img
+          src={src}
+          alt={payQrWords.alt(methodName)}
+          className="size-40 object-contain"
+          onError={() => setFailed(true)}
+        />
+      </div>
+      <div className="flex flex-col items-center gap-2 text-center sm:items-start sm:text-left">
+        <span className="text-xs text-muted-foreground">{W.qrSteps(methodName)}</span>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 gap-1.5 md:h-9"
+          disabled={saving}
+          onClick={() => {
+            setSaving(true);
+            saveQr(src, payQrWords.fileName(`Smart App PH ${methodName}`))
+              .then((result) => {
+                if (result === 'saved') notify({ title: payQrWords.saved, tone: 'success' });
+              })
+              .catch(() => notify({ title: payQrWords.saveFailed, tone: 'error' }))
+              .finally(() => setSaving(false));
+          }}
+        >
+          <DownloadIcon aria-hidden="true" />
+          {payQrWords.save}
+        </Button>
+      </div>
+    </div>
   );
 }

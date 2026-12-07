@@ -57,6 +57,7 @@ export * from './rules/day-periods.js';
 export * from './rules/day-loads.js';
 export * from './rules/stamps.js';
 export * from './rules/phone.js';
+export * from './rules/contact-links.js';
 export * from './rules/location.js';
 export * from './rules/home.js';
 export * from './rules/shop-info.js';

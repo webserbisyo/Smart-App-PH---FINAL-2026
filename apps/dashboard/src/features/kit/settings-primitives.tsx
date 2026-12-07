@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  PAYMENT_METHODS,
   OWNER_FACE_SEEDS,
   STARTING_MAKE,
   avatarSvgSrc,
@@ -36,9 +37,13 @@ import {
   TimePickerTrigger,
 } from '@smartapp/ui/components/time-picker';
 import { AvatarMaker } from '@smartapp/ui/compositions/avatar-maker';
+import { BRAND_MARKS, BrandMark } from '@smartapp/ui/compositions/brand-mark';
+import { ContactTiles } from '@smartapp/ui/compositions/contact-tiles';
 import { FaceCustomiser } from '@smartapp/ui/compositions/face-customiser';
 import { FacePicker } from '@smartapp/ui/compositions/face-picker';
+import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import { PersonAvatar } from '@smartapp/ui/compositions/person-avatar';
+import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { KitSection } from './kit-section.js';
 
 function MakerDemo() {
@@ -143,6 +148,18 @@ function GaugeDemo({ used, tone }: { used: number; tone: string }) {
   );
 }
 
+// A shop's contact facts for the Contact tiles demo (kit only).
+const KIT_CONTACT = {
+  phone: '0917 123 4567',
+  messengerUsername: 'kantosmash',
+  facebookUrl: 'https://www.facebook.com/kantosmash',
+  googleReviewUrl: null,
+  address: '12 Kalayaan Ave, Quezon City',
+  showAddress: true,
+  pin: { lat: 14.65, lng: 121.05 },
+  pickupNote: null,
+};
+
 /** Settings pieces on /kit (T64 to T66, T83): DiceUI Time Picker, Gauge, Compare Slider and the picture maker. */
 export function SettingsPrimitiveSections() {
   return (
@@ -190,6 +207,47 @@ export function SettingsPrimitiveSections() {
           <GaugeDemo used={486} tone="text-warning" />
           <GaugeDemo used={500} tone="text-destructive" />
         </div>
+      </KitSection>
+      <KitSection
+        title="Brand marks"
+        library="composition (static SVG files: Simple Icons CC0, GCash and Maya files)"
+        path="packages/ui/src/compositions/brand-mark.tsx"
+        usedIn="Settings › Your shop and Payments, storefront contact tiles and Review us on Google, Super Admin Setup, Plan › Pay, Home money card (T156)"
+      >
+        <div className="flex flex-wrap items-center gap-4">
+          {BRAND_MARKS.map((name) => (
+            <span key={name} className="flex flex-col items-center gap-1 text-xs">
+              <span className="flex h-10 items-center rounded-lg bg-brand-chip px-2 ring-1 ring-brand-chip-edge">
+                <BrandMark name={name} className={name === 'maya' ? undefined : 'size-6'} />
+              </span>
+              {name}
+            </span>
+          ))}
+        </div>
+      </KitSection>
+      <KitSection
+        title="Pay method badge"
+        library="composition (Brand mark, Lucide)"
+        path="packages/ui/src/compositions/pay-method-icon.tsx"
+        usedIn="Storefront checkout pay options, Settings › Payments switches and preview (T156)"
+      >
+        <div className="flex flex-wrap gap-3">
+          {PAYMENT_METHODS.map((m) => (
+            <PayMethodBadge key={m} method={m} />
+          ))}
+        </div>
+      </KitSection>
+      <KitSection
+        title="Contact tiles"
+        library="composition (IconTile, Brand mark)"
+        path="packages/ui/src/compositions/contact-tiles.tsx"
+        usedIn="Storefront Shop info and Home info card, Settings › Your shop preview (T156)"
+      >
+        <ShopTheme brandColor="#D7372F" surface="light">
+          <div className="max-w-sm rounded-xl bg-card p-3">
+            <ContactTiles contact={KIT_CONTACT} facebook />
+          </div>
+        </ShopTheme>
       </KitSection>
       <KitSection
         title="Compare Slider"

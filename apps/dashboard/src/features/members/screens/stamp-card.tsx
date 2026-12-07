@@ -546,7 +546,8 @@ function StampCardEditor({
               pickLabel={W.prizePhotoPick}
               src={prizePhotoSrc(reward.image)}
               shape="rounded"
-              crop={{ aspect: 1, side: PRIZE_SIDE }}
+              crop={{ aspect: 1, side: PRIZE_SIDE, minSide: 400 }}
+              frame={{ shape: 'square', minSide: 400 }}
               disabled={!online}
               onUploaded={(upload) =>
                 setReward({ image: upload.sample ? upload.preview : upload.ref })

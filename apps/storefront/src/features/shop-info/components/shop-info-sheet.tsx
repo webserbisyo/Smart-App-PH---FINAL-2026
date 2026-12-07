@@ -10,7 +10,7 @@ import { StatusLogo } from '@smartapp/ui/compositions/status-logo';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { OpenState } from '../../shell/components/open-state';
 import { useShop } from '../../shell/components/shop-context';
-import { ContactTiles } from './contact-tiles';
+import { ContactTiles } from '@smartapp/ui/compositions/contact-tiles';
 import { HoursList } from './hours-list';
 import { MembersPill } from './members-pill';
 

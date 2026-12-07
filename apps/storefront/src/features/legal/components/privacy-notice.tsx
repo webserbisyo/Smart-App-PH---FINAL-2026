@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LanguagesIcon, MessageCircleMoreIcon, PhoneIcon } from 'lucide-react';
-import { artPath, formatManila, words, type Storefront } from '@smartapp/core';
+import { artPath, formatManila, messengerUrl, words, type Storefront } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { InfoList, type InfoRow } from '@smartapp/ui/compositions/info-list';
@@ -52,6 +52,7 @@ function Bullets({ items }: { items: readonly string[] }) {
 export function PrivacyNotice({ storefront }: { storefront: Storefront }) {
   const { slug } = storefront;
   const { name, contact } = storefront.info;
+  const chatUrl = messengerUrl(contact.messengerUsername);
   const contactRows: InfoRow[] = [
     ...(contact.phone
       ? [
@@ -64,14 +65,14 @@ export function PrivacyNotice({ storefront }: { storefront: Storefront }) {
           },
         ]
       : []),
-    ...(contact.messengerUsername
+    ...(chatUrl
       ? [
           {
             id: 'messenger',
             icon: <MessageCircleMoreIcon />,
             label: W.contact.message,
-            description: `m.me/${contact.messengerUsername}`,
-            href: `https://m.me/${contact.messengerUsername}`,
+            description: chatUrl.replace(/^https:\/\//, ''),
+            href: chatUrl,
             external: true,
           },
         ]

@@ -1,6 +1,7 @@
 // Pure rules for the receipt screen (T10): countdown, Messenger text, timeline steps, formatting.
 import {
   isTransfer,
+  messengerUrl,
   receiptDate,
   timelineSteps,
   vocab,
@@ -80,9 +81,9 @@ export function formatCountdown(
  * The shop's m.me link with the order as its text (Meta's m.me `text` parameter). Messenger apps that
  * support it put the text in the message box; the copy on tap covers the ones that don't.
  */
-export function buildMessengerUrl(pageIdOrUsername: string, text: string): string {
-  const cleanId = pageIdOrUsername.trim().replace(/^@/, '');
-  return `https://m.me/${encodeURIComponent(cleanId)}?text=${encodeURIComponent(text)}`;
+export function buildMessengerUrl(pageIdOrUsername: string, text: string): string | null {
+  // One reader for every Messenger link (T156): a full facebook.com link saved before T156 still works.
+  return messengerUrl(pageIdOrUsername, text);
 }
 
 export type ReceiptStepId = OrderStatus | 'paid';

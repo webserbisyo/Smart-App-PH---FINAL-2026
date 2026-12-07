@@ -49,7 +49,11 @@ describe('shop setup (phase 3)', () => {
       (await agent.put('/owner/settings/shop').send({ name: 'Facts Cafe', contact }).expect(200))
         .body,
     );
-    expect(saved.shop).toEqual({ name: 'Facts Cafe', contact });
+    // T156: the Facebook link is saved tidy (www.facebook.com).
+    expect(saved.shop).toEqual({
+      name: 'Facts Cafe',
+      contact: { ...contact, facebookUrl: 'https://www.facebook.com/factsshop' },
+    });
 
     const badPhone = await agent
       .put('/owner/settings/shop')
@@ -62,6 +66,43 @@ describe('shop setup (phase 3)', () => {
       .expect(400);
     expect(longAddress.body.code).toBe('invalid_input');
     expect(Object.keys(longAddress.body.fieldErrors)).toContain('contact.address');
+  });
+
+  it('T156: Messenger, Facebook and review links are tidied, and links that open nothing are field errors', async () => {
+    const { agent } = await ownerWithShop(app, 'links');
+    const contact = {
+      phone: null,
+      messengerUsername: 'https://web.facebook.com/halo.dessert?mibextid=abc',
+      facebookUrl: 'https://m.facebook.com/halo.dessert',
+      googleReviewUrl: 'https://g.page/r/CabcDEF/review',
+      address: null,
+      showAddress: false,
+      pin: null,
+      pickupNote: null,
+    };
+    const saved = OwnerSettingsSchema.parse(
+      (await agent.put('/owner/settings/shop').send({ name: 'Links Cafe', contact }).expect(200))
+        .body,
+    );
+    expect(saved.shop.contact).toMatchObject({
+      messengerUsername: 'halo.dessert',
+      facebookUrl: 'https://www.facebook.com/halo.dessert',
+      googleReviewUrl: 'https://g.page/r/CabcDEF/review',
+    });
+
+    const bad = await agent
+      .put('/owner/settings/shop')
+      .send({
+        name: 'Links Cafe',
+        contact: {
+          ...contact,
+          messengerUsername: 'https://www.facebook.com/groups/123',
+          googleReviewUrl: 'https://example.com/review',
+        },
+      })
+      .expect(400);
+    expect(bad.body.code).toBe('invalid_input');
+    expect(Object.keys(bad.body.fieldErrors).sort()).toEqual(['messenger', 'review']);
   });
 
   it('hours: overlaps are hours_overlap; good hours and days off are saved', async () => {

@@ -2815,6 +2815,8 @@ export const founderEmailWords = {
   payToLine: (before: string, after: string) =>
     `Super Admin › Setup changed where owners send plan money. Before: ${before}. Now: ${after}. If you did not do this, change it back and change your password.`,
   openSetup: 'Open Setup',
+  withQr: 'with QR',
+  newQr: 'new QR',
 } as const;
 
 // The receipt's day words (Q10, T117): a small export, so every page that shows a time can use it.
@@ -3656,12 +3658,22 @@ export const settingsWords = {
     phone: 'Mobile number',
     phoneHelp: '0917…, 917… or +63… all work',
     phoneBad: 'Type a PH mobile number, like 0917 555 0142.',
-    messenger: 'Messenger username',
-    messengerHelp: 'The part after m.me/',
+    messenger: 'Messenger',
+    messengerHelp: 'Paste your Page link or username.',
+    messengerOpens: (handle: string) => `Opens m.me/${handle}`,
+    messengerTest: 'Test link',
+    messengerBad:
+      "This link can't open a chat. Paste your Page link, like facebook.com/yourshop, or its username.",
+    messengerFromFacebook: 'Same as Facebook page',
     facebook: 'Facebook page',
-    facebookBad: 'Paste the full link, starting with https://',
+    facebookHelp: 'Paste your Page link, like facebook.com/yourshop.',
+    facebookBad: 'Paste your Facebook Page link, like facebook.com/yourshop.',
     review: 'Google review link',
-    reviewHelp: 'Shown after a finished order, so happy customers can leave a review.',
+    reviewHelp:
+      'Shown after a finished order. Get it in Google Business Profile: Ask for reviews, then Share.',
+    reviewBad: 'Paste the review link from Google, like g.page/r/… or maps.app.goo.gl/…',
+    // The Shop preview's second card (T156): what a customer sees after a finished order.
+    pvAfterOrder: 'After a finished order',
     whereCard: 'Where you are',
     address: 'Address',
     showAddress: 'Show the address on my shop',
@@ -3817,8 +3829,10 @@ export const settingsWords = {
       qr_ph: 'Customers scan your QR Ph code with any bank or e-wallet',
     },
     pvTitle: 'How do you want to pay?',
-    pvSendExactly: (amount: string, name: string, number: string) =>
-      `Send exactly ${amount} to ${name} · ${number}`,
+    // The Payments preview (T156) shows a pickup order, like the checkout; tapping a way shows its details.
+    pvHint: 'A pickup order. Tap a way to pay to see what customers see.',
+    pvQrAlt: (method: string) => `${method} QR code`,
+    pvNoQr: 'No QR yet. Customers type the number.',
   },
   account: {
     changePicture: 'Change picture',
@@ -3967,6 +3981,9 @@ export const settingsWords = {
     copyNumber: 'Copy',
     numberCopied: 'Number copied',
     numberNotSet: 'Number not set yet. Ask us in Messages below.',
+    // T156: under the founder's QR on the Pay form.
+    qrSteps: (method: string) =>
+      `Or pay by QR: save it, then open ${method} and tap Upload QR. Type the amount above.`,
     reference: 'Reference number',
     referenceHelp: 'The 13-digit number on your receipt. We check it in our GCash or Maya.',
     referenceBad: 'Type the reference number from your receipt (at least 6 characters).',
@@ -4189,6 +4206,29 @@ export const settingsWords = {
     zoom: 'Zoom',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
+    // T156: rotate, the shape a photo should be, small photos, pasting, and the payment QR check.
+    rotateLeft: 'Turn left',
+    rotateRight: 'Turn right',
+    shape: (shape: 'square' | 'wide' | 'banner' | 'circle', minSide: number) =>
+      `${
+        shape === 'square'
+          ? 'Square works best'
+          : shape === 'wide'
+            ? 'Wide, 2:1, works best'
+            : shape === 'banner'
+              ? 'Wide, 16:9, works best'
+              : 'Round, so keep it in the middle'
+      } · at least ${minSide} px`,
+    small: (side: number, minSide: number) =>
+      `This photo is small (${side} px). It may look blurry; ${minSide} px or more looks sharp.`,
+    paste: 'Or paste a screenshot here (Ctrl+V or ⌘V)',
+    qrCropHelp: 'Fit the whole QR code in the square. We add a white border so it scans.',
+    qrChecking: 'Checking the QR code…',
+    qrOk: 'QR code reads fine',
+    qrPhOk: 'QR Ph code reads fine',
+    qrNone:
+      "We can't find a QR code in this photo. Upload the QR from your GCash or Maya app, or crop closer to it.",
+    qrUseAnyway: 'Use this photo anyway',
   },
 } as const;
 
@@ -5902,6 +5942,11 @@ export const adminWords = {
     unsaved: 'Unsaved changes',
     undo: 'Undo',
     numberPlaceholder: '0917 123 4567',
+    // T156: the founder's wallet QRs, shown on every owner's Plan › Pay.
+    gcashQr: 'GCash QR',
+    mayaQr: 'Maya QR',
+    qrHelp: 'Owners save it and pay by Upload QR in the app.',
+    qrNotSet: 'No QR yet',
     previewTitle: 'What owners see',
     previewHint: 'Their Plan page, under "Where to pay".',
     peso: (centavos: number) => peso(centavos),

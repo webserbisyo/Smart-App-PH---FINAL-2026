@@ -153,6 +153,92 @@ export function cropImage(
 }
 
 /**
+ * cropImage with the dashboard's crop step extras (T156): the photo turned as the Cropper shows it, and
+ * a white border for a payment QR. Its own function so the storefront's avatar crop stays small.
+ */
+export function cropTurnedImage(
+  src: string,
+  area: PixelArea,
+  size: number,
+  height: number,
+  options: CropOptions,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('unreadable_image'));
+        return;
+      }
+      // Turned photos (T156): the crop area is measured on the turned picture, as the Cropper shows it.
+      const source = rotated(img, options.rotation ?? 0);
+      if (!source) {
+        reject(new Error('unreadable_image'));
+        return;
+      }
+      // A white border around the crop (T156), so a payment QR keeps the quiet edge it needs to scan.
+      const pad = Math.max(0, Math.min(0.2, options.pad ?? 0));
+      if (pad > 0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, height);
+      }
+      const padX = Math.round(size * pad);
+      const padY = Math.round(height * pad);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        source,
+        area.x,
+        area.y,
+        area.width,
+        area.height,
+        padX,
+        padY,
+        size - padX * 2,
+        height - padY * 2,
+      );
+      const webp = canvas.toDataURL('image/webp', 0.82);
+      resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => reject(new Error('unreadable_image'));
+    // A photo from another address (the shop's saved photos) can only be read back from the canvas when
+    // it is loaded for CORS; blob: and data: pictures don't need it.
+    if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
+    img.src = src;
+  });
+}
+
+export interface CropOptions {
+  // Degrees, as the Cropper shows it (T156).
+  rotation?: number | undefined;
+  // White border on each side, as a share of the side (0.06 = 6%), for a payment QR (T156).
+  pad?: number | undefined;
+}
+
+/** The picture turned by `degrees` on a canvas just big enough for it, or the picture itself at 0. */
+function rotated(img: HTMLImageElement, degrees: number): CanvasImageSource | null {
+  const turn = ((degrees % 360) + 360) % 360;
+  if (turn === 0) return img;
+  const rad = (turn * Math.PI) / 180;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const boxW = Math.round(Math.abs(Math.cos(rad) * w) + Math.abs(Math.sin(rad) * h));
+  const boxH = Math.round(Math.abs(Math.sin(rad) * w) + Math.abs(Math.cos(rad) * h));
+  const canvas = document.createElement('canvas');
+  canvas.width = boxW;
+  canvas.height = boxH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.translate(boxW / 2, boxH / 2);
+  ctx.rotate(rad);
+  ctx.drawImage(img, -w / 2, -h / 2);
+  return canvas;
+}
+
+/**
  * A data: picture (what cropImage gives) as a file to upload. Read here, not with fetch, because the page's
  * rules can block fetching a data: address.
  */

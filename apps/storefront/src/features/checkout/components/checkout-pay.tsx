@@ -6,22 +6,14 @@ import {
   paymentLabel,
   pesoAmountText,
   words,
-  type PaymentMethod,
   type Storefront,
 } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Field, FieldLabel, FieldTitle } from '@smartapp/ui/components/field';
 import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
-import {
-  AlertTriangleIcon,
-  BanknoteIcon,
-  HandCoinsIcon,
-  LandmarkIcon,
-  QrCodeIcon,
-  SmartphoneIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { AlertTriangleIcon } from 'lucide-react';
+import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import type { PaymentOption } from '../checkout-rules';
 import { PayQr } from '../../receipt/components/pay-qr';
 import { CheckoutStep } from './checkout-step';
@@ -36,15 +28,6 @@ interface CheckoutPayProps {
   totalCentavos: number;
   error?: string | undefined;
 }
-
-const METHOD_ICON: Record<PaymentMethod, LucideIcon> = {
-  cash: BanknoteIcon,
-  cod: HandCoinsIcon,
-  gcash: SmartphoneIcon,
-  maya: SmartphoneIcon,
-  bank: LandmarkIcon,
-  qr_ph: QrCodeIcon,
-};
 
 function DetailRow({
   label,
@@ -107,7 +90,6 @@ export function CheckoutPay({
         className="gap-2"
       >
         {options.map((opt) => {
-          const Icon = METHOD_ICON[opt.method];
           return (
             <FieldLabel
               key={opt.accountId}
@@ -119,9 +101,7 @@ export function CheckoutPay({
                 data-disabled={opt.disabled ? 'true' : undefined}
                 className="min-h-14 items-center gap-3 px-3.5"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-                  <Icon aria-hidden="true" className="size-5" />
-                </span>
+                <PayMethodBadge method={opt.method} />
                 <FieldTitle className="min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1 text-base">
                   <span>{opt.label}</span>
                   {opt.isRecommended ? (

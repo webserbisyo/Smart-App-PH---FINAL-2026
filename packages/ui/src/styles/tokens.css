@@ -172,6 +172,11 @@
   --paper: oklch(0.979 0.008 91.5);
   --paper-foreground: oklch(0.27 0 0);
 
+  /* Brand marks (T156): GCash, Maya, Facebook, Messenger and Google logos sit on white in every theme,
+     as their brand rules ask, with a quiet edge so the chip still shows on a white card. */
+  --brand-chip: oklch(1 0 0);
+  --brand-chip-edge: oklch(0.27 0 0 / 0.1);
+
   /* Motion: exits run at 0.75 of the entrance. Nothing over 400 ms. */
   --duration-fast: 120ms;
   --duration-base: 200ms;

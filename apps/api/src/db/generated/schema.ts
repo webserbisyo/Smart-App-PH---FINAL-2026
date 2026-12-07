@@ -1969,12 +1969,22 @@ export const platformSettings = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    payToGcashQr: text('pay_to_gcash_qr'),
+    payToMayaQr: text('pay_to_maya_qr'),
   },
   () => [
     check('platform_settings_id_check', sql`CHECK (id)`),
     check('platform_settings_messenger_url_check', sql`char_length(messenger_url) <= 200`),
     check('platform_settings_pay_to_gcash_check', sql`char_length(pay_to_gcash) <= 40`),
+    check(
+      'platform_settings_pay_to_gcash_qr_check',
+      sql`(pay_to_gcash_qr IS NULL) OR (pay_to_gcash_qr ~ '^platform/qr/gcash-[0-9a-f-]{36}$'::text)`,
+    ),
     check('platform_settings_pay_to_maya_check', sql`char_length(pay_to_maya) <= 40`),
+    check(
+      'platform_settings_pay_to_maya_qr_check',
+      sql`(pay_to_maya_qr IS NULL) OR (pay_to_maya_qr ~ '^platform/qr/maya-[0-9a-f-]{36}$'::text)`,
+    ),
     check(
       'platform_settings_pay_to_name_check',
       sql`(char_length(pay_to_name) >= 1) AND (char_length(pay_to_name) <= 80)`,

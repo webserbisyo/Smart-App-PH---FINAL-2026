@@ -1,11 +1,14 @@
 import * as React from 'react';
 import {
   CircleAlertIcon,
+  CircleCheckIcon,
   CropIcon,
   ImageIcon,
   ImageUpIcon,
+  QrCodeIcon,
   SplitIcon,
   Trash2Icon,
+  TriangleAlertIcon,
 } from 'lucide-react';
 import {
   UPLOAD_ACCEPT,
@@ -20,6 +23,7 @@ import {
   shrinkPercent,
   useUploadImage,
   type PreparedImage,
+  type SentUpload,
   type PrepareImageResult,
 } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/badge';
@@ -37,6 +41,7 @@ import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import { CropStep, type CropShape } from './crop-step.js';
+import type { QrCheck } from './qr-check.js';
 
 const U = settingsWords.upload;
 
@@ -70,7 +75,12 @@ export interface UploadedImage {
  * phone, ask NestJS for a place in the shop's storage, and say what changed. Used by the payment QR,
  * the owner's photo, the plan receipt and the Storage try-out.
  */
-export function useImageUpload(kind: UploadKind, maxSide: number) {
+export function useImageUpload(
+  kind: UploadKind,
+  maxSide: number,
+  // Super Admin's Setup QR (T156) goes to its own route; everything else to the shop's storage.
+  uploader?: ((blob: Blob) => Promise<SentUpload>) | undefined,
+) {
   const send = useUploadImage();
   const [busy, setBusy] = React.useState<'shrinking' | 'uploading' | null>(null);
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -92,7 +102,9 @@ export function useImageUpload(kind: UploadKind, maxSide: number) {
     setBusy('uploading');
     try {
       // Room, the file straight to storage, then NestJS checks and counts it (T116).
-      const sent = await send.mutateAsync({ kind, blob: result.image.blob });
+      const sent = uploader
+        ? await uploader(result.image.blob)
+        : await send.mutateAsync({ kind, blob: result.image.blob });
       setBusy(null);
       return {
         ref: sent.ref,
@@ -172,6 +184,8 @@ export function CompareDialog({
   );
 }
 
+export type ImageFrame = 'square' | 'wide' | 'banner' | 'circle';
+
 export interface ImageUploadRowProps {
   id: string;
   kind: UploadKind;
@@ -191,9 +205,34 @@ export interface ImageUploadRowProps {
   prepare?: ((file: File) => Promise<File>) | undefined;
   // A crop step after picking, with Crop again (T107): the custom prize photo.
   crop?: CropShape | undefined;
+  // T156: the shape the photo should be, said before picking ("Square works best · at least 600 px"),
+  // and the empty box drawn in that shape.
+  frame?: { shape: ImageFrame; minSide: number } | undefined;
+  // T156: read the QR code before saving (payment QRs); a photo with no code asks first.
+  qrCheck?: boolean | undefined;
+  // T156: send somewhere else than the shop's storage (Super Admin's Setup QR).
+  uploader?: ((blob: Blob) => Promise<SentUpload>) | undefined;
 }
 
-/** A photo with Upload or Replace, Remove, the size line, Compare and the problem in words. */
+const FRAME_BOX: Record<ImageFrame, string> = {
+  square: 'size-16',
+  circle: 'size-16',
+  wide: 'h-12 w-24',
+  banner: 'h-12 w-20',
+};
+
+type QrState =
+  | { step: 'idle' }
+  | { step: 'checking' }
+  | { step: 'ok'; qrPh: boolean }
+  // No code found: the photo waits here until the owner says to use it anyway.
+  | { step: 'none'; file: File };
+
+/**
+ * A photo with Upload or Replace, Remove, the size line, Compare and the problem in words. Since T156 it
+ * also takes a photo dropped on it or pasted while it is under the pointer or focused, says the shape a
+ * photo should be, turns and pads in the crop step, and can read a payment QR before saving.
+ */
 export function ImageUploadRow({
   id,
   kind,
@@ -209,13 +248,20 @@ export function ImageUploadRow({
   replaceLabel,
   prepare,
   crop,
+  frame,
+  qrCheck,
+  uploader,
 }: ImageUploadRowProps) {
-  const { upload, busy, problem } = useImageUpload(kind, maxSide);
+  const { upload, busy, problem } = useImageUpload(kind, maxSide, uploader);
   const [last, setLast] = React.useState<UploadedImage | null>(null);
   const [compareOpen, setCompareOpen] = React.useState(false);
   // The photo as picked (kept for Crop again) and whether the crop step is open.
   const [picked, setPicked] = React.useState<string | null>(null);
   const [cropOpen, setCropOpen] = React.useState(false);
+  const [qr, setQr] = React.useState<QrState>({ step: 'idle' });
+  const [dragging, setDragging] = React.useState(false);
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  const locked = disabled === true || busy !== null || qr.step === 'checking';
 
   const send = async (file: File) => {
     const done = await upload(file);
@@ -226,9 +272,26 @@ export function ImageUploadRow({
     return true;
   };
 
+  // The QR check (T156) runs before the upload; a photo with no code waits for "Use this photo anyway".
+  const checkThenSend = async (file: File) => {
+    if (!qrCheck) return send(file);
+    setQr({ step: 'checking' });
+    const { checkQr } = await import('./qr-check.js');
+    const unread: QrCheck = { found: false, unread: true };
+    const result = await checkQr(file).catch(() => unread);
+    if (!result.found && result.unread !== true) {
+      setQr({ step: 'none', file });
+      return true;
+    }
+    // A photo this device could not open goes on: the shared upload step says what is wrong.
+    setQr(result.found ? { step: 'ok', qrPh: result.qrPh } : { step: 'idle' });
+    return send(file);
+  };
+
   const onFiles = async (files: File[]) => {
     const first = files[0];
     if (!first) return;
+    setQr({ step: 'idle' });
     if (crop) {
       if (picked) URL.revokeObjectURL(picked);
       setPicked(URL.createObjectURL(first));
@@ -237,97 +300,193 @@ export function ImageUploadRow({
     }
     // A file the step can't read goes up as it is; the shared step then says what is wrong.
     const file = prepare ? await prepare(first).catch(() => first) : first;
-    await send(file);
+    await checkThenSend(file);
   };
+
+  // Paste a screenshot (T156) while this row is under the pointer or has focus: the quickest way to add
+  // a QR on a laptop.
+  React.useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const row = rowRef.current;
+      if (!row || locked || !row.matches(':hover, :focus-within')) return;
+      const file = Array.from(event.clipboardData?.files ?? []).find((f) =>
+        f.type.startsWith('image/'),
+      );
+      if (!file) return;
+      event.preventDefault();
+      void onFiles([file]);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
+
+  const boxShape = frame?.shape ?? (shape === 'circle' ? 'circle' : 'square');
+  const hint = frame ? U.shape(frame.shape, frame.minSide) : null;
 
   return (
     <FileUpload
       accept={UPLOAD_ACCEPT}
-      maxFiles={1}
+      // No maxFiles: File Upload keeps every accepted file, so with maxFiles={1} a second pick on the same
+      // page (Replace) was turned away. The input takes one file (no `multiple`) and onFiles uses the first.
       label={label}
-      disabled={disabled === true || busy !== null}
+      disabled={locked}
       onAccept={(files) => void onFiles(files)}
       className="gap-2"
     >
-      <div className="flex items-center gap-3">
-        <div
-          className={cn(
-            'flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-muted text-muted-foreground',
-            shape === 'circle' ? 'rounded-full' : shape === 'rounded' ? 'rounded-xl' : 'rounded-lg',
-          )}
-        >
-          {busy ? (
-            <Spinner className="size-5" />
-          ) : src ? (
-            <img src={src} alt="" className="size-full object-cover" />
-          ) : (
-            <ImageIcon className="size-6" aria-hidden />
-          )}
+      <div
+        ref={rowRef}
+        data-dragging={dragging || undefined}
+        className="-m-1 flex flex-col gap-2 rounded-xl p-1 outline-none data-dragging:bg-primary/5 data-dragging:ring-2 data-dragging:ring-primary/40"
+        onDragOver={(e) => {
+          if (locked || !e.dataTransfer.types.includes('Files')) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          setDragging(false);
+          if (locked) return;
+          const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+          if (!file) return;
+          e.preventDefault();
+          void onFiles([file]);
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              'flex shrink-0 items-center justify-center overflow-hidden border border-border bg-muted text-muted-foreground',
+              src ? 'size-16' : FRAME_BOX[boxShape],
+              !src && frame ? 'border-dashed' : null,
+              shape === 'circle' || boxShape === 'circle'
+                ? 'rounded-full'
+                : shape === 'rounded'
+                  ? 'rounded-xl'
+                  : 'rounded-lg',
+              kind === 'qr' && src ? 'bg-paper' : null,
+            )}
+          >
+            {busy || qr.step === 'checking' ? (
+              <Spinner className="size-5" />
+            ) : src ? (
+              <img
+                src={src}
+                alt=""
+                className={cn('size-full', kind === 'qr' ? 'object-contain' : 'object-cover')}
+              />
+            ) : kind === 'qr' ? (
+              <QrCodeIcon className="size-6" aria-hidden />
+            ) : (
+              <ImageIcon className="size-6" aria-hidden />
+            )}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <label htmlFor={id} className="text-sm font-medium text-foreground">
+              {label}
+            </label>
+            {qr.step === 'checking' ? (
+              <span className="text-xs text-muted-foreground" aria-live="polite">
+                {U.qrChecking}
+              </span>
+            ) : busy ? (
+              <span className="text-xs text-muted-foreground" aria-live="polite">
+                {busy === 'shrinking' ? U.shrinking : U.uploading}
+              </span>
+            ) : last ? (
+              <>
+                <ShrinkLine image={last.image} />
+                {qr.step === 'ok' ? (
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-success-text">
+                    <CircleCheckIcon className="size-3.5 shrink-0" aria-hidden />
+                    {qr.qrPh ? U.qrPhOk : U.qrOk}
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              <>
+                {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+                {help ? <span className="text-xs text-muted-foreground">{help}</span> : null}
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <label htmlFor={id} className="text-sm font-medium text-foreground">
-            {label}
-          </label>
-          {busy ? (
-            <span className="text-xs text-muted-foreground" aria-live="polite">
-              {busy === 'shrinking' ? U.shrinking : U.uploading}
-            </span>
-          ) : last ? (
-            <ShrinkLine image={last.image} />
-          ) : help ? (
-            <span className="text-xs text-muted-foreground">{help}</span>
+        <div className="flex flex-wrap gap-2">
+          <FileUploadTrigger
+            render={<Button id={id} type="button" variant="outline" className="h-11 md:h-9" />}
+          >
+            <ImageUpIcon />
+            {src ? (replaceLabel ?? U.replace) : (pickLabel ?? U.pick)}
+          </FileUploadTrigger>
+          {crop && (src || picked) ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 md:h-9"
+              disabled={locked}
+              onClick={() => {
+                if (!picked && src) setPicked(src);
+                setCropOpen(true);
+              }}
+            >
+              <CropIcon />
+              {U.cropAgain}
+            </Button>
+          ) : null}
+          {last ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 md:h-9"
+              onClick={() => setCompareOpen(true)}
+            >
+              <SplitIcon />
+              {U.compare}
+            </Button>
+          ) : null}
+          {src && onRemove ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 text-muted-foreground md:h-9"
+              onClick={() => {
+                setLast(null);
+                setPicked(null);
+                setQr({ step: 'idle' });
+                onRemove();
+              }}
+            >
+              <Trash2Icon />
+              {U.remove}
+            </Button>
           ) : null}
         </div>
+        <p className="hidden text-xs text-muted-foreground md:block">{U.paste}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <FileUploadTrigger
-          render={<Button id={id} type="button" variant="outline" className="h-11 md:h-9" />}
+      {qr.step === 'none' ? (
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-warning-text"
         >
-          <ImageUpIcon />
-          {src ? (replaceLabel ?? U.replace) : (pickLabel ?? U.pick)}
-        </FileUploadTrigger>
-        {crop && src ? (
+          <p className="flex items-start gap-1.5 text-xs font-medium">
+            <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {U.qrNone}
+          </p>
           <Button
             type="button"
-            variant="ghost"
-            className="h-11 md:h-9"
-            disabled={disabled === true || busy !== null}
+            variant="outline"
+            size="sm"
+            className="h-11 md:h-8"
+            disabled={busy !== null}
             onClick={() => {
-              if (!picked) setPicked(src);
-              setCropOpen(true);
+              const file = qr.file;
+              setQr({ step: 'idle' });
+              void send(file);
             }}
           >
-            <CropIcon />
-            {U.cropAgain}
+            {U.qrUseAnyway}
           </Button>
-        ) : null}
-        {last ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 md:h-9"
-            onClick={() => setCompareOpen(true)}
-          >
-            <SplitIcon />
-            {U.compare}
-          </Button>
-        ) : null}
-        {src && onRemove ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 text-muted-foreground md:h-9"
-            onClick={() => {
-              setLast(null);
-              setPicked(null);
-              onRemove();
-            }}
-          >
-            <Trash2Icon />
-            {U.remove}
-          </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {problem ? (
         <p
           role="alert"
@@ -342,10 +501,10 @@ export function ImageUploadRow({
         <CropStep
           src={cropOpen ? picked : null}
           shape={crop}
-          busy={busy !== null}
+          busy={busy !== null || qr.step === 'checking'}
           onCancel={() => setCropOpen(false)}
           onCropped={(file) => {
-            void send(file).then((ok) => {
+            void checkThenSend(file).then((ok) => {
               if (ok) setCropOpen(false);
             });
           }}

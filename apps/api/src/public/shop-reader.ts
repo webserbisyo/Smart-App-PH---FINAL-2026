@@ -8,6 +8,7 @@ import {
   type PublicStampCard,
   planStatus,
   withPrizePhoto,
+  savedMessenger,
 } from '@smartapp/core';
 import { and, asc, count, eq, gte, isNull, sql } from 'drizzle-orm';
 import { CatalogReader } from '../catalog/catalog-reader.js';
@@ -233,7 +234,8 @@ export class ShopReader {
           logo: shown.logo,
           contact: {
             phone: s.phone,
-            messengerUsername: s.messengerUsername,
+            // T156: the clean name, so a full link saved before still opens the chat.
+            messengerUsername: savedMessenger(s.messengerUsername),
             facebookUrl: s.facebookUrl,
             googleReviewUrl: s.googleReviewUrl,
             address: s.address,

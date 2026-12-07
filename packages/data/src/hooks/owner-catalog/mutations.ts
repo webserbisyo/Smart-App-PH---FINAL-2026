@@ -305,6 +305,32 @@ export function useCreateUploadUrl() {
   });
 }
 
+/**
+ * Sends a picture to its signed place in Storage (T116). True on sample data, where the pretend place
+ * (`mock://`) takes no file. Shared by owner uploads and Super Admin's Setup QR (T156).
+ */
+export async function putSignedFile(uploadUrl: string, blob: Blob): Promise<boolean> {
+  if (uploadUrl.startsWith('mock://')) return true;
+  let response: Response;
+  try {
+    response = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': blob.type, 'x-upsert': 'false' },
+      body: blob,
+    });
+  } catch {
+    throw new ApiRequestError({ status: 0, code: 'offline', message: errorWords('offline') });
+  }
+  if (!response.ok) {
+    throw new ApiRequestError({
+      status: response.status,
+      code: 'unknown',
+      message: errorWords('unknown'),
+    });
+  }
+  return false;
+}
+
 /** What an upload gives the screen: the ref to save, and whether it only lives on this phone (sample data). */
 export interface SentUpload {
   ref: string;
@@ -323,26 +349,7 @@ export function useUploadImage() {
   return useMutation({
     mutationFn: async (input: { kind: UploadKind; blob: Blob }): Promise<SentUpload> => {
       const target = await uploads.createUploadUrl({ kind: input.kind, bytes: input.blob.size });
-      const sample = target.uploadUrl.startsWith('mock://');
-      if (!sample) {
-        let response: Response;
-        try {
-          response = await fetch(target.uploadUrl, {
-            method: 'PUT',
-            headers: { 'Content-Type': input.blob.type, 'x-upsert': 'false' },
-            body: input.blob,
-          });
-        } catch {
-          throw new ApiRequestError({ status: 0, code: 'offline', message: errorWords('offline') });
-        }
-        if (!response.ok) {
-          throw new ApiRequestError({
-            status: response.status,
-            code: 'unknown',
-            message: errorWords('unknown'),
-          });
-        }
-      }
+      const sample = await putSignedFile(target.uploadUrl, input.blob);
       const done = await uploads.confirmUpload({ id: target.id });
       return { ref: done.ref, bytes: done.bytes, sample };
     },

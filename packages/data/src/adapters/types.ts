@@ -111,6 +111,8 @@ import type {
   OwnerOnboarding,
   MyShop,
   PlatformSetup,
+  SetupQrConfirmInput,
+  SetupQrUploadInput,
   RecordPlanPaymentInput,
   VoidPlanPaymentInput,
   RegisterShopInput,
@@ -506,6 +508,9 @@ export interface PlatformAdapter {
   sendTestEvent(): Promise<TrackingSummary>;
   getPlatformSetup(): Promise<PlatformSetup>;
   savePlatformSetup(input: PlatformSetup): Promise<PlatformSetup>;
+  // T156: the founder's GCash or Maya QR for Setup, in the owner upload's two steps.
+  createSetupQrUpload(input: SetupQrUploadInput): Promise<UploadResult>;
+  confirmSetupQr(input: SetupQrConfirmInput): Promise<ConfirmUploadResult>;
 }
 
 // The sign-up tour (T108): sample shops only, in every build (no API route; docs/api.md "Sign-up tour").

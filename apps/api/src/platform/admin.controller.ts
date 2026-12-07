@@ -26,6 +26,8 @@ import {
   ExtendDaysInputSchema,
   NotYetInputSchema,
   PlatformSetupSchema,
+  SetupQrConfirmInputSchema,
+  SetupQrUploadInputSchema,
   RecordPlanPaymentInputSchema,
   ReviewPlanPaymentInputSchema,
   SetTrackingInputSchema,
@@ -38,7 +40,11 @@ import {
   type AdminToday,
   type CreateClientInput,
   type Ok,
+  type ConfirmUploadResult,
   type PlatformSetup,
+  type SetupQrConfirmInput,
+  type SetupQrUploadInput,
+  type UploadResult,
   type SetTrackingInput,
   type StartSupportInput,
   type SupportSession,
@@ -427,5 +433,24 @@ export class AdminController {
   @Can('platform:admin')
   saveSetup(@Body({ schema: PlatformSetupSchema }) body: PlatformSetup): Promise<PlatformSetup> {
     return this.admin.saveSetup(body);
+  }
+
+  // T156: the founder's GCash or Maya QR for Setup, in the same two steps as an owner's upload.
+  @Post('setup/qr')
+  @Can('platform:admin')
+  @HttpCode(201)
+  createSetupQr(
+    @Body({ schema: SetupQrUploadInputSchema }) body: SetupQrUploadInput,
+  ): Promise<UploadResult> {
+    return this.admin.createSetupQrUpload(body);
+  }
+
+  @Post('setup/qr/confirm')
+  @Can('platform:admin')
+  @HttpCode(200)
+  confirmSetupQr(
+    @Body({ schema: SetupQrConfirmInputSchema }) body: SetupQrConfirmInput,
+  ): Promise<ConfirmUploadResult> {
+    return this.admin.confirmSetupQr(body);
   }
 }
