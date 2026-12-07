@@ -1,29 +1,59 @@
 import { createElement, type CSSProperties, type ReactNode } from 'react';
 import { ImageResponse } from 'next/og';
-import { formatPeso, oklchToHex, parseOklch, shopPalette, words } from '@smartapp/core';
+import {
+  formatPeso,
+  oklchToHex,
+  parseOklch,
+  receiptDate,
+  shopPalette,
+  words,
+} from '@smartapp/core';
+import {
+  paymentStateWord,
+  RECEIPT_PAPER,
+  summaryOrderNo,
+} from '@smartapp/core/rules/order-summary';
+import { qrSvgDataUrl } from '@smartapp/ui/lib/qr-svg';
 import { getReceipt, getShop } from '@/server/shop-read';
-import { formatManilaDateTime, formatOrderNumber } from '@/features/receipt/receipt-rules';
-import { paymentChip } from '@/features/receipt/receipt-look';
+import { slipItems } from '@/features/receipt/slip-items';
 
 interface RouteProps {
   params: Promise<{ shop: string; token: string }>;
 }
 
-// The image renderer takes plain colours; the palette is OKLCH (as the manifest route does).
+// The image renderer takes plain colours; the palette and the paper tokens are OKLCH.
 function hex(value: string): string {
   const color = parseOklch(value);
   return color ? oklchToHex(color) : value;
 }
 
+// The receipt paper (the same slip colours as on screen, in any shop).
+const PAPER = hex(RECEIPT_PAPER.paper);
+const INK = hex(RECEIPT_PAPER.ink);
+const MUTED = hex(RECEIPT_PAPER.muted);
+const RULE = hex(RECEIPT_PAPER.rule);
+
+const WIDTH = 1080;
+const PAD = 64; // around the slip
+const SLIP_PAD = 64; // inside the slip
+const CHARS_PER_LINE = 46; // at the item size, for the height estimate
+const QR_SIZE = 260;
+
 function el(type: string, style: CSSProperties, ...children: ReactNode[]) {
   return createElement(type, { style }, ...children);
 }
 
+// The picture is as tall as the order needs (a long order is never cut off, a short one has no gap).
+function rowsFor(text: string, chars = CHARS_PER_LINE): number {
+  return Math.max(1, Math.ceil(text.length / chars));
+}
+
 /**
- * The receipt as a picture to save or share (T10). Words come from words.ts and colours from the shop's own
- * palette on paper (always the light surface, so it prints), never fixed greys (decision R44).
+ * The receipt as a picture to save or share (T154): the same paper slip as on the receipt page, line for
+ * line (shop, order and date, items with their size, add-ons and notes, totals, payment, time, QR,
+ * pickup code, the slip line), on the shop's page colour. Words come from words.ts (decision R44).
  */
-export async function GET(_request: Request, { params }: RouteProps): Promise<Response> {
+export async function GET(request: Request, { params }: RouteProps): Promise<Response> {
   const { shop: slug, token } = await params;
   const storefront = await getShop(slug);
   const order = await getReceipt(slug, token);
@@ -33,155 +63,166 @@ export async function GET(_request: Request, { params }: RouteProps): Promise<Re
   }
 
   const { info, look } = storefront.storefront;
-  const p = shopPalette(look.brandColor, 'light');
-  const paper = hex(p.shop30);
-  const ink = hex(p.foreground);
-  const brand = hex(p.shop10);
-  const onBrand = hex(p.shop10Foreground);
-  const brandText = hex(p.shop10Text);
-  const rule = hex(p.shop10Soft);
-  const T = words.checkout.totals;
+  const page = hex(shopPalette(look.brandColor, 'light').shop60);
+  const url = new URL(request.url);
+  const host = request.headers.get('x-forwarded-host') ?? url.host;
+  const proto = request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '');
+  const receiptUrl = `${proto}://${host}/${slug}/o/${token}`;
+  const qr = await qrSvgDataUrl(receiptUrl, INK, PAPER);
 
-  const row = (label: string, value: string, style: CSSProperties = {}) =>
+  const items = slipItems(order);
+  const address = info.contact.address && info.contact.showAddress ? info.contact.address : null;
+  const when =
+    order.scheduledAt && order.type !== 'walk_in'
+      ? words.location.summary(order.type, receiptDate(order.scheduledAt))
+      : null;
+  const discount = order.totals.discount > 0 ? formatPeso(-order.totals.discount) : null;
+
+  const divider = () =>
+    el('div', {
+      display: 'flex',
+      borderTop: `3px dashed ${RULE}`,
+      marginTop: 36,
+      marginBottom: 36,
+    });
+  const money = (label: string, value: string, style: CSSProperties = {}) =>
     el(
       'div',
-      { display: 'flex', justifyContent: 'space-between', fontSize: 24, marginBottom: 8, ...style },
+      { display: 'flex', justifyContent: 'space-between', fontSize: 30, color: MUTED, ...style },
       el('span', {}, label),
       el('span', {}, value),
     );
 
-  const lines = order.lines.map((line) =>
+  const itemRows = items.map((item) =>
     el(
       'div',
-      {
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        paddingTop: 10,
-        paddingBottom: 10,
-        borderBottom: `1px solid ${rule}`,
-        fontSize: 24,
-      },
+      { display: 'flex', flexDirection: 'column', fontSize: 30, marginBottom: 16 },
       el(
         'div',
-        { display: 'flex', flexDirection: 'column', flex: 1 },
-        el('span', { fontWeight: 700 }, `${line.qty}× ${line.name}`),
-        line.variantLabel ? el('span', { fontSize: 18, opacity: 0.7 }, line.variantLabel) : null,
+        { display: 'flex', justifyContent: 'space-between', gap: 24 },
+        el('span', { flex: 1 }, item.name),
+        el('span', { flexShrink: 0 }, item.price),
       ),
-      el('span', { fontWeight: 700, marginLeft: 16 }, formatPeso(line.lineTotal)),
+      ...(item.details ?? []).map((detail) =>
+        el('span', { fontSize: 26, color: MUTED, paddingLeft: 40, marginTop: 4 }, detail),
+      ),
     ),
   );
 
-  const receipt = el(
+  // Height: fixed parts plus each item's wrapped rows.
+  const itemsHeight = items.reduce(
+    (sum, item) =>
+      sum +
+      16 +
+      rowsFor(item.name) * 40 +
+      (item.details ?? []).reduce((s, d) => s + 4 + rowsFor(d, 52) * 34, 0),
+    0,
+  );
+  const height =
+    PAD * 2 +
+    SLIP_PAD * 2 +
+    60 + // shop name
+    (address ? rowsFor(address, 60) * 36 + 8 : 0) +
+    48 + // order and date
+    36 * 4 + // two dividers
+    itemsHeight +
+    40 * (discount ? 3 : 2) +
+    16 +
+    40 + // payment line
+    (when ? 40 : 0) +
+    QR_SIZE +
+    32 +
+    50 + // pickup code
+    24 +
+    rowsFor(words.shop.orderSlip, 52) * 34 +
+    40; // slack
+
+  const slip = el(
     'div',
     {
       display: 'flex',
       flexDirection: 'column',
       width: '100%',
-      height: '100%',
-      backgroundColor: paper,
-      color: ink,
-      fontFamily: 'sans-serif',
+      backgroundColor: PAPER,
+      color: INK,
+      padding: SLIP_PAD,
+      borderRadius: 8,
     },
-    // The shop's band: its brand colour, name and address.
+    // Header: shop, its address when shown, order number and date (the slip's centred header).
     el(
       'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        backgroundColor: brand,
-        color: onBrand,
-        padding: '48px 64px 40px',
-      },
-      el('span', { fontSize: 48, fontWeight: 700 }, info.name),
-      // A home-based shop can hide its address (showAddress); the saved picture keeps it hidden too.
-      info.contact.address && info.contact.showAddress
-        ? el('span', { fontSize: 20, marginTop: 8, opacity: 0.85 }, info.contact.address)
-        : null,
+      { display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' },
+      el('span', { fontSize: 38, fontWeight: 700, letterSpacing: 4 }, info.name),
+      address ? el('span', { fontSize: 26, color: MUTED, marginTop: 8 }, address) : null,
+      el(
+        'span',
+        { fontSize: 28, color: MUTED, marginTop: 16 },
+        `${summaryOrderNo(order.orderNo)} · ${receiptDate(order.placedAt)}`,
+      ),
     ),
+    divider(),
+    el('div', { display: 'flex', flexDirection: 'column' }, ...itemRows),
+    divider(),
     el(
       'div',
-      { display: 'flex', flexDirection: 'column', flex: 1, padding: '40px 64px 48px' },
+      { display: 'flex', flexDirection: 'column', gap: 8 },
+      money(words.basket.subtotal, formatPeso(order.totals.subtotal + order.totals.deliveryFee)),
+      discount ? money(words.basket.discount, discount) : null,
+      money(words.basket.total, formatPeso(order.totals.total), {
+        fontSize: 38,
+        fontWeight: 700,
+        color: INK,
+        paddingTop: 8,
+      }),
+    ),
+    // The code block: payment, the time it is for, the receipt's QR and the pickup code.
+    el(
+      'div',
+      { display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 48 },
       el(
-        'div',
-        {
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          paddingBottom: 24,
-          marginBottom: 16,
-          borderBottom: `2px solid ${ink}`,
-        },
-        el(
-          'div',
-          { display: 'flex', flexDirection: 'column' },
-          el('span', { fontSize: 20, opacity: 0.7 }, words.receipt.orderLabel),
-          el('span', { fontSize: 56, fontWeight: 800 }, formatOrderNumber(order.orderNo)),
-          el(
-            'span',
-            { fontSize: 20, opacity: 0.7 },
-            `${words.shop.orderType[order.type]} · ${words.shop.paymentMethod[order.paymentMethod]}`,
-          ),
-        ),
-        el(
-          'div',
-          { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' },
-          el('span', { fontSize: 20, opacity: 0.7 }, formatManilaDateTime(order.placedAt)),
-          el(
-            'span',
-            { fontSize: 22, fontWeight: 700, color: brandText, marginTop: 4 },
-            paymentChip(order).label,
-          ),
+        'span',
+        { fontSize: 28, fontWeight: 700 },
+        words.receipt.paidWith(
+          words.shop.paymentMethod[order.paymentMethod],
+          paymentStateWord(order),
         ),
       ),
-      el('div', { display: 'flex', flexDirection: 'column', flex: 1 }, ...lines),
+      when ? el('span', { fontSize: 28, fontWeight: 700, marginTop: 8 }, when) : null,
+      createElement('img', {
+        src: qr,
+        width: QR_SIZE,
+        height: QR_SIZE,
+        style: { marginTop: 24 },
+      }),
       el(
-        'div',
-        {
-          display: 'flex',
-          flexDirection: 'column',
-          borderTop: `2px solid ${ink}`,
-          paddingTop: 20,
-          marginTop: 20,
-        },
-        row(T.subtotal, formatPeso(order.totals.subtotal), { opacity: 0.8 }),
-        order.totals.discount > 0
-          ? row(T.discount, `−${formatPeso(order.totals.discount)}`, { color: brandText })
-          : null,
-        order.totals.deliveryFee > 0
-          ? row(T.deliveryFee, formatPeso(order.totals.deliveryFee), { opacity: 0.8 })
-          : null,
-        row(T.total, formatPeso(order.totals.total), {
-          fontSize: 36,
-          fontWeight: 800,
-          color: brandText,
-          borderTop: `1px solid ${rule}`,
-          paddingTop: 12,
-          marginTop: 8,
-          marginBottom: 0,
-        }),
+        'span',
+        { fontSize: 34, fontWeight: 700, letterSpacing: 6, marginTop: 24 },
+        words.receipt.slipCode(order.pickupCode),
       ),
       el(
-        'div',
-        {
-          display: 'flex',
-          justifyContent: 'center',
-          marginTop: 32,
-          paddingTop: 16,
-          borderTop: `1px solid ${rule}`,
-          fontSize: 18,
-          fontWeight: 700,
-          opacity: 0.7,
-        },
+        'span',
+        { fontSize: 24, color: MUTED, marginTop: 24, textAlign: 'center' },
         words.shop.orderSlip,
       ),
     ),
   );
 
-  return new ImageResponse(receipt, {
-    width: 1080,
-    height: 1400,
+  const picture = el(
+    'div',
+    {
+      display: 'flex',
+      width: '100%',
+      height: '100%',
+      backgroundColor: page,
+      padding: PAD,
+      fontFamily: 'sans-serif',
+    },
+    slip,
+  );
+
+  return new ImageResponse(picture, {
+    width: WIDTH,
+    height,
     headers: {
       'Content-Type': 'image/png',
       'Cache-Control': 'private, no-store',

@@ -238,10 +238,6 @@ export const words = {
       favourites: 'Favourites',
       bestSellers: 'Best sellers',
       categories: 'Categories',
-      contact: 'Contact',
-      call: 'Call',
-      messenger: 'Messenger',
-      facebook: 'Facebook',
       address: 'Address',
       membersCount: (count: number) => `${count.toLocaleString('en-PH')} Suki members`,
       // After the number that counts up (decision R38).
@@ -715,41 +711,10 @@ export const words = {
       // A photo still waiting (T87): whether the shop has opened it yet.
       proofSeen: { unseen: 'Sent · not seen yet', seen: 'Checking · seen by the shop' },
     },
-    // The order chat (T81): a chat head on the receipt opens the shop's answers and the payment photos.
-    chat: {
-      head: (shop: string) => `Chat with ${shop}`,
-      headNew: (shop: string) => `Chat with ${shop}, new reply`,
-      title: (shop: string) => `Chat with ${shop}`,
-      subtitle: (orderNo: string) => `Order ${orderNo} · payment photos`,
-      close: 'Close chat',
-      placed: (time: string) => `Order placed · ${time}`,
-      payAsk: (amount: string, method: string) =>
-        `Please send exactly ${amount} by ${method}, then send a photo of your receipt here.`,
-      sendPhoto: 'Send payment photo',
-      sendNewPhoto: 'Send a new photo',
-      openChat: 'Open chat',
-      openHint: 'Send the photo in the chat with the shop.',
-      locked: 'Only payment photos for now. Questions about your order? Chat on Messenger.',
-      lockedNoMessenger: 'Only payment photos for now. Questions about your order? Call the shop.',
-      used: (sent: number, max: number) => `${sent} of ${max} photos used.`,
-      messenger: 'Messenger',
-      messengerLabel: 'Continue on Messenger',
-      call: 'Call',
-      callShop: (shop: string) => `Call ${shop}`,
-      copied: 'Copied your order. Paste it in Messenger.',
-    },
-    messenger: {
-      text: 'Send your order details to the shop on Messenger.',
-      button: 'Continue in Messenger',
-      copied: 'Copied. Paste it in Messenger.',
-      pasteThis: 'Copy this and paste it in Messenger:',
-      copy: 'Copy',
-    },
     actions: {
       orderAgain: 'Order again',
       more: 'More actions',
       copyDetails: 'Copy order details',
-      copied: 'Copied',
       saveImage: 'Save receipt image',
       print: 'Print or save as PDF',
       share: 'Share receipt link',
@@ -2142,7 +2107,7 @@ export const ordersWords = {
     label: 'Open your Page inbox in Messenger',
     orderLine: (orderNo: string, total: string, name: string) =>
       `Order ${orderNo} · ${total} · ${name}`,
-    copied: (line: string) => `Copied “${line}”. Paste it in Messenger.`,
+    copied: (orderNo: string) => `Order ${orderNo} copied. Paste it in Messenger.`,
     opened: 'Opening your Page inbox in Messenger.',
   },
   // The order chat on the owner's side (T87): the customer's thread, mirrored, with the checks at the bottom.

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderEvent } from '@smartapp/core';
 import {
-  buildMessengerOrderText,
   buildMessengerUrl,
   formatCountdown,
   formatManilaTime,
@@ -71,36 +70,6 @@ describe('formatCountdown', () => {
     const result = formatCountdown(null);
     expect(result.isExpired).toBe(true);
     expect(result.formatted).toBe('00:00');
-  });
-});
-
-describe('buildMessengerOrderText (privacy wall constraint)', () => {
-  it('generates order summary string and NEVER contains customer address or phone', () => {
-    const text = buildMessengerOrderText({
-      orderNo: 42,
-      lineCount: 2,
-      totalFormatted: '₱345.00',
-      receiptUrl: 'https://shop.webserbisyo.com/kanto-smash/o/demo-token-123',
-    });
-
-    expect(text).toBe(
-      'Order #042 · 2 items · ₱345.00 · https://shop.webserbisyo.com/kanto-smash/o/demo-token-123',
-    );
-    // Explicit safety checks
-    expect(text).not.toContain('0917');
-    expect(text).not.toContain('+63');
-    expect(text).not.toContain('Street');
-    expect(text).not.toContain('Brgy');
-  });
-
-  it('handles singular item correctly', () => {
-    const text = buildMessengerOrderText({
-      orderNo: 1,
-      lineCount: 1,
-      totalFormatted: '₱120.00',
-      receiptUrl: 'https://shop.webserbisyo.com/kape-juan/o/token-1',
-    });
-    expect(text).toContain('1 item ·');
   });
 });
 

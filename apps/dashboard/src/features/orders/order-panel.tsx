@@ -1013,7 +1013,7 @@ function CustomerSection({
               </Button>
             </>
           ) : null}
-          <MessengerOrderButton order={order} />
+          <MessengerOrderButton order={order} detail={detail} />
         </div>
       ) : null}
     </Section>

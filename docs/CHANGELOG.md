@@ -2,6 +2,7 @@
 
 One line per merged PR, newest first: `- YYYY-MM-DD T<nn> what changed (#PR)`.
 
+- 2026-12-07 T154 Receipt: Copy order details, Continue in Messenger and the owner's Messenger button copy the full order (items, add-ons, totals, payment, pickup code, link); Print prints only the slip on one page; the saved image matches the slip with its QR and grows with the order; Messenger and Call side by side, with the number and Copy on computers
 - 2026-12-07 T153 Order alerts on the owner's phone: Settings › Notifications now walks the owner through adding Smart App to the Home Screen (needed on iPhone), turning alerts on (with a note before the phone asks and the right Settings steps after Don't Allow) and sending a test alert; computers show a QR to set up the phone, and logging in from it comes back to the same page; Home says "Order alerts are off on this phone" when only the laptop has them; the setup checklist gets "Get order alerts on your phone"; the account menu gets "Get the phone app"
 - 2026-12-07 T152 Members count badge on the shop Home shows from 3 members (was 5); the Editor says how many more are needed while it is hidden.
 - 2026-12-07 T150b The installed app and an open tab read the shop again every time you come back to them (before, coming back within 30 seconds of a change still showed the old look or menu) (#76)
