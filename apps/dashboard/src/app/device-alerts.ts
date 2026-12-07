@@ -32,6 +32,27 @@ export function deviceAlertState(): DeviceAlertState {
   return Notification.permission === 'denied' ? 'denied' : 'ready';
 }
 
+const listeners = new Set<() => void>();
+
+/** Read again when the owner comes back (from the phone's Settings) and after the browser's question (T149). */
+export function subscribeDeviceAlertState(listener: () => void): () => void {
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') listener();
+  };
+  listeners.add(listener);
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('focus', listener);
+  return () => {
+    listeners.delete(listener);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('focus', listener);
+  };
+}
+
+function refreshDeviceAlertState(): void {
+  for (const listener of listeners) listener();
+}
+
 async function registration(): Promise<ServiceWorkerRegistration | undefined> {
   return navigator.serviceWorker.getRegistration('/');
 }
@@ -61,6 +82,7 @@ export type SubscribeResult =
 /** Asks on the owner's tap, then subscribes this device with the platform key. */
 export async function subscribeDevice(key: string | null): Promise<SubscribeResult> {
   const permission = await Notification.requestPermission();
+  refreshDeviceAlertState();
   if (permission !== 'granted') return { ok: false, reason: 'denied' };
   if (!key) return { ok: true, endpoint: SAMPLE_DEVICE, subscription: null };
   const reg =

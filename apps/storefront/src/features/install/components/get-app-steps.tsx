@@ -29,7 +29,8 @@ import { stampBurst } from '@smartapp/ui/compositions/celebrate';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { isIos } from '../install-rules';
 import { useInstallGuide } from '../install-store';
-import { pushState, type PushState } from '../push';
+import { useAllowFirst, refreshPushState, usePushState } from '../push';
+import { AllowNote, DeniedSteps } from './allow-first';
 import { InstallGuide } from './install-guide';
 
 const W = getAppWords;
@@ -47,10 +48,6 @@ interface Step {
 
 function noSubscribe() {
   return () => {};
-}
-
-function usePushState(): PushState {
-  return useSyncExternalStore<PushState>(noSubscribe, pushState, () => 'unsupported');
 }
 
 function useIphone(): boolean {
@@ -90,6 +87,7 @@ export function GetAppSteps({
   const [news, setNews] = useState(false);
   const newsId = useId();
   const newsBox = useRef<HTMLButtonElement>(null);
+  const allowFirst = useAllowFirst();
 
   const guestStamp = card.status === 'on' && card.rule.welcomeStamps > 0;
   const stampMode = earned || (account ? account.welcomeWaiting : guestStamp);
@@ -97,7 +95,7 @@ export function GetAppSteps({
     account !== null &&
     (stampMode ? earned || !account.welcomeWaiting : turnedOn || push === 'granted');
 
-  function turnOn() {
+  async function turnOn() {
     setError(null);
     // Asked here first, so the phone's Allow question only comes once the tick is there.
     if (stampMode && !news) {
@@ -105,6 +103,9 @@ export function GetAppSteps({
       newsBox.current?.focus();
       return;
     }
+    // Our note first, then the phone's question (T149). Don't Allow shows the Settings steps instead.
+    const answer = await allowFirst.ask();
+    if (answer !== 'granted') return;
     claim.mutate(news, {
       onSuccess: (next) => {
         setTurnedOn(true);
@@ -120,7 +121,10 @@ export function GetAppSteps({
             : { x: 0.5, y: 0.4 },
         );
       },
-      onError: (failure) => setError(errorWords(errorCodeOf(failure))),
+      onError: (failure) => {
+        refreshPushState();
+        setError(errorWords(errorCodeOf(failure)));
+      },
     });
   }
 
@@ -135,13 +139,7 @@ export function GetAppSteps({
         <p className="text-sm text-muted-foreground">{shopNewsWords.unsupportedHelp}</p>
       );
     }
-    if (push === 'denied') {
-      return (
-        <p role="status" className="rounded-xl bg-muted p-3 text-sm">
-          {shopNewsWords.deniedHelp}
-        </p>
-      );
-    }
+    if (push === 'denied') return <DeniedSteps shopName={shopName} />;
     return (
       <div className="flex flex-col gap-3">
         <Field orientation="horizontal" className="items-start gap-3">
@@ -170,7 +168,7 @@ export function GetAppSteps({
         <AsyncButton
           id="get-app-notify"
           type="button"
-          onClick={turnOn}
+          onClick={() => void turnOn()}
           status={claim.isPending ? 'loading' : 'idle'}
           busyLabel={W.notify.busy}
           doneLabel={W.notify.turnOn}
@@ -178,6 +176,7 @@ export function GetAppSteps({
         >
           {push === 'granted' && stampMode ? W.notify.getStamp : W.notify.turnOn}
         </AsyncButton>
+        {allowFirst.prompt ? <AllowNote shopName={shopName} {...allowFirst.prompt} /> : null}
         {error ? (
           <Alert variant="destructive">
             <AlertDescription role="alert">{error}</AlertDescription>

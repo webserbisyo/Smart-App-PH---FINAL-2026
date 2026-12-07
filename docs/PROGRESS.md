@@ -187,6 +187,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] News hours 7 AM to 10 PM on live, any hour and no limits on staging (T146, 2026-12-06)
 - [x] Live payment photos and order updates (5 s while a payment moves, push wakes open pages), Payment received push, List Today carries open orders, quieter Notify me, plain QR in Share my shop (T147, 2026-12-06)
 - [x] iPhone Safari notification switches: Shop news no longer says offline, it waits for Add to Home Screen like order updates, and Account › Notifications and the receipt's Notify me link to Get the app (T148, 2026-12-07)
+- [x] Don't Allow fixes: no false Done toasts, a "Next, your phone asks" note before the phone's question, Settings steps for iPhone, Android and computers, switches update when you come back from Settings (T149, 2026-12-07)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate; Enforce SSL on live Supabase (T142, to-do in `launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off

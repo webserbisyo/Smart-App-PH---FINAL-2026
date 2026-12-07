@@ -34,6 +34,7 @@ export function PushUpdatesCard({
   onTurnOn,
   onTurnOff,
   blockedAction,
+  blockedBody,
   className,
 }: {
   state: NotifyState;
@@ -44,6 +45,8 @@ export function PushUpdatesCard({
   onTurnOff?: (() => void) | undefined;
   // Shown under the help while the phone can't turn them on yet (the storefront's Get the app link).
   blockedAction?: ReactNode;
+  // Replaces the short help while blocked (the storefront's step-by-step Settings help after Don't Allow).
+  blockedBody?: ReactNode;
   className?: string | undefined;
 }) {
   const blocked = state !== 'ask' && state !== 'granted';
@@ -87,7 +90,8 @@ export function PushUpdatesCard({
           {W.turnOff}
         </Button>
       ) : null}
-      {blocked ? (
+      {blocked && blockedBody ? blockedBody : null}
+      {blocked && !blockedBody ? (
         <p role="status" className="rounded-xl bg-muted p-3 text-sm">
           {BLOCK_HELP[state]}
         </p>

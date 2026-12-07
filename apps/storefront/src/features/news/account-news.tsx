@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BellIcon, ChevronRightIcon, MegaphoneIcon } from 'lucide-react';
 import {
   formatManila,
   imageSources,
+  allowWords,
   shopNewsWords,
   words,
   type ShopNewsItem,
@@ -33,18 +34,17 @@ import { PushUpdatesCard, ShopNewsCard } from '@smartapp/ui/compositions/news-se
 import { notify } from '@smartapp/ui/compositions/notify';
 import { ShopImage } from '@smartapp/ui/compositions/shop-image';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
-import { enablePush, pushState, type PushState } from '../install/push';
+import {
+  useAllowFirst,
+  enablePush,
+  refreshPushState,
+  usePushState,
+  type PushState,
+} from '../install/push';
+import { AllowNote, DeniedSteps } from '../install/components/allow-first';
 
 const W = shopNewsWords;
 const ROW = 'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5';
-
-function noSubscribe() {
-  return () => {};
-}
-
-function usePushState(): PushState {
-  return useSyncExternalStore<PushState>(noSubscribe, pushState, () => 'unsupported');
-}
 
 /**
  * Account rows for push (decision T106): Notifications (order updates and shop news, with help when the
@@ -100,6 +100,7 @@ export function AccountNews({ slug, shopName }: { slug: string; shopName: string
       >
         <SettingsBody
           slug={slug}
+          shopName={shopName}
           state={state}
           phoneOn={phoneOn}
           news={news}
@@ -154,23 +155,25 @@ function NewsDrawer({
 
 function SettingsBody({
   slug,
-  state: first,
+  shopName,
+  state,
   phoneOn,
   news,
   loading,
 }: {
   slug: string;
+  shopName: string;
   state: PushState;
   phoneOn: boolean;
   news: boolean;
   loading: boolean;
 }) {
-  const [state, setState] = useState(first);
   const [asking, setAsking] = useState(false);
   const save = useSetNewsChoice(slug);
   const on = useTurnOnPhonePush(slug);
   const off = useTurnOffPhonePush(slug);
   const online = useOnline();
+  const allowFirst = useAllowFirst();
   const pushKey = usePushKey(state === 'ask' || state === 'granted');
   // Allowed on the phone, but no push address for this shop (turned off here, or dropped): Turn on again.
   const shown: PushState = state === 'granted' && !phoneOn && !loading ? 'ask' : state;
@@ -178,21 +181,21 @@ function SettingsBody({
   const failed = () =>
     notify({ title: navigator.onLine ? words.errors.unknown : W.offline, tone: 'error' });
 
-  // Asks on the tap (iPhone wants it there), then the server keeps this phone for the shop and the member.
+  // Our note first, then the phone's question on Continue (T149). Only a real Allow goes on; Don't Allow
+  // shows the Settings steps (the state reads the phone again), Not now does nothing.
   async function turnOn() {
     setAsking(true);
+    const answer = await allowFirst.ask();
+    if (answer !== 'granted') {
+      setAsking(false);
+      return;
+    }
     const result = await enablePush(pushKey.data?.key ?? null).catch(() => null);
-    if (!result) {
+    if (!result?.ok) {
       setAsking(false);
-      failed();
+      if (!result) failed();
       return;
     }
-    if (!result.ok) {
-      setAsking(false);
-      setState('denied');
-      return;
-    }
-    setState('granted');
     on.mutate(undefined, {
       onSuccess: () => notify({ title: W.turnedOn, tone: 'success' }),
       onError: failed,
@@ -207,21 +210,35 @@ function SettingsBody({
     });
   }
 
-  function setNews(next: boolean) {
+  // News on asks the phone first when it hasn't answered; a Done toast only when the server kept it (T149).
+  async function setNews(next: boolean) {
+    if (next) {
+      const answer = await allowFirst.ask();
+      if (answer !== 'granted') return;
+    }
     save.mutate(next, {
-      onSuccess: () => notify({ title: next ? W.boxOn : W.boxOff, tone: 'success' }),
+      onSuccess: (result) => {
+        if (result.news !== next) {
+          refreshPushState();
+          notify({ title: allowWords.blocked, tone: 'error' });
+          return;
+        }
+        notify({ title: next ? W.boxOn : W.boxOff, tone: 'success' });
+      },
       onError: failed,
     });
   }
 
   return (
     <>
+      {allowFirst.prompt ? <AllowNote shopName={shopName} {...allowFirst.prompt} /> : null}
       <PushUpdatesCard
         state={shown}
         asking={asking || off.isPending}
         disabled={!online || loading}
         onTurnOn={() => void turnOn()}
         onTurnOff={turnOff}
+        blockedBody={state === 'denied' ? <DeniedSteps shopName={shopName} /> : undefined}
         blockedAction={
           state === 'needs_install' ? (
             <Button
@@ -237,8 +254,8 @@ function SettingsBody({
       <ShopNewsCard
         checked={news}
         state={state}
-        disabled={loading || save.isPending || !online}
-        onCheckedChange={setNews}
+        disabled={loading || save.isPending || asking || !online}
+        onCheckedChange={(next) => void setNews(next)}
       />
       {!online ? <p className="text-sm text-muted-foreground">{W.offline}</p> : null}
     </>

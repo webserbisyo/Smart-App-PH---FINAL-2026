@@ -82,3 +82,4 @@ export {
 } from './demo/test-shops.js';
 export * from './rules/push-read.js';
 export * from './share-words.js';
+export * from './allow-words.js';
