@@ -214,6 +214,7 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
           subscription = made.toJSON();
         }
       }
+      // News on with no push address answers news off; the screen says so instead of Done (T149).
       if (!subscription) return { news: false };
       return call(`${shop(slug)}/push/news`, NewsChoiceSchema, 'PUT', { subscription, news });
     },

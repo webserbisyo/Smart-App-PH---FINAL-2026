@@ -8,6 +8,7 @@ import {
   deviceAlertState,
   deviceEndpoint,
   SAMPLE_DEVICE,
+  subscribeDeviceAlertState,
   subscribeDevice,
   unsubscribeDevice,
   type DeviceAlertState,
@@ -19,19 +20,14 @@ const W = settingsWords.notifications;
  * "Alerts on this device" (launch phase 5, Q2): a notice for each new order and payment photo on this phone
  * or laptop, even with the screen off. The email switches below stay as they are.
  */
-function noSubscribe() {
-  return () => {};
-}
 
 export function DeviceAlertsCard() {
-  const found = useSyncExternalStore<DeviceAlertState>(
-    noSubscribe,
+  // Follows the browser: a No shows at once, and an Allow made in Settings shows when the owner comes back.
+  const state = useSyncExternalStore<DeviceAlertState>(
+    subscribeDeviceAlertState,
     deviceAlertState,
     () => 'unsupported',
   );
-  // A No on the browser's question shows at once, before the page is opened again.
-  const [denied, setDenied] = useState(false);
-  const state: DeviceAlertState = denied ? 'denied' : found;
   const [endpoint, setEndpoint] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -41,8 +37,8 @@ export function DeviceAlertsCard() {
   const save = useSetDeviceAlerts();
 
   useEffect(() => {
-    if (found === 'ready') void deviceEndpoint().then(setEndpoint);
-  }, [found]);
+    if (state === 'ready') void deviceEndpoint().then(setEndpoint);
+  }, [state]);
 
   const on = alerts.data?.on === true;
   const line =
@@ -64,10 +60,7 @@ export function DeviceAlertsCard() {
     try {
       if (next) {
         const made = await subscribeDevice(key.data?.key ?? null);
-        if (!made.ok) {
-          setDenied(true);
-          return;
-        }
+        if (!made.ok) return;
         setEndpoint(made.endpoint);
         await save.mutateAsync({
           on: true,
