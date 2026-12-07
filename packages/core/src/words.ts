@@ -4871,6 +4871,8 @@ export const editorWords = {
     info: 'Hours, phone, Messenger and address come from Settings.',
     infoLink: 'Change in Settings',
     membersCount: 'Shows how many members your shop has, to invite others to join.',
+    membersCountMin: (min: number, n: number) =>
+      `Shows on your page from ${min} members. You have ${n} now.`,
   },
   publish: {
     title: (n: number) => `Publish ${n} ${plural(n, 'change', 'changes')}?`,

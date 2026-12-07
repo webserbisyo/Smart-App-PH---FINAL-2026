@@ -4,7 +4,7 @@ import type { Storefront } from '../schemas/storefront.js';
 import { openState } from './hours.js';
 
 // The Home members pill shows from this many members up.
-export const MEMBERS_PILL_MIN = 5;
+export const MEMBERS_PILL_MIN = 3;
 export interface HomeDeviceState {
   favouriteIds?: readonly string[] | undefined;
   member?: { balance: number; pendingStamps: number } | null | undefined;
@@ -88,7 +88,7 @@ export function resolveHomeSections(
   const contact = sections.contact && hasContact;
 
   // 11. Members count: rendered only if owner turned it on and there are enough members to show off
-  // (T77 part 7): "2 Suki members" says the shop is empty rather than popular.
+  // (T77 part 7, lowered from 5 to 3 by T152): "2 Suki members" says the shop is empty rather than popular.
   const membersCount = sections.membersCount && storefront.membersCount >= MEMBERS_PILL_MIN;
 
   // 12. Footer: always rendered on finished shop home.
