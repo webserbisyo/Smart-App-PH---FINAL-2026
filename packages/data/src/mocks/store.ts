@@ -794,6 +794,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     sendTestEvent: async () => (await loadPlatform()).platform.sendTestEvent(),
     getPlatformSetup: async () => (await loadPlatform()).platform.getPlatformSetup(),
     savePlatformSetup: async (input) => (await loadPlatform()).platform.savePlatformSetup(input),
+    createSetupQrUpload: async (input) =>
+      (await loadPlatform()).platform.createSetupQrUpload(input),
+    confirmSetupQr: async (input) => (await loadPlatform()).platform.confirmSetupQr(input),
   };
 
   let idSeq = 0;

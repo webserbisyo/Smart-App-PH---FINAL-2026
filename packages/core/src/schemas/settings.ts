@@ -154,6 +154,10 @@ export const PlanPayToSchema = z.object({
   // Empty until the founder fills Super Admin › Setup (T132, audit S13); the owner then sees "not set yet".
   gcash: z.string().max(40),
   maya: z.string().max(40),
+  // T156: the founder's QR for each wallet (its public address), so owners can save it and pay by QR.
+  // Null until uploaded in Super Admin › Setup.
+  gcashQr: z.string().min(1).max(500).nullable().default(null),
+  mayaQr: z.string().min(1).max(500).nullable().default(null),
 });
 export type PlanPayTo = z.infer<typeof PlanPayToSchema>;
 

@@ -3,6 +3,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   distanceRowProblems,
   hoursProblems,
+  facebookPageUrl,
+  googleReviewUrl,
+  messengerHandle,
   normalisePhPhone,
   NotificationPrefsSchema,
   orderEmailsIncluded,
@@ -216,6 +219,16 @@ export class SettingsService {
     if (c.phone && !normalisePhPhone(c.phone).ok) {
       throw new ApiFailure('invalid_input', 400, { phone: ['invalid'] });
     }
+    // The shop's links (T156): the same readers as the Settings form, so a link that can't open a chat,
+    // a page or a Google review is never saved, and what is saved is the tidy form.
+    const messenger = c.messengerUsername ? messengerHandle(c.messengerUsername) : null;
+    const facebook = c.facebookUrl ? facebookPageUrl(c.facebookUrl) : null;
+    const review = c.googleReviewUrl ? googleReviewUrl(c.googleReviewUrl) : null;
+    const bad: Record<string, string[]> = {};
+    if (messenger?.ok === false) bad.messenger = ['invalid'];
+    if (facebook?.ok === false) bad.facebook = ['invalid'];
+    if (review?.ok === false) bad.review = ['invalid'];
+    if (Object.keys(bad).length > 0) throw new ApiFailure('invalid_input', 400, bad);
     await this.db.tx
       .update(tenants)
       .set({ name: input.name, updatedAt: sql`now()` })
@@ -224,9 +237,9 @@ export class SettingsService {
       .update(shopSettings)
       .set({
         phone: c.phone,
-        messengerUsername: c.messengerUsername,
-        facebookUrl: c.facebookUrl,
-        googleReviewUrl: c.googleReviewUrl,
+        messengerUsername: messenger?.ok ? messenger.value : null,
+        facebookUrl: facebook?.ok ? facebook.value : null,
+        googleReviewUrl: review?.ok ? review.value : null,
         address: c.address,
         showAddress: c.showAddress,
         pinLat: c.pin?.lat ?? null,

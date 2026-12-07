@@ -130,6 +130,7 @@ export function SwitchRow({
   onCheckedChange,
   disabled,
   icon,
+  brandIcon = false,
 }: {
   id: string;
   label: string;
@@ -138,11 +139,20 @@ export function SwitchRow({
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean | undefined;
   icon?: React.ReactNode;
+  // A brand mark (GCash, Maya: T156) sits on white in both themes, as the brands ask.
+  brandIcon?: boolean | undefined;
 }) {
   return (
     <div className="flex min-h-11 items-center gap-3">
       {icon ? (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4">
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4',
+            brandIcon
+              ? 'bg-brand-chip ring-1 ring-brand-chip-edge'
+              : 'bg-muted text-muted-foreground',
+          )}
+        >
           {icon}
         </span>
       ) : null}

@@ -133,6 +133,7 @@ Eight backgrounds behind the owner's face or initials, the same in light and dar
 - Layer tokens: `--z-sticky` 10, `--z-basket` 20, `--z-dock` 30, `--z-sheet` 50, `--z-toast` 60, `--z-confetti` 70, `--z-splash` 80; utilities `z-sticky`, `z-basket`, `z-dock`, `z-sheet`, `z-toast`, `z-confetti`, `z-splash`.
 - Reduced motion: one rule in `globals.css` sets every animation and transition to near zero and `scroll-behavior: auto`, so library parts with built-in animation calm down without editing their files.
 - Motion utilities (off under reduced motion): `press-stamp` (scale 1.3 → 0.95 → 1 with a -8° turn, 300 ms), `draw-check` (on an SVG path with `pathLength="1"`, 400 ms), `reveal-clip` (View Transitions clip-path circle from a point; call `startReveal(point, update)` from `@smartapp/ui/lib/reveal-clip`, which changes at once when `document.startViewTransition` is missing).
+- Brand marks (T156): `brand-chip` (white in both themes) and `brand-chip-edge` (a faint ring) for the white surface GCash and Maya sit on (`bg-brand-chip ring-1 ring-brand-chip-edge`).
 - Receipt paper: `paper` / `paper-foreground` (`bg-paper`, `text-paper-foreground`) and `receipt-edge-top` / `receipt-edge-bottom` (torn edges). Key and pill shadows for the vendored Opensource UI parts: `shadow-key-raised`, `shadow-key-sunken`, `shadow-key-done`, `shadow-pill`, `shadow-pill-pressed`; `like-particle` (kit only).
 
 ## Variants and utilities (in `globals.css`)

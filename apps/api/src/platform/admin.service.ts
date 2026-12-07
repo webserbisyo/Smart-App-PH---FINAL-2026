@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  IMAGE_MIME_TYPES,
   PlatformSetupSchema,
+  SETUP_QR_PATH,
   SUPPORT_MINUTES,
   SupportSessionSchema,
   UNDO_APPROVAL_MS,
@@ -23,8 +25,13 @@ import {
   type ExtendDaysInput,
   type NotYetInput,
   type PlanReminderStage,
+  type ConfirmUploadResult,
   type PlatformSetup,
+  type PlanPayMethod,
   type RecordPlanPaymentInput,
+  type SetupQrConfirmInput,
+  type SetupQrUploadInput,
+  type UploadResult,
   type ReviewPlanPaymentInput,
   type SetTrackingInput,
   type StartSupportInput,
@@ -43,6 +50,7 @@ import { Db } from '../db/db.service.js';
 import { EmailOutbox } from '../email/email-outbox.service.js';
 import { EmailSender } from '../email/email-sender.js';
 import { MediaStorage, type StorageBucket } from '../media/media-storage.js';
+import { MAX_UPLOAD_BYTES } from '../media/media.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminReader } from './admin-reader.js';
 import { MetaSender } from './meta-sender.js';
@@ -795,13 +803,79 @@ export class AdminService {
    * Setup (T92). The log keeps the values before and after (audit S10); a change to where owners send money
    * also emails the founder, so a stolen login cannot quietly send shops' money elsewhere.
    */
+  // ---------- Setup QR (T156) ----------
+
+  /** Step 1: a place for the founder's GCash or Maya QR in the public qr bucket (works for 2 hours). */
+  async createSetupQrUpload(input: SetupQrUploadInput): Promise<UploadResult> {
+    if (input.bytes !== undefined && input.bytes > MAX_UPLOAD_BYTES) {
+      throw new ApiFailure('file_too_large', 400);
+    }
+    const path = `platform/qr/${input.method}-${randomUUID()}`;
+    const uploadUrl = await this.storage.signedUpload('qr', path);
+    return { id: path, uploadUrl, path };
+  }
+
+  /** Step 2: checks the file that arrived (a picture, at most 5 MB) and gives its public address. */
+  async confirmSetupQr(input: SetupQrConfirmInput): Promise<ConfirmUploadResult> {
+    const stored = await this.storage.stat('qr', input.path);
+    if (!stored) throw notFound();
+    if (!IMAGE_MIME_TYPES.some((type) => type === stored.mime)) {
+      await this.storage.remove('qr', [input.path]);
+      throw new ApiFailure('file_not_image', 400);
+    }
+    if (stored.bytes > MAX_UPLOAD_BYTES) {
+      await this.storage.remove('qr', [input.path]);
+      throw new ApiFailure('file_too_large', 400);
+    }
+    return { ref: this.storage.publicUrl('qr', input.path), bytes: stored.bytes };
+  }
+
+  /**
+   * The stored path of a Setup QR from what the browser sends back: the public address Setup showed, or
+   * null. Anything else (another bucket, another wallet's QR, a made-up address) is a field error.
+   */
+  private setupQrPath(ref: string | null, method: PlanPayMethod): string | null {
+    if (ref === null) return null;
+    const prefix = this.storage.publicPrefix('qr');
+    const path = ref.startsWith(prefix) ? ref.slice(prefix.length) : null;
+    if (!path || !SETUP_QR_PATH.test(path) || !path.startsWith(`platform/qr/${method}-`)) {
+      throw new ApiFailure('invalid_input', 400, { [`${method}Qr`]: ['invalid'] });
+    }
+    return path;
+  }
+
   async saveSetup(input: PlatformSetup): Promise<PlatformSetup> {
     const before = await this.plans.setup();
+    const gcashQr = this.setupQrPath(input.payTo.gcashQr, 'gcash');
+    const mayaQr = this.setupQrPath(input.payTo.mayaQr, 'maya');
     await this.db.tx.execute(sql`
       update public.platform_settings set price_monthly = ${input.priceMonthly},
         trial_days = ${input.trialDays}, six_month_bonus = ${input.sixMonthBonus},
         pay_to_name = ${input.payTo.accountName}, pay_to_gcash = ${input.payTo.gcash},
-        pay_to_maya = ${input.payTo.maya}, messenger_url = ${input.messengerUrl}, updated_at = now()`);
+        pay_to_maya = ${input.payTo.maya}, pay_to_gcash_qr = ${gcashQr}, pay_to_maya_qr = ${mayaQr},
+        messenger_url = ${input.messengerUrl}, updated_at = now()`);
+    // A replaced or removed QR file goes once the save is kept.
+    const oldQrs = [
+      [before.payTo.gcashQr, input.payTo.gcashQr, 'gcash'],
+      [before.payTo.mayaQr, input.payTo.mayaQr, 'maya'],
+    ] as const;
+    const gone = oldQrs
+      .filter(([was, now]) => was !== null && was !== now)
+      .map(([was, , method]) => {
+        try {
+          return this.setupQrPath(was, method);
+        } catch {
+          return null;
+        }
+      })
+      .filter((p): p is string => p !== null);
+    if (gone.length > 0) {
+      this.db.afterCommit(async () => {
+        await this.storage
+          .remove('qr', gone)
+          .catch((err: unknown) => this.logger.warn(`Old Setup QR not removed: ${String(err)}`));
+      });
+    }
     const changed = Object.fromEntries(
       (
         [
@@ -811,6 +885,8 @@ export class AdminService {
           ['payToName', before.payTo.accountName, input.payTo.accountName],
           ['payToGcash', before.payTo.gcash, input.payTo.gcash],
           ['payToMaya', before.payTo.maya, input.payTo.maya],
+          ['payToGcashQr', before.payTo.gcashQr, input.payTo.gcashQr],
+          ['payToMayaQr', before.payTo.mayaQr, input.payTo.mayaQr],
           ['messengerUrl', before.messengerUrl, input.messengerUrl],
         ] as const
       )
@@ -818,12 +894,19 @@ export class AdminService {
         .map(([key, a, b]) => [key, { before: a, after: b }]),
     );
     await this.audit(null, 'setup.save', null, changed);
-    const payTo = (p: PlatformSetup['payTo']) =>
-      `${p.accountName}, GCash ${p.gcash || '-'}, Maya ${p.maya || '-'}`;
-    if (payTo(before.payTo) !== payTo(input.payTo) && this.founder) {
+    // A new QR counts as a change too (T156): a swapped QR sends owners' money elsewhere, like a number.
+    const qrNote = (qr: string | null, was: string | null) =>
+      qr === null
+        ? ''
+        : qr === was
+          ? ` (${founderEmailWords.withQr})`
+          : ` (${founderEmailWords.newQr})`;
+    const payTo = (p: PlatformSetup['payTo'], was: PlatformSetup['payTo']) =>
+      `${p.accountName}, GCash ${p.gcash || '-'}${qrNote(p.gcashQr, was.gcashQr)}, Maya ${p.maya || '-'}${qrNote(p.mayaQr, was.mayaQr)}`;
+    if (payTo(before.payTo, before.payTo) !== payTo(input.payTo, before.payTo) && this.founder) {
       const to = this.founder;
       const w = founderEmailWords;
-      const line = w.payToLine(payTo(before.payTo), payTo(input.payTo));
+      const line = w.payToLine(payTo(before.payTo, before.payTo), payTo(input.payTo, before.payTo));
       const link = `${this.dashboardUrl}/admin/setup`;
       this.db.afterCommit(async () => {
         const result = await this.sender.send(

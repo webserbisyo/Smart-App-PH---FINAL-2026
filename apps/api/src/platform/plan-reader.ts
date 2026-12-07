@@ -104,6 +104,8 @@ const SetupRowSchema = z.object({
   pay_to_name: z.string(),
   pay_to_gcash: z.string(),
   pay_to_maya: z.string(),
+  pay_to_gcash_qr: z.string().nullable(),
+  pay_to_maya_qr: z.string().nullable(),
   messenger_url: z.string().nullable(),
 });
 
@@ -155,7 +157,8 @@ export class PlanReader {
 
   async setup(): Promise<PlatformSetup & { trialDays: number }> {
     const result = await this.db.tx.execute(sql`
-      select price_monthly, trial_days, six_month_bonus, pay_to_name, pay_to_gcash, pay_to_maya, messenger_url
+      select price_monthly, trial_days, six_month_bonus, pay_to_name, pay_to_gcash, pay_to_maya,
+        pay_to_gcash_qr, pay_to_maya_qr, messenger_url
       from public.platform_settings limit 1`);
     const row = SetupRowSchema.array().parse(result.rows)[0];
     if (!row) throw notFound();
@@ -167,6 +170,9 @@ export class PlanReader {
         accountName: row.pay_to_name,
         gcash: row.pay_to_gcash,
         maya: row.pay_to_maya,
+        // Stored as a path in the public qr bucket (T156); owners and Setup get its public address.
+        gcashQr: row.pay_to_gcash_qr ? this.storage.publicUrl('qr', row.pay_to_gcash_qr) : null,
+        mayaQr: row.pay_to_maya_qr ? this.storage.publicUrl('qr', row.pay_to_maya_qr) : null,
       },
       messengerUrl: row.messenger_url || 'https://m.me/',
     });

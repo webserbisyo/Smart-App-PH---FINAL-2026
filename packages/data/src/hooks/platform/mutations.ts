@@ -7,6 +7,7 @@ import type {
   DeleteShopInput,
   ExtendDaysInput,
   NotYetInput,
+  PlanPayMethod,
   PlatformSetup,
   RecordPlanPaymentInput,
   ReviewPlanPaymentInput,
@@ -19,6 +20,7 @@ import type {
   VoidPlanPaymentInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
+import { putSignedFile, type SentUpload } from '../owner-catalog/mutations';
 import type { RequestKeyed } from '../../adapters/types';
 import { ownerSettingsQk } from '../owner-settings/qk';
 import { onboardingQk } from '../onboarding/index';
@@ -179,6 +181,19 @@ export function useRetryTrackEvents() {
 export function useSendTestEvent() {
   const { platform } = useAdapters();
   return useTrackingMutation<void>(() => platform.sendTestEvent());
+}
+
+/** The founder's GCash or Maya QR for Setup (T156): a signed place, the file, then the confirm. */
+export function useUploadSetupQr(method: PlanPayMethod) {
+  const { platform } = useAdapters();
+  return useMutation({
+    mutationFn: async (input: { blob: Blob }): Promise<SentUpload> => {
+      const target = await platform.createSetupQrUpload({ method, bytes: input.blob.size });
+      const sample = await putSignedFile(target.uploadUrl, input.blob);
+      const done = await platform.confirmSetupQr({ path: target.path });
+      return { ref: done.ref, bytes: done.bytes, sample };
+    },
+  });
 }
 
 export function useSavePlatformSetup() {

@@ -7,6 +7,7 @@ import { Button } from '@smartapp/ui/components/button';
 import { Label } from '@smartapp/ui/components/label';
 import { Rating, RatingItem } from '@smartapp/ui/components/rating';
 import { Textarea } from '@smartapp/ui/components/textarea';
+import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { ExternalLink, Star } from 'lucide-react';
 
 const CARD = 'rounded-3xl bg-card p-5 shadow-xs ring-1 ring-foreground/8 sm:p-6';
@@ -118,8 +119,9 @@ export function RatingCard({ slug, order, googleReviewUrl }: RatingCardProps) {
           variant="ghost"
           nativeButton={false}
           render={<a href={googleReviewUrl} target="_blank" rel="noopener noreferrer" />}
-          className="h-11 gap-1.5 self-center rounded-full px-4"
+          className="h-11 gap-2 self-center rounded-full px-4"
         >
+          <BrandMark name="google" className="size-4" />
           {W.google}
           <ExternalLink aria-hidden="true" className="size-4" />
         </Button>

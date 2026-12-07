@@ -985,14 +985,14 @@ isOneToOne: false
                   ]
                 },"platform_settings": {
                   Row: {
-                    "id": boolean,"messenger_url": string | null,"pay_to_gcash": string,"pay_to_maya": string,"pay_to_name": string,"price_monthly": number,"six_month_bonus": boolean,"tracking_sending": boolean,"tracking_test_mode": boolean,"trial_days": number,"updated_at": string
+                    "id": boolean,"messenger_url": string | null,"pay_to_gcash": string,"pay_to_gcash_qr": string | null,"pay_to_maya": string,"pay_to_maya_qr": string | null,"pay_to_name": string,"price_monthly": number,"six_month_bonus": boolean,"tracking_sending": boolean,"tracking_test_mode": boolean,"trial_days": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: boolean,"messenger_url"?: string | null,"pay_to_gcash"?: string,"pay_to_maya"?: string,"pay_to_name"?: string,"price_monthly"?: number,"six_month_bonus"?: boolean,"tracking_sending"?: boolean,"tracking_test_mode"?: boolean,"trial_days"?: number,"updated_at"?: string
+                    "id"?: boolean,"messenger_url"?: string | null,"pay_to_gcash"?: string,"pay_to_gcash_qr"?: string | null,"pay_to_maya"?: string,"pay_to_maya_qr"?: string | null,"pay_to_name"?: string,"price_monthly"?: number,"six_month_bonus"?: boolean,"tracking_sending"?: boolean,"tracking_test_mode"?: boolean,"trial_days"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "id"?: boolean,"messenger_url"?: string | null,"pay_to_gcash"?: string,"pay_to_maya"?: string,"pay_to_name"?: string,"price_monthly"?: number,"six_month_bonus"?: boolean,"tracking_sending"?: boolean,"tracking_test_mode"?: boolean,"trial_days"?: number,"updated_at"?: string
+                    "id"?: boolean,"messenger_url"?: string | null,"pay_to_gcash"?: string,"pay_to_gcash_qr"?: string | null,"pay_to_maya"?: string,"pay_to_maya_qr"?: string | null,"pay_to_name"?: string,"price_monthly"?: number,"six_month_bonus"?: boolean,"tracking_sending"?: boolean,"tracking_test_mode"?: boolean,"trial_days"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     

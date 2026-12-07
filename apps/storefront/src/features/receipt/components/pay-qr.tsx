@@ -6,6 +6,7 @@ import { imageUrl, payQrWords } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { saveQr } from '@smartapp/ui/lib/save-qr';
 import { cn } from '@smartapp/ui/lib/utils';
 import { DownloadIcon, ImageOffIcon, Maximize2Icon, RotateCwIcon } from 'lucide-react';
 
@@ -18,53 +19,6 @@ const Q = payQrWords;
 export function qrSrc(ref: string): string | null {
   if (/^(blob:|data:|https?:\/\/)/.test(ref)) return ref;
   return imageUrl(ref, 640);
-}
-
-// A PNG of the QR, because some payment apps can't read a WebP from the gallery.
-async function qrPng(src: string): Promise<Blob> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = src;
-  await img.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('unreadable_image');
-  ctx.drawImage(img, 0, 0);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('unreadable_image'))),
-      'image/png',
-    ),
-  );
-}
-
-/**
- * Save the QR to the phone (decision T107): the share sheet's "Save image" where the phone has one,
- * otherwise a download. GCash's own steps for paying online are: save or screenshot the QR, then
- * Upload QR in the app.
- */
-async function saveQr(src: string, name: string): Promise<'saved' | 'cancelled'> {
-  const file = new File([await qrPng(src)], `${name.replace(/[^\w -]/g, '')}.png`, {
-    type: 'image/png',
-  });
-  if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return 'saved';
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
-      throw err;
-    }
-  }
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1_000);
-  return 'saved';
 }
 
 export interface PayQrProps {

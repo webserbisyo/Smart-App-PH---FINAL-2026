@@ -134,6 +134,8 @@
 
   --color-paper: var(--paper);
   --color-paper-foreground: var(--paper-foreground);
+  --color-brand-chip: var(--brand-chip);
+  --color-brand-chip-edge: var(--brand-chip-edge);
 
   --color-faint-foreground: var(--faint-foreground);
   --color-overlay: var(--overlay);

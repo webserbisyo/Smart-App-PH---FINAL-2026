@@ -9,7 +9,7 @@ import {
   CONTACT_TILE_CLASS,
   ContactTile,
   ContactTiles,
-} from '../../shop-info/components/contact-tiles';
+} from '@smartapp/ui/compositions/contact-tiles';
 import { OpenState } from '../../shell/components/open-state';
 import { useShop } from '../../shell/components/shop-context';
 

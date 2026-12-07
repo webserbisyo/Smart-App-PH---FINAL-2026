@@ -16,6 +16,7 @@ import {
   closedShopWords,
   formatClock,
   manilaDate,
+  messengerUrl,
   words,
   type ScheduleDayState,
 } from '@smartapp/core';
@@ -160,7 +161,7 @@ export function WhenPicker({
   const days = data?.days ?? [];
   const notice = data ? noticeLine(data, type) : null;
   const daySlots = activeDay?.state === 'open' ? activeDay.slots : [];
-  const messenger = sf.info.contact.messengerUsername;
+  const messenger = messengerUrl(sf.info.contact.messengerUsername);
 
   const pickDay = (date: string) => {
     setPickedDay(date);
@@ -281,13 +282,7 @@ export function WhenPicker({
               <Button
                 variant="outline"
                 nativeButton={false}
-                render={
-                  <a
-                    href={`https://m.me/${encodeURIComponent(messenger.replace(/^@/, ''))}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
+                render={<a href={messenger} target="_blank" rel="noopener noreferrer" />}
                 className="h-11 gap-2 rounded-full px-4"
               >
                 <MessageCircleIcon aria-hidden="true" className="size-4" />

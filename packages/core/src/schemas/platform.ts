@@ -15,6 +15,7 @@ import {
   CloseWhenEnum,
   PlanMonthsSchema,
   PlanPaidViaEnum,
+  PlanPayMethodEnum,
   PlanRejectReasonEnum,
   PlanStatusEnum,
   ShopActivityKindEnum,
@@ -531,6 +532,17 @@ export const PlatformSetupSchema = z.object({
   messengerUrl: z.url().max(200),
 });
 export type PlatformSetup = z.infer<typeof PlatformSetupSchema>;
+
+// T156: the founder's GCash or Maya QR for Setup. Step 1 asks for a place in the public qr bucket under
+// platform/qr/, step 2 confirms the file that arrived by its path.
+export const SETUP_QR_PATH = /^platform\/qr\/(gcash|maya)-[0-9a-f-]{36}$/;
+export const SetupQrUploadInputSchema = z.object({
+  method: PlanPayMethodEnum,
+  bytes: z.number().int().min(0).optional(),
+});
+export type SetupQrUploadInput = z.infer<typeof SetupQrUploadInputSchema>;
+export const SetupQrConfirmInputSchema = z.object({ path: z.string().regex(SETUP_QR_PATH) });
+export type SetupQrConfirmInput = z.infer<typeof SetupQrConfirmInputSchema>;
 
 export const LeadIdInputSchema = z.object({ leadId: IdSchema });
 export type LeadIdInput = z.infer<typeof LeadIdInputSchema>;

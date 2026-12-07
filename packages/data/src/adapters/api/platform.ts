@@ -7,6 +7,8 @@ import {
   AdminShopListSchema,
   AdminTodaySchema,
   PlatformSetupSchema,
+  UploadResultSchema,
+  ConfirmUploadResultSchema,
   SupportEndSchema,
   SupportSessionSchema,
   TrackingSummarySchema,
@@ -135,5 +137,7 @@ export function createApiPlatformAdapter({
     sendTestEvent: () => call('/tracking/test', TrackingSummarySchema, 'POST', {}),
     getPlatformSetup: () => call('/setup', PlatformSetupSchema, 'GET'),
     savePlatformSetup: (input) => call('/setup', PlatformSetupSchema, 'PUT', input),
+    createSetupQrUpload: (input) => call('/setup/qr', UploadResultSchema, 'POST', input),
+    confirmSetupQr: (input) => call('/setup/qr/confirm', ConfirmUploadResultSchema, 'POST', input),
   };
 }

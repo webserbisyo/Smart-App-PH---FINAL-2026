@@ -569,6 +569,9 @@ function Composer({
             onUploaded={(upload) => set({ photo: upload.sample ? upload.preview : upload.ref })}
             onRemove={() => set({ photo: null })}
             shape="rounded"
+            // T156: Android shows a news photo at about 2:1 when pulled down, so crop it to that.
+            crop={{ aspect: 2, side: 1200, minSide: 600 }}
+            frame={{ shape: 'wide', minSide: 600 }}
             disabled={!online}
           />
 

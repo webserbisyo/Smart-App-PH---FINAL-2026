@@ -17,6 +17,10 @@ import {
   NotYetInputSchema,
   OwnerOnboardingSchema,
   PlatformSetupSchema,
+  SetupQrConfirmInputSchema,
+  SetupQrUploadInputSchema,
+  UploadResultSchema,
+  ConfirmUploadResultSchema,
   PRO_STORAGE_BYTES,
   RecordPlanPaymentInputSchema,
   RegisterShopInputSchema,
@@ -1995,6 +1999,26 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         // New shops sign up at the new price; shops already signed up keep theirs (T92).
         Object.assign(setup, parsed.data);
         return PlatformSetupSchema.parse(setup);
+      });
+    },
+
+    // Sample data (T156): nothing leaves the phone; the Setup page shows its own copy of the photo.
+    createSetupQrUpload: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = SetupQrUploadInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const path = `platform/qr/${parsed.data.method}-${crypto.randomUUID()}`;
+        return UploadResultSchema.parse({ id: path, uploadUrl: `mock://upload/${path}`, path });
+      });
+    },
+
+    confirmSetupQr: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = SetupQrConfirmInputSchema.safeParse(input);
+        if (!parsed.success) fail('not_found', 404);
+        return ConfirmUploadResultSchema.parse({ ref: `mock://${parsed.data.path}`, bytes: 0 });
       });
     },
   };

@@ -249,6 +249,9 @@ export function BrandPanel({ content, update }: PanelProps) {
           pickLabel={W.uploadLogo}
           replaceLabel={W.replaceLogo}
           prepare={squareLogo}
+          // T156: the shape said before picking. No crop step: squareLogo already trims and squares it
+          // and keeps a see-through background.
+          frame={{ shape: look.logoShape === 'circle' ? 'circle' : 'square', minSide: 512 }}
           onUploaded={(upload) => {
             void pictureRef(upload).then((ref) => update((c) => ({ ...c, logo: ref }), 'logo'));
           }}

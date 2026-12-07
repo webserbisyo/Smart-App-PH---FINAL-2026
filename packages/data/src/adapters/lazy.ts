@@ -257,6 +257,8 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     sendTestEvent: async () => (await real()).platform.sendTestEvent(),
     getPlatformSetup: async () => (await real()).platform.getPlatformSetup(),
     savePlatformSetup: async (input) => (await real()).platform.savePlatformSetup(input),
+    createSetupQrUpload: async (input) => (await real()).platform.createSetupQrUpload(input),
+    confirmSetupQr: async (input) => (await real()).platform.confirmSetupQr(input),
   };
 
   const showcase: ShowcaseAdapter = {

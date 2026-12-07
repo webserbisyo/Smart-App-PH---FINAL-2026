@@ -1,87 +1,162 @@
-import type * as React from 'react';
+import * as React from 'react';
 import {
   BanknoteIcon,
   ClockIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  InfoIcon,
   MapPinIcon,
-  MessageCircleMoreIcon,
-  NavigationIcon,
-  PhoneIcon,
   QrCodeIcon,
-  SmartphoneIcon,
 } from 'lucide-react';
 import {
+  closedTodayReason,
   formatPeso,
+  imageSources,
+  isTransfer,
   manilaDate,
+  openState,
+  openStateText,
+  paymentLabel,
   settingsWords,
   weekHours,
-  paymentLabel,
   words,
   type Closure,
   type OpeningRange,
   type PaymentAccount,
   type ShopFacts,
+  type Storefront,
 } from '@smartapp/core';
 import { useNow, useStorefront } from '@smartapp/data';
+import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Card, CardContent } from '@smartapp/ui/components/card';
-import { IconTile } from '@smartapp/ui/components/reui/icon-tile';
+import { Status, StatusIndicator, StatusLabel } from '@smartapp/ui/components/status';
+import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
+import { ContactTiles } from '@smartapp/ui/compositions/contact-tiles';
 import { InfoList } from '@smartapp/ui/compositions/info-list';
+import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
+import { StatusLogo } from '@smartapp/ui/compositions/status-logo';
+import { cn } from 'cn';
+import { env } from '@/app/env';
 import { ShopLookTheme } from '@/app/shop-look';
 
 // "Customers see" previews beside a settings form on laptops (decision T64). They draw from the
-// unsaved draft in the shop's own colours, so the owner sees a change before saving it.
+// unsaved draft in the shop's own colours, so the owner sees a change before saving it. Since T156 they
+// use the storefront's own contact tiles and pay icons (packages/ui), so they can't drift from it.
 
 function Themed({ slug, children }: { slug: string; children: React.ReactNode }) {
   const storefront = useStorefront(slug);
   return <ShopLookTheme look={storefront.data?.storefront.look}>{children}</ShopLookTheme>;
 }
 
-function PreviewTile({ icon, label }: { icon: React.ReactNode; label: string }) {
+// The storefront's open-state chip colours (shell/open-state.tsx, decision T99).
+const TONES = {
+  open: { chip: 'border-success/30 bg-success-soft text-success-text', dot: 'bg-success!' },
+  busy: { chip: 'border-warning/40 bg-warning-soft text-warning-text', dot: 'bg-warning!' },
+  idle: { chip: 'border-transparent bg-muted text-muted-foreground', dot: 'bg-muted-foreground!' },
+} as const;
+
+function PreviewOpenState({ sf }: { sf: Storefront }) {
+  const now = useNow();
+  if (!now) return null;
+  const state = openState(sf, now);
+  const tone = state.paused
+    ? TONES.idle
+    : state.state === 'open'
+      ? TONES.open
+      : state.state === 'busy'
+        ? TONES.busy
+        : TONES.idle;
   return (
-    <span className="flex min-w-16 flex-col items-center gap-1.5 text-xs font-medium text-foreground">
-      <IconTile variant="soft" size="lg" radius="full" className="text-shop-10-text">
-        {icon}
-      </IconTile>
-      {label}
-    </span>
+    <Status className={cn('max-w-full', tone.chip)}>
+      <StatusIndicator className={tone.dot} />
+      <StatusLabel className="truncate">
+        {openStateText(state, now, closedTodayReason(sf, now))}
+      </StatusLabel>
+    </Status>
   );
 }
 
+/**
+ * The Shop info sheet as customers see it (T156): logo and open state, Call, Message, Directions and
+ * Facebook, About, and the address with its pickup note (both only when the address shows). A second
+ * card shows the Google review button a customer gets after a finished order.
+ */
 export function ShopPreview({ facts, slug }: { facts: ShopFacts; slug: string }) {
+  const storefront = useStorefront(slug);
+  const sf = storefront.data?.storefront;
   const c = facts.contact;
   const info = words.storefrontShell.info;
+  const now = useNow();
+  const state = sf && now ? openState(sf, now) : null;
+  const about = sf?.info.about?.trim() ?? '';
+  const name = facts.name || settingsWords.shop.name;
   return (
     <Themed slug={slug}>
-      <Card className="gap-4 py-5">
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <p className="text-lg font-semibold text-balance text-foreground">
-              {facts.name || settingsWords.shop.name}
-            </p>
-            {c.address ? (
+      <div className="flex flex-col gap-3">
+        <Card className="gap-4 py-5">
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <StatusLogo
+                name={name}
+                src={imageSources(sf?.info.logo, env.VITE_STOREFRONT_URL)}
+                size="lg"
+                state={state ? (state.paused ? 'closed' : state.state) : null}
+                logoShape={sf?.look.logoShape}
+              />
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="truncate text-lg font-semibold text-foreground">{name}</p>
+                {sf ? <PreviewOpenState sf={sf} /> : null}
+              </div>
+            </div>
+            {/* The tiles are the storefront's own links; here they open nothing. */}
+            <div inert>
+              <ContactTiles contact={c} facebook />
+            </div>
+            {about ? (
+              <div className="flex flex-col gap-1.5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                  <InfoIcon aria-hidden className="size-4 text-shop-10-text" />
+                  {info.about}
+                </p>
+                <p className="line-clamp-3 text-sm whitespace-pre-line text-foreground/90">
+                  {about}
+                </p>
+              </div>
+            ) : null}
+            {c.showAddress && c.address ? (
+              <div className="flex flex-col gap-1.5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                  <MapPinIcon aria-hidden className="size-4 text-shop-10-text" />
+                  {words.storefrontShell.home.address}
+                </p>
+                <p className="text-sm text-foreground">{c.address}</p>
+                {c.pickupNote ? (
+                  <p className="text-sm text-muted-foreground">{c.pickupNote}</p>
+                ) : null}
+              </div>
+            ) : c.address ? (
               <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
                 <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span className="line-clamp-2">
-                  {c.showAddress ? c.address : settingsWords.shop.addressHidden}
-                </span>
+                {settingsWords.shop.addressHidden}
               </p>
             ) : null}
-          </div>
-          <div className="flex flex-wrap justify-around gap-2">
-            {c.phone ? <PreviewTile icon={<PhoneIcon />} label={info.call} /> : null}
-            {c.messengerUsername ? (
-              <PreviewTile icon={<MessageCircleMoreIcon />} label={info.message} />
-            ) : null}
-            {c.showAddress && (c.pin || c.address) ? (
-              <PreviewTile icon={<NavigationIcon />} label={info.directions} />
-            ) : null}
-          </div>
-          {c.pickupNote ? (
-            <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-              {c.pickupNote}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+        {c.googleReviewUrl ? (
+          <Card className="gap-2 py-4">
+            <CardContent className="flex flex-col items-center gap-2">
+              <p className="self-start text-xs font-medium text-muted-foreground">
+                {settingsWords.shop.pvAfterOrder}
+              </p>
+              <span className="flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-foreground">
+                <BrandMark name="google" className="size-4" />
+                {words.receipt.rating.google}
+                <ExternalLinkIcon aria-hidden className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
     </Themed>
   );
 }
@@ -113,56 +188,138 @@ export function HoursPreview({
   );
 }
 
-const METHOD_ICON: Record<PaymentAccount['method'], React.ReactNode> = {
-  cash: <BanknoteIcon />,
-  cod: <BanknoteIcon />,
-  gcash: <SmartphoneIcon />,
-  maya: <SmartphoneIcon />,
-  bank: <BanknoteIcon />,
-  qr_ph: <QrCodeIcon />,
-};
-
+/**
+ * The checkout's "How do you want to pay?" for a pickup order (T156): the same icons, labels and
+ * Recommended badge, and the picked way's details with its QR. Tap a way to see it; it starts on the
+ * first transfer, so a QR just uploaded shows right away.
+ */
 export function PaymentsPreview({
   slug,
   payments,
   sampleTotal,
+  qrSrc,
 }: {
   slug: string;
   payments: readonly PaymentAccount[];
   sampleTotal: number;
+  // The QR to show for an account: a photo just uploaded on this phone, or the saved one.
+  qrSrc: (account: PaymentAccount) => string | null;
 }) {
   const W = settingsWords.payments;
-  const first = payments.find((p) => p.accountName && p.accountNumber);
+  const C = words.checkout;
+  // A pickup order: no cash on delivery; QR Ph only with its QR (checkout-rules, T107).
+  const shown = payments.filter((p) => p.method !== 'cod' && (p.method !== 'qr_ph' || p.qr));
+  const banks = shown.filter((p) => p.method === 'bank').length;
+  const firstTransfer = shown.find((p) => isTransfer(p.method));
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const current = shown.find((p) => p.id === picked) ?? firstTransfer ?? shown[0];
+  const qr = current && isTransfer(current.method) ? qrSrc(current) : null;
   return (
     <Themed slug={slug}>
       <Card className="gap-3 py-5">
         <CardContent className="flex flex-col gap-3">
-          <p className="text-base font-semibold text-foreground">{W.pvTitle}</p>
+          <div className="flex flex-col gap-0.5">
+            <p className="text-base font-semibold text-foreground">{W.pvTitle}</p>
+            <p className="text-xs text-muted-foreground">{W.pvHint}</p>
+          </div>
           <ul className="flex flex-col gap-2">
-            {payments.map((p, i) => (
-              <li
-                key={p.id}
-                data-picked={i === 0 ? '' : undefined}
-                className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm data-picked:border-shop-10 data-picked:bg-shop-10-soft"
-              >
-                <span className="text-muted-foreground [&_svg]:size-4">
-                  {METHOD_ICON[p.method]}
-                </span>
-                <span className="font-medium text-foreground">{paymentLabel(p)}</span>
+            {shown.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  aria-pressed={p.id === current?.id}
+                  onClick={() => setPicked(p.id)}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border px-3 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-shop-10 aria-pressed:bg-shop-10-soft"
+                >
+                  <PayMethodBadge method={p.method} />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 font-medium text-foreground">
+                    {banks > 1 ? paymentLabel(p) : words.shop.paymentMethod[p.method]}
+                    {p.id === firstTransfer?.id ? (
+                      <Badge variant="secondary" radius="full">
+                        {C.recommended}
+                      </Badge>
+                    ) : null}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
-          {first ? (
-            <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-              {W.pvSendExactly(
-                formatPeso(sampleTotal),
-                first.accountName ?? '',
-                first.accountNumber ?? '',
+          {current && isTransfer(current.method) ? (
+            <div className="flex flex-col gap-2 rounded-3xl bg-muted/60 p-3">
+              <span className="px-1 text-sm font-semibold text-foreground">
+                {C.transferDetails}
+              </span>
+              {current.method === 'bank' && current.bank ? (
+                <PreviewRow label={C.bank} value={paymentLabel(current)} />
+              ) : null}
+              {current.accountName ? (
+                <PreviewRow label={C.accountName} value={current.accountName} />
+              ) : null}
+              {current.accountNumber ? (
+                <PreviewRow label={C.accountNumber} value={current.accountNumber} />
+              ) : null}
+              <PreviewRow
+                label={C.amountToPay}
+                value={C.sendExactly(formatPeso(sampleTotal))}
+                strong
+              />
+              {qr ? (
+                <div className="flex justify-center rounded-2xl bg-paper p-3 ring-1 ring-foreground/8">
+                  <img
+                    src={qr}
+                    alt={W.pvQrAlt(paymentLabel(current))}
+                    className="size-40 rounded-lg object-contain"
+                  />
+                </div>
+              ) : (
+                <p className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+                  <QrCodeIcon aria-hidden className="size-4" />
+                  {W.pvNoQr}
+                </p>
               )}
+            </div>
+          ) : current ? (
+            <p className="flex items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+              <BanknoteIcon aria-hidden className="size-4" />
+              {W.help[current.method]}
             </p>
           ) : null}
         </CardContent>
       </Card>
     </Themed>
+  );
+}
+
+function PreviewRow({
+  label,
+  value,
+  strong = false,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-h-14 items-center justify-between gap-3 rounded-2xl px-3.5 py-2',
+        strong ? 'bg-shop-10-soft text-shop-10-soft-foreground' : 'bg-card',
+      )}
+    >
+      <div className="flex min-w-0 flex-col">
+        <span className={cn('text-xs', strong ? 'font-medium' : 'text-muted-foreground')}>
+          {label}
+        </span>
+        <span
+          className={cn(
+            'break-words tabular-nums',
+            strong ? 'text-lg font-extrabold' : 'font-semibold',
+          )}
+        >
+          {value}
+        </span>
+      </div>
+      <CopyIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </div>
   );
 }
