@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import { shopNewsWords } from '@smartapp/core';
+import { shopNewsWords, words } from '@smartapp/core';
 import { useNewsChoice, useOnline, useSetNewsChoice } from '@smartapp/data';
 import { Checkbox } from '@smartapp/ui/components/checkbox';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@smartapp/ui/components/field';
@@ -24,7 +24,8 @@ export function NewsBox({ slug }: { slug: string }) {
   function handleChange(next: boolean) {
     save.mutate(next, {
       onSuccess: () => notify({ title: next ? W.boxOn : W.boxOff, tone: 'success' }),
-      onError: () => notify({ title: W.offline, tone: 'error' }),
+      onError: () =>
+        notify({ title: navigator.onLine ? words.errors.unknown : W.offline, tone: 'error' }),
     });
   }
 

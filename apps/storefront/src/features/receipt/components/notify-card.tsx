@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { words } from '@smartapp/core';
 import {
   useNewsChoice,
@@ -11,6 +12,7 @@ import {
   useSubscribePush,
   useUnsubscribePush,
 } from '@smartapp/data';
+import { Button } from '@smartapp/ui/components/button';
 import { Label } from '@smartapp/ui/components/label';
 import { Switch } from '@smartapp/ui/components/switch';
 import { Bell, BellOff } from 'lucide-react';
@@ -122,6 +124,16 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
           aria-describedby={`${switchId}-line`}
         />
       </div>
+      {/* iPhone outside the Home Screen app: the switch can't work here, so the install steps come next. */}
+      {state === 'needs_install' ? (
+        <Button
+          nativeButton={false}
+          render={<Link href={`/${slug}/app`} />}
+          className="h-11 rounded-full bg-shop-10 text-shop-10-foreground hover:bg-shop-10-hover sm:self-start sm:px-6"
+        >
+          {words.account.appRow}
+        </Button>
+      ) : null}
       {/* Shop news (T106): offered only once order updates are on, always unticked at first. */}
       {on ? (
         <div className="border-t border-border/60 pt-4">

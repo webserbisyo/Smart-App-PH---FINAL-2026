@@ -196,7 +196,13 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
     // Ticking news on asks for notifications on that tap when the phone has not said yes yet.
     async setNewsChoice({ slug, news }) {
       let subscription = await currentSubscription();
-      if (!subscription && news && typeof window !== 'undefined' && 'PushManager' in window) {
+      if (
+        !subscription &&
+        news &&
+        typeof window !== 'undefined' &&
+        'PushManager' in window &&
+        'Notification' in window
+      ) {
         const permission = await Notification.requestPermission();
         const registration = await navigator.serviceWorker.getRegistration();
         const { key } = await call('/push/key', PushKeySchema, 'GET');
