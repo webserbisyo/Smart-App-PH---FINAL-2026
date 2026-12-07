@@ -1013,14 +1013,14 @@ isOneToOne: false
                   ]
                 },"push_campaigns": {
                   Row: {
-                    "audience": string,"body": string,"copied_from_id": string | null,"created_at": string,"created_by": string | null,"id": string,"image_media_id": string | null,"link_item_id": string | null,"link_kind": string,"phones": number,"send_at": string | null,"sent_at": string | null,"status": string,"tenant_id": string,"title": string,"updated_at": string,"wait_reason": string | null
+                    "audience": string,"body": string,"copied_from_id": string | null,"created_at": string,"created_by": string | null,"id": string,"image_media_id": string | null,"link_item_id": string | null,"link_kind": string,"phones": number,"removed_at": string | null,"removed_by": string | null,"send_at": string | null,"sent_at": string | null,"status": string,"tenant_id": string,"title": string,"updated_at": string,"wait_reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "audience"?: string,"body": string,"copied_from_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"image_media_id"?: string | null,"link_item_id"?: string | null,"link_kind"?: string,"phones"?: number,"send_at"?: string | null,"sent_at"?: string | null,"status"?: string,"tenant_id": string,"title": string,"updated_at"?: string,"wait_reason"?: string | null
+                    "audience"?: string,"body": string,"copied_from_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"image_media_id"?: string | null,"link_item_id"?: string | null,"link_kind"?: string,"phones"?: number,"removed_at"?: string | null,"removed_by"?: string | null,"send_at"?: string | null,"sent_at"?: string | null,"status"?: string,"tenant_id": string,"title": string,"updated_at"?: string,"wait_reason"?: string | null
                   }
                   Update: {
-                    "audience"?: string,"body"?: string,"copied_from_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"image_media_id"?: string | null,"link_item_id"?: string | null,"link_kind"?: string,"phones"?: number,"send_at"?: string | null,"sent_at"?: string | null,"status"?: string,"tenant_id"?: string,"title"?: string,"updated_at"?: string,"wait_reason"?: string | null
+                    "audience"?: string,"body"?: string,"copied_from_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"image_media_id"?: string | null,"link_item_id"?: string | null,"link_kind"?: string,"phones"?: number,"removed_at"?: string | null,"removed_by"?: string | null,"send_at"?: string | null,"sent_at"?: string | null,"status"?: string,"tenant_id"?: string,"title"?: string,"updated_at"?: string,"wait_reason"?: string | null
                   }
                   Relationships: [
                     {

@@ -1835,7 +1835,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
               : s.orders;
         const query = input.q?.trim().toLowerCase() ?? '';
         if (anyDay && !query) return [];
-        if (query) {
+        // Like the API (T151): a scanned or pasted receipt link finds its order by token.
+        const scanned = parseFindInput(input.q?.trim() ?? '');
+        if (scanned?.kind === 'receipt') {
+          list = list.filter((o) => o.receipt.token === scanned.token);
+        } else if (query) {
           // "#012" and "012" find order 12, the way the owner reads the number.
           const numberQuery = query.replace(/^#?0*/, '');
           // 0917 123 4567, +63 917… or 917… find +639171234567 (T126).
@@ -1897,10 +1901,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const token = code.trim();
         const todayDate = manilaDate(now());
         const matches = s.orders.filter((o) => {
-          const codeMatch = parsed
-            ? parsed.kind === 'typed' &&
-              (o.receipt.orderNo === parsed.orderNo || o.receipt.pickupCode === parsed.code)
-            : token.length >= 8 && o.receipt.token === token;
+          const codeMatch = !parsed
+            ? token.length >= 8 && o.receipt.token === token
+            : parsed.kind === 'receipt'
+              ? o.receipt.token === parsed.token
+              : o.receipt.orderNo === parsed.orderNo || o.receipt.pickupCode === parsed.code;
           if (!codeMatch) return false;
           return !isFinal(o.receipt.status) || o.businessDate === todayDate;
         });

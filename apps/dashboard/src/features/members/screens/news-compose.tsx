@@ -9,6 +9,8 @@ import {
   WifiOffIcon,
 } from 'lucide-react';
 import {
+  hasBlockedNewsWord,
+  newsRemoveWords,
   NEWS_AUDIENCES,
   NEWS_BODY_MAX,
   NEWS_LINK_KINDS,
@@ -358,6 +360,10 @@ function Composer({
 
   const titleLen = form.title.length;
   const bodyLen = form.body.length;
+  // The server refuses the same words (invalid_input on the field, T151); the boxes say it as they type.
+  const titleBlocked = hasBlockedNewsWord(form.title);
+  const bodyBlocked = hasBlockedNewsWord(form.body);
+  const wordsOk = !titleBlocked && !bodyBlocked;
   const linkOk = form.link.kind !== 'item' || items.some((i) => i.id === form.link.itemId);
   const canSend =
     online &&
@@ -368,8 +374,9 @@ function Composer({
     bodyLen <= NEWS_BODY_MAX &&
     linkOk &&
     phones > 0 &&
+    wordsOk &&
     whenProblem === null;
-  const canDraft = online && form.title.trim().length > 0;
+  const canDraft = online && wordsOk && form.title.trim().length > 0;
 
   const input = (mode: 'draft' | 'now' | 'later') => ({
     id: editing?.id ?? null,
@@ -505,12 +512,18 @@ function Composer({
               value={form.title}
               maxLength={NEWS_TITLE_MAX + 20}
               placeholder={W.titlePlaceholder}
-              aria-invalid={titleLen > NEWS_TITLE_MAX}
+              aria-invalid={titleLen > NEWS_TITLE_MAX || titleBlocked}
               onChange={(e) => set({ title: e.target.value })}
               className="h-11 text-base md:h-9 md:text-sm"
             />
             <FieldDescription className="flex justify-between gap-3">
-              <span>{W.titleHelp}</span>
+              {titleBlocked ? (
+                <span className="text-destructive-text" role="alert">
+                  {newsRemoveWords.wordsBlocked}
+                </span>
+              ) : (
+                <span>{W.titleHelp}</span>
+              )}
               <span
                 className={cn('tabular-nums', titleLen > NEWS_TITLE_MAX && 'text-destructive-text')}
               >
@@ -526,12 +539,18 @@ function Composer({
               value={form.body}
               maxLength={NEWS_BODY_MAX + 40}
               placeholder={W.bodyPlaceholder}
-              aria-invalid={bodyLen > NEWS_BODY_MAX}
+              aria-invalid={bodyLen > NEWS_BODY_MAX || bodyBlocked}
               onChange={(e) => set({ body: e.target.value })}
               className="min-h-20 text-base md:text-sm"
             />
             <FieldDescription className="flex justify-between gap-3">
-              <span>{bodyLen > 90 ? W.bodyLong : W.bodyHelp}</span>
+              {bodyBlocked ? (
+                <span className="text-destructive-text" role="alert">
+                  {newsRemoveWords.wordsBlocked}
+                </span>
+              ) : (
+                <span>{bodyLen > 90 ? W.bodyLong : W.bodyHelp}</span>
+              )}
               <span
                 className={cn('tabular-nums', bodyLen > NEWS_BODY_MAX && 'text-destructive-text')}
               >
@@ -700,7 +719,7 @@ function Composer({
             <Button
               variant="outline"
               className="h-11 gap-1.5 md:h-9"
-              disabled={!online || helping || test.isPending}
+              disabled={!online || helping || !wordsOk || test.isPending}
               onClick={onTest}
             >
               <BellIcon aria-hidden="true" />

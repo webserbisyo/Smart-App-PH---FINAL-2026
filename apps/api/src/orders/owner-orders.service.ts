@@ -164,7 +164,10 @@ export class OwnerOrdersService {
     q?: string | undefined;
   }): Promise<BoardOrder[]> {
     const where: (SQL | undefined)[] = [eq(orders.tenantId, this.db.shopId)];
-    const q = input.q?.trim().toLowerCase() ?? '';
+    const raw = input.q?.trim() ?? '';
+    const q = raw.toLowerCase();
+    // A scanned or pasted receipt link finds its order by token (T151); tokens keep their case.
+    const scanned = parseFindInput(raw);
     if (input.anyDay) {
       if (!q) throw new ApiFailure('invalid_input', 422);
     } else if (input.from && input.to) {
@@ -174,7 +177,9 @@ export class OwnerOrdersService {
     } else {
       where.push(notInArray(orders.status, FINAL));
     }
-    if (q) {
+    if (scanned?.kind === 'receipt') {
+      where.push(eq(orders.token, scanned.token));
+    } else if (q) {
       // "#012" and "012" find order 12, the way the owner reads the number.
       const numberQuery = q.replace(/^#?0*/, '');
       // 0917 123 4567, +63 917… or 917… find +639171234567 (T126).

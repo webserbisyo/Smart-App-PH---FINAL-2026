@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import {
   CirclePauseIcon,
   CircleCheckIcon,
@@ -15,6 +15,7 @@ import {
 import {
   CUSTOMER_FILTERS,
   errorWords,
+  memberCodeFromLink,
   membersWords,
   MEMBER_SORTS,
   newsWords,
@@ -75,6 +76,8 @@ const W = membersWords;
 // Recharts loads only when the chart shows (T57).
 const ProgressChart = React.lazy(() => import('../progress-chart.js'));
 const PAGE = 30;
+// How long a scanned link must stay the same before it opens (T151).
+const SCAN_SETTLE_MS = 300;
 const CHIP =
   'h-10 gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-10';
 
@@ -98,6 +101,19 @@ export function MembersScreen() {
   const sort: MemberSort = search.sort ?? 'last_order';
   const q = search.q ?? '';
   const stamps = search.stamps ?? null;
+
+  // A Member QR link pasted here or typed by a handheld scanner opens that member's card (T151). A
+  // scanner types in a burst, so the link is read once it stops changing.
+  const navigate = useNavigate();
+  React.useEffect(() => {
+    const code = memberCodeFromLink(q);
+    if (!code) return;
+    const timer = window.setTimeout(
+      () => void navigate({ to: '/m/$code', params: { code }, replace: true }),
+      SCAN_SETTLE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [q, navigate]);
 
   const overview = useMembersOverview();
   const cardQuery = useStampCard();
