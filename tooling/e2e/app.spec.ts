@@ -41,7 +41,7 @@ test.describe('installable shop app', () => {
     await expect
       .poll(() =>
         page.evaluate(async () => {
-          const cache = await caches.open('shop-pages');
+          const cache = await caches.open('shop-pages-2');
           return (await cache.keys()).some((r) => new URL(r.url).pathname === '/kanto-smash/menu');
         }),
       )
