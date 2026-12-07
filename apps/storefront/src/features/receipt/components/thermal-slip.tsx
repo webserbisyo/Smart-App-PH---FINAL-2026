@@ -8,39 +8,19 @@ import {
 } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { formatManilaDateTime, formatOrderNumber } from '../receipt-rules';
+import { slipItems } from '../slip-items';
 import { paymentChip } from '../receipt-look';
 
 export interface ThermalSlipProps {
   readonly order: OrderReceipt;
   readonly storefront: Storefront;
   readonly receiptUrl: string;
+  // The copy that prints (T154): no page id, and its QR always shows.
+  readonly forPrint?: boolean;
 }
 
-export function ThermalSlip({ order, storefront, receiptUrl }: ThermalSlipProps) {
-  const items = useMemo<readonly ThermalReceiptItem[]>(() => {
-    const lines: ThermalReceiptItem[] = order.lines.map((line, idx) => {
-      const parts: string[] = [line.name];
-      if (line.variantLabel) parts.push(`(${line.variantLabel})`);
-      if (line.optionLabels.length > 0) parts.push(`+ ${line.optionLabels.join(', ')}`);
-      if (line.note) parts.push(`[${line.note}]`);
-
-      const name = `${line.qty}x ${parts.join(' ')}`;
-      return {
-        key: `${line.itemId}-${line.variantId}-${idx}`,
-        name,
-        price: formatPeso(line.lineTotal),
-      };
-    });
-    // The delivery fee is a row above the subtotal, so the rows add up to it.
-    if (order.totals.deliveryFee > 0) {
-      lines.push({
-        key: 'delivery-fee',
-        name: words.basket.deliveryFee,
-        price: formatPeso(order.totals.deliveryFee),
-      });
-    }
-    return lines;
-  }, [order.lines, order.totals.deliveryFee]);
+export function ThermalSlip({ order, storefront, receiptUrl, forPrint = false }: ThermalSlipProps) {
+  const items = useMemo<readonly ThermalReceiptItem[]>(() => slipItems(order), [order]);
 
   const dateStr = useMemo(() => formatManilaDateTime(order.placedAt), [order.placedAt]);
   const orderNumStr = useMemo(() => formatOrderNumber(order.orderNo), [order.orderNo]);
@@ -60,7 +40,7 @@ export function ThermalSlip({ order, storefront, receiptUrl }: ThermalSlipProps)
       : {};
 
   return (
-    <div id="receipt-thermal-slip" className="w-full px-1 py-2">
+    <div id={forPrint ? undefined : 'receipt-thermal-slip'} className="w-full px-1 py-2">
       <ThermalReceiptCard
         storeName={storefront.info.name}
         orderId={orderNumStr}
@@ -87,7 +67,7 @@ export function ThermalSlip({ order, storefront, receiptUrl }: ThermalSlipProps)
               </p>
             ) : null}
             {/* One QR on screen (the big one up top, T77 part 7); the printed slip keeps its own. */}
-            <div className="hidden print:block">
+            <div className={forPrint ? 'flex justify-center' : 'hidden print:block'}>
               <QRCode value={receiptUrl} size={100}>
                 <QRCodeSvg className="rounded-sm" />
               </QRCode>

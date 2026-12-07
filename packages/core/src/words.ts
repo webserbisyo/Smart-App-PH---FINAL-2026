@@ -738,13 +738,6 @@ export const words = {
       callShop: (shop: string) => `Call ${shop}`,
       copied: 'Copied your order. Paste it in Messenger.',
     },
-    messenger: {
-      text: 'Send your order details to the shop on Messenger.',
-      button: 'Continue in Messenger',
-      copied: 'Copied. Paste it in Messenger.',
-      pasteThis: 'Copy this and paste it in Messenger:',
-      copy: 'Copy',
-    },
     actions: {
       orderAgain: 'Order again',
       more: 'More actions',
@@ -2142,7 +2135,7 @@ export const ordersWords = {
     label: 'Open your Page inbox in Messenger',
     orderLine: (orderNo: string, total: string, name: string) =>
       `Order ${orderNo} · ${total} · ${name}`,
-    copied: (line: string) => `Copied “${line}”. Paste it in Messenger.`,
+    copied: (orderNo: string) => `Order ${orderNo} copied. Paste it in Messenger.`,
     opened: 'Opening your Page inbox in Messenger.',
   },
   // The order chat on the owner's side (T87): the customer's thread, mirrored, with the checks at the bottom.

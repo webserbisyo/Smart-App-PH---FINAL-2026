@@ -1,0 +1,112 @@
+// The full order summary as plain text (T154): one source for Copy order details, Continue in Messenger
+// and the owner's Messenger button, so all three say the same thing. Never the customer's address or
+// phone (privacy wall): the shop already has them, and the text can be pasted anywhere.
+import { orderSummaryWords as W } from '../order-summary-words.js';
+
+export { receiptContactWords } from '../order-summary-words.js';
+import type { OrderReceipt } from '../schemas/order.js';
+import { words } from '../words.js';
+import { formatPeso } from './money.js';
+import { receiptDate } from './time.js';
+
+/** Lines past this many fold into "+ N more items", so a Messenger link stays short. */
+export const SUMMARY_MAX_LINES = 15;
+
+export type OrderSummaryInput = Pick<
+  OrderReceipt,
+  | 'orderNo'
+  | 'type'
+  | 'placedAt'
+  | 'scheduledAt'
+  | 'customerName'
+  | 'lines'
+  | 'totals'
+  | 'paymentMethod'
+  | 'paymentStatus'
+  | 'pickupCode'
+  | 'rewardTitle'
+  | 'note'
+>;
+
+/** "#012": the order number as the owner and customer see it. */
+export function summaryOrderNo(orderNo: number): string {
+  return `#${String(Math.max(1, Math.floor(orderNo))).padStart(3, '0')}`;
+}
+
+/** The payment state in words: an unpaid cash-on-delivery order reads "Pay on delivery". */
+export function paymentStateWord(
+  order: Pick<OrderReceipt, 'paymentMethod' | 'paymentStatus'>,
+): string {
+  return order.paymentStatus === 'unpaid' && order.paymentMethod === 'cod'
+    ? words.shop.paymentStatus.unpaidCod
+    : words.shop.paymentStatus[order.paymentStatus];
+}
+
+/** One receipt line's name with its version and add-ons: "Ube Milk Tea (Large) + Pearls, Cream". */
+export function summaryLineName(line: OrderReceipt['lines'][number]): string {
+  const parts = [line.name];
+  if (line.variantLabel) parts.push(`(${line.variantLabel})`);
+  if (line.optionLabels.length > 0) parts.push(`+ ${line.optionLabels.join(', ')}`);
+  return parts.join(' ');
+}
+
+/** A tel: link with only the digits and a leading +, so every phone dials it. */
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
+}
+
+export function orderSummaryText(input: {
+  readonly shopName: string;
+  readonly order: OrderSummaryInput;
+  readonly receiptUrl: string;
+}): string {
+  const { shopName, order, receiptUrl } = input;
+  const t = order.totals;
+  const when =
+    order.scheduledAt && order.type !== 'walk_in' ? receiptDate(order.scheduledAt) : null;
+  const shown = order.lines.slice(0, SUMMARY_MAX_LINES);
+  const hidden = order.lines.length - shown.length;
+
+  const items = shown.flatMap((line) => {
+    const row = W.line(line.qty, summaryLineName(line), formatPeso(line.lineTotal));
+    return line.note.trim() ? [row, W.lineNote(line.note.trim())] : [row];
+  });
+  if (hidden > 0) items.push(W.more(hidden));
+
+  const money = [
+    t.deliveryFee > 0 || t.discount > 0 ? W.subtotal(formatPeso(t.subtotal)) : null,
+    t.deliveryFee > 0 ? W.deliveryFee(formatPeso(t.deliveryFee)) : null,
+    t.discount > 0 ? W.discount(formatPeso(t.discount)) : null,
+    order.rewardTitle ? W.reward(order.rewardTitle) : null,
+    W.total(formatPeso(t.total)),
+    W.payment(words.shop.paymentMethod[order.paymentMethod], paymentStateWord(order)),
+  ];
+
+  const blocks: (string | null)[][] = [
+    [
+      W.heading(shopName, summaryOrderNo(order.orderNo)),
+      W.placed(receiptDate(order.placedAt)),
+      W.how(words.shop.orderType[order.type], when),
+      W.name(order.customerName),
+    ],
+    [...items, order.note?.trim() ? W.orderNote(order.note.trim()) : null],
+    money,
+    [W.code(order.pickupCode), W.receipt(receiptUrl)],
+  ];
+  return blocks
+    .map((block) => block.filter((row): row is string => row !== null).join('\n'))
+    .filter((block) => block.length > 0)
+    .join('\n\n');
+}
+
+/**
+ * The receipt paper colours (tokens.css --paper, --paper-foreground, light --muted-foreground and
+ * --border-strong), for pictures drawn on the server where CSS variables don't exist (the saved receipt
+ * image, T154). Keep in step with tokens.css.
+ */
+export const RECEIPT_PAPER = {
+  paper: 'oklch(0.979 0.008 91.5)',
+  ink: 'oklch(0.27 0 0)',
+  muted: 'oklch(0.45 0 0)',
+  rule: 'oklch(0.75 0 0)',
+} as const;

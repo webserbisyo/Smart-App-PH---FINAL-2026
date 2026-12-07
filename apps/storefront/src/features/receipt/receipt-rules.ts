@@ -76,24 +76,10 @@ export function formatCountdown(
   };
 }
 
-export interface MessengerOrderInput {
-  readonly orderNo: number;
-  readonly lineCount: number;
-  readonly totalFormatted: string;
-  readonly receiptUrl: string;
-}
-
 /**
- * Generates customer Messenger message text.
- * CRITICAL RULE (Prompt section 5 / Founder decision):
- * Must NEVER include customer address or phone number.
+ * The shop's m.me link with the order as its text (Meta's m.me `text` parameter). Messenger apps that
+ * support it put the text in the message box; the copy on tap covers the ones that don't.
  */
-export function buildMessengerOrderText(input: MessengerOrderInput): string {
-  const num = formatOrderNumber(input.orderNo);
-  const summary = words.checkout.itemsSummary(Math.max(1, input.lineCount), input.totalFormatted);
-  return `${words.receipt.orderLabel} ${num} · ${summary} · ${input.receiptUrl}`;
-}
-
 export function buildMessengerUrl(pageIdOrUsername: string, text: string): string {
   const cleanId = pageIdOrUsername.trim().replace(/^@/, '');
   return `https://m.me/${encodeURIComponent(cleanId)}?text=${encodeURIComponent(text)}`;

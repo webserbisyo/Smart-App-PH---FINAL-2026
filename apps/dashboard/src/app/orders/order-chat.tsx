@@ -637,7 +637,9 @@ export function ChatFooter({
         ) : null}
         {closed ? W.lockedClosed : W.locked}
       </p>
-      {closed ? null : <MessengerOrderButton order={order} className="shrink-0 bg-card" />}
+      {closed ? null : (
+        <MessengerOrderButton order={order} detail={detail} className="shrink-0 bg-card" />
+      )}
     </div>
   );
 }

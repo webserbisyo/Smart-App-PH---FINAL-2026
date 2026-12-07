@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react';
 import {
   PROOFS_PER_ORDER,
-  formatPeso,
   imageSources,
   orderProofs,
   words,
@@ -17,7 +16,9 @@ import { ShopLogo } from '@smartapp/ui/compositions/shop-logo';
 import { copyText } from '@smartapp/ui/lib/copy-text';
 import { LockIcon, PhoneIcon, XIcon } from 'lucide-react';
 import { useShop } from '../../shell/components/shop-context';
-import { buildMessengerOrderText, buildMessengerUrl, formatOrderNumber } from '../receipt-rules';
+import { buildMessengerUrl, formatOrderNumber } from '../receipt-rules';
+// Its own module (T154), so only the receipt carries the summary words.
+import { orderSummaryText, receiptContactWords, telHref } from '@smartapp/core/rules/order-summary';
 import { OrderThread } from './order-thread';
 import { ProofUploader } from './proof-uploader';
 
@@ -54,12 +55,8 @@ export function ChatSheet({ open, onOpenChange, order, receiptUrl, payOpen }: Ch
   const orderNo = formatOrderNumber(order.orderNo);
   const sent = orderProofs(order.messages).length;
 
-  const orderText = buildMessengerOrderText({
-    orderNo: order.orderNo,
-    lineCount: order.lines.length,
-    totalFormatted: formatPeso(order.totals.total),
-    receiptUrl,
-  });
+  // The full order (T154), the same text as Copy order details.
+  const orderText = orderSummaryText({ shopName: info.name, order, receiptUrl });
   const messengerUrl = messengerName ? buildMessengerUrl(messengerName, orderText) : null;
   // The link opens Messenger by itself; the copy is a spare in case the text does not carry over.
   const copyForMessenger = () => {
@@ -108,8 +105,24 @@ export function ChatSheet({ open, onOpenChange, order, receiptUrl, payOpen }: Ch
         <LockIcon aria-hidden="true" className="size-4 shrink-0" />
         <p className="min-w-0 flex-1">
           {sent > 0 ? `${C.used(sent, PROOFS_PER_ORDER)} ` : null}
-          {messengerUrl || !phone ? C.locked : C.lockedNoMessenger}
+          {
+            receiptContactWords.locked[
+              messengerUrl && phone ? 'both' : messengerUrl ? 'messenger' : phone ? 'call' : 'none'
+            ]
+          }
         </p>
+        {phone && messengerUrl ? (
+          <Button
+            variant="outline"
+            size="icon"
+            nativeButton={false}
+            render={<a href={telHref(phone)} />}
+            aria-label={C.callShop(info.name)}
+            className="size-11 shrink-0 rounded-full bg-card"
+          >
+            <PhoneIcon aria-hidden="true" className="size-4" />
+          </Button>
+        ) : null}
         {messengerUrl ? (
           <Button
             variant="outline"
@@ -125,7 +138,7 @@ export function ChatSheet({ open, onOpenChange, order, receiptUrl, payOpen }: Ch
           <Button
             variant="outline"
             nativeButton={false}
-            render={<a href={`tel:${phone}`} />}
+            render={<a href={telHref(phone)} />}
             aria-label={C.callShop(info.name)}
             className="h-11 shrink-0 gap-1.5 rounded-full bg-card px-3.5"
           >
