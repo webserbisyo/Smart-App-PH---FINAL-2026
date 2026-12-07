@@ -2128,7 +2128,7 @@ export const pushCampaigns = pgTable(
     index('push_campaigns_item').using('btree', table.linkItemId.asc().nullsLast().op('uuid_ops')),
     index('push_campaigns_list').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast().op('uuid_ops'),
       table.createdAt.desc().nullsFirst().op('uuid_ops'),
     ),
     index('push_campaigns_removed_by').using(
