@@ -326,7 +326,8 @@ export function ImageUploadRow({
   return (
     <FileUpload
       accept={UPLOAD_ACCEPT}
-      maxFiles={1}
+      // No maxFiles: File Upload keeps every accepted file, so with maxFiles={1} a second pick on the same
+      // page (Replace) was turned away. The input takes one file (no `multiple`) and onFiles uses the first.
       label={label}
       disabled={locked}
       onAccept={(files) => void onFiles(files)}

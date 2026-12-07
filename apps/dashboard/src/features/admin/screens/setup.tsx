@@ -236,7 +236,8 @@ function SetupForm({ initial }: { initial: PlatformSetup }) {
                 />
               </Field>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/* One QR row under the other: side by side they are too narrow for their buttons. */}
+            <div className="flex flex-col gap-4">
               {PLAN_PAY_METHODS.map((m) => (
                 <SetupQrRow
                   key={m}
