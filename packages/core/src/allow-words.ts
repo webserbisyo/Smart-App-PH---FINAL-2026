@@ -1,14 +1,11 @@
 // Asking for notifications and getting back after Don't Allow (T149). Its own file, so pages that never
 // ask carry none of these words in their first JS.
 export const allowWords = {
-  // Before the phone's own question: phones never ask a second time after Don't Allow.
-  allowTitle: 'Next, your phone asks',
-  allowBody: (shop: string) =>
-    `Tap Allow so ${shop} can tell you when your order is ready and when a stamp lands. If you tap Don't Allow, you can only turn them on later in your phone's Settings.`,
-  allowGo: 'Continue',
+  // One line beside the button, in place of our old note before the phone's question (T155, was T149): the
+  // phone never asks a second time after Don't Allow, so the customer knows to tap Allow. No extra tap.
+  phoneAsks: 'Your phone asks next. Tap Allow.',
   // News on, but the phone said no: the Settings steps show above the switch.
   blocked: 'Notifications are blocked on this phone. The steps above turn them on.',
-  allowLater: 'Not now',
   // After Don't Allow: the steps for this phone. The switch comes back by itself when they return.
   deniedTitle: 'Notifications are blocked here. To turn them on:',
   steps: {

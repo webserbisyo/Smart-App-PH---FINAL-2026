@@ -32,15 +32,14 @@ export const getAppWords = {
   },
   notify: {
     title: 'Turn on notifications',
-    hint: 'For your orders, stamps and rewards. Shop news stays off unless you tick it.',
-    stampHint: 'For your orders, stamps and rewards, plus shop news for the welcome stamp.',
-    // The Shop news tick (T145): unticked until the customer ticks it; the welcome stamp needs it.
-    newsStamp: 'Send me shop news',
-    newsStampHelp:
-      'Needed for the welcome stamp. At most 1 a day. Turn it off any time, your stamp stays.',
-    newsPlain: 'Also send me shop news',
-    newsPlainHelp: 'New items and deals, at most 1 a day. Order updates come either way.',
+    hint: 'For your orders, stamps, rewards and shop news.',
+    stampHint: 'One tap turns on order updates and shop news, and your welcome stamp lands.',
+    // One button for both (T155): the line under it says shop news comes too and the phone asks next.
+    line: 'Includes shop news, at most 1 a day. Turn news off any time in Account.',
+    stampLine:
+      'Includes shop news, at most 1 a day. Turn news off any time in Account, your stamp stays.',
     turnOn: 'Turn on notifications',
+    turnOnStamp: 'Turn on and get my stamp',
     getStamp: 'Get my stamp',
     busy: 'Turning on…',
     done: 'Notifications are on',

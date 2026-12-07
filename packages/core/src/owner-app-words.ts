@@ -84,17 +84,6 @@ export const ownerAppWords = {
     done: 'Alerts are on for this device',
   },
 
-  // Our note before the phone's own question: phones never ask again after Don't Allow.
-  allow: {
-    title: 'Next, your phone asks',
-    body: 'Tap Allow so new orders reach you. If you tap Don’t Allow, you can only turn alerts on later in your phone’s Settings.',
-    titleComputer: 'Next, your browser asks',
-    bodyComputer:
-      'Click Allow so new orders reach you. If you click Block, you can only turn alerts on later in the browser’s site settings.',
-    go: 'Continue',
-    later: 'Not now',
-  },
-
   // After Don't Allow: the steps for this device. The page checks again when the owner comes back.
   denied: {
     title: 'Alerts are blocked here. To turn them on:',

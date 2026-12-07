@@ -17,7 +17,6 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import {
   deniedGuide,
-  notYetAsked,
   SAMPLE_DEVICE,
   showSampleAlert,
   subscribeDevice,
@@ -47,7 +46,7 @@ interface Step {
 
 /**
  * Order alerts on this phone or computer (launch phase 5 Q2, guided in T153): add Smart App to the Home Screen
- * (needed on iPhone, optional elsewhere), turn alerts on with our note before the phone asks, then a test
+ * (needed on iPhone, optional elsewhere), turn alerts on (the phone asks straight away, T155), then a test
  * alert. Computers also get a QR to set up the phone. The email switches below stay as they are.
  */
 export function DeviceAlertsCard() {
@@ -58,7 +57,6 @@ export function DeviceAlertsCard() {
   const denied = useSyncExternalStore<DeniedGuide>(noSubscribe, deniedGuide, () => 'computer');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
   const [tested, setTested] = useState(false);
   const save = useSetDeviceAlerts();
@@ -68,7 +66,6 @@ export function DeviceAlertsCard() {
   const on = here.on;
 
   async function change(next: boolean) {
-    setAsking(false);
     setBusy(true);
     setFailed(false);
     try {
@@ -150,42 +147,17 @@ export function DeviceAlertsCard() {
     optional: false,
     body: (
       <div className="flex flex-col gap-3">
-        {asking ? (
-          <div
-            role="group"
-            aria-labelledby="alerts-allow-title"
-            className="flex flex-col gap-3 rounded-lg bg-info-soft p-3 text-info-soft-foreground"
-          >
-            <p id="alerts-allow-title" className="font-semibold">
-              {phone ? W.allow.title : W.allow.titleComputer}
-            </p>
-            <p className="text-sm">{phone ? W.allow.body : W.allow.bodyComputer}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button autoFocus className="h-11 px-5" onClick={() => void change(true)}>
-                {W.allow.go}
-              </Button>
-              <Button variant="outline" className="h-11 px-5" onClick={() => setAsking(false)}>
-                {W.allow.later}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <SwitchRow
-            id="notify-device"
-            icon={<BellRingIcon />}
-            label={W.turnOn.label}
-            help={switchLine}
-            checked={on}
-            disabled={
-              here.state !== 'ready' || busy || here.key.isPending || here.alerts.isFetching
-            }
-            onCheckedChange={(next) => {
-              // Our note first: a Don't Allow can't be asked again (T149, T153).
-              if (next && notYetAsked()) setAsking(true);
-              else void change(next);
-            }}
-          />
-        )}
+        <SwitchRow
+          id="notify-device"
+          icon={<BellRingIcon />}
+          label={W.turnOn.label}
+          help={switchLine}
+          checked={on}
+          disabled={here.state !== 'ready' || busy || here.key.isPending || here.alerts.isFetching}
+          // The phone's Allow comes straight from this tap (T155: no note first; the hint above says
+          // to choose Allow).
+          onCheckedChange={(next) => void change(next)}
+        />
         {here.state === 'denied' ? <DeniedSteps guide={denied} /> : null}
       </div>
     ),

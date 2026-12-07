@@ -35,13 +35,13 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { ShopImage } from '@smartapp/ui/compositions/shop-image';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import {
-  useAllowFirst,
+  askPhone,
   enablePush,
   refreshPushState,
   usePushState,
   type PushState,
 } from '../install/push';
-import { AllowNote, DeniedSteps } from '../install/components/allow-first';
+import { DeniedSteps } from '../install/components/allow-first';
 
 const W = shopNewsWords;
 const ROW = 'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5';
@@ -173,7 +173,6 @@ function SettingsBody({
   const on = useTurnOnPhonePush(slug);
   const off = useTurnOffPhonePush(slug);
   const online = useOnline();
-  const allowFirst = useAllowFirst();
   const pushKey = usePushKey(state === 'ask' || state === 'granted');
   // Allowed on the phone, but no push address for this shop (turned off here, or dropped): Turn on again.
   const shown: PushState = state === 'granted' && !phoneOn && !loading ? 'ask' : state;
@@ -181,25 +180,37 @@ function SettingsBody({
   const failed = () =>
     notify({ title: navigator.onLine ? words.errors.unknown : W.offline, tone: 'error' });
 
-  // Our note first, then the phone's question on Continue (T149). Only a real Allow goes on; Don't Allow
-  // shows the Settings steps (the state reads the phone again), Not now does nothing.
-  async function turnOn() {
+  // One button for both (T155): the phone's Allow comes straight from this tap (no note of ours first), then
+  // order updates and shop news turn on together. Don't Allow shows the Settings steps (the state reads the
+  // phone again); the Shop news switch below still turns news off on its own.
+  function turnOn() {
     setAsking(true);
-    const answer = await allowFirst.ask();
-    if (answer !== 'granted') {
-      setAsking(false);
-      return;
-    }
-    const result = await enablePush(pushKey.data?.key ?? null).catch(() => null);
-    if (!result?.ok) {
-      setAsking(false);
-      if (!result) failed();
-      return;
-    }
-    on.mutate(undefined, {
-      onSuccess: () => notify({ title: W.turnedOn, tone: 'success' }),
-      onError: failed,
-      onSettled: () => setAsking(false),
+    void askPhone().then(async (answer) => {
+      if (answer !== 'granted') {
+        setAsking(false);
+        return;
+      }
+      const result = await enablePush(pushKey.data?.key ?? null).catch(() => null);
+      if (!result?.ok) {
+        setAsking(false);
+        if (!result) failed();
+        return;
+      }
+      on.mutate(undefined, {
+        onSuccess: () => {
+          if (news) {
+            notify({ title: W.turnedOn, tone: 'success' });
+            return;
+          }
+          save.mutate(true, {
+            onSuccess: (saved) =>
+              notify({ title: saved.news ? W.turnedOnBoth : W.turnedOn, tone: 'success' }),
+            onError: () => notify({ title: W.turnedOn, tone: 'success' }),
+          });
+        },
+        onError: failed,
+        onSettled: () => setAsking(false),
+      });
     });
   }
 
@@ -210,11 +221,12 @@ function SettingsBody({
     });
   }
 
-  // News on asks the phone first when it hasn't answered; a Done toast only when the server kept it (T149).
-  async function setNews(next: boolean) {
-    if (next) {
-      const answer = await allowFirst.ask();
-      if (answer !== 'granted') return;
+  // News on while this phone gets nothing yet turns on both, like the button (T155). A Done toast only when
+  // the server kept it (T149).
+  function setNews(next: boolean) {
+    if (next && shown !== 'granted') {
+      turnOn();
+      return;
     }
     save.mutate(next, {
       onSuccess: (result) => {
@@ -231,13 +243,13 @@ function SettingsBody({
 
   return (
     <>
-      {allowFirst.prompt ? <AllowNote shopName={shopName} {...allowFirst.prompt} /> : null}
       <PushUpdatesCard
         state={shown}
         asking={asking || off.isPending}
         disabled={!online || loading}
-        onTurnOn={() => void turnOn()}
+        onTurnOn={turnOn}
         onTurnOff={turnOff}
+        turnOnHelp={state === 'ask' ? `${W.turnOnHelp} ${allowWords.phoneAsks}` : W.turnOnHelp}
         blockedBody={state === 'denied' ? <DeniedSteps shopName={shopName} /> : undefined}
         blockedAction={
           state === 'needs_install' ? (
@@ -255,7 +267,7 @@ function SettingsBody({
         checked={news}
         state={state}
         disabled={loading || save.isPending || asking || !online}
-        onCheckedChange={(next) => void setNews(next)}
+        onCheckedChange={setNews}
       />
       {!online ? <p className="text-sm text-muted-foreground">{W.offline}</p> : null}
     </>

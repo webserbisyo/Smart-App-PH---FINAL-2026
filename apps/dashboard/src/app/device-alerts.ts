@@ -21,11 +21,6 @@ export function deviceAlertState(): DeviceAlertState {
   return Notification.permission === 'denied' ? 'denied' : 'ready';
 }
 
-/** The browser has not asked yet: our note goes first, since a Don't Allow can't be asked again (T153). */
-export function notYetAsked(): boolean {
-  return 'Notification' in window && Notification.permission === 'default';
-}
-
 export const DENIED_GUIDES = ['iphone', 'android', 'computer'] as const;
 export type DeniedGuide = (typeof DENIED_GUIDES)[number];
 
