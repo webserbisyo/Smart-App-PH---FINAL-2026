@@ -215,9 +215,11 @@ describe('pushes and owner emails (phase 5)', () => {
       .expect(409);
     expect(refused.body.code).toBe('push_not_reached');
 
+    const isAlert = (p: (typeof pushes.sent)[number]) =>
+      p.target.endpoint === ownerDevice.endpoint && !p.body.includes('owner-test');
     const placed = await place(shop);
-    await until(() => pushes.sent.some((p) => p.target.endpoint === ownerDevice.endpoint));
-    const alert = pushes.sent.find((p) => p.target.endpoint === ownerDevice.endpoint);
+    await until(() => pushes.sent.some(isAlert));
+    const alert = pushes.sent.find(isAlert);
     const alertMessage = MessageSchema.parse(JSON.parse(alert?.body ?? '{}'));
     expect(alertMessage.notification.title).toMatch(/^New order #\d{3} · ₱150$/);
     // First name only: never the full name, phone or address.
