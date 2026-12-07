@@ -15,6 +15,16 @@ declare const self: ServiceWorkerGlobalScope;
 
 const DAY = 24 * 60 * 60;
 
+const SHOP_PAGES = 'shop-pages-2';
+// The cache before 2026-12-07, which could hold two copies of one page (see the shop pages rule below).
+const OLD_SHOP_PAGES = 'shop-pages';
+
+function withoutSearch(address: string): string {
+  const url = new URL(address);
+  url.search = '';
+  return url.href;
+}
+
 function isPageRequest(request: Request, url: URL): boolean {
   return request.headers.get('RSC') !== '1' && !url.searchParams.has('_rsc');
 }
@@ -45,10 +55,15 @@ const runtimeCaching: RuntimeCaching[] = [
     // Never opened before: the network, then the offline page.
     matcher: ({ request, url, sameOrigin }) =>
       sameOrigin && keepsOffline(url.pathname) && isPageRequest(request, url),
+    // One saved copy per page, kept under its address without the ?part (2026-12-07). The old cache matched
+    // with ignoreSearch, so `/<shop>` and `/<shop>?fresh=8` were two copies and the older one always opened:
+    // a new look never showed in the installed app.
     handler: new StaleWhileRevalidate({
-      cacheName: 'shop-pages',
-      matchOptions: { ignoreSearch: true },
-      plugins: [new ExpirationPlugin({ maxEntries: 40, maxAgeSeconds: 7 * DAY })],
+      cacheName: SHOP_PAGES,
+      plugins: [
+        { cacheKeyWillBeUsed: ({ request }) => withoutSearch(request.url) },
+        new ExpirationPlugin({ maxEntries: 40, maxAgeSeconds: 7 * DAY }),
+      ],
     }),
   },
   // Every other page goes to the network; one that can't load shows the offline page.
@@ -72,6 +87,11 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// This version's pages live in SHOP_PAGES; the old copies go once it takes over.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.delete(OLD_SHOP_PAGES));
+});
 
 // This version's name (the offline page's revision, which follows the shop app's own files), so the page
 // shows "New version ready" once per version and never again after a Refresh that landed early (T130).
