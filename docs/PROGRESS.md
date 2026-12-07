@@ -191,6 +191,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Shop changes reach the installed app: a new look, menu, hours or prices show on the next open or when the customer comes back to the app (T150)
 - [x] Remove sent News, News word check, Member QR on every build, scanned QR links in Members and Orders search (T151, 2026-12-07)
 - [x] Members count badge from 3 members, Editor note while hidden (T152, 2026-12-07)
+- [x] Owners get order alerts on their phone: Home Screen steps, Allow note, Don't Allow help, test alert, phone QR on computers, Home and checklist nudges (T153, 2026-12-07)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate; Enforce SSL on live Supabase (T142, to-do in `launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off

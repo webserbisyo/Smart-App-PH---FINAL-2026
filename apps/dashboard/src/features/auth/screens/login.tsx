@@ -1,13 +1,14 @@
 import { words } from '@smartapp/core';
+import type { LoginNextPath } from '@/app/guards';
 import { usePageTitle } from '@/app/use-page-title';
 import { AuthFrame } from '../auth-frame.js';
 import { LoginForm } from '../login-form.js';
 
-export function LoginScreen() {
+export function LoginScreen({ next }: { next?: LoginNextPath | undefined }) {
   usePageTitle(words.auth.loginTitle);
   return (
     <AuthFrame>
-      <LoginForm />
+      <LoginForm next={next} />
     </AuthFrame>
   );
 }

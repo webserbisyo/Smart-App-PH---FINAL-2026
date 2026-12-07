@@ -90,6 +90,7 @@ export class OwnerHomeService {
     const r = await this.read();
     const sf = r.shop.storefront;
     const upcoming = await this.upcoming(r.now);
+    const alertDevices = await this.alertDevices();
     return HomeSummarySchema.parse({
       ...buildHomeSummary({
         now: r.now,
@@ -106,12 +107,13 @@ export class OwnerHomeService {
           hours: sf.hours.length,
           payments: sf.payments.length,
           stampCardOn: sf.stampCard.status !== 'off',
+          alertDevices,
           anyOrder: r.sales.length > 0 || (await this.anyOrder()),
         }),
       }),
       upcoming: upcoming.list,
       upcomingCount: upcoming.count,
-      alertDevices: await this.alertDevices(),
+      alertDevices,
     });
   }
 

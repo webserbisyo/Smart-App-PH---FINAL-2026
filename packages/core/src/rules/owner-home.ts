@@ -923,6 +923,8 @@ export interface SetupInput {
   hours: number;
   payments: number;
   stampCardOn: boolean;
+  // Owner devices with order alerts on (T153).
+  alertDevices: number;
   anyOrder: boolean;
 }
 
@@ -934,6 +936,7 @@ export function setupSteps(input: SetupInput): HomeSetupStepState[] | null {
     hours: input.hours > 0,
     payments: input.payments > 0,
     stamp_card: input.stampCardOn,
+    alerts: input.alertDevices > 0,
     first_order: input.anyOrder,
   };
   const steps: HomeSetupStepState[] = [
@@ -942,6 +945,7 @@ export function setupSteps(input: SetupInput): HomeSetupStepState[] | null {
     { step: 'hours', done: done.hours },
     { step: 'payments', done: done.payments },
     { step: 'stamp_card', done: done.stamp_card },
+    { step: 'alerts', done: done.alerts },
     { step: 'first_order', done: done.first_order },
   ];
   return steps.every((s) => s.done) ? null : steps;

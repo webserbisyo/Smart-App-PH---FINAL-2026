@@ -176,6 +176,7 @@ export function createHomeMock(deps: HomeMockDeps): {
               hours: sf.hours.length,
               payments: sf.payments.length,
               stampCardOn: sf.stampCard.status !== 'off',
+              alertDevices,
               anyOrder: r.sales.length > 0,
             }),
           }),

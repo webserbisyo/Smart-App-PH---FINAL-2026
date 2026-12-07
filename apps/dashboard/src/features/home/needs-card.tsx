@@ -18,6 +18,7 @@ import {
   formatClock,
   formatPeso,
   homeWords,
+  ownerAppWords,
   ticketTime,
   words,
   type BoardOrder,
@@ -142,6 +143,7 @@ export function NeedsCard({
   soldOut,
   storagePercent,
   now,
+  alertsHereOnly = false,
   shown = 4,
   className,
 }: {
@@ -150,6 +152,8 @@ export function NeedsCard({
   soldOut: readonly HomeSoldOut[];
   storagePercent: number;
   now: Date;
+  // Another device has alerts, this phone doesn't (T153).
+  alertsHereOnly?: boolean;
   shown?: number;
   className?: string | undefined;
 }) {
@@ -170,7 +174,11 @@ export function NeedsCard({
             </IconTile>
           </ItemMedia>
           <ItemContent className="min-w-0">
-            <ItemTitle className="font-semibold">{W.rows[need.kind](need.count)}</ItemTitle>
+            <ItemTitle className="font-semibold">
+              {need.kind === 'alerts' && alertsHereOnly
+                ? ownerAppWords.homeHere
+                : W.rows[need.kind](need.count)}
+            </ItemTitle>
             <ItemDescription className="truncate">
               {detail(need, orders, soldOut, storagePercent, now)}
             </ItemDescription>

@@ -2649,6 +2649,9 @@ export const pushWords = {
     payment: (no: string) => `Payment photo to check · ${no}`,
     paymentBody: (name: string, total: string) =>
       `${name} sent ${total}. Check it, then tap Yes or No.`,
+    // Send a test alert (T153).
+    testTitle: 'Test alert from Smart App',
+    testBody: 'Alerts work on this device. New orders and payment photos will show like this.',
   },
   orderType: { walk_in: 'Walk-in', pickup: 'Pickup', delivery: 'Delivery' },
   email: {
@@ -3938,14 +3941,6 @@ export const settingsWords = {
     sendToBad: 'Type an email address, like you@example.com.',
     sendToHelp: 'Usually your login email. A shared shop inbox works too.',
     // New-order alerts on this phone or laptop (launch phase 5, Q2).
-    deviceCard: 'Alerts on this device',
-    deviceAlerts: 'New orders and payment photos',
-    deviceAlertsHelp: 'A notice on this phone or laptop, even with the screen off',
-    deviceOn: 'Alerts are on for this device.',
-    deviceIphone:
-      'On iPhone, add the dashboard to your Home Screen first, then open it from there.',
-    deviceDenied: 'Notifications are blocked for this site. Allow them in your browser settings.',
-    deviceUnsupported: 'This browser can’t show alerts. Try Chrome, Edge or Safari.',
     deviceFailed: 'Alerts didn’t turn on. Check your connection, then try again.',
     deviceTurnedOn: 'Alerts turned on',
     deviceTurnedOff: 'Alerts turned off',
@@ -4280,6 +4275,7 @@ export const homeWords = {
       hours: { title: 'Opening hours', hint: () => 'So customers know when to order' },
       payments: { title: 'How customers pay', hint: () => 'GCash, Maya, cash' },
       stamp_card: { title: 'Turn on the stamp card', hint: () => 'Members come back for it' },
+      alerts: { title: 'Get order alerts on your phone', hint: () => 'So no order waits unseen' },
       first_order: { title: 'Get your first order', hint: () => 'Share your link or the QR' },
     },
     go: 'Open',

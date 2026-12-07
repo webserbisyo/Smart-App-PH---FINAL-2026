@@ -1,5 +1,6 @@
 // New-order alerts on this phone or laptop (launch phase 5, Q2): the browser side. The push worker
 // (/push-sw.js) is registered only when the owner turns alerts on.
+import { isIosDevice as isIos, isStandalone } from './install.js';
 
 export const DEVICE_ALERT_STATES = ['unsupported', 'needs_install', 'denied', 'ready'] as const;
 export type DeviceAlertState = (typeof DEVICE_ALERT_STATES)[number];
@@ -7,18 +8,6 @@ export type DeviceAlertState = (typeof DEVICE_ALERT_STATES)[number];
 const WORKER = '/push-sw.js';
 // Sample data has no push key: "this device" is one switch, kept under this name.
 export const SAMPLE_DEVICE = 'sample-device';
-
-function isIos(): boolean {
-  const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-}
-
-function isStandalone(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    Reflect.get(navigator, 'standalone') === true
-  );
-}
 
 export function deviceAlertState(): DeviceAlertState {
   if (
@@ -30,6 +19,37 @@ export function deviceAlertState(): DeviceAlertState {
   }
   if (isIos() && !isStandalone()) return 'needs_install';
   return Notification.permission === 'denied' ? 'denied' : 'ready';
+}
+
+/** The browser has not asked yet: our note goes first, since a Don't Allow can't be asked again (T153). */
+export function notYetAsked(): boolean {
+  return 'Notification' in window && Notification.permission === 'default';
+}
+
+export const DENIED_GUIDES = ['iphone', 'android', 'computer'] as const;
+export type DeniedGuide = (typeof DENIED_GUIDES)[number];
+
+/** Which Settings steps fit this device after Don't Allow. */
+export function deniedGuide(): DeniedGuide {
+  if (isIos()) return 'iphone';
+  return /Android/.test(navigator.userAgent) ? 'android' : 'computer';
+}
+
+/**
+ * The test alert on sample data (no push key, T153): the page shows the notice itself through the push worker
+ * when there is one, else straight from the page (desktop browsers).
+ */
+export async function showSampleAlert(title: string, body: string): Promise<void> {
+  const reg = await registration();
+  if (reg) {
+    await reg.showNotification(title, { body, icon: '/icon-192.png', tag: 'owner-test' });
+    return;
+  }
+  const notice = new Notification(title, { body, icon: '/icon-192.png', tag: 'owner-test' });
+  notice.onclick = () => {
+    window.focus();
+    notice.close();
+  };
 }
 
 const listeners = new Set<() => void>();

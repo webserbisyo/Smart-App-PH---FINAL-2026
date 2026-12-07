@@ -23,6 +23,7 @@ export interface ApiOwnerSettingsOptions {
 
 const OkSchema = z.object({ ok: z.literal(true) });
 const OnSchema = z.object({ on: z.boolean() });
+const SentSchema = z.object({ sent: z.boolean() });
 const PushKeySchema = z.object({ key: z.string().nullable() });
 
 export function createApiOwnerSettingsAdapter({
@@ -66,6 +67,7 @@ export function createApiOwnerSettingsAdapter({
     getDeviceAlerts: (input) => call('/owner/push/check', OnSchema, 'POST', input),
     turnOnDeviceAlerts: (input) => call('/owner/push', OnSchema, 'POST', input),
     turnOffDeviceAlerts: (input) => call('/owner/push/off', OnSchema, 'POST', input),
+    testDeviceAlert: (input) => call('/owner/push/test', SentSchema, 'POST', input),
     getPlan: () => call('/owner/plan', PlanSchema, 'GET'),
     submitPlanPayment: (input) => call('/owner/plan/payments', PlanSchema, 'POST', input),
     sendPlanNote: (input) => call('/owner/plan/notes', PlanSchema, 'POST', input),

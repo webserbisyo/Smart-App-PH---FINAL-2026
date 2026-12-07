@@ -149,6 +149,27 @@ export class PushSubscriptions {
       );
   }
 
+  /** This owner's device row in this shop, for the test alert (T153); null when it is not turned on here. */
+  async ownerDevice(
+    endpoint: string,
+    userId: string,
+  ): Promise<{ id: string; endpoint: string; p256dh: string; auth: string } | null> {
+    // Plain SQL: the generated name of the p256dh column does not map back to it (see save()).
+    const [found] = z
+      .array(
+        z.object({ id: z.string(), endpoint: z.string(), p256dh: z.string(), auth: z.string() }),
+      )
+      .parse(
+        (
+          await this.db.tx.execute(sql`
+            select id, endpoint, p256dh, auth from public.push_subscriptions
+            where tenant_id = ${this.db.shopId}::uuid and endpoint = ${endpoint}
+              and user_id = ${userId}::uuid`)
+        ).rows,
+      );
+    return found ?? null;
+  }
+
   /** Whether this device already gets the owner's alerts. */
   async isOwnerDevice(endpoint: string, userId: string): Promise<boolean> {
     const [found] = await this.db.tx
