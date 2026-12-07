@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { BellIcon, BellOffIcon, CheckIcon, MegaphoneIcon } from 'lucide-react';
 import { shopNewsWords } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
@@ -33,6 +33,7 @@ export function PushUpdatesCard({
   disabled = false,
   onTurnOn,
   onTurnOff,
+  blockedAction,
   className,
 }: {
   state: NotifyState;
@@ -41,6 +42,8 @@ export function PushUpdatesCard({
   onTurnOn: () => void;
   // T145: when given, an On phone offers "Turn off on this phone" (order updates and news both stop).
   onTurnOff?: (() => void) | undefined;
+  // Shown under the help while the phone can't turn them on yet (the storefront's Get the app link).
+  blockedAction?: ReactNode;
   className?: string | undefined;
 }) {
   const blocked = state !== 'ask' && state !== 'granted';
@@ -89,23 +92,31 @@ export function PushUpdatesCard({
           {BLOCK_HELP[state]}
         </p>
       ) : null}
+      {blocked && blockedAction ? blockedAction : null}
     </section>
   );
 }
 
-/** Shop news on or off (T106): at most 1 a day and 5 a week, never at night. */
+/**
+ * Shop news on or off (T106): at most 1 a day and 5 a week, never at night. News rides on notifications,
+ * so while the phone can't show them (iPhone outside the Home Screen app, blocked, no support) the switch
+ * stays off and says why in the same words as the line above.
+ */
 export function ShopNewsCard({
   checked,
+  state = 'ask',
   disabled = false,
   onCheckedChange,
   className,
 }: {
   checked: boolean;
+  state?: NotifyState | undefined;
   disabled?: boolean | undefined;
   onCheckedChange: (next: boolean) => void;
   className?: string | undefined;
 }) {
   const newsId = useId();
+  const blocked = state !== 'ask' && state !== 'granted';
   return (
     <section className={cn(CARD, 'items-start', className)}>
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-member-soft text-member-soft-foreground">
@@ -116,13 +127,13 @@ export function ShopNewsCard({
           {W.news}
         </Label>
         <span id={`${newsId}-help`} className="text-sm text-muted-foreground">
-          {W.newsHelp}
+          {blocked ? W.notificationsLine[state] : W.newsHelp}
         </span>
       </div>
       <Switch
         id={newsId}
-        checked={checked}
-        disabled={disabled}
+        checked={blocked ? false : checked}
+        disabled={blocked || disabled}
         onCheckedChange={onCheckedChange}
         aria-describedby={`${newsId}-help`}
       />

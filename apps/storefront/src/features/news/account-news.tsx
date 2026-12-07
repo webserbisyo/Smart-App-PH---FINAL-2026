@@ -3,7 +3,13 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BellIcon, ChevronRightIcon, MegaphoneIcon } from 'lucide-react';
-import { formatManila, imageSources, shopNewsWords, type ShopNewsItem } from '@smartapp/core';
+import {
+  formatManila,
+  imageSources,
+  shopNewsWords,
+  words,
+  type ShopNewsItem,
+} from '@smartapp/core';
 import {
   useNewsChoice,
   useOnline,
@@ -21,6 +27,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@smartapp/ui/components/drawer';
+import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PushUpdatesCard, ShopNewsCard } from '@smartapp/ui/compositions/news-settings';
 import { notify } from '@smartapp/ui/compositions/notify';
@@ -167,6 +174,9 @@ function SettingsBody({
   const pushKey = usePushKey(state === 'ask' || state === 'granted');
   // Allowed on the phone, but no push address for this shop (turned off here, or dropped): Turn on again.
   const shown: PushState = state === 'granted' && !phoneOn && !loading ? 'ask' : state;
+  // A failure with signal is the phone or the server saying no: never tell the customer they're offline.
+  const failed = () =>
+    notify({ title: navigator.onLine ? words.errors.unknown : W.offline, tone: 'error' });
 
   // Asks on the tap (iPhone wants it there), then the server keeps this phone for the shop and the member.
   async function turnOn() {
@@ -174,7 +184,7 @@ function SettingsBody({
     const result = await enablePush(pushKey.data?.key ?? null).catch(() => null);
     if (!result) {
       setAsking(false);
-      notify({ title: W.offline, tone: 'error' });
+      failed();
       return;
     }
     if (!result.ok) {
@@ -185,7 +195,7 @@ function SettingsBody({
     setState('granted');
     on.mutate(undefined, {
       onSuccess: () => notify({ title: W.turnedOn, tone: 'success' }),
-      onError: () => notify({ title: W.offline, tone: 'error' }),
+      onError: failed,
       onSettled: () => setAsking(false),
     });
   }
@@ -193,14 +203,14 @@ function SettingsBody({
   function turnOff() {
     off.mutate(undefined, {
       onSuccess: () => notify({ title: W.turnedOff, tone: 'success' }),
-      onError: () => notify({ title: W.offline, tone: 'error' }),
+      onError: failed,
     });
   }
 
   function setNews(next: boolean) {
     save.mutate(next, {
       onSuccess: () => notify({ title: next ? W.boxOn : W.boxOff, tone: 'success' }),
-      onError: () => notify({ title: W.offline, tone: 'error' }),
+      onError: failed,
     });
   }
 
@@ -212,9 +222,21 @@ function SettingsBody({
         disabled={!online || loading}
         onTurnOn={() => void turnOn()}
         onTurnOff={turnOff}
+        blockedAction={
+          state === 'needs_install' ? (
+            <Button
+              nativeButton={false}
+              render={<Link href={`/${slug}/app`} />}
+              className="h-11 rounded-full bg-shop-10 text-shop-10-foreground hover:bg-shop-10-hover"
+            >
+              {words.account.appRow}
+            </Button>
+          ) : null
+        }
       />
       <ShopNewsCard
         checked={news}
+        state={state}
         disabled={loading || save.isPending || !online}
         onCheckedChange={setNews}
       />
