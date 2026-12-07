@@ -179,7 +179,7 @@ export function AccountMenu({
               <SettingsIcon aria-hidden="true" />
               {words.nav.settings}
             </DropdownMenuItem>
-            {/* T152: gone once this is the Home Screen app; on a computer it opens the phone QR. */}
+            {/* T153: gone once this is the Home Screen app; on a computer it opens the phone QR. */}
             {installGuide === 'installed' ? null : (
               <DropdownMenuItem className="min-h-10" render={<Link to="/settings/notifications" />}>
                 <SmartphoneIcon aria-hidden="true" />

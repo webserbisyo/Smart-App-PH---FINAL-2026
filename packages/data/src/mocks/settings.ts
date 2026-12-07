@@ -1045,7 +1045,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       });
     },
 
-    // Sample data has no push key: the dashboard shows the test on the page itself (T152).
+    // Sample data has no push key: the dashboard shows the test on the page itself (T153).
     testDeviceAlert: async () => {
       const { o } = await current();
       return run('settings', () => {
@@ -1310,7 +1310,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     billingLine,
     /**
      * The owner's devices with order alerts on, for Home's nudge (T139). Sample shops are set up, so their
-     * counter laptop already has alerts (T152): the checklist stays done, and a phone still gets "off on this
+     * counter laptop already has alerts (T153): the checklist stays done, and a phone still gets "off on this
      * phone" until "this device" is turned on.
      */
     async alertDevices(slug: string): Promise<number> {

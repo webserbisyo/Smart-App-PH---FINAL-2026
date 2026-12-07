@@ -46,7 +46,7 @@ interface Step {
 }
 
 /**
- * Order alerts on this phone or computer (launch phase 5 Q2, guided in T152): add Smart App to the Home Screen
+ * Order alerts on this phone or computer (launch phase 5 Q2, guided in T153): add Smart App to the Home Screen
  * (needed on iPhone, optional elsewhere), turn alerts on with our note before the phone asks, then a test
  * alert. Computers also get a QR to set up the phone. The email switches below stay as they are.
  */
@@ -180,7 +180,7 @@ export function DeviceAlertsCard() {
               here.state !== 'ready' || busy || here.key.isPending || here.alerts.isFetching
             }
             onCheckedChange={(next) => {
-              // Our note first: a Don't Allow can't be asked again (T149, T152).
+              // Our note first: a Don't Allow can't be asked again (T149, T153).
               if (next && notYetAsked()) setAsking(true);
               else void change(next);
             }}
@@ -288,7 +288,7 @@ export function DeviceAlertsCard() {
   );
 }
 
-/** After Don't Allow (T149, T152): the steps for this device; the page checks again when the owner returns. */
+/** After Don't Allow (T149, T153): the steps for this device; the page checks again when the owner returns. */
 function DeniedSteps({ guide }: { guide: DeniedGuide }) {
   const steps =
     guide === 'iphone'

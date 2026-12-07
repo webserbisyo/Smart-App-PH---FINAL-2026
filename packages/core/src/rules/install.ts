@@ -1,4 +1,4 @@
-// Which install steps a phone or computer gets (T141, moved to core in T152 so the storefront and the
+// Which install steps a phone or computer gets (T141, moved to core in T153 so the storefront and the
 // owner dashboard read the same rules). No React, no browser globals: callers pass the user agent.
 
 // Which install steps this phone and browser get (T141). `prompt` = the browser's own Install pop-up is ready.

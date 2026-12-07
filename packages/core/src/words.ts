@@ -2649,7 +2649,7 @@ export const pushWords = {
     payment: (no: string) => `Payment photo to check · ${no}`,
     paymentBody: (name: string, total: string) =>
       `${name} sent ${total}. Check it, then tap Yes or No.`,
-    // Send a test alert (T152).
+    // Send a test alert (T153).
     testTitle: 'Test alert from Smart App',
     testBody: 'Alerts work on this device. New orders and payment photos will show like this.',
   },
@@ -4867,6 +4867,8 @@ export const editorWords = {
     info: 'Hours, phone, Messenger and address come from Settings.',
     infoLink: 'Change in Settings',
     membersCount: 'Shows how many members your shop has, to invite others to join.',
+    membersCountMin: (min: number, n: number) =>
+      `Shows on your page from ${min} members. You have ${n} now.`,
   },
   publish: {
     title: (n: number) => `Publish ${n} ${plural(n, 'change', 'changes')}?`,

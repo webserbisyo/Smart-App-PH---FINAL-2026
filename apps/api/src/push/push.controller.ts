@@ -15,7 +15,7 @@ const OwnerSubscribeSchema = z.object({ subscription: PushSubscriptionInputSchem
 type OwnerSubscribe = z.infer<typeof OwnerSubscribeSchema>;
 const EndpointSchema = z.object({ endpoint: z.string().min(10).max(1000) }).strict();
 type EndpointInput = z.infer<typeof EndpointSchema>;
-// Send a test alert (T152): a few taps a minute is plenty; it never reaches anyone but the owner's own device.
+// Send a test alert (T153): a few taps a minute is plenty; it never reaches anyone but the owner's own device.
 const TEST_LIMIT = { default: { limit: 3, ttl: 60_000 } };
 // A test alert that can't arrive within a minute is no use as a test.
 const TEST_TTL_SECONDS = 60;
@@ -81,7 +81,7 @@ export class PushController {
   }
 
   /**
-   * Send a test alert (T152): one real push to this device, so the owner sees alerts work before an order
+   * Send a test alert (T153): one real push to this device, so the owner sees alerts work before an order
    * needs one. Only a device this owner turned on in this shop; a phone that dropped its address is removed.
    */
   @Post('owner/push/test')

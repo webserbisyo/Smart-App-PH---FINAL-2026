@@ -152,7 +152,7 @@ export function NeedsCard({
   soldOut: readonly HomeSoldOut[];
   storagePercent: number;
   now: Date;
-  // Another device has alerts, this phone doesn't (T152).
+  // Another device has alerts, this phone doesn't (T153).
   alertsHereOnly?: boolean;
   shown?: number;
   className?: string | undefined;

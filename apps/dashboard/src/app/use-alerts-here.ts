@@ -9,7 +9,7 @@ import {
 } from './device-alerts.js';
 
 /**
- * Order alerts on this phone or computer (T152): what the browser allows, this device's push address and
+ * Order alerts on this phone or computer (T153): what the browser allows, this device's push address and
  * whether the shop has it. Read by Settings › Notifications and by Home's "off on this phone" row.
  */
 export function useAlertsHere() {

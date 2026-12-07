@@ -410,7 +410,7 @@ export interface OwnerSettingsAdapter {
   getDeviceAlerts(input: { endpoint: string }): Promise<{ on: boolean }>;
   turnOnDeviceAlerts(input: { subscription: unknown }): Promise<{ on: boolean }>;
   turnOffDeviceAlerts(input: { endpoint: string }): Promise<{ on: boolean }>;
-  // Send a test alert to this device (T152).
+  // Send a test alert to this device (T153).
   testDeviceAlert(input: { endpoint: string }): Promise<{ sent: boolean }>;
   getPlan(): Promise<Plan>;
   submitPlanPayment(input: SubmitPlanPaymentInput): Promise<Plan>;

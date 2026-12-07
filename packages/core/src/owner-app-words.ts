@@ -1,4 +1,4 @@
-// Order alerts on the owner's phone (decision T152): adding Smart App to the Home Screen, turning alerts on,
+// Order alerts on the owner's phone (decision T153): adding Smart App to the Home Screen, turning alerts on,
 // a test alert, the phone QR on a computer, and help after Don't Allow. Its own file, like `allowWords`.
 
 type StepList = readonly { readonly title: string; readonly hint: string }[];

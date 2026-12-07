@@ -149,7 +149,7 @@ export class PushSubscriptions {
       );
   }
 
-  /** This owner's device row in this shop, for the test alert (T152); null when it is not turned on here. */
+  /** This owner's device row in this shop, for the test alert (T153); null when it is not turned on here. */
   async ownerDevice(
     endpoint: string,
     userId: string,

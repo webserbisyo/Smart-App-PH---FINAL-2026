@@ -65,7 +65,7 @@ function Steps({ steps }: { steps: StepList }) {
 }
 
 /**
- * How to add Smart App to the Home Screen on this phone (T152): Chrome's own Install pop-up with the menu steps
+ * How to add Smart App to the Home Screen on this phone (T153): Chrome's own Install pop-up with the menu steps
  * behind it, Safari on iOS 26 and older, Chrome on iPhone, Samsung Internet, and "open in your browser" for
  * Facebook, Messenger and the like. Computers get the phone QR instead (`PhoneQr`).
  */
@@ -128,7 +128,7 @@ export function InstallGuideSteps({ guide }: { guide: InstallGuide }) {
 
 const P = ownerAppWords.phone;
 
-/** On a computer (T152): a QR that opens Settings › Notifications on the phone, then that phone's steps. */
+/** On a computer (T153): a QR that opens Settings › Notifications on the phone, then that phone's steps. */
 export function PhoneQr() {
   const url = useSyncExternalStore(noSubscribe, alertsPageUrl, () => '');
   return (

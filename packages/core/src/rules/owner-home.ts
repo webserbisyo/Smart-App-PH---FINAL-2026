@@ -923,7 +923,7 @@ export interface SetupInput {
   hours: number;
   payments: number;
   stampCardOn: boolean;
-  // Owner devices with order alerts on (T152).
+  // Owner devices with order alerts on (T153).
   alertDevices: number;
   anyOrder: boolean;
 }

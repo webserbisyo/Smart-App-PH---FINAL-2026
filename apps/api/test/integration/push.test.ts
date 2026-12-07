@@ -198,7 +198,7 @@ describe('pushes and owner emails (phase 5)', () => {
       .expect(200);
     expect(check.body).toEqual({ on: true });
 
-    // Send a test alert (T152): one push to this device only, back to Settings; another address can't.
+    // Send a test alert (T153): one push to this device only, back to Settings; another address can't.
     await shop.agent
       .post('/owner/push/test')
       .send({ endpoint: ownerDevice.endpoint })

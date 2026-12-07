@@ -1,4 +1,4 @@
-// Smart App on the owner's Home Screen (decision T152): is this the installed app, which add steps fit this
+// Smart App on the owner's Home Screen (decision T153): is this the installed app, which add steps fit this
 // device, and Chrome's own Install pop-up when it offers one. The rules themselves live in core (shared with
 // the storefront).
 import { useSyncExternalStore } from 'react';

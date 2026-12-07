@@ -2,7 +2,7 @@
 
 import type { InstallGuide } from '@smartapp/core';
 
-// The install rules live in core (T152) so the dashboard's phone alerts setup reads the same ones.
+// The install rules live in core (T153) so the dashboard's phone alerts setup reads the same ones.
 export {
   INSTALL_GUIDES,
   inAppName,

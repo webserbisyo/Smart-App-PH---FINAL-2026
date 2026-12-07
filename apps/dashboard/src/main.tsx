@@ -7,7 +7,7 @@ import { watchInstall } from './app/install.js';
 import { listenForNewVersion } from './app/new-version.js';
 
 listenForNewVersion();
-// Chrome's install offer can come before React draws (T152).
+// Chrome's install offer can come before React draws (T153).
 watchInstall();
 releaseBootSplash();
 

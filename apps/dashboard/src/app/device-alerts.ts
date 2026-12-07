@@ -21,7 +21,7 @@ export function deviceAlertState(): DeviceAlertState {
   return Notification.permission === 'denied' ? 'denied' : 'ready';
 }
 
-/** The browser has not asked yet: our note goes first, since a Don't Allow can't be asked again (T152). */
+/** The browser has not asked yet: our note goes first, since a Don't Allow can't be asked again (T153). */
 export function notYetAsked(): boolean {
   return 'Notification' in window && Notification.permission === 'default';
 }
@@ -36,7 +36,7 @@ export function deniedGuide(): DeniedGuide {
 }
 
 /**
- * The test alert on sample data (no push key, T152): the page shows the notice itself through the push worker
+ * The test alert on sample data (no push key, T153): the page shows the notice itself through the push worker
  * when there is one, else straight from the page (desktop browsers).
  */
 export async function showSampleAlert(title: string, body: string): Promise<void> {

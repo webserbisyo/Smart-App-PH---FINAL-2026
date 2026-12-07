@@ -38,7 +38,7 @@ export interface HomeView {
   needs: HomeNeed[];
   open: OpenState | null;
   storagePercent: number;
-  // This phone has no order alerts while another device does (T152): the row says "on this phone".
+  // This phone has no order alerts while another device does (T153): the row says "on this phone".
   alertsHereOnly: boolean;
   home: ReturnType<typeof useHome>;
   board: ReturnType<typeof useOpenOrders>;

@@ -9,7 +9,7 @@ import { previewActive, previewClaims, readPreviewViewer, writePreviewViewer } f
 // Written out (not imported) so Vite folds it and live builds drop the sample sign-in entirely (T100).
 const PREVIEW = import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'preview';
 
-// Pages a link may come back to after logging in (T152): only these, so `next` can never send anyone
+// Pages a link may come back to after logging in (T153): only these, so `next` can never send anyone
 // elsewhere. The phone QR on a computer opens Settings › Notifications on the phone.
 export const LOGIN_NEXT_PATHS = ['/settings/notifications'] as const;
 const NextPathEnum = z.enum(LOGIN_NEXT_PATHS);
@@ -33,7 +33,7 @@ export async function requireAuth(pathname?: string): Promise<UserClaims> {
 }
 
 // A sample shop's "See the owner side" link (`/login?sample=<slug>`, T109): in development and preview builds
-// on sample data it opens the dashboard as that shop's owner; live builds ignore it. `next` (T152): the page
+// on sample data it opens the dashboard as that shop's owner; live builds ignore it. `next` (T153): the page
 // to open after logging in, from LOGIN_NEXT_PATHS only.
 export const LoginSearchSchema = z.object({
   sample: z.enum(DEMO_SHOP_SLUGS).optional().catch(undefined),

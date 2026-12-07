@@ -38,6 +38,14 @@ describe('Shop Home rules (resolveHomeSections, getBestSellerItems, canQuickAdd)
       expect(sections.closedOrBusy).toBe(true);
     });
 
+    it('members count shows from 3 members (T152)', () => {
+      const at = (n: number) =>
+        resolveHomeSections({ ...kanto.storefront, membersCount: n }, kanto.catalog, openTime)
+          .membersCount;
+      expect(at(2)).toBe(false);
+      expect(at(3)).toBe(true);
+    });
+
     it('tala-apparel has membersCount off', () => {
       const sections = resolveHomeSections(tala.storefront, tala.catalog, openTime);
       expect(sections.membersCount).toBe(false);

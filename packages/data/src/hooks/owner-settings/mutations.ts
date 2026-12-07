@@ -136,7 +136,7 @@ export function useSetDeviceAlerts() {
   });
 }
 
-/** Send a test alert to this device (T152). */
+/** Send a test alert to this device (T153). */
 export function useTestDeviceAlert() {
   const { ownerSettings } = useAdapters();
   return useMutation({

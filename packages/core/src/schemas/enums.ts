@@ -507,7 +507,7 @@ export const SETUP_STEPS = [
   'hours',
   'payments',
   'stamp_card',
-  // Order alerts on an owner's phone or computer (T152).
+  // Order alerts on an owner's phone or computer (T153).
   'alerts',
   'first_order',
 ] as const;
