@@ -716,7 +716,6 @@ export const words = {
       more: 'More actions',
       copyDetails: 'Copy order details',
       saveImage: 'Save receipt image',
-      print: 'Print or save as PDF',
       share: 'Share receipt link',
       shareTitle: (shop: string, orderNo: string) => `${shop} order ${orderNo}`,
       shareText: (orderNo: string) => `Receipt for order ${orderNo}`,
@@ -6258,6 +6257,9 @@ export const shopNewsWords = {
   turnOff: 'Turn off on this phone',
   turnedOff: 'Notifications are off on this phone. Turn them on here or on any receipt.',
   turnedOn: 'Notifications are on. Your next orders come to this phone.',
+  // One button for both (T155): Turn on also turns on shop news; the switch below turns news off alone.
+  turnOnHelp: 'Turns on order updates and shop news.',
+  turnedOnBoth: 'Done. Order updates and shop news are on.',
   news: 'Shop news',
   newsHelp: 'New items and deals, at most 1 a day, only 7 AM to 10 PM',
   turnOn: 'Turn on notifications',

@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import Link from 'next/link';
-import { words } from '@smartapp/core';
+import { allowWords, words } from '@smartapp/core';
 import {
   useNewsChoice,
   useOnline,
@@ -17,9 +17,9 @@ import { Button } from '@smartapp/ui/components/button';
 import { Label } from '@smartapp/ui/components/label';
 import { Switch } from '@smartapp/ui/components/switch';
 import { Bell, BellOff } from 'lucide-react';
-import { useAllowFirst, currentPushEndpoint, enablePush, usePushState } from '../../install/push';
+import { askPhone, currentPushEndpoint, enablePush, usePushState } from '../../install/push';
 import { NewsBox } from '../../news/news-box';
-import { AllowNote, DeniedSteps } from '../../install/components/allow-first';
+import { DeniedSteps } from '../../install/components/allow-first';
 
 const CARD = 'rounded-3xl bg-card p-5 shadow-xs ring-1 ring-foreground/8 sm:p-6';
 
@@ -35,7 +35,6 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
   const shopName = useStorefront(slug).data?.storefront.info.name ?? '';
   // Read again when the customer comes back from the phone's Settings (T149).
   const state = usePushState();
-  const allowFirst = useAllowFirst();
   const isOnline = useOnline();
   const subscribe = useSubscribePush(slug, token);
   const unsubscribe = useUnsubscribePush(slug, token);
@@ -74,7 +73,9 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
             ? W.failedOff
             : on
               ? W.on
-              : W.off;
+              : state === 'ask'
+                ? `${W.off} ${allowWords.phoneAsks}`
+                : W.off;
 
   // Asks for permission only on this tap (T13). Off tells the server too, so the steps really stop.
   async function handleChange(next: boolean) {
@@ -85,8 +86,8 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
       return;
     }
     setAsking(true);
-    // Our note first, then the phone's question (T149); Don't Allow shows the Settings steps below.
-    const answer = await allowFirst.ask();
+    // The phone's question straight from this tap (T155, no note first); Don't Allow shows the Settings steps.
+    const answer = await askPhone();
     if (answer !== 'granted') {
       setAsking(false);
       return;
@@ -143,7 +144,6 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
         </Button>
       ) : null}
       {state === 'denied' ? <DeniedSteps shopName={shopName} /> : null}
-      {allowFirst.prompt ? <AllowNote shopName={shopName} {...allowFirst.prompt} /> : null}
       {/* Shop news (T106): offered only once order updates are on, always unticked at first. */}
       {on ? (
         <div className="border-t border-border/60 pt-4">

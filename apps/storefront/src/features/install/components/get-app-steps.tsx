@@ -1,9 +1,10 @@
 'use client';
 
-import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CheckIcon } from 'lucide-react';
 import {
+  allowWords,
   errorWords,
   getAppWords,
   shopNewsWords,
@@ -12,8 +13,6 @@ import {
 } from '@smartapp/core';
 import { errorCodeOf, useClaimWelcomeStamp } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
-import { Checkbox } from '@smartapp/ui/components/checkbox';
-import { Field, FieldContent, FieldDescription, FieldLabel } from '@smartapp/ui/components/field';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import {
   Stepper,
@@ -29,8 +28,8 @@ import { stampBurst } from '@smartapp/ui/compositions/celebrate';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { isIos } from '../install-rules';
 import { useInstallGuide } from '../install-store';
-import { useAllowFirst, refreshPushState, usePushState } from '../push';
-import { AllowNote, DeniedSteps } from './allow-first';
+import { askPhone, refreshPushState, usePushState } from '../push';
+import { DeniedSteps } from './allow-first';
 import { InstallGuide } from './install-guide';
 
 const W = getAppWords;
@@ -83,11 +82,7 @@ export function GetAppSteps({
   // The phone's yes is read once per render; this keeps it after the tap.
   const [turnedOn, setTurnedOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The Shop news tick (T145): always unticked until the customer ticks it; the welcome stamp needs it.
-  const [news, setNews] = useState(false);
-  const newsId = useId();
-  const newsBox = useRef<HTMLButtonElement>(null);
-  const allowFirst = useAllowFirst();
+  const [asking, setAsking] = useState(false);
 
   const guestStamp = card.status === 'on' && card.rule.welcomeStamps > 0;
   const stampMode = earned || (account ? account.welcomeWaiting : guestStamp);
@@ -95,18 +90,20 @@ export function GetAppSteps({
     account !== null &&
     (stampMode ? earned || !account.welcomeWaiting : turnedOn || push === 'granted');
 
-  async function turnOn() {
+  // One tap turns on order updates and shop news together (T155): the phone's own Allow comes straight from
+  // this tap (iPhone needs the tap), with no note or tick box first. The line under the button says news is
+  // in. Don't Allow shows the Settings steps instead.
+  function turnOn() {
     setError(null);
-    // Asked here first, so the phone's Allow question only comes once the tick is there.
-    if (stampMode && !news) {
-      setError(errorWords('welcome_needs_news'));
-      newsBox.current?.focus();
-      return;
-    }
-    // Our note first, then the phone's question (T149). Don't Allow shows the Settings steps instead.
-    const answer = await allowFirst.ask();
-    if (answer !== 'granted') return;
-    claim.mutate(news, {
+    setAsking(true);
+    void askPhone().then((answer) => {
+      setAsking(false);
+      if (answer === 'granted') claimStamp();
+    });
+  }
+
+  function claimStamp() {
+    claim.mutate(true, {
       onSuccess: (next) => {
         setTurnedOn(true);
         if (!stampMode) return;
@@ -142,41 +139,26 @@ export function GetAppSteps({
     if (push === 'denied') return <DeniedSteps shopName={shopName} />;
     return (
       <div className="flex flex-col gap-3">
-        <Field orientation="horizontal" className="items-start gap-3">
-          <Checkbox
-            id={newsId}
-            ref={newsBox}
-            checked={news}
-            disabled={claim.isPending}
-            onCheckedChange={(next) => {
-              setNews(next);
-              if (next) setError(null);
-            }}
-            aria-describedby={`${newsId}-help`}
-            aria-invalid={error !== null && stampMode && !news}
-            className="mt-0.5 size-5 border-muted-foreground"
-          />
-          <FieldContent>
-            <FieldLabel htmlFor={newsId} className="text-base font-medium">
-              {stampMode ? W.notify.newsStamp : W.notify.newsPlain}
-            </FieldLabel>
-            <FieldDescription id={`${newsId}-help`}>
-              {stampMode ? W.notify.newsStampHelp : W.notify.newsPlainHelp}
-            </FieldDescription>
-          </FieldContent>
-        </Field>
         <AsyncButton
           id="get-app-notify"
           type="button"
-          onClick={() => void turnOn()}
-          status={claim.isPending ? 'loading' : 'idle'}
+          onClick={turnOn}
+          aria-describedby="get-app-notify-line"
+          status={asking || claim.isPending ? 'loading' : 'idle'}
           busyLabel={W.notify.busy}
           doneLabel={W.notify.turnOn}
           className="h-12 w-full rounded-full text-base font-semibold sm:w-auto sm:self-start sm:px-6"
         >
-          {push === 'granted' && stampMode ? W.notify.getStamp : W.notify.turnOn}
+          {stampMode
+            ? push === 'granted'
+              ? W.notify.getStamp
+              : W.notify.turnOnStamp
+            : W.notify.turnOn}
         </AsyncButton>
-        {allowFirst.prompt ? <AllowNote shopName={shopName} {...allowFirst.prompt} /> : null}
+        <p id="get-app-notify-line" className="text-sm text-muted-foreground">
+          {push === 'ask' ? `${allowWords.phoneAsks} ` : null}
+          {stampMode ? W.notify.stampLine : W.notify.line}
+        </p>
         {error ? (
           <Alert variant="destructive">
             <AlertDescription role="alert">{error}</AlertDescription>

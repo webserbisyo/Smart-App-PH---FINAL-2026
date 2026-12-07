@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { isInApp, isIos } from './install-rules';
 import { isStandalone } from './install-store';
 
@@ -123,45 +123,20 @@ export async function showTestNotification(input: {
   return true;
 }
 
-type Answer = NotificationPermission;
-
 /**
- * Our own short note before the phone's question (T149): phones never ask again after Don't Allow, so the
- * customer learns what Allow does first. Continue asks on that same tap (iPhone needs the tap). Not now
- * answers 'default' and nothing else happens. A phone that already answered goes straight on.
+ * The phone's own Allow question, asked straight from the customer's tap (T155: no note of ours first; the
+ * line under each button says the phone asks next). Call it first thing in the tap handler, before any
+ * await, so iPhone counts the tap. A phone that already answered goes straight on. Every screen reads the
+ * push state again afterwards, so Don't Allow shows the Settings steps by itself.
  */
-export function useAllowFirst(): {
-  ask: () => Promise<Answer>;
-  // Set while our note shows: the screen draws <AllowDialog> (loaded late) with these.
-  prompt: { onAllow: () => void; onLater: () => void } | null;
-} {
-  const [pending, setPending] = useState<((answer: Answer) => void) | null>(null);
-
-  function ask(): Promise<Answer> {
-    if (!('Notification' in window)) return Promise.resolve('denied');
-    if (Notification.permission !== 'default') return Promise.resolve(Notification.permission);
-    return new Promise<Answer>((resolve) => setPending(() => resolve));
-  }
-
-  function settle(answer: Answer) {
-    pending?.(answer);
-    setPending(null);
-  }
-
-  function allow() {
-    const resolve = pending;
-    setPending(null);
-    void Notification.requestPermission().then(
-      (answer) => {
-        refreshPushState();
-        resolve?.(answer);
-      },
-      () => resolve?.('default'),
-    );
-  }
-
-  return {
-    ask,
-    prompt: pending === null ? null : { onAllow: allow, onLater: () => settle('default') },
-  };
+export function askPhone(): Promise<NotificationPermission> {
+  if (!('Notification' in window)) return Promise.resolve('denied');
+  if (Notification.permission !== 'default') return Promise.resolve(Notification.permission);
+  return Notification.requestPermission().then(
+    (answer) => {
+      refreshPushState();
+      return answer;
+    },
+    () => 'default' as const,
+  );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { words, type OrderReceipt, type Storefront } from '@smartapp/core';
 import { useOnline } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -12,12 +12,11 @@ import {
 } from '@smartapp/ui/components/dropdown-menu';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { copyText } from '@smartapp/ui/lib/copy-text';
-import { Copy, Download, MoreVertical, Printer, Share2 } from 'lucide-react';
+import { Copy, Download, MoreVertical, Share2 } from 'lucide-react';
 import { useFocusOnArrival } from '../../shell/use-when-idle';
 import { formatOrderNumber } from '../receipt-rules';
 // Its own module (T154), so only the receipt carries the summary words.
 import { orderSummaryText, receiptContactWords } from '@smartapp/core/rules/order-summary';
-import { PrintSlip } from './print-slip';
 
 const MENU_ITEM = 'min-h-11 gap-2.5 px-3 text-base';
 
@@ -33,7 +32,10 @@ export interface ReceiptMoreMenuProps {
   readonly focused: boolean;
 }
 
-/** More on the receipt (copy details, save the picture, print, share), loaded once the page is idle. */
+/**
+ * More on the receipt (copy details, save the picture, share), loaded once the page is idle. No Print for
+ * customers (T155): the saved picture is the slip with its QR, and phone printing was not reliable.
+ */
 export function ReceiptMoreMenu({
   slug,
   order,
@@ -46,8 +48,6 @@ export function ReceiptMoreMenu({
 }: ReceiptMoreMenuProps) {
   const isOnline = useOnline();
   const [savingImage, setSavingImage] = useState(false);
-  const [printing, setPrinting] = useState(false);
-  const donePrinting = useCallback(() => setPrinting(false), []);
   const trigger = useFocusOnArrival<HTMLButtonElement>(focused);
   const W = words.receipt.actions;
   const orderNo = formatOrderNumber(order.orderNo);
@@ -120,56 +120,42 @@ export function ReceiptMoreMenu({
   }
 
   return (
-    <>
-      {printing ? (
-        <PrintSlip
-          order={order}
-          storefront={storefront}
-          receiptUrl={receiptUrl}
-          onDone={donePrinting}
-        />
-      ) : null}
-      <DropdownMenu defaultOpen={openNow}>
-        <DropdownMenuTrigger
-          id={triggerId}
-          render={
-            <Button
-              ref={trigger}
-              variant="outline"
-              size="icon"
-              aria-label={W.more}
-              className={triggerClassName}
-            />
-          }
+    <DropdownMenu defaultOpen={openNow}>
+      <DropdownMenuTrigger
+        id={triggerId}
+        render={
+          <Button
+            ref={trigger}
+            variant="outline"
+            size="icon"
+            aria-label={W.more}
+            className={triggerClassName}
+          />
+        }
+      >
+        <MoreVertical aria-hidden="true" className="size-5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuItem onClick={handleCopyDetails} className={MENU_ITEM}>
+          <Copy aria-hidden="true" />
+          {W.copyDetails}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => void handleSaveImage()}
+          disabled={!isOnline || savingImage}
+          className={MENU_ITEM}
         >
-          <MoreVertical aria-hidden="true" className="size-5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          <DropdownMenuItem onClick={handleCopyDetails} className={MENU_ITEM}>
-            <Copy aria-hidden="true" />
-            {W.copyDetails}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => void handleSaveImage()}
-            disabled={!isOnline || savingImage}
-            className={MENU_ITEM}
-          >
-            <Download aria-hidden="true" />
-            <span className="flex-1">{W.saveImage}</span>
-            {!isOnline ? (
-              <span className="text-xs text-muted-foreground">{W.needsInternet}</span>
-            ) : null}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setPrinting(true)} className={MENU_ITEM}>
-            <Printer aria-hidden="true" />
-            {W.print}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleShare} className={MENU_ITEM}>
-            <Share2 aria-hidden="true" />
-            {W.share}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+          <Download aria-hidden="true" />
+          <span className="flex-1">{W.saveImage}</span>
+          {!isOnline ? (
+            <span className="text-xs text-muted-foreground">{W.needsInternet}</span>
+          ) : null}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handleShare} className={MENU_ITEM}>
+          <Share2 aria-hidden="true" />
+          {W.share}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

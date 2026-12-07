@@ -33,6 +33,7 @@ export function PushUpdatesCard({
   disabled = false,
   onTurnOn,
   onTurnOff,
+  turnOnHelp,
   blockedAction,
   blockedBody,
   className,
@@ -43,6 +44,8 @@ export function PushUpdatesCard({
   onTurnOn: () => void;
   // T145: when given, an On phone offers "Turn off on this phone" (order updates and news both stop).
   onTurnOff?: (() => void) | undefined;
+  // T155: one line under Turn on (the storefront says shop news comes too and the phone asks next).
+  turnOnHelp?: string | undefined;
   // Shown under the help while the phone can't turn them on yet (the storefront's Get the app link).
   blockedAction?: ReactNode;
   // Replaces the short help while blocked (the storefront's step-by-step Settings help after Don't Allow).
@@ -79,6 +82,9 @@ export function PushUpdatesCard({
         >
           {W.turnOn}
         </Button>
+      ) : null}
+      {state === 'ask' && turnOnHelp ? (
+        <p className="text-sm text-muted-foreground">{turnOnHelp}</p>
       ) : null}
       {state === 'granted' && onTurnOff ? (
         <Button
