@@ -149,6 +149,29 @@ export class PushSubscriptions {
       );
   }
 
+  /** This owner's device row in this shop, for the test alert (T152); null when it is not turned on here. */
+  async ownerDevice(
+    endpoint: string,
+    userId: string,
+  ): Promise<{ id: string; endpoint: string; p256dh: string; auth: string } | null> {
+    const [found] = await this.db.tx
+      .select({
+        id: pushSubscriptions.id,
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256Dh,
+        auth: pushSubscriptions.auth,
+      })
+      .from(pushSubscriptions)
+      .where(
+        and(
+          eq(pushSubscriptions.tenantId, this.db.shopId),
+          eq(pushSubscriptions.endpoint, endpoint),
+          eq(pushSubscriptions.userId, userId),
+        ),
+      );
+    return found ?? null;
+  }
+
   /** Whether this device already gets the owner's alerts. */
   async isOwnerDevice(endpoint: string, userId: string): Promise<boolean> {
     const [found] = await this.db.tx

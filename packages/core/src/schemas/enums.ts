@@ -507,6 +507,8 @@ export const SETUP_STEPS = [
   'hours',
   'payments',
   'stamp_card',
+  // Order alerts on an owner's phone or computer (T152).
+  'alerts',
   'first_order',
 ] as const;
 export const SetupStepEnum = z.enum(SETUP_STEPS);

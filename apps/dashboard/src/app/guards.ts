@@ -9,32 +9,50 @@ import { previewActive, previewClaims, readPreviewViewer, writePreviewViewer } f
 // Written out (not imported) so Vite folds it and live builds drop the sample sign-in entirely (T100).
 const PREVIEW = import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'preview';
 
-export async function requireAuth(): Promise<UserClaims> {
+// Pages a link may come back to after logging in (T152): only these, so `next` can never send anyone
+// elsewhere. The phone QR on a computer opens Settings › Notifications on the phone.
+export const LOGIN_NEXT_PATHS = ['/settings/notifications'] as const;
+const NextPathEnum = z.enum(LOGIN_NEXT_PATHS);
+export type LoginNextPath = z.infer<typeof NextPathEnum>;
+
+function nextPathOf(pathname: string | undefined): LoginNextPath | undefined {
+  const parsed = NextPathEnum.safeParse(pathname);
+  return parsed.success ? parsed.data : undefined;
+}
+
+export async function requireAuth(pathname?: string): Promise<UserClaims> {
   // Sample sign-in (T100): development and preview builds on sample data only; never asks the API.
   const viewer = PREVIEW ? readPreviewViewer() : null;
   if (PREVIEW && viewer) return previewClaims(viewer);
   const claims = await ownerAuth.getSession();
   if (!claims) {
-    throw redirect({ to: '/login' });
+    const next = nextPathOf(pathname);
+    throw redirect({ to: '/login', search: next ? { next } : {} });
   }
   return claims;
 }
 
 // A sample shop's "See the owner side" link (`/login?sample=<slug>`, T109): in development and preview builds
-// on sample data it opens the dashboard as that shop's owner; live builds ignore it.
+// on sample data it opens the dashboard as that shop's owner; live builds ignore it. `next` (T152): the page
+// to open after logging in, from LOGIN_NEXT_PATHS only.
 export const LoginSearchSchema = z.object({
   sample: z.enum(DEMO_SHOP_SLUGS).optional().catch(undefined),
+  next: NextPathEnum.optional().catch(undefined),
 });
 
-export async function requireGuest(sample?: DemoShopSlug | undefined): Promise<void> {
+export async function requireGuest(
+  sample?: DemoShopSlug | undefined,
+  next?: LoginNextPath | undefined,
+): Promise<void> {
+  const to = next ?? '/';
   if (PREVIEW && sample && previewActive()) {
     writePreviewViewer(sample);
-    throw redirect({ to: '/' });
+    throw redirect({ to });
   }
-  if (PREVIEW && readPreviewViewer()) throw redirect({ to: '/' });
+  if (PREVIEW && readPreviewViewer()) throw redirect({ to });
   const claims = await ownerAuth.getSession();
   if (claims) {
-    throw redirect({ to: '/' });
+    throw redirect({ to });
   }
 }
 

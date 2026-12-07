@@ -410,6 +410,8 @@ export interface OwnerSettingsAdapter {
   getDeviceAlerts(input: { endpoint: string }): Promise<{ on: boolean }>;
   turnOnDeviceAlerts(input: { subscription: unknown }): Promise<{ on: boolean }>;
   turnOffDeviceAlerts(input: { endpoint: string }): Promise<{ on: boolean }>;
+  // Send a test alert to this device (T152).
+  testDeviceAlert(input: { endpoint: string }): Promise<{ sent: boolean }>;
   getPlan(): Promise<Plan>;
   submitPlanPayment(input: SubmitPlanPaymentInput): Promise<Plan>;
   // The Billing chat (T88): a short note to Smart App PH.

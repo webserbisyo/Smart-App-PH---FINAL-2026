@@ -35,6 +35,7 @@ import { Input } from '@smartapp/ui/components/input';
 import { cn } from '@smartapp/ui/lib/utils';
 import { writePreviewViewer } from '@/app/preview';
 import { env } from '@/app/env';
+import type { LoginNextPath } from '@/app/guards';
 import { ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { PasswordInput } from './password-input.js';
@@ -52,7 +53,11 @@ function loginErrorOf(err: unknown): string {
   return words.errors.invalidLogin;
 }
 
-export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
+export function LoginForm({
+  className,
+  next,
+  ...props
+}: React.ComponentProps<'div'> & { next?: LoginNextPath | undefined }) {
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
@@ -77,7 +82,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
     setFormError(null);
     try {
       await signIn.mutateAsync(data);
-      await navigate({ to: '/' });
+      await navigate({ to: next ?? '/' });
     } catch (err) {
       setFormError(loginErrorOf(err));
     }

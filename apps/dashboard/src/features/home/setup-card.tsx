@@ -37,6 +37,8 @@ function StepLink({
       return <Link {...props} to="/settings/payments" />;
     case 'stamp_card':
       return <Link {...props} to="/members/stamp-card" />;
+    case 'alerts':
+      return <Link {...props} to="/settings/notifications" />;
     case 'first_order':
       return <Link {...props} to="/orders" />;
   }

@@ -289,9 +289,11 @@ describe('trends (H12, H13) and setup', () => {
       hours: 7,
       payments: 2,
       stampCardOn: true,
+      alertDevices: 1,
       anyOrder: true,
     };
     expect(setupSteps(all)).toBeNull();
+    expect(setupSteps({ ...all, alertDevices: 0 })?.find((s) => !s.done)?.step).toBe('alerts');
     expect(setupSteps({ ...all, activeItems: 4 })?.find((s) => !s.done)?.step).toBe('items');
   });
 });

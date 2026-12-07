@@ -19,7 +19,9 @@ import {
   useStorage,
   useStorefront,
 } from '@smartapp/data';
+import { isPhoneDevice } from '@/app/install';
 import { useNow } from '@/app/orders/use-now';
+import { useAlertsHere } from '@/app/use-alerts-here';
 import { useShop } from '@/app/shop';
 
 const PLAN_NEEDS = new Set(['due', 'overdue', 'paused']);
@@ -36,6 +38,8 @@ export interface HomeView {
   needs: HomeNeed[];
   open: OpenState | null;
   storagePercent: number;
+  // This phone has no order alerts while another device does (T152): the row says "on this phone".
+  alertsHereOnly: boolean;
   home: ReturnType<typeof useHome>;
   board: ReturnType<typeof useOpenOrders>;
 }
@@ -52,6 +56,11 @@ export function useHomeView(): HomeView {
   const plan = usePlan();
   const storage = useStorage();
   const summary = home.data;
+  const here = useAlertsHere();
+  const [phone] = React.useState(() => isPhoneDevice());
+  // A phone without alerts gets the row even when the laptop has them on: the phone is what's in the pocket.
+  const offHere = phone && here.known && !here.on;
+  const noneOn = summary ? summary.alertDevices === 0 : false;
 
   const live = React.useMemo(
     () => (board.data ?? []).filter((o) => !payWindowOver(o, now)),
@@ -73,9 +82,9 @@ export function useHomeView(): HomeView {
         storage: storage.data
           ? STORAGE_NEEDS.has(storageLevel(storage.data.usedBytes, storage.data.limitBytes))
           : false,
-        alertsOff: summary ? summary.alertDevices === 0 : false,
+        alertsOff: noneOn || offHere,
       }),
-    [live, now, summary, plan.data, storage.data],
+    [live, now, summary, plan.data, storage.data, noneOn, offHere],
   );
 
   return {
@@ -87,6 +96,7 @@ export function useHomeView(): HomeView {
     needs,
     open,
     storagePercent: used,
+    alertsHereOnly: offHere && !noneOn,
     home,
     board,
   };

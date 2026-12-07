@@ -136,6 +136,14 @@ export function useSetDeviceAlerts() {
   });
 }
 
+/** Send a test alert to this device (T152). */
+export function useTestDeviceAlert() {
+  const { ownerSettings } = useAdapters();
+  return useMutation({
+    mutationFn: (endpoint: string) => ownerSettings.testDeviceAlert({ endpoint }),
+  });
+}
+
 export function useSubmitPlanPayment() {
   const { ownerSettings } = useAdapters();
   const qc = useQueryClient();

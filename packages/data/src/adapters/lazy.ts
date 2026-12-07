@@ -187,6 +187,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     getDeviceAlerts: async (input) => (await real()).ownerSettings.getDeviceAlerts(input),
     turnOnDeviceAlerts: async (input) => (await real()).ownerSettings.turnOnDeviceAlerts(input),
     turnOffDeviceAlerts: async (input) => (await real()).ownerSettings.turnOffDeviceAlerts(input),
+    testDeviceAlert: async (input) => (await real()).ownerSettings.testDeviceAlert(input),
     getPlan: async () => (await real()).ownerSettings.getPlan(),
     submitPlanPayment: async (input) => (await real()).ownerSettings.submitPlanPayment(input),
     sendPlanNote: async (input) => (await real()).ownerSettings.sendPlanNote(input),

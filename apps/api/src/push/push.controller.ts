@@ -1,8 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Inject, Post } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
+import { pushWords } from '@smartapp/core';
 import { z } from 'zod';
+import { ApiFailure } from '../common/api-failure.js';
 import type { CallerUser } from '../auth/caller.js';
 import { Can, CurrentUser, NoTransaction, Public } from '../auth/decorators.js';
 import { platformOf, PushSubscriptionInputSchema } from './push-endpoints.js';
+import { pushMessage } from './push-messages.js';
 import { PushSender } from './push-sender.js';
 import { PushSubscriptions } from './push-subscriptions.service.js';
 
@@ -10,6 +15,10 @@ const OwnerSubscribeSchema = z.object({ subscription: PushSubscriptionInputSchem
 type OwnerSubscribe = z.infer<typeof OwnerSubscribeSchema>;
 const EndpointSchema = z.object({ endpoint: z.string().min(10).max(1000) }).strict();
 type EndpointInput = z.infer<typeof EndpointSchema>;
+// Send a test alert (T152): a few taps a minute is plenty; it never reaches anyone but the owner's own device.
+const TEST_LIMIT = { default: { limit: 3, ttl: 60_000 } };
+// A test alert that can't arrive within a minute is no use as a test.
+const TEST_TTL_SECONDS = 60;
 
 /**
  * Push keys and the owner's own devices (launch phase 5, section 5 and Q2): the public key every browser
@@ -17,10 +26,18 @@ type EndpointInput = z.infer<typeof EndpointSchema>;
  */
 @Controller()
 export class PushController {
+  private readonly dashboardUrl: string;
+
   constructor(
     @Inject(PushSender) private readonly sender: PushSender,
     @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
-  ) {}
+    @Inject(ConfigService) config: ConfigService,
+  ) {
+    this.dashboardUrl = (config.get<string>('DASHBOARD_URL') ?? 'http://localhost:5173').replace(
+      /\/+$/,
+      '',
+    );
+  }
 
   /** The platform's public key (Q5); null on a laptop without keys, where pushes are only recorded. */
   @Get('push/key')
@@ -61,5 +78,35 @@ export class PushController {
   ): Promise<{ on: boolean }> {
     await this.subscriptions.removeOwnerDevice(body.endpoint, user.id);
     return { on: false };
+  }
+
+  /**
+   * Send a test alert (T152): one real push to this device, so the owner sees alerts work before an order
+   * needs one. Only a device this owner turned on in this shop; a phone that dropped its address is removed.
+   */
+  @Post('owner/push/test')
+  @HttpCode(200)
+  @Can('shop:view')
+  @Throttle(TEST_LIMIT)
+  async test(
+    @CurrentUser() user: CallerUser,
+    @Body({ schema: EndpointSchema }) body: EndpointInput,
+  ): Promise<{ sent: boolean }> {
+    const device = await this.subscriptions.ownerDevice(body.endpoint, user.id);
+    if (!device) throw new ApiFailure('push_not_reached', 409);
+    const message = pushMessage({
+      title: pushWords.owner.testTitle,
+      body: pushWords.owner.testBody,
+      navigate: `${this.dashboardUrl}/settings/notifications`,
+      tag: 'owner-test',
+    });
+    const sent = await this.sender.send(device, JSON.stringify(message), {
+      ttl: TEST_TTL_SECONDS,
+      urgency: 'high',
+      topic: null,
+    });
+    if (sent === 'gone') await this.subscriptions.removeOwnerDevice(body.endpoint, user.id);
+    if (sent !== 'sent') throw new ApiFailure('push_not_reached', 409);
+    return { sent: true };
   }
 }

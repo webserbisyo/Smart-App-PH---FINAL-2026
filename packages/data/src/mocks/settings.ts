@@ -1045,6 +1045,15 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       });
     },
 
+    // Sample data has no push key: the dashboard shows the test on the page itself (T152).
+    testDeviceAlert: async () => {
+      const { o } = await current();
+      return run('settings', () => {
+        if (!o.deviceAlerts) fail('push_not_reached', 409);
+        return { sent: true };
+      });
+    },
+
     saveNotificationPrefs: async (input) => {
       const { o } = await current();
       return run('settings', () => {
@@ -1299,9 +1308,13 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     /** The plan book Super Admin reads and changes (T88). */
     book: (slug: string): Promise<PlanBook> => owner(slug),
     billingLine,
-    /** The owner's devices with order alerts on, for Home's nudge (T139): sample data has one device. */
+    /**
+     * The owner's devices with order alerts on, for Home's nudge (T139). Sample shops are set up, so their
+     * counter laptop already has alerts (T152): the checklist stays done, and a phone still gets "off on this
+     * phone" until "this device" is turned on.
+     */
     async alertDevices(slug: string): Promise<number> {
-      return (await owner(slug)).deviceAlerts ? 1 : 0;
+      return 1 + ((await owner(slug)).deviceAlerts ? 1 : 0);
     },
     /** Bytes the shop keeps, for the admin's storage column. */
     async storageUsed(slug: string): Promise<number> {

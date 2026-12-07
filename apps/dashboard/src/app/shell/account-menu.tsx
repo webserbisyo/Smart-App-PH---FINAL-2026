@@ -7,12 +7,20 @@ import {
   MonitorIcon,
   MoonIcon,
   SettingsIcon,
+  SmartphoneIcon,
   SunIcon,
   UserIcon,
   WifiIcon,
   WifiOffIcon,
 } from 'lucide-react';
-import { AppearanceEnum, adminWords, settingsWords, words, type Appearance } from '@smartapp/core';
+import {
+  AppearanceEnum,
+  adminWords,
+  ownerAppWords,
+  settingsWords,
+  words,
+  type Appearance,
+} from '@smartapp/core';
 import type { UserClaims } from '@smartapp/data';
 import { AvatarBadge } from '@smartapp/ui/components/avatar';
 import { Button } from '@smartapp/ui/components/button';
@@ -29,6 +37,7 @@ import {
 } from '@smartapp/ui/components/dropdown-menu';
 import { SidebarMenuButton } from '@smartapp/ui/components/sidebar';
 import { setAppearance, useAppearance } from '../appearance.js';
+import { useInstallGuide } from '../install.js';
 import { MyAvatar } from '../owner-avatar.js';
 import { ShopContext } from '../shop.js';
 import { useOnlineStatus } from '../use-online-status.js';
@@ -71,6 +80,7 @@ export function AccountMenu({
   const navigate = useNavigate();
   const online = useOnlineStatus();
   const appearance = useAppearance();
+  const installGuide = useInstallGuide();
   // Super Admin's own pages have no shop around them.
   const shop = useContext(ShopContext);
   const role = admin || !shop ? adminWords.area : settingsWords.account.owner(shop.name);
@@ -169,6 +179,13 @@ export function AccountMenu({
               <SettingsIcon aria-hidden="true" />
               {words.nav.settings}
             </DropdownMenuItem>
+            {/* T152: gone once this is the Home Screen app; on a computer it opens the phone QR. */}
+            {installGuide === 'installed' ? null : (
+              <DropdownMenuItem className="min-h-10" render={<Link to="/settings/notifications" />}>
+                <SmartphoneIcon aria-hidden="true" />
+                {ownerAppWords.menu}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuGroup>
         )}
         {claims.isAdmin && !admin ? (

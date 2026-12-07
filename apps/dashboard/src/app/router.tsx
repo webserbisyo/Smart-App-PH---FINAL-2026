@@ -199,9 +199,14 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
   validateSearch: LoginSearchSchema,
-  beforeLoad: ({ search }) => requireGuest(search.sample),
-  component: LoginScreen,
+  beforeLoad: ({ search }) => requireGuest(search.sample, search.next),
+  component: LoginPage,
 });
+
+function LoginPage() {
+  const { next } = loginRoute.useSearch();
+  return <LoginScreen next={next} />;
+}
 
 const signupRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -268,8 +273,8 @@ function EditorPage() {
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'shell',
-  beforeLoad: async () => {
-    const claims = await requireAuth();
+  beforeLoad: async ({ location }) => {
+    const claims = await requireAuth(location.pathname);
     // The founder lands in Super Admin (T88) unless helping a shop or signed in with a demo shop.
     if (claims.isAdmin && !claims.demoShop && !currentSupport()) {
       throw redirect({ to: '/admin' });

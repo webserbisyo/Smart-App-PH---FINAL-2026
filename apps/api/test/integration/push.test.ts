@@ -198,6 +198,23 @@ describe('pushes and owner emails (phase 5)', () => {
       .expect(200);
     expect(check.body).toEqual({ on: true });
 
+    // Send a test alert (T152): one push to this device only, back to Settings; another address can't.
+    await shop.agent
+      .post('/owner/push/test')
+      .send({ endpoint: ownerDevice.endpoint })
+      .expect(200, { sent: true });
+    const test = pushes.sent.find(
+      (p) => p.target.endpoint === ownerDevice.endpoint && p.body.includes('owner-test'),
+    );
+    const testMessage = MessageSchema.parse(JSON.parse(test?.body ?? '{}'));
+    expect(testMessage.notification.navigate).toBe('http://localhost:5173/settings/notifications');
+    const stranger = subscription();
+    const refused = await shop.agent
+      .post('/owner/push/test')
+      .send({ endpoint: stranger.endpoint })
+      .expect(409);
+    expect(refused.body.code).toBe('push_not_reached');
+
     const placed = await place(shop);
     await until(() => pushes.sent.some((p) => p.target.endpoint === ownerDevice.endpoint));
     const alert = pushes.sent.find((p) => p.target.endpoint === ownerDevice.endpoint);

@@ -172,6 +172,7 @@ export function HomeScreen() {
                   soldOut={summary.soldOut}
                   storagePercent={view.storagePercent}
                   now={now}
+                  alertsHereOnly={view.alertsHereOnly}
                   shown={isPhone ? 3 : 4}
                   className={slots.needs}
                 />
