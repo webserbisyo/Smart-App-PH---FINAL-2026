@@ -6237,7 +6237,7 @@ export const newsWords = {
     canceled: 'Cancelled. It moved to your drafts.',
     delete: 'Delete',
     deleteTitle: 'Delete this draft?',
-    deleteBody: "It's gone for good. Sent news stays, for its results.",
+    deleteBody: "It's gone for good.",
     deleteYes: 'Delete draft',
     deleted: 'Draft deleted',
     results: 'Results',

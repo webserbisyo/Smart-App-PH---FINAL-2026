@@ -117,7 +117,7 @@ export class ShopNewsService {
     }>(sql`
       select id, title, body, image_media_id, link_kind, link_item_id, sent_at
       from public.push_campaigns
-      where tenant_id = ${this.db.shopId} and status = 'sent'
+      where tenant_id = ${this.db.shopId} and status = 'sent' and removed_at is null
         and sent_at > now() - make_interval(days => ${NEWS_INBOX_DAYS})
       order by sent_at desc
       limit 30`);

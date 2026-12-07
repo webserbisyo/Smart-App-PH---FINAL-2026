@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   errorWords,
+  hasBlockedNewsWord,
   isQuietTime,
+  newsRemoveWords,
   NEWS_AUDIENCES,
   NEWS_QUIET_FROM,
   NEWS_QUIET_UNTIL,
@@ -72,6 +74,17 @@ interface Counted {
   sales: number;
 }
 
+/**
+ * A blocked word (T150) is `invalid_input` on the field that has it: the compose boxes already say it as
+ * the owner types, so no new error code reaches the storefront's words.
+ */
+function blockWords(title: string, body: string): void {
+  const fieldErrors: Record<string, string[]> = {};
+  if (hasBlockedNewsWord(title)) fieldErrors.title = [newsRemoveWords.wordsBlocked];
+  if (hasBlockedNewsWord(body)) fieldErrors.body = [newsRemoveWords.wordsBlocked];
+  if (Object.keys(fieldErrors).length > 0) throw new ApiFailure('invalid_input', 422, fieldErrors);
+}
+
 const iso = (value: string | null) => (value ? new Date(value).toISOString() : null);
 const num = (value: unknown) => Number(value ?? 0);
 
@@ -103,9 +116,11 @@ export class OwnerNewsService {
     const counts = NewsAudiences.counts(all);
     const campaigns = await this.campaigns();
     const results = await this.results();
-    const list = await Promise.all(campaigns.map((c) => this.view(c, counts, results)));
+    const views = await Promise.all(campaigns.map((c) => this.view(c, counts, results)));
+    // A removed news (T150) leaves the list but still counts toward the limits and the 30-day totals.
+    const list = views.filter((_, i) => campaigns[i]?.removedAt == null);
     const slots = slotsOf(campaigns, null);
-    const recent = list.filter(
+    const recent = views.filter(
       (n) => n.status === 'sent' && n.sentAt && now.getTime() - Date.parse(n.sentAt) < 30 * DAY,
     );
     const fresh = await this.db.tx.execute<{ n: number }>(sql`
@@ -139,6 +154,7 @@ export class OwnerNewsService {
 
   async get(newsId: string): Promise<OwnerNews> {
     const campaign = await this.find(newsId);
+    if (campaign.removedAt) throw notFound();
     const counts = NewsAudiences.counts(await this.audiences.load());
     return this.view(campaign, counts, await this.results(campaign.id));
   }
@@ -162,6 +178,8 @@ export class OwnerNewsService {
     const sending = input.mode !== 'draft';
     const title = input.title.trim();
     const body = input.body.trim();
+    // News lands on lock screens: no swear words or slurs, in a draft either (T150).
+    blockWords(title, body);
     // The database keeps a body on every news, a draft too.
     if (!body) {
       throw new ApiFailure('invalid_input', 422, { body: [errorWords('invalid_input')] });
@@ -255,20 +273,36 @@ export class OwnerNewsService {
     return this.get(campaign.id);
   }
 
-  /** Only a draft (or a cancelled news) can go; sent news stay for the results. */
+  /**
+   * A draft or a cancelled news is deleted. A sent news is removed (T150): it leaves the owner's list and
+   * the customers' inbox, but its row stays for the limits and the results. Phones that got it keep it.
+   */
   async remove(newsId: string): Promise<{ ok: true }> {
     const campaign = await this.find(newsId, true);
+    const where = and(
+      eq(pushCampaigns.tenantId, this.db.shopId),
+      eq(pushCampaigns.id, campaign.id),
+    );
+    if (campaign.status === 'sent') {
+      if (!campaign.removedAt) {
+        const now = new Date().toISOString();
+        await this.db.tx
+          .update(pushCampaigns)
+          .set({ removedAt: now, removedBy: this.db.scope.userId, updatedAt: now })
+          .where(where);
+      }
+      return { ok: true };
+    }
     if (campaign.status !== 'draft' && campaign.status !== 'canceled') {
       throw new ApiFailure('news_already_sent', 409);
     }
-    await this.db.tx
-      .delete(pushCampaigns)
-      .where(and(eq(pushCampaigns.tenantId, this.db.shopId), eq(pushCampaigns.id, campaign.id)));
+    await this.db.tx.delete(pushCampaigns).where(where);
     return { ok: true };
   }
 
   /** "Send me a test": the owner's own devices with alerts on get it now; it never counts. */
   async test(input: NewsTestInput): Promise<{ ok: true }> {
+    blockWords(input.title, input.body);
     const userId = this.db.userId;
     const [shop] = await this.db.tx
       .select({ slug: tenants.slug })

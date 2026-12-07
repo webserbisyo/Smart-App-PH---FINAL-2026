@@ -2040,6 +2040,8 @@ export const pushCampaigns = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    removedAt: timestamp('removed_at', { withTimezone: true, mode: 'string' }),
+    removedBy: uuid('removed_by'),
   },
   (table) => [
     check(
@@ -2062,6 +2064,8 @@ export const pushCampaigns = pgTable(
       sql`link_kind = ANY (ARRAY['home'::text, 'item'::text, 'rewards'::text])`,
     ),
     check('push_campaigns_phones_check', sql`phones >= 0`),
+    check('push_campaigns_removed_by_check', sql`(removed_by IS NULL) OR (removed_at IS NOT NULL)`),
+    check('push_campaigns_removed_check', sql`(removed_at IS NULL) OR (status = 'sent'::text)`),
     check(
       'push_campaigns_status_check',
       sql`status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'sending'::text, 'sent'::text, 'waiting'::text, 'canceled'::text])`,
@@ -2095,6 +2099,11 @@ export const pushCampaigns = pgTable(
       name: 'push_campaigns_tenant_id_link_item_id_fkey',
     }).onDelete('set null'),
     foreignKey({
+      columns: [table.removedBy],
+      foreignColumns: [authUsers.id],
+      name: 'push_campaigns_removed_by_fkey',
+    }).onDelete('set null'),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenants.id],
       name: 'push_campaigns_tenant_id_fkey',
@@ -2121,6 +2130,10 @@ export const pushCampaigns = pgTable(
       'btree',
       table.tenantId.asc().nullsLast().op('timestamptz_ops'),
       table.createdAt.desc().nullsFirst().op('uuid_ops'),
+    ),
+    index('push_campaigns_removed_by').using(
+      'btree',
+      table.removedBy.asc().nullsLast().op('uuid_ops'),
     ),
     unique('push_campaigns_tenant_id_id_key').on(table.id, table.tenantId),
   ],

@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   LedgerKindEnum,
   ManualReasonEnum,
@@ -32,7 +33,15 @@ function iso(value: string): string {
  */
 @Injectable()
 export class MemberAccounts {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  // The dashboard the prize QR opens: staging's on staging, the live one on live (T150).
+  private readonly dashboardUrl: string | undefined;
+
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(ConfigService) config: ConfigService,
+  ) {
+    this.dashboardUrl = config.get<string>('DASHBOARD_URL')?.replace(/\/+$/, '');
+  }
 
   /** The shop's member for a signed-in account, or null (never a removed member). */
   async byUser(userId: string): Promise<MemberRow | null> {
@@ -173,7 +182,7 @@ export class MemberAccounts {
         code: c.code,
         status: ClaimStatusEnum.parse(c.status),
         // Member and prize QR both open /m/<code> (M13).
-        qrUrl: memberQrUrl(c.code),
+        qrUrl: memberQrUrl(c.code, this.dashboardUrl),
         title: c.title,
         createdAt: iso(c.createdAt),
       }),
