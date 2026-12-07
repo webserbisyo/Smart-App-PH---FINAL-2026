@@ -61,7 +61,7 @@ export function ChatSheet({ open, onOpenChange, order, receiptUrl, payOpen }: Ch
   // The link opens Messenger by itself; the copy is a spare in case the text does not carry over.
   const copyForMessenger = () => {
     void copyText(orderText).then((ok) => {
-      if (ok) notify({ title: C.copied, tone: 'success' });
+      if (ok) notify({ title: receiptContactWords.copied, tone: 'success' });
     });
   };
 
