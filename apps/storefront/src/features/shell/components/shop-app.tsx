@@ -6,7 +6,7 @@ import type { PublicShop } from '@smartapp/core';
 import { StorefrontDataProvider } from '@smartapp/data';
 import { shopAdapters } from '../shop-adapters';
 import { AppToaster } from '@smartapp/ui/compositions/app-toaster';
-import { dataSource } from '@/env';
+import { apiAreas, dataSource } from '@/env';
 import { AppWorker } from '../../install/components/app-worker';
 import { InstallWatcher } from '../../install/components/install-watcher';
 import { FollowFreshShop } from './follow-fresh-shop';
@@ -21,6 +21,10 @@ const PreviewSwitches =
     ? dynamic(() => import('./preview-switches'), { ssr: false })
     : null;
 
+// The shop is read from NestJS (not sample data), so the page can follow the owner's changes. Sample data on
+// the phone and on the server can differ (the Preview panel), and drawing again would not change that.
+const followsShop = dataSource === 'api' || apiAreas.includes('storefront');
+
 /** Client root of a shop: data, toasts and the app frame. */
 export function ShopApp({ shop, children }: { shop: PublicShop; children: ReactNode }) {
   return (
@@ -32,7 +36,7 @@ export function ShopApp({ shop, children }: { shop: PublicShop; children: ReactN
     >
       <AppToaster>
         <ShopProvider initialShop={shop}>
-          <FollowFreshShop initialShop={shop} />
+          {followsShop ? <FollowFreshShop initialShop={shop} /> : null}
           <InstallWatcher />
           <AppWorker />
           <ShopShell>{children}</ShopShell>
