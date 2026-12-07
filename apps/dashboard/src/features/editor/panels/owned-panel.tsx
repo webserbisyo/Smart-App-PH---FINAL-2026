@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRightIcon } from 'lucide-react';
-import { editorWords, type EditorSection } from '@smartapp/core';
+import { MEMBERS_PILL_MIN, editorWords, type EditorSection } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { stampCardOff } from '../parts.js';
 import type { PanelProps } from './types.js';
@@ -34,6 +34,7 @@ type OwnedLink = { label: string; to: '/members' | '/catalog' | '/settings/shop'
 export function OwnedPanel({ section, shop, catalogName }: PanelProps & { section: OwnedSection }) {
   let text: string;
   let link: OwnedLink = null;
+  let note: string | null = null;
   switch (section) {
     case 'rewards':
       text = stampCardOff(shop) ? W.rewardsOff : W.rewards;
@@ -56,12 +57,17 @@ export function OwnedPanel({ section, shop, catalogName }: PanelProps & { sectio
       break;
     case 'membersCount':
       text = W.membersCount;
+      // Below the minimum the storefront hides the badge, so say why it is missing (T152).
+      if (shop && shop.storefront.membersCount < MEMBERS_PILL_MIN) {
+        note = W.membersCountMin(MEMBERS_PILL_MIN, shop.storefront.membersCount);
+      }
       link = { label: editorWords.owned.rewardsLink, to: '/members' };
       break;
   }
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-sm text-muted-foreground">{text}</p>
+      {note ? <p className="text-sm font-medium">{note}</p> : null}
       {link ? (
         <Button
           variant="outline"

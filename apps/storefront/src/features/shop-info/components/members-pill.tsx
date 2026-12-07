@@ -3,7 +3,7 @@ import { Avatar, AvatarImage } from '@smartapp/ui/components/avatar';
 import { AvatarGroup } from '@smartapp/ui/components/avatar-group';
 
 // Members count with default faces (DiceUI avatar group, decision R11), never made-up initials. From
-// 5 members up, and the real number at once (T77 part 7): a count-up from 0 read as "0 members".
+// MEMBERS_PILL_MIN members up (3, T152), and the real number at once (T77 part 7): a count-up from 0 read as "0 members".
 export function MembersPill({ slug, count }: { slug: string; count: number }) {
   if (count < MEMBERS_PILL_MIN) return null;
   const faces = membersPreviewAvatars(slug, Math.min(count, 4));

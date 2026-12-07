@@ -2,6 +2,7 @@
 
 One line per merged PR, newest first: `- YYYY-MM-DD T<nn> what changed (#PR)`.
 
+- 2026-12-07 T152 Members count badge on the shop Home shows from 3 members (was 5); the Editor says how many more are needed while it is hidden.
 - 2026-12-07 T150b The installed app and an open tab read the shop again every time you come back to them (before, coming back within 30 seconds of a change still showed the old look or menu) (#76)
 - 2026-12-07 T151 Remove sent News and QR links: a sent News can be removed (it leaves the owner's list and the customers' News inbox, still counts toward the limits; migration `20261207100000_news_removed.sql`), News titles and messages are checked for English and Filipino swear words and slurs, the Member QR opens the dashboard of its own build (staging was opening live), and a Member QR or receipt QR link pasted or scanned into Members or Orders search opens the member or the order
 - 2026-12-07 T150 Shop changes show in the installed app: after an owner publishes a new look or edits the menu, hours, prices or the stamp card, the next open (or coming back to the app) shows the change within about 2 seconds. Before, the app could keep the old look for days because it kept two saved copies of a page and opened the older one, and the server sent the old page once more after each change (#74)
