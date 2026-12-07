@@ -1,6 +1,7 @@
 'use client';
 
-import { imageSources, words } from '@smartapp/core';
+import { imageSources } from '@smartapp/core';
+import { receiptChatWords } from '@smartapp/core/order-summary-words';
 import { Button } from '@smartapp/ui/components/button';
 import { ShopLogo } from '@smartapp/ui/compositions/shop-logo';
 import { useShop } from '../../shell/components/shop-context';
@@ -20,7 +21,7 @@ export function ChatHead({ unread, onOpen, onWarm }: ChatHeadProps) {
   const { shop } = useShop();
   const info = shop.storefront.info;
   const logo = info.logo ? imageSources(info.logo) : null;
-  const C = words.receipt.chat;
+  const C = receiptChatWords;
   return (
     <Button
       type="button"

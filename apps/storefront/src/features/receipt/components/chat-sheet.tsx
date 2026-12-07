@@ -1,13 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import {
-  PROOFS_PER_ORDER,
-  imageSources,
-  orderProofs,
-  words,
-  type OrderReceipt,
-} from '@smartapp/core';
+import { PROOFS_PER_ORDER, imageSources, orderProofs, type OrderReceipt } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { MessengerIcon } from '@smartapp/ui/compositions/messenger-icon';
 import { notify } from '@smartapp/ui/compositions/notify';
@@ -18,7 +12,12 @@ import { LockIcon, PhoneIcon, XIcon } from 'lucide-react';
 import { useShop } from '../../shell/components/shop-context';
 import { buildMessengerUrl, formatOrderNumber } from '../receipt-rules';
 // Its own module (T154), so only the receipt carries the summary words.
-import { orderSummaryText, receiptContactWords, telHref } from '@smartapp/core/rules/order-summary';
+import {
+  orderSummaryText,
+  receiptChatWords,
+  receiptContactWords,
+  telHref,
+} from '@smartapp/core/rules/order-summary';
 import { OrderThread } from './order-thread';
 import { ProofUploader } from './proof-uploader';
 
@@ -49,7 +48,7 @@ export function ChatSheet({ open, onOpenChange, order, receiptUrl, payOpen }: Ch
   const { slug, shop } = useShop();
   const info = shop.storefront.info;
   const logo = info.logo ? imageSources(info.logo) : null;
-  const C = words.receipt.chat;
+  const C = receiptChatWords;
   const messengerName = info.contact.messengerUsername;
   const phone = info.contact.phone;
   const orderNo = formatOrderNumber(order.orderNo);

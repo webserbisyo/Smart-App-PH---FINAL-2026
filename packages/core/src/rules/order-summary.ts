@@ -3,7 +3,7 @@
 // phone (privacy wall): the shop already has them, and the text can be pasted anywhere.
 import { orderSummaryWords as W } from '../order-summary-words.js';
 
-export { receiptContactWords } from '../order-summary-words.js';
+export { receiptChatWords, receiptContactWords } from '../order-summary-words.js';
 import type { OrderReceipt } from '../schemas/order.js';
 import { words } from '../words.js';
 import { formatPeso } from './money.js';

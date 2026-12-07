@@ -41,3 +41,24 @@ export const receiptContactWords = {
     none: 'Only payment photos for now.',
   },
 } as const;
+
+// The order chat on the receipt (T81), moved here from words.ts (T154) so only the receipt carries it.
+export const receiptChatWords = {
+  head: (shop: string) => `Chat with ${shop}`,
+  headNew: (shop: string) => `Chat with ${shop}, new reply`,
+  title: (shop: string) => `Chat with ${shop}`,
+  subtitle: (orderNo: string) => `Order ${orderNo} · payment photos`,
+  close: 'Close chat',
+  placed: (time: string) => `Order placed · ${time}`,
+  payAsk: (amount: string, method: string) =>
+    `Please send exactly ${amount} by ${method}, then send a photo of your receipt here.`,
+  sendPhoto: 'Send payment photo',
+  sendNewPhoto: 'Send a new photo',
+  openChat: 'Open chat',
+  openHint: 'Send the photo in the chat with the shop.',
+  used: (sent: number, max: number) => `${sent} of ${max} photos used.`,
+  messenger: 'Messenger',
+  messengerLabel: 'Continue on Messenger',
+  call: 'Call',
+  callShop: (shop: string) => `Call ${shop}`,
+} as const;

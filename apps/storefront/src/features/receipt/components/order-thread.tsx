@@ -12,6 +12,7 @@ import {
   type OrderReceipt,
   type Proof,
 } from '@smartapp/core';
+import { receiptChatWords } from '@smartapp/core/order-summary-words';
 import { useProofPreview } from '@smartapp/data';
 import {
   Attachment,
@@ -163,7 +164,7 @@ export function OrderThread({ order }: OrderThreadProps) {
     </Message>
   );
 
-  const C = words.receipt.chat;
+  const C = receiptChatWords;
   // The opening lines: when the order was placed and, for a transfer, what to send (said by the shop).
   const asksToPay = isTransfer(order.paymentMethod);
 

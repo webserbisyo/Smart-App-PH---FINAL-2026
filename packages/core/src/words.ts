@@ -711,26 +711,6 @@ export const words = {
       // A photo still waiting (T87): whether the shop has opened it yet.
       proofSeen: { unseen: 'Sent · not seen yet', seen: 'Checking · seen by the shop' },
     },
-    // The order chat (T81): a chat head on the receipt opens the shop's answers and the payment photos.
-    chat: {
-      head: (shop: string) => `Chat with ${shop}`,
-      headNew: (shop: string) => `Chat with ${shop}, new reply`,
-      title: (shop: string) => `Chat with ${shop}`,
-      subtitle: (orderNo: string) => `Order ${orderNo} · payment photos`,
-      close: 'Close chat',
-      placed: (time: string) => `Order placed · ${time}`,
-      payAsk: (amount: string, method: string) =>
-        `Please send exactly ${amount} by ${method}, then send a photo of your receipt here.`,
-      sendPhoto: 'Send payment photo',
-      sendNewPhoto: 'Send a new photo',
-      openChat: 'Open chat',
-      openHint: 'Send the photo in the chat with the shop.',
-      used: (sent: number, max: number) => `${sent} of ${max} photos used.`,
-      messenger: 'Messenger',
-      messengerLabel: 'Continue on Messenger',
-      call: 'Call',
-      callShop: (shop: string) => `Call ${shop}`,
-    },
     actions: {
       orderAgain: 'Order again',
       more: 'More actions',

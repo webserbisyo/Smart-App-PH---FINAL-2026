@@ -1,4 +1,5 @@
 import { isTransfer, orderProofs, words, type OrderReceipt } from '@smartapp/core';
+import { receiptChatWords } from '@smartapp/core/order-summary-words';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { Button } from '@smartapp/ui/components/button';
 import { Camera, CheckCircle2, MessageCircle, XCircle } from 'lucide-react';
@@ -28,7 +29,7 @@ export function PaymentCard({ order, shopName, onOpenChat, onWarmChat }: Payment
   if (!paymentOpen(order)) return null;
 
   const W = words.receipt.proof;
-  const C = words.receipt.chat;
+  const C = receiptChatWords;
   const proofs = orderProofs(order.messages);
   const latest = proofs[proofs.length - 1];
   const checking = order.paymentStatus === 'pending';
