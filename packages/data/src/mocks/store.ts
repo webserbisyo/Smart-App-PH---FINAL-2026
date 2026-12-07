@@ -1835,7 +1835,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
               : s.orders;
         const query = input.q?.trim().toLowerCase() ?? '';
         if (anyDay && !query) return [];
-        // Like the API (T150): a scanned or pasted receipt link finds its order by token.
+        // Like the API (T151): a scanned or pasted receipt link finds its order by token.
         const scanned = parseFindInput(input.q?.trim() ?? '');
         if (scanned?.kind === 'receipt') {
           list = list.filter((o) => o.receipt.token === scanned.token);

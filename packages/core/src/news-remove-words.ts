@@ -1,4 +1,4 @@
-// Remove a sent News and the word check (T150). Its own file, so storefront pages never carry these
+// Remove a sent News and the word check (T151). Its own file, so storefront pages never carry these
 // dashboard-only words (the shop pages sit at their JS budget).
 export const newsRemoveWords = {
   // A sent news can't be unsent, but it can leave the shop.

@@ -1,5 +1,5 @@
 /**
- * Words a News may not carry (T150): News lands on customers' lock screens, so swear words and slurs in
+ * Words a News may not carry (T151): News lands on customers' lock screens, so swear words and slurs in
  * English and Filipino are stopped before a save, a send or a test. Whole words only, so a word that only
  * contains one ("Scunthorpe", "shiitake", "leche flan") still passes. Simple tricks are caught too:
  * numbers or signs for letters ("sh1t", "$hit"), a star inside ("f*ck") and spaced letters ("f u c k").

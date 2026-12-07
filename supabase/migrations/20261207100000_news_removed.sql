@@ -1,4 +1,4 @@
--- Remove a sent news (T150, founder yes 2026-12-07 on "News fix + small QR fixes").
+-- Remove a sent news (T151, founder yes 2026-12-07 on "News fix + small QR fixes").
 -- A sent news can't be unsent from phones, but the owner can take it off the shop: it leaves the owner's
 -- News list and the customers' News inbox. The row stays, so it still counts toward the day and week
 -- limits (removing can't free a slot) and its results stay in the 30-day totals.

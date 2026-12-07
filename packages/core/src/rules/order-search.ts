@@ -13,7 +13,7 @@ export function normalizeFindCode(raw: string): string {
   return raw.replace(/\s+/g, '').replace(/^#/, '').toUpperCase();
 }
 
-// "/kanto-smash/o/<token>" on the backup address, "/o/<token>" on the shop's own subdomain (T150).
+// "/kanto-smash/o/<token>" on the backup address, "/o/<token>" on the shop's own subdomain (T151).
 const RECEIPT_PATH = /(?:\/([a-z0-9-]+))?\/o\/([A-Za-z0-9_-]{8,})(?:[/?#]|$)/;
 
 function isPickupCode(code: string): boolean {

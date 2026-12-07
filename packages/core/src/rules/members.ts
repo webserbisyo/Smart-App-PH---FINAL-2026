@@ -17,7 +17,7 @@ export const USUALLY_BUYS_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 // The live owner dashboard: member and prize QR codes open /m/<code> there with the phone camera (M13).
-// Each app passes its own dashboard address (staging opens staging, T150); sample data keeps this one.
+// Each app passes its own dashboard address (staging opens staging, T151); sample data keeps this one.
 export const DASHBOARD_ORIGIN = 'https://app.webserbisyo.com';
 
 /** The link a member's or a prize's QR holds (origin without a trailing /); it only opens the card (D7). */
@@ -27,7 +27,7 @@ export function memberQrUrl(code: string, origin: string = DASHBOARD_ORIGIN): st
 
 /**
  * The code in a scanned or pasted member or prize QR link ("https://app.webserbisyo.com/m/KS-4100"), or
- * null when the text is not one (T150). Any dashboard address counts, so staging and a laptop work too.
+ * null when the text is not one (T151). Any dashboard address counts, so staging and a laptop work too.
  */
 export function memberCodeFromLink(text: string): string | null {
   const match = /^https?:\/\/[^/\s]+\/m\/([A-Za-z0-9-]{4,16})\/?$/.exec(text.trim());

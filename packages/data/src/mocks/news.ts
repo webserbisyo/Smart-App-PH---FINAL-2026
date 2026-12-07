@@ -53,7 +53,7 @@ interface ShopNews {
   list: OwnerNews[];
   auto: PushSettings;
   seq: number;
-  // Sent news the owner removed (T150): off the list and the inbox, still in the limits and totals.
+  // Sent news the owner removed (T151): off the list and the inbox, still in the limits and totals.
   removed: Set<string>;
 }
 
@@ -436,7 +436,7 @@ export function createNewsMock(deps: NewsMockDeps) {
       owner((slug) => {
         const { n } = stateOf(slug);
         const item = find(n, newsId);
-        // Like the API (T150): a sent news is removed, a draft or a cancelled one is deleted.
+        // Like the API (T151): a sent news is removed, a draft or a cancelled one is deleted.
         if (item.status === 'sent') {
           n.removed.add(item.id);
           return { ok: true as const };

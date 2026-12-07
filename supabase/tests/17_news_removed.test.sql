@@ -1,4 +1,4 @@
--- Remove a sent news (T150).
+-- Remove a sent news (T151).
 begin;
 grant usage on schema extensions to app_api, app_admin;
 select plan(5);

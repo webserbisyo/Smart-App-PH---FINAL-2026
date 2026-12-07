@@ -112,7 +112,7 @@ describe('Push News (phase 6)', () => {
     );
     expect(draft.status).toBe('draft');
     expect(draft.itemName).toBe('Smash burger');
-    // No swear words or slurs, in a draft or a test either (T150).
+    // No swear words or slurs, in a draft or a test either (T151).
     await shop.agent
       .post('/owner/news')
       .send(news(shop, { mode: 'draft', title: 'What the f*ck' }))
@@ -270,7 +270,7 @@ describe('Push News (phase 6)', () => {
     expect(inbox).toHaveLength(1);
     expect(inbox[0]?.path).toBe(`/${shop.slug}/menu?item=${shop.itemId}&from=news`);
 
-    // A sent news can be removed (T150): it leaves the list and the inbox, but still counts toward the
+    // A sent news can be removed (T151): it leaves the list and the inbox, but still counts toward the
     // limits and the 30-day totals. Removing it twice is fine.
     await shop.agent.delete(`/owner/news/${first.id}`).expect(200);
     await shop.agent.delete(`/owner/news/${first.id}`).expect(200);

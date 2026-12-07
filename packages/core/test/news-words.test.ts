@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hasBlockedNewsWord, newsWordsOf } from '../src/index.js';
 
-// Words a News may not carry (T150).
-describe('news words (T150)', () => {
+// Words a News may not carry (T151).
+describe('news words (T151)', () => {
   it('passes everyday shop news', () => {
     for (const text of [
       'New: Classic Halo-Halo',

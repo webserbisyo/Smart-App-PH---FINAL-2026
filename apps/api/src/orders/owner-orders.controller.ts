@@ -47,7 +47,7 @@ const ListQuerySchema = z
     to: IsoDateSchema.optional(),
     // Any day (T126): a search that also finds finished orders; needs q.
     any: z.enum(['true']).optional(),
-    // 300: a scanned receipt link is longer than anything typed (T150).
+    // 300: a scanned receipt link is longer than anything typed (T151).
     q: z.string().max(300).optional(),
   })
   .refine(

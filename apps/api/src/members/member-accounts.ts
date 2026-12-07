@@ -33,7 +33,7 @@ function iso(value: string): string {
  */
 @Injectable()
 export class MemberAccounts {
-  // The dashboard the prize QR opens: staging's on staging, the live one on live (T150).
+  // The dashboard the prize QR opens: staging's on staging, the live one on live (T151).
   private readonly dashboardUrl: string | undefined;
 
   constructor(

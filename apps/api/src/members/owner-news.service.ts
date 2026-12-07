@@ -75,7 +75,7 @@ interface Counted {
 }
 
 /**
- * A blocked word (T150) is `invalid_input` on the field that has it: the compose boxes already say it as
+ * A blocked word (T151) is `invalid_input` on the field that has it: the compose boxes already say it as
  * the owner types, so no new error code reaches the storefront's words.
  */
 function blockWords(title: string, body: string): void {
@@ -117,7 +117,7 @@ export class OwnerNewsService {
     const campaigns = await this.campaigns();
     const results = await this.results();
     const views = await Promise.all(campaigns.map((c) => this.view(c, counts, results)));
-    // A removed news (T150) leaves the list but still counts toward the limits and the 30-day totals.
+    // A removed news (T151) leaves the list but still counts toward the limits and the 30-day totals.
     const list = views.filter((_, i) => campaigns[i]?.removedAt == null);
     const slots = slotsOf(campaigns, null);
     const recent = views.filter(
@@ -178,7 +178,7 @@ export class OwnerNewsService {
     const sending = input.mode !== 'draft';
     const title = input.title.trim();
     const body = input.body.trim();
-    // News lands on lock screens: no swear words or slurs, in a draft either (T150).
+    // News lands on lock screens: no swear words or slurs, in a draft either (T151).
     blockWords(title, body);
     // The database keeps a body on every news, a draft too.
     if (!body) {
@@ -274,7 +274,7 @@ export class OwnerNewsService {
   }
 
   /**
-   * A draft or a cancelled news is deleted. A sent news is removed (T150): it leaves the owner's list and
+   * A draft or a cancelled news is deleted. A sent news is removed (T151): it leaves the owner's list and
    * the customers' inbox, but its row stays for the limits and the results. Phones that got it keep it.
    */
   async remove(newsId: string): Promise<{ ok: true }> {

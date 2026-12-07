@@ -76,7 +76,7 @@ const W = membersWords;
 // Recharts loads only when the chart shows (T57).
 const ProgressChart = React.lazy(() => import('../progress-chart.js'));
 const PAGE = 30;
-// How long a scanned link must stay the same before it opens (T150).
+// How long a scanned link must stay the same before it opens (T151).
 const SCAN_SETTLE_MS = 300;
 const CHIP =
   'h-10 gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-10';
@@ -102,7 +102,7 @@ export function MembersScreen() {
   const q = search.q ?? '';
   const stamps = search.stamps ?? null;
 
-  // A Member QR link pasted here or typed by a handheld scanner opens that member's card (T150). A
+  // A Member QR link pasted here or typed by a handheld scanner opens that member's card (T151). A
   // scanner types in a burst, so the link is read once it stops changing.
   const navigate = useNavigate();
   React.useEffect(() => {

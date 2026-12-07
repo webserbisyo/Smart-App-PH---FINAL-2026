@@ -161,7 +161,7 @@ describe('owner Orders (phase 5)', () => {
       );
       expect(found.map((o) => o.id)).toEqual([placed.orderId]);
     }
-    // A receipt QR scanned into search finds its order by token (T150), on the backup address and on
+    // A receipt QR scanned into search finds its order by token (T151), on the backup address and on
     // the shop's own subdomain; another shop's search finds nothing.
     for (const q of [
       `https://shop.webserbisyo.com/${shop.slug}/o/${placed.token}`,

@@ -200,7 +200,7 @@ export function OrdersScreen() {
     },
     [setSearch, filter],
   );
-  // A receipt QR pasted into search or typed by a handheld scanner opens that order (T150). Any day, so a
+  // A receipt QR pasted into search or typed by a handheld scanner opens that order (T151). Any day, so a
   // receipt from yesterday is found too; nothing opens when the link matches no order of this shop.
   const scanned = parseFindInput(query)?.kind === 'receipt' ? query : '';
   const scannedFind = useOrderSearch(shop.slug, scanned);

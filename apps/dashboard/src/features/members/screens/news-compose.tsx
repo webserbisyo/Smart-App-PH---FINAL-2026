@@ -360,7 +360,7 @@ function Composer({
 
   const titleLen = form.title.length;
   const bodyLen = form.body.length;
-  // The server refuses the same words (invalid_input on the field, T150); the boxes say it as they type.
+  // The server refuses the same words (invalid_input on the field, T151); the boxes say it as they type.
   const titleBlocked = hasBlockedNewsWord(form.title);
   const bodyBlocked = hasBlockedNewsWord(form.body);
   const wordsOk = !titleBlocked && !bodyBlocked;

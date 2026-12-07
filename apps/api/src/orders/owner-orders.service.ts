@@ -166,7 +166,7 @@ export class OwnerOrdersService {
     const where: (SQL | undefined)[] = [eq(orders.tenantId, this.db.shopId)];
     const raw = input.q?.trim() ?? '';
     const q = raw.toLowerCase();
-    // A scanned or pasted receipt link finds its order by token (T150); tokens keep their case.
+    // A scanned or pasted receipt link finds its order by token (T151); tokens keep their case.
     const scanned = parseFindInput(raw);
     if (input.anyDay) {
       if (!q) throw new ApiFailure('invalid_input', 422);
