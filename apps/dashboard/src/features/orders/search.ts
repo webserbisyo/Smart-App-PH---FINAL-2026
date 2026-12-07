@@ -51,7 +51,8 @@ export const OrdersSearchSchema = z.object({
   cal: z.enum(CALENDAR_VIEWS).optional().catch(undefined),
   calDay: DateSchema.optional().catch(undefined),
   status: z.enum(LIST_STATUSES).optional().catch(undefined),
-  q: z.string().max(80).optional().catch(undefined),
+  // 300: a scanned receipt link is longer than anything typed (T151).
+  q: z.string().max(300).optional().catch(undefined),
   // Paid to one place (T84): "drawer" or an account id, from Home's money rows.
   pay: z.string().min(1).max(40).optional().catch(undefined),
 });

@@ -112,6 +112,21 @@ describe('Push News (phase 6)', () => {
     );
     expect(draft.status).toBe('draft');
     expect(draft.itemName).toBe('Smash burger');
+    // No swear words or slurs, in a draft or a test either (T151).
+    await shop.agent
+      .post('/owner/news')
+      .send(news(shop, { mode: 'draft', title: 'What the f*ck' }))
+      .expect(422)
+      .expect((res) => {
+        expect(res.body.code).toBe('invalid_input');
+        expect(res.body.fieldErrors.title).toBeDefined();
+        expect(res.body.fieldErrors.body).toBeUndefined();
+      });
+    await shop.agent
+      .post('/owner/news/test')
+      .send({ title: 'Test', body: 'Sh1t happens', imageUrl: null })
+      .expect(422)
+      .expect((res) => expect(res.body.fieldErrors.body).toBeDefined());
 
     // A guest's phone and a member's phone turn news on.
     const guest = phone(app);
@@ -244,11 +259,6 @@ describe('Push News (phase 6)', () => {
       sales: 30000,
       stopped: 1,
     });
-    // Sent news stay for the results.
-    await shop.agent
-      .delete(`/owner/news/${first.id}`)
-      .expect(409)
-      .expect((res) => expect(res.body.code).toBe('news_already_sent'));
     const after = await overview(shop);
     expect(after.phones).toBe(1);
     expect(after.last30).toMatchObject({ news: 1, ordered: 1, sales: 30000 });
@@ -259,6 +269,21 @@ describe('Push News (phase 6)', () => {
       .parse((await phone(app).get(`/s/${shop.slug}/news`).expect(200)).body);
     expect(inbox).toHaveLength(1);
     expect(inbox[0]?.path).toBe(`/${shop.slug}/menu?item=${shop.itemId}&from=news`);
+
+    // A sent news can be removed (T151): it leaves the list and the inbox, but still counts toward the
+    // limits and the 30-day totals. Removing it twice is fine.
+    await shop.agent.delete(`/owner/news/${first.id}`).expect(200);
+    await shop.agent.delete(`/owner/news/${first.id}`).expect(200);
+    await shop.agent.get(`/owner/news/${first.id}`).expect(404);
+    const removed = await overview(shop);
+    expect(removed.news.some((n) => n.id === first.id)).toBe(false);
+    expect(removed.last30).toMatchObject({ news: 1, ordered: 1, sales: 30000 });
+    expect(removed.weekUsed).toBe(after.weekUsed);
+    expect(removed.dayUsed).toBe(after.dayUsed);
+    const emptied = z
+      .array(ShopNewsItemSchema)
+      .parse((await phone(app).get(`/s/${shop.slug}/news`).expect(200)).body);
+    expect(emptied).toEqual([]);
 
     // The two automatic pushes can be turned off; a test goes only to the owner's own devices.
     const auto = await shop.agent
@@ -301,5 +326,6 @@ describe('Push News (phase 6)', () => {
     const other = await liveShop(app, 'news-other');
     await other.agent.get(`/owner/news/${set.id}`).expect(404);
     await other.agent.post(`/owner/news/${set.id}/cancel`).expect(404);
+    await other.agent.delete(`/owner/news/${set.id}`).expect(404);
   });
 });

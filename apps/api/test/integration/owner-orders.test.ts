@@ -161,6 +161,27 @@ describe('owner Orders (phase 5)', () => {
       );
       expect(found.map((o) => o.id)).toEqual([placed.orderId]);
     }
+    // A receipt QR scanned into search finds its order by token (T151), on the backup address and on
+    // the shop's own subdomain; another shop's search finds nothing.
+    for (const q of [
+      `https://shop.webserbisyo.com/${shop.slug}/o/${placed.token}`,
+      `https://${shop.slug}.webserbisyo.com/o/${placed.token}`,
+    ]) {
+      const scanned = BoardSchema.parse(
+        (await shop.agent.get('/owner/orders').query({ any: 'true', q }).expect(200)).body,
+      );
+      expect(scanned.map((o) => o.id)).toEqual([placed.orderId]);
+    }
+    const other = await liveShop(app, 'oo-search-other');
+    const elsewhere = BoardSchema.parse(
+      (
+        await other.agent
+          .get('/owner/orders')
+          .query({ any: 'true', q: `https://shop.webserbisyo.com/${shop.slug}/o/${placed.token}` })
+          .expect(200)
+      ).body,
+    );
+    expect(elsewhere).toEqual([]);
     // Any day needs something to search for.
     await shop.agent.get('/owner/orders').query({ any: 'true' }).expect(400);
   });

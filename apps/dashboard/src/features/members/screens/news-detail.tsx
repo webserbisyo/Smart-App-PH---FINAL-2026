@@ -14,6 +14,7 @@ import {
   formatManila,
   formatPeso,
   membersWords,
+  newsRemoveWords,
   newsWords,
   type OwnerNews,
 } from '@smartapp/core';
@@ -40,6 +41,7 @@ import { LockScreen, NewsCard, type PreviewPhone } from '../news-preview.js';
 
 const W = newsWords.detail;
 const NW = newsWords;
+const RW = newsRemoveWords;
 
 /** One news (/members/news/:id): what was sent and its results, or Edit, Cancel and Delete before it goes. */
 export function NewsDetailScreen() {
@@ -90,7 +92,7 @@ function DetailBody({ news }: { news: OwnerNews }) {
   const remove = useDeleteNews();
   const cancelAction = useAsyncAction();
   const deleteAction = useAsyncAction();
-  const [asking, setAsking] = React.useState<'cancel' | 'delete' | null>(null);
+  const [asking, setAsking] = React.useState<'cancel' | 'delete' | 'remove' | null>(null);
   const [phone, setPhone] = React.useState<PreviewPhone>('android');
   const r = news.results;
   const opens =
@@ -115,15 +117,41 @@ function DetailBody({ news }: { news: OwnerNews }) {
   };
   const onDelete = async () => {
     try {
+      const removing = news.status === 'sent';
       await deleteAction.run(() => remove.mutateAsync(news.id));
       setAsking(null);
-      notify({ title: W.deleted, tone: 'success' });
+      notify({ title: removing ? RW.removed : W.deleted, tone: 'success' });
       void navigate({ to: '/members/news', replace: true });
     } catch (err) {
       setAsking(null);
       notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
     }
   };
+
+  const ask =
+    asking === 'remove'
+      ? {
+          title: RW.removeTitle,
+          body: RW.removeBody,
+          yes: RW.removeYes,
+          busy: actionWords.removing,
+          done: actionWords.removed,
+        }
+      : asking === 'delete'
+        ? {
+            title: W.deleteTitle,
+            body: W.deleteBody,
+            yes: W.deleteYes,
+            busy: actionWords.deleting,
+            done: actionWords.deleted,
+          }
+        : {
+            title: W.cancelTitle,
+            body: W.cancelBody,
+            yes: W.cancelYes,
+            busy: actionWords.saving,
+            done: actionWords.saved,
+          };
 
   return (
     <div className="grid items-start gap-5 md:grid-cols-5">
@@ -201,6 +229,17 @@ function DetailBody({ news }: { news: OwnerNews }) {
               >
                 <Trash2Icon aria-hidden="true" />
                 {W.delete}
+              </Button>
+            ) : null}
+            {news.status === 'sent' ? (
+              <Button
+                variant="outline"
+                className="h-11 gap-1.5 text-destructive-text md:h-9"
+                disabled={!online}
+                onClick={() => setAsking('remove')}
+              >
+                <Trash2Icon aria-hidden="true" />
+                {RW.remove}
               </Button>
             ) : null}
             {news.status === 'scheduled' || news.status === 'waiting' ? (
@@ -292,24 +331,20 @@ function DetailBody({ news }: { news: OwnerNews }) {
       <AlertDialog open={asking !== null} onOpenChange={(open) => !open && setAsking(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {asking === 'delete' ? W.deleteTitle : W.cancelTitle}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {asking === 'delete' ? W.deleteBody : W.cancelBody}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{ask.title}</AlertDialogTitle>
+            <AlertDialogDescription>{ask.body}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="h-11 md:h-9">{W.cancelNo}</AlertDialogCancel>
             <AsyncButton
               variant="destructive"
               className="h-11 font-semibold md:h-9"
-              status={asking === 'delete' ? deleteAction.status : cancelAction.status}
-              busyLabel={asking === 'delete' ? actionWords.deleting : actionWords.saving}
-              doneLabel={asking === 'delete' ? actionWords.deleted : actionWords.saved}
-              onClick={() => void (asking === 'delete' ? onDelete() : onCancel())}
+              status={asking === 'cancel' ? cancelAction.status : deleteAction.status}
+              busyLabel={ask.busy}
+              doneLabel={ask.done}
+              onClick={() => void (asking === 'cancel' ? onCancel() : onDelete())}
             >
-              {asking === 'delete' ? W.deleteYes : W.cancelYes}
+              {ask.yes}
             </AsyncButton>
           </AlertDialogFooter>
         </AlertDialogContent>

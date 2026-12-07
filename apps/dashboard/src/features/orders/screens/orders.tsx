@@ -13,6 +13,7 @@ import {
   boardColumn,
   errorWords,
   manilaDate,
+  parseFindInput,
   needsProofCheck,
   ordersWords,
   payWindowOver,
@@ -199,6 +200,17 @@ export function OrdersScreen() {
     },
     [setSearch, filter],
   );
+  // A receipt QR pasted into search or typed by a handheld scanner opens that order (T151). Any day, so a
+  // receipt from yesterday is found too; nothing opens when the link matches no order of this shop.
+  const scanned = parseFindInput(query)?.kind === 'receipt' ? query : '';
+  const scannedFind = useOrderSearch(shop.slug, scanned);
+  React.useEffect(() => {
+    const fresh = scanned && !scannedFind.isPlaceholderData;
+    const hit = fresh && scannedFind.data?.length === 1 ? scannedFind.data[0] : undefined;
+    // The panel loads the order itself, so only the address changes here.
+    if (hit) setSearch({ q: undefined, order: hit.id, tab: undefined }, { replace: true });
+  }, [scanned, scannedFind.data, scannedFind.isPlaceholderData, setSearch]);
+
   // The Chats list opens an order on its Chat tab (T87).
   const [chatsOpen, setChatsOpen] = React.useState(false);
   const chats = useChats(shop.slug);

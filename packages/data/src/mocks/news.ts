@@ -2,6 +2,7 @@
 // "News (owner)" and the storefront news rows. Sample news per shop are made from its own menu and stamp card;
 // a send "goes out" over a few seconds, then shows sample results. Nothing reaches a real phone.
 import {
+  hasBlockedNewsWord,
   NEWS_AUDIENCES,
   NEWS_INBOX_DAYS,
   NEWS_WEEK_LIMIT,
@@ -52,6 +53,8 @@ interface ShopNews {
   list: OwnerNews[];
   auto: PushSettings;
   seq: number;
+  // Sent news the owner removed (T151): off the list and the inbox, still in the limits and totals.
+  removed: Set<string>;
 }
 
 const CHOICE_KEY = 'smartapp:mock-news-choice';
@@ -149,7 +152,13 @@ export function createNewsMock(deps: NewsMockDeps) {
 
   function seed(s: ShopState, slug: string): ShopNews {
     const t = deps.now().getTime();
-    if (deps.empty()) return { list: [], auto: { stampAdded: true, rewardReady: true }, seq: 1 };
+    if (deps.empty())
+      return {
+        list: [],
+        auto: { stampAdded: true, rewardReady: true },
+        seq: 1,
+        removed: new Set(),
+      };
     const items = s.shop.catalog.items.filter((i) => i.status === 'active');
     const withPhoto = items.filter((i) => i.photos.length > 0);
     const first = withPhoto[0] ?? items[0];
@@ -248,7 +257,7 @@ export function createNewsMock(deps: NewsMockDeps) {
         results: null,
       },
     ];
-    return { list, auto: { stampAdded: true, rewardReady: true }, seq: 5 };
+    return { list, auto: { stampAdded: true, rewardReady: true }, seq: 5, removed: new Set() };
   }
 
   function stateOf(slug: string): { s: ShopState; n: ShopNews } {
@@ -313,11 +322,13 @@ export function createNewsMock(deps: NewsMockDeps) {
       sent: 4,
       canceled: 5,
     };
-    const news = [...n.list].sort(
-      (a, b) =>
-        order[a.status] - order[b.status] ||
-        (b.sentAt ?? b.sendAt ?? b.updatedAt).localeCompare(a.sentAt ?? a.sendAt ?? a.updatedAt),
-    );
+    const news = n.list
+      .filter((x) => !n.removed.has(x.id))
+      .sort(
+        (a, b) =>
+          order[a.status] - order[b.status] ||
+          (b.sentAt ?? b.sendAt ?? b.updatedAt).localeCompare(a.sentAt ?? a.sendAt ?? a.updatedAt),
+      );
     return NewsOverviewSchema.parse({
       phones: counts.everyone,
       memberPhones: counts.members,
@@ -342,7 +353,7 @@ export function createNewsMock(deps: NewsMockDeps) {
 
   function find(n: ShopNews, id: string): OwnerNews {
     const item = n.list.find((x) => x.id === id);
-    if (!item) deps.fail('not_found', 404);
+    if (!item || n.removed.has(id)) deps.fail('not_found', 404);
     return item;
   }
 
@@ -354,6 +365,8 @@ export function createNewsMock(deps: NewsMockDeps) {
       deps.fail('news_already_sent', 409);
     const sending = input.mode !== 'draft';
     if (sending && deps.helping()) deps.fail('support_locked', 403);
+    if (hasBlockedNewsWord(input.title) || hasBlockedNewsWord(input.body))
+      deps.fail('invalid_input', 422);
     const item =
       input.link.kind === 'item' && input.link.itemId
         ? s.shop.catalog.items.find((i) => i.id === input.link.itemId && i.status === 'active')
@@ -423,14 +436,21 @@ export function createNewsMock(deps: NewsMockDeps) {
       owner((slug) => {
         const { n } = stateOf(slug);
         const item = find(n, newsId);
+        // Like the API (T151): a sent news is removed, a draft or a cancelled one is deleted.
+        if (item.status === 'sent') {
+          n.removed.add(item.id);
+          return { ok: true as const };
+        }
         if (item.status !== 'draft' && item.status !== 'canceled')
           deps.fail('news_already_sent', 409);
         n.list = n.list.filter((x) => x.id !== newsId);
         return { ok: true as const };
       }),
-    sendNewsTest: () =>
+    sendNewsTest: (input) =>
       owner(() => {
         if (deps.helping()) deps.fail('support_locked', 403);
+        if (hasBlockedNewsWord(input.title) || hasBlockedNewsWord(input.body))
+          deps.fail('invalid_input', 422);
         return { ok: true as const };
       }),
     savePushSettings: (input) =>
@@ -449,6 +469,7 @@ export function createNewsMock(deps: NewsMockDeps) {
       .filter(
         (x) =>
           x.status === 'sent' &&
+          !n.removed.has(x.id) &&
           x.sentAt &&
           t - new Date(x.sentAt).getTime() < NEWS_INBOX_DAYS * DAY,
       )
