@@ -3,7 +3,10 @@ import { formatClock, ordersWords, type BoardOrder, type ShopKind } from '@smart
 import { DayChips, type SlotChip } from '@smartapp/ui/compositions/slot-chips';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import {
+  busiestOf,
+  busyLevel,
   clockOf,
+  dayCapacity,
   dayTotal,
   isClosedDay,
   isFullDay,
@@ -21,6 +24,7 @@ import {
   NowLine,
   TimeLabel,
 } from './calendar-order.js';
+import { BusyBar, OrderCount } from './calendar-signals.js';
 
 const W = ordersWords.bookings;
 const PRESSED = 'aria-pressed:bg-primary aria-pressed:text-primary-foreground';
@@ -85,21 +89,33 @@ export function DayView({
   const gaps = list.length > 0 ? freeGaps(groups, rules, date, isToday ? clockOf(now) : 0) : [];
   const clock = (minutes: number) => formatClock(momentOn(date, minutes));
 
+  // Each day's count and busy bar, as on the month (T159).
+  const busiest = busiestOf(facts, days);
   const chips: SlotChip[] = days.map((d) => {
     const count = (facts.byDay.get(d) ?? []).length;
-    const word = isClosedDay(rules, d)
-      ? W.closed
-      : isFullDay(rules, facts, d)
-        ? W.full
-        : count > 0
-          ? W.dayCount(count)
-          : W.noOrders;
+    const closedDay = isClosedDay(rules, d);
+    const full = isFullDay(rules, facts, d);
+    const level = busyLevel(count, dayCapacity(rules, d), busiest);
+    const word = closedDay ? W.closed : full ? W.full : count > 0 ? W.dayCount(count) : W.noOrders;
+    const busyWord = full ? W.full : W.busyLevels[level];
     return {
       value: d,
       label: dayChipLabel(d, today),
-      detail: word,
-      tone: word === W.full ? 'danger' : count > 0 ? 'primary' : 'muted',
-      ariaLabel: `${dayLong(d)}, ${word}`,
+      detail:
+        count > 0 && !closedDay ? (
+          <span className="flex w-full flex-col items-center gap-1">
+            <OrderCount
+              count={count}
+              words
+              className="group-aria-pressed/chip:bg-primary-foreground/20 group-aria-pressed/chip:text-current group-aria-pressed/chip:*:text-current"
+            />
+            <BusyBar level={level} full={full} className="w-full" />
+          </span>
+        ) : (
+          word
+        ),
+      tone: full ? 'danger' : 'muted',
+      ariaLabel: count > 0 ? `${dayLong(d)}, ${word}, ${busyWord}` : `${dayLong(d)}, ${word}`,
     };
   });
 

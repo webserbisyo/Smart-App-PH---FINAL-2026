@@ -28,9 +28,12 @@ import { cn } from 'cn';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { setCardDragging } from './drag-state.js';
+import { BusyBar, BusyLine } from './calendar-signals.js';
 import {
+  busiestOf,
   byTime,
   clockOf,
+  dayBusy,
   closedWords,
   daySummary,
   hasRoom,
@@ -107,6 +110,7 @@ export function WeekBoard({
 }: WeekProps) {
   const move = useMoveOrder(slug, today);
   const grouped = React.useMemo(() => toColumns(days, facts), [days, facts]);
+  const busiest = busiestOf(facts, days);
   const [activeId, setActiveId] = React.useState<string | null>(null);
   // The owner's preview while a card is in hand, and after a drop until the server's list catches up.
   const [held, setHeld] = React.useState<{ cols: Columns; base: Columns } | null>(null);
@@ -192,6 +196,7 @@ export function WeekBoard({
             <DayColumn
               key={day}
               day={day}
+              busiest={busiest}
               orders={columns[day] ?? []}
               facts={facts}
               rules={rules}
@@ -225,6 +230,7 @@ export function WeekBoard({
 
 function DayColumn({
   day,
+  busiest,
   orders,
   facts,
   rules,
@@ -239,6 +245,8 @@ function DayColumn({
   onWhatToMake,
 }: {
   day: string;
+  // The busiest day on screen, for the busy bar when the shop sets no limit (T159).
+  busiest: number;
   orders: readonly BoardOrder[];
   facts: DayFacts;
   rules: ScheduleRules;
@@ -296,6 +304,9 @@ function DayColumn({
           <span className="w-full truncate text-xs text-muted-foreground tabular-nums">
             {daySummary(rules, facts, day)}
           </span>
+          {orders.length > 0 ? (
+            <BusyBar {...dayBusy(rules, facts, day, busiest)} className="mt-1 w-12" />
+          ) : null}
         </button>
         {orders.length > 0 ? (
           <span className="absolute top-1.5 right-1.5">
@@ -402,6 +413,7 @@ export function WeekList({
   onOpenDay,
   onWhatToMake,
 }: Omit<WeekProps, 'slug' | 'online' | 'onChangeTime' | 'picked'>) {
+  const busiest = busiestOf(facts, days);
   return (
     <div className="flex flex-col gap-4">
       {days.map((day) => {
@@ -446,8 +458,9 @@ export function WeekList({
                 <span className={cn('truncate text-base font-bold', isToday && 'text-primary')}>
                   {isToday ? `${dayChipLabel(day, today)} · ${long}` : long}
                 </span>
-                <span className="text-sm text-muted-foreground tabular-nums">
+                <span className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
                   {daySummary(rules, facts, day)}
+                  <BusyLine {...dayBusy(rules, facts, day, busiest)} />
                 </span>
               </button>
               <WhatToMakeButton compact onClick={() => onWhatToMake(day)} className="shrink-0" />

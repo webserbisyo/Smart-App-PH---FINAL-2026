@@ -1,8 +1,15 @@
-import { BanIcon, CalendarX2Icon, ChevronRightIcon } from 'lucide-react';
+import {
+  BanIcon,
+  CalendarClockIcon,
+  CalendarX2Icon,
+  ChevronRightIcon,
+  ReceiptTextIcon,
+  WalletIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   addDays,
   formatPeso,
-  isStillOpenPast,
   ordersWords,
   weekdayOf,
   type BoardOrder,
@@ -13,7 +20,9 @@ import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-gro
 import { cn } from 'cn';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import {
+  busyLevel,
   closedWords,
+  dayBusy,
   dayCapacity,
   dayLabel,
   daySummary,
@@ -27,31 +36,22 @@ import {
   type ScheduleRules,
 } from './calendar-facts.js';
 import { CalendarOrderRow, NowLine, TimeLabel, WhatToMakeButton } from './calendar-order.js';
+import {
+  BusyBar,
+  BusyLine,
+  CalendarKey,
+  OrderCount,
+  StillOpenMark,
+  stillOpenCount,
+} from './calendar-signals.js';
 
 const W = ordersWords.bookings;
 
-type Load = 0 | 1 | 2 | 3;
-
-// How busy a day looks (T95): no tint, then three steps of amber to orange, never the brand colour. Blue is
-// only today and the picked day; Full is red with its word and icon; Closed is striped.
-const LOAD_LOOK: Record<Load, string> = {
-  0: 'bg-card aria-pressed:bg-card',
-  1: 'bg-heat-1 text-heat-1-foreground hover:bg-heat-1/85 aria-pressed:bg-heat-1',
-  2: 'bg-heat-2 text-heat-2-foreground hover:bg-heat-2/85 aria-pressed:bg-heat-2',
-  3: 'bg-heat-3 text-heat-3-foreground hover:bg-heat-3/85 aria-pressed:bg-heat-3',
-};
-const FULL_LOOK =
-  'border-destructive/60 bg-destructive/15 text-destructive hover:bg-destructive/20 aria-pressed:bg-destructive/15';
+// A day box (T159): white, with the order count, a 3-step busy bar and an amber clock for orders still
+// open, each in its own place. Full is red (bar, icon, word); Closed is striped. Blue is only today (a
+// circle on the date) and the picked day (an outline), so it never clashes with the busy signal.
+const FULL_LOOK = 'border-destructive/50';
 const CLOSED_LOOK = 'bg-stripes text-muted-foreground aria-pressed:bg-stripes';
-
-/** A day's share of what it can take, or of the busiest day this month when the shop sets no limit. */
-function loadOf(count: number, capacity: number | null, busiest: number): Load {
-  if (count === 0) return 0;
-  const share = capacity ? count / capacity : count / Math.max(busiest, 1);
-  if (share >= 2 / 3) return 3;
-  if (share >= 1 / 3) return 2;
-  return 1;
-}
 
 /** The weeks on screen, Sunday first: from the month's first (or the first day the Calendar reaches) to its last. */
 function monthWeeks(date: string, firstDay: string): (string | null)[][] {
@@ -119,15 +119,31 @@ export function MonthView({
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-5 lg:items-start lg:gap-4">
       <div className="flex min-w-0 flex-col gap-3 lg:col-span-3">
         <dl data-slot="month-summary" className="grid grid-cols-3 gap-2">
-          <MonthStat label={W.monthOrders} value={W.dayCount(all.length)} />
-          <MonthStat label={W.monthBooked} value={W.dayCount(booked.length)} />
-          <MonthStat label={W.monthPesos} value={formatPeso(sumOf(all))} />
+          <MonthStat
+            icon={ReceiptTextIcon}
+            tone="bg-primary/10 text-primary"
+            label={W.monthOrders}
+            value={W.dayCount(all.length)}
+          />
+          <MonthStat
+            icon={CalendarClockIcon}
+            tone="bg-info-soft text-info-text"
+            label={W.monthBooked}
+            value={W.dayCount(booked.length)}
+          />
+          <MonthStat
+            icon={WalletIcon}
+            tone="bg-success-soft text-success-text"
+            label={W.monthPesos}
+            value={formatPeso(sumOf(all))}
+          />
         </dl>
 
         <div
           data-slot="orders-calendar"
           className="flex flex-col gap-1 rounded-xl border bg-card p-2 text-card-foreground shadow-xs"
         >
+          <CalendarKey className="border-b px-1 pb-2" />
           <div aria-hidden="true" className="grid grid-cols-7 gap-1">
             {W.weekdayShort.map((name) => (
               <span
@@ -168,32 +184,13 @@ export function MonthView({
                 ),
               )}
           </ToggleGroup>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              {W.quiet}
-              <span aria-hidden="true" className="size-3 rounded-sm bg-heat-1" />
-              <span aria-hidden="true" className="size-3 rounded-sm bg-heat-2" />
-              <span aria-hidden="true" className="size-3 rounded-sm bg-heat-3" />
-              {W.busy}
-            </span>
-            <span className="flex items-center gap-1 text-destructive">
-              <CalendarX2Icon aria-hidden="true" className="size-3" />
-              {W.full}
-            </span>
-            <span className="flex items-center gap-1">
-              <span
-                aria-hidden="true"
-                className="size-3 rounded-sm border border-border bg-stripes"
-              />
-              {W.closed}
-            </span>
-          </div>
         </div>
       </div>
 
       <MonthDayList
         kind={kind}
         day={date}
+        busiest={busiest}
         facts={facts}
         rules={rules}
         today={today}
@@ -207,10 +204,29 @@ export function MonthView({
   );
 }
 
-function MonthStat({ label, value }: { label: string; value: string }) {
+/** One of the month's 3 numbers (T159): its icon in a soft square beside the label, the value under. */
+function MonthStat({
+  icon: Icon,
+  tone,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  tone: string;
+  label: string;
+  value: string;
+}) {
   return (
-    <div className="flex min-w-0 flex-col rounded-xl border bg-card px-3 py-2 shadow-xs">
-      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-2 shadow-xs md:px-3">
+      <dt className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className={cn('flex size-6 shrink-0 items-center justify-center rounded-md', tone)}
+        >
+          <Icon className="size-3.5" />
+        </span>
+        <span className="truncate">{label}</span>
+      </dt>
       <dd className="truncate text-sm font-bold tabular-nums md:text-base">{value}</dd>
     </div>
   );
@@ -241,52 +257,51 @@ function DayTile({
   const isToday = day === today;
   const out = day < firstDay || day > lastDay;
   const past = day < today;
-  const stale = list.some((o) => isStillOpenPast(o, today));
-  const load: Load = loadOf(list.length, dayCapacity(rules, day), busiest);
-  const word = closed ? W.closed : full ? W.full : null;
+  const open = stillOpenCount(list, today);
+  const level = busyLevel(list.length, dayCapacity(rules, day), busiest);
+  const extra = [
+    ...(closed ? [] : full ? [W.full] : level > 0 ? [W.busyLevels[level]] : []),
+    ...(open > 0 ? [W.stillOpenCount(open)] : []),
+  ];
   return (
     <ToggleGroupItem
       value={day}
       disabled={out}
-      aria-label={W.dayTileAria(dayLong(day), daySummary(rules, facts, day), isToday)}
+      aria-label={W.dayTileAria(dayLong(day), daySummary(rules, facts, day), isToday, extra)}
       className={cn(
-        'relative flex h-auto min-h-14 min-w-0 flex-col items-stretch justify-between gap-1 overflow-hidden rounded-lg border border-border/60 p-1 text-left whitespace-normal hover:bg-muted aria-pressed:ring-2 aria-pressed:ring-primary md:min-h-20 md:p-1.5',
-        closed ? CLOSED_LOOK : full ? FULL_LOOK : LOAD_LOOK[load],
-        past && 'opacity-75 aria-pressed:opacity-100',
+        'relative flex h-auto min-h-16 min-w-0 flex-col items-stretch justify-between gap-1 overflow-hidden rounded-lg border border-border/70 bg-card p-1 text-left whitespace-normal hover:bg-muted aria-pressed:border-transparent aria-pressed:bg-card aria-pressed:ring-2 aria-pressed:ring-primary md:min-h-20 md:p-1.5',
+        past && !closed && 'bg-muted/50 aria-pressed:bg-muted/50',
+        closed ? CLOSED_LOOK : full && FULL_LOOK,
       )}
     >
-      <span className="flex min-w-0 items-start justify-between gap-1">
+      <span className="flex min-w-0 items-start justify-between gap-0.5">
         <span
           className={cn(
             'flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
+            past && 'text-muted-foreground',
             isToday && 'bg-primary font-bold text-primary-foreground',
           )}
         >
           {Number(day.slice(8))}
         </span>
-        {stale ? (
-          <span
-            role="img"
-            aria-label={W.stillOpen}
-            className="mt-1 size-2.5 shrink-0 rounded-full bg-destructive ring-2 ring-card"
-          />
+        {open > 0 ? (
+          <StillOpenMark count={open} showCount={!compact} className="mt-0.5" />
         ) : closed ? (
           <BanIcon aria-hidden="true" className="mt-1 size-3 shrink-0" />
         ) : full ? (
-          <CalendarX2Icon aria-hidden="true" className="mt-1 size-3 shrink-0" />
+          <CalendarX2Icon aria-hidden="true" className="mt-1 size-3 shrink-0 text-destructive" />
         ) : null}
       </span>
       {list.length > 0 ? (
-        <span className="flex min-w-0 flex-col items-start gap-0.5">
-          <span className="rounded-full bg-foreground px-1.5 text-xs font-bold text-background tabular-nums">
-            {list.length}
-          </span>
+        <span className="flex min-w-0 flex-col items-stretch gap-1">
           {full && !compact ? (
-            <span className="max-w-full truncate text-xs font-semibold">{W.full}</span>
+            <span className="truncate text-xs font-bold text-destructive">{W.full}</span>
           ) : null}
+          <OrderCount count={list.length} />
+          <BusyBar level={level} full={full} />
         </span>
-      ) : word && !compact ? (
-        <span className="truncate text-xs">{word}</span>
+      ) : closed && !compact ? (
+        <span className="truncate text-xs">{W.closed}</span>
       ) : null}
     </ToggleGroupItem>
   );
@@ -296,6 +311,7 @@ function DayTile({
 function MonthDayList({
   kind,
   day,
+  busiest,
   facts,
   rules,
   today,
@@ -307,6 +323,7 @@ function MonthDayList({
 }: {
   kind: ShopKind;
   day: string;
+  busiest: number;
   facts: DayFacts;
   rules: ScheduleRules;
   today: string;
@@ -335,8 +352,9 @@ function MonthDayList({
           <h3 className={cn('truncate text-base font-bold', isToday && 'text-primary')}>
             {isToday ? `${dayChipLabel(day, today)} · ${long}` : long}
           </h3>
-          <p className="text-sm text-muted-foreground tabular-nums">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
             {daySummary(rules, facts, day)}
+            {list.length > 0 ? <BusyLine {...dayBusy(rules, facts, day, busiest)} /> : null}
           </p>
         </div>
         {list.length > 0 ? (

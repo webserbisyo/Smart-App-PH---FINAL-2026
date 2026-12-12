@@ -95,9 +95,9 @@ Prices stay in the text colour, never the brand colour. Status and member colour
 
 The mapping lives once in `packages/core` (`STATUS_TONE`) and is used by every badge.
 
-### Busy days (Orders calendar, decision T95)
+### Busy days (Orders calendar, decisions T95, T159)
 
-Three warm steps for how busy a day is, `heat-1` (quiet) to `heat-3` (busy), each with a `-foreground`. Light gets deeper with load (amber to burnt orange, navy text on the first two, white on the last); dark gets brighter (dim amber to bright orange) so a busy day glows. Never the brand blue, which stays for today and the picked day. Full uses `destructive` with its word and icon; Closed uses the `bg-stripes` utility.
+One warm colour, `busy`, fills the steps of a 3-step bar under each day on the Orders calendar (T159): 1 step Quiet, 2 Steady, 3 Busy, empty steps `muted`. Length carries the level, so it reads the same in light and dark and needs no shade-telling. Full turns the whole bar `destructive` with its word and icon; Closed uses the `bg-stripes` utility. Never the brand blue, which stays for today (blue circle on the date) and the picked day (blue outline). Replaces T95's `heat-1..3` fills.
 
 ### Stage colours (dashboard Orders, decision T56)
 
