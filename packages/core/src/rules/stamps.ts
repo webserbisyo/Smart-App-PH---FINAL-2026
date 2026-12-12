@@ -108,3 +108,14 @@ export function withPrizePhoto<Card extends { reward: Pick<Reward, 'kind' | 'ite
   const photo = items.find((item) => item.id === reward.itemId)?.photos[0];
   return photo ? { ...card, reward: { ...reward, image: photo } } : card;
 }
+
+/**
+ * The shop gives a welcome stamp to a new member who turns on notifications (T141). The storefront's install
+ * icon, Get the app and the dashboard's App poster promise "1 free stamp" only when this is true (T161).
+ */
+export function welcomeStampOffered(card: {
+  status: StampCardStatus;
+  rule: Pick<StampRule, 'welcomeStamps'>;
+}): boolean {
+  return card.status === 'on' && card.rule.welcomeStamps > 0;
+}

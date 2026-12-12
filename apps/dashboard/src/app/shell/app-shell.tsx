@@ -13,7 +13,7 @@ import { usePageMeta } from '../page-meta.js';
 import { ShopContext, useShop, type CurrentShop } from '../shop.js';
 import { useCoarsePointer } from '../use-coarse-pointer.js';
 import { usePageTitle } from '../use-page-title.js';
-import { storefrontUrl, useNavItems } from '../use-nav-items.js';
+import { useNavItems } from '../use-nav-items.js';
 import { useNewOrderKey } from './use-new-order-key.js';
 import { AppSidebar } from './app-sidebar.js';
 import { ShareShopSheet } from './share-shop-sheet.js';
@@ -116,7 +116,7 @@ function Shell({ claims }: { claims: UserClaims }) {
       ) : null}
 
       <UpdateBar aboveDock={showDock} />
-      <ShareShopSheet url={storefrontUrl(shop.slug)} open={shareOpen} onOpenChange={setShareOpen} />
+      <ShareShopSheet slug={shop.slug} open={shareOpen} onOpenChange={setShareOpen} />
     </div>
   );
 }

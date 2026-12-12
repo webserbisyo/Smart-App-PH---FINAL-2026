@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { settingsWords } from '@smartapp/core';
+import { settingsWords, shareWords } from '@smartapp/core';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 
 const W = settingsWords.shop;
@@ -11,10 +11,30 @@ const QR_WAIT_MS = 2000;
 export type PosterSize = 'a4' | 'a6' | 'qr';
 
 /**
+ * The shop poster says Scan to order; the app poster (T161) says Scan to get our app, and promises the welcome
+ * stamp only while the shop's card gives one.
+ */
+export interface PosterWords {
+  readonly app: boolean;
+  readonly stamp: boolean;
+}
+const SHOP_POSTER: PosterWords = { app: false, stamp: false };
+
+/**
  * The shop's QR poster (T118 task 9.2), black on paper white so any phone reads it and any printer prints
  * it cheaply. A4 for a wall, A6 for the counter; globals.css picks the paper size from `data-size`.
  */
-function Poster({ size, name, link }: { size: PosterSize; name: string; link: string }) {
+function Poster({
+  size,
+  name,
+  link,
+  kind,
+}: {
+  size: PosterSize;
+  name: string;
+  link: string;
+  kind: PosterWords;
+}) {
   if (size === 'qr') {
     return (
       <div
@@ -36,11 +56,19 @@ function Poster({ size, name, link }: { size: PosterSize; name: string; link: st
       className="hidden flex-col items-center justify-center gap-6 text-center print:flex"
     >
       <p className={big ? 'text-5xl font-extrabold' : 'text-2xl font-extrabold'}>{name}</p>
-      <p className={big ? 'text-3xl font-semibold' : 'text-lg font-semibold'}>{W.posterScan}</p>
+      <p className={big ? 'text-3xl font-semibold' : 'text-lg font-semibold'}>
+        {kind.app ? shareWords.appPosterScan : W.posterScan}
+      </p>
       <QRCode value={link} size={big ? 1024 : 512}>
         <QRCodeSvg className={big ? 'size-96 *:size-full' : 'size-44 *:size-full'} />
       </QRCode>
-      <p className={big ? 'text-2xl' : 'text-sm'}>{W.posterJoin}</p>
+      <p className={big ? 'text-2xl' : 'text-sm'}>
+        {kind.app
+          ? kind.stamp
+            ? shareWords.appPosterStamp
+            : shareWords.appPosterPlain
+          : W.posterJoin}
+      </p>
       <p className={big ? 'text-lg' : 'text-xs'}>
         {W.posterOr} <span className="font-semibold">{link.replace(/^https?:\/\//, '')}</span>
       </p>
@@ -53,11 +81,13 @@ function PrintPoster({
   size,
   name,
   link,
+  kind,
   onDone,
 }: {
   size: PosterSize;
   name: string;
   link: string;
+  kind: PosterWords;
   onDone: () => void;
 }) {
   React.useEffect(() => {
@@ -68,11 +98,11 @@ function PrintPoster({
       window.removeEventListener('afterprint', onDone);
     };
   }, [onDone]);
-  return <Poster size={size} name={name} link={link} />;
+  return <Poster size={size} name={name} link={link} kind={kind} />;
 }
 
 /** Prints the poster through the browser's print dialog; `node` goes anywhere in the page. */
-export function useQrPoster(name: string, link: string) {
+export function useQrPoster(name: string, link: string, kind: PosterWords = SHOP_POSTER) {
   const [job, setJob] = React.useState<{ size: PosterSize; n: number } | null>(null);
   const print = React.useCallback((size: PosterSize) => {
     setJob((prev) => ({ size, n: (prev?.n ?? 0) + 1 }));
@@ -81,7 +111,14 @@ export function useQrPoster(name: string, link: string) {
   const node =
     job && typeof document !== 'undefined'
       ? createPortal(
-          <PrintPoster key={job.n} size={job.size} name={name} link={link} onDone={done} />,
+          <PrintPoster
+            key={job.n}
+            size={job.size}
+            name={name}
+            link={link}
+            kind={kind}
+            onDone={done}
+          />,
           document.body,
         )
       : null;

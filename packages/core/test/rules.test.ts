@@ -49,6 +49,7 @@ import {
   quantityLabel,
   rewardState,
   stampProgress,
+  welcomeStampOffered,
 } from '../src/rules/stamps.js';
 import { formatPhPhone, normalisePhPhone } from '../src/rules/phone.js';
 
@@ -522,6 +523,16 @@ describe('stamps', () => {
       total: 100,
     });
     expect(quantityLabel({ quantityTotal: null, quantityLeft: null })).toBeNull();
+  });
+
+  it('promises the welcome stamp only while the card is on and gives one (T161)', () => {
+    const rule = card().rule;
+    expect(welcomeStampOffered({ status: 'on', rule: { ...rule, welcomeStamps: 1 } })).toBe(true);
+    expect(welcomeStampOffered({ status: 'on', rule: { ...rule, welcomeStamps: 0 } })).toBe(false);
+    expect(welcomeStampOffered({ status: 'paused', rule: { ...rule, welcomeStamps: 1 } })).toBe(
+      false,
+    );
+    expect(welcomeStampOffered({ status: 'off', rule: { ...rule, welcomeStamps: 1 } })).toBe(false);
   });
 });
 

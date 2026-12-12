@@ -269,6 +269,8 @@
 @custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
 @custom-variant pointer-coarse (@media (pointer: coarse));
 @custom-variant hover-hover (@media (hover: hover));
+/* The installed app (home screen), where install buttons have nothing to do (T161). */
+@custom-variant standalone (@media (display-mode: standalone));
 @custom-variant keyboard-open (&:where([data-keyboard="open"], [data-keyboard="open"] *));
 @custom-variant shell-phone (&:where([data-shell="phone"], [data-shell="phone"] *));
 @custom-variant shell-tablet (&:where([data-shell="tablet"], [data-shell="tablet"] *));

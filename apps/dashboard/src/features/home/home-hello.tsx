@@ -97,7 +97,7 @@ export function HomeHello({
           {W.hello.viewShop}
         </Button>
       </div>
-      <ShareShopSheet url={storefrontUrl(slug)} open={shareOpen} onOpenChange={setShareOpen} />
+      <ShareShopSheet slug={slug} open={shareOpen} onOpenChange={setShareOpen} />
     </div>
   );
 }
