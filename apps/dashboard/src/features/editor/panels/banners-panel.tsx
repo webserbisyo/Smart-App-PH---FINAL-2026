@@ -18,7 +18,7 @@ import {
   type PublicShop,
   type StorefrontContent,
 } from '@smartapp/core';
-import { cropImage, errorCodeOf } from '@smartapp/data';
+import { cropImage, dataUrlToBlob, errorCodeOf } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import {
   Cropper,
@@ -66,8 +66,9 @@ function firstTarget(kind: BannerLink['kind'], shop: PublicShop | undefined): st
   return null;
 }
 
-async function dataUrlToFile(dataUrl: string): Promise<File> {
-  const blob = await (await fetch(dataUrl)).blob();
+// Read, not fetched: the live sites' rules block fetching a data: address.
+function dataUrlToFile(dataUrl: string): File {
+  const blob = dataUrlToBlob(dataUrl);
   return new File([blob], 'banner.webp', { type: blob.type });
 }
 
@@ -321,7 +322,7 @@ export function BannersPanel({ content, update, shop, catalogName, showBanner }:
     try {
       const done = await cropAction.run(async () => {
         const cropped = await cropImage(target.src, area, BANNER_WIDTH, BANNER_HEIGHT);
-        const uploaded = await upload(await dataUrlToFile(cropped));
+        const uploaded = await upload(dataUrlToFile(cropped));
         return uploaded ? pictureRef(uploaded) : null;
       });
       if (!done) return;

@@ -184,10 +184,11 @@ export function OrdersScreen() {
   }, [openCount, shop.name]);
 
   // The panel opens at once from what the board or list already has; the detail fills in behind it.
+  // The tapped card only stands in until the detail loads (a Done order leaves the board, and its old
+  // copy would show it as New again).
   const [clicked, setClicked] = React.useState<BoardOrder | undefined>(undefined);
-  const seed =
-    live.find((o) => o.id === search.order) ??
-    (clicked && clicked.id === search.order ? clicked : undefined);
+  const seed = live.find((o) => o.id === search.order);
+  const placeholder = clicked && clicked.id === search.order ? clicked : undefined;
 
   // A chat opened from the Chats list gets Back to chats and the next waiting chat (T112).
   const [fromChats, setFromChats] = React.useState(false);
@@ -465,6 +466,7 @@ export function OrdersScreen() {
       <OrderPanel
         orderId={search.order}
         seed={seed}
+        placeholder={placeholder}
         slug={shop.slug}
         kind={shop.kind}
         shopName={shop.name}

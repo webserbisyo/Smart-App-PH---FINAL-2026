@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   orderSummaryText,
+  slipTotals,
   SUMMARY_MAX_LINES,
   telHref,
   type OrderSummaryInput,
@@ -71,7 +72,7 @@ describe('orderSummaryText (T154)', () => {
         'Total · ₱420',
         'Payment: GCash · Paid',
         '',
-        'Pickup code: YQXG',
+        'Code: YQXG',
         'Receipt: https://halo.webserbisyo.com/o/tok-123',
       ].join('\n'),
     );
@@ -108,5 +109,37 @@ describe('telHref', () => {
   it('keeps only digits and a leading plus', () => {
     expect(telHref('0917 801 2201')).toBe('tel:09178012201');
     expect(telHref('+63 917-801-2201')).toBe('tel:+639178012201');
+  });
+});
+
+describe('slipTotals (12-08)', () => {
+  it('puts the delivery fee after Subtotal, like checkout', () => {
+    expect(slipTotals({ subtotal: 27500, discount: 0, deliveryFee: 5000, total: 32500 })).toEqual({
+      discountRow: 0,
+      subtotal: 27500,
+      after: { kind: 'deliveryFee', amount: 5000 },
+    });
+  });
+  it('puts the discount after Subtotal when there is no fee', () => {
+    expect(slipTotals({ subtotal: 90000, discount: 45000, deliveryFee: 0, total: 45000 })).toEqual({
+      discountRow: 0,
+      subtotal: 90000,
+      after: { kind: 'discount', amount: -45000 },
+    });
+  });
+  it('moves the discount up with the items when both are set, so the rows add up', () => {
+    const t = { subtotal: 40000, discount: 2000, deliveryFee: 5000, total: 43000 };
+    const s = slipTotals(t);
+    expect(s).toEqual({
+      discountRow: 2000,
+      subtotal: 38000,
+      after: { kind: 'deliveryFee', amount: 5000 },
+    });
+    expect(s.subtotal + (s.after?.amount ?? 0)).toBe(t.total);
+  });
+  it('has no row after Subtotal when there is neither', () => {
+    expect(
+      slipTotals({ subtotal: 6000, discount: 0, deliveryFee: 0, total: 6000 }).after,
+    ).toBeNull();
   });
 });

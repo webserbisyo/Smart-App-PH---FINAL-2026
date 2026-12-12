@@ -17,7 +17,8 @@ import {
   TruckIcon,
   XIcon,
 } from 'lucide-react';
-import type { BoardOrder, OrderStatus, OwnerOrder, ShopKind } from '@smartapp/core';
+import type { BoardOrder, OrderStatus, OwnerOrder, ShopKind, Totals } from '@smartapp/core';
+import { slipTotals } from '@smartapp/core/rules/order-summary';
 import {
   PROOFS_PER_ORDER,
   balanceOf,
@@ -201,10 +202,26 @@ function boardShape(o: OwnerOrder): BoardOrder {
   };
 }
 
+/** The one money row after Subtotal on the panel's slip: the delivery fee, else the discount (12-08). */
+function slipAfter(
+  totals: Totals,
+  w: { discount: string; deliveryFee: string },
+): { taxLabel: string; tax: string } | Record<string, never> {
+  const after = slipTotals(totals).after;
+  if (!after) return {};
+  return {
+    taxLabel: after.kind === 'deliveryFee' ? w.deliveryFee : w.discount,
+    tax: after.kind === 'deliveryFee' ? formatPeso(after.amount) : `−${formatPeso(-after.amount)}`,
+  };
+}
+
 export interface OrderPanelProps {
   orderId: string | undefined;
-  // The card the owner tapped (or the board's fresher copy): the panel opens with it at once.
+  // The board's live copy of the order (moves show at once); it wins over the full order.
   seed: BoardOrder | undefined;
+  // The card the owner tapped: shown only until the full order loads. Once an order leaves the board
+  // (Done), this old copy must not win, or the panel snaps back to New (staging test, 12-08).
+  placeholder?: BoardOrder | undefined;
   slug: string;
   kind: ShopKind;
   shopName: string;
@@ -227,6 +244,7 @@ export type PanelTab = 'order' | 'chat';
 export function OrderPanel({
   orderId,
   seed,
+  placeholder,
   slug,
   kind,
   shopName,
@@ -254,7 +272,10 @@ export function OrderPanel({
   const detailQuery = useOrderDetail(slug, id);
   const detail = detailQuery.data && detailQuery.data.id === id ? detailQuery.data : undefined;
   const fromDetail = React.useMemo(() => (detail ? boardShape(detail) : undefined), [detail]);
-  const base = seed && seed.id === id ? seed : fromDetail;
+  const base =
+    (seed && seed.id === id ? seed : undefined) ??
+    fromDetail ??
+    (placeholder && placeholder.id === id ? placeholder : undefined);
   // The card copy is optimistic (moves show at once); the full order fills in what the card lacks.
   const order: BoardOrder | undefined =
     base && fromDetail && base !== fromDetail
@@ -478,7 +499,7 @@ function PanelHeader({ order, onClose }: { order: BoardOrder; onClose: () => voi
           </Badge>
         ) : null}
         <span className="ml-auto inline-flex items-center gap-1.5">
-          <span className="text-xs">{ordersWords.panel.pickupCode}</span>
+          <span className="text-xs">{ordersWords.panel.pickupCode(order.type)}</span>
           <span className="font-mono text-base font-bold tracking-widest text-foreground">
             {order.pickupCode}
           </span>
@@ -853,7 +874,7 @@ function ItemsSection({
           name: `${line.qty}× ${[line.name, line.variantLabel, ...line.optionLabels].filter(Boolean).join(' · ')}`,
           price: formatPeso(line.lineTotal),
         })),
-        ...(detail.totals.discount > 0
+        ...(slipTotals(detail.totals).discountRow > 0
           ? [{ key: 'discount', name: w.discount, price: `−${formatPeso(detail.totals.discount)}` }]
           : []),
       ]
@@ -909,10 +930,8 @@ function ItemsSection({
             date={formatManila(detail.placedAt, 'datetime')}
             items={items}
             subtotalLabel={w.subtotal}
-            subtotal={formatPeso(detail.totals.subtotal)}
-            {...(detail.totals.deliveryFee > 0
-              ? { taxLabel: w.deliveryFee, tax: formatPeso(detail.totals.deliveryFee) }
-              : {})}
+            subtotal={formatPeso(slipTotals(detail.totals).subtotal)}
+            {...slipAfter(detail.totals, w)}
             totalLabel={w.total}
             total={formatPeso(detail.totals.total)}
             code={false}

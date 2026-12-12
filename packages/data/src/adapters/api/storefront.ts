@@ -44,7 +44,7 @@ async function currentSubscription(): Promise<PushSubscriptionJSON | null> {
 }
 
 /** A push step that failed on the phone itself, worded from its code like a server answer (T141). */
-function blocked(code: 'push_blocked' | 'push_not_reached'): ApiRequestError {
+function blocked(code: 'push_blocked' | 'push_not_reached' | 'push_unsupported'): ApiRequestError {
   return new ApiRequestError({ status: 0, code, message: code });
 }
 
@@ -170,10 +170,13 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
         const registration = await navigator.serviceWorker.ready;
         const { key } = await call('/push/key', PushKeySchema, 'GET');
         if (!key) throw blocked('push_not_reached');
-        const made = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: keyBytes(key),
-        });
+        // A browser that can't make a push address (a private window, some in-app browsers) throws here:
+        // say so, instead of "Something went wrong on our end" (staging test, 12-08).
+        const made = await registration.pushManager
+          .subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
+          .catch(() => {
+            throw blocked('push_unsupported');
+          });
         subscription = made.toJSON();
       }
       return call(`${shop(slug)}/me/welcome`, MemberAccountSchema, 'POST', { subscription, news });
