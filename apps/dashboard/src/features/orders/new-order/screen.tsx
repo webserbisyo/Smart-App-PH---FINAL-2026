@@ -31,6 +31,7 @@ import {
 import {
   errorCodeOf,
   useCreateOwnerOrder,
+  useCustomers,
   useEditOrder,
   useOrderDetail,
   useOwnerQuote,
@@ -81,7 +82,7 @@ import { PageEmpty, PageError } from '@/app/page-state';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { ChoicesSheet } from './choices-sheet.js';
-import { CustomerFields } from './customer-fields.js';
+import { CustomerFields, RECENT_MEMBERS } from './customer-fields.js';
 import { DetailsFields } from './details-fields.js';
 import {
   addLine,
@@ -127,6 +128,8 @@ function ComposerSkeleton() {
 export function NewOrderScreen() {
   const { slug } = useShop();
   const shop = useStorefront(slug);
+  // Asked for now, so Member shows the recent members at once (T158).
+  useCustomers(RECENT_MEMBERS);
   if (shop.isPending) return <ComposerSkeleton />;
   if (shop.isError || !shop.data) {
     return (

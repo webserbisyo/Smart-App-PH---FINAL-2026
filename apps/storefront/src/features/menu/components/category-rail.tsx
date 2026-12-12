@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 import { words, type MenuSection } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Toggle } from '@smartapp/ui/components/toggle';
@@ -8,7 +8,7 @@ import { Scrollspy } from '@smartapp/ui/components/reui/scrollspy';
 import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
 import { cn } from '@smartapp/ui/lib/utils';
 import type { MenuPick } from './menu-picks';
-import { keepInView, sectionId, type MenuSpy } from './menu-spy';
+import { sectionId, useSpyFollow, type MenuSpy } from './menu-spy';
 
 export interface CategoryRailProps {
   sections: readonly MenuSection[];
@@ -24,12 +24,8 @@ const ROW =
 /** Desktop category box (c-scrollspy-1) from 1024 px: icons and counts, follows the page. */
 export function CategoryRail({ sections, spy, onJump, picks }: CategoryRailProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const lastRef = useRef<string | null>(null);
-  const onUpdate = useCallback((id: string) => {
-    if (lastRef.current === id) return;
-    lastRef.current = id;
-    keepInView(listRef.current, id, 'y');
-  }, []);
+  // The tapped category stays lit on the way, and the list moves only for a new section (T158).
+  const { onUpdate, onClickCapture } = useSpyFollow(listRef, 'y', spy?.offset ?? 0);
 
   const rows = (
     <div ref={listRef} className="scrollbar-none flex max-h-vh-60 flex-col gap-0.5 overflow-y-auto">
@@ -62,7 +58,10 @@ export function CategoryRail({ sections, spy, onJump, picks }: CategoryRailProps
       aria-label={words.storefrontShell.menu.categories}
       className="sticky sticky-top-37 hidden w-60 shrink-0 self-start lg:block"
     >
-      <nav className="flex flex-col gap-1 rounded-2xl border bg-card p-2 shadow-xs">
+      <nav
+        className="flex flex-col gap-1 rounded-2xl border bg-card p-2 shadow-xs"
+        onClickCapture={onClickCapture}
+      >
         <p className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           {words.storefrontShell.menu.categories}
         </p>

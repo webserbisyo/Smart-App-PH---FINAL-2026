@@ -61,6 +61,7 @@ import { SearchField } from '@/app/search-field';
 import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { useSearchText } from '@/app/use-search-text';
 import { MemberPanel } from '../member-panel.js';
 import { MembersGrid, PhoneRows } from '../member-rows.js';
 import { ActivityFeed, MemberSalesCard, TopSukiCard, WeekRing } from '../members-insights.js';
@@ -100,6 +101,13 @@ export function MembersScreen() {
   const filter: CustomerFilter = search.filter ?? 'all';
   const sort: MemberSort = search.sort ?? 'last_order';
   const q = search.q ?? '';
+  // The box keeps its own letters and the address follows after a short pause (T158): tied straight to the
+  // address, fast typing lost letters while each change waited.
+  const commitQ = React.useCallback(
+    (next: string) => setSearch({ q: next || undefined }, { replace: true }),
+    [setSearch],
+  );
+  const [qText, setQText] = useSearchText(q, commitQ);
   const stamps = search.stamps ?? null;
 
   // A Member QR link pasted here or typed by a handheld scanner opens that member's card (T151). A
@@ -304,8 +312,8 @@ export function MembersScreen() {
   const searchRow = (
     <div id="members-list" className="flex scroll-mt-20 gap-2">
       <SearchField
-        value={q}
-        onChange={(next) => setSearch({ q: next || undefined }, { replace: true })}
+        value={qText}
+        onChange={setQText}
         placeholder={W.search.placeholder}
         clearLabel={W.search.clear}
         ariaLabel={W.search.label}

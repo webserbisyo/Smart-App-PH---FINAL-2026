@@ -11,6 +11,7 @@ import { Switch } from '@smartapp/ui/components/switch';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { CustomerFace } from '@/app/owner-avatar';
 import { SearchField } from '@/app/search-field';
+import { useDebouncedValue } from '@/app/use-search-text';
 import type { CustomerChoice } from './draft.js';
 
 const W = newOrderWords.customer;
@@ -165,16 +166,24 @@ export function CustomerFields({
   );
 }
 
+// The members shown before anything is typed: the 6 seen most recently. The New order screen asks for them
+// as it opens (T158), so tapping Member shows them at once instead of a loading list.
+export const RECENT_MEMBERS = {
+  filter: 'all',
+  q: '',
+  stamps: null,
+  sort: 'last_order',
+  cursor: 0,
+  limit: 6,
+} as const;
+
 function MemberSearch({ onPick }: { onPick: (next: CustomerChoice) => void }) {
   const [q, setQ] = React.useState('');
-  const query = useCustomers({
-    filter: 'all',
-    q: q.trim(),
-    stamps: null,
-    sort: q.trim() ? 'name' : 'last_order',
-    cursor: 0,
-    limit: 6,
-  });
+  // One search per pause, not one per letter (T158); the last rows stay while the next ones load.
+  const typed = useDebouncedValue(q.trim());
+  const query = useCustomers(
+    typed ? { ...RECENT_MEMBERS, q: typed, sort: 'name' } : RECENT_MEMBERS,
+  );
   const rows = query.data?.rows ?? [];
   return (
     <div className="flex flex-col gap-2">

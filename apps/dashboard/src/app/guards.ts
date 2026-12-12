@@ -4,6 +4,7 @@ import { DEMO_SHOP_SLUGS, type DemoShopSlug } from '@smartapp/core';
 import type { UserClaims } from '@smartapp/data';
 import { adapters, ownerAuth, realShops } from './data.js';
 import { unsubscribeDevice } from './device-alerts.js';
+import { forgetShellSession } from './shell-session.js';
 import { previewActive, previewClaims, readPreviewViewer, writePreviewViewer } from './preview.js';
 
 // Written out (not imported) so Vite folds it and live builds drop the sample sign-in entirely (T100).
@@ -40,6 +41,11 @@ export const LoginSearchSchema = z.object({
   next: NextPathEnum.optional().catch(undefined),
 });
 
+// The login and sign-up pages only want to know whether someone is signed in: no connection counts as not.
+function sessionOrNull(): Promise<UserClaims | null> {
+  return ownerAuth.getSession().catch(() => null);
+}
+
 export async function requireGuest(
   sample?: DemoShopSlug | undefined,
   next?: LoginNextPath | undefined,
@@ -50,7 +56,7 @@ export async function requireGuest(
     throw redirect({ to });
   }
   if (PREVIEW && readPreviewViewer()) throw redirect({ to });
-  const claims = await ownerAuth.getSession();
+  const claims = await sessionOrNull();
   if (claims) {
     throw redirect({ to });
   }
@@ -62,7 +68,7 @@ export async function requireGuest(
  */
 export async function requireSignupOpen(): Promise<{ finishing: UserClaims | null }> {
   if (PREVIEW && readPreviewViewer()) throw redirect({ to: '/' });
-  const claims = await ownerAuth.getSession();
+  const claims = await sessionOrNull();
   if (!claims) return { finishing: null };
   if (realShops && !claims.isAdmin && (await adapters.onboarding.getMyShop()) === null) {
     return { finishing: claims };
@@ -71,6 +77,7 @@ export async function requireSignupOpen(): Promise<{ finishing: UserClaims | nul
 }
 
 export async function signOut(): Promise<never> {
+  forgetShellSession();
   if (PREVIEW && readPreviewViewer()) {
     writePreviewViewer(null);
     throw redirect({ to: '/login' });

@@ -29,7 +29,10 @@ export interface UserClaims {
 }
 
 export interface OwnerAuth {
-  /** The signed-in owner, or null. Never throws: no answer counts as signed out. */
+  /**
+   * The signed-in owner, or null when the API answers with no session. With no connection it throws the
+   * `offline` ApiRequestError (T158), so a dropped signal never counts as signed out.
+   */
   getSession(): Promise<UserClaims | null>;
   signIn(input: LoginInput): Promise<UserClaims>;
   signOut(): Promise<void>;

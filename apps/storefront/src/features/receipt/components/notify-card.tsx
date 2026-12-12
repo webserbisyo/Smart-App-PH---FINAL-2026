@@ -10,6 +10,7 @@ import {
   useStorefront,
   useStorefrontLiveRefresh,
   usePushKey,
+  useSetNewsChoice,
   useSubscribePush,
   useUnsubscribePush,
 } from '@smartapp/data';
@@ -24,8 +25,8 @@ import { DeniedSteps } from '../../install/components/allow-first';
 const CARD = 'rounded-3xl bg-card p-5 shadow-xs ring-1 ring-foreground/8 sm:p-6';
 
 /**
- * Notify me (T13): order updates as phone notifications, asked for only on this switch. Once on, the
- * unticked Also send me shop news box shows under it (decision T106). On or off is the server's answer for
+ * Notify me (T13): order updates and shop news as phone notifications, asked for only on this switch
+ * (T158, like T155's one button). Once on, the Shop news box under it can turn news off (decision T106). On or off is the server's answer for
  * this phone (T145): a phone that said yes before follows a new order without a tap. Hidden when this
  * phone already gets both the order's updates and the shop's news (T147); Account › Notifications turns
  * them off.
@@ -41,6 +42,7 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
   const followed = useOrderPush(slug, token, state === 'granted');
   const pushKey = usePushKey(state === 'ask' || state === 'granted');
   const news = useNewsChoice(slug);
+  const saveNews = useSetNewsChoice(slug);
   // A push to this phone (a step, a payment check) makes the order's page ask again at once (T147). Here,
   // in the card that loads late, so the receipt's first JS does not grow; it runs even while the card hides.
   useStorefrontLiveRefresh(slug);
@@ -95,7 +97,13 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
     const result = await enablePush(pushKey.data?.key ?? null).catch(() => null);
     setAsking(false);
     if (!result?.ok) return;
-    subscribe.mutate(result.subscription);
+    // One tap turns on order updates and shop news together, as on the welcome step and Account (T155,
+    // T158); the Shop news box below still turns news off.
+    subscribe.mutate(result.subscription, {
+      onSuccess: () => {
+        if (news.data?.news !== true) saveNews.mutate(true);
+      },
+    });
   }
 
   return (

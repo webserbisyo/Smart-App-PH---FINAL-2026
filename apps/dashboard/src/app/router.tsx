@@ -2,6 +2,8 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  isNotFound,
+  isRedirect,
   lazyRouteComponent,
   Outlet,
   redirect,
@@ -15,6 +17,7 @@ import {
   settingsWords,
   words,
 } from '@smartapp/core';
+import { errorCodeOf } from '@smartapp/data';
 import { CatalogSearchSchema, NewItemSearchSchema } from '../features/catalog/tabs.js';
 import { HomeSearchSchema } from '../features/home/search.js';
 // Insights is hidden for launch (decision T69); its screen stays for later.
@@ -39,6 +42,15 @@ import {
 } from './guards.js';
 import type { PageMeta } from './page-meta.js';
 import { AppShell } from './shell/app-shell.js';
+import {
+  forgetShellSession,
+  keepShellSession,
+  keptShellSession,
+  onShellSessionExpired,
+  sameShellSession,
+  shellSessionDue,
+  type ShellSession,
+} from './shell-session.js';
 import { ShopContext, resolveShop } from './shop.js';
 
 // Every page loads its own file when first opened (decision T110), so the first visit downloads only the
@@ -270,17 +282,61 @@ function EditorPage() {
 }
 
 // The signed-in shell: without a session every page below redirects to /login.
-const shellRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  id: 'shell',
-  beforeLoad: async ({ location }) => {
-    const claims = await requireAuth(location.pathname);
+async function loadShell(pathname: string): Promise<ShellSession> {
+  try {
+    const claims = await requireAuth(pathname);
     // The founder lands in Super Admin (T88) unless helping a shop or signed in with a demo shop.
     if (claims.isAdmin && !claims.demoShop && !currentSupport()) {
       throw redirect({ to: '/admin' });
     }
-    const shop = await resolveShop(claims);
-    return { claims, shop };
+    const fresh: ShellSession = { claims, shop: await resolveShop(claims) };
+    // Nothing changed: keep the same objects, so the shell and its pages don't redraw for nothing.
+    const before = keptShellSession();
+    const session = before && sameShellSession(before, fresh) ? before : fresh;
+    keepShellSession(session);
+    return session;
+  } catch (error) {
+    // No connection is not a sign-out (T158): keep working with the last copy; the offline bar says why.
+    const last = keptShellSession();
+    if (last && errorCodeOf(error) === 'offline') return last;
+    throw error;
+  }
+}
+
+// The quiet check behind a kept copy (T158): a changed shop redraws the shell; a lost login goes to /login.
+let rechecking = false;
+function recheckShell(pathname: string): void {
+  if (rechecking) return;
+  rechecking = true;
+  const before = keptShellSession();
+  loadShell(pathname)
+    .then((next) => {
+      if (next !== before) void router.invalidate();
+    })
+    .catch((error: unknown) => {
+      // Only a real answer (signed out, no shop, Super Admin) leaves; a failed call keeps the copy.
+      if (isRedirect(error) || isNotFound(error)) {
+        forgetShellSession();
+        void router.invalidate();
+      }
+    })
+    .finally(() => {
+      rechecking = false;
+    });
+}
+
+const shellRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'shell',
+  // Only entering the shell asks the API; moving inside it (a tab, a filter, a search, the order panel)
+  // uses the kept copy, so a tap never waits on the network (T158).
+  beforeLoad: async ({ location, cause }) => {
+    const kept = cause === 'enter' ? null : keptShellSession();
+    if (kept) {
+      if (shellSessionDue()) recheckShell(location.pathname);
+      return kept;
+    }
+    return loadShell(location.pathname);
   },
   component: ShellLayout,
 });
@@ -623,6 +679,9 @@ router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
     rememberPreviousPath(fromLocation.pathname);
   }
 });
+
+// A call answered not_signed_in (App.tsx): run the shell's check again, which sends the owner to /login.
+onShellSessionExpired(() => void router.invalidate());
 
 declare module '@tanstack/react-router' {
   interface Register {

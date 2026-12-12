@@ -8,7 +8,7 @@ import {
   type OwnerSession,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { fetchApi } from '../../api-client';
+import { errorCodeOf, fetchApi } from '../../api-client';
 import type { OwnerAuth, UserClaims } from '../../owner-auth';
 
 const SessionAnswerSchema = z.object({ session: OwnerSessionSchema.nullable() });
@@ -38,7 +38,9 @@ export function createApiOwnerAuth(baseUrl: string): OwnerAuth {
       try {
         const answer = await fetchApi(`${baseUrl}/auth/session`, SessionAnswerSchema);
         return answer.session ? claimsOf(answer.session) : null;
-      } catch {
+      } catch (error) {
+        // No answer at all is not a sign-out (T158): the dashboard keeps its last session while offline.
+        if (errorCodeOf(error) === 'offline') throw error;
         return null;
       }
     },

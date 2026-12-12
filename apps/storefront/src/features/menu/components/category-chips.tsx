@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 import { words, type MenuSection } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Scroller } from '@smartapp/ui/components/scroller';
@@ -9,7 +9,7 @@ import { Scrollspy } from '@smartapp/ui/components/reui/scrollspy';
 import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
 import { cn } from '@smartapp/ui/lib/utils';
 import type { MenuPick } from './menu-picks';
-import { keepInView, sectionId, type MenuSpy } from './menu-spy';
+import { sectionId, useSpyFollow, type MenuSpy } from './menu-spy';
 
 export interface CategoryChipsProps {
   sections: readonly MenuSection[];
@@ -26,14 +26,8 @@ const CHIP =
 /** Phone category chips (c-scrollspy-2): 44 px, the active one in the shop colour, kept in view. */
 export function CategoryChips({ sections, spy, onJump, picks }: CategoryChipsProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
-  // Scrollspy reports on every scroll; only a new section moves the row. Stable, so the spy's
-  // listeners are set up once.
-  const lastRef = useRef<string | null>(null);
-  const onUpdate = useCallback((id: string) => {
-    if (lastRef.current === id) return;
-    lastRef.current = id;
-    keepInView(scrollerRef.current, id, 'x');
-  }, []);
+  // The tapped chip stays lit on the way, and the row moves only for a new section (T158).
+  const { onUpdate, onClickCapture } = useSpyFollow(scrollerRef, 'x', spy?.offset ?? 0);
 
   const chips = (
     <Scroller
@@ -83,7 +77,7 @@ export function CategoryChips({ sections, spy, onJump, picks }: CategoryChipsPro
 
   if (!spy) return <nav aria-label={words.storefrontShell.menu.categories}>{chips}</nav>;
   return (
-    <nav aria-label={words.storefrontShell.menu.categories}>
+    <nav aria-label={words.storefrontShell.menu.categories} onClickCapture={onClickCapture}>
       <Scrollspy
         key={`${spy.offset}:${spy.smooth}`}
         targetRef={spy.target}
