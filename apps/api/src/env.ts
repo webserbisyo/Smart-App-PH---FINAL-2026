@@ -16,7 +16,8 @@ const optionalText = (schema: z.ZodString) =>
 
 export const EnvSchema = z
   .object({
-    APP_ENV: ApiEnvEnum.default('development'),
+    // No default (T160, M3): a server that lost it stops instead of running as a laptop.
+    APP_ENV: ApiEnvEnum,
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     SUPABASE_URL: z.url(),
     // The new secret key (sb_secret_...), only for Supabase Auth and Storage calls (R9). Never sent to a browser.
@@ -27,7 +28,9 @@ export const EnvSchema = z
       .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must start with postgres:// or postgresql://'),
     // Supabase's server certificate (Database settings › SSL), so the pooler is verified, not only encrypted.
     DATABASE_CA_CERT: optionalText(z.string().min(100)),
-    DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
+    // 10 of the pooler's 15 server connections (Supabase Nano and Micro), T160: a request keeps its connection for its
+    // whole transaction, Storage calls included, so 5 made a few uploads at once queue every other request.
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:5173'),
     // Shops' own addresses (launch phase 5, X8): `https://<slug>.<SHOP_DOMAIN>` may call too, besides the
     // exact list above. Empty on a laptop.
@@ -85,6 +88,8 @@ export const EnvSchema = z
       });
     }
     for (const key of [
+      // The pooler is verified, not only encrypted, outside a laptop (T160, M2).
+      'DATABASE_CA_CERT',
       'STOREFRONT_URL',
       'STOREFRONT_REVALIDATE_SECRET',
       'SERVER_READ_SECRET',

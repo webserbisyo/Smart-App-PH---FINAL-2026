@@ -97,7 +97,8 @@ export function BasketPanel({ onBrowse }: BasketPanelProps) {
       customer: {
         name: draft?.name || 'Customer',
         phone: draft?.phone || '09170000000',
-        email: draft?.email ?? null,
+        // Prices never depend on the email, and a saved half-typed or empty one would fail the check (T160).
+        email: null,
       },
       delivery: address
         ? {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cookieNames, readCookie } from '../../src/auth/session-cookies.js';
+import { sslConfig } from '../../src/db/db.module.js';
 import { EnvSchema } from '../../src/env.js';
 
 describe('session cookies', () => {
@@ -53,6 +54,7 @@ describe('settings', () => {
     RESEND_API_KEY: 're_0123456789abcdef',
     EMAIL_FROM: 'Smart App PH <alerts@mail.webserbisyo.com>',
     ADMIN_EMAIL: 'founder@example.com',
+    DATABASE_CA_CERT: `-----BEGIN CERTIFICATE-----${'A'.repeat(120)}-----END CERTIFICATE-----`,
   };
 
   it('production refuses to start without the secret key', () => {
@@ -72,6 +74,27 @@ describe('settings', () => {
     ]) {
       expect(EnvSchema.safeParse({ ...live, [key]: undefined }).success).toBe(false);
     }
+  });
+
+  it('refuses to start without APP_ENV or, outside a laptop, the database certificate (T160)', () => {
+    expect(EnvSchema.safeParse({ ...live, APP_ENV: undefined }).success).toBe(false);
+    expect(EnvSchema.safeParse({ ...live, DATABASE_CA_CERT: undefined }).success).toBe(false);
+    expect(EnvSchema.safeParse({ ...live, APP_ENV: 'staging', DATABASE_CA_CERT: '' }).success).toBe(
+      false,
+    );
+    expect(EnvSchema.safeParse({ ...base, APP_ENV: 'development' }).success).toBe(true);
+  });
+
+  it('only a laptop may reach a remote database without verifying it (T160)', () => {
+    const remote = 'postgresql://u:p@pooler.supabase.com:6543/postgres';
+    expect(sslConfig('postgresql://u:p@127.0.0.1:54322/postgres', undefined, 'production')).toBe(
+      false,
+    );
+    expect(sslConfig(remote, undefined, 'development')).toEqual({ rejectUnauthorized: false });
+    expect(() => sslConfig(remote, undefined, 'staging')).toThrow('DATABASE_CA_CERT');
+    expect(sslConfig(remote, live.DATABASE_CA_CERT, 'production')).toEqual({
+      ca: live.DATABASE_CA_CERT,
+    });
   });
 
   it('production refuses an http dashboard address', () => {

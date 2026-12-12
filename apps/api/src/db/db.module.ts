@@ -3,7 +3,7 @@ import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nes
 import { ConfigService } from '@nestjs/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolConfig } from 'pg';
-import { isLocalDatabase } from '../env.js';
+import { isLocalDatabase, type ApiEnv } from '../env.js';
 import { Db, DRIZZLE, PG_POOL, type Database } from './db.service.js';
 import * as schema from './generated/schema.js';
 
@@ -21,13 +21,24 @@ function poolConfig(config: ConfigService): PoolConfig {
     idleTimeoutMillis: 30_000,
     // Statement time limits are set per transaction in Db.run: the transaction pooler does not pass
     // session settings from the connection's start-up through to Postgres.
-    // TLS everywhere but this machine. With Supabase's certificate the server is verified too.
-    ssl: isLocalDatabase(url)
-      ? false
-      : ca
-        ? { ca: ca.includes('BEGIN CERTIFICATE') ? ca : readFileSync(ca, 'utf8') }
-        : { rejectUnauthorized: false },
+    ssl: sslConfig(url, ca, config.getOrThrow<ApiEnv>('APP_ENV')),
   };
+}
+
+/**
+ * TLS everywhere but this machine, and the server is always verified with Supabase's certificate (T160, M2).
+ * Only a laptop in development may reach a remote database without it, and it says so.
+ */
+export function sslConfig(url: string, ca: string | undefined, appEnv: ApiEnv): PoolConfig['ssl'] {
+  if (isLocalDatabase(url)) return false;
+  if (ca) return { ca: ca.includes('BEGIN CERTIFICATE') ? ca : readFileSync(ca, 'utf8') };
+  if (appEnv !== 'development') {
+    throw new Error('DATABASE_CA_CERT is needed outside development');
+  }
+  new Logger('Db').warn(
+    'No DATABASE_CA_CERT: the database is encrypted but not verified (laptop only)',
+  );
+  return { rejectUnauthorized: false };
 }
 
 @Global()

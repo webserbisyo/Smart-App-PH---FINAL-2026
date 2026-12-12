@@ -1,2 +1,6 @@
 @import '@smartapp/ui/styles/globals.css';
 @source '../../../../packages/ui/src';
+/* Owner-only parts the storefront never imports (T160): their classes stay out of every customer's first load. */
+@source not '../../../../packages/ui/src/components/evilcharts';
+@source not '../../../../packages/ui/src/components/reui/data-grid';
+@source not '../../../../packages/ui/src/components/reui/event-calendar';

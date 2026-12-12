@@ -198,6 +198,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Staging end-to-end test fixes: Crop photo works on the live sites, the order panel stays Done, delivery slip says Code, slip money rows read like checkout, small words (T157, 2026-12-12)
 - [x] Smoothness fixes: dashboard taps no longer wait on the login check (order panel tabs, close and swipe, filters), Members search keeps every letter, no signal keeps the owner signed in, menu category chips light the right one, receipt Notify me turns on shop news too, New order member list loads early, no refresh burst on return (T158, 2026-12-12)
 - [x] Orders calendar easier to read: count tag, 3-step busy bar, still-open clock, key on top, icons on Orders, Booked and Sales, same signals on Day and Week (T159, 2026-12-12)
+- [x] Production readiness fixes: basket price check, half-height panel bar on iPhone, APP_ENV and database certificate required, year-long photo caching, storefront in Singapore, pool 10, lighter storefront CSS (T160, 2026-12-12)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate; Enforce SSL on live Supabase (T142, to-do in `launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off
