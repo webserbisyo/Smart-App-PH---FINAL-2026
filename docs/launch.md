@@ -146,7 +146,7 @@ Paste this, replace every `<...>` with your saved value, then **Update Variables
 ```
 APP_ENV=staging
 TRUST_PROXY_HOPS=1
-DB_POOL_MAX=5
+DB_POOL_MAX=10
 RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15
 SUPABASE_URL=https://kthocqljhgybgstdjhaa.supabase.co
 SUPABASE_SECRET_KEY=<sb_secret_ key from B4.2>
@@ -319,11 +319,7 @@ Make it in its **own organization**, so only the live project is on Pro and dev 
 5. **Project Settings** › **Add-ons** / **Database** › **Backups**: check daily backups are listed (Pro has 7 days).
 6. **Project Settings** › **Database** › **SSL Configuration** › turn **Enforce SSL on incoming connections** on (T142, M4). The database restarts for a few seconds, so do it now, before any shop is live.
 
-**Before G3, ask a Claude session for the T142 code fix** (about 2 hours, no migration; done when CI is green and staging `/health/ready` answers):
-
-- M2: on staging and production the API refuses to start without `DATABASE_CA_CERT`, and `apps/api/src/db/db.module.ts` never falls back to `rejectUnauthorized: false` (only a laptop in `development` may, with a warning).
-- M3: `APP_ENV` has no default in `apps/api/src/env.ts`, so a server that lost it stops instead of running as a laptop (Super Admin second step off, plain cookies, Test tools). Add `APP_ENV=development` to the seed step of `.github/workflows/demo-shops.yml` in the same change.
-- Check first that Railway staging and live both list `DATABASE_CA_CERT` and `APP_ENV` (staging had both on 2026-12-05).
+**Before G3:** check that Railway live lists `DATABASE_CA_CERT` and `APP_ENV=production`. Since T160 (2026-12-12) the API refuses to start without them outside a laptop (T142 M2 and M3 are built).
 
 ### G2. GitHub environments (the live database only changes when you press Run)
 
@@ -447,7 +443,7 @@ Purchase and Subscribe carry the time the owner sent the payment and wait out th
 | `ADMIN_EMAIL`                                                            | Railway + laptop                      | no      | your email            | your email        |
 | `META_PIXEL_ID`, `META_CAPI_TOKEN`, `META_GRAPH_VERSION`                 | Railway                               | token   | Part F                | same              |
 | `META_TEST_EVENT_CODE`                                                   | Railway                               | no      | only while testing    | never             |
-| `TRUST_PROXY_HOPS`, `DB_POOL_MAX`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | Railway                               | no      | `1`, `5`, `15`        | same              |
+| `TRUST_PROXY_HOPS`, `DB_POOL_MAX`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | Railway                               | no      | `1`, `10`, `15`       | same              |
 | `LOG_LEVEL` (optional, T136; leave unset for `info`)                     | Railway                               | no      | unset                 | unset             |
 | `NEXT_PUBLIC_*` (storefront)                                             | Vercel storefront                     | no      | D1                    | G4                |
 | `VITE_*` (dashboard)                                                     | Vercel dashboard                      | no      | D2                    | G4                |

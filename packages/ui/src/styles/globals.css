@@ -563,13 +563,9 @@
 }
 
 /* Phone panels with a half stop (T93): the installed Drawer moves the whole panel down at half height, so
-   the pinned bottom bar rises by the same amount (--sheet-lift, set by ResponsiveSheet) and the body gets
-   that much room underneath. The buttons and the newest lines stay on screen at half height. */
-@utility drawer-snap-lift {
-  translate: 0 calc(-1 * var(--sheet-lift, 0px));
-  transition: translate var(--duration-slow) var(--ease-standard);
-}
-
+   the panel takes that much room off its own bottom (--sheet-lift, set by ResponsiveSheet). The bar and
+   the body then sit inside the visible part, in normal order, so Safari never paints the body over the
+   bar (the old translated bar did, T160). */
 @utility drawer-snap-room {
   padding-bottom: var(--sheet-lift, 0px);
 }

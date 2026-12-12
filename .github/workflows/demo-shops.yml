@@ -74,6 +74,7 @@ jobs:
           seed_password="$(openssl rand -base64 24)"
           echo "::add-mask::$seed_password"
           {
+            echo "APP_ENV=development"
             echo "SUPABASE_URL=https://$SUPABASE_DEV_PROJECT_REF.supabase.co"
             echo "SUPABASE_SECRET_KEY=$secret"
             echo "DATABASE_URL=$db_url"

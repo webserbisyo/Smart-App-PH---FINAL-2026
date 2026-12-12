@@ -58,18 +58,9 @@ export function ResponsiveSheet({
   }
 
   // The body says when more is hidden below (T77): a fade, "More below", a thin scrollbar for a mouse.
-  const body = (
-    <ScrollHint className={phone ? 'drawer-snap-room' : undefined}>{children}</ScrollHint>
-  );
+  const body = <ScrollHint>{children}</ScrollHint>;
   const foot = footer ? (
-    <div
-      className={cn(
-        'shrink-0 border-t bg-popover px-4 py-3 pb-safe',
-        phone && 'relative z-10 drawer-snap-lift',
-      )}
-    >
-      {footer}
-    </div>
+    <div className="shrink-0 border-t bg-popover px-4 py-3 pb-safe">{footer}</div>
   ) : null;
 
   if (phone) {
@@ -85,11 +76,11 @@ export function ResponsiveSheet({
         onSnapPointChange={(next) => setSnap(next)}
       >
         <DrawerContent
-          className={cn('overflow-hidden pt-safe', className)}
+          className={cn('overflow-hidden pt-safe drawer-snap-room', className)}
           style={cssVars({
             '--drawer-content-max-height': '100dvh',
             // How far below the screen the panel's bottom sits at this stop (Base UI's own offset does
-            // not reach children), so the bar and the body can make up for it.
+            // not reach children), so the panel keeps its bar and body inside the visible part.
             '--sheet-lift':
               typeof snap === 'number' && snap < FULL ? `${(FULL - snap) * 100}dvh` : '0px',
           })}

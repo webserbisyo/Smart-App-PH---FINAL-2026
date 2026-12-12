@@ -315,7 +315,13 @@ export async function putSignedFile(uploadUrl: string, blob: Blob): Promise<bool
   try {
     response = await fetch(uploadUrl, {
       method: 'PUT',
-      headers: { 'Content-Type': blob.type, 'x-upsert': 'false' },
+      // Every upload gets a new path (R13), so phones may keep the picture for a year (T160, M4). Without
+      // this Storage serves it as no-cache and every visit downloads it again.
+      headers: {
+        'Content-Type': blob.type,
+        'cache-control': 'max-age=31536000',
+        'x-upsert': 'false',
+      },
       body: blob,
     });
   } catch {
