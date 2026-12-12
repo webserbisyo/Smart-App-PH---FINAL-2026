@@ -727,7 +727,7 @@ export const words = {
     },
     notify: {
       title: 'Notify me',
-      off: 'Get an alert on this phone when your order moves.',
+      off: 'Get an alert on this phone when your order moves. Includes shop news, at most 1 a day.',
       on: "We'll tell you when it's ready.",
       failed: "Couldn't turn on alerts. Try again.",
       failedOff: "Couldn't turn off alerts. Try again.",

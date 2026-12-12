@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 
 // ReUI Scrollspy notes (docs/components.md): with the page as its target it reads the first
@@ -33,6 +33,94 @@ export function keepInView(container: HTMLElement | null, id: string, axis: 'x' 
   } else if (item.top < box.top || item.bottom > box.bottom) {
     container.scrollBy({ top: item.top - box.top - (box.height - item.height) / 2, behavior });
   }
+}
+
+const ANCHOR = 'data-scrollspy-anchor';
+
+function lightAnchor(container: HTMLElement | null, id: string): void {
+  container?.querySelectorAll(`[${ANCHOR}]`).forEach((anchor) => {
+    if (anchor.getAttribute(ANCHOR) === id) anchor.setAttribute('data-active', 'true');
+    else anchor.removeAttribute('data-active');
+  });
+}
+
+/**
+ * The section really under the bar. The installed Scrollspy lights the last category whenever the page
+ * reaches its end; a short last category then lit up while the one before still filled the screen (T158).
+ * At the end, the last one lights only once its heading is in the top half of the screen.
+ */
+function sectionUnderBar(reported: string, anchors: readonly string[], offset: number): string {
+  const last = anchors[anchors.length - 1];
+  if (reported !== last) return reported;
+  const lastTop = document.getElementById(last)?.getBoundingClientRect().top ?? 0;
+  if (lastTop <= window.innerHeight / 2) return reported;
+  let under = anchors[0] ?? reported;
+  for (const id of anchors) {
+    const top = document.getElementById(id)?.getBoundingClientRect().top;
+    if (top !== undefined && top <= offset + 1) under = id;
+  }
+  return under;
+}
+
+/**
+ * Follows the spy for the chip row (x) or the rail (y), T158: a tapped category stays lit while the page
+ * scrolls to it (the spy used to light every category on the way, and the row slid back and forth), and the
+ * row moves only when the lit category changes. A finger or wheel on the page lets the spy lead again.
+ */
+export function useSpyFollow(
+  container: RefObject<HTMLElement | null>,
+  axis: 'x' | 'y',
+  offset: number,
+): { onUpdate: (id: string) => void; onClickCapture: (event: MouseEvent<HTMLElement>) => void } {
+  const lit = useRef<string | null>(null);
+  const held = useRef<string | null>(null);
+
+  const show = useCallback(
+    (id: string) => {
+      lightAnchor(container.current, id);
+      if (lit.current === id) return;
+      lit.current = id;
+      keepInView(container.current, id, axis);
+    },
+    [container, axis],
+  );
+
+  const onUpdate = useCallback(
+    (reported: string) => {
+      if (held.current) {
+        show(held.current);
+        return;
+      }
+      const anchors = Array.from(
+        container.current?.querySelectorAll(`[${ANCHOR}]`) ?? [],
+        (a) => a.getAttribute(ANCHOR) ?? '',
+      );
+      show(sectionUnderBar(reported, anchors, offset));
+    },
+    [container, offset, show],
+  );
+
+  const onClickCapture = useCallback((event: MouseEvent<HTMLElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const id = event.target.closest(`[${ANCHOR}]`)?.getAttribute(ANCHOR);
+    if (!id) return;
+    held.current = id;
+    let timer = 0;
+    const release = () => {
+      held.current = null;
+      window.clearTimeout(timer);
+      window.removeEventListener('scrollend', release);
+      window.removeEventListener('touchstart', release);
+      window.removeEventListener('wheel', release);
+    };
+    // Browsers without scrollend let go after the longest smooth scroll.
+    timer = window.setTimeout(release, 1500);
+    window.addEventListener('scrollend', release, { once: true });
+    window.addEventListener('touchstart', release, { once: true, passive: true });
+    window.addEventListener('wheel', release, { once: true, passive: true });
+  }, []);
+
+  return { onUpdate, onClickCapture };
 }
 
 /**

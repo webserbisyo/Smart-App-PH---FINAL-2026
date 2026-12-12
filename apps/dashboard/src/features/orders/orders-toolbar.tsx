@@ -26,11 +26,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@smartapp/ui/components
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import { SearchField } from '@/app/search-field';
+import { useSearchText } from '@/app/use-search-text';
 import { BookingRulesSheet } from './booking-rules-sheet.js';
 import { BusyMenu } from './busy-menu.js';
 import type { OrderView } from './search.js';
-
-const SEARCH_DEBOUNCE_MS = 250;
 
 export interface OrdersToolbarProps {
   slug: string;
@@ -63,22 +62,10 @@ export function OrdersToolbar({
   onSoundChange,
   chats,
 }: OrdersToolbarProps) {
-  const [text, setText] = React.useState(query);
+  // The box keeps its own letters; the address follows after a short pause (T158).
+  const [text, setText] = useSearchText(query, onQueryChange);
   const [searchOpen, setSearchOpen] = React.useState(query !== '');
   const [timesOpen, setTimesOpen] = React.useState(false);
-
-  // The address can change the query too (Clear filters, Back).
-  const [lastQuery, setLastQuery] = React.useState(query);
-  if (lastQuery !== query) {
-    setLastQuery(query);
-    setText(query);
-  }
-
-  React.useEffect(() => {
-    if (text === query) return;
-    const timer = window.setTimeout(() => onQueryChange(text.trim()), SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [text, query, onQueryChange]);
 
   const search = (
     <SearchField

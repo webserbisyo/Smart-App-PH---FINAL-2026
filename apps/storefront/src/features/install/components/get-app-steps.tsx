@@ -11,7 +11,7 @@ import {
   type MemberAccount,
   type PublicStampCard,
 } from '@smartapp/core';
-import { errorCodeOf, useClaimWelcomeStamp } from '@smartapp/data';
+import { errorCodeOf, useClaimWelcomeStamp, useNewsChoice } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import {
@@ -78,6 +78,8 @@ export function GetAppSteps({
   const iphone = useIphone();
   const push = usePushState();
   const claim = useClaimWelcomeStamp(slug);
+  // A phone that already allowed notifications (the receipt, say) still needs shop news on (T158).
+  const news = useNewsChoice(slug);
   const [earned, setEarned] = useState(false);
   // The phone's yes is read once per render; this keeps it after the tap.
   const [turnedOn, setTurnedOn] = useState(false);
@@ -88,7 +90,9 @@ export function GetAppSteps({
   const stampMode = earned || (account ? account.welcomeWaiting : guestStamp);
   const notifyDone =
     account !== null &&
-    (stampMode ? earned || !account.welcomeWaiting : turnedOn || push === 'granted');
+    (stampMode
+      ? earned || !account.welcomeWaiting
+      : turnedOn || (push === 'granted' && (news.isPending || news.data?.news === true)));
 
   // One tap turns on order updates and shop news together (T155): the phone's own Allow comes straight from
   // this tap (iPhone needs the tap), with no note or tick box first. The line under the button says news is

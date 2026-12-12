@@ -1,11 +1,17 @@
 import { lazy, Suspense } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
-import { DataProvider, loadMockScenario, readMockScenarioFromUrl } from '@smartapp/data';
+import {
+  DataProvider,
+  errorCodeOf,
+  loadMockScenario,
+  readMockScenarioFromUrl,
+} from '@smartapp/data';
 import { AppToaster } from '@smartapp/ui/compositions/app-toaster';
 import { router } from './app/router.js';
 import { adapters } from './app/data.js';
 import { env } from './app/env.js';
+import { markShellSessionDue, shellSessionExpired } from './app/shell-session.js';
 
 const ReactQueryDevtools = import.meta.env.DEV
   ? lazy(() =>
@@ -35,10 +41,22 @@ if (PREVIEW && env.VITE_DATA_SOURCE === 'mock') {
   }
 }
 
+// The shell keeps its login between pages (T158): a call that finds it gone sends the owner to /login, and a
+// save (a new shop name, say) has the shell check again in the background.
+function signedOut(error: unknown): void {
+  if (errorCodeOf(error) === 'not_signed_in') shellSessionExpired();
+}
+
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: signedOut }),
+  mutationCache: new MutationCache({ onError: signedOut, onSuccess: () => markShellSessionDue() }),
   defaultOptions: {
     queries: {
       retry: 1,
+      // Data read in the last 30 s counts as fresh (T158), like the storefront: coming back to the app (after
+      // checking GCash, say) no longer asks again for everything at once. Order lists keep their own 5 s and
+      // 15 s refresh, and every save refreshes what it changed.
+      staleTime: 30_000,
     },
   },
 });
