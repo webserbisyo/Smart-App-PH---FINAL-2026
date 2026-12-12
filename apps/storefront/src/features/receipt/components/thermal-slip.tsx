@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { formatPeso, words, type OrderReceipt, type Storefront } from '@smartapp/core';
+import { slipTotals } from '@smartapp/core/rules/order-summary';
 import {
   ThermalReceiptCard,
   type ThermalReceiptItem,
@@ -31,13 +32,14 @@ export function ThermalSlip({ order, storefront, receiptUrl, forPrint = false }:
       : undefined;
 
   const addressProp = storeAddress ? { storeAddress } : {};
-  const discountProp =
-    order.totals.discount > 0
-      ? {
-          taxLabel: words.basket.discount,
-          tax: formatPeso(-order.totals.discount),
-        }
-      : {};
+  const money = slipTotals(order.totals);
+  const afterProp = money.after
+    ? {
+        taxLabel:
+          money.after.kind === 'deliveryFee' ? words.basket.deliveryFee : words.basket.discount,
+        tax: formatPeso(money.after.amount),
+      }
+    : {};
 
   return (
     <div id={forPrint ? undefined : 'receipt-thermal-slip'} className="w-full px-1 py-2">
@@ -47,12 +49,12 @@ export function ThermalSlip({ order, storefront, receiptUrl, forPrint = false }:
         date={dateStr}
         items={items}
         subtotalLabel={words.basket.subtotal}
-        subtotal={formatPeso(order.totals.subtotal + order.totals.deliveryFee)}
+        subtotal={formatPeso(money.subtotal)}
         totalLabel={words.basket.total}
         total={formatPeso(order.totals.total)}
         footer={words.shop.orderSlip}
         {...addressProp}
-        {...discountProp}
+        {...afterProp}
         code={
           <div className="flex flex-col items-center gap-1.5">
             <p className="text-xs font-semibold">
@@ -73,7 +75,7 @@ export function ThermalSlip({ order, storefront, receiptUrl, forPrint = false }:
               </QRCode>
             </div>
             <p className="text-sm font-bold tracking-widest">
-              {words.receipt.slipCode(order.pickupCode)}
+              {words.receipt.slipCode(order.pickupCode, order.type)}
             </p>
           </div>
         }

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { MinusIcon, PlusIcon, RotateCcwIcon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { settingsWords } from '@smartapp/core';
-import { cropTurnedImage } from '@smartapp/data';
+import { cropTurnedImage, dataUrlToBlob } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { ButtonGroup, ButtonGroupText } from '@smartapp/ui/components/button-group';
 import { Cropper, CropperArea, CropperImage } from '@smartapp/ui/components/cropper';
@@ -34,8 +34,10 @@ interface PixelArea {
   height: number;
 }
 
-async function dataUrlToFile(dataUrl: string, name: string): Promise<File> {
-  const blob = await (await fetch(dataUrl)).blob();
+// Read the data: picture here, not with fetch: the live sites' rules (CSP connect-src) block fetching a
+// data: address, so "Use photo" failed on staging while it worked locally.
+function dataUrlToFile(dataUrl: string, name: string): File {
+  const blob = dataUrlToBlob(dataUrl);
   return new File([blob], name, { type: blob.type || 'image/png' });
 }
 
@@ -114,7 +116,7 @@ function CropBody({
       const height = Math.round(width / shape.aspect);
       const options = { rotation, pad: shape.pad };
       onCropped(
-        await dataUrlToFile(await cropTurnedImage(src, area, width, height, options), 'photo.webp'),
+        dataUrlToFile(await cropTurnedImage(src, area, width, height, options), 'photo.webp'),
       );
     } catch {
       setFailed(true);

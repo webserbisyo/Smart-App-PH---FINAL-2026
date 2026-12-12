@@ -593,7 +593,9 @@ export const words = {
     scheduled: (when: string) => `Scheduled ${when}`,
     pickupCode: (code: string) => `Code ${code}`,
     showAtPickup: 'Show this at pickup',
-    slipCode: (code: string) => `Pickup code ${code}`,
+    // A delivery order isn't picked up, so its slip says Code (staging test, 12-08).
+    slipCode: (code: string, type: string) =>
+      type === 'delivery' ? `Code ${code}` : `Pickup code ${code}`,
     qrLive: 'Scan to open this order',
     qrLabel: (orderNo: string) => `QR code for order ${orderNo}`,
     progress: 'Order progress',
@@ -1324,6 +1326,8 @@ export const words = {
         'Notifications are blocked. Allow them in your phone settings, then tap Turn on again.',
       push_not_reached:
         'We could not reach this phone. Check your connection, then tap Turn on again.',
+      push_unsupported:
+        'This browser can’t turn on notifications. Open the shop in Chrome or Safari, then tap again.',
       welcome_phone_used:
         'This phone already got a welcome stamp. Your stamps from orders still count.',
       welcome_needs_news: 'Tick Send me shop news, then tap again to get your stamp.',
@@ -2371,7 +2375,7 @@ export const ordersWords = {
     title: (orderNo: string) => `Order ${orderNo}`,
     close: 'Close',
     placed: (time: string) => `Placed ${time}`,
-    pickupCode: 'Pickup code',
+    pickupCode: (type: string) => (type === 'delivery' ? 'Code' : 'Pickup code'),
     steps: 'Steps',
     moveTo: 'Move to',
     actions: 'Order actions',
@@ -2535,7 +2539,7 @@ export const ordersWords = {
     subtotal: 'Subtotal',
     discount: 'Discount',
     deliveryFee: 'Delivery fee',
-    code: 'Pickup code',
+    code: (type: string) => (type === 'delivery' ? 'Code' : 'Pickup code'),
     scan: 'Scan for the receipt',
     footer: 'ORDER TICKET · NOT A RECEIPT',
     payment: (method: string, status: string) => `${method} · ${status}`,
@@ -6028,7 +6032,7 @@ export const newsWords = {
   stats: {
     phones: 'Phones that get news',
     phonesLine: (members: number, guests: number, fresh: number) =>
-      `${members} Suki · ${guests} guests${fresh > 0 ? ` · +${fresh} this week` : ''}`,
+      `${members} Suki · ${guests} ${guests === 1 ? 'guest' : 'guests'}${fresh > 0 ? ` · +${fresh} this week` : ''}`,
     week: 'This week',
     weekLeft: (left: number, limit: number) => `${left} of ${limit} left`,
     weekFree: (when: string) => `Next one from ${when}`,
@@ -6155,7 +6159,8 @@ export const newsWords = {
       almostBody: 'Order today and your next stamp gets you the reward.',
     },
     titleLabel: 'Title',
-    titlePlaceholder: 'New: Classic Smash',
+    // Fits a food shop and a retail shop alike (12-08).
+    titlePlaceholder: 'Open late this Saturday',
     titleHelp: "Short and clear. Your shop's name shows on its own.",
     bodyLabel: 'Message',
     bodyPlaceholder: "What's new, and why today?",

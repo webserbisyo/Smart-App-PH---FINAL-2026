@@ -195,6 +195,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Receipt: full order copy for Messenger, print only the slip, saved image like the slip, Messenger and Call side by side (T154, 2026-12-07)
 - [x] One button turns on order updates and shop news (welcome step and Account), no note before the phone asks, no Print on the customer receipt (T155, 2026-12-07)
 - [x] Brand logos (Facebook, Messenger, Google, Maps, GCash, Maya), Super Admin GCash and Maya QR, accurate Settings previews, safe Messenger and Facebook links, QR crop and check, photo drop and paste (T156, 2026-12-07)
+- [x] Staging end-to-end test fixes: Crop photo works on the live sites, the order panel stays Done, delivery slip says Code, slip money rows read like checkout, small words (T157, 2026-12-12)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate; Enforce SSL on live Supabase (T142, to-do in `launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off

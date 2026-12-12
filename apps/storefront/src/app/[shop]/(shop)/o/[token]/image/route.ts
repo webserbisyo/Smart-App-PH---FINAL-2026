@@ -11,6 +11,7 @@ import {
 import {
   paymentStateWord,
   RECEIPT_PAPER,
+  slipTotals,
   summaryOrderNo,
 } from '@smartapp/core/rules/order-summary';
 import { qrSvgDataUrl } from '@smartapp/ui/lib/qr-svg';
@@ -76,7 +77,14 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
     order.scheduledAt && order.type !== 'walk_in'
       ? words.location.summary(order.type, receiptDate(order.scheduledAt))
       : null;
-  const discount = order.totals.discount > 0 ? formatPeso(-order.totals.discount) : null;
+  const slipMoney = slipTotals(order.totals);
+  const after = slipMoney.after
+    ? {
+        label:
+          slipMoney.after.kind === 'deliveryFee' ? words.basket.deliveryFee : words.basket.discount,
+        amount: formatPeso(slipMoney.after.amount),
+      }
+    : null;
 
   const divider = () =>
     el('div', {
@@ -126,7 +134,7 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
     48 + // order and date
     36 * 4 + // two dividers
     itemsHeight +
-    40 * (discount ? 3 : 2) +
+    40 * (after ? 3 : 2) +
     16 +
     40 + // payment line
     (when ? 40 : 0) +
@@ -166,8 +174,8 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
     el(
       'div',
       { display: 'flex', flexDirection: 'column', gap: 8 },
-      money(words.basket.subtotal, formatPeso(order.totals.subtotal + order.totals.deliveryFee)),
-      discount ? money(words.basket.discount, discount) : null,
+      money(words.basket.subtotal, formatPeso(slipMoney.subtotal)),
+      after ? money(after.label, after.amount) : null,
       money(words.basket.total, formatPeso(order.totals.total), {
         fontSize: 38,
         fontWeight: 700,
@@ -197,7 +205,7 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
       el(
         'span',
         { fontSize: 34, fontWeight: 700, letterSpacing: 6, marginTop: 24 },
-        words.receipt.slipCode(order.pickupCode),
+        words.receipt.slipCode(order.pickupCode, order.type),
       ),
       el(
         'span',

@@ -4,10 +4,36 @@
 import { orderSummaryWords as W } from '../order-summary-words.js';
 
 export { receiptChatWords, receiptContactWords } from '../order-summary-words.js';
-import type { OrderReceipt } from '../schemas/order.js';
+import type { OrderReceipt, Totals } from '../schemas/order.js';
 import { words } from '../words.js';
 import { formatPeso } from './money.js';
 import { receiptDate } from './time.js';
+
+/**
+ * The money rows of a paper slip (staging test, 12-08). The installed slip has one row after Subtotal:
+ * the delivery fee when there is one, else the discount, so the slip reads like checkout. Only when an
+ * order has both does the discount sit with the items, and Subtotal is always the sum of the rows above it.
+ */
+export interface SlipTotals {
+  discountRow: number;
+  subtotal: number;
+  after: { kind: 'deliveryFee' | 'discount'; amount: number } | null;
+}
+
+export function slipTotals(t: Totals): SlipTotals {
+  if (t.deliveryFee > 0) {
+    return {
+      discountRow: t.discount,
+      subtotal: t.subtotal - t.discount,
+      after: { kind: 'deliveryFee', amount: t.deliveryFee },
+    };
+  }
+  return {
+    discountRow: 0,
+    subtotal: t.subtotal,
+    after: t.discount > 0 ? { kind: 'discount', amount: -t.discount } : null,
+  };
+}
 
 /** Lines past this many fold into "+ N more items", so a Messenger link stays short. */
 export const SUMMARY_MAX_LINES = 15;
@@ -91,7 +117,7 @@ export function orderSummaryText(input: {
     ],
     [...items, order.note?.trim() ? W.orderNote(order.note.trim()) : null],
     money,
-    [W.code(order.pickupCode), W.receipt(receiptUrl)],
+    [W.code(order.pickupCode, order.type), W.receipt(receiptUrl)],
   ];
   return blocks
     .map((block) => block.filter((row): row is string => row !== null).join('\n'))

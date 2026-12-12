@@ -158,7 +158,7 @@ export function PrintTicket({
               <QRCodeSvg />
             </QRCode>
             <div className="flex flex-col items-center">
-              <p className="text-xs">{P.code}</p>
+              <p className="text-xs">{P.code(order.type)}</p>
               <p className="text-3xl font-bold tracking-widest">{order.pickupCode}</p>
               <p className="text-xs">{P.scan}</p>
             </div>

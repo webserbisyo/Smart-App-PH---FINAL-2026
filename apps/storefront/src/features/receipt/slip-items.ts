@@ -1,7 +1,9 @@
 // The paper slip's rows (T154): one list for the slip on the receipt page, the printed slip and the saved
 // picture, so all three show the same lines. Size and add-ons sit under the item, then the line's note,
-// and the delivery fee is a row above the subtotal, so the rows add up to it.
+// then (only when the order also has a delivery fee) the discount, so the rows add up to Subtotal. The
+// fee or the discount follows Subtotal, like checkout (slipTotals, 12-08).
 import { formatPeso, words, type OrderReceipt } from '@smartapp/core';
+import { slipTotals } from '@smartapp/core/rules/order-summary';
 
 export interface SlipItem {
   readonly key: string;
@@ -23,11 +25,12 @@ export function slipItems(order: Pick<OrderReceipt, 'lines' | 'totals'>): SlipIt
       details,
     };
   });
-  if (order.totals.deliveryFee > 0) {
+  const { discountRow } = slipTotals(order.totals);
+  if (discountRow > 0) {
     rows.push({
-      key: 'delivery-fee',
-      name: words.basket.deliveryFee,
-      price: formatPeso(order.totals.deliveryFee),
+      key: 'discount',
+      name: words.basket.discount,
+      price: formatPeso(-discountRow),
       details: [],
     });
   }

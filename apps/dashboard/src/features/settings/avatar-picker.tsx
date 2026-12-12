@@ -7,7 +7,7 @@ import {
   settingsWords,
   type OwnerAvatar,
 } from '@smartapp/core';
-import { cropImage, errorCodeOf, useSaveProfile } from '@smartapp/data';
+import { cropImage, dataUrlToBlob, errorCodeOf, useSaveProfile } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { ButtonGroup, ButtonGroupText } from '@smartapp/ui/components/button-group';
 import { Cropper, CropperArea, CropperImage } from '@smartapp/ui/components/cropper';
@@ -36,8 +36,9 @@ interface PixelArea {
   height: number;
 }
 
-async function dataUrlToFile(dataUrl: string): Promise<File> {
-  const blob = await (await fetch(dataUrl)).blob();
+// Read, not fetched: the live sites' rules block fetching a data: address.
+function dataUrlToFile(dataUrl: string): File {
+  const blob = dataUrlToBlob(dataUrl);
   return new File([blob], 'profile.png', { type: blob.type || 'image/png' });
 }
 
@@ -185,7 +186,7 @@ function PhotoTab({ onPicked }: { onPicked: (avatar: OwnerAvatar) => void }) {
     if (!source || !area) return;
     setCropping(true);
     try {
-      const file = await dataUrlToFile(await cropImage(source, area, PROFILE_SIDE));
+      const file = dataUrlToFile(await cropImage(source, area, PROFILE_SIDE));
       const done = await upload(file);
       if (done) {
         rememberPhoto(done.ref, done.preview);

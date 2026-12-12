@@ -101,6 +101,8 @@ export const ErrorCode = [
   // Welcome stamp after notifications (T141)
   'push_blocked',
   'push_not_reached',
+  // The browser itself can't make a push address (private windows, some in-app browsers; 12-08).
+  'push_unsupported',
   'welcome_phone_used',
   // The welcome stamp needs shop news ticked (T145)
   'welcome_needs_news',

@@ -16,7 +16,8 @@ export const orderSummaryWords = {
   reward: (title: string) => `Reward: ${title}`,
   total: (amount: string) => `Total · ${amount}`,
   payment: (method: string, status: string) => `Payment: ${method} · ${status}`,
-  code: (code: string) => `Pickup code: ${code}`,
+  code: (code: string, type: string) =>
+    type === 'delivery' ? `Code: ${code}` : `Pickup code: ${code}`,
   receipt: (url: string) => `Receipt: ${url}`,
 } as const;
 
