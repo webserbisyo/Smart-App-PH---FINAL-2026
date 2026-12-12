@@ -261,3 +261,37 @@ export function rangeLabel(view: CalendarMode, date: string, days: readonly stri
     monthKey(first) === monthKey(last) ? String(manilaParts(dayAsDate(first)).day) : short(first);
   return W.range(from, short(last));
 }
+
+/** How busy a day is (T159): 0 no orders, then Quiet, Steady, Busy. */
+export type BusyLevel = 0 | 1 | 2 | 3;
+
+/**
+ * A day's share of what it can take, or of the busiest day in view when the shop sets no limit
+ * (T95's maths, kept by T159): under a third is Quiet, under two thirds Steady, then Busy.
+ */
+export function busyLevel(count: number, capacity: number | null, busiest: number): BusyLevel {
+  if (count === 0) return 0;
+  const share = capacity ? count / capacity : count / Math.max(busiest, 1);
+  if (share >= 2 / 3) return 3;
+  if (share >= 1 / 3) return 2;
+  return 1;
+}
+
+/** The busiest day's order count among these days, for busyLevel when the shop sets no limit. */
+export function busiestOf(facts: DayFacts, days: readonly string[]): number {
+  return Math.max(0, ...days.map((d) => facts.byDay.get(d)?.length ?? 0));
+}
+
+/** A day's busy step and whether it is full (T159), for the bar on the month, Day chips and Week. */
+export function dayBusy(
+  rules: ScheduleRules,
+  facts: DayFacts,
+  date: string,
+  busiest: number,
+): { level: BusyLevel; full: boolean } {
+  const count = facts.byDay.get(date)?.length ?? 0;
+  return {
+    level: busyLevel(count, dayCapacity(rules, date), busiest),
+    full: isFullDay(rules, facts, date),
+  };
+}

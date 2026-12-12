@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP_PACKS, type BoardOrder } from '@smartapp/core';
 import {
+  busiestOf,
+  busyLevel,
   closedWords,
+  dayBusy,
   dayFacts,
   hasRoom,
   isClosedDay,
@@ -12,6 +15,7 @@ import {
   weekStartOf,
   type ScheduleRules,
 } from '../src/features/orders/calendar-facts';
+import { stillOpenCount } from '../src/features/orders/calendar-signals';
 import { OrdersSearchSchema } from '../src/features/orders/search';
 
 // Manila time helper: "2026-11-13 12:00" → ISO UTC. 2026-11-13 is a Friday.
@@ -134,5 +138,36 @@ describe('Calendar week board (T86)', () => {
       cal: undefined,
       calDay: undefined,
     });
+  });
+
+  it('names how busy a day is in 3 steps (T159)', () => {
+    // No limit: compared with the busiest day in view.
+    expect(busyLevel(0, null, 9)).toBe(0);
+    expect(busyLevel(2, null, 9)).toBe(1);
+    expect(busyLevel(3, null, 9)).toBe(2);
+    expect(busyLevel(6, null, 9)).toBe(3);
+    // A limit: compared with what the day can take.
+    expect(busyLevel(2, 6, 99)).toBe(2);
+    expect(busyLevel(4, 6, 99)).toBe(3);
+    const facts = dayFacts(
+      [
+        order(mnl('2026-11-14 12:00')),
+        order(mnl('2026-11-14 13:00')),
+        order(mnl('2026-11-15 12:00')),
+      ],
+      kanto.slotMinutes,
+    );
+    const days = ['2026-11-14', '2026-11-15', '2026-11-16'];
+    expect(busiestOf(facts, days)).toBe(2);
+    expect(dayBusy(kanto, facts, '2026-11-15', 2).level).toBe(2);
+  });
+
+  it('counts the orders still open from a past day (T159)', () => {
+    const list = [
+      order(mnl('2026-11-10 12:00'), { status: 'placed' }),
+      order(mnl('2026-11-10 13:00'), { status: 'completed' }),
+    ];
+    expect(stillOpenCount(list, '2026-11-13')).toBe(1);
+    expect(stillOpenCount(list, '2026-11-10')).toBe(0);
   });
 });

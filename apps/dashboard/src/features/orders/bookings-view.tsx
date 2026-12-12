@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  CalendarCheckIcon,
   CalendarDaysIcon,
   CalendarRangeIcon,
   CalendarSearchIcon,
@@ -37,6 +38,7 @@ import {
 } from './calendar-facts.js';
 import { MonthView } from './calendar-month.js';
 import { WhatToMakeDialog } from './calendar-order.js';
+import { CalendarKey } from './calendar-signals.js';
 import { WeekBoard, WeekList } from './calendar-week.js';
 import { CALENDAR_VIEWS, type CalendarMode } from './search.js';
 
@@ -149,6 +151,7 @@ export default function BookingsView({
         onCheckedChange={setBookedOnly}
         aria-describedby="calendar-booked-only-hint"
       />
+      <CalendarCheckIcon aria-hidden="true" className="size-4 text-muted-foreground" />
       {W.bookedOnly}
       <span id="calendar-booked-only-hint" className="sr-only">
         {W.bookedOnlyHint}
@@ -195,6 +198,7 @@ export default function BookingsView({
                 <MoveIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 {view === 'month' ? W.hintMonth : W.hintPhone}
               </p>
+              {view === 'month' ? null : <CalendarKey />}
               {view === 'month' ? null : <CustomerLegend />}
             </PopoverContent>
           </Popover>

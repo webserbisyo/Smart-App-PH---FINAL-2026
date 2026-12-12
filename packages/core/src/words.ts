@@ -1962,21 +1962,26 @@ export const ordersWords = {
     monthOrders: 'Orders',
     monthBooked: 'Booked',
     monthPesos: 'Sales',
-    // The legend (T95): amber to orange, Full in red, Closed striped.
-    quiet: 'Quiet',
-    busy: 'Busy',
+    // How busy a day is (T159): a 3-step bar, named in the key and read out on each day.
+    busyLevels: ['No orders', 'Quiet', 'Steady', 'Busy'],
+    // The key at the top of the calendar (T159): each signal with its word.
+    keyLabel: 'What the marks mean',
+    keyOrders: 'Orders',
+    orderWord: (n: number) => (n === 1 ? 'order' : 'orders'),
     // Booked only (T95): the Calendar counts every order; this shows the booked ones alone.
     bookedOnly: 'Booked only',
     bookedOnlyHint: 'Show only orders customers booked for a later time.',
-    // Phone (T113): the tip and the colour key sit behind one small button, so orders start higher.
-    tips: 'Tips and colours',
+    // Phone (T113, renamed T159): the tip sits behind one small button, so orders start higher.
+    tips: 'How to read',
     // A past day (T95): read only, and what is still open on it.
     pastDrop: (orderNo: string) =>
       `${orderNo} can't move to a day that has passed. Pick today or later.`,
     stillOpen: 'Still open',
+    stillOpenCount: (n: number) => `${n} still open`,
     openDayButton: 'Open day',
-    dayTileAria: (day: string, summary: string, isToday: boolean) =>
-      `${isToday ? 'Today, ' : ''}${day}, ${summary}`,
+    // "Today, Sat 12 Dec, 4 orders · ₱1,005, Steady, 1 still open" (T159).
+    dayTileAria: (day: string, summary: string, isToday: boolean, extra: readonly string[] = []) =>
+      [`${isToday ? 'Today, ' : ''}${day}`, summary, ...extra].join(', '),
     // The calendar's top bar (T86): Today, arrows that stop at today and day 60, Go to date, the views.
     views: { week: 'Week', day: 'Day', month: 'Month' },
     goToDate: 'Go to date',
