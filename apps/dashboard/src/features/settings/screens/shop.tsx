@@ -16,11 +16,13 @@ import {
   normalisePhPhone,
   parseMapsLink,
   settingsWords,
+  shareWords,
+  welcomeStampOffered,
   type LatLng,
   type OwnerSettings,
   type ShopFacts,
 } from '@smartapp/core';
-import { useResolveMapsLink, useSaveShopFacts } from '@smartapp/data';
+import { useResolveMapsLink, useSaveShopFacts, useStampCard } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
@@ -30,6 +32,7 @@ import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { useQrPoster } from '@/app/qr-poster';
 import { useShop } from '@/app/shop';
+import { storefrontAppUrl } from '@/app/shop-link';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { ShopPreview } from '../previews.js';
 import {
@@ -109,6 +112,13 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
   const set = (patch: Partial<ShopDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const link = storefrontUrl(shop.slug);
   const poster = useQrPoster(settings.shop.name, link);
+  // The app poster (T161) promises the welcome stamp only while the stamp card gives one.
+  const stampCard = useStampCard();
+  const stamp = stampCard.data ? welcomeStampOffered(stampCard.data) : false;
+  const appPoster = useQrPoster(settings.shop.name, storefrontAppUrl(shop.slug), {
+    app: true,
+    stamp,
+  });
 
   const problems = {
     name: draft.name.trim() ? undefined : W.nameRequired,
@@ -204,6 +214,28 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
             ))}
           </div>
           {poster.node}
+        </SettingsCard>
+
+        <SettingsCard title={shareWords.appPosterTitle}>
+          <p className="text-sm text-muted-foreground">
+            {stamp ? shareWords.appPosterStampHelp : shareWords.appPosterHelp}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(['a4', 'a6'] as const).map((size) => (
+              <Button
+                key={size}
+                type="button"
+                variant="outline"
+                className="h-11 gap-1.5 md:h-9"
+                disabled={appPoster.printing}
+                onClick={() => appPoster.print(size)}
+              >
+                <PrinterIcon aria-hidden="true" />
+                {size === 'a4' ? shareWords.appPosterA4 : shareWords.appPosterA6}
+              </Button>
+            ))}
+          </div>
+          {appPoster.node}
         </SettingsCard>
 
         <SettingsCard title={W.reachCard}>

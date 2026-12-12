@@ -89,7 +89,7 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
-import { Tabs, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import {
   Timeline,
@@ -403,7 +403,7 @@ export function OrderPanel({
         ) : detailQuery.isError ? (
           <div className="flex flex-col items-center gap-3 p-8 text-center">
             <p className="text-sm text-muted-foreground">{ordersWords.panel.notFound}</p>
-            <Button variant="outline" className="h-11 md:h-9" onClick={onClose}>
+            <Button variant="outline" onClick={onClose}>
               {ordersWords.panel.close}
             </Button>
           </div>
@@ -423,9 +423,9 @@ function PanelTabs({ order }: { order: BoardOrder }) {
   const waits = chatWaits(order);
   return (
     <div className="border-b px-4 py-2">
-      <TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-11 md:group-data-horizontal/tabs:h-9">
-        <TabsTrigger value="order">{ordersWords.chat.orderTab}</TabsTrigger>
-        <TabsTrigger value="chat" className="gap-1.5">
+      <TabBar className="grid w-full grid-cols-2">
+        <TabBarItem value="order">{ordersWords.chat.orderTab}</TabBarItem>
+        <TabBarItem value="chat" className="gap-1.5">
           <MessageCircleIcon aria-hidden="true" />
           {ordersWords.chat.chatTab}
           {waits ? (
@@ -434,8 +434,8 @@ function PanelTabs({ order }: { order: BoardOrder }) {
               <span className="sr-only">{ordersWords.chat.photoWaiting}</span>
             </>
           ) : null}
-        </TabsTrigger>
-      </TabsList>
+        </TabBarItem>
+      </TabBar>
     </div>
   );
 }
@@ -600,7 +600,7 @@ function PanelBody({
       {failed ? (
         <div className="m-4 flex flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive-soft-foreground">
           {ordersWords.states.errorDetail}
-          <Button variant="outline" className="h-11 md:h-9" onClick={onRetry}>
+          <Button variant="outline" onClick={onRetry}>
             {ordersWords.states.tryAgain}
           </Button>
         </div>

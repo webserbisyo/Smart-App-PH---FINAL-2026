@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { GiftIcon, LogInIcon, ReceiptTextIcon, UserRoundIcon } from 'lucide-react';
+import { GiftIcon, LogInIcon, ReceiptTextIcon, SmartphoneIcon, UserRoundIcon } from 'lucide-react';
 import { words } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import {
@@ -28,7 +28,7 @@ export interface AccountMenuProps {
   readonly focused: boolean;
 }
 
-/** The account menu itself (Account or Join, Rewards, My orders), loaded once the page is idle. */
+/** The account menu itself (Account or Join, Rewards, My orders, Get the app for guests), loaded once idle. */
 export function AccountMenu({
   slug,
   label,
@@ -85,6 +85,13 @@ export function AccountMenu({
           <ReceiptTextIcon aria-hidden="true" />
           {words.storefrontShell.myOrders}
         </DropdownMenuItem>
+        {/* T161: guests reach the install steps too; members have Account › Get the app. */}
+        {member ? null : (
+          <DropdownMenuItem className={ITEM_CLASS} render={<Link href={`/${slug}/app`} />}>
+            <SmartphoneIcon aria-hidden="true" />
+            {words.storefrontShell.getApp}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

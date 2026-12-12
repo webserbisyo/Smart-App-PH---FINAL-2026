@@ -84,6 +84,22 @@ function BarTip({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const InstallButton = lazy(() =>
+  import('../../install/components/install-button').then((m) => ({ default: m.InstallButton })),
+);
+
+// The install icon (T161) loads once the page is idle: it only needs this phone's browser, which the server
+// can't see, and it grows the right-hand icons leftwards, so nothing moves under a finger.
+function BarInstall() {
+  const [loaded] = useWhenIdle();
+  if (!loaded) return null;
+  return (
+    <Suspense fallback={null}>
+      <InstallButton tip={BarTip} />
+    </Suspense>
+  );
+}
+
 function BarCart() {
   const { shop, setBasketOpen } = useShop();
   const { count, totalLabel } = useBasketView(shop);
@@ -108,8 +124,8 @@ function useOpenKind(): { kind: OpenStateKind; paused: boolean; text: string } |
   };
 }
 
-// Phone: ring logo, the name with the short location pill under it, then favourites and the account
-// menu; the cart sits beside the dock. From 1024 px: the same left side, Home, Menu and Rewards as a
+// Phone: ring logo, the name with the short location pill under it, then install (T161), favourites and
+// the account menu; the cart sits beside the dock. From 1024 px: the same left side, Home, Menu and Rewards as a
 // pill group in the middle, then favourites, cart and account (decision R5: Orders lives in the
 // account menu).
 export function TopBar() {
@@ -172,6 +188,8 @@ export function TopBar() {
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1">
+          {/* T161: add the shop to the home screen, for guests too; gone in the installed app. */}
+          <BarInstall />
           <BarTip label={words.storefrontShell.favourites}>
             <Button
               variant="ghost"

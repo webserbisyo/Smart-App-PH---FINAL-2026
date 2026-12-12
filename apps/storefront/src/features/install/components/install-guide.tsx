@@ -14,7 +14,7 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { inAppName, manualGuide, type InstallGuide as Guide } from '../install-rules';
 import { promptInstall, warmLaunchPicture } from '../install-store';
@@ -160,17 +160,10 @@ export function InstallGuide({ guide, shopName }: { guide: Guide; shopName: stri
           <p className="font-semibold">{W.desktop.title}</p>
           <p className="text-sm text-muted-foreground">{W.desktop.body}</p>
           <Tabs defaultValue="iphone" className="gap-4">
-            <TabsList
-              aria-label={W.desktop.tabs}
-              className="grid w-full grid-cols-2 rounded-full p-1 group-data-horizontal/tabs:h-auto"
-            >
-              <TabsTrigger value="iphone" className="h-11 rounded-full text-base">
-                {W.desktop.iphone}
-              </TabsTrigger>
-              <TabsTrigger value="android" className="h-11 rounded-full text-base">
-                {W.desktop.android}
-              </TabsTrigger>
-            </TabsList>
+            <TabBar look="pill" aria-label={W.desktop.tabs} className="grid w-full grid-cols-2">
+              <TabBarItem value="iphone">{W.desktop.iphone}</TabBarItem>
+              <TabBarItem value="android">{W.desktop.android}</TabBarItem>
+            </TabBar>
             <TabsContent value="iphone">
               <Steps steps={W.iosSafari} label={W.stepsLabel} />
             </TabsContent>

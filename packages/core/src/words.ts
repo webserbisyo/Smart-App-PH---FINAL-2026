@@ -186,6 +186,9 @@ export const words = {
     accountMenu: 'Your account',
     myOrders: 'My orders',
     favourites: 'Your favourites',
+    // The top bar's install icon and the guest account menu (T161).
+    getApp: 'Get the app',
+    getAppStamp: 'Get the app and a free stamp',
     rewardReady: 'A reward is ready',
     shopInfo: (name: string, status: string) =>
       status ? `${name}, ${status}. Shop info` : `${name}. Shop info`,

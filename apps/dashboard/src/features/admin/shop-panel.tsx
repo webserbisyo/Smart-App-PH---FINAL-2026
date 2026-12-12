@@ -75,7 +75,7 @@ import {
 } from '@smartapp/ui/components/reui/timeline';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { InfoList, type InfoRow } from '@smartapp/ui/compositions/info-list';
@@ -177,16 +177,16 @@ export function ShopPanel({
           }}
           className="gap-3 p-4"
         >
-          <TabsList className="w-full">
+          <TabBar className="w-full">
             {PANEL_TABS.map((t) => (
-              <TabsTrigger key={t} value={t} className="h-10 flex-1 md:h-8">
+              <TabBarItem key={t} value={t} className="flex-1">
                 {P.tabs[t]}
                 {t === 'billing' && pending ? (
                   <span className="ml-1 size-2 rounded-full bg-warning" aria-hidden="true" />
                 ) : null}
-              </TabsTrigger>
+              </TabBarItem>
             ))}
-          </TabsList>
+          </TabBar>
           <TabsContent value="overview">
             <Overview shop={detail} ask={ask} onAsk={setAsk} onClose={onClose} />
           </TabsContent>
@@ -202,7 +202,7 @@ export function ShopPanel({
           <p className="text-sm text-muted-foreground">
             {errorCodeOf(query.error) === 'not_found' ? A.notFound : A.loadError}
           </p>
-          <Button variant="outline" className="h-11 md:h-9" onClick={() => void query.refetch()}>
+          <Button variant="outline" onClick={() => void query.refetch()}>
             {A.tryAgain}
           </Button>
         </div>
@@ -681,7 +681,7 @@ function UndoBar({
         busyLabel={P.undoing}
         doneLabel={P.undo}
         disabled={!online}
-        className="h-11 md:h-9"
+
         onClick={() =>
           void action
             .run(async () => {
@@ -884,7 +884,7 @@ function ReviewBar({ shop, payment }: { shop: AdminShopDetail; payment: PlanPaym
             </Button>
           ))}
         </div>
-        <Button variant="ghost" className="h-11 md:h-9" onClick={() => setMode('ask')}>
+        <Button variant="ghost" onClick={() => setMode('ask')}>
           {B.back}
         </Button>
       </div>

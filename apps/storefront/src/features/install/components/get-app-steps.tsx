@@ -8,6 +8,7 @@ import {
   errorWords,
   getAppWords,
   shopNewsWords,
+  welcomeStampOffered,
   type MemberAccount,
   type PublicStampCard,
 } from '@smartapp/core';
@@ -60,8 +61,8 @@ function useIphone(): boolean {
 /**
  * The welcome stamp steps (T141): Join, add to the home screen and turn on notifications, with the right
  * install steps for this phone. On iPhone adding comes first (Apple only allows notifications in the Home Screen
- * app); elsewhere notifications come first and adding is optional. The stamp lands when the server's welcome
- * push reaches the phone. Without a welcome stamp (card Off, or already given) the same steps set up the app.
+ * app); elsewhere notifications come first and adding is optional. A guest sees adding first (T161). The
+ * stamp lands when the server's welcome push reaches the phone. Without a welcome stamp (card Off, or already given) the same steps set up the app.
  */
 export function GetAppSteps({
   slug,
@@ -86,7 +87,7 @@ export function GetAppSteps({
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
 
-  const guestStamp = card.status === 'on' && card.rule.welcomeStamps > 0;
+  const guestStamp = welcomeStampOffered(card);
   const stampMode = earned || (account ? account.welcomeWaiting : guestStamp);
   const notifyDone =
     account !== null &&
@@ -204,7 +205,13 @@ export function GetAppSteps({
     optional: false,
     body: notifyBody(),
   };
-  const steps = iphone ? [join, add, notifyStep] : [join, notifyStep, add];
+  // A guest came to add the shop (the top bar's icon or the App QR, T161), so adding comes first; a member
+  // keeps the welcome stamp order: iPhone adds before notifications, others turn on first.
+  const steps = !account
+    ? [add, join, notifyStep]
+    : iphone
+      ? [join, add, notifyStep]
+      : [join, notifyStep, add];
   const current = steps.findIndex((s) => !s.done);
   const doneCount = steps.filter((s) => s.done).length;
   const required = steps.filter((s) => !s.optional);

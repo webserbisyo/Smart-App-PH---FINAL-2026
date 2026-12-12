@@ -16,7 +16,7 @@ import { Button } from '@smartapp/ui/components/button';
 import { ButtonGroup, ButtonGroupText } from '@smartapp/ui/components/button-group';
 import { Cropper, CropperArea, CropperImage } from '@smartapp/ui/components/cropper';
 import { Spinner } from '@smartapp/ui/components/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { FacePicker } from '@smartapp/ui/compositions/face-picker';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PictureAvatar } from '@smartapp/ui/compositions/person-avatar';
@@ -114,13 +114,13 @@ export function AvatarPickerDialog({
           }}
           className="gap-4"
         >
-          <TabsList className="grid w-full grid-cols-2 rounded-full p-1 group-data-horizontal/tabs:h-auto">
+          <TabBar look="pill" className="grid w-full grid-cols-2">
             {TABS.map((t) => (
-              <TabsTrigger key={t} value={t} className="h-11 rounded-full text-base">
+              <TabBarItem key={t} value={t}>
                 {W.tabs[t]}
-              </TabsTrigger>
+              </TabBarItem>
             ))}
-          </TabsList>
+          </TabBar>
           <TabsContent value="faces">
             <FacePicker value={face} name={name} startStyle="people" onChange={setFace} />
           </TabsContent>

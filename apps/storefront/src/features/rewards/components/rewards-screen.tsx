@@ -35,7 +35,7 @@ import {
   CircularProgressTrack,
 } from '@smartapp/ui/components/circular-progress';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { rewardReady } from '@smartapp/ui/compositions/celebrate';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { useShop } from '../../shell/components/shop-context';
@@ -238,20 +238,11 @@ export function RewardsScreen() {
           }}
           className="gap-4"
         >
-          <TabsList
-            aria-label={W.sections}
-            className="grid w-full grid-cols-3 rounded-full p-1 group-data-horizontal/tabs:h-auto"
-          >
-            <TabsTrigger value="card" className="h-11 rounded-full text-base">
-              {W.card}
-            </TabsTrigger>
-            <TabsTrigger value="history" className="h-11 rounded-full text-base">
-              {W.history}
-            </TabsTrigger>
-            <TabsTrigger value="qr" className="h-11 rounded-full text-base">
-              {W.memberQr}
-            </TabsTrigger>
-          </TabsList>
+          <TabBar look="pill" aria-label={W.sections} className="grid w-full grid-cols-3">
+            <TabBarItem value="card">{W.card}</TabBarItem>
+            <TabBarItem value="history">{W.history}</TabBarItem>
+            <TabBarItem value="qr">{W.memberQr}</TabBarItem>
+          </TabBar>
 
           <TabsContent value="card" className="flex flex-col gap-4">
             {member.welcomeWaiting ? (

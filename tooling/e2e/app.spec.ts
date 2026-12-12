@@ -58,6 +58,18 @@ test.describe('installable shop app', () => {
     await expect(page.locator('#offline-page a[href="/kanto-smash/menu"]')).toBeVisible();
     await context.setOffline(false);
   });
+
+  // T161: guests get the install steps from the top bar; the phone project has no Install pop-up, so the
+  // icon is a link to Get the app, which puts adding first for a guest.
+  test('the top bar install icon takes a guest to Get the app', async ({ page }) => {
+    await page.goto(urlFor('prod', '/kanto-smash'));
+    const icon = page.locator('#install-button');
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveAttribute('href', '/kanto-smash/app');
+    await icon.click();
+    await expect(page).toHaveURL(/\/kanto-smash\/app$/);
+    await expect(page.locator('#get-app-steps')).toBeVisible();
+  });
 });
 
 // Privacy notice per shop (T14, decision N37).

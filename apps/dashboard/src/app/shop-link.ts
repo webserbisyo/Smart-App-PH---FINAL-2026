@@ -10,3 +10,11 @@ export function storefrontUrl(slug: string): string {
     ? `https://${slug}.${env.VITE_SHOP_DOMAIN}`
     : `${env.VITE_STOREFRONT_URL}/${slug}`;
 }
+
+/**
+ * The shop's App link (T161): its Get the app page, the steps to add the shop to a phone. Printed on the App
+ * poster and the App QR, so `/app` must never move.
+ */
+export function storefrontAppUrl(slug: string): string {
+  return `${storefrontUrl(slug)}/app`;
+}

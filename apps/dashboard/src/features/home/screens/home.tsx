@@ -17,7 +17,6 @@ import { Notice } from '@/app/notice';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { ShareShopSheet } from '@/app/shell/share-shop-sheet';
 import { useShop } from '@/app/shop';
-import { storefrontUrl } from '@/app/use-nav-items';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useOwnerFirstName } from '@/app/use-owner-name';
 import { BestCard } from '../best-card.js';
@@ -271,7 +270,7 @@ function FirstDay({ slug }: { slug: string }) {
           </Button>
         }
       />
-      <ShareShopSheet url={storefrontUrl(slug)} open={open} onOpenChange={setOpen} />
+      <ShareShopSheet slug={slug} open={open} onOpenChange={setOpen} />
     </>
   );
 }

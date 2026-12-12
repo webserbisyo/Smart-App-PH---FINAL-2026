@@ -17,7 +17,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { Badge } from '@smartapp/ui/components/reui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { EmptyState } from '@smartapp/ui/compositions/empty-state';
 import { useShop } from '../../shell/components/shop-context';
 import {
@@ -136,27 +136,24 @@ export function OrdersScreen() {
           onValueChange={(value) => setTab(value === 'active' ? 'active' : 'past')}
           className="gap-4"
         >
-          <TabsList
-            aria-label={W.lists}
-            className="grid w-full grid-cols-2 rounded-full p-1 group-data-horizontal/tabs:h-auto"
-          >
-            <TabsTrigger value="active" className="h-11 gap-2 rounded-full text-base">
+          <TabBar look="pill" aria-label={W.lists} className="grid w-full grid-cols-2">
+            <TabBarItem value="active" className="gap-2">
               {W.active}
               {active.length > 0 ? (
                 <Badge variant="default" size="sm" radius="full">
                   {active.length}
                 </Badge>
               ) : null}
-            </TabsTrigger>
-            <TabsTrigger value="past" className="h-11 gap-2 rounded-full text-base">
+            </TabBarItem>
+            <TabBarItem value="past" className="gap-2">
               {W.past}
               {past.length > 0 ? (
                 <Badge variant="secondary" size="sm" radius="full">
                   {past.length}
                 </Badge>
               ) : null}
-            </TabsTrigger>
-          </TabsList>
+            </TabBarItem>
+          </TabBar>
 
           <TabsContent value="active" className="flex flex-col gap-3">
             {active.length === 0 ? (
