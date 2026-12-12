@@ -80,7 +80,8 @@ export function InstallButton({
           className={className}
           aria-label={label}
           nativeButton={false}
-          render={<Link href={`/${slug}/app`} />}
+          // No preload: it fetched Get the app on every page and slowed the menu's item sheet (T161b).
+          render={<Link href={`/${slug}/app`} prefetch={false} />}
         >
           {face}
         </Button>

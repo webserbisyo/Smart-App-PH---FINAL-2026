@@ -11,7 +11,7 @@ import { cropImage, dataUrlToBlob, errorCodeOf, useSaveProfile } from '@smartapp
 import { Button } from '@smartapp/ui/components/button';
 import { ButtonGroup, ButtonGroupText } from '@smartapp/ui/components/button-group';
 import { Cropper, CropperArea, CropperImage } from '@smartapp/ui/components/cropper';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { FacePicker } from '@smartapp/ui/compositions/face-picker';
 import { notify } from '@smartapp/ui/compositions/notify';
@@ -124,13 +124,13 @@ function PickerBody({
         }}
         className="gap-4"
       >
-        <TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto">
+        <TabBar className="grid w-full grid-cols-2">
           {TABS.map((t) => (
-            <TabsTrigger key={t} value={t} className="h-11 md:h-9">
+            <TabBarItem key={t} value={t}>
               {W.tabs[t]}
-            </TabsTrigger>
+            </TabBarItem>
           ))}
-        </TabsList>
+        </TabBar>
 
         <TabsContent value="faces">
           <FacePicker value={face} name={name} onChange={setFace} />
@@ -146,7 +146,7 @@ function PickerBody({
 
       <ResponsiveDialogFooter>
         <div className="flex justify-end gap-2">
-          <Button variant="outline" className="h-11 md:h-9" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             {W.cancel}
           </Button>
           <AsyncButton

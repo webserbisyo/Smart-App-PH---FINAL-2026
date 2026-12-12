@@ -46,7 +46,7 @@ import {
   ItemGroup,
   ItemTitle,
 } from '@smartapp/ui/components/item';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
@@ -118,18 +118,18 @@ export function AdminTrackingScreen() {
         }}
         className="gap-3 md:gap-4"
       >
-        <TabsList className="w-full md:w-fit">
+        <TabBar className="w-full md:w-fit">
           {TRACKING_TABS.map((t) => (
-            <TabsTrigger key={t} value={t} className="h-10 flex-1 gap-1.5 md:h-8 md:flex-none">
+            <TabBarItem key={t} value={t} className="flex-1 gap-1.5 md:flex-none">
               {T.tabs[t]}
               {t === 'meta' && data.failed > 0 ? (
                 <Badge variant="destructive-light" size="sm" className="tabular-nums">
                   {data.failed}
                 </Badge>
               ) : null}
-            </TabsTrigger>
+            </TabBarItem>
           ))}
-        </TabsList>
+        </TabBar>
         <TabsContent value="results" className="flex flex-col gap-3 md:gap-4">
           <DailyCard data={data} />
           <ByAdCard data={data} />

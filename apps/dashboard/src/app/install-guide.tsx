@@ -12,7 +12,7 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { promptInstall } from './install.js';
 
@@ -143,10 +143,10 @@ export function PhoneQr() {
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <p className="text-sm text-muted-foreground">{P.body}</p>
         <Tabs defaultValue="iphone" className="gap-3">
-          <TabsList aria-label={P.tabs} className="grid w-full max-w-xs grid-cols-2">
-            <TabsTrigger value="iphone">{P.iphone}</TabsTrigger>
-            <TabsTrigger value="android">{P.android}</TabsTrigger>
-          </TabsList>
+          <TabBar aria-label={P.tabs} className="grid w-full max-w-xs grid-cols-2">
+            <TabBarItem value="iphone">{P.iphone}</TabBarItem>
+            <TabBarItem value="android">{P.android}</TabBarItem>
+          </TabBar>
           <TabsContent value="iphone">
             <Steps steps={W.steps.iosSafari} />
           </TabsContent>

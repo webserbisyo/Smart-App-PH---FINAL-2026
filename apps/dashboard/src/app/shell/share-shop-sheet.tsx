@@ -5,7 +5,7 @@ import { Button } from '@smartapp/ui/components/button';
 import { FieldError } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
 import { QRCode, QRCodeDownload, QRCodeSvg } from '@smartapp/ui/components/qr-code';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { useQrPoster } from '../qr-poster.js';
@@ -110,14 +110,10 @@ export function ShareShopSheet({
       description={shareWords.description}
     >
       <Tabs defaultValue="shop" className="gap-4">
-        <TabsList aria-label={shareWords.tabs} className="grid w-full grid-cols-2">
-          <TabsTrigger value="shop" className="h-11 md:h-9">
-            {shareWords.shopTab}
-          </TabsTrigger>
-          <TabsTrigger value="app" className="h-11 md:h-9">
-            {shareWords.appTab}
-          </TabsTrigger>
-        </TabsList>
+        <TabBar aria-label={shareWords.tabs} className="grid w-full grid-cols-2">
+          <TabBarItem value="shop">{shareWords.shopTab}</TabBarItem>
+          <TabBarItem value="app">{shareWords.appTab}</TabBarItem>
+        </TabBar>
         <TabsContent value="shop">
           <LinkPanel
             url={storefrontUrl(slug)}

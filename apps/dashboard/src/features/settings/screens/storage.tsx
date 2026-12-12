@@ -75,7 +75,7 @@ import {
 import { Separator } from '@smartapp/ui/components/separator';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Spinner } from '@smartapp/ui/components/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
@@ -180,13 +180,13 @@ function StorageView({ summary }: { summary: StorageSummary }) {
         }}
         className="flex flex-col gap-4"
       >
-        <TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:w-80">
+        <TabBar className="grid w-full grid-cols-2 sm:w-80">
           {STORAGE_TABS.map((t) => (
-            <TabsTrigger key={t} value={t} className="h-11 md:h-9">
+            <TabBarItem key={t} value={t}>
               {W.tabs[t]}
-            </TabsTrigger>
+            </TabBarItem>
           ))}
-        </TabsList>
+        </TabBar>
         <TabsContent value="overview" className="flex flex-col gap-4">
           <Meter summary={summary} level={level} />
           <Cleanups summary={summary} onClean={setConfirm} />
@@ -508,7 +508,7 @@ function CleanupConfirm({
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-11 md:h-9">{W.cancel}</AlertDialogCancel>
+          <AlertDialogCancel>{W.cancel}</AlertDialogCancel>
           <AsyncButton
             variant="destructive"
             status={action.status}
@@ -661,7 +661,7 @@ function PickStep({ last, onMade }: { last: DataExport | null; onMade: () => voi
           className="grid w-full grid-cols-3"
         >
           {EXPORT_RANGES.map((r) => (
-            <ToggleGroupItem key={r} value={r} className="h-11 md:h-9">
+            <ToggleGroupItem key={r} value={r}>
               {W.ranges[r]}
             </ToggleGroupItem>
           ))}
@@ -759,7 +759,7 @@ function ReadyStep({
                   {W.cleanLine(preview.data.files, formatStorage(preview.data.bytes))}
                 </span>
                 <div className="flex flex-wrap justify-end gap-2">
-                  <Button variant="ghost" className="h-11 md:h-9" onClick={onKeep}>
+                  <Button variant="ghost" onClick={onKeep}>
                     {W.keepThem}
                   </Button>
                   <Button
@@ -785,7 +785,7 @@ function ReadyStep({
       ) : null}
 
       <div className="flex justify-end">
-        <Button variant="ghost" className="h-11 md:h-9" onClick={onAnother}>
+        <Button variant="ghost" onClick={onAnother}>
           {W.newExport}
         </Button>
       </div>
@@ -867,9 +867,7 @@ function TryUpload() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <FileUploadTrigger
-            render={<Button type="button" variant="outline" className="h-11 md:h-9" />}
-          >
+          <FileUploadTrigger render={<Button type="button" variant="outline" />}>
             <ImageUpIcon />
             {result ? settingsWords.upload.replace : settingsWords.upload.pick}
           </FileUploadTrigger>
@@ -877,7 +875,7 @@ function TryUpload() {
             <Button
               type="button"
               variant="ghost"
-              className="h-11 md:h-9"
+
               onClick={() => setCompareOpen(true)}
             >
               <SplitIcon />
