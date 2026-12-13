@@ -49,18 +49,27 @@ const LEVEL_TONE: Record<StorageLevel, StatusTone> = {
   full: 'danger',
 };
 
+// T162: the plan's name comes first, so the line reads "Starter · paid until …".
+const tierOf = (plan: Plan) => settingsWords.plan.tier[plan.name];
+
 export function planStatusLine(plan: Plan): SectionStatus {
   switch (plan.status) {
     case 'trial':
       return {
-        line: S.plan.trial(plan.trialEndsAt ? formatManila(plan.trialEndsAt, 'date') : ''),
+        line: S.plan.trial(
+          tierOf(plan),
+          plan.trialEndsAt ? formatManila(plan.trialEndsAt, 'date') : '',
+        ),
         tone: 'ok',
       };
     case 'active':
-      return { line: S.plan.active(plan.paidUntil ? dayLabel(plan.paidUntil) : ''), tone: 'ok' };
+      return {
+        line: S.plan.active(tierOf(plan), plan.paidUntil ? dayLabel(plan.paidUntil) : ''),
+        tone: 'ok',
+      };
     case 'due':
       return {
-        line: S.plan.due(plan.paidUntil ? dayLabel(plan.paidUntil) : ''),
+        line: S.plan.due(tierOf(plan), plan.paidUntil ? dayLabel(plan.paidUntil) : ''),
         tone: 'warning',
       };
     case 'overdue':

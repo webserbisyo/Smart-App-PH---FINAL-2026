@@ -13,10 +13,11 @@ import {
   founderEmailWords,
   manilaDate,
   metaEventId,
+  planApprovalCoversUntil,
   planCoversUntil,
-  planReminderStage,
+  planManualReminderStage,
+  planReminderText,
   planWithoutPayment,
-  planStatus,
   trialEndsFrom,
   type AdminLead,
   type AdminShopDetail,
@@ -235,6 +236,8 @@ export class AdminService {
         reason: input.reason,
       });
       await this.audit(shopId, 'payment.reject', payment.id, { reason: input.reason });
+      // A payment that held the shop open is gone: its page may pause now (T162, audit M2).
+      await this.storefrontChanged(shopId);
       this.email.platformAlert(
         shopId,
         'plan_answer',
@@ -250,11 +253,12 @@ export class AdminService {
       throw new ApiFailure('invalid_input', 400, { amountReason: ['required'] });
     const amount = changed && input.amount !== null ? input.amount : payment.amount;
     const note = changed ? input.amountReason : null;
-    const coversUntil = planCoversUntil(
-      book.paidUntil,
+    // As of when the owner sent it, so a slow check never adds days (T162, audit M1).
+    const coversUntil = planApprovalCoversUntil(
+      book,
       payment.months,
+      iso(payment.created_at),
       new Date(),
-      book.trialEndsAt,
     );
     const receipt = await this.db.tx.execute(sql`
       update public.plan_payments set status = 'approved', amount = ${amount},
@@ -319,7 +323,7 @@ export class AdminService {
     };
     await this.db.tx.execute(sql`
       update public.plan_payments set status = 'pending', amount = ${prev.amount},
-        covers_until = ${planCoversUntil(next.paidUntil, payment.months, new Date(), next.trialEndsAt)}::date,
+        covers_until = ${planApprovalCoversUntil(next, payment.months, iso(payment.created_at), new Date())}::date,
         decided_at = null, decided_by = null, receipt_no = null, paid_until_before = null,
         trial_ends_before = null, paid_until_after = null
       where id = ${payment.id}::uuid`);
@@ -418,7 +422,11 @@ export class AdminService {
   async recordPayment(input: RecordPlanPaymentInput): Promise<AdminShopDetail> {
     const shopId = input.shopId;
     const book = await this.plans.book(shopId, true);
-    const first = !(await this.plans.payments(shopId)).some((p) => p.status === 'approved');
+    // One count, no photo links (T162, audit S7).
+    const approved = await this.db.tx.execute(sql`
+      select exists (select 1 from public.plan_payments
+        where tenant_id = ${shopId}::uuid and status = 'approved') as any`);
+    const first = !z.array(z.object({ any: z.boolean() })).parse(approved.rows)[0]?.any;
     const coversUntil = planCoversUntil(book.paidUntil, input.months, new Date(), book.trialEndsAt);
     const paymentId = randomUUID();
     const receipt = await this.db.tx.execute(sql`
@@ -503,7 +511,12 @@ export class AdminService {
   async remind(shopId: string): Promise<AdminShopDetail> {
     const book = await this.plans.book(shopId, true);
     if (book.stage !== 'live') throw new ApiFailure('invalid_transition', 409);
-    await this.sendReminder(shopId, manualStage(book), 'admin', `reminder:manual:${Date.now()}`);
+    await this.sendReminder(
+      shopId,
+      planManualReminderStage(book, new Date()),
+      'admin',
+      `reminder:manual:${Date.now()}`,
+    );
     await this.audit(shopId, 'plan.reminder', shopId);
     return this.reader.detail(shopId, false);
   }
@@ -520,8 +533,11 @@ export class AdminService {
     await this.db.tx.execute(
       sql`update public.tenants set reminded_at = now() where id = ${shopId}::uuid`,
     );
-    await this.line(shopId, by === 'admin' ? 'admin' : 'system', 'reminder');
-    await this.activity(shopId, 'reminder', { reason: stage }, by);
+    // The stage rides in the line's text, so the chat says what the email said (T162, audit M3).
+    await this.line(shopId, by === 'admin' ? 'admin' : 'system', 'reminder', {
+      text: planReminderText(stage, end),
+    });
+    await this.activity(shopId, 'reminder', { reason: planReminderText(stage, end) }, by);
     this.email.platformAlert(
       shopId,
       'plan_reminder',
@@ -1058,26 +1074,6 @@ export class AdminService {
       fbp: row.fbp,
       fbc: row.fbc,
     };
-  }
-}
-
-/** The stage for a reminder sent by hand on any day (the email names the date, so it stays true). */
-function manualStage(book: {
-  trialEndsAt: string | null;
-  paidUntil: string | null;
-}): PlanReminderStage {
-  const now = new Date();
-  const due = planReminderStage(book, now);
-  if (due) return due.stage;
-  switch (planStatus(book, now)) {
-    case 'trial':
-      return 'trial_3d';
-    case 'overdue':
-      return 'grace_3d';
-    case 'paused':
-      return 'paused';
-    default:
-      return 'due_7d';
   }
 }
 

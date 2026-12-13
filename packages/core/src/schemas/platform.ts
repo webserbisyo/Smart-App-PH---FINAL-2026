@@ -18,6 +18,7 @@ import {
   PlanPayMethodEnum,
   PlanRejectReasonEnum,
   PlanStatusEnum,
+  PlanTierEnum,
   ShopActivityKindEnum,
   ShopStageEnum,
   SignupChannelEnum,
@@ -169,6 +170,8 @@ export const AdminShopRowSchema = z.object({
   trialEndsAt: IsoDateTimeSchema.nullable(),
   paidUntil: IsoDateSchema.nullable(),
   graceUntil: IsoDateSchema.nullable(),
+  // The shop's plan (T162): Starter for every shop until a second plan is sold.
+  planTier: PlanTierEnum.default('starter'),
   // The price this shop signed up at; a later price change never touches it (T92).
   priceMonthly: CentavosSchema,
   storageUsedBytes: z.number().int().min(0),

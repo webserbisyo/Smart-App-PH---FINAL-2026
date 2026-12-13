@@ -16,8 +16,10 @@ import {
   nextDistanceRow,
   ownerAvatarFile,
   personInitials,
+  planApprovalCoversUntil,
   planCoversUntil,
   planGraceUntil,
+  planLastRejected,
   planHeldByCheck,
   planStatus,
   sniffImage,
@@ -28,6 +30,7 @@ import {
   csvCell,
   exportFileMonth,
   exportRangeDays,
+  type PlanPayment,
 } from '../src/index.js';
 
 const mnl = (local: string) => new Date(`${local.replace(' ', 'T')}:00+08:00`).toISOString();
@@ -274,5 +277,60 @@ describe('the data export (phase 6)', () => {
     expect(csvCell('-5')).toBe(`"'-5"`);
     expect(csvCell('Say "hi"')).toBe('"Say ""hi"""');
     expect(csv([['a', 1]])).toBe('﻿"a","1"\r\n');
+  });
+});
+
+describe('approving a payment (T162, audit M1)', () => {
+  // Paid until Dec 1: grace to Dec 8, pauses Dec 9.
+  const plan = { trialEndsAt: null, paidUntil: '2026-12-01' };
+
+  it('counts from the paid-until day when sent before the pause, however late we check', () => {
+    const sent = mnl('2026-12-08 21:00');
+    expect(planApprovalCoversUntil(plan, 1, sent, mnl('2026-12-08 22:00'))).toBe('2027-01-01');
+    // Approved 2 days later: still Jan 1, so the wait adds no free days.
+    expect(planApprovalCoversUntil(plan, 1, sent, mnl('2026-12-10 10:00'))).toBe('2027-01-01');
+  });
+
+  it('counts from the approval day when sent after the pause', () => {
+    const sent = mnl('2026-12-09 10:00');
+    expect(planApprovalCoversUntil(plan, 1, sent, mnl('2026-12-11 10:00'))).toBe('2027-01-11');
+  });
+
+  it('keeps the trial days on a payment sent during the trial', () => {
+    const trial = { trialEndsAt: '2026-12-12T07:00:00.000Z', paidUntil: null };
+    expect(
+      planApprovalCoversUntil(trial, 1, mnl('2026-12-05 10:00'), mnl('2026-12-13 10:00')),
+    ).toBe('2027-01-12');
+  });
+});
+
+describe('a payment that was not approved (T162, audit M4)', () => {
+  const payment = (status: PlanPayment['status'], submittedAt: string): PlanPayment => ({
+    id: `pay_${status}_${submittedAt.slice(0, 10)}`,
+    months: 1,
+    amount: 39_900,
+    method: 'gcash',
+    reference: null,
+    status,
+    submittedAt,
+    coversUntil: '2027-01-01',
+    rejectReason: status === 'rejected' ? 'amount_short' : null,
+    proofUrl: null,
+    receiptNo: null,
+    voidReason: null,
+  });
+
+  it('is the newest payment, until a new one is sent or approved', () => {
+    const rejected = payment('rejected', mnl('2026-12-05 10:00'));
+    const approved = payment('approved', mnl('2026-11-01 10:00'));
+    expect(planLastRejected({ pending: null, history: [rejected, approved] })).toBe(rejected);
+    expect(
+      planLastRejected({
+        pending: payment('pending', mnl('2026-12-06 10:00')),
+        history: [rejected],
+      }),
+    ).toBeNull();
+    expect(planLastRejected({ pending: null, history: [approved, rejected] })).toBeNull();
+    expect(planLastRejected({ pending: null, history: [] })).toBeNull();
   });
 });

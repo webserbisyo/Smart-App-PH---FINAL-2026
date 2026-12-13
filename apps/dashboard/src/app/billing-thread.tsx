@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   ArrowDownIcon,
+  BellIcon,
   CalendarPlusIcon,
   CheckCheckIcon,
   CheckIcon,
@@ -24,6 +25,7 @@ import {
   formatClock,
   formatManila,
   formatPeso,
+  planReminderOf,
   settingsWords,
   words,
   type BillingMessage,
@@ -218,11 +220,18 @@ export function BillingThread({
           );
         if (row.type === 'system') {
           const m = row.message;
+          // T162: the 9 AM reminders are system lines too; before, they read "Your shop is live".
+          const marker =
+            m.kind === 'support'
+              ? { icon: <LifeBuoyIcon />, text: W.support }
+              : m.kind === 'reminder'
+                ? { icon: <BellIcon />, text: reminderText(m.text) }
+                : { icon: <RocketIcon />, text: W.live };
           return (
             <Marker key={row.key} variant="separator" className="py-2">
-              <MarkerIcon>{m.kind === 'support' ? <LifeBuoyIcon /> : <RocketIcon />}</MarkerIcon>
+              <MarkerIcon>{marker.icon}</MarkerIcon>
               <MarkerContent className="tabular-nums">
-                {m.kind === 'support' ? W.support : W.live} · {formatClock(m.at)}
+                {marker.text} · {formatClock(m.at)}
               </MarkerContent>
             </Marker>
           );
@@ -428,7 +437,7 @@ function Line({
     case 'reminder':
       return (
         <Bubble variant="tinted">
-          <BubbleContent>{W.reminder}</BubbleContent>
+          <BubbleContent>{reminderText(m.text)}</BubbleContent>
         </Bubble>
       );
     case 'not_yet':
@@ -950,7 +959,7 @@ export function billingPreview(
     case 'extra_days':
       return W.extraDays(m.days ?? 1);
     case 'reminder':
-      return W.reminder;
+      return reminderText(m.text);
     case 'not_yet':
       return W.notYet(m.text ?? '');
     case 'voided':
@@ -962,4 +971,10 @@ export function billingPreview(
     case 'note':
       return m.text ?? '';
   }
+}
+
+/** A reminder line says which reminder went out and its day (T162, audit M3); older lines keep "due soon". */
+function reminderText(text: string | null | undefined): string {
+  const r = planReminderOf(text);
+  return r ? W.reminders[r.stage](r.end ? dayText(r.end) : '') : W.reminder;
 }

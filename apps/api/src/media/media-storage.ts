@@ -117,6 +117,21 @@ export class MediaStorage {
     return error ? null : data.signedUrl;
   }
 
+  /** Many private files' short links in one call to Storage (T162, audit S7), by path; a miss is left out. */
+  async signedReads(
+    bucket: StorageBucket,
+    paths: readonly string[],
+    seconds: number,
+  ): Promise<Map<string, string>> {
+    const unique = [...new Set(paths)];
+    const out = new Map<string, string>();
+    if (unique.length === 0) return out;
+    const { data, error } = await this.storage().from(bucket).createSignedUrls(unique, seconds);
+    if (error) return out;
+    for (const row of data) if (row.path && row.signedUrl) out.set(row.path, row.signedUrl);
+    return out;
+  }
+
   private failure(step: string, error: { name?: string; message?: string }): ApiFailure {
     // The name only: a Storage message can carry a path with the shop id (rule 12).
     this.logger.error(`Storage ${step} failed: ${error.name ?? 'error'}`);

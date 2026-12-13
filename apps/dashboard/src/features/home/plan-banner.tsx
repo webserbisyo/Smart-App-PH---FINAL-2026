@@ -1,7 +1,22 @@
 import type * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { CircleAlertIcon, CirclePauseIcon, ClockIcon, GiftIcon, HourglassIcon } from 'lucide-react';
-import { formatManila, manilaToDate, settingsWords, type Plan } from '@smartapp/core';
+import {
+  CircleAlertIcon,
+  CirclePauseIcon,
+  ClockIcon,
+  GiftIcon,
+  HourglassIcon,
+  XCircleIcon,
+} from 'lucide-react';
+import {
+  billingWords,
+  formatManila,
+  formatPeso,
+  manilaToDate,
+  planLastRejected,
+  settingsWords,
+  type Plan,
+} from '@smartapp/core';
 import { usePlan } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Notice, type NoticeTone } from '@/app/notice';
@@ -15,15 +30,35 @@ const dayLabel = (date: string) => formatManila(manilaToDate(date, '12:00'), 'da
 function planLine(
   plan: Plan,
   now: Date,
-): { tone: NoticeTone; icon: React.ReactNode; text: string; checking?: boolean } | null {
+): { tone: NoticeTone; icon: React.ReactNode; text: string; button: string } | null {
   // A payment waiting for our check (T140): say so, so a paused or held shop never looks unexplained.
   if (plan.pending)
     return {
       tone: 'info',
       icon: <HourglassIcon className="size-4" />,
       text: plan.status === 'paused' ? W.checkingPausedNotice : W.checkingNotice,
-      checking: true,
+      button: W.seePlan,
     };
+  // T162 (audit M4): the newest payment was not approved; the owner learns it here, not only in Messages.
+  const rejected = planLastRejected(plan);
+  if (rejected?.rejectReason)
+    return {
+      tone: 'error',
+      icon: <XCircleIcon className="size-4" />,
+      text: W.rejectedNotice(
+        formatPeso(rejected.amount),
+        billingWords.reasons[rejected.rejectReason],
+      ),
+      button: W.sendAgain,
+    };
+  const line = stateLine(plan, now);
+  return line ? { ...line, button: W.pay } : null;
+}
+
+function stateLine(
+  plan: Plan,
+  now: Date,
+): { tone: NoticeTone; icon: React.ReactNode; text: string } | null {
   switch (plan.status) {
     case 'trial': {
       if (!plan.trialEndsAt) return null;
@@ -77,7 +112,7 @@ export function PlanBanner({ now }: { now: Date }) {
           nativeButton={false}
           render={<Link to="/settings/plan" />}
         >
-          {line.checking ? W.seePlan : W.pay}
+          {line.button}
         </Button>
       }
     >

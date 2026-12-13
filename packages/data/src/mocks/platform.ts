@@ -21,7 +21,7 @@ import {
   SetupQrUploadInputSchema,
   UploadResultSchema,
   ConfirmUploadResultSchema,
-  PRO_STORAGE_BYTES,
+  STARTER_STORAGE_BYTES,
   RecordPlanPaymentInputSchema,
   RegisterShopInputSchema,
   ReviewPlanPaymentInputSchema,
@@ -48,8 +48,11 @@ import {
   manilaToDate,
   maskPhone,
   metaEventId,
+  planApprovalCoversUntil,
   planCoversUntil,
   planGraceUntil,
+  planManualReminderStage,
+  planReminderText,
   planStatus,
   planWithoutPayment,
   setupDoneCount,
@@ -77,6 +80,7 @@ import {
   type TrackEventName,
   type TrackStatus,
   type TrackVia,
+  planTierOf,
 } from '@smartapp/core';
 import type { OnboardingAdapter, PlatformAdapter } from '../adapters/types';
 import type { PlanBook } from './settings';
@@ -525,6 +529,13 @@ export function createPlatformMock(deps: PlatformMockDeps) {
   // New accounts made in this browser, by email: the shop each one registered.
   const byEmail = new Map<string, string>();
 
+  // T162 (audit M3): a reminder line names its stage and day, like the API's.
+  function reminderOf(s: PShop, at: Date): string {
+    const stage = planManualReminderStage(s.book, at);
+    const end = s.book.paidUntil ?? (s.book.trialEndsAt ? manilaDate(s.book.trialEndsAt) : null);
+    return planReminderText(stage, end);
+  }
+
   function activity(
     s: PShop,
     kind: ShopActivity['kind'],
@@ -875,7 +886,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         createdAt: s.createdAt,
         lastActiveAt: s.lastActiveAt,
         storageUsedBytes: s.storageUsedBytes,
-        storageLimitBytes: PRO_STORAGE_BYTES,
+        storageLimitBytes: STARTER_STORAGE_BYTES,
       },
       now(),
     );
@@ -893,9 +904,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       trialEndsAt: s.book.trialEndsAt,
       paidUntil: s.book.paidUntil,
       graceUntil: planGraceUntil(end, pendingOf(s)?.submittedAt ?? null),
+      planTier: planTierOf(),
       priceMonthly: s.priceMonthly,
       storageUsedBytes: s.storageUsedBytes,
-      storageLimitBytes: PRO_STORAGE_BYTES,
+      storageLimitBytes: STARTER_STORAGE_BYTES,
       orders7d: s.orders7d,
       members: s.members,
       lastActiveAt: s.lastActiveAt,
@@ -1452,7 +1464,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           m.note = d.amountReason;
         }
         p.status = 'approved';
-        p.coversUntil = planCoversUntil(s.book.paidUntil, p.months, now(), s.book.trialEndsAt);
+        // T162 (audit M1): counts from the send day when it was sent before the pause, like the API.
+        p.coversUntil = planApprovalCoversUntil(s.book, p.months, p.submittedAt, now());
         p.receiptNo = receiptNo();
         changed.set(p.id, {
           paidUntilBefore: s.book.paidUntil,
@@ -1506,7 +1519,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         p.status = 'pending';
         p.amount = u.amount;
         p.receiptNo = null;
-        p.coversUntil = planCoversUntil(next.paidUntil, p.months, now(), next.trialEndsAt);
+        p.coversUntil = planApprovalCoversUntil(next, p.months, p.submittedAt, now());
         s.book.paidUntil = next.paidUntil;
         s.book.trialEndsAt = next.trialEndsAt;
         s.book.thread = s.book.thread.filter((l) => l.id !== u.lineId);
@@ -1634,8 +1647,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
             break;
           case 'reminders':
             s.remindedAt = t.toISOString();
-            s.book.thread.push(deps.billingLine('system', 'reminder', t.toISOString()));
-            activity(s, 'reminder', 'system', t.toISOString());
+            s.book.thread.push(
+              deps.billingLine('system', 'reminder', t.toISOString(), { text: reminderOf(s, t) }),
+            );
+            activity(s, 'reminder', 'system', t.toISOString(), { reason: reminderOf(s, t) });
             break;
         }
         return detailOf(s);
@@ -1733,8 +1748,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const s = shopById(shopId);
         const at = now().toISOString();
         s.remindedAt = at;
-        s.book.thread.push(deps.billingLine('admin', 'reminder', at));
-        activity(s, 'reminder', 'admin', at);
+        s.book.thread.push(
+          deps.billingLine('admin', 'reminder', at, { text: reminderOf(s, now()) }),
+        );
+        activity(s, 'reminder', 'admin', at, { reason: reminderOf(s, now()) });
         return detailOf(s);
       });
     },

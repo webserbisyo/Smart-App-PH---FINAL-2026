@@ -751,3 +751,8 @@ export type TrackVia = z.infer<typeof TrackViaEnum>;
 export const PLAN_TIERS = ['starter', 'pro', 'business'] as const;
 export const PlanTierEnum = z.enum(PLAN_TIERS);
 export type PlanTier = z.infer<typeof PlanTierEnum>;
+
+// What a plan can include beyond Starter (T162). Code reads `planIncludes(tier, feature)`, never a tier name.
+export const PLAN_FEATURES = ['order_emails'] as const;
+export const PlanFeatureEnum = z.enum(PLAN_FEATURES);
+export type PlanFeature = z.infer<typeof PlanFeatureEnum>;

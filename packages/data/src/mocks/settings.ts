@@ -19,7 +19,7 @@ import {
   OwnerSettingsSchema,
   PaymentSettingsSchema,
   PlanSchema,
-  PRO_STORAGE_BYTES,
+  STARTER_STORAGE_BYTES,
   PROOF_KEEP_DAYS,
   SaveProfileInputSchema,
   SendBillingNoteInputSchema,
@@ -62,7 +62,7 @@ import {
   type StorageSummary,
   type UploadKind,
   orderEmailsIncluded,
-  SHOP_PLAN_TIER,
+  planTierOf,
 } from '@smartapp/core';
 import type { OwnerSettingsAdapter } from '../adapters/types';
 import type { MockScenario } from './scenario-state';
@@ -380,7 +380,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         storage: true,
         planPayment: true,
         email,
-        orderEmails: orderEmailsIncluded(SHOP_PLAN_TIER),
+        orderEmails: orderEmailsIncluded(planTierOf()),
       },
       deviceAlerts: false,
       trialEndsAt:
@@ -497,8 +497,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     const unused = { files: o.unused.length, bytes: sum(o.unused) };
     let used = kinds.reduce((total, k) => total + k.bytes, 0) + unused.bytes;
     // Dev scenario: a shop over its limit (proofs still came in).
-    if (scenario().storage === 'full' && used < PRO_STORAGE_BYTES + 12 * KB * KB) {
-      const extra = PRO_STORAGE_BYTES + 12 * KB * KB - used;
+    if (scenario().storage === 'full' && used < STARTER_STORAGE_BYTES + 12 * KB * KB) {
+      const extra = STARTER_STORAGE_BYTES + 12 * KB * KB - used;
       const proofs = kinds.find((k) => k.kind === 'proofs');
       if (proofs) proofs.bytes += extra;
       used += extra;
@@ -509,7 +509,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     });
     return StorageSummarySchema.parse({
       usedBytes: used,
-      limitBytes: PRO_STORAGE_BYTES,
+      limitBytes: STARTER_STORAGE_BYTES,
       kinds,
       cleanups,
       unusedUploads: unused,
@@ -832,10 +832,10 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     const pending = history.find((p) => p.status === 'pending') ?? null;
     const end = paidUntil ?? (trialEndsAt ? manilaDate(trialEndsAt) : null);
     return PlanSchema.parse({
-      name: 'starter',
+      name: planTierOf(),
       priceMonthly: setup.priceMonthly,
       sixMonthBonus: setup.sixMonthBonus,
-      storageLimitBytes: PRO_STORAGE_BYTES,
+      storageLimitBytes: STARTER_STORAGE_BYTES,
       status: planStatus(
         { trialEndsAt, paidUntil, pendingSentAt: pending?.submittedAt ?? null },
         t,
@@ -1060,7 +1060,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         const parsed = NotificationPrefsSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400, { email: ['invalid'] });
         // The plan decides the order emails (T139), never the save.
-        o.prefs = { ...parsed.data, orderEmails: orderEmailsIncluded(SHOP_PLAN_TIER) };
+        o.prefs = { ...parsed.data, orderEmails: orderEmailsIncluded(planTierOf()) };
         return o.prefs;
       });
     },

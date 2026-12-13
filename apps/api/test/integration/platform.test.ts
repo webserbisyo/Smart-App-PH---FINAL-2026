@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { AdminShopDetailSchema, PlanSchema, SupportSessionSchema } from '@smartapp/core';
+import {
+  AdminShopDetailSchema,
+  PlanSchema,
+  SupportSessionSchema,
+  planLastRejected,
+  planReminderOf,
+} from '@smartapp/core';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/configure-app.js';
@@ -12,6 +18,7 @@ import { RecordingEmailSender, EmailSender } from '../../src/email/email-sender.
 import { MetaGraph, RecordingMetaGraph } from '../../src/platform/meta-graph.js';
 import { MetaSender } from '../../src/platform/meta-sender.js';
 import { PlanJobs } from '../../src/platform/plan-jobs.js';
+import { StorefrontCache } from '../../src/public/pages-cache.service.js';
 import {
   admin,
   liveShop,
@@ -361,6 +368,58 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
     expect(await app.get(PlanJobs).pausedPages()).toContain(owner.slug);
     await setPaid(-20);
     expect(await app.get(PlanJobs).pausedPages()).not.toContain(owner.slug);
+  });
+
+  it('counts a held payment from its send day, refreshes pages on reject, and names the reminder (T162)', async () => {
+    const owner = await liveShop(app, 'T162');
+    const today = `(now() at time zone 'Asia/Manila')::date`;
+    // Paid until 9 days ago: the grace ended yesterday, but a payment sent 2 days ago (its last day) holds it.
+    await asAdmin(() =>
+      db.tx.execute(sql`
+        update public.tenants set trial_ends_at = null, paid_until = ${sql.raw(today)} - 9
+        where id = ${owner.shopId}::uuid`),
+    );
+    const held = await asAdmin(async () => {
+      const result = await db.tx.execute(sql`
+        insert into public.plan_payments (tenant_id, months, amount, method, reference, covers_until, created_at)
+        values (${owner.shopId}::uuid, 1, 39900, 'gcash', ${`LATE${randomUUID().slice(0, 8)}`},
+          ${sql.raw(today)} + 20,
+          ((${sql.raw(today)} - 2) + time '12:00') at time zone 'Asia/Manila')
+        returning id, ((${sql.raw(today)} - 9) + interval '1 month')::date::text as expected`);
+      return z.array(z.object({ id: z.string(), expected: z.string() })).parse(result.rows)[0];
+    });
+    // Approved today, 2 days after it was sent: paid from the old paid-until day, so the wait adds no free days.
+    const approved = AdminShopDetailSchema.parse(
+      (
+        await adminAgent
+          .post(`/admin/shops/${owner.shopId}/payments/${held?.id ?? ''}/review`)
+          .send({ verdict: 'approve', amount: null, amountReason: null })
+          .expect(200)
+      ).body,
+    );
+    expect(approved.paidUntil).toBe(held?.expected);
+
+    // A rejection reads the shop's pages again (the shop may pause now) and shows at the top of Plan.
+    const sent = PlanSchema.parse((await sendPayment(owner.agent)).body);
+    const refreshed = vi.spyOn(app.get(StorefrontCache), 'shopChanged');
+    await adminAgent
+      .post(`/admin/shops/${owner.shopId}/payments/${sent.pending?.id ?? ''}/review`)
+      .send({ verdict: 'reject', reason: 'amount_short' })
+      .expect(200);
+    expect(refreshed).toHaveBeenCalled();
+    refreshed.mockRestore();
+    const plan = PlanSchema.parse((await owner.agent.get('/owner/plan').expect(200)).body);
+    expect(planLastRejected(plan)?.rejectReason).toBe('amount_short');
+
+    // A reminder by hand keeps its stage and day, so the chat says what the email said.
+    await adminAgent.post(`/admin/shops/${owner.shopId}/reminder`).send({}).expect(200);
+    const line = await asAdmin(async () => {
+      const result = await db.tx.execute(sql`
+        select text from public.billing_messages
+        where tenant_id = ${owner.shopId}::uuid and kind = 'reminder' order by created_at desc limit 1`);
+      return z.array(z.object({ text: z.string().nullable() })).parse(result.rows)[0]?.text;
+    });
+    expect(planReminderOf(line)).toEqual({ stage: 'due_7d', end: approved.paidUntil });
   });
 
   it('runs billing Test tools on a live test shop only (T140)', async () => {
