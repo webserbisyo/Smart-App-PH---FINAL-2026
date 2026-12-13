@@ -33,6 +33,8 @@ import {
   PLAN_REJECT_REASONS,
   TEST_PLAN_ACTIONS,
   SupportChangeAreaEnum,
+  planReminderOf,
+  settingsWords,
   signupWords,
   supportWords,
   type AdminShopDetail,
@@ -344,12 +346,9 @@ function Overview({
     {
       id: 'email',
       label: P.email,
-      value: (
-        <span className="flex items-center gap-1">
-          <span className="truncate">{shop.ownerEmail}</span>
-          <CopyButton value={shop.ownerEmail} iconOnly className="-my-1 size-8" />
-        </span>
-      ),
+      // T162 (audit S4): the address sits under its label, so a long one never runs over "Email" on a phone.
+      description: shop.ownerEmail,
+      value: <CopyButton value={shop.ownerEmail} iconOnly className="-my-1 size-8" />,
     },
     ...(shop.ownerPhone
       ? [
@@ -376,7 +375,11 @@ function Overview({
     { id: 'signed', label: P.signedUp, value: formatManila(shop.createdAt, 'date') },
   ];
   const planRows: InfoRow[] = [
-    { id: 'plan', label: P.plan, value: P.planValue(formatPeso(shop.priceMonthly)) },
+    {
+      id: 'plan',
+      label: P.plan,
+      value: P.planValue(settingsWords.plan.tier[shop.planTier], formatPeso(shop.priceMonthly)),
+    },
     {
       id: 'until',
       label: shop.paidUntil ? P.paidUntil : P.trialUntil,
@@ -975,8 +978,11 @@ function activityLine(a: ShopActivity): string {
       return L.payment_recorded(amount);
     case 'payment_undone':
       return L.payment_undone(amount);
-    case 'reminder':
-      return L.reminder;
+    case 'reminder': {
+      // T162 (audit M3): which reminder went out, the same words as the Billing line.
+      const r = planReminderOf(a.reason);
+      return r ? billingWords.reminders[r.stage](r.end ? dayText(r.end) : '') : L.reminder;
+    }
     case 'extra_days':
       return L.extra_days(a.days ?? 0, a.note ?? '');
     case 'support':

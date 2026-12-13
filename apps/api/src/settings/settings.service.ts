@@ -9,7 +9,7 @@ import {
   normalisePhPhone,
   NotificationPrefsSchema,
   orderEmailsIncluded,
-  SHOP_PLAN_TIER,
+  planTierOf,
   OrderTypeEnum,
   OwnerAvatarSchema,
   OwnerProfileSchema,
@@ -527,7 +527,7 @@ export class SettingsService {
       storage: m.notifyStorage,
       planPayment: m.notifyPlanPayment,
       email,
-      orderEmails: orderEmailsIncluded(SHOP_PLAN_TIER),
+      orderEmails: orderEmailsIncluded(planTierOf()),
     });
   }
 

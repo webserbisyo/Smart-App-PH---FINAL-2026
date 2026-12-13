@@ -3612,9 +3612,9 @@ export const settingsWords = {
     notificationsOn: (n: number) =>
       n === 0 ? 'All emails off' : `${n} ${n === 1 ? 'email' : 'emails'} on`,
     plan: {
-      trial: (date: string) => `Starter · free until ${date}`,
-      active: (date: string) => `Starter · paid until ${date}`,
-      due: (date: string) => `Starter · due ${date}`,
+      trial: (tier: string, date: string) => `${tier} · free until ${date}`,
+      active: (tier: string, date: string) => `${tier} · paid until ${date}`,
+      due: (tier: string, date: string) => `${tier} · due ${date}`,
       overdue: (date: string) => `Unpaid · shop pauses ${date}`,
       paused: 'Unpaid · shop paused',
     },
@@ -3947,6 +3947,8 @@ export const settingsWords = {
       overdue: 'Unpaid',
       paused: 'Paused',
     },
+    // T162: the chip while a payment waits for our check.
+    checking: 'Checking',
     trialUntil: 'Free until',
     paidUntil: 'Paid until',
     dueOn: 'Due on',
@@ -3966,17 +3968,35 @@ export const settingsWords = {
     // T140: a payment waits for our check. Open (or held open) while we check; paused stays until approved.
     checkingNotice: "We're checking your payment. Your shop keeps taking orders while we check.",
     checkingPausedNotice: "We're checking your payment. Your shop opens again once it's approved.",
+    // T162 (audit S1): after the pending line on Plan, what happens to the shop meanwhile.
+    pendingShopOpen: 'Your shop keeps taking orders while we check.',
+    pendingShopPaused: "Your shop opens again once it's approved.",
+    // T162 (audit M4): the newest payment was not approved, at the top of Plan and Home.
+    rejectedNotice: (amount: string, reason: string) =>
+      `We couldn't approve your ${amount} payment: ${reason}. Send a new one so your shop keeps taking orders.`,
+    sendAgain: 'Send again',
+    // T162 (audit S2): a second Send while one payment still waits.
+    alreadyWaiting:
+      "We already have a payment from you waiting for our check. We'll answer within 1 working day.",
     seePlan: 'See plan',
-    includedCard: "What's in Starter",
-    included: [
-      'Your own ordering app and dashboard',
-      'Unlimited orders and menu items',
-      'Members and the stamp card',
-      '500 MB for photos and payment proofs',
-    ],
+    includedCard: (tier: string) => `What's in ${tier}`,
+    // What each plan includes (T162). Pro and Business are not sold yet, so they list nothing here.
+    included: {
+      starter: [
+        'Your own ordering app and dashboard',
+        'Unlimited orders and menu items',
+        'Members and the stamp card',
+        'Shop news to your members',
+        'Order alerts on your phone',
+        '500 MB for photos and payment proofs',
+      ],
+      pro: [],
+      business: [],
+    },
     historyCard: 'Payments',
     noHistory: 'No payments yet.',
-    historyRow: (months: number) => `Starter · ${months} ${months === 1 ? 'month' : 'months'}`,
+    historyRow: (tier: string, months: number) =>
+      `${tier} · ${months} ${months === 1 ? 'month' : 'months'}`,
     paymentStatus: {
       pending: 'Checking',
       approved: 'Paid',
@@ -3985,7 +4005,7 @@ export const settingsWords = {
     },
     receipt: (no: string) => `Receipt ${no}`,
     covers: (date: string) => `until ${date}`,
-    payTitle: (amount: string) => `Pay ${amount} for Starter`,
+    payTitle: (amount: string, tier: string) => `Pay ${amount} for ${tier}`,
     months: 'How many months',
     monthsOption: (n: number) => `${n} ${n === 1 ? 'month' : 'months'}`,
     method: 'Paid with',
@@ -5230,7 +5250,21 @@ export const billingWords = {
     reference_not_found: 'Reference not found',
     wrong_account: 'Sent to another account',
   },
+  // A reminder line before T162 has no stage; it keeps this line.
   reminder: 'Reminder sent: your plan is due soon.',
+  // T162 (audit M3): the line says the reminder that went out and names the day, like the email, so a
+  // reminder the founder sends by hand on another day is still true.
+  reminders: {
+    trial_3d: (end: string) => `Reminder: your free trial ends on ${end}.`,
+    trial_last: () => 'Reminder: your free trial ends today.',
+    due_7d: (end: string) => `Reminder: your plan is due on ${end}.`,
+    end_day: () => 'Reminder: your plan is due today.',
+    grace_3d: (end: string) =>
+      `Reminder: your plan ended on ${end}. Pay so your shop does not pause.`,
+    grace_last: () =>
+      'Reminder: today is the last day your shop takes orders. Pay today so it does not pause.',
+    paused: () => 'Your shop is paused because the plan is unpaid. Pay to open it again.',
+  },
   extraDays: (days: number) => `You have ${countOf(days, 'extra day', 'extra days')}.`,
   // T134: "Not yet" on going live, and a payment taken back.
   notYet: (text: string) => `Not live yet. What to fix: ${text}`,
@@ -5562,7 +5596,7 @@ export const adminWords = {
     city: 'City',
     facebook: 'Facebook page',
     plan: 'Plan',
-    planValue: (price: string) => `Starter · ${price} a month`,
+    planValue: (tier: string, price: string) => `${tier} · ${price} a month`,
     status: 'Status',
     trialUntil: 'Trial until',
     paidUntil: 'Paid until',
@@ -5931,15 +5965,17 @@ export const adminWords = {
     messengerHelp: 'Your Page link, like https://m.me/smartappph. Shown on the sign-up page.',
     messengerBad: 'Paste the full link, starting with https://',
     remindersCard: 'Emails sent for you',
+    // T162 (audit S3): only what the API really sends.
     reminders: [
-      'Finish setting up: 1, 3 and 7 days after sign-up',
-      'Your shop is live',
-      'Trial ends in 3 days',
+      'Your shop is live, or what to fix first',
+      'Trial ends in 3 days, then on its last day',
       'Plan due in 7 days, then on the day',
-      'Unpaid: shop pauses in 7 days',
-      'Payment approved, or not approved with the reason',
+      'Unpaid: 3 days after, then the day before the shop pauses',
+      'Shop paused',
+      'Payment approved, not approved with the reason, or taken back',
     ],
-    remindersHint: 'The API sends these by email and in the Billing chat at 9:00 AM Manila.',
+    remindersHint:
+      'Plan reminders go at 9:00 AM Manila, by email and in the Billing chat. The others go at once.',
     // T118 task 9.2: links for Messenger replies to people who ask about the app.
     samplesCard: 'Sample shops to send',
     samplesHint: 'For Messenger replies: people try a shop like a customer would, then sign up.',

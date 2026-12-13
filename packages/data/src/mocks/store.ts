@@ -107,7 +107,7 @@ import {
   orderProofs,
   unseenCount,
   waitingSince,
-  PRO_PRICE_MONTHLY,
+  STARTER_PRICE_MONTHLY,
   SETUP_MIN_ITEMS,
   DEMO_SHOP_SLUGS,
   ShowcaseSchema,
@@ -645,7 +645,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   // The founder's Setup (T92): price, trial days, the 6-month bonus and where owners pay.
-  let platformSetup = defaultPlatformSetup(PRO_PRICE_MONTHLY);
+  let platformSetup = defaultPlatformSetup(STARTER_PRICE_MONTHLY);
   const helping = () =>
     activeSupport !== null && new Date(activeSupport.endsAt).getTime() > now().getTime();
 
@@ -3511,7 +3511,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       state = { shops: new Map(), session: null, codes: {} };
       settingsMock.reset();
       platformMock = null;
-      platformSetup = defaultPlatformSetup(PRO_PRICE_MONTHLY);
+      platformSetup = defaultPlatformSetup(STARTER_PRICE_MONTHLY);
       homeMock.reset();
       newsMock.reset();
       if (persistence) editorMock.reset();

@@ -9,7 +9,6 @@ import {
   planStatus,
   PlanSchema,
   manilaDate,
-  SHOP_PLAN_TIER,
   type Plan,
   type SendBillingNoteInput,
   type SendBillingPhotoInput,
@@ -181,7 +180,7 @@ export class OwnerPlanService {
     };
     const end = book.paidUntil ?? (book.trialEndsAt ? manilaDate(book.trialEndsAt) : null);
     return PlanSchema.parse({
-      name: SHOP_PLAN_TIER,
+      name: book.tier,
       priceMonthly: book.priceMonthly,
       sixMonthBonus: setup.sixMonthBonus,
       storageLimitBytes: book.storageLimitBytes,

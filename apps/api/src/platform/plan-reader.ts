@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   BillingMessageSchema,
+  planTierOf,
   PlanPaymentSchema,
   PlatformSetupSchema,
   type BillingMessage,
   type PlanPayment,
+  type PlanTier,
   type PlatformSetup,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
@@ -55,6 +57,8 @@ export interface PlanBookRow {
   stage: string;
   isDemo: boolean;
   isTest: boolean;
+  // Every shop is Starter until a second plan is sold (T136, T162).
+  tier: PlanTier;
   priceMonthly: number;
   storageLimitBytes: number;
   trialEndsAt: string | null;
@@ -109,6 +113,13 @@ const SetupRowSchema = z.object({
   messenger_url: z.string().nullable(),
 });
 
+function linkOf(
+  links: ReadonlyMap<string, string>,
+  r: { bucket: string | null; path: string | null },
+): string | null {
+  return r.bucket === 'plan-proofs' && r.path ? (links.get(r.path) ?? null) : null;
+}
+
 export interface AdminPaymentFacts {
   reviewedAt: string | null;
   recorded: boolean;
@@ -147,6 +158,7 @@ export class PlanReader {
       stage: row.stage,
       isDemo: row.is_demo,
       isTest: row.is_test,
+      tier: planTierOf(),
       priceMonthly: row.price_monthly,
       storageLimitBytes: row.storage_limit_bytes,
       trialEndsAt: iso(row.trial_ends_at),
@@ -190,26 +202,25 @@ export class PlanReader {
       where ${shop}
       order by p.created_at desc`);
     const rows = PaymentRowSchema.array().parse(result.rows);
-    return Promise.all(
-      rows.map(async (r) => ({
-        ...PlanPaymentSchema.parse({
-          id: r.id,
-          months: r.months,
-          amount: r.amount,
-          method: r.method,
-          reference: r.reference,
-          status: r.status,
-          submittedAt: iso(r.created_at),
-          coversUntil: day(r.covers_until),
-          rejectReason: r.reject_reason,
-          proofUrl: await this.photoUrl(r.bucket, r.path),
-          receiptNo: r.receipt_no,
-          voidReason: r.void_reason,
-        }),
-        reviewedAt: iso(r.decided_at),
-        recorded: r.recorded_by !== null,
-      })),
-    );
+    const links = await this.photoUrls(rows);
+    return rows.map((r) => ({
+      ...PlanPaymentSchema.parse({
+        id: r.id,
+        months: r.months,
+        amount: r.amount,
+        method: r.method,
+        reference: r.reference,
+        status: r.status,
+        submittedAt: iso(r.created_at),
+        coversUntil: day(r.covers_until),
+        rejectReason: r.reject_reason,
+        proofUrl: linkOf(links, r),
+        receiptNo: r.receipt_no,
+        voidReason: r.void_reason,
+      }),
+      reviewedAt: iso(r.decided_at),
+      recorded: r.recorded_by !== null,
+    }));
   }
 
   /** The Billing chat, oldest first. A deleted photo keeps its line without a link. */
@@ -222,28 +233,30 @@ export class PlanReader {
       where b.tenant_id = ${shopId}::uuid
       order by b.created_at, b.id`);
     const rows = LineRowSchema.array().parse(result.rows);
-    return Promise.all(
-      rows.map(async (r) =>
-        BillingMessageSchema.parse({
-          id: r.id,
-          at: iso(r.created_at),
-          from: r.from,
-          kind: r.kind,
-          paymentId: r.payment_id,
-          text: r.text,
-          reason: r.reason,
-          days: r.days,
-          photoPath: r.path,
-          photoUrl: r.deleted ? null : await this.photoUrl(r.bucket, r.path),
-          reference: r.reference,
-          seenAt: iso(r.seen_at),
-        }),
-      ),
+    const links = await this.photoUrls(rows.filter((r) => !r.deleted));
+    return rows.map((r) =>
+      BillingMessageSchema.parse({
+        id: r.id,
+        at: iso(r.created_at),
+        from: r.from,
+        kind: r.kind,
+        paymentId: r.payment_id,
+        text: r.text,
+        reason: r.reason,
+        days: r.days,
+        photoPath: r.path,
+        photoUrl: r.deleted ? null : linkOf(links, r),
+        reference: r.reference,
+        seenAt: iso(r.seen_at),
+      }),
     );
   }
 
-  private async photoUrl(bucket: string | null, path: string | null): Promise<string | null> {
-    if (bucket !== 'plan-proofs' || !path) return null;
-    return this.storage.signedRead('plan-proofs', path, PHOTO_LINK_SECONDS);
+  /** Every receipt photo's link in one call to Storage, not one call per photo (T162, audit S7). */
+  private async photoUrls(
+    rows: readonly { bucket: string | null; path: string | null }[],
+  ): Promise<Map<string, string>> {
+    const paths = rows.flatMap((r) => (r.bucket === 'plan-proofs' && r.path ? [r.path] : []));
+    return this.storage.signedReads('plan-proofs', paths, PHOTO_LINK_SECONDS);
   }
 }

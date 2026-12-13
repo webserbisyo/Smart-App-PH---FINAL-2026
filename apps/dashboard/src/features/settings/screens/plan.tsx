@@ -26,6 +26,7 @@ import {
   payQrWords,
   planAmount,
   planCoversUntil,
+  planLastRejected,
   settingsWords,
   supportWords,
   words,
@@ -93,6 +94,11 @@ const STATE_LOOK: Record<PlanStatus, { icon: React.ReactNode; className: string 
   paused: { icon: <CirclePauseIcon />, className: 'bg-destructive/10 text-destructive-text' },
 };
 
+const CHECKING_LOOK = {
+  icon: <HourglassIcon />,
+  className: 'bg-warning-soft text-warning-text',
+};
+
 const PAYMENT_LOOK: Record<PlanPaymentStatus, { icon: React.ReactNode; className: string }> = {
   pending: { icon: <HourglassIcon />, className: 'bg-warning-soft text-warning-text' },
   approved: { icon: <CircleCheckIcon />, className: 'bg-success-soft text-success-text' },
@@ -121,7 +127,20 @@ function planNotice(plan: Plan): { tone: NoticeTone; icon: React.ReactNode; text
     return {
       tone: 'info',
       icon: <HourglassIcon className="size-4" />,
-      text: W.pendingLine(formatPeso(plan.pending.amount), plan.pending.reference),
+      text: `${W.pendingLine(formatPeso(plan.pending.amount), plan.pending.reference)} ${
+        plan.status === 'paused' ? W.pendingShopPaused : W.pendingShopOpen
+      }`,
+    };
+  // T162 (audit M4): the newest payment was not approved; say why here, not only in Messages.
+  const rejected = planLastRejected(plan);
+  if (rejected?.rejectReason)
+    return {
+      tone: 'error',
+      icon: <XCircleIcon className="size-4" />,
+      text: W.rejectedNotice(
+        formatPeso(rejected.amount),
+        billingWords.reasons[rejected.rejectReason],
+      ),
     };
   switch (plan.status) {
     case 'trial':
@@ -175,9 +194,12 @@ function PlanView({ plan }: { plan: Plan }) {
   const online = useOnlineStatus();
   const [payOpen, setPayOpen] = React.useState(false);
   const helping = useSupport() !== null;
-  const look = STATE_LOOK[plan.status];
+  // T162 (audit S1): while we check a payment the chip says Checking, not Unpaid or Paused.
+  const look = plan.pending ? CHECKING_LOOK : STATE_LOOK[plan.status];
   const notice = planNotice(plan);
   const urgent = plan.status !== 'active';
+  const tier = W.tier[plan.name];
+  const included = W.included[plan.name];
 
   return (
     <SettingsPage id="plan">
@@ -192,7 +214,7 @@ function PlanView({ plan }: { plan: Plan }) {
         action={
           <Badge className={cn('gap-1 [&_svg]:size-3.5', look.className)}>
             {look.icon}
-            {W.state[plan.status]}
+            {plan.pending ? W.checking : W.state[plan.status]}
           </Badge>
         }
       >
@@ -248,18 +270,20 @@ function PlanView({ plan }: { plan: Plan }) {
         <PlanMessages plan={plan} helping={helping} />
       </SettingsCard>
 
-      <SettingsCard title={W.includedCard}>
-        <ul className="grid gap-2.5 sm:grid-cols-2">
-          {W.included.map((line) => (
-            <li key={line} className="flex items-start gap-2 text-sm text-foreground">
-              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-text">
-                <CheckIcon className="size-3.5" aria-hidden />
-              </span>
-              {line}
-            </li>
-          ))}
-        </ul>
-      </SettingsCard>
+      {included.length > 0 ? (
+        <SettingsCard title={W.includedCard(tier)}>
+          <ul className="grid gap-2.5 sm:grid-cols-2">
+            {included.map((line) => (
+              <li key={line} className="flex items-start gap-2 text-sm text-foreground">
+                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-text">
+                  <CheckIcon className="size-3.5" aria-hidden />
+                </span>
+                {line}
+              </li>
+            ))}
+          </ul>
+        </SettingsCard>
+      ) : null}
 
       <SettingsCard title={W.historyCard}>
         {plan.history.length === 0 ? (
@@ -274,7 +298,7 @@ function PlanView({ plan }: { plan: Plan }) {
                   <div className="flex items-start gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="text-sm font-medium text-foreground">
-                        {W.historyRow(p.months)}
+                        {W.historyRow(tier, p.months)}
                       </span>
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {formatManila(p.submittedAt, 'date')} · {words.shop.paymentMethod[p.method]}
@@ -311,7 +335,7 @@ function PlanView({ plan }: { plan: Plan }) {
       <ResponsiveDialog
         open={payOpen}
         onOpenChange={setPayOpen}
-        title={W.payTitle(formatPeso(plan.priceMonthly))}
+        title={W.payTitle(formatPeso(plan.priceMonthly), tier)}
         scroll
       >
         {payOpen ? <PayForm plan={plan} onClose={() => setPayOpen(false)} /> : null}
@@ -512,7 +536,12 @@ function PayForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
       notify({ title: W.submitted, tone: 'success' });
       onClose();
     } catch (err) {
-      notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+      const code = errorCodeOf(err);
+      // T162 (audit S2): a second Send while one still waits is not "already checked".
+      notify({
+        title: code === 'payment_not_pending' ? W.alreadyWaiting : errorWords(code),
+        tone: 'error',
+      });
     }
   };
 

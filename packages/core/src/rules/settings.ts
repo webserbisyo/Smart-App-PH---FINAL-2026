@@ -2,7 +2,7 @@
 // the Pro plan's dates, the real type inside an upload and the owner's picture. Pure functions, shared by
 // the screens, the mock and later NestJS.
 import type { DistanceRow, OpeningRange } from '../schemas/storefront.js';
-import type { OwnerAvatar, StoredFile } from '../schemas/settings.js';
+import type { OwnerAvatar, PlanPayment, StoredFile } from '../schemas/settings.js';
 import type {
   ExportRange,
   FileRange,
@@ -95,7 +95,7 @@ export function distanceRowFor(rows: readonly DistanceRow[], km: number): Distan
 // ---------- storage (T66) ----------
 
 export const MB = 1024 * 1024;
-export const PRO_STORAGE_BYTES = 500 * MB;
+export const STARTER_STORAGE_BYTES = 500 * MB;
 export const PROOF_KEEP_DAYS = 30;
 
 /** 80 % is high (amber), 95 % almost full (red), 100 % full: new menu and look photos wait. */
@@ -195,7 +195,8 @@ export function sortFiles(files: readonly StoredFile[], sort: FileSort): StoredF
 
 // ---------- the plan (T67) ----------
 
-export const PRO_PRICE_MONTHLY = 39_900;
+// Starter's monthly price (T136); a shop keeps the price it signed up at (tenants.price_monthly).
+export const STARTER_PRICE_MONTHLY = 39_900;
 export const PLAN_GRACE_DAYS = 7;
 export const PLAN_DUE_DAYS = 7;
 export const PLAN_TRIAL_DAYS = 14;
@@ -284,6 +285,35 @@ export function planCoversUntil(
   const lastDay = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
   const target = new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay)));
   return target.toISOString().slice(0, 10);
+}
+
+/**
+ * The day an approved payment pays up to (T162, audit M1). A payment the owner sent before the shop paused
+ * counts as of the moment they sent it, so a slow check never adds free days and the receipt shows the date
+ * the owner saw when sending. One sent after the pause counts from the approval day: the shop could not take
+ * orders while it waited.
+ */
+export function planApprovalCoversUntil(
+  plan: { paidUntil: string | null; trialEndsAt: string | null },
+  months: number,
+  sentAt: string | Date,
+  now: string | Date,
+): string {
+  const sentInTime = planStatus(plan, sentAt) !== 'paused';
+  return planCoversUntil(plan.paidUntil, months, sentInTime ? sentAt : now, plan.trialEndsAt);
+}
+
+/**
+ * The newest payment when it was not approved and nothing newer was sent (T162, audit M4), so Plan and Home
+ * can say why at the top. `history` is newest first.
+ */
+export function planLastRejected(plan: {
+  pending: PlanPayment | null;
+  history: readonly PlanPayment[];
+}): PlanPayment | null {
+  if (plan.pending) return null;
+  const last = plan.history[0];
+  return last?.status === 'rejected' ? last : null;
 }
 
 // ---------- uploads ----------

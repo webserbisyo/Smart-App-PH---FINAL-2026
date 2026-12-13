@@ -3,7 +3,7 @@ import { ExternalLinkIcon, GiftIcon, SmartphoneIcon, WalletIcon } from 'lucide-r
 import {
   formatPeso,
   PLAN_TRIAL_DAYS,
-  PRO_PRICE_MONTHLY,
+  STARTER_PRICE_MONTHLY,
   SAMPLES_PATH,
   signupWords,
   words,
@@ -163,7 +163,7 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
             <li>
               <Badge variant="secondary" className="h-8 gap-1.5 px-3 text-sm [&_svg]:size-4">
                 <WalletIcon aria-hidden="true" />
-                {W.chips.price(formatPeso(PRO_PRICE_MONTHLY))}
+                {W.chips.price(formatPeso(STARTER_PRICE_MONTHLY))}
               </Badge>
             </li>
             <li>

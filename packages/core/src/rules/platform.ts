@@ -2,6 +2,7 @@
 // shapes Meta receives are tested once. Hashing (SHA-256) happens in NestJS; these only normalise.
 import type {
   AdminFlag,
+  PlanFeature,
   PlanTier,
   ShopStage,
   SignupChannel,
@@ -9,21 +10,48 @@ import type {
   TrackProblem,
 } from '../schemas/enums.js';
 import type { AdminNeed, AdminShopRow, OnboardingStep, SignupSource } from '../schemas/platform.js';
-import { PLAN_GRACE_DAYS } from './settings.js';
+import { PLAN_GRACE_DAYS, planStatus } from './settings.js';
 import { addDays, manilaDate } from './time.js';
 
 const DAY = 86_400_000;
 
 // ---------- emails and plans (T139) ----------
 
-/** The plan every shop is on until a second plan is sold (T136): the API answers it for every shop. */
-export const SHOP_PLAN_TIER: PlanTier = 'starter';
+export interface PlanTierFacts {
+  // The monthly price new shops on this plan start at (centavos). A shop keeps the price it signed up at.
+  priceMonthly: number;
+  // Only Starter is sold until Pro and Business are built (T136).
+  sold: boolean;
+  // What the plan adds beyond Starter.
+  includes: readonly PlanFeature[];
+}
+
+/**
+ * The plans (T136, T162). Starter is everything built today; what Pro and Business add is still open, so
+ * they list only what is already decided (order emails, T139). A plan is never worked out from a price: a
+ * promo or an older price is still Starter.
+ */
+export const PLAN_CATALOG: Record<PlanTier, PlanTierFacts> = {
+  starter: { priceMonthly: 39_900, sold: true, includes: [] },
+  pro: { priceMonthly: 99_900, sold: false, includes: ['order_emails'] },
+  business: { priceMonthly: 299_900, sold: false, includes: ['order_emails'] },
+};
+
+/**
+ * A shop's plan. Every shop is on Starter until a second plan is sold; then a `plan_tier` column comes with
+ * its own migration (default `starter`, so every shop before it stays Starter) and this reads it (T162).
+ */
+export function planTierOf(): PlanTier {
+  return 'starter';
+}
+
+export function planIncludes(tier: PlanTier, feature: PlanFeature): boolean {
+  return PLAN_CATALOG[tier].includes.includes(feature);
+}
 
 /** Order emails to the owner (new order, payment to check) come with Pro and Business; Starter has push. */
-export const ORDER_EMAIL_TIERS: readonly PlanTier[] = ['pro', 'business'];
-
 export function orderEmailsIncluded(tier: PlanTier): boolean {
-  return ORDER_EMAIL_TIERS.includes(tier);
+  return planIncludes(tier, 'order_emails');
 }
 
 /**
@@ -172,6 +200,42 @@ export const PLAN_REMINDER_STAGES = [
   'paused',
 ] as const;
 export type PlanReminderStage = (typeof PLAN_REMINDER_STAGES)[number];
+
+/** The stage for a reminder sent by hand on any day (the email names the date, so it stays true). */
+export function planManualReminderStage(
+  book: { trialEndsAt: string | null; paidUntil: string | null },
+  now: Date,
+): PlanReminderStage {
+  const due = planReminderStage(book, now);
+  if (due) return due.stage;
+  switch (planStatus(book, now)) {
+    case 'trial':
+      return 'trial_3d';
+    case 'overdue':
+      return 'grace_3d';
+    case 'paused':
+      return 'paused';
+    default:
+      return 'due_7d';
+  }
+}
+
+/**
+ * A Billing reminder line keeps its stage and end day in its text, "due_7d:2026-12-20" (T162, audit M3), so
+ * the chat can say what the email said. A line from before T162 has no text and gets null.
+ */
+export function planReminderText(stage: PlanReminderStage, end: string | null): string {
+  return end ? `${stage}:${end}` : stage;
+}
+
+export function planReminderOf(
+  text: string | null | undefined,
+): { stage: PlanReminderStage; end: string | null } | null {
+  const [head, end] = (text ?? '').split(':');
+  const stage = PLAN_REMINDER_STAGES.find((s) => s === head);
+  if (!stage) return null;
+  return { stage, end: end && /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : null };
+}
 
 /**
  * The reminder a shop is owed on a Manila day, with the end day it is about (the dedupe key), or null.
@@ -372,7 +436,8 @@ export function adminNeeds(
       continue;
     }
     const end = r.paidUntil ?? (r.trialEndsAt ? manilaDate(r.trialEndsAt) : null);
-    if (r.planStatus === 'overdue' && end)
+    // A waiting payment is already on the list as Payment (T162, audit S5).
+    if (r.planStatus === 'overdue' && end && !r.pending)
       out.push({
         ...base,
         ...shop,
@@ -381,7 +446,7 @@ export function adminNeeds(
         count: Math.max(0, daysBetween(end, today)),
         until: r.graceUntil,
       });
-    if (r.planStatus === 'paused' && end)
+    if (r.planStatus === 'paused' && end && !r.pending)
       out.push({
         ...base,
         ...shop,

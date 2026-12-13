@@ -11,7 +11,7 @@ import {
   PLAN_REMINDER_STAGES,
   PlanRejectReasonEnum,
   pushWords,
-  SHOP_PLAN_TIER,
+  planTierOf,
   type PlanTier,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
@@ -217,7 +217,7 @@ export class EmailOutbox {
 
   /** The plan: Starter for every shop until a second plan is sold and stored (T136). */
   planTier(): Promise<PlanTier> {
-    return Promise.resolve(SHOP_PLAN_TIER);
+    return Promise.resolve(planTierOf());
   }
 
   @Interval('email-outbox', 30_000)

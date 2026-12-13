@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AdminShopRowSchema,
   EMAIL_DAILY_LIMIT,
+  PLAN_CATALOG,
+  PlanPaymentSchema,
+  STARTER_PRICE_MONTHLY,
+  adminNeeds,
   EMAIL_EXTRAS_STOP_AT,
   EMAIL_WARN_AT,
   emailDay,
@@ -13,9 +18,14 @@ import {
   metaPhone,
   metaTooOld,
   orderEmailsIncluded,
+  planIncludes,
+  planManualReminderStage,
+  planReminderOf,
   planReminderStage,
-  SHOP_PLAN_TIER,
+  planReminderText,
+  planTierOf,
   trackingBlock,
+  type AdminShopRow,
 } from '../src/index.js';
 
 const mnl = (local: string) => new Date(`${local.replace(' ', 'T')}:00+08:00`);
@@ -93,7 +103,7 @@ describe('emails and plans (T139)', () => {
     expect(orderEmailsIncluded('starter')).toBe(false);
     expect(orderEmailsIncluded('pro')).toBe(true);
     expect(orderEmailsIncluded('business')).toBe(true);
-    expect(orderEmailsIncluded(SHOP_PLAN_TIER)).toBe(false);
+    expect(orderEmailsIncluded(planTierOf())).toBe(false);
   });
 
   it('warns at 80 of the 100 a day and is full at 100', () => {
@@ -112,5 +122,95 @@ describe('emails and plans (T139)', () => {
   it("counts on Resend's UTC day: 7:59 AM Manila is still yesterday", () => {
     expect(emailDay(new Date('2026-12-02T23:59:00Z'))).toBe('2026-12-02');
     expect(emailDay(new Date('2026-12-03T00:00:00Z'))).toBe('2026-12-03');
+  });
+});
+
+describe('Starter and later plans (T162)', () => {
+  it('sells only Starter at ₱399, and every shop is on it', () => {
+    expect(planTierOf()).toBe('starter');
+    expect(PLAN_CATALOG.starter).toMatchObject({ priceMonthly: 39_900, sold: true });
+    expect(PLAN_CATALOG.starter.priceMonthly).toBe(STARTER_PRICE_MONTHLY);
+    expect(Object.values(PLAN_CATALOG).filter((p) => p.sold)).toHaveLength(1);
+    expect(planIncludes('starter', 'order_emails')).toBe(false);
+    expect(planIncludes('pro', 'order_emails')).toBe(true);
+  });
+});
+
+describe('reminder lines (T162, audit M3)', () => {
+  it('keep the stage and the day in the text, and read older lines as none', () => {
+    expect(planReminderText('due_7d', '2026-12-20')).toBe('due_7d:2026-12-20');
+    expect(planReminderOf('due_7d:2026-12-20')).toEqual({ stage: 'due_7d', end: '2026-12-20' });
+    expect(planReminderOf('paused')).toEqual({ stage: 'paused', end: null });
+    expect(planReminderOf(null)).toBeNull();
+    expect(planReminderOf('due soon')).toBeNull();
+  });
+
+  it('picks a true stage for a reminder sent by hand on any day', () => {
+    const paid = { trialEndsAt: null, paidUntil: '2026-12-20' };
+    expect(planManualReminderStage(paid, mnl('2026-12-01 10:00'))).toBe('due_7d');
+    expect(planManualReminderStage(paid, mnl('2026-12-20 10:00'))).toBe('end_day');
+    expect(planManualReminderStage(paid, mnl('2026-12-25 10:00'))).toBe('grace_3d');
+    expect(planManualReminderStage(paid, mnl('2027-01-05 10:00'))).toBe('paused');
+  });
+});
+
+describe("Today's list (T162, audit S5)", () => {
+  const now = mnl('2026-12-13 10:00');
+  const row = (over: Partial<AdminShopRow>): AdminShopRow =>
+    AdminShopRowSchema.parse({
+      id: 'shop_1',
+      slug: 'halo',
+      name: 'Halo',
+      kind: 'food',
+      city: 'Quezon City',
+      ownerName: 'Ana',
+      ownerEmail: 'ana@example.com',
+      ownerPhone: null,
+      stage: 'live',
+      planStatus: 'overdue',
+      trialEndsAt: null,
+      paidUntil: '2026-12-08',
+      graceUntil: '2026-12-15',
+      priceMonthly: 39_900,
+      storageUsedBytes: 0,
+      storageLimitBytes: 500 * 1024 * 1024,
+      orders7d: 0,
+      members: 0,
+      lastActiveAt: null,
+      createdAt: '2026-11-01T02:00:00.000Z',
+      askedAt: null,
+      liveAt: '2026-11-02T02:00:00.000Z',
+      closedAt: null,
+      closesOn: null,
+      source: { channel: 'direct', campaign: null },
+      flags: [],
+      pending: null,
+      setupDone: 4,
+      hasDemoData: false,
+      ...over,
+    });
+  const context = {
+    now,
+    failedEvents: 0,
+    deleteRequests: new Map<string, string>(),
+    skipDemo: false,
+  };
+  const pending = {
+    id: 'pay_1',
+    months: 1,
+    amount: 39_900,
+    method: 'gcash',
+    reference: null,
+    status: 'pending',
+    submittedAt: mnl('2026-12-12 10:00').toISOString(),
+    coversUntil: '2027-01-08',
+  };
+
+  it('lists an unpaid shop once as Payment while its payment waits', () => {
+    expect(adminNeeds([row({})], context).map((n) => n.kind)).toEqual(['overdue']);
+    const held = row({ pending: PlanPaymentSchema.parse(pending) });
+    expect(adminNeeds([held], context).map((n) => n.kind)).toEqual(['payment']);
+    const paused = row({ planStatus: 'paused', pending: PlanPaymentSchema.parse(pending) });
+    expect(adminNeeds([paused], context).map((n) => n.kind)).toEqual(['payment']);
   });
 });

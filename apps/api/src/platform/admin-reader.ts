@@ -37,6 +37,7 @@ import {
   type OnboardingStep,
   type ShopActivity,
   type TrackingSummary,
+  planTierOf,
 } from '@smartapp/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -271,6 +272,7 @@ export class AdminReader {
         trialEndsAt,
         paidUntil,
         graceUntil: planGraceUntil(end, p?.submittedAt ?? null),
+        planTier: planTierOf(),
         priceMonthly: r.price_monthly,
         storageUsedBytes: storageUsed,
         storageLimitBytes: r.storage_limit_bytes,
