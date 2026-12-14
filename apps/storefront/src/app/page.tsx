@@ -1,13 +1,10 @@
 import { StoreIcon } from 'lucide-react';
-import Link from 'next/link';
+import { SAMPLES_PATH, samplesWords, words } from '@smartapp/core';
 import {
   PLATFORM_PRIVACY_PATH,
   PLATFORM_TERMS_PATH,
-  SAMPLES_PATH,
   legalWords,
-  samplesWords,
-  words,
-} from '@smartapp/core';
+} from '@smartapp/core/legal-words.js';
 import { Button } from '@smartapp/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@smartapp/ui/components/card';
 
@@ -50,18 +47,18 @@ export default function PlatformPage() {
         aria-label={legalWords.brand}
         className="flex flex-wrap gap-x-4 text-sm text-muted-foreground"
       >
-        <Link
+        <a
           href={PLATFORM_TERMS_PATH}
           className="inline-flex min-h-11 items-center underline-offset-2 hover:text-foreground hover:underline"
         >
           {legalWords.otherTerms}
-        </Link>
-        <Link
+        </a>
+        <a
           href={PLATFORM_PRIVACY_PATH}
           className="inline-flex min-h-11 items-center underline-offset-2 hover:text-foreground hover:underline"
         >
           {legalWords.otherPrivacy}
-        </Link>
+        </a>
       </nav>
     </main>
   );

@@ -6,14 +6,16 @@ import {
   BRAND_COLOR_PRESETS,
   errorWords,
   normalisePhPhone,
-  PLATFORM_PRIVACY_PATH,
-  PLATFORM_TERMS_PATH,
-  PLATFORM_TERMS_VERSION,
   signupWords,
   type ErrorCode,
   ShopKind,
   type SignupSource,
 } from '@smartapp/core';
+import {
+  PLATFORM_PRIVACY_PATH,
+  PLATFORM_TERMS_PATH,
+  PLATFORM_TERMS_VERSION,
+} from '@smartapp/core/legal-words.js';
 import {
   errorCodeOf,
   type UserClaims,

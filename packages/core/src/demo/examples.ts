@@ -1,15 +1,17 @@
 import type { ShopKind } from '../schemas/demo-shop.js';
 import type { Announcement, PublicShop } from '../schemas/storefront.js';
-import { SHOP_PACKS } from './packs/index.js';
-import type { DemoShopSlug } from './slugs.js';
+import type { ShopPack } from '../schemas/shop-pack.js';
+import { KANTO_SMASH_PACK } from './packs/kanto-smash.js';
+import { TALA_APPAREL_PACK } from './packs/tala-apparel.js';
 
 // Example content for the Editor preview (T166): a new shop's empty parts are filled from a sample shop of
 // the same kind, so the owner sees what each part looks like. Only the preview uses it: never saved, never
 // published, never shown to customers.
 
-export const EXAMPLE_PACK_BY_KIND: Readonly<Record<ShopKind, DemoShopSlug>> = {
-  food: 'kanto-smash',
-  retail: 'tala-apparel',
+// Only these two packs are imported, so the preview page carries 2 sample shops, not all 5.
+export const EXAMPLE_PACK_BY_KIND: Readonly<Record<ShopKind, ShopPack>> = {
+  food: KANTO_SMASH_PACK,
+  retail: TALA_APPAREL_PACK,
 };
 
 // One announcement that suits any shop (the sample shops' own are dated or local).
@@ -34,7 +36,7 @@ export interface WithExamples {
  * products are examples too.
  */
 export function withExamples(shop: PublicShop): WithExamples {
-  const pack = SHOP_PACKS[EXAMPLE_PACK_BY_KIND[shop.storefront.info.kind]];
+  const pack = EXAMPLE_PACK_BY_KIND[shop.storefront.info.kind];
   const parts: ExamplePart[] = [];
   const look = { ...shop.storefront.look };
   let catalog = shop.catalog;

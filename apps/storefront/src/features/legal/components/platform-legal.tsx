@@ -1,19 +1,17 @@
-import Link from 'next/link';
 import { LanguagesIcon, MailIcon } from 'lucide-react';
+import { artPath, formatManila } from '@smartapp/core';
 import {
   PLATFORM_CONTACT_EMAIL,
   PLATFORM_LEGAL_UPDATED_AT,
   PLATFORM_PRIVACY_PATH,
   PLATFORM_TERMS_PATH,
-  artPath,
-  formatManila,
   legalWords,
   type LegalPageWords,
   type LegalSection,
-} from '@smartapp/core';
-import { Button } from '@smartapp/ui/components/button';
+} from '@smartapp/core/legal-words.js';
+import { buttonVariants } from '@smartapp/ui/components/button';
+import { cn } from '@smartapp/ui/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
-import { InfoList } from '@smartapp/ui/compositions/info-list';
 
 const W = legalWords;
 
@@ -45,17 +43,20 @@ function Section({ page, section }: { page: 'terms' | 'privacy'; section: LegalS
         </p>
       ))}
       {section.id === 'contact' ? (
-        <InfoList
-          rows={[
-            {
-              id: 'email',
-              icon: <MailIcon />,
-              label: W.contactLabel,
-              description: PLATFORM_CONTACT_EMAIL,
-              href: `mailto:${PLATFORM_CONTACT_EMAIL}`,
-            },
-          ]}
-        />
+        // A plain link, not InfoList: its Separator is client code, and any client part on these pages
+        // regroups the shop pages' first JavaScript past the 300 KB budget (T31).
+        <a
+          href={`mailto:${PLATFORM_CONTACT_EMAIL}`}
+          className="flex min-h-11 items-center gap-3 rounded-2xl bg-muted/50 px-3 py-2 hover:bg-muted"
+        >
+          <MailIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+          <span className="flex min-w-0 flex-col">
+            <span className="text-sm font-medium">{W.contactLabel}</span>
+            <span className="text-sm break-all text-muted-foreground">
+              {PLATFORM_CONTACT_EMAIL}
+            </span>
+          </span>
+        </a>
       ) : null}
     </section>
   );
@@ -128,22 +129,18 @@ export function PlatformLegal({ page }: { page: 'terms' | 'privacy' }) {
           {W.lastUpdated(formatManila(PLATFORM_LEGAL_UPDATED_AT, 'date'))}
         </p>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={other.href} />}
-            className="h-11 rounded-full px-6"
+          <a
+            href={other.href}
+            className={cn(buttonVariants({ variant: 'outline' }), 'h-11 rounded-full px-6')}
           >
             {other.label}
-          </Button>
-          <Button
-            variant="ghost"
-            nativeButton={false}
-            render={<Link href="/" />}
-            className="h-11 rounded-full px-6"
+          </a>
+          <a
+            href="/"
+            className={cn(buttonVariants({ variant: 'ghost' }), 'h-11 rounded-full px-6')}
           >
             {W.home}
-          </Button>
+          </a>
         </div>
       </footer>
     </main>

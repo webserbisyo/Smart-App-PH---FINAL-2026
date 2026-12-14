@@ -13,9 +13,14 @@ const PAGES_DIR = path.join(NEXT_DIR, 'server/app');
 const KB = 1024;
 
 // Every page a customer can land on: 300 KB (T31). Checkout is only reached from the basket, whose code
-// Next has already loaded in the background by then (R47), so it gets 20 KB more for its form parts.
+// Next has already loaded in the background by then (R47), so it gets 20 KB more for its form parts. The
+// preview is no customer page: it only opens inside the owner's Editor, and carries the two sample shops its
+// examples come from (T166), so it gets the same 320 KB.
 const DEFAULT_BUDGET = 300 * KB;
-const BUDGETS: Record<string, number> = { '/<shop>/checkout': 320 * KB };
+const BUDGETS: Record<string, number> = {
+  '/<shop>/checkout': 320 * KB,
+  '/<shop>/preview': 320 * KB,
+};
 
 const SCRIPT = /<script([^>]*)\ssrc="\/_next\/(static\/[^"]+\.js)"([^>]*)>/g;
 

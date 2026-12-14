@@ -89,4 +89,3 @@ export * from './rules/push-read.js';
 export * from './share-words.js';
 export * from './news-remove-words.js';
 export * from './allow-words.js';
-export * from './legal-words.js';

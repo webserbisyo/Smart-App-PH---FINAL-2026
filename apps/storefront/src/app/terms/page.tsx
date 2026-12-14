@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { legalWords } from '@smartapp/core';
+import { legalWords } from '@smartapp/core/legal-words.js';
 import { PlatformLegal } from '@/features/legal/components/platform-legal';
 
 // Smart App PH's own Terms of service for shop owners (T165). Static: the same text for everyone.

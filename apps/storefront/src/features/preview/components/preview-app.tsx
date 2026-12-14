@@ -22,6 +22,7 @@ import { StorefrontDataProvider } from '@smartapp/data';
 import { shopAdapters } from '@/features/shell/shop-adapters';
 import { useNow } from '@smartapp/data';
 import type { DataSource } from '@smartapp/data/env';
+import { withExamples } from '@smartapp/core/demo/examples.js';
 import { AppToaster } from '@smartapp/ui/compositions/app-toaster';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -239,22 +240,10 @@ export function PreviewApp({
   const scrollTo = useRef<EditorSection | null>(null);
   // Goes up on every select from the Editor, so the same part scrolls into view again (the frame resized).
   const [scrollTick, setScrollTick] = useState(0);
-  // Example content in the empty parts (T166): on unless the Editor says off. The sample shops load only
-  // here, when first needed, so no shop page carries them.
+  // Example content in the empty parts (T166): on unless the Editor says off. Imported here and nowhere
+  // else, so only this page (opened inside the Editor, never by customers) carries the two sample shops.
+  // A lazy import() regrouped every shop page's first JavaScript past the 300 KB budget (T31).
   const [examplesOn, setExamplesOn] = useState(true);
-  const [fillExamples, setFillExamples] = useState<((shop: PublicShop) => WithExamples) | null>(
-    null,
-  );
-  useEffect(() => {
-    if (!examplesOn || fillExamples) return;
-    let live = true;
-    void import('@smartapp/core/demo/examples.js').then((m) => {
-      if (live) setFillExamples(() => m.withExamples);
-    });
-    return () => {
-      live = false;
-    };
-  }, [examplesOn, fillExamples]);
 
   const drafted = useMemo<PublicShop>(
     () =>
@@ -264,8 +253,8 @@ export function PreviewApp({
     [content, initialShop],
   );
   const filled = useMemo<WithExamples>(
-    () => (examplesOn && fillExamples ? fillExamples(drafted) : { shop: drafted, parts: [] }),
-    [drafted, examplesOn, fillExamples],
+    () => (examplesOn ? withExamples(drafted) : { shop: drafted, parts: [] }),
+    [drafted, examplesOn],
   );
   const shop = filled.shop;
   const look = shop.storefront.look;
