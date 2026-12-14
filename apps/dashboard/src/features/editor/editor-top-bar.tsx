@@ -104,6 +104,8 @@ export interface EditorTopBarProps {
   onDiscard: () => void;
   canPublish: boolean;
   onPublish: () => void;
+  /** Tablets and computers: the preview's page buttons sit here, so the preview keeps its height (T167). */
+  pages?: React.ReactNode;
 }
 
 export function EditorTopBar({
@@ -122,6 +124,7 @@ export function EditorTopBar({
   onDiscard,
   canPublish,
   onPublish,
+  pages,
 }: EditorTopBarProps) {
   const copyLink = async () => {
     const ok = await copyText(shopLink);
@@ -145,6 +148,7 @@ export function EditorTopBar({
         <h1 className="truncate text-base font-semibold md:text-lg">{title}</h1>
         <SaveStatusLine status={status} count={count} />
       </div>
+      {pages}
       <div className="flex shrink-0 items-center">
         <Button
           variant="ghost"

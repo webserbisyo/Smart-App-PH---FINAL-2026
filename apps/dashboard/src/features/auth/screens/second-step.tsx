@@ -114,6 +114,9 @@ export function SecondStepScreen({ claims }: { claims: UserClaims }) {
                       </code>
                       <CopyButton value={qr.secret} iconOnly className="size-11 md:size-9" />
                     </span>
+                    <p className="text-center text-xs text-balance text-muted-foreground">
+                      {W.newKeyNote}
+                    </p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-3" aria-label={W.loading}>

@@ -308,6 +308,8 @@ The events and their rules are in `docs/blueprints/meta.md`.
 
 **Free plans first (2026-12-14):** Part G is being set up on the free plans (Supabase Free, Vercel Hobby) while there is no paying shop. Before the first paying shop, the live Supabase organization moves to **Pro** (daily backups, leaked-password check) and Vercel to **Pro** (Hobby is for non-commercial use). Steps G1 and G4 below describe the Pro end state.
 
+**Status (2026-12-14):** G1 to G6 done on the free plans: live Supabase `Smart App PH LIVE` (own organization), all migrations applied by the workflow, Railway `smartapp-live` at `api.webserbisyo.com`, Vercel `smartapp-live-storefront` and `smartapp-live-dashboard` (they build `main` only: Ignored Build Step skips every other branch, to save the 100 builds a day on Hobby), `app.`, `shop.`, `*.` and `demo.` connected, the founder is Super Admin with the authenticator. Left: `/admin/setup` payment details, G4 step 3 Deployment Checks, G1 step 6 Enforce SSL, G7 monitors, G8 acceptance, and the paid plans. The live Supabase access token for GitHub (`production` environment) expires around 2027-03-14.
+
 ### G1. Live database (Supabase, about $25 a month)
 
 Make it in its **own organization**, so only the live project is on Pro and dev stays free.
@@ -374,18 +376,18 @@ github.com › the repo › **Settings** › left **Environments** › **New env
 
 1. Sign up at `app.webserbisyo.com/signup` with your own email.
 2. On the laptop, make `apps/api/.env.live.local` (git ignores every `.env*` file) with the **live** `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, a `DEMO_PASSWORD` and `ADMIN_EMAIL`. Then in Terminal: `cd apps/api && node --env-file=.env.live.local scripts/seed-demo-accounts.ts`. Delete `.env.live.local` after.
-3. Log out, log in, set up the authenticator again (live is a new account; your app then shows two "Smart App PH" entries, name them Staging and Live).
+3. Log out, log in, set up the authenticator again (live is a new account; your app then shows two "Smart App PH" entries, name them Staging and Live). The page makes a new code each time it opens: if you reload it, delete the entry you just added and scan again.
 4. `/admin/setup` as in D3 step 5.
 
 ### G7. Watching
 
 1. uptimerobot.com › free account › **New monitor** × 3, type **HTTP(s)**, every 5 minutes, alert to your email:
-   `https://api.webserbisyo.com/health`, `https://app.webserbisyo.com`, `https://shop.webserbisyo.com/<your first shop>` (add the third once a shop is live).
+   `https://api.webserbisyo.com/health/ready` (also checks the database), `https://app.webserbisyo.com`, `https://shop.webserbisyo.com/<your first shop>` (add the third once a shop is live).
 2. The API emails you an 8:00 AM Manila summary every day (jobs, emails, Meta). No email by 8:30 = tell me.
 
 ### G8. Before the first paying shop
 
-1. **Terms and Privacy notice:** pages at `webserbisyo.com/terms` and `webserbisyo.com/privacy`. Have someone who knows the Data Privacy Act (RA 10173) check them, the shop privacy template and the shop data agreement, and whether NPC registration is needed. They must say we share hashed contact details with Meta for our own ads.
+1. **Terms and Privacy notice:** built (T165) at `shop.webserbisyo.com/terms` and `shop.webserbisyo.com/privacy`, linked from the sign-up checkbox and the platform page. They name the brand only ("Smart App PH by Webserbisyo"), say no refunds (14-day free trial first), and give `webserbisyo@gmail.com`. Have someone who knows the Data Privacy Act (RA 10173) check them, the shop privacy template and the shop data agreement, and whether NPC registration is needed. They must say we share hashed contact details with Meta for our own ads.
 2. **Optional load test on staging:** a shop marked as test, then the `docker run` command at the top of `tooling/load/storefront.js` (needs Docker Desktop). Close the test orders after.
 3. **Acceptance 1 to 8** (`docs/blueprints/A-mvp.md` section 5) on your Android and iPhone with me, on live, with a shop marked as test.
 

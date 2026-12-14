@@ -6,6 +6,9 @@ import {
   BRAND_COLOR_PRESETS,
   errorWords,
   normalisePhPhone,
+  PLATFORM_PRIVACY_PATH,
+  PLATFORM_TERMS_PATH,
+  PLATFORM_TERMS_VERSION,
   signupWords,
   type ErrorCode,
   ShopKind,
@@ -53,6 +56,7 @@ import { rewardReady } from '@smartapp/ui/compositions/celebrate';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
 import { cn } from 'cn';
+import { env } from '@/app/env';
 import { newEventId, pixelTrack, readFbp, type Attribution } from '@/app/meta-pixel';
 import { adapters, ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -60,7 +64,6 @@ import { PasswordInput } from './password-input.js';
 import { clearSignupDraft, readSignupDraft, saveSignupDraft } from './signup-draft.js';
 
 const W = signupWords;
-const TERMS_VERSION = '2026-11';
 // Step 1 again within a minute: the code from a moment ago still works, so the code step opens with Resend
 // waiting this long (Supabase's 60 s between two codes).
 const RESEND_WAIT_MS = 60_000;
@@ -225,7 +228,7 @@ export function SignupForm({
             fullName: you.fullName.trim(),
             email: email(),
             phone: phone.e164,
-            termsVersion: TERMS_VERSION,
+            termsVersion: PLATFORM_TERMS_VERSION,
             source,
             eventId,
             ...ids(),
@@ -512,7 +515,29 @@ export function SignupForm({
                 />
                 <div className="flex flex-col gap-1">
                   <FieldLabel htmlFor="su-terms" className="font-normal">
-                    {W.you.terms}
+                    <span>
+                      {W.you.termsStart}{' '}
+                      <a
+                        href={`${env.VITE_STOREFRONT_URL}${PLATFORM_TERMS_PATH}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline underline-offset-2"
+                      >
+                        {W.you.termsLink}
+                        <span className="sr-only"> {W.you.opensNewTab}</span>
+                      </a>{' '}
+                      {W.you.termsAnd}{' '}
+                      <a
+                        href={`${env.VITE_STOREFRONT_URL}${PLATFORM_PRIVACY_PATH}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline underline-offset-2"
+                      >
+                        {W.you.privacyLink}
+                        <span className="sr-only"> {W.you.opensNewTab}</span>
+                      </a>
+                      {W.you.termsEnd}
+                    </span>
                   </FieldLabel>
                   {show(yp, 'terms') ? <FieldError>{yp.terms}</FieldError> : null}
                 </div>

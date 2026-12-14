@@ -116,6 +116,29 @@ function EditorSkeleton() {
 }
 
 /** The Editor (decision T72): the shop's real Home in a frame, the parts list and the picked part's panel. */
+
+const EXAMPLES_KEY = 'smartapp.editor.examples';
+
+/** Example content in the preview (T166): on until the owner turns it off, remembered on this device. */
+function useExamplesSwitch(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = React.useState(() => {
+    try {
+      return window.localStorage.getItem(EXAMPLES_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const set = React.useCallback((next: boolean) => {
+    setOn(next);
+    try {
+      window.localStorage.setItem(EXAMPLES_KEY, next ? 'on' : 'off');
+    } catch {
+      // Storage blocked: the choice lasts for this visit only.
+    }
+  }, []);
+  return [on, set];
+}
+
 export function EditorScreen() {
   const shop = useShop();
   usePageTitle(W.titleFor(shop.name));
@@ -191,6 +214,7 @@ function EditorWorkspace({
   const showBanner = React.useCallback((index: number) => setBanner({ index, at: Date.now() }), []);
   // Watch it open (T94): the preview plays the opening screen into the page.
   const [openingRun, setOpeningRun] = React.useState(0);
+  const [examples, setExamples] = useExamplesSwitch();
   const watchOpening = React.useCallback(() => setOpeningRun((n) => n + 1), []);
   // The opening screen exists only in the installed phone app, so its part shows on Phone; picking Laptop
   // leaves the part.
@@ -235,6 +259,7 @@ function EditorWorkspace({
       onPage={setPage}
       onText={typeBanner}
       openingRun={openingRun}
+      examples={examples}
       bare={phone}
     />
   );
@@ -248,6 +273,8 @@ function EditorWorkspace({
       onSelect={select}
       onHover={setHovered}
       update={editor.update}
+      examples={examples}
+      onExamples={setExamples}
     />
   );
 
@@ -269,6 +296,7 @@ function EditorWorkspace({
         onDiscard={() => setDiscardOpen(true)}
         canPublish={canPublish}
         onPublish={() => setPublishOpen(true)}
+        pages={phone ? undefined : <PagesToggle pages={pages} page={page} onPage={setPage} />}
       />
 
       {editor.status === 'conflict' || !editor.online ? (
@@ -398,10 +426,7 @@ function EditorWorkspace({
               list
             )}
           </aside>
-          <main className="flex min-w-0 flex-1 flex-col items-center gap-3 bg-muted/40 p-4 lg:p-6">
-            <PagesToggle pages={pages} page={page} onPage={setPage} />
-            <div className="flex min-h-0 w-full flex-1">{preview}</div>
-          </main>
+          <main className="flex min-w-0 flex-1 bg-muted/40 p-4">{preview}</main>
           {formFactor === 'desktop' ? (
             <aside className="relative flex w-96 shrink-0 flex-col overflow-y-auto overscroll-contain border-l border-border">
               <PartPanel {...panelProps} section={selected} />

@@ -95,7 +95,7 @@ export function PagesList({
   );
 }
 
-/** Tablets and computers: a row of page buttons over the preview. */
+/** Tablets and computers: a row of page buttons in the top bar (T167). */
 export function PagesToggle({
   pages,
   page,
@@ -113,14 +113,14 @@ export function PagesToggle({
         const next = pages.find((entry) => entry.page === value[0]);
         if (next) onPage(next.page);
       }}
-      className="shrink-0 rounded-xl border border-border/80 bg-card p-0.5 shadow-xs"
+      className="shrink-0 rounded-xl border border-border/80 bg-muted/50 p-0.5"
     >
       {pages.map((entry) => (
         <ToggleGroupItem
           key={entry.page}
           value={entry.page}
           aria-label={entry.name}
-          className="h-9 rounded-lg px-3 text-sm font-medium text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+          className="h-9 rounded-lg px-3 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs"
         >
           {entry.icon}
           <span className="hidden xl:inline">{entry.name}</span>

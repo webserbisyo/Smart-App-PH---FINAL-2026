@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { InfoIcon, XIcon } from 'lucide-react';
+import { ExternalLinkIcon, InfoIcon, SparklesIcon, XIcon } from 'lucide-react';
 import {
+  SAMPLES_PATH,
   editorWords,
   sectionIsOn,
   withSection,
@@ -11,6 +12,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { Switch } from '@smartapp/ui/components/switch';
 import { cn } from 'cn';
+import { env } from '@/app/env';
 import { PART_GROUPS, PART_ICONS, partStatus, stampCardOff } from './parts.js';
 
 const L = editorWords.list;
@@ -45,7 +47,12 @@ export interface PartsListProps {
   onSelect: (section: EditorSection) => void;
   onHover: (section: EditorSection | null) => void;
   update: (fn: (content: StorefrontContent) => StorefrontContent, key?: string) => void;
+  /** Example content in the preview's empty parts (T166). */
+  examples: boolean;
+  onExamples: (on: boolean) => void;
 }
+
+const SAMPLES_URL = `${(env.VITE_SAMPLES_URL ?? env.VITE_STOREFRONT_URL).replace(/\/+$/, '')}${SAMPLES_PATH}`;
 
 /** Every part of the shop page, top to bottom, with its switch (decision T72). */
 export function PartsList({
@@ -56,6 +63,8 @@ export function PartsList({
   onSelect,
   onHover,
   update,
+  examples,
+  onExamples,
 }: PartsListProps) {
   const tip = useTip();
   return (
@@ -77,6 +86,34 @@ export function PartsList({
           </Button>
         </div>
       )}
+      <div className="flex flex-col gap-2 rounded-xl bg-muted/50 p-3">
+        <div className="flex items-start gap-2.5">
+          <SparklesIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <label htmlFor="editor-examples" className="text-sm font-semibold">
+              {L.examples}
+            </label>
+            <p id="editor-examples-hint" className="text-xs text-muted-foreground">
+              {L.examplesHint}
+            </p>
+          </div>
+          <Switch
+            id="editor-examples"
+            checked={examples}
+            onCheckedChange={onExamples}
+            aria-describedby="editor-examples-hint"
+          />
+        </div>
+        <a
+          href={SAMPLES_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-primary underline-offset-2 hover:underline md:min-h-9"
+        >
+          {L.samplesLink}
+          <ExternalLinkIcon className="size-3.5" aria-hidden />
+        </a>
+      </div>
       {PART_GROUPS.map((group) => (
         <section key={group.id} className="flex flex-col gap-1">
           <h2 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">

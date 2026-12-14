@@ -71,6 +71,8 @@ export interface PreviewFrameProps {
   onText: (index: number, field: BannerTextField, value: string) => void;
   /** Goes up each time the owner taps Watch it open (T94). */
   openingRun: number;
+  /** Example content in the empty parts (T166). */
+  examples: boolean;
   /** Phone screens: the page fills the space with no device border. */
   bare?: boolean | undefined;
 }
@@ -91,6 +93,7 @@ export function PreviewFrame({
   onPage,
   onText,
   openingRun,
+  examples,
   bare = false,
 }: PreviewFrameProps) {
   const boxRef = React.useRef<HTMLDivElement>(null);
@@ -189,6 +192,10 @@ export function PreviewFrame({
       send({ channel: EDITOR_CHANNEL, type: 'opening', run: openingRun });
     }
   }, [session, openingRun, send]);
+
+  React.useEffect(() => {
+    if (session > 0) send({ channel: EDITOR_CHANNEL, type: 'examples', on: examples });
+  }, [session, examples, send]);
 
   const width = DEVICE_WIDTH[device];
   const scale = box.width > 0 ? Math.min(1, box.width / width) : 1;
