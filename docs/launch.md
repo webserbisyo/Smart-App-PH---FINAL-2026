@@ -308,6 +308,17 @@ The events and their rules are in `docs/blueprints/meta.md`.
 
 **Free plans first (2026-12-14):** Part G is being set up on the free plans (Supabase Free, Vercel Hobby) while there is no paying shop. Before the first paying shop, the live Supabase organization moves to **Pro** (daily backups, leaked-password check) and Vercel to **Pro** (Hobby is for non-commercial use). Steps G1 and G4 below describe the Pro end state.
 
+**When you upgrade to the paid plans (one list, do it top to bottom):**
+
+1. **Railway Hobby ($5):** before the trial ends (about 2026-12-27), or live and staging stop. Railway › **Settings** › **Plans** › **Hobby**.
+2. **Supabase Pro (live organization only, about $25):** supabase.com › organization `Smart App PH Live` › **Billing** › **Change plan** › **Pro**. Keep **Spend cap** on. Then on the project `Smart App PH LIVE`:
+   - **Authentication** › **Attack Protection** › **Prevent use of leaked passwords**: on (Pro only).
+   - **Database** › **Backups**: check daily backups are listed (7 days). These cover the database only, never the photo files in Storage (logos, menu photos, payment proofs): the owner's **Export ZIP** stays the photo backup until about 10 shops, then we build a real photo copy (T142, C2).
+   - **Project Settings** › **Database** › **SSL Configuration** › **Enforce SSL on incoming connections**: check it is on (G1 step 6). SSL is the lock on the line between our API and the database; enforcing it makes the database refuse any connection without the lock. Our API already uses it, so nothing changes for shops; turning it on restarts the database for a few seconds.
+   - The project no longer pauses after a quiet week (Free pauses).
+3. **Vercel Pro (about $20):** Vercel › team **Settings** › **Billing** › **Upgrade to Pro** (Hobby is for non-commercial use). Then G4 step 3 Deployment Checks on both live projects.
+4. **Later, by date:** renew the live Supabase access token for GitHub (`production` environment) before 2027-03-14; Resend Pro when Super Admin › Today warns at 80 emails a day.
+
 **Status (2026-12-14):** G1 to G6 done on the free plans: live Supabase `Smart App PH LIVE` (own organization), all migrations applied by the workflow, Railway `smartapp-live` at `api.webserbisyo.com`, Vercel `smartapp-live-storefront` and `smartapp-live-dashboard` (they build `main` only: Ignored Build Step skips every other branch, to save the 100 builds a day on Hobby), `app.`, `shop.`, `*.` and `demo.` connected, the founder is Super Admin with the authenticator. Left: `/admin/setup` payment details, G4 step 3 Deployment Checks, G1 step 6 Enforce SSL, G7 monitors, G8 acceptance, and the paid plans. The live Supabase access token for GitHub (`production` environment) expires around 2027-03-14.
 
 ### G1. Live database (Supabase, about $25 a month)
