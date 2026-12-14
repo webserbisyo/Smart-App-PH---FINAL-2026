@@ -1,6 +1,8 @@
 # Launch guide: every step you do by hand
 
-Phases 1 to 9 are built and merged (T116, T117, T118). The code is done. What is left is what only you can do: accounts, keys, settings, domains, tests on real phones, and selling. This page is the one list, in order. Do the parts top to bottom; each part says when it is done.
+Phases 1 to 9 are built and merged (T116, T117, T118). The code is done.
+
+**Where we are (2026-12-14, T164):** Parts A to F are done. Part E passed on staging with an iPhone (Android push and install get checked with the first pilot shop's Android). Part F passed on staging with the existing **Digital Hub** business portfolio and the dataset "Smart App PH" (T163); last click: delete `META_TEST_EVENT_CODE` in Railway staging. Part G is in progress on the free plans; Supabase Pro (G1) and Vercel Pro (G4) are switched on before the first paying shop. What is left is what only you can do: accounts, keys, settings, domains, tests on real phones, and selling. This page is the one list, in order. Do the parts top to bottom; each part says when it is done.
 
 **Rules for every step**
 
@@ -31,7 +33,7 @@ Phases 1 to 9 are built and merged (T116, T117, T118). The code is done. What is
 
 ## Part A. Let GitHub update the dev database (15 minutes)
 
-The 56 tables are in `supabase/migrations/`, but the dev database (Smart App PH MVP FINAL) does not have them yet. After you add three secrets, every push to `main` applies new migrations to dev by itself. It never touches a live database.
+The 58 tables are in `supabase/migrations/`, but the dev database (Smart App PH MVP FINAL) does not have them yet. After you add three secrets, every push to `main` applies new migrations to dev by itself. It never touches a live database.
 
 1. Open supabase.com and sign in. Click your avatar (top right) › **Account preferences** › **Access Tokens** › **Generate new token**. Name: `github-migrations`. Expiry: the longest offered. Copy it 🔒.
 2. Open the project **Smart App PH MVP FINAL** › **Project Settings** (gear, bottom left) › **Database**. If the dev database password is already in your password manager, use it. If not: under **Database password** press **Reset database password**, then **Generate a password**, copy it 🔒, press **Reset password** (and update `DATABASE_URL` anywhere you used the old one).
@@ -266,7 +268,7 @@ Do this on staging first; live gets the same values in Part G.
 
 ### F1. Accounts (if you have none yet)
 
-1. business.facebook.com › **Create account** (the business portfolio "Smart App PH").
+1. business.facebook.com › **Create account** (a business portfolio). We used the existing portfolio **Digital Hub** instead of a new one (2026-12-13).
 2. facebook.com/pages/create › Page "Smart App PH". Its username gives your `m.me/<username>` link.
 3. business.facebook.com › **Settings** (gear) › **Accounts** › **Ad accounts** › **Add** › **Create a new ad account** (time zone Asia/Manila, currency PHP).
 
@@ -296,13 +298,15 @@ Do this on staging first; live gets the same values in Part G.
 
    While Test mode is on, events are sent only with `META_TEST_EVENT_CODE` set. Without it they are skipped (Sent to Meta shows "No test code") and Tracking shows a warning, so a test never lands in the live Meta data (T134, audit S3).
 
-The events and their rules are in `docs/meta.md`.
+The events and their rules are in `docs/blueprints/meta.md`.
 
 **Done when** every event showed once and the Undo sent nothing.
 
 ---
 
 ## Part G. Go live (one afternoon)
+
+**Free plans first (2026-12-14):** Part G is being set up on the free plans (Supabase Free, Vercel Hobby) while there is no paying shop. Before the first paying shop, the live Supabase organization moves to **Pro** (daily backups, leaked-password check) and Vercel to **Pro** (Hobby is for non-commercial use). Steps G1 and G4 below describe the Pro end state.
 
 ### G1. Live database (Supabase, about $25 a month)
 

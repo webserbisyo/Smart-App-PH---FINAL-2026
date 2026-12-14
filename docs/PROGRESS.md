@@ -12,7 +12,7 @@ A short view of this page, with links, is the "Smart App PH: Start here" Claude 
 ## Phase 0: Foundation
 
 - [x] T01 Monorepo, docs, auth migration, demo accounts, login and sign up (PR #5)
-- [ ] T01b Google sign-in
+- [ ] T01b Google sign-in (moved to MVP B, T164)
 
 ## Phase 1: Kit and shell
 
@@ -203,19 +203,20 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] One shared tab bar for every screen + guard test (T161b, 2026-12-12)
 - [x] Billing and Super Admin fixes before Meta: late approval dates, reject refresh, reminder lines, rejected notice, Checking chip, Today once per payment, Starter plan catalog (T162, 2026-12-13)
 - [x] Meta review fixes after the Part F live test: Complete registration after the shop is made, retry rate limits, test event with a test person, one external_id per person, phone on Submit application (T163, 2026-12-14)
-- [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate; Enforce SSL on live Supabase (T142, to-do in `launch.md` G1)
+- [x] README Launch MVP A list checked against the code and ticked, docs aligned with `main` (T164, 2026-12-14)
+- [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate (code built in T160, 2026-12-12); left: Enforce SSL on live Supabase (`launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off
 - [ ] Railway API on its domain, Singapore, health check set
 - [ ] Vercel Pro, storefront and dashboard on their domains (`*.webserbisyo.com` per shop with `shop.webserbisyo.com/<slug>` as backup, `app.webserbisyo.com`; T105); old rsvp domains removed
-- [ ] Resend domain verified; emails from `codes@mail.webserbisyo.com` (sign-up code, shop is live, reminders, payment answers, new-order email N10)
+- [x] Resend domain `mail.webserbisyo.com` verified (checked 2026-12-14); emails from `codes@mail.webserbisyo.com` (sign-up code, shop is live, reminders, payment answers; order alerts are push since T139)
 - [ ] Live deploys wait for green checks: Railway Wait for CI and Vercel Deployment Checks (T118 Q15, in place of branch protection; `launch.md` Parts C3 and G4)
 - [x] Live migrations only through the "Apply migrations to live" workflow with your approval (T118 Q14; code done, set up in `launch.md` Part G2)
 - [x] Security headers on the dashboard and storefront, Super Admin second step (T118; code done)
 - [ ] Jobs running: expire unpaid transfers, delete proof photos after 30 days, clear unconfirmed uploads, send outbox, drop old leads (D6)
-- [ ] Restore from a backup tried once and written down (the monthly "Restore drill" workflow is built; run it once, `launch.md` Part G2)
-- [ ] Meta: Pixel and Conversions API tested in Test events (`launch.md` Part F)
-- [ ] Super Admin set up: platform admin flag, Setup values (`launch.md` Part D3)
+- [ ] Restore from a backup tried once and written down (the monthly "Restore drill" workflow is built; its only run, 2026-12-01, skipped every step because there is no live database yet; run it once in `launch.md` Part G2)
+- [x] Meta: Pixel and Conversions API tested in Test events on staging, all 8 events, with the Digital Hub portfolio (`launch.md` Part F, T163, 2026-12-14); live gets the same values in Part G3/G4
+- [x] Super Admin set up on staging: platform admin flag, Setup values (`launch.md` Part D3); repeat on live in Part G6
 - [ ] Terms and privacy notices checked by someone who knows RA 10173; breach plan written
 
 ### 5.2 Launch acceptance (on a real phone)
