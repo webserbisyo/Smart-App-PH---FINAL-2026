@@ -207,6 +207,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Terms of service and Privacy notice for shop owners, linked from sign-up; authenticator reload note (T165, 2026-12-14)
 - [x] Editor preview shows examples in a new shop's empty parts (banners, announcement, products, stamp card), never published (T166, 2026-12-14)
 - [x] Editor on tablets and computers: page buttons in the top bar, taller preview (T167, 2026-12-14)
+- [x] Public Starter plan page at /plans, linked from the platform home and Settings › Plan (T168, 2026-12-14)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate (code built in T160, 2026-12-12); left: Enforce SSL on live Supabase (`launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off

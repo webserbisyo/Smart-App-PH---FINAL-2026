@@ -5,6 +5,7 @@ import {
   PLATFORM_TERMS_PATH,
   legalWords,
 } from '@smartapp/core/legal-words.js';
+import { PLANS_PATH, planWords } from '@smartapp/core/plan-words.js';
 import { Button } from '@smartapp/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@smartapp/ui/components/card';
 
@@ -39,6 +40,9 @@ export default function PlatformPage() {
               render={<a href={SAMPLES_PATH} />}
             >
               {samplesWords.platformLink}
+            </Button>
+            <Button size="lg" variant="ghost" nativeButton={false} render={<a href={PLANS_PATH} />}>
+              {planWords.seePlan}
             </Button>
           </div>
         </CardContent>
