@@ -35,7 +35,11 @@ const PersonSchema = z.object({
   full_name: z.string().nullable(),
   phone: z.string().nullable(),
 });
-const LeadSchema = z.object({ fbp: z.string().nullable(), fbc: z.string().nullable() });
+const LeadSchema = z.object({
+  id: z.string(),
+  fbp: z.string().nullable(),
+  fbc: z.string().nullable(),
+});
 const CountSchema = z.object({ n: z.coerce.number() });
 
 /**
@@ -211,7 +215,7 @@ export class OwnerPlanService {
     );
     const p = PersonSchema.array().parse(profile.rows)[0];
     const lead = await this.db.tx.execute(sql`
-      select fbp, fbc from public.signup_leads where tenant_id = ${this.db.shopId}::uuid
+      select id, fbp, fbc from public.signup_leads where tenant_id = ${this.db.shopId}::uuid
       order by created_at desc limit 1`);
     const l = LeadSchema.array().parse(lead.rows)[0];
     return {
@@ -219,7 +223,8 @@ export class OwnerPlanService {
       phone: p?.phone ?? null,
       fullName: p?.full_name ?? user.fullName,
       city,
-      externalId: user.id,
+      // The lead's id when there is one, as on Lead (review 12-14 #4).
+      externalId: l?.id ?? user.id,
       fbp: l?.fbp ?? null,
       fbc: l?.fbc ?? null,
     };

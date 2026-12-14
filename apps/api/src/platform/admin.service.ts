@@ -56,8 +56,10 @@ import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminReader } from './admin-reader.js';
 import { MetaSender } from './meta-sender.js';
 import { PlanReader, day, iso, type PlanBookRow } from './plan-reader.js';
-import { TrackWriter, type TrackPerson } from './track-writer.js';
+import { TrackWriter, hashedUserData, type TrackPerson } from './track-writer.js';
 
+// The made-up person on Tracking's test event: a reserved test address that never gets mail.
+const TEST_EVENT_EMAIL = 'meta-test@example.com';
 const TimeSchema = z.union([z.string(), z.date()]);
 // The events wait a minute past Undo's 10, so a late Undo never races the sender.
 const HOLD_MS = UNDO_APPROVAL_MS + 60_000;
@@ -799,13 +801,20 @@ export class AdminService {
     return this.reader.tracking();
   }
 
-  /** One PageView marked as a test, for Events Manager's Test events tab. */
+  /**
+   * One PageView marked as a test, for Events Manager's Test events tab. Meta refuses an event with no
+   * customer details, so it carries a made-up test person (review 12-14 #3), hashed like any other.
+   */
   async sendTestEvent(): Promise<TrackingSummary> {
     const id = randomUUID();
+    const person = JSON.stringify(
+      hashedUserData({ email: TEST_EVENT_EMAIL, externalId: `test-${id}` }),
+    );
     await this.db.tx.execute(sql`
-      insert into public.track_events (event_id, name, via, status, test, action_source, caused_by)
+      insert into public.track_events (event_id, name, via, status, test, action_source, caused_by,
+        user_data)
       values (${metaEventId('PageView', `test-${id}`)}, 'PageView', 'server', 'queued', true,
-        'system_generated', 'admin')`);
+        'system_generated', 'admin', ${person}::jsonb)`);
     await this.audit(null, 'tracking.test', null);
     this.db.afterCommit(async () => {
       await this.meta.sendDue();
@@ -1045,10 +1054,11 @@ export class AdminService {
   /** Who Meta matches for the shop's owner (their email, mobile, name, city and our id for them). */
   private async ownerPerson(shopId: string, city: string): Promise<TrackPerson> {
     const result = await this.db.tx.execute(sql`
-      select tm.user_id, p.full_name, coalesce(p.phone, l.phone) as phone, l.fbp, l.fbc, l.email
+      select tm.user_id, p.full_name, coalesce(p.phone, l.phone) as phone, l.id as lead_id, l.fbp, l.fbc,
+        l.email
       from public.tenant_members tm
       left join public.profiles p on p.id = tm.user_id
-      left join lateral (select sl.phone, sl.fbp, sl.fbc, sl.email from public.signup_leads sl
+      left join lateral (select sl.id, sl.phone, sl.fbp, sl.fbc, sl.email from public.signup_leads sl
         where sl.tenant_id = tm.tenant_id order by sl.created_at desc limit 1) l on true
       where tm.tenant_id = ${shopId}::uuid and tm.role = 'owner' order by tm.created_at limit 1`);
     const row = z
@@ -1057,6 +1067,7 @@ export class AdminService {
           user_id: z.string(),
           full_name: z.string().nullable(),
           phone: z.string().nullable(),
+          lead_id: z.string().nullable(),
           fbp: z.string().nullable(),
           fbc: z.string().nullable(),
           email: z.string().nullable(),
@@ -1070,7 +1081,8 @@ export class AdminService {
       phone: row.phone,
       fullName: row.full_name,
       city,
-      externalId: row.user_id,
+      // The lead's id when there is one, as on Lead (review 12-14 #4).
+      externalId: row.lead_id ?? row.user_id,
       fbp: row.fbp,
       fbc: row.fbc,
     };

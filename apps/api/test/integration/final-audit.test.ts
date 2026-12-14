@@ -164,6 +164,12 @@ describe('final audit: Super Admin', () => {
     await adminAgent.post('/admin/tracking/test').send({}).expect(200);
     await adminAgent.post('/admin/tracking/test').send({}).expect(200);
     expect(await visits()).toBe(before);
+    // Meta refuses an event with no customer details (review 12-14 #3): the test event has a made-up one.
+    expect(
+      await count(sql`select count(*) as n from public.track_events
+        where event_id like 'pv:test-%' and user_data ? 'em' and user_data ? 'external_id'
+          and created_at > now() - interval '1 minute'`),
+    ).toBeGreaterThanOrEqual(2);
   });
 
   // ---------------------------------------------------------------- payments, Undo and dates

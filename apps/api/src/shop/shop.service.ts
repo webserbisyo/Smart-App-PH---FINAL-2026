@@ -21,7 +21,7 @@ import {
   type SignupLeadResult,
   type TrackInput,
 } from '@smartapp/core';
-import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
@@ -255,7 +255,8 @@ export class ShopService {
         phone: lead?.phone ?? null,
         fullName: user.fullName,
         city: input.shop.city,
-        externalId: user.id,
+        // One id for the person on every step (review 12-14 #4): the lead's, as Meta first heard it on Lead.
+        externalId: lead?.id ?? user.id,
         fbp: input.fbp ?? fromLead?.fbp ?? null,
         fbc: input.fbc ?? fromLead?.fbc ?? null,
       },
@@ -290,6 +291,10 @@ export class ShopService {
       .where(eq(tenants.id, shopId));
     const helping = this.db.helping !== null;
     const cookies = await this.leadCookies(shopId);
+    const [owner] = await this.db.tx
+      .select({ phone: profiles.phone })
+      .from(profiles)
+      .where(eq(profiles.id, user.id));
     await this.track.write({
       name: 'SubmitApplication',
       eventId: metaEventId('SubmitApplication', shopId),
@@ -298,9 +303,10 @@ export class ShopService {
       tenantId: shopId,
       person: {
         email: user.email,
+        phone: owner?.phone ?? null,
         fullName: user.fullName,
         city: shop?.city ?? null,
-        externalId: user.id,
+        externalId: cookies?.id ?? user.id,
         fbp: cookies?.fbp ?? null,
         fbc: cookies?.fbc ?? null,
       },
@@ -320,11 +326,12 @@ export class ShopService {
   /** Meta's own cookies from the shop's sign-up lead, so later events match the same person. */
   private async leadCookies(
     shopId: string,
-  ): Promise<{ fbp: string | null; fbc: string | null } | null> {
+  ): Promise<{ id: string; fbp: string | null; fbc: string | null } | null> {
     const [lead] = await this.db.tx
-      .select({ fbp: signupLeads.fbp, fbc: signupLeads.fbc })
+      .select({ id: signupLeads.id, fbp: signupLeads.fbp, fbc: signupLeads.fbc })
       .from(signupLeads)
       .where(eq(signupLeads.tenantId, shopId))
+      .orderBy(desc(signupLeads.createdAt))
       .limit(1);
     return lead ?? null;
   }

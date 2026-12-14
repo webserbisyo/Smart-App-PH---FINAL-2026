@@ -314,7 +314,6 @@ export function SignupForm({
     try {
       await createAction.run(async () => {
         const eventId = newEventId('CompleteRegistration');
-        pixelTrack('CompleteRegistration', eventId);
         try {
           await register.mutateAsync({
             leadId,
@@ -338,6 +337,9 @@ export function SignupForm({
           }
           throw err;
         }
+        // Only once the shop is really made (review 12-14 #1): a failed try or a second tap counts nothing.
+        // Same id as the server's copy, so Meta still counts it once.
+        pixelTrack('CompleteRegistration', eventId);
         // The ready moment (T108): the reward confetti, then the dashboard.
         void rewardReady();
         notify({
