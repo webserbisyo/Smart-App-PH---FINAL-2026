@@ -8,6 +8,7 @@ import {
   CirclePauseIcon,
   ClockIcon,
   DownloadIcon,
+  ExternalLinkIcon,
   GiftIcon,
   HardDriveIcon,
   HourglassIcon,
@@ -36,6 +37,7 @@ import {
   type PlanPaymentStatus,
   type PlanStatus,
 } from '@smartapp/core';
+import { PLANS_PATH, planWords } from '@smartapp/core/plan-words.js';
 import {
   errorCodeOf,
   useMarkPlanChatSeen,
@@ -72,6 +74,7 @@ import {
   type OutboxLine,
   type SendPhotoInput,
 } from '@/app/billing-thread';
+import { env } from '@/app/env';
 import { ImageUploadRow, type UploadedImage } from '@/app/image-upload-row';
 import { Notice, type NoticeTone } from '@/app/notice';
 import { orderPhotoSrc } from '@/app/orders/order-photo';
@@ -282,6 +285,21 @@ function PlanView({ plan }: { plan: Plan }) {
               </li>
             ))}
           </ul>
+          <Button
+            variant="outline"
+            className="h-11 self-start"
+            nativeButton={false}
+            render={
+              <a
+                href={`${env.VITE_STOREFRONT_URL}${PLANS_PATH}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+          >
+            {planWords.seeEverything}
+            <ExternalLinkIcon />
+          </Button>
         </SettingsCard>
       ) : null}
 

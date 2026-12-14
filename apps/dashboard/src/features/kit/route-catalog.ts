@@ -93,6 +93,7 @@ export const GUEST_ROUTES: readonly CatalogRoute[] = [
 export const PLATFORM_ROUTES: readonly CatalogRoute[] = [
   { path: '/', open: '/', label: 'Platform page', scan: true },
   { path: '/samples', open: '/samples', label: 'Sample shops (T109)', scan: true },
+  { path: '/plans', open: '/plans', label: 'Starter plan (T168)', scan: true },
   { path: '/terms', open: '/terms', label: 'Terms of service (T165)', scan: true },
   {
     path: '/privacy',
