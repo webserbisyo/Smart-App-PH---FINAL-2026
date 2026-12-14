@@ -66,4 +66,4 @@ Area order in phase 4: shops and settings, catalog, orders and payments, members
 
 ## 6. Done before the first paying shop
 
-Prod Supabase project with backups (the dev project becomes staging); Resend SMTP with email confirmation on; Railway API on its domain; Vercel Pro and domains; branch protection on `main`; privacy notice reviewed; 30-day proof deletion job (T66); price decided (Starter ₱399, T67, T92, T136); plan payments approved by the founder; Meta, Super Admin and the other by-hand steps in `docs/launch.md`.
+Prod Supabase project with backups (the dev project becomes staging); Resend SMTP with email confirmation on; Railway API on its domain; Vercel Pro and domains; live deploys wait for green checks (Railway Wait for CI, Vercel Deployment Checks; T118 Q15 replaced branch protection); privacy notice reviewed; 30-day proof deletion job (T66); price decided (Starter ₱399, T67, T92, T136); plan payments approved by the founder; Meta, Super Admin and the other by-hand steps in `docs/launch.md`.

@@ -5,14 +5,16 @@ How Smart App PH measures which Facebook ads bring paying shops. This is about o
 Decision T118 (2026-11-26) settled the rules for manual payments; they are built (phase 7) and replace the
 older text here. Design and research: `phases-7-9.md` section 4.
 
-## 1. Status (2026-11-26)
+## 1. Status (2026-12-14)
+
+Tested live on staging on 2026-12-14: all 8 events reached Meta's Test events, PageView, Lead and CompleteRegistration deduplicated between browser and server (T163). Portfolio Digital Hub, dataset "Smart App PH", domain `webserbisyo.com` verified. Live gets the same values in `launch.md` Part G.
 
 | Item                              | Status                                                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Screens                           | Sign-up page and Super Admin › Tracking on the API (`VITE_API_AREAS` includes `platform`)                                                      |
 | Tables                            | `track_events` with event time, action source, who caused it, the owner's IP and browser until sent (`20261201100000_platform_tracking.sql`)   |
 | NestJS routes and the sending job | Built: `apps/api/src/platform` (`track-writer.ts`, `meta-sender.ts`, `meta-graph.ts`), tested on the local database with a recording Graph API |
-| What reaches Meta                 | Nothing until `META_PIXEL_ID` and `META_CAPI_TOKEN` are set on Railway and Tracking › Sending is on                                            |
+| What reaches Meta                 | Staging: set and tested (T163). Live: nothing until `META_PIXEL_ID` and `META_CAPI_TOKEN` are set on Railway live and Tracking › Sending is on |
 | Graph API version                 | `v27.0`, set by `META_GRAPH_VERSION`                                                                                                           |
 
 ## 2. Events
