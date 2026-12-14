@@ -77,12 +77,20 @@ jobs:
         if: steps.when.outputs.go == 'true'
         run: pnpm exec supabase db start
 
+      # The migrations seed a few rows (reserved_slugs, platform_settings, ...); the dump has them too, so
+      # the throwaway tables are emptied first, in the same transaction (the first real run on 2026-12-14
+      # stopped on a duplicate platform_settings row).
       - name: Restore the dump into it
         if: steps.when.outputs.go == 'true'
+        env:
+          EMPTY_SQL: >-
+            do $$ begin execute (select 'truncate table ' || string_agg(format('public.%I', table_name), ', ')
+            || ' cascade' from information_schema.tables where table_schema = 'public'
+            and table_type = 'BASE TABLE'); end $$
         run: |
           docker run --rm --network host -v "$RUNNER_TEMP:/drill" postgres:17-alpine \
             psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 --single-transaction \
-            -c 'set session_replication_role = replica' -f /drill/data.sql > /dev/null
+            -c "$EMPTY_SQL" -c 'set session_replication_role = replica' -f /drill/data.sql > /dev/null
           rm -f "$RUNNER_TEMP/data.sql"
           docker run --rm --network host postgres:17-alpine psql "$LOCAL_DB_URL" -At -c "$COUNT_SQL" > "$RUNNER_TEMP/restored-counts.txt"
 

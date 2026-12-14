@@ -78,6 +78,7 @@ export * from './rules/news-words.js';
 export * from './rules/platform.js';
 export * from './demo/rhythm.js';
 export { SHOP_PACKS } from './demo/packs/index.js';
+export type { ExamplePart, WithExamples } from './demo/examples.js';
 export {
   TEST_SHOP_PACKS,
   TEST_SHOP_SLUGS,

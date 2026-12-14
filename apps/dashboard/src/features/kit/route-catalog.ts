@@ -93,6 +93,13 @@ export const GUEST_ROUTES: readonly CatalogRoute[] = [
 export const PLATFORM_ROUTES: readonly CatalogRoute[] = [
   { path: '/', open: '/', label: 'Platform page', scan: true },
   { path: '/samples', open: '/samples', label: 'Sample shops (T109)', scan: true },
+  { path: '/terms', open: '/terms', label: 'Terms of service (T165)', scan: true },
+  {
+    path: '/privacy',
+    open: '/privacy',
+    label: 'Privacy notice for shop owners (T165)',
+    scan: true,
+  },
 ];
 
 /** Storefront pages inside one shop; each path follows /<shop slug>. */

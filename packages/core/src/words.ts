@@ -4566,6 +4566,8 @@ export const editorPreviewWords = {
   bannerDescription: 'Add one line',
   bannerTitleAria: (n: number) => `Banner ${n} title`,
   bannerDescriptionAria: (n: number) => `Banner ${n} line`,
+  // Example content in the empty parts (T166): a note at the bottom of the preview while it shows.
+  examplesNote: 'Examples fill your empty parts. Customers never see them.',
 } as const;
 
 export const editorWords = {
@@ -4619,6 +4621,10 @@ export const editorWords = {
     tipBody:
       'in the preview to change it. Changes save by themselves; customers see them after you press Publish.',
     hideTip: 'Hide tip',
+    // Example content in the preview (T166).
+    examples: 'Show examples',
+    examplesHint: 'Sample banners and products fill your empty parts. Only you see them.',
+    samplesLink: 'See a finished sample shop',
     pickTitle: 'Pick a part of your shop',
     pickBody:
       'Tap a part in the preview or in this list. The blue outline shows what you’re editing.',
@@ -5023,8 +5029,13 @@ export const signupWords = {
     phoneBad: 'Type a PH mobile number, like 0917 555 0142.',
     passwordBad: 'Use at least 8 characters.',
     terms: 'I agree to the Terms and the Privacy notice.',
+    // The same sentence with both names as links (T165), opening in a new tab so the form stays filled.
+    termsStart: 'I agree to the',
     termsLink: 'Terms',
+    termsAnd: 'and the',
     privacyLink: 'Privacy notice',
+    termsEnd: '.',
+    opensNewTab: '(opens in a new tab)',
     termsBad: 'Tick the box to agree before you continue.',
     next: 'Send my code',
     nexting: 'Sending your code',
@@ -5369,6 +5380,9 @@ export const secondStepWords = {
   scan: 'Scan this QR with the app',
   orType: 'Or type this key in the app',
   copyKey: 'Copy key',
+  // Every visit to this page makes a new key (T165): an older scan never works.
+  newKeyNote:
+    'This page makes a new code each time it opens. Scanned an older one? Delete it in the app and scan this one.',
   codeTitle: 'Type the code from your authenticator app',
   codeLine: 'Open the app on your phone and type the 6 digits it shows for Smart App PH.',
   codeLabel: '6-digit code',

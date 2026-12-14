@@ -16,14 +16,17 @@ import {
   type PreviewPage,
   type PublicShop,
   type StorefrontContent,
+  type WithExamples,
 } from '@smartapp/core';
 import { StorefrontDataProvider } from '@smartapp/data';
 import { shopAdapters } from '@/features/shell/shop-adapters';
 import { useNow } from '@smartapp/data';
 import type { DataSource } from '@smartapp/data/env';
+import { withExamples } from '@smartapp/core/demo/examples.js';
 import { AppToaster } from '@smartapp/ui/compositions/app-toaster';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
+import { SparklesIcon } from 'lucide-react';
 import type { BannerTextSlots } from '../../home/components/home-banners';
 import { HomeSections } from '../../home/components/home-sections';
 import { SplashScreen } from '../../install/components/app-splash';
@@ -237,14 +240,23 @@ export function PreviewApp({
   const scrollTo = useRef<EditorSection | null>(null);
   // Goes up on every select from the Editor, so the same part scrolls into view again (the frame resized).
   const [scrollTick, setScrollTick] = useState(0);
+  // Example content in the empty parts (T166): on unless the Editor says off. Imported here and nowhere
+  // else, so only this page (opened inside the Editor, never by customers) carries the two sample shops.
+  // A lazy import() regrouped every shop page's first JavaScript past the 300 KB budget (T31).
+  const [examplesOn, setExamplesOn] = useState(true);
 
-  const shop = useMemo<PublicShop>(
+  const drafted = useMemo<PublicShop>(
     () =>
       content
         ? { ...initialShop, storefront: applyContent(initialShop.storefront, content) }
         : initialShop,
     [content, initialShop],
   );
+  const filled = useMemo<WithExamples>(
+    () => (examplesOn ? withExamples(drafted) : { shop: drafted, parts: [] }),
+    [drafted, examplesOn],
+  );
+  const shop = filled.shop;
   const look = shop.storefront.look;
 
   // Messages from the Editor; then say we are ready, so it sends the draft.
@@ -274,6 +286,9 @@ export function PreviewApp({
           break;
         case 'opening':
           setOpeningRun(message.run);
+          break;
+        case 'examples':
+          setExamplesOn(message.on);
           break;
       }
     };
@@ -407,6 +422,15 @@ export function PreviewApp({
                 }
               />
             </ShopShell>
+            {filled.parts.length > 0 && (page === 'home' || page === 'menu') ? (
+              <p
+                role="note"
+                className="pointer-events-none fixed inset-x-4 bottom-28 z-40 mx-auto flex max-w-sm items-center justify-center gap-1.5 rounded-full bg-foreground/85 px-3 py-1.5 text-center text-xs font-medium text-background shadow-md"
+              >
+                <SparklesIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                {W.examplesNote}
+              </p>
+            ) : null}
           </ShopProvider>
         </AppToaster>
       </StorefrontDataProvider>

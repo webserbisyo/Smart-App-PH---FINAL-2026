@@ -98,6 +98,8 @@ export const EditorToPreviewSchema = z.discriminatedUnion('type', [
   z.object({ channel, type: z.literal('banner'), index: z.number().int().min(0).max(2) }),
   z.object({ channel, type: z.literal('page'), page: PreviewPageEnum }),
   z.object({ channel, type: z.literal('opening'), run: z.number().int().min(1) }),
+  // Example content in the empty parts (T166), on unless the owner turns it off.
+  z.object({ channel, type: z.literal('examples'), on: z.boolean() }),
 ]);
 export type EditorToPreview = z.infer<typeof EditorToPreviewSchema>;
 
