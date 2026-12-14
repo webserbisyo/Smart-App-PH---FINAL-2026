@@ -41,12 +41,28 @@ function fbtraceOf(body: unknown): string | null {
   return null;
 }
 
-function errorCodeOf(body: unknown): number | null {
+function errorFieldOf(body: unknown, field: 'code' | 'is_transient'): unknown {
   if (typeof body !== 'object' || body === null) return null;
   const error: unknown = Reflect.get(body, 'error');
   if (typeof error !== 'object' || error === null) return null;
-  const code: unknown = Reflect.get(error, 'code');
+  return Reflect.get(error, field);
+}
+
+function errorCodeOf(body: unknown): number | null {
+  const code = errorFieldOf(body, 'code');
   return typeof code === 'number' ? code : null;
+}
+
+// Graph API answers that mean "try again later", often sent as HTTP 400 (review 12-14 #2): 1 and 2 are
+// Meta's own trouble, 4, 17, 32, 613 and 80004 are rate limits. Meta also marks any passing error
+// `is_transient`.
+const RETRY_CODES: ReadonlySet<number> = new Set([1, 2, 4, 17, 32, 613, 80004]);
+
+export function metaShouldRetry(status: number, body: unknown): boolean {
+  if (status === 429 || status >= 500) return true;
+  if (errorFieldOf(body, 'is_transient') === true) return true;
+  const code = errorCodeOf(body);
+  return code !== null && RETRY_CODES.has(code);
 }
 
 export class HttpMetaGraph extends MetaGraph {
@@ -83,7 +99,7 @@ export class HttpMetaGraph extends MetaGraph {
       const code = errorCodeOf(body);
       if (code === 190 || code === 102 || code === 463 || response.status === 401)
         return { kind: 'token', fbtraceId };
-      if (response.status === 429 || response.status >= 500) return { kind: 'retry', fbtraceId };
+      if (metaShouldRetry(response.status, body)) return { kind: 'retry', fbtraceId };
       return { kind: 'rejected', fbtraceId };
     } catch {
       return { kind: 'retry', fbtraceId: null };

@@ -202,6 +202,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Install for everyone: top bar install icon for guests, guest Get the app, App link QR in Share my shop, App poster (T161, 2026-12-12)
 - [x] One shared tab bar for every screen + guard test (T161b, 2026-12-12)
 - [x] Billing and Super Admin fixes before Meta: late approval dates, reject refresh, reminder lines, rejected notice, Checking chip, Today once per payment, Starter plan catalog (T162, 2026-12-13)
+- [x] Meta review fixes after the Part F live test: Complete registration after the shop is made, retry rate limits, test event with a test person, one external_id per person, phone on Submit application (T163, 2026-12-14)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate; Enforce SSL on live Supabase (T142, to-do in `launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off
