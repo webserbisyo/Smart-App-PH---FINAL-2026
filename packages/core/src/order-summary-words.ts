@@ -21,6 +21,16 @@ export const orderSummaryWords = {
   receipt: (url: string) => `Receipt: ${url}`,
 } as const;
 
+// The state line at the top of the customer's paper slip and saved picture (T170) when the order is over
+// without being made; a live order shows its payment word (Paid, Unpaid, To verify, Pay on delivery).
+export const slipStateWords = {
+  cancelled: 'Cancelled',
+  cancelledRefunded: 'Cancelled · Refunded',
+  expired: 'Expired · Not placed',
+  // The receipt's Save image while the picture is still on its way (T170).
+  making: 'Making your picture…',
+} as const;
+
 // The receipt's contact card and the chat's locked box (T154): Messenger and Call side by side.
 export const receiptContactWords = {
   title: 'Questions about your order?',

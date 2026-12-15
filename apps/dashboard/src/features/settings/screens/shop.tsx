@@ -31,6 +31,7 @@ import { Textarea } from '@smartapp/ui/components/textarea';
 import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { useQrPoster } from '@/app/qr-poster';
+import { appIconUrl } from '@/app/app-qr';
 import { useShop } from '@/app/shop';
 import { storefrontAppUrl } from '@/app/shop-link';
 import { storefrontUrl } from '@/app/use-nav-items';
@@ -115,10 +116,12 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
   // The app poster (T161) promises the welcome stamp only while the stamp card gives one.
   const stampCard = useStampCard();
   const stamp = stampCard.data ? welcomeStampOffered(stampCard.data) : false;
-  const appPoster = useQrPoster(settings.shop.name, storefrontAppUrl(shop.slug), {
-    app: true,
-    stamp,
-  });
+  const appPoster = useQrPoster(
+    settings.shop.name,
+    storefrontAppUrl(shop.slug),
+    { app: true, stamp },
+    appIconUrl(shop.slug),
+  );
 
   const problems = {
     name: draft.name.trim() ? undefined : W.nameRequired,

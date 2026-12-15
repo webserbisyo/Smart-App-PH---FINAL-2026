@@ -14,6 +14,7 @@ import {
   MoreHorizontalIcon,
   PhoneIcon,
   PrinterIcon,
+  ImageDownIcon,
   TruckIcon,
   XIcon,
 } from 'lucide-react';
@@ -1407,6 +1408,13 @@ function PanelFooter({
           <DropdownMenuItem onClick={() => printer.print(order.id, order.memberStamps)}>
             <PrinterIcon />
             {w.printTicket}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={printer.isPrinting}
+            onClick={() => printer.save(order.id, order.memberStamps)}
+          >
+            <ImageDownIcon />
+            {w.saveTicket}
           </DropdownMenuItem>
           {canCancel(order.status) ? (
             <>

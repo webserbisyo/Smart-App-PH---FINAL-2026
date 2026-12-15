@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   orderSummaryText,
+  slipState,
   slipTotals,
   SUMMARY_MAX_LINES,
   telHref,
@@ -141,5 +142,42 @@ describe('slipTotals (12-08)', () => {
     expect(
       slipTotals({ subtotal: 6000, discount: 0, deliveryFee: 0, total: 6000 }).after,
     ).toBeNull();
+  });
+});
+
+describe('slipState (T170)', () => {
+  const totals = { subtotal: 46700, discount: 0, deliveryFee: 0, total: 46700 };
+  const base = { type: 'pickup' as const, totals, refund: null };
+  it('says cancelled or expired first and hides the code', () => {
+    expect(
+      slipState({
+        ...base,
+        status: 'cancelled',
+        paymentMethod: 'gcash',
+        paymentStatus: 'refunded',
+      }),
+    ).toEqual({ word: 'Cancelled · Refunded', void: true });
+    expect(
+      slipState({ ...base, status: 'cancelled', paymentMethod: 'cash', paymentStatus: 'unpaid' }),
+    ).toEqual({ word: 'Cancelled', void: true });
+    expect(
+      slipState({ ...base, status: 'expired', paymentMethod: 'gcash', paymentStatus: 'unpaid' })
+        .void,
+    ).toBe(true);
+  });
+  it('shows the payment word while the order is live', () => {
+    expect(
+      slipState({ ...base, status: 'placed', paymentMethod: 'cash', paymentStatus: 'unpaid' }).word,
+    ).toBe('Unpaid');
+    expect(
+      slipState({ ...base, status: 'placed', paymentMethod: 'cod', paymentStatus: 'unpaid' }).word,
+    ).toBe('Pay on delivery');
+    expect(
+      slipState({ ...base, status: 'placed', paymentMethod: 'gcash', paymentStatus: 'pending' })
+        .word,
+    ).toBe('To verify');
+    expect(
+      slipState({ ...base, status: 'completed', paymentMethod: 'gcash', paymentStatus: 'paid' }),
+    ).toEqual({ word: 'Paid', void: false });
   });
 });

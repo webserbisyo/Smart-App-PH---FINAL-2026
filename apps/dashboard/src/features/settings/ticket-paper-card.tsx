@@ -48,6 +48,7 @@ export function TicketPaperCard() {
           ))}
         </ToggleGroup>
         <p className="text-xs text-muted-foreground">{W.paperHelp[paper]}</p>
+        <p className="text-xs text-muted-foreground">{W.printerNote}</p>
       </div>
     </SettingsCard>
   );

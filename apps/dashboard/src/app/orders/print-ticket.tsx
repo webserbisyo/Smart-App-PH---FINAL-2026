@@ -1,15 +1,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardOrder, OwnerOrder } from '@smartapp/core';
-import {
-  errorWords,
-  formatClock,
-  formatManila,
-  formatPeso,
-  formatPhPhone,
-  manilaDate,
-  ordersWords,
-} from '@smartapp/core';
+import { errorWords, formatPeso, formatPhPhone, ordersWords } from '@smartapp/core';
 import { errorCodeOf, useOrderDetail } from '@smartapp/data';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { notify } from '@smartapp/ui/compositions/notify';
@@ -21,7 +13,14 @@ import { storefrontUrl } from '../shop-link.js';
 import { useShop } from '../shop.js';
 import { useTicketPaper } from './ticket-paper.js';
 import { orderNoLabel } from './order-ticket-label.js';
-import { lineDetails, ticketPaymentLine } from './ticket-lines.js';
+import {
+  clockOrDay,
+  lineDetails,
+  ticketIsVoid,
+  ticketPaymentLine,
+  ticketStateLine,
+  ticketWho,
+} from './ticket-lines.js';
 
 /** The customer's receipt link, the same one the QR on their phone opens. */
 export function receiptLink(slug: string, token: string): string {
@@ -37,13 +36,6 @@ export interface PrintTicketProps {
   memberStamps?: BoardOrder['memberStamps'] | undefined;
   /** Called once the QR is drawn (or failed), so printing waits for it. */
   onReady?: (() => void) | undefined;
-}
-
-/** "12:04 AM" today, "Sat, Nov 29, 3:30 PM" on any other day. */
-function clockOrDay(value: string, now: Date): string {
-  return manilaDate(value) === manilaDate(now)
-    ? formatClock(value)
-    : formatManila(value, 'datetime');
 }
 
 function Divider() {
@@ -87,13 +79,9 @@ export function PrintTicket({
   }, [order.lines, order.totals.deliveryFee]);
 
   const paymentLine = ticketPaymentLine(order);
-  const who = memberStamps
-    ? P.memberStamps(memberStamps.have, memberStamps.goal)
-    : order.isMember
-      ? ordersWords.ticket.member
-      : order.isFirstOrder
-        ? ordersWords.ticket.firstOrder
-        : null;
+  const stateLine = ticketStateLine(order);
+  const isVoid = ticketIsVoid(order);
+  const who = ticketWho(order, memberStamps);
   const note = order.note?.trim();
   const discountProps =
     totals.discount > 0 ? { taxLabel: P.discount, tax: formatPeso(-totals.discount) } : {};
@@ -106,6 +94,13 @@ export function PrintTicket({
         <p className="text-3xl font-bold tabular-nums">{orderNoLabel(order.orderNo)}</p>
         <p className="text-base font-bold uppercase">{ordersWords.types[order.type]}</p>
       </div>
+      {/* What the order and its payment are now (T170): a thick box the kitchen can't miss. */}
+      <p
+        data-slot="print-ticket-state"
+        className="mt-2 border-2 border-border-strong px-2 py-1 text-center text-sm font-bold"
+      >
+        {stateLine}
+      </p>
       <p className="mt-1 text-sm font-semibold">{P.due(clockOrDay(order.dueAt, now))}</p>
       <p className="text-xs">{P.placed(clockOrDay(order.placedAt, now))}</p>
       <Divider />
@@ -158,8 +153,12 @@ export function PrintTicket({
               <QRCodeSvg />
             </QRCode>
             <div className="flex flex-col items-center">
-              <p className="text-xs">{P.code(order.type)}</p>
-              <p className="text-3xl font-bold tracking-widest">{order.pickupCode}</p>
+              {isVoid ? null : (
+                <>
+                  <p className="text-xs">{P.code(order.type)}</p>
+                  <p className="text-3xl font-bold tracking-widest">{order.pickupCode}</p>
+                </>
+              )}
               <p className="text-xs">{P.scan}</p>
             </div>
           </div>
@@ -229,23 +228,99 @@ function PrintJob({
 }
 
 /**
- * Print one order's ticket through the browser print dialog. The full order loads first (every line),
- * then the ticket mounts at the end of <body> and the dialog opens once its QR is drawn.
+ * Save one order's ticket as a picture (T170): the full order loads (usually already there from the open
+ * panel), the picture is drawn on a canvas at the roll's width, then the phone's share sheet (Save Image)
+ * or, on a computer, a download.
+ */
+function SaveJob({
+  slug,
+  orderId,
+  memberStamps,
+  onDone,
+}: {
+  slug: string;
+  orderId: string;
+  memberStamps: BoardOrder['memberStamps'] | undefined;
+  onDone: () => void;
+}) {
+  const shop = useShop();
+  const paper = useTicketPaper();
+  const { data, isError, error } = useOrderDetail(slug, orderId);
+  const started = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!isError) return;
+    notify({ title: errorWords(errorCodeOf(error)), tone: 'error' });
+    onDone();
+  }, [isError, error, onDone]);
+
+  React.useEffect(() => {
+    if (!data || started.current) return;
+    started.current = true;
+    void (async () => {
+      try {
+        const [{ drawTicketPicture }, { savePicture }] = await Promise.all([
+          import('./ticket-picture.js'),
+          import('@smartapp/ui/lib/save-qr'),
+        ]);
+        const blob = await drawTicketPicture({
+          order: data,
+          shopName: shop.name,
+          receiptUrl: receiptLink(data.slug, data.token),
+          now: new Date(),
+          memberStamps,
+          paper,
+        });
+        await savePicture(blob, `ticket-${orderNoLabel(data.orderNo).replace('#', '')}`, {
+          phoneOnly: true,
+        });
+      } catch {
+        notify({ title: ordersWords.detail.saveTicketFailed, tone: 'error' });
+      } finally {
+        onDone();
+      }
+    })();
+  }, [data, shop.name, memberStamps, paper, onDone]);
+
+  return null;
+}
+
+type TicketJob = {
+  kind: 'print' | 'save';
+  orderId: string;
+  memberStamps: BoardOrder['memberStamps'] | undefined;
+  n: number;
+};
+
+/**
+ * Print one order's ticket through the browser print dialog, or save it as a picture (T170). For print the
+ * full order loads first (every line), then the ticket mounts at the end of <body> and the dialog opens
+ * once its QR is drawn.
  */
 export function usePrintTicket(slug: string) {
-  const [job, setJob] = React.useState<{
-    orderId: string;
-    memberStamps: BoardOrder['memberStamps'] | undefined;
-    n: number;
-  } | null>(null);
-  const print = React.useCallback((orderId: string, memberStamps?: BoardOrder['memberStamps']) => {
-    setJob((prev) => ({ orderId, memberStamps, n: (prev?.n ?? 0) + 1 }));
-  }, []);
+  const [job, setJob] = React.useState<TicketJob | null>(null);
+  const start = React.useCallback(
+    (kind: TicketJob['kind'], orderId: string, memberStamps?: BoardOrder['memberStamps']) => {
+      setJob((prev) => ({ kind, orderId, memberStamps, n: (prev?.n ?? 0) + 1 }));
+    },
+    [],
+  );
+  const print = React.useCallback(
+    (orderId: string, memberStamps?: BoardOrder['memberStamps']) =>
+      start('print', orderId, memberStamps),
+    [start],
+  );
+  const save = React.useCallback(
+    (orderId: string, memberStamps?: BoardOrder['memberStamps']) =>
+      start('save', orderId, memberStamps),
+    [start],
+  );
   const done = React.useCallback(() => setJob(null), []);
+  const Job = job?.kind === 'save' ? SaveJob : PrintJob;
   const node =
     job && typeof document !== 'undefined'
       ? createPortal(
-          <PrintJob
+          <Job
             key={job.n}
             slug={slug}
             orderId={job.orderId}
@@ -255,5 +330,5 @@ export function usePrintTicket(slug: string) {
           document.body,
         )
       : null;
-  return { print, isPrinting: job !== null, node };
+  return { print, save, isPrinting: job !== null, node };
 }

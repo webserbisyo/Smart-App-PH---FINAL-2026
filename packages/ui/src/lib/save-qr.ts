@@ -24,16 +24,28 @@ async function qrPng(src: string): Promise<Blob> {
 
 /** The share sheet's "Save image" where the phone has one, otherwise a download. */
 export async function saveQr(src: string, name: string): Promise<'saved' | 'cancelled'> {
-  const file = new File([await qrPng(src)], `${name.replace(/[^\w -]/g, '')}.png`, {
-    type: 'image/png',
-  });
-  if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+  return savePicture(await qrPng(src), name);
+}
+
+/**
+ * Save a PNG picture (T170: also the owner's ticket picture and the App QR): the share sheet's Save Image
+ * where the device has one, otherwise a download. `phoneOnly` keeps computers on a plain download. A share
+ * the browser refuses (the tap was too long ago) falls back to the download too.
+ */
+export async function savePicture(
+  blob: Blob,
+  name: string,
+  options: { phoneOnly?: boolean } = {},
+): Promise<'saved' | 'cancelled'> {
+  const file = new File([blob], `${name.replace(/[^\w -]/g, '')}.png`, { type: 'image/png' });
+  const phone = !options.phoneOnly || window.matchMedia('(pointer: coarse)').matches;
+  if (phone && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
       return 'saved';
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
-      throw err;
+      if (!(err instanceof DOMException && err.name === 'NotAllowedError')) throw err;
     }
   }
   const url = URL.createObjectURL(file);

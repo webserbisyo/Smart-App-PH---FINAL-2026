@@ -5,6 +5,9 @@ import { Button } from '@smartapp/ui/components/button';
 import { FieldError } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
 import { QRCode, QRCodeDownload, QRCodeSvg } from '@smartapp/ui/components/qr-code';
+import { notify } from '@smartapp/ui/compositions/notify';
+import { savePicture } from '@smartapp/ui/lib/save-qr';
+import { appIconUrl, appQrPicture, APP_QR_LEVEL, AppQrIcon } from '../app-qr.js';
 import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
@@ -27,35 +30,69 @@ function LinkPanel({
   name,
   help,
   qrLabel,
+  icon,
 }: {
   url: string;
   name: string;
   help: string;
   qrLabel: string;
+  /** The App QR's centre icon (T170); the shop QR has none. */
+  icon?: string | undefined;
 }) {
   const [copyFailed, setCopyFailed] = useState(false);
-  const poster = useQrPoster('', url);
+  const [saving, setSaving] = useState(false);
+  const poster = useQrPoster('', url, undefined, icon);
+
+  async function saveWithIcon(iconSrc: string) {
+    setSaving(true);
+    try {
+      await savePicture(await appQrPicture(url, iconSrc), qrFileName(url), { phoneOnly: true });
+    } catch {
+      notify({ title: shareWords.saveQrFailed, tone: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">{help}</p>
-      <QRCode value={url} size={1024} className="flex flex-col items-center gap-3">
-        <div className="rounded-2xl bg-paper p-3 ring-1 ring-foreground/8">
+      <QRCode
+        value={url}
+        size={1024}
+        level={icon ? APP_QR_LEVEL : 'M'}
+        className="flex flex-col items-center gap-3"
+      >
+        <div className="relative rounded-2xl bg-paper p-3 ring-1 ring-foreground/8">
           <QRCodeSvg
             role="img"
             aria-label={qrLabel}
             className="size-48! overflow-hidden rounded-sm *:size-full"
           />
+          {icon ? <AppQrIcon src={icon} className="size-10" /> : null}
         </div>
         <div className="grid w-full grid-cols-2 gap-2">
-          <QRCodeDownload
-            filename={qrFileName(url)}
-            format="png"
-            render={<Button variant="outline" className="h-11 gap-1.5" />}
-          >
-            <DownloadIcon aria-hidden="true" />
-            {shareWords.saveQr}
-          </QRCodeDownload>
+          {icon ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 gap-1.5"
+              disabled={saving}
+              onClick={() => void saveWithIcon(icon)}
+            >
+              <DownloadIcon aria-hidden="true" />
+              {shareWords.saveQr}
+            </Button>
+          ) : (
+            <QRCodeDownload
+              filename={qrFileName(url)}
+              format="png"
+              render={<Button variant="outline" className="h-11 gap-1.5" />}
+            >
+              <DownloadIcon aria-hidden="true" />
+              {shareWords.saveQr}
+            </QRCodeDownload>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -128,6 +165,7 @@ export function ShareShopSheet({
             name={shareWords.appTab}
             help={shareWords.appHelp}
             qrLabel={shareWords.appQrLabel}
+            icon={appIconUrl(slug)}
           />
         </TabsContent>
       </Tabs>
