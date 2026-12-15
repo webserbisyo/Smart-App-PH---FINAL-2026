@@ -52,11 +52,6 @@ const nextConfig: NextConfig = {
         source: '/demo/:path*',
         headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
       },
-      // A shop's app icon is public too; the dashboard draws it into the saved App QR (T170).
-      {
-        source: '/:shop/icon/:name',
-        headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
-      },
       {
         source: '/:shop/preview',
         headers: [
