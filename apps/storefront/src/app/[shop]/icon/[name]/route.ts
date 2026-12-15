@@ -71,6 +71,10 @@ async function badge(slug: string): Promise<Response> {
  * its brand colour while there is no logo the renderer can draw. The manifest and the iPhone home screen
  * point here; the demo shops keep their ready-made files.
  */
+// Public pictures: the dashboard draws a shop's icon into its saved App QR (T170). Set here, not in
+// next.config, so it also holds on a shop's own address, where the path has no `/<slug>`.
+const ANY_ORIGIN = { 'Access-Control-Allow-Origin': '*' } as const;
+
 export async function GET(request: Request, { params }: RouteProps): Promise<Response> {
   const { shop: slug, name } = await params;
   if (name === BADGE_NAME) return badge(slug);
@@ -86,7 +90,11 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
           : demo.splash;
     return new Response(null, {
       status: 308,
-      headers: { Location: file, 'Cache-Control': 'public, max-age=86400, s-maxage=86400' },
+      headers: {
+        ...ANY_ORIGIN,
+        Location: file,
+        'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+      },
     });
   }
   const shop = await getShop(slug);
@@ -145,6 +153,6 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
   return new ImageResponse(picture, {
     width: size,
     height: size,
-    headers: { 'Cache-Control': cacheControl },
+    headers: { ...ANY_ORIGIN, 'Cache-Control': cacheControl },
   });
 }

@@ -291,33 +291,39 @@ export function ReceiptHeader({
             </ul>
           </div>
 
-          {/* The QR stays black on white on every shop so any scanner reads it. */}
-          <figure className="flex shrink-0 flex-col items-center gap-2 self-center rounded-2xl bg-paper p-3 text-paper-foreground ring-1 ring-foreground/8">
-            <QRCode value={receiptUrl} size={160}>
-              <QRCodeSvg
-                role="img"
-                aria-label={words.receipt.qrLabel(orderNo)}
-                className="rounded-sm"
-              />
-            </QRCode>
-            <figcaption className="flex flex-col items-center gap-0.5 text-center">
-              {/* The pickup code (O6): the shop types it in Find order at hand-over. */}
-              <span
-                id="receipt-pickup-code"
-                className="text-2xl font-extrabold tracking-widest tabular"
-              >
-                {words.receipt.pickupCode(order.pickupCode)}
-              </span>
-              <span className="text-xs font-medium">
-                {order.type === 'delivery' ? words.receipt.qrLive : words.receipt.showAtPickup}
-              </span>
-              {order.scheduledAt && order.type !== 'walk_in' ? (
-                <span className="text-xs font-semibold tabular">
-                  {words.location.summary(order.type, formatManilaDateTime(order.scheduledAt, now))}
+          {/* The QR stays black on white on every shop so any scanner reads it. A cancelled or expired
+              order has nothing to show at pickup, so no code (T170). */}
+          {cancelled ? null : (
+            <figure className="flex shrink-0 flex-col items-center gap-2 self-center rounded-2xl bg-paper p-3 text-paper-foreground ring-1 ring-foreground/8">
+              <QRCode value={receiptUrl} size={160}>
+                <QRCodeSvg
+                  role="img"
+                  aria-label={words.receipt.qrLabel(orderNo)}
+                  className="rounded-sm"
+                />
+              </QRCode>
+              <figcaption className="flex flex-col items-center gap-0.5 text-center">
+                {/* The pickup code (O6): the shop types it in Find order at hand-over. */}
+                <span
+                  id="receipt-pickup-code"
+                  className="text-2xl font-extrabold tracking-widest tabular"
+                >
+                  {words.receipt.pickupCode(order.pickupCode)}
                 </span>
-              ) : null}
-            </figcaption>
-          </figure>
+                <span className="text-xs font-medium">
+                  {order.type === 'delivery' ? words.receipt.qrLive : words.receipt.showAtPickup}
+                </span>
+                {order.scheduledAt && order.type !== 'walk_in' ? (
+                  <span className="text-xs font-semibold tabular">
+                    {words.location.summary(
+                      order.type,
+                      formatManilaDateTime(order.scheduledAt, now),
+                    )}
+                  </span>
+                ) : null}
+              </figcaption>
+            </figure>
+          )}
         </div>
       </div>
 

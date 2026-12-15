@@ -2486,6 +2486,9 @@ export const ordersWords = {
     cancelOther: 'Other reason',
     cancelOtherPlaceholder: 'Why is this order being cancelled?',
     printTicket: 'Print ticket',
+    // The ticket as a black-and-white picture at the roll's width, to print from a printer's own app (T170).
+    saveTicket: 'Save ticket picture',
+    saveTicketFailed: 'Couldn’t make the ticket picture. Try again.',
     changeTime: 'Change time',
     viewProof: 'Payment proof',
   },
@@ -2550,6 +2553,17 @@ export const ordersWords = {
     code: (type: string) => (type === 'delivery' ? 'Code' : 'Pickup code'),
     scan: 'Scan for the receipt',
     footer: 'ORDER TICKET · NOT A RECEIPT',
+    // The state box under the order number (T170): what the order and its payment are now.
+    state: {
+      cancelled: 'CANCELLED',
+      cancelledRefunded: 'CANCELLED · REFUNDED',
+      expired: 'EXPIRED · NOT PLACED',
+      paid: 'PAID',
+      refunded: 'REFUNDED',
+      checking: 'PAYMENT PHOTO TO CHECK',
+      notPaid: (method: string) => `NOT PAID YET · CHECK ${method.toUpperCase()}`,
+      collect: (amount: string) => `NOT PAID · COLLECT ${amount}`,
+    },
     payment: (method: string, status: string) => `${method} · ${status}`,
     // Cash or cash on delivery not yet paid: what the counter or rider still collects.
     collect: (method: string, amount: string) => `${method} · COLLECT ${amount}`,
@@ -3756,10 +3770,13 @@ export const settingsWords = {
     paper: { '80': '80 mm roll', '58': '58 mm roll', a4: 'A4 or Letter' },
     paperHelp: {
       '80': 'Most receipt printers.',
-      '58': 'Small and Bluetooth receipt printers.',
+      '58': 'Small and portable receipt printers.',
       a4: 'A normal printer. The ticket prints at the top of the page.',
     },
     paperSaved: (paper: string) => `Tickets print on ${paper}`,
+    // What a web page can reach (T170): no Bluetooth on iPhone, and on Android only through a print app.
+    printerNote:
+      'Bluetooth printers work from a laptop, or from an Android phone with a print app such as RawBT. On iPhone, open an order and use Save ticket picture, then print it from your printer’s app.',
   },
   delivery: {
     offTitle: 'Delivery is off',

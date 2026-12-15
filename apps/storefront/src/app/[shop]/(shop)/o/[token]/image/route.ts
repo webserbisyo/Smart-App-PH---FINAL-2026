@@ -11,11 +11,13 @@ import {
 import {
   paymentStateWord,
   RECEIPT_PAPER,
+  slipState,
   slipTotals,
   summaryOrderNo,
 } from '@smartapp/core/rules/order-summary';
 import { qrSvgDataUrl } from '@smartapp/ui/lib/qr-svg';
 import { getReceipt, getShop } from '@/server/shop-read';
+import { drawableImage, splashIconUrl } from '@/features/install/shop-icons';
 import { slipItems } from '@/features/receipt/slip-items';
 
 interface RouteProps {
@@ -39,6 +41,7 @@ const PAD = 64; // around the slip
 const SLIP_PAD = 64; // inside the slip
 const CHARS_PER_LINE = 46; // at the item size, for the height estimate
 const QR_SIZE = 260;
+const LOGO_SIZE = 120;
 
 function el(type: string, style: CSSProperties, ...children: ReactNode[]) {
   return createElement(type, { style }, ...children);
@@ -69,7 +72,13 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
   const host = request.headers.get('x-forwarded-host') ?? url.host;
   const proto = request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '');
   const receiptUrl = `${proto}://${host}/${slug}/o/${token}`;
-  const qr = await qrSvgDataUrl(receiptUrl, INK, PAPER);
+  const state = slipState(order);
+  // The QR and the shop's logo (a PNG the renderer can draw, T170) are fetched side by side.
+  const logoUrl = splashIconUrl(slug, info.logo);
+  const [qr, logo] = await Promise.all([
+    state.void ? Promise.resolve(null) : qrSvgDataUrl(receiptUrl, INK, PAPER),
+    logoUrl ? drawableImage(new URL(logoUrl, request.url)) : Promise.resolve(null),
+  ]);
 
   const items = slipItems(order);
   const address = info.contact.address && info.contact.showAddress ? info.contact.address : null;
@@ -129,18 +138,20 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
   const height =
     PAD * 2 +
     SLIP_PAD * 2 +
+    (logo ? LOGO_SIZE + 24 : 0) +
     60 + // shop name
     (address ? rowsFor(address, 60) * 36 + 8 : 0) +
     48 + // order and date
+    32 +
+    rowsFor(state.word, 40) * 44 +
+    24 + // the state box
     36 * 4 + // two dividers
     itemsHeight +
     40 * (after ? 3 : 2) +
     16 +
     40 + // payment line
     (when ? 40 : 0) +
-    QR_SIZE +
-    32 +
-    50 + // pickup code
+    (qr ? QR_SIZE + 32 + 50 : 0) + // QR and pickup code
     24 +
     rowsFor(words.shop.orderSlip, 52) * 34 +
     40; // slack
@@ -160,12 +171,37 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
     el(
       'div',
       { display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' },
+      logo
+        ? createElement('img', {
+            src: logo,
+            width: LOGO_SIZE,
+            height: LOGO_SIZE,
+            style: { borderRadius: 24, marginBottom: 24 },
+          })
+        : null,
       el('span', { fontSize: 38, fontWeight: 700, letterSpacing: 4 }, info.name),
       address ? el('span', { fontSize: 26, color: MUTED, marginTop: 8 }, address) : null,
       el(
         'span',
         { fontSize: 28, color: MUTED, marginTop: 16 },
         `${summaryOrderNo(order.orderNo)} · ${receiptDate(order.placedAt)}`,
+      ),
+      // What the order and its payment are now (T170).
+      el(
+        'span',
+        {
+          display: 'flex',
+          justifyContent: 'center',
+          width: '100%',
+          marginTop: 32,
+          padding: '10px 16px',
+          border: `4px solid ${INK}`,
+          fontSize: 30,
+          fontWeight: 700,
+          letterSpacing: 2,
+          textAlign: 'center',
+        },
+        state.word.toUpperCase(),
       ),
     ),
     divider(),
@@ -196,17 +232,21 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
         ),
       ),
       when ? el('span', { fontSize: 28, fontWeight: 700, marginTop: 8 }, when) : null,
-      createElement('img', {
-        src: qr,
-        width: QR_SIZE,
-        height: QR_SIZE,
-        style: { marginTop: 24 },
-      }),
-      el(
-        'span',
-        { fontSize: 34, fontWeight: 700, letterSpacing: 6, marginTop: 24 },
-        words.receipt.slipCode(order.pickupCode, order.type),
-      ),
+      qr
+        ? createElement('img', {
+            src: qr,
+            width: QR_SIZE,
+            height: QR_SIZE,
+            style: { marginTop: 24 },
+          })
+        : null,
+      qr
+        ? el(
+            'span',
+            { fontSize: 34, fontWeight: 700, letterSpacing: 6, marginTop: 24 },
+            words.receipt.slipCode(order.pickupCode, order.type),
+          )
+        : null,
       el(
         'span',
         { fontSize: 24, color: MUTED, marginTop: 24, textAlign: 'center' },

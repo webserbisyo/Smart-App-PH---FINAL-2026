@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { lineDetails, ticketPaymentLine } from '../src/app/orders/ticket-lines';
+import {
+  lineDetails,
+  ticketIsVoid,
+  ticketPaymentLine,
+  ticketStateLine,
+} from '../src/app/orders/ticket-lines';
+import { TICKET_PICTURE_WIDTH } from '../src/app/orders/ticket-picture';
 import { TICKET_PAPERS, TicketPaperEnum } from '../src/app/orders/ticket-paper';
 
 const totals = { subtotal: 45700, discount: 0, deliveryFee: 0, total: 45700 };
@@ -48,6 +54,60 @@ describe('printed ticket (T131)', () => {
     expect(
       ticketPaymentLine({ paymentMethod: 'gcash', paymentStatus: 'unpaid', paidAmount: 0, totals }),
     ).not.toMatch(/COLLECT/);
+  });
+
+  it('puts the order state in the box under the number (T170)', () => {
+    const base = { paidAmount: 0, totals };
+    expect(
+      ticketStateLine({
+        ...base,
+        status: 'cancelled',
+        paymentMethod: 'gcash',
+        paymentStatus: 'refunded',
+      }),
+    ).toBe('CANCELLED · REFUNDED');
+    expect(
+      ticketStateLine({
+        ...base,
+        status: 'expired',
+        paymentMethod: 'gcash',
+        paymentStatus: 'unpaid',
+      }),
+    ).toBe('EXPIRED · NOT PLACED');
+    expect(
+      ticketStateLine({
+        ...base,
+        status: 'placed',
+        paymentMethod: 'gcash',
+        paymentStatus: 'unpaid',
+      }),
+    ).toBe('NOT PAID YET · CHECK GCASH');
+    expect(
+      ticketStateLine({
+        ...base,
+        status: 'placed',
+        paymentMethod: 'cash',
+        paymentStatus: 'unpaid',
+      }),
+    ).toBe('NOT PAID · COLLECT ₱457');
+    expect(
+      ticketStateLine({
+        ...base,
+        status: 'ready',
+        paymentMethod: 'maya',
+        paymentStatus: 'pending',
+      }),
+    ).toBe('PAYMENT PHOTO TO CHECK');
+    expect(
+      ticketStateLine({ ...base, status: 'ready', paymentMethod: 'maya', paymentStatus: 'paid' }),
+    ).toBe('PAID');
+    expect(ticketIsVoid({ status: 'cancelled' })).toBe(true);
+    expect(ticketIsVoid({ status: 'expired' })).toBe(true);
+    expect(ticketIsVoid({ status: 'ready' })).toBe(false);
+  });
+
+  it('draws the ticket picture at the roll width in dots (203 dpi)', () => {
+    expect(TICKET_PICTURE_WIDTH).toEqual({ '58': 384, '80': 576, a4: 576 });
   });
 
   it('knows the three papers and nothing else', () => {

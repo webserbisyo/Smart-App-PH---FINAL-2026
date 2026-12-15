@@ -4,6 +4,8 @@
 // 2026-11-30 (T131): optional `header` (replaces the centred header), item `details` (indented lines under an
 // item) and `notice` (a block between the items and the totals), for the printed kitchen ticket. Existing
 // uses are unchanged.
+// 2026-12-15 (T170): optional `state` (a framed line under the order and date in the centred header), for
+// the customer's slip. Existing uses are unchanged.
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 
 import { cn } from 'cn';
@@ -37,6 +39,8 @@ export type ThermalReceiptCardProps = Readonly<
     header?: ReactNode;
     // A block between the items and the totals, after its own divider (for example the order note).
     notice?: ReactNode;
+    // A framed line under the order and date in the centred header (for example PAID or CANCELLED).
+    state?: ReactNode;
   } & ComponentPropsWithoutRef<'div'>
 >;
 
@@ -60,6 +64,7 @@ export const ThermalReceiptCard = forwardRef<HTMLDivElement, ThermalReceiptCardP
       code,
       header,
       notice,
+      state,
       ...props
     },
     ref,
@@ -82,6 +87,11 @@ export const ThermalReceiptCard = forwardRef<HTMLDivElement, ThermalReceiptCardP
             <p className="mt-2 text-xs text-muted-foreground">
               {orderId} · {date}
             </p>
+            {state ? (
+              <p className="mt-3 border-2 border-border-strong px-2 py-1 text-xs font-bold uppercase">
+                {state}
+              </p>
+            ) : null}
           </div>
         )}
 

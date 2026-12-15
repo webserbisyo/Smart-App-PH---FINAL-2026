@@ -1,5 +1,30 @@
-import type { OwnerOrder } from '@smartapp/core';
-import { formatPeso, ordersWords, words } from '@smartapp/core';
+import type { BoardOrder, OwnerOrder } from '@smartapp/core';
+import {
+  formatClock,
+  formatManila,
+  formatPeso,
+  manilaDate,
+  ordersWords,
+  words,
+} from '@smartapp/core';
+
+/** "12:04 AM" today, "Sat, Nov 29, 3:30 PM" on any other day. */
+export function clockOrDay(value: string, now: Date): string {
+  return manilaDate(value) === manilaDate(now)
+    ? formatClock(value)
+    : formatManila(value, 'datetime');
+}
+
+/** Beside the customer's name: Member n/goal from the board card, else Member or First order. */
+export function ticketWho(
+  order: Pick<OwnerOrder, 'isMember' | 'isFirstOrder'>,
+  memberStamps: BoardOrder['memberStamps'] | undefined,
+): string | null {
+  if (memberStamps) return ordersWords.print.memberStamps(memberStamps.have, memberStamps.goal);
+  if (order.isMember) return ordersWords.ticket.member;
+  if (order.isFirstOrder) return ordersWords.ticket.firstOrder;
+  return null;
+}
 
 /** Size, then each add-on, then the line's own note: one indented line each on the printed ticket (T131). */
 export function lineDetails(line: OwnerOrder['lines'][number]): string[] {
@@ -11,19 +36,54 @@ export function lineDetails(line: OwnerOrder['lines'][number]): string[] {
   return details;
 }
 
-/**
- * The ticket's payment line (T131): cash or cash on delivery not yet paid says what the counter or rider
- * still collects ("Cash · COLLECT ₱457", less any part already paid); everything else says the method and
- * its status ("GCash · Paid").
- */
-export function ticketPaymentLine(
-  order: Pick<OwnerOrder, 'paymentMethod' | 'paymentStatus' | 'paidAmount' | 'totals'>,
-): string {
-  const method = words.shop.paymentMethod[order.paymentMethod];
-  const owed = order.totals.total - order.paidAmount;
+type TicketPayment = Pick<OwnerOrder, 'paymentMethod' | 'paymentStatus' | 'paidAmount' | 'totals'>;
+
+/** What the counter or rider still collects: unpaid cash or cash on delivery, less any part paid; else 0. */
+function owedInCash(order: TicketPayment): number {
   const collects = order.paymentMethod === 'cash' || order.paymentMethod === 'cod';
-  if (order.paymentStatus === 'unpaid' && collects && owed > 0) {
-    return ordersWords.print.collect(method, formatPeso(owed));
-  }
+  const owed = order.totals.total - order.paidAmount;
+  return order.paymentStatus === 'unpaid' && collects && owed > 0 ? owed : 0;
+}
+
+/**
+ * The ticket's payment line beside the QR (T131): cash or cash on delivery not yet paid says what the counter
+ * or rider still collects ("Cash · COLLECT ₱457", less any part already paid); everything else says the
+ * method and its status ("GCash · Paid").
+ */
+export function ticketPaymentLine(order: TicketPayment): string {
+  const method = words.shop.paymentMethod[order.paymentMethod];
+  const owed = owedInCash(order);
+  if (owed > 0) return ordersWords.print.collect(method, formatPeso(owed));
   return ordersWords.print.payment(method, words.shop.paymentStatus[order.paymentStatus]);
+}
+
+/**
+ * The state box under the order number (T170), so the kitchen sees at a glance what it must not miss:
+ * CANCELLED or EXPIRED first, then PAID, PAYMENT PHOTO TO CHECK, NOT PAID · COLLECT ₱x for cash, or
+ * NOT PAID YET · CHECK GCASH for an online payment that has not come in.
+ */
+export function ticketStateLine(order: TicketPayment & Pick<OwnerOrder, 'status'>): string {
+  const S = ordersWords.print.state;
+  if (order.status === 'cancelled') {
+    return order.paymentStatus === 'refunded' ? S.cancelledRefunded : S.cancelled;
+  }
+  if (order.status === 'expired') return S.expired;
+  switch (order.paymentStatus) {
+    case 'paid':
+      return S.paid;
+    case 'refunded':
+      return S.refunded;
+    case 'pending':
+      return S.checking;
+    case 'unpaid': {
+      const owed = owedInCash(order);
+      if (owed > 0) return S.collect(formatPeso(owed));
+      return S.notPaid(words.shop.paymentMethod[order.paymentMethod]);
+    }
+  }
+}
+
+/** A cancelled or expired order: its ticket hides the pickup code so nobody hands it over (T170). */
+export function ticketIsVoid(order: Pick<OwnerOrder, 'status'>): boolean {
+  return order.status === 'cancelled' || order.status === 'expired';
 }

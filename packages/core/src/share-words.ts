@@ -12,6 +12,7 @@ export const shareWords = {
   // The plain QR above the link: the code alone, to save or print.
   qrLabel: 'QR code for your shop link',
   saveQr: 'Save QR',
+  saveQrFailed: 'Couldn’t save the QR. Try again.',
   printQr: 'Print QR',
 
   // The app poster (T161): its QR opens Get the app, the steps to add the shop to a phone.

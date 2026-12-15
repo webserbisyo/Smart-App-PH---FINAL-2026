@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { words, type OrderReceipt, type Storefront } from '@smartapp/core';
 import { useOnline } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -12,11 +12,16 @@ import {
 } from '@smartapp/ui/components/dropdown-menu';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { copyText } from '@smartapp/ui/lib/copy-text';
+import { Spinner } from '@smartapp/ui/components/spinner';
 import { Copy, Download, MoreVertical, Share2 } from 'lucide-react';
 import { useFocusOnArrival } from '../../shell/use-when-idle';
 import { formatOrderNumber } from '../receipt-rules';
 // Its own module (T154), so only the receipt carries the summary words.
-import { orderSummaryText, receiptContactWords } from '@smartapp/core/rules/order-summary';
+import {
+  orderSummaryText,
+  receiptContactWords,
+  slipStateWords,
+} from '@smartapp/core/rules/order-summary';
 
 const MENU_ITEM = 'min-h-11 gap-2.5 px-3 text-base';
 
@@ -47,7 +52,28 @@ export function ReceiptMoreMenu({
   focused,
 }: ReceiptMoreMenuProps) {
   const isOnline = useOnline();
+  const [open, setOpen] = useState(openNow);
   const [savingImage, setSavingImage] = useState(false);
+  // The picture is fetched as soon as the menu opens (T170), so a tap on Save image shares it at once:
+  // the server takes about a second to draw it, and Safari refuses a share that comes too long after the
+  // tap. One copy per order state, so a payment or status change fetches a fresh one.
+  const picture = useRef<{ key: string; blob: Promise<Blob | null> } | null>(null);
+  const pictureKey = `${order.token}:${order.status}:${order.paymentStatus}`;
+  const loadPicture = useCallback((): Promise<Blob | null> => {
+    if (picture.current?.key === pictureKey) return picture.current.blob;
+    const blob = fetch(`/${slug}/o/${order.token}/image`, { cache: 'no-store' })
+      .then(async (response) => {
+        const data = await response.blob();
+        return response.ok && data.type.startsWith('image/') ? data : null;
+      })
+      .catch(() => null);
+    picture.current = { key: pictureKey, blob };
+    return blob;
+  }, [pictureKey, slug, order.token]);
+
+  useEffect(() => {
+    if (open && isOnline) void loadPicture();
+  }, [open, isOnline, loadPicture]);
   const trigger = useFocusOnArrival<HTMLButtonElement>(focused);
   const W = words.receipt.actions;
   const orderNo = formatOrderNumber(order.orderNo);
@@ -68,9 +94,13 @@ export function ReceiptMoreMenu({
     setSavingImage(true);
     const name = `receipt-${order.orderNo}.png`;
     try {
-      const response = await fetch(`/${slug}/o/${order.token}/image`, { cache: 'no-store' });
-      const blob = await response.blob();
-      if (!response.ok || !blob.type.startsWith('image/')) throw new Error('Not an image');
+      const blob = await loadPicture();
+      // The menu stays open with a spinner until the picture is here, then closes for the share sheet.
+      setOpen(false);
+      if (!blob) {
+        picture.current = null;
+        throw new Error('Not an image');
+      }
       const file = new File([blob], name, { type: blob.type });
       const phone = window.matchMedia('(pointer: coarse)').matches;
       if (
@@ -120,7 +150,7 @@ export function ReceiptMoreMenu({
   }
 
   return (
-    <DropdownMenu defaultOpen={openNow}>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
         id={triggerId}
         render={
@@ -142,11 +172,13 @@ export function ReceiptMoreMenu({
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => void handleSaveImage()}
-          disabled={!isOnline || savingImage}
+          disabled={!isOnline}
+          closeOnClick={false}
+          aria-busy={savingImage}
           className={MENU_ITEM}
         >
-          <Download aria-hidden="true" />
-          <span className="flex-1">{W.saveImage}</span>
+          {savingImage ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}
+          <span className="flex-1">{savingImage ? slipStateWords.making : W.saveImage}</span>
           {!isOnline ? (
             <span className="text-xs text-muted-foreground">{W.needsInternet}</span>
           ) : null}

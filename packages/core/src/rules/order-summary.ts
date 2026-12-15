@@ -1,9 +1,9 @@
 // The full order summary as plain text (T154): one source for Copy order details, Continue in Messenger
 // and the owner's Messenger button, so all three say the same thing. Never the customer's address or
 // phone (privacy wall): the shop already has them, and the text can be pasted anywhere.
-import { orderSummaryWords as W } from '../order-summary-words.js';
+import { orderSummaryWords as W, slipStateWords as S } from '../order-summary-words.js';
 
-export { receiptChatWords, receiptContactWords } from '../order-summary-words.js';
+export { receiptChatWords, receiptContactWords, slipStateWords } from '../order-summary-words.js';
 import type { OrderReceipt, Totals } from '../schemas/order.js';
 import { words } from '../words.js';
 import { formatPeso } from './money.js';
@@ -66,6 +66,30 @@ export function paymentStateWord(
   return order.paymentStatus === 'unpaid' && order.paymentMethod === 'cod'
     ? words.shop.paymentStatus.unpaidCod
     : words.shop.paymentStatus[order.paymentStatus];
+}
+
+export interface SlipState {
+  /** What the order and its payment are now, in words (shown in capitals). */
+  readonly word: string;
+  /** Cancelled or expired: the slip hides its pickup code and receipt QR, so nobody shows it at the counter. */
+  readonly void: boolean;
+}
+
+/**
+ * The state line at the top of the customer's paper slip and saved picture (T170): Cancelled or Expired
+ * first, otherwise the payment word the receipt already uses (Paid, Unpaid, To verify, Pay on delivery).
+ */
+export function slipState(
+  order: Pick<OrderReceipt, 'status' | 'paymentMethod' | 'paymentStatus'> & {
+    readonly refund?: OrderReceipt['refund'] | undefined;
+  },
+): SlipState {
+  if (order.status === 'cancelled') {
+    const refunded = order.refund != null || order.paymentStatus === 'refunded';
+    return { word: refunded ? S.cancelledRefunded : S.cancelled, void: true };
+  }
+  if (order.status === 'expired') return { word: S.expired, void: true };
+  return { word: paymentStateWord(order), void: false };
 }
 
 /** One receipt line's name with its version and add-ons: "Ube Milk Tea (Large) + Pearls, Cream". */
@@ -135,4 +159,13 @@ export const RECEIPT_PAPER = {
   ink: 'oklch(0.27 0 0)',
   muted: 'oklch(0.45 0 0)',
   rule: 'oklch(0.75 0 0)',
+} as const;
+
+/**
+ * Pure black on white for the owner's ticket picture (T170): a thermal printer prints only black dots, so
+ * any grey would come out speckled.
+ */
+export const PRINT_INK = {
+  black: '#000000',
+  white: '#ffffff',
 } as const;
