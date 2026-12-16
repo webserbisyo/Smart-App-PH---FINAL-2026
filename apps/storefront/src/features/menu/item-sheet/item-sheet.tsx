@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BanIcon, FlameIcon, SparklesIcon, XIcon } from 'lucide-react';
 import {
+  addOnsSoldOut,
   defaultPicks,
   formatPeso,
   goesWellWith,
@@ -98,7 +99,15 @@ function ItemSheetContent({
   const startingPicks = useMemo(
     () =>
       edit
-        ? { variantId: edit.variantId, optionIds: edit.optionIds }
+        ? {
+            variantId: edit.variantId,
+            // Add-ons the owner has since removed drop out, so the line can be saved again.
+            optionIds: edit.optionIds.filter((id) =>
+              catalog.optionGroups.some(
+                (g) => item.optionGroupIds.includes(g.id) && g.options.some((o) => o.id === id),
+              ),
+            ),
+          }
         : defaultPicks(item, catalog.optionGroups, stockAt),
     [edit, item, catalog.optionGroups, stockAt],
   );
@@ -164,13 +173,16 @@ function ItemSheetContent({
   const lineQty = edit && scope === 'one' ? 1 : qty;
   const unitTotal = linePrice(item, catalog.optionGroups, { ...picks, qty: 1 });
   const totalPrice = linePrice(item, catalog.optionGroups, { ...picks, qty: lineQty });
-  const soldOutProblem = problems.some((p) => p.code === 'sold_out' || p.code === 'sold_out_today');
+  // The version is sold out, or a required add-on group has too few choices left (no back time).
+  const addOnsOut = addOnsSoldOut(item, catalog.optionGroups);
+  const soldOutProblem =
+    addOnsOut || problems.some((p) => p.code === 'sold_out' || p.code === 'sold_out_today');
   const soldOutWords = soldOutProblem
-    ? activeVariant.availability === 'sold_out_today' && activeVariant.soldOutUntil
+    ? !addOnsOut && activeVariant.availability === 'sold_out_today' && activeVariant.soldOutUntil
       ? orderFlowWords.soldOutBack(openingWhen(activeVariant.soldOutUntil, now))
       : orderFlowWords.soldOut
     : null;
-  const itemSoldOut = itemSoldOutLabel(item, stockAt);
+  const itemSoldOut = itemSoldOutLabel(item, stockAt, catalog.optionGroups);
 
   const itemOptionGroups = item.optionGroupIds
     .map((gid) => catalog.optionGroups.find((g) => g.id === gid))
@@ -346,7 +358,7 @@ function ItemSheetContent({
         item={item}
         selectedVariant={activeVariant}
         onSelectVariant={setSelectedVariant}
-        now={now}
+        now={stockAt}
         onSelectPhotoByValue={handleColorPhotoSelect}
       />
 

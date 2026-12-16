@@ -11,7 +11,7 @@ import { canQuickAdd, defaultPicks } from './options.js';
  * on sale now or sold out with no time set.
  */
 export function soldOutUntil(item: Pick<Item, 'variants'>, now: string | Date): string | null {
-  if (itemSoldOutLabel(item, now) === null) return null;
+  if (item.variants.some((v) => variantAvailability(v, now) === 'available')) return null;
   const times = item.variants
     .filter((v) => variantAvailability(v, now) === 'sold_out_today' && v.soldOutUntil)
     .map((v) => v.soldOutUntil ?? '')
@@ -25,14 +25,16 @@ export function soldOutUntil(item: Pick<Item, 'variants'>, now: string | Date): 
  * (already in the basket, the item itself) are skipped.
  */
 export function goesWellWith(
-  catalog: Pick<Catalog, 'items'>,
+  catalog: Pick<Catalog, 'items' | 'optionGroups'>,
   forItems: readonly Pick<Item, 'id' | 'categoryId' | 'pairingIds'>[],
   now: string | Date,
   options: { exclude?: ReadonlySet<string>; limit: number },
 ): Item[] {
   const skip = new Set([...(options.exclude ?? []), ...forItems.map((i) => i.id)]);
   const ok = (item: Item) =>
-    item.status === 'active' && !skip.has(item.id) && itemSoldOutLabel(item, now) === null;
+    item.status === 'active' &&
+    !skip.has(item.id) &&
+    itemSoldOutLabel(item, now, catalog.optionGroups) === null;
   const byId = new Map(catalog.items.map((i) => [i.id, i]));
   const picked: Item[] = [];
   const take = (item: Item | undefined) => {
