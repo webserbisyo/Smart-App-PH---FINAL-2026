@@ -153,7 +153,7 @@ function PreviewPhotos({ photos }: { photos: readonly string[] }) {
         ))}
       </CarouselContent>
       <div className="absolute inset-x-0 bottom-3 flex justify-center">
-        <div className="flex items-center gap-1 rounded-full border glass px-1 shadow-sm">
+        <div className="flex items-center gap-1 rounded-full border photo-chip px-1 shadow-sm">
           {photos.map((photo, index) => (
             <button
               key={photo}

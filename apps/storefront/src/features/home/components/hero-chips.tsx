@@ -6,7 +6,7 @@ import { cn } from '@smartapp/ui/lib/utils';
 import { useShop } from '../../shell/components/shop-context';
 
 const CHIP_CLASS =
-  'glass inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm';
+  'photo-chip inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm';
 
 const DOT_CLASS = {
   open: 'bg-success',
@@ -14,7 +14,7 @@ const DOT_CLASS = {
   closed: 'bg-muted-foreground',
 } as const;
 
-// Two glass chips over the hero: the open state in words (dot, word and colour) and "Demo shop". They wrap
+// Two chips over the hero (photo-chip, no blur since T171): the open state in words (dot, word and colour) and "Demo shop". They wrap
 // inside the banner's edges on a narrow phone and never spill past it (decision R52).
 export function HeroChips({ demo }: { demo: boolean }) {
   const { shop } = useShop();

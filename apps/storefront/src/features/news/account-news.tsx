@@ -42,6 +42,7 @@ import {
   type PushState,
 } from '../install/push';
 import { DeniedSteps } from '../install/components/allow-first';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 const W = shopNewsWords;
 const ROW = 'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5';
@@ -141,6 +142,7 @@ function NewsDrawer({
       showSwipeHandle={phone}
     >
       <DrawerContent>
+        <RootMark mark="sheet" />
         <DrawerHeader className="pb-2">
           <DrawerTitle className="text-lg font-bold">{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>

@@ -743,7 +743,7 @@ function Composer({
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:mx-auto lg:w-full lg:max-w-6xl lg:border-t lg:bg-transparent lg:px-6 lg:backdrop-blur-none">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background px-4 py-3 lg:static lg:mx-auto lg:w-full lg:max-w-6xl lg:border-t lg:bg-transparent lg:px-6">
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto hidden text-xs text-muted-foreground md:inline">
             {testing ? NW.stats.weekTestingLine : NW.stats.weekLeft(left, NEWS_WEEK_LIMIT)}

@@ -16,6 +16,7 @@ import { cssVars } from '@smartapp/ui/lib/css-vars';
 import { cn } from 'cn';
 import { dateFromKey, keyFromDate } from './day-key';
 import { daysFrom } from './orders/calendar-days';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 export interface PeriodPick<Id extends string> {
   id: Id;
@@ -190,6 +191,7 @@ export function PeriodPicker<Id extends string>({
         <Button {...triggerProps} onClick={() => openChange(true)} />
         <Drawer open={open} onOpenChange={openChange} showSwipeHandle>
           <DrawerContent className="max-h-vh-92 pb-safe">
+            <RootMark mark="sheet" />
             <DrawerHeader className="pb-2">
               <DrawerTitle>{words.label}</DrawerTitle>
               <DrawerDescription className="sr-only">{words.limit}</DrawerDescription>

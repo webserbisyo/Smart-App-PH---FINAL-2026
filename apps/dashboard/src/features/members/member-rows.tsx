@@ -238,8 +238,7 @@ export function MembersGrid({ rows, now, onOpen }: RowsProps) {
           recordCount={rows.length}
           tableLayout={{ dense: false }}
           tableClassNames={{
-            headerSticky:
-              'sticky top-0 z-20 bg-muted/90 font-medium text-foreground backdrop-blur-xs',
+            headerSticky: 'sticky top-0 z-20 bg-muted font-medium text-foreground',
             bodyRow:
               'h-14 cursor-pointer transition-colors duration-base hover:bg-muted/40 active:bg-muted/60',
           }}

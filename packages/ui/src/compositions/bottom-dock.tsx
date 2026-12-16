@@ -4,6 +4,7 @@ import { Badge } from '@smartapp/ui/components/badge';
 import { useKeyboardOpen } from '../hooks/use-keyboard-open';
 import { countLabel, useNavLink, type NavItem } from '../lib/nav';
 import { NavDrawer } from './nav-drawer';
+import { useRootMark } from '../hooks/use-root-mark';
 
 export interface BottomDockProps {
   label: string;
@@ -75,6 +76,8 @@ function DockSlot({ item }: { item: NavItem }) {
 // open; it never hides on scroll.
 export function BottomDock({ label, items, more, action, actionAfter = 2 }: BottomDockProps) {
   const keyboardOpen = useKeyboardOpen();
+  // Toasts and the Preview pill sit above the dock (globals.css reads the mark, T171).
+  useRootMark('dock', !keyboardOpen);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreActive = more?.items.some((item) => item.active) ?? false;
 

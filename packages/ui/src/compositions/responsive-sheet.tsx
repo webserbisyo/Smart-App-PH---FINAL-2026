@@ -11,6 +11,7 @@ import { cn } from 'cn';
 import { useFormFactor } from '../hooks/use-form-factor';
 import { cssVars } from '../lib/css-vars';
 import { ScrollHint } from './scroll-hint';
+import { RootMark } from '../hooks/use-root-mark';
 
 export interface ResponsiveSheetProps {
   open: boolean;
@@ -85,6 +86,7 @@ export function ResponsiveSheet({
               typeof snap === 'number' && snap < FULL ? `${(FULL - snap) * 100}dvh` : '0px',
           })}
         >
+          <RootMark mark="sheet" />
           <DrawerTitle className="sr-only">{title}</DrawerTitle>
           {description ? (
             <DrawerDescription className="sr-only">{description}</DrawerDescription>
@@ -107,6 +109,7 @@ export function ResponsiveSheet({
           className,
         )}
       >
+        <RootMark mark="sheet" />
         <SheetTitle className="sr-only">{title}</SheetTitle>
         {description ? (
           <SheetDescription className="sr-only">{description}</SheetDescription>

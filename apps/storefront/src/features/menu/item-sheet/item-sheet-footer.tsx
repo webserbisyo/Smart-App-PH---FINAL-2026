@@ -11,8 +11,9 @@ import {
 } from '@smartapp/ui/components/reui/number-field';
 import { AddToCartButton } from '@smartapp/ui/vendor/opensource-ui/add-to-cart';
 
-// Adding is local, so the spinner is a short beat before the check (the source waits 1.2 s).
-export const ADD_LOADING_MS = 300;
+// Adding is local, so the button goes straight to its check (T171: was a 300 ms spinner first; the
+// source waits 1.2 s).
+export const ADD_LOADING_MS = 0;
 
 export interface ItemSheetFooterProps {
   qty: number;

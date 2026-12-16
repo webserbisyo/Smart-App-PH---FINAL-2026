@@ -58,8 +58,6 @@ export interface BannerFrameProps {
   ratio?: ShopImageRatio | undefined;
   sizes: string;
   priority?: boolean | undefined;
-  // The active slide zooms slowly to 104 % while its timer runs.
-  zoom?: boolean | undefined;
   fallbackText?: string | undefined;
   assetOrigin?: string | undefined;
 }
@@ -70,7 +68,6 @@ export function BannerFrame({
   ratio = '21:9',
   sizes,
   priority,
-  zoom,
   fallbackText,
   assetOrigin,
 }: BannerFrameProps) {
@@ -89,7 +86,7 @@ export function BannerFrame({
         fallbackText={fallbackText}
         assetOrigin={assetOrigin}
         priority={priority}
-        className={cn(BANNER_FRAME, zoom && 'banner-zoom')}
+        className={BANNER_FRAME}
       />
       {hasCopy ? (
         <div className="absolute inset-0 flex items-end bg-linear-to-t from-scrim via-scrim/45 to-transparent to-70% p-3 text-on-scrim sm:p-4 md:p-6">

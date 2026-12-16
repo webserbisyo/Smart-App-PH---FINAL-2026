@@ -3,6 +3,7 @@ import { BorderBeam } from '@smartapp/ui/components/border-beam';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@smartapp/ui/components/drawer';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
 import { countLabel, useNavLink, type NavItem } from '../lib/nav';
+import { RootMark } from '../hooks/use-root-mark';
 
 export interface NavDrawerProps {
   title: string;
@@ -56,6 +57,7 @@ export function NavDrawer({ title, items, open, onOpenChange }: NavDrawerProps) 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerContent className="pb-safe">
+        <RootMark mark="sheet" />
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
         </DrawerHeader>

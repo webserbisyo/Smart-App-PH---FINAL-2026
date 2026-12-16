@@ -308,6 +308,28 @@
   position: fixed;
 }
 
+/* No blur behind windows, sheets, drawers and confirm boxes (T171): blurring the whole page on every
+   frame was most of the drawing work when one opened or scrolled (2.0 s vs 0.3 s in the speed audit),
+   and it is what stutters on laptops with built-in graphics and on mid-range phones. A darker tint
+   steps the page back instead. Unlayered, so it outranks the installed classes. */
+[data-slot='dialog-overlay'],
+[data-slot='alert-dialog-overlay'],
+[data-slot='sheet-overlay'],
+[data-slot='drawer-overlay'] {
+  background-color: color-mix(in srgb, var(--overlay) 70%, transparent);
+  backdrop-filter: none;
+}
+
+/* Drawers open and settle in the slow motion token (T171: the installed 450 ms broke the 400 ms rule in
+   docs/ux.md and felt late). A swipe and the close keep their own timing (0 while the finger moves, the
+   swipe's strength when it lets go). */
+[data-slot='drawer-popup']:not([data-swiping]):not([data-ending-style]):not(
+    [data-nested-drawer-swiping]
+  ),
+[data-slot='drawer-overlay']:not([data-swiping]):not([data-ending-style]) {
+  transition-duration: var(--duration-slow);
+}
+
 /* Toasts sit on the toast layer, above open sheets and drawers, so Undo stays reachable. Unlayered, so
    it outranks the installed viewport's own z-index. */
 [data-slot='toast-viewport'] {
@@ -315,10 +337,10 @@
 }
 
 /* Toasts sit above the storefront dock and the dashboard dock on phones and tablets (docs/ux.md
-   section 5). Unlayered, so it outranks the toast viewport's own bottom spacing. */
+   section 5). The docks hold the `dock` mark on <html> (useRootMark, T171: no page-wide :has).
+   Unlayered, so it outranks the toast viewport's own bottom spacing. */
 @media (max-width: 1023px) {
-  body:has([data-slot='storefront-dock'][data-keyboard='closed']) [data-slot='toast-viewport'],
-  body:has([data-slot='bottom-dock'][data-keyboard='closed']) [data-slot='toast-viewport'] {
+  :root[data-mark-dock] [data-slot='toast-viewport'] {
     bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-offset) * 2);
   }
 }
@@ -376,15 +398,14 @@
 
 /* Phones and tablets: while a drawer, sheet or the dashboard bulk bar is open at the bottom, toasts drop in at the top of the
    screen instead, so they never cover the sheet's choices (decision T44). Same mirrored transforms as
-   desktop. Unlayered, so it outranks the dock spacing above. */
+   desktop. The `sheet` and `bulk-bar` marks on <html> say so (useRootMark, T171). Unlayered, so it
+   outranks the dock spacing above. */
 @media (max-width: 1023px) {
-  body:has([data-slot='drawer-content'], [data-slot='sheet-content'], [data-bulk-bar])
-    [data-slot='toast-viewport'] {
+  :is(:root[data-mark-sheet], :root[data-mark-bulk-bar]) [data-slot='toast-viewport'] {
     top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
     bottom: auto;
   }
-  body:has([data-slot='drawer-content'], [data-slot='sheet-content'], [data-bulk-bar])
-    [data-slot='toast'] {
+  :is(:root[data-mark-sheet], :root[data-mark-bulk-bar]) [data-slot='toast'] {
     top: 0;
     bottom: auto;
     transform-origin: top;
@@ -397,13 +418,11 @@
       )
       scale(var(--scale));
   }
-  body:has([data-slot='drawer-content'], [data-slot='sheet-content'], [data-bulk-bar])
-    [data-slot='toast']::after {
+  :is(:root[data-mark-sheet], :root[data-mark-bulk-bar]) [data-slot='toast']::after {
     top: auto;
     bottom: 100%;
   }
-  body:has([data-slot='drawer-content'], [data-slot='sheet-content'], [data-bulk-bar])
-    [data-slot='toast'][data-expanded] {
+  :is(:root[data-mark-sheet], :root[data-mark-bulk-bar]) [data-slot='toast'][data-expanded] {
     transform: translateX(var(--toast-swipe-movement-x))
       translateY(
         calc(
@@ -411,9 +430,8 @@
         )
       );
   }
-  body:has([data-slot='drawer-content'], [data-slot='sheet-content'], [data-bulk-bar])
-    [data-slot='toast'][data-starting-style],
-  body:has([data-slot='drawer-content'], [data-slot='sheet-content'], [data-bulk-bar])
+  :is(:root[data-mark-sheet], :root[data-mark-bulk-bar]) [data-slot='toast'][data-starting-style],
+  :is(:root[data-mark-sheet], :root[data-mark-bulk-bar])
     [data-slot='toast'][data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
     transform: translateY(-150%);
   }
@@ -932,16 +950,36 @@
     drop-shadow(0 2px 4px color-mix(in srgb, var(--shop-10) 20%, transparent));
 }
 
-/* Frosted glass for the storefront top bar (once scrolled) and dock (decision R6, the look of
-   Aceternity's floating dock): the card colour at 72 %, blur, a soft edge. Solid card where blur is
-   missing. */
+/* Frosted glass for the storefront's bars only: the top bar (once scrolled), the dock, the Menu search
+   bar and the checkout bar (decision R6, the look of Aceternity's floating dock): the card colour at
+   72 %, a light 12 px blur, a soft edge (T171: was 16 px with a colour boost, the same cost as the
+   dashboard's frost now). Solid card where blur is missing or the phone asks for less transparency.
+   Small chips on photos use photo-chip, never glass. */
 @utility glass {
   background-color: var(--card);
   border-color: color-mix(in srgb, var(--border) 70%, transparent);
   @supports (backdrop-filter: blur(1px)) {
     background-color: color-mix(in srgb, var(--card) 72%, transparent);
-    backdrop-filter: blur(16px) saturate(1.6);
+    backdrop-filter: blur(12px);
   }
+  /* Behind an open window or sheet the page is dimmed and still, so the bars go solid: Chrome redraws
+     every blur on screen for each frame, even ones under the dim (T171). Base UI marks the page. */
+  [data-base-ui-inert] & {
+    background-color: var(--card);
+    backdrop-filter: none;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--card);
+    backdrop-filter: none;
+  }
+}
+
+/* A small chip on a photo (the heart, the photo dots, the close button, the hero chips): the card colour
+   at 90 % with a soft edge and no blur (T171). Twenty frosted chips on the Menu made every scroll step
+   re-blur the photos under them; a plain fill looks the same at arm's length and costs nothing. */
+@utility photo-chip {
+  background-color: color-mix(in srgb, var(--card) 90%, transparent);
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
 }
 
 /* Light frost for the dashboard top bar and bottom dock (decision T35): the page colour at 82 %, a 12 px
@@ -952,6 +990,11 @@
   @supports (backdrop-filter: blur(1px)) {
     background-color: color-mix(in srgb, var(--background) 82%, transparent);
     backdrop-filter: blur(12px);
+  }
+  /* Solid behind an open window or sheet, like glass (T171). */
+  [data-base-ui-inert] & {
+    background-color: var(--background);
+    backdrop-filter: none;
   }
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--background);
@@ -1076,8 +1119,9 @@
 }
 
 /* Home banners (decisions R41, R42). The carousel sets --banner-delay with cssVars() and data-paused
-   while its timer is stopped (hover, a drag, the Pause button), which freezes the timer pill and the
-   slow zoom. No motion at all under reduced motion. */
+   while its timer is stopped (hover, a drag, the Pause button), which freezes the timer pill. The slow
+   zoom on the photo is gone (T171): it redrew the whole banner on every frame. No motion at all under
+   reduced motion. */
 @keyframes banner-fill {
   from {
     transform: scaleX(0);
@@ -1090,25 +1134,6 @@
 @utility banner-fill {
   transform-origin: left;
   animation: banner-fill var(--banner-delay, 5s) linear both;
-  [data-paused] & {
-    animation-play-state: paused;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@keyframes banner-zoom {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.04);
-  }
-}
-
-@utility banner-zoom {
-  animation: banner-zoom var(--banner-delay, 5s) linear both;
   [data-paused] & {
     animation-play-state: paused;
   }
@@ -1419,27 +1444,27 @@
   left: 0.75rem;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
 }
+/* The places below read marks on <html> (useRootMark, T171), not page-wide :has rules. */
 @media (min-width: 768px) {
-  body:has([data-slot='sidebar-wrapper']) [data-slot='preview-pill'] {
+  :root[data-mark-rail] [data-slot='preview-pill'] {
     left: calc(3rem + 0.75rem);
   }
-  body:has([data-slot='sidebar'][data-state='expanded']) [data-slot='preview-pill'] {
+  :root[data-mark-rail-open] [data-slot='preview-pill'] {
     left: calc(16rem + 0.75rem);
   }
 }
 /* The account menu opens over the pill's corner (T112): the pill steps aside while it is open. So does
-   a phone sheet (its Add or Save button sits on the bottom edge, T113). */
-body:has([data-account-menu][data-open]) [data-slot='preview-pill'],
-body:has([data-slot='drawer-content']) [data-slot='preview-pill'] {
+   a sheet (a phone sheet's Add or Save button sits on the bottom edge, T113). */
+:root[data-mark-menu] [data-slot='preview-pill'],
+:root[data-mark-sheet] [data-slot='preview-pill'] {
   visibility: hidden;
 }
 /* New order's step bar replaces the dock on a phone (T113): the pill sits above it. */
-body:has([data-slot='new-order-bar']) [data-slot='preview-pill'] {
+:root[data-mark-step-bar] [data-slot='preview-pill'] {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
 }
 @media (max-width: 1023px) {
-  body:has([data-slot='storefront-dock']) [data-slot='preview-pill'],
-  body:has([data-slot='bottom-dock']) [data-slot='preview-pill'] {
+  :root[data-mark-dock] [data-slot='preview-pill'] {
     bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-offset) * 2);
   }
 }

@@ -8,6 +8,7 @@ import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { closeAddedToast } from '../../menu/use-added-toast';
 import { useShop } from '../../shell/components/shop-context';
 import { BasketPanel } from './basket-panel';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 // Bottom sheet on phones (fits its content up to the drawer's max height), full-height right
 // drawer from tablets up (pattern c-drawer-2). The panel holds the one scroll area.
@@ -38,6 +39,7 @@ export function BasketDrawer() {
         aria-description={words.basket.description}
         className="overflow-hidden"
       >
+        <RootMark mark="sheet" />
         <BasketPanel onBrowse={() => setBasketOpen(false)} />
       </DrawerContent>
     </Drawer>

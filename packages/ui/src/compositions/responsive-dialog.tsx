@@ -14,6 +14,7 @@ import {
   DrawerTitle,
 } from '@smartapp/ui/components/drawer';
 import { useFormFactor } from '../hooks/use-form-factor';
+import { RootMark } from '../hooks/use-root-mark';
 
 export interface ResponsiveDialogProps {
   open: boolean;
@@ -73,6 +74,7 @@ export function ResponsiveDialog({
       return (
         <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
           <DrawerContent className="max-h-vh-92 overflow-hidden pb-safe">
+            <RootMark mark="sheet" />
             <DrawerHeader className="pb-3">
               <DrawerTitle>{title}</DrawerTitle>
               {description ? <DrawerDescription>{description}</DrawerDescription> : null}
@@ -99,6 +101,7 @@ export function ResponsiveDialog({
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
         <DrawerContent className="max-h-vh-85 overflow-y-auto pb-safe">
+          <RootMark mark="sheet" />
           <DrawerHeader>
             <DrawerTitle>{title}</DrawerTitle>
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}

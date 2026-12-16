@@ -84,6 +84,7 @@ import { SupportLockedNotice } from '@/app/support-locked';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { SettingsCard, SettingsPage, SettingsSkeleton } from '../settings-ui.js';
 import { dayLabel } from '../status.js';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 const W = settingsWords.plan;
 // A receipt screenshot is kept readable (T65).
@@ -495,6 +496,7 @@ function PlanMessages({ plan, helping }: { plan: Plan; helping: boolean }) {
           className="pt-safe pb-safe"
           style={cssVars({ '--drawer-height': '100dvh', '--drawer-content-max-height': '100dvh' })}
         >
+          <RootMark mark="sheet" />
           <div className="flex shrink-0 items-center gap-3 border-b px-2 py-2">
             <Button
               type="button"

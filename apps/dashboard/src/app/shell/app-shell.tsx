@@ -20,6 +20,7 @@ import { ShareShopSheet } from './share-shop-sheet.js';
 import { SupportBanner } from './support-banner.js';
 import { TopBar } from './top-bar.js';
 import { UpdateBar } from './update-bar.js';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 // Pull to refresh on the pages an owner checks again and again (T117): Home, Orders and Members. It reads the
 // screen's data again without reloading the page; touch screens only (the hook checks).
@@ -96,6 +97,7 @@ function Shell({ claims }: { claims: UserClaims }) {
         {isTablet ? (
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetContent side="left" className="gap-0 p-0" showCloseButton={false}>
+              <RootMark mark="sheet" />
               <SheetTitle className="sr-only">{words.shell.mainNav}</SheetTitle>
               <AppSidebar claims={claims} nav={nav} variant="sheet" />
             </SheetContent>

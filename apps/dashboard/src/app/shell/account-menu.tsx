@@ -41,6 +41,7 @@ import { useInstallGuide } from '../install.js';
 import { MyAvatar } from '../owner-avatar.js';
 import { ShopContext } from '../shop.js';
 import { useOnlineStatus } from '../use-online-status.js';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 // Light, Dark, System in the order the Stays menu shows them; the check marks the saved one (T64).
 const MENU_APPEARANCES = ['light', 'dark', 'system'] as const satisfies readonly Appearance[];
@@ -124,10 +125,10 @@ export function AccountMenu({
         side={placement === 'sidebar' ? 'right' : 'bottom'}
         align="end"
         sideOffset={6}
-        // data-account-menu: the Preview pill steps aside while this is open (T112).
-        data-account-menu=""
         className="w-auto min-w-60"
       >
+        {/* The Preview pill steps aside while this is open (T112; globals.css reads the mark, T171). */}
+        <RootMark mark="menu" />
         <DropdownMenuGroup>
           <DropdownMenuLabel className="p-0 font-normal">
             <div className="flex items-center gap-2.5 px-2 py-2 text-left text-sm text-foreground">
