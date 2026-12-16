@@ -3,7 +3,7 @@
 import { formatPeso, words, type OptionGroup } from '@smartapp/core';
 import { Card } from '@smartapp/ui/components/card';
 import { CheckboxGroup, CheckboxGroupItem } from '@smartapp/ui/components/checkbox-group';
-import { Field, FieldLabel } from '@smartapp/ui/components/field';
+import { FieldLabel } from '@smartapp/ui/components/field';
 import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Separator } from '@smartapp/ui/components/separator';
@@ -19,7 +19,7 @@ export interface ItemSheetGroupsProps {
 /**
  * Add-on groups section for the item sheet:
  * - Header (c-radio-group-6) + rule pill (c-checkbox-19)
- * - Single choice (max 1) -> RadioGroup rows
+ * - Single choice (max 1) -> RadioGroup rows; an optional one clears when its pick is tapped again
  * - Multi choice (max > 1) -> DiceUI CheckboxGroup with c-checkbox-11 rows
  * - Disables unticked rows at group.max
  * - Marks missing required groups invalid (c-radio-group-4 pattern)
@@ -38,6 +38,10 @@ export function ItemSheetGroups({
       (id) => !group.options.some((o) => o.id === id),
     );
     onChangeOptionIds([...otherGroupOptions, optionId]);
+  };
+
+  const handleRadioClear = (group: OptionGroup) => {
+    onChangeOptionIds(selectedOptionIds.filter((id) => !group.options.some((o) => o.id === id)));
   };
 
   return (
@@ -86,31 +90,37 @@ export function ItemSheetGroups({
                         ? words.shop.free
                         : `+${formatPeso(option.priceDelta)}`;
                     const isSoldOut = option.soldOut;
+                    const isPicked = chosenInGroup.includes(option.id);
+                    // A sold-out pick stays tappable so it can be cleared or swapped.
+                    const isDisabled = isSoldOut && !isPicked;
 
                     return (
                       <div key={option.id}>
                         {idx > 0 ? <Separator /> : null}
+                        {/* One row like the "pick many" rows: the whole row is the label (44 px+). */}
                         <FieldLabel
                           htmlFor={`opt-${option.id}`}
-                          className={`flex items-center justify-between px-4 py-3 text-sm transition-colors ${
-                            isSoldOut
+                          // An optional "Choose 1" clears when its pick is tapped again (row or dot).
+                          onClick={(event) => {
+                            if (!isPicked || group.min > 0) return;
+                            event.preventDefault();
+                            handleRadioClear(group);
+                          }}
+                          className={`flex min-h-12 w-full items-center justify-between gap-3 px-4 text-sm font-normal transition-colors ${
+                            isDisabled
                               ? 'cursor-not-allowed bg-muted/40 opacity-50'
                               : 'cursor-pointer hover:bg-muted/30'
                           }`}
                         >
-                          <Field
-                            orientation="horizontal"
-                            className="items-center gap-3"
-                            data-invalid={isInvalid && chosenInGroup.length === 0}
-                          >
+                          <span className="flex min-w-0 items-center gap-3">
                             <RadioGroupItem
                               value={option.id}
                               id={`opt-${option.id}`}
-                              disabled={isSoldOut}
+                              disabled={isDisabled}
                               aria-invalid={isInvalid && chosenInGroup.length === 0}
                             />
                             <span className="font-medium text-foreground">{option.name}</span>
-                          </Field>
+                          </span>
                           <span className="text-xs font-semibold whitespace-nowrap text-muted-foreground">
                             {isSoldOut ? words.shop.lineProblem.sold_out : priceText}
                           </span>
@@ -142,7 +152,8 @@ export function ItemSheetGroups({
                       group.max,
                       option.id,
                     );
-                    const isDisabled = isSoldOut || isDisabledAtMax;
+                    // A sold-out pick stays tappable so it can be cleared.
+                    const isDisabled = (isSoldOut && !isSelected) || isDisabledAtMax;
 
                     const priceText =
                       option.priceDelta === 0

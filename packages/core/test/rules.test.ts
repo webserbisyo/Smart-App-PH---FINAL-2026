@@ -25,6 +25,7 @@ import {
   lineIdentity,
   linePrice,
   possibleValues,
+  unitPrice,
   validateLinePicks,
 } from '../src/rules/options.js';
 import { deliveryFee, distanceM, parseMapsLink, roundKm } from '../src/rules/delivery.js';
@@ -261,6 +262,15 @@ describe('options', () => {
       now,
     );
     expect(problems.map((p) => p.code)).toEqual(['too_many']);
+  });
+
+  it('an add-on repeated in a request counts once', () => {
+    const sauce = groups.find((g) => g.name === 'Sauce');
+    const paid = sauce?.options.find((o) => o.priceDelta > 0);
+    if (!paid) throw new Error('Kanto Sauce needs a paid option');
+    const variantId = classic.variants[0]?.id ?? '';
+    const once = unitPrice(classic, groups, { variantId, optionIds: [paid.id] });
+    expect(unitPrice(classic, groups, { variantId, optionIds: [paid.id, paid.id] })).toBe(once);
   });
 
   it('sold-out option', () => {

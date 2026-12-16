@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP_PACKS } from '../src/demo/packs/index.js';
-import { itemPriceLabel, itemSoldOutLabel, menuSections, searchMenu } from '../src/rules/menu.js';
+import {
+  addOnsSoldOut,
+  itemPriceLabel,
+  itemSoldOutLabel,
+  menuSections,
+  searchMenu,
+} from '../src/rules/menu.js';
 import { goesWellWith, quickAddLine, soldOutUntil } from '../src/rules/order-flow.js';
 import { availabilityAt } from '../src/rules/hours.js';
 import { defaultPicks } from '../src/rules/options.js';
@@ -64,13 +70,36 @@ describe('price and sold out labels', () => {
   it('is sold out only when no variant can be ordered', () => {
     const now = '2026-10-25T12:00:00+08:00';
     const out = { ...firstVariant, availability: 'sold_out' as const, soldOutUntil: null };
-    expect(itemSoldOutLabel({ variants: [out] }, now)).toBe('Sold out');
+    expect(itemSoldOutLabel({ variants: [out], optionGroupIds: [] }, now, [])).toBe('Sold out');
     expect(
       itemSoldOutLabel(
-        { variants: [out, { ...firstVariant, availability: 'available', soldOutUntil: null }] },
+        {
+          variants: [out, { ...firstVariant, availability: 'available', soldOutUntil: null }],
+          optionGroupIds: [],
+        },
         now,
+        [],
       ),
     ).toBeNull();
+  });
+
+  it('is sold out when a required add-on group has too few choices left', () => {
+    const now = '2026-10-25T12:00:00+08:00';
+    const option = {
+      id: 'o1',
+      name: 'Kanto sauce',
+      priceDelta: 0,
+      isDefault: false,
+      soldOut: true,
+    };
+    const group = { id: 'g1', name: 'Sauce', min: 1, max: 1, options: [option] };
+    const item = { variants: [firstVariant], optionGroupIds: ['g1'] };
+    expect(addOnsSoldOut(item, [group])).toBe(true);
+    expect(itemSoldOutLabel(item, now, [group])).toBe('Sold out');
+    // Optional groups never block, and one choice left is enough.
+    expect(itemSoldOutLabel(item, now, [{ ...group, min: 0 }])).toBeNull();
+    const second = { ...option, id: 'o2', soldOut: false };
+    expect(itemSoldOutLabel(item, now, [{ ...group, options: [option, second] }])).toBeNull();
   });
 });
 
@@ -109,14 +138,22 @@ describe('T127 sold out and goes well with', () => {
     expect(availabilityAt('2026-11-29T03:00:00.000Z', now).toISOString()).toBe(
       '2026-11-29T03:00:00.000Z',
     );
-    expect(itemSoldOutLabel(soldOnion, availabilityAt('2026-11-29T03:00:00.000Z', now))).toBe(null);
+    expect(
+      itemSoldOutLabel(
+        soldOnion,
+        availabilityAt('2026-11-29T03:00:00.000Z', now),
+        kanto.optionGroups,
+      ),
+    ).toBe(null);
     // A time already past counts as now.
     expect(availabilityAt('2026-11-27T00:00:00.000Z', now).toISOString()).toBe(now);
   });
 
   it('goes well with: pairings first, then other categories; skips sold out and left-out items', () => {
     const items = kanto.items.map((i) => (i.id === onion.id ? soldOnion : i));
-    const picks = goesWellWith({ items }, [classic], now, { limit: 4 });
+    const picks = goesWellWith({ items, optionGroups: kanto.optionGroups }, [classic], now, {
+      limit: 4,
+    });
     expect(picks.length).toBe(4);
     const paired = classic.pairingIds.filter((id) =>
       items.some((i) => i.id === id && i.id !== onion.id),
@@ -124,7 +161,7 @@ describe('T127 sold out and goes well with', () => {
     expect(picks.slice(0, paired.length).map((i) => i.id)).toEqual(paired);
     expect(picks.some((i) => i.id === onion.id || i.id === classic.id)).toBe(false);
     expect(picks.slice(paired.length).every((i) => i.categoryId !== classic.categoryId)).toBe(true);
-    const without = goesWellWith({ items }, [classic], now, {
+    const without = goesWellWith({ items, optionGroups: kanto.optionGroups }, [classic], now, {
       limit: 4,
       exclude: new Set(paired),
     });
