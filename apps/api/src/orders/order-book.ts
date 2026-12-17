@@ -139,6 +139,27 @@ export class OrderBook {
     }
   }
 
+  /**
+   * An offline sale's items come off the day's limits even past the limit (the cash is taken, blueprint
+   * 2.3 R4); true when any item went over, so the sale is noted `sold_past_limit`.
+   */
+  async takeDailyCountsOver(
+    lines: readonly Pick<BasketLine, 'itemId' | 'qty'>[],
+    day: string,
+  ): Promise<boolean> {
+    const perItem = new Map<string, number>();
+    for (const l of lines) perItem.set(l.itemId, (perItem.get(l.itemId) ?? 0) + l.qty);
+    let over = false;
+    for (const [itemId, qty] of perItem) {
+      if (qty <= 0 || !uuidOrNull(itemId)) continue;
+      const result = await this.db.tx.execute<{ ok: boolean }>(
+        sql`select private.take_daily_count(${itemId}::uuid, ${day}::date, ${qty}) as ok`,
+      );
+      if (result.rows[0]?.ok !== true) over = true;
+    }
+    return over;
+  }
+
   /** Gives an order's quantities back to the day's limits (a cancel, an expiry or an edit), once. */
   async giveBackDailyCounts(
     lines: readonly { itemId: string; qty: number }[],

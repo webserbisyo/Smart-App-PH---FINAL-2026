@@ -1,6 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { earnsStamp, periodStart, type ManualReason, type PublicStampCard } from '@smartapp/core';
-import { and, eq, gte, sql } from 'drizzle-orm';
+import {
+  earnsStamp,
+  periodEnd,
+  periodStart,
+  type ManualReason,
+  type PublicStampCard,
+} from '@smartapp/core';
+import { and, eq, sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { stampEntries } from '../db/generated/schema.js';
@@ -99,18 +105,19 @@ export class StampLedger {
         ),
       );
     if (already) return { earned: false, memberId };
-    const from = card.rule.period ? periodStart(card.rule.period, now) : new Date(0).toISOString();
-    const [count] = await this.db.tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(stampEntries)
-      .where(
-        and(
-          eq(stampEntries.tenantId, this.db.shopId),
-          eq(stampEntries.memberId, memberId),
-          eq(stampEntries.kind, 'earned'),
-          gte(stampEntries.createdAt, from),
-        ),
-      );
+    // The period the sale belongs to (decision 7A): `now` is the sale time. An offline sale sent late counts
+    // by when it was sold; every other stamp by when it was given, as before.
+    const period = card.rule.period;
+    const from = period ? periodStart(period, now) : new Date(0).toISOString();
+    const until = period ? periodEnd(period, now) : '9999-12-31T00:00:00.000Z';
+    const counted = await this.db.tx.execute<{ n: number }>(sql`
+      select count(*)::int as n
+      from public.stamp_entries e
+      left join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
+      where e.tenant_id = ${this.db.shopId} and e.member_id = ${memberId}::uuid and e.kind = 'earned'
+        and (case when o.origin = 'offline' then o.placed_at else e.created_at end) >= ${from}::timestamptz
+        and (case when o.origin = 'offline' then o.placed_at else e.created_at end) < ${until}::timestamptz`);
+    const count = counted.rows[0];
     if (!earnsStamp(card.rule, order.subtotal, Number(count?.n ?? 0)).earns) {
       return { earned: false, memberId };
     }

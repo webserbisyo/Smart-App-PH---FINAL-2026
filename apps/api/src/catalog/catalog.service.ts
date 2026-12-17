@@ -42,6 +42,7 @@ import {
   options,
   orderLines,
   stampCards,
+  tenants,
   variantTemplates,
   variantTemplateValues,
 } from '../db/generated/schema.js';
@@ -163,6 +164,20 @@ export class CatalogService {
     if ((ordered?.n ?? 0) > 0) throw new ApiFailure('item_has_orders', 400);
     const reward = await this.reward();
     if (reward.itemId === id) throw new ApiFailure('item_is_reward', 409);
+    // While offline sales are on, a phone may still sell it from its menu copy, and an order line must keep
+    // its item: Delete archives instead (offline decision 13A, T178). Archived items never show again.
+    const [shop] = await tx
+      .select({ offline: tenants.offlineSales })
+      .from(tenants)
+      .where(eq(tenants.id, shopId));
+    if (shop?.offline) {
+      await tx
+        .update(items)
+        .set({ status: 'archived', updatedAt: sql`now()` })
+        .where(and(eq(items.tenantId, shopId), eq(items.id, id)));
+      await this.storefront.shopChanged();
+      return;
+    }
     // Its photos are no longer used and leave with the nightly clean-up (or Storage › Files).
     await tx.delete(items).where(and(eq(items.tenantId, shopId), eq(items.id, id)));
     await this.storefront.shopChanged();
