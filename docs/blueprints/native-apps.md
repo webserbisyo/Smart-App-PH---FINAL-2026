@@ -10,7 +10,7 @@ Status: **plan only, nothing built.** Written 2026-12-17 with [`offline-pos.md`]
 
 | Step                   | What                                                                                                               | When                                                                                           | Cost                                                                                                                                                               | Build path                                                                                     |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| 1. PWA (now)           | Dashboard installed from the browser; offline New order (T174–T182)                                                | MVP A and the offline pilot                                                                    | ₱0                                                                                                                                                                 | Vercel, as today                                                                               |
+| 1. PWA (now)           | Dashboard installed from the browser; offline New order (T176–T183)                                                | MVP A and the offline pilot                                                                    | ₱0                                                                                                                                                                 | Vercel, as today                                                                               |
 | 2. Capacitor           | The same Vite dashboard inside a native shell, with native plugins for SQLite storage, Bluetooth printing and push | When a shop needs Bluetooth ESC/POS printing, or iPhone storage proves unreliable in the pilot | Apple Developer Program **US$99 a year** (checked: developer.apple.com membership page); Google Play **US$25 once** (search result for Google's Play Console help) | Android: Linux CI. iOS: a cloud Mac (GitHub Actions macOS runner, or a paid build service)     |
 | 3. Expo / React Native | New native screens for staff (cashier, kitchen), reusing `packages/core` and most of `packages/data`               | Only if Capacitor's web view is too slow on cheap phones or staff apps need native screens     | Same store fees; EAS Build has a free plan with a monthly build allowance and paid plans (amounts not checked today)                                               | EAS Build cloud: Android on Linux runners, iOS on Expo's macOS cloud (checked: EAS Build docs) |
 
@@ -84,7 +84,7 @@ Today (checked in code):
 - `apps/api/src/auth/scope.interceptor.ts`: Idempotency-Key per `(user_id, key)`; help mode by `x-help-shop`.
 - `packages/data/src/adapters/create.ts:44`: `const getToken = async () => null;` and every API adapter already adds `Authorization: Bearer` when `getToken()` returns a value.
 
-Plan (a later task, not in T174–T182):
+Plan (a later task, not in T176–T183):
 
 1. **Token mode only for native.** New routes `POST /auth/native/verify` (same email-code login as today) and `POST /auth/native/refresh` (rotating refresh token) return tokens **in the body**. They refuse any request that carries an `Origin` header (every browser sends one on POST), so a web page can't get tokens in its JavaScript. Web login and cookies don't change.
 2. **Storage:** tokens in `expo-secure-store` (Keychain on iOS, Keystore-backed on Android). Checked: Android Keystore data doesn't survive an uninstall; iOS Keychain data can survive a reinstall (clear it on first run); values around 2,048 bytes or more may be refused on some iOS versions, so store the refresh token and keep the access token in memory.
@@ -143,11 +143,11 @@ Rules for queued sales:
 | USB / serial ESC/POS printers | Rust plugins                                                                              | Node packages              |
 | Who uses it                   | n/a                                                                                       | WebNegosyo's desktop POS   |
 
-Recommendation (to re-check when a shop actually asks for a PC app): **Tauri 2**, because most of our shops would run Windows (WebView2 is Chromium-based, so IndexedDB and Web Locks behave like Chrome), and a small download suits cheap PCs. Use the same SQLite outbox adapter idea for storage that must survive. Nothing in T174–T182 depends on this choice.
+Recommendation (to re-check when a shop actually asks for a PC app): **Tauri 2**, because most of our shops would run Windows (WebView2 is Chromium-based, so IndexedDB and Web Locks behave like Chrome), and a small download suits cheap PCs. Use the same SQLite outbox adapter idea for storage that must survive. Nothing in T176–T183 depends on this choice.
 
 ---
 
-## 9. Day-1 rules for the PWA work (T174 onward)
+## 9. Day-1 rules for the PWA work (T176 onward)
 
 | #   | Rule                                                                                                                                                                                                       | Enforced by                                                                                                              |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
