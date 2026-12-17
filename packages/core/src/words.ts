@@ -1288,6 +1288,7 @@ export const words = {
       proof_waiting: 'A payment photo is waiting. Check it first, then change the items.',
       order_changed:
         'This order changed on another phone. Load the newest, then make your change again.',
+      plan_paused: 'Your plan is paused. Pay in Plan to take new orders again.',
       category_not_empty: 'Move its items to another category first.',
       item_has_orders: 'This item has past orders. Hide it instead of removing.',
       variant_is_reward:
@@ -2897,6 +2898,12 @@ export const newOrderWords = {
     body: 'The items you picked are not saved.',
     leave: 'Leave',
     stay: 'Keep going',
+  },
+  // An unpaid plan paused the shop (T174): New order is off until the owner pays; Edit order still works.
+  planPaused: {
+    body: 'Your plan is paused, so new orders are off. Orders you already have still work.',
+    pay: 'Pay plan',
+    button: 'Pay your plan first',
   },
   items: {
     search: 'Search items',

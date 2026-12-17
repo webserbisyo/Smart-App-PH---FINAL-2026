@@ -2108,6 +2108,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const again = s.orders.find((o) => o.clientKey === clientKey);
         if (again) return createdOf(again);
         if (handedOver && body.type !== 'walk_in') fail('invalid_input', 422);
+        // An unpaid plan pauses New order too, as the API does (T174).
+        if (scenario().plan === 'paused') fail('plan_paused', 409);
 
         const q = ownerQuote(s, body, null);
         failOnQuote(q);
