@@ -188,8 +188,8 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
                 onSignedIn={setSignedInAs}
                 finishing={finishing}
               />
-              {/* The moving border runs on every frame, so phones skip it (T110): the tour above is the
-                  motion there. */}
+              {/* The moving border goes once around the card and rests (T171: it looped forever). Phones
+                  skip it (T110): the tour above is the motion there. */}
               {reduce || !wide ? null : (
                 <div
                   aria-hidden="true"
@@ -201,6 +201,7 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
                     borderWidth={2}
                     colorFrom="var(--logo-blue)"
                     colorTo="var(--logo-mint)"
+                    transition={{ repeat: 0 }}
                   />
                 </div>
               )}
@@ -245,7 +246,7 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
       {/* Phones and tablets: one tap from the tour to the form (L1). */}
       <div
         className={cn(
-          'sticky bottom-0 z-10 border-t bg-card/90 px-4 pt-2.5 pb-safe backdrop-blur-md transition-opacity duration-base lg:hidden',
+          'sticky bottom-0 z-10 border-t bg-card px-4 pt-2.5 pb-safe transition-opacity duration-base lg:hidden',
           formInView && 'pointer-events-none opacity-0',
         )}
         aria-hidden={formInView ? true : undefined}

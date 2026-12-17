@@ -309,7 +309,7 @@ function PushRow({ push, className }: { push: Push; className?: string | undefin
   return (
     <ItemRow
       className={cn(
-        'items-start rounded-3xl bg-popover/85 text-popover-foreground shadow-lg backdrop-blur-md',
+        'items-start rounded-3xl bg-popover text-popover-foreground shadow-lg',
         className,
       )}
     >

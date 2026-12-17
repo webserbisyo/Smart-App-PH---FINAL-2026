@@ -101,6 +101,7 @@ import { ItemGrid } from './item-grid.js';
 import { OrderLines } from './order-lines.js';
 import { choiceKey, PayFields, payChoices, Totals } from './pay-fields.js';
 import { SummaryRow } from './summary-row.js';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 const W = newOrderWords;
 
@@ -776,7 +777,9 @@ function Composer({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | n
         )}
       </div>
 
-      {/* Phone and tablet: the step's bar on the bottom edge (the dock steps aside on this page). */}
+      {/* Phone and tablet: the step's bar on the bottom edge (the dock steps aside on this page). The
+          Preview pill sits above it (globals.css reads the mark, T171). */}
+      <RootMark mark="step-bar" on={!desktop} />
       <div
         className={cn(
           'pointer-events-none sticky bottom-4 z-30 mt-6 flex justify-center pb-safe',

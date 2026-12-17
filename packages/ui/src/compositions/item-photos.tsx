@@ -26,7 +26,7 @@ export interface ItemSheetPhotosProps {
 }
 
 /**
- * Full-bleed item photos (moved from the storefront's item sheet so New order shows the same photos, T113) (c-carousel-11, no autoplay): swipe for more, dots on a glass pill.
+ * Full-bleed item photos (moved from the storefront's item sheet so New order shows the same photos, T113) (c-carousel-11, no autoplay): swipe for more, dots on a pill.
  * No photo: the shop-coloured tile with the category icon.
  */
 export function ItemSheetPhotos({
@@ -93,7 +93,7 @@ export function ItemSheetPhotos({
             ))}
           </CarouselContent>
           <div className="absolute inset-x-0 bottom-3 flex justify-center">
-            <div className="flex items-center gap-1 rounded-full border glass px-1 shadow-sm">
+            <div className="flex items-center gap-1 rounded-full border photo-chip px-1 shadow-sm">
               {photos.map((photo, index) => (
                 <button
                   key={photo}

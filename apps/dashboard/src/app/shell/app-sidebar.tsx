@@ -26,10 +26,12 @@ import { useNow } from '../orders/use-now.js';
 import { useShop } from '../shop.js';
 import type { NavItems } from '../use-nav-items.js';
 import { AccountMenu } from './account-menu.js';
+import { useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 /**
- * A slow logo-coloured border around My App (T113), like the sign-up card's. Off under reduced motion;
- * clipped to the button so it never spills onto the next link.
+ * A logo-coloured border that goes once around My App (T113), like the sign-up card's, then rests. It
+ * used to loop forever, which kept a laptop's graphics busy on every owner page (T171). Off under reduced
+ * motion; clipped to the button so it never spills onto the next link.
  */
 function FeaturedBeam() {
   const reduce = useReducedMotion();
@@ -45,6 +47,7 @@ function FeaturedBeam() {
         borderWidth={1.5}
         colorFrom="var(--logo-blue)"
         colorTo="var(--logo-mint)"
+        transition={{ repeat: 0 }}
       />
     </span>
   );
@@ -146,6 +149,9 @@ export function AppSidebar({
   // On the closed (icon) rail the New order label is left out, so the + sits in the middle of its button.
   const { state } = useSidebar();
   const iconOnly = variant === 'rail' && state === 'collapsed';
+  // The Preview pill sits past the side nav (globals.css reads the marks, T171).
+  useRootMark('rail', variant === 'rail');
+  useRootMark('rail-open', variant === 'rail' && state === 'expanded');
 
   return (
     <Sidebar

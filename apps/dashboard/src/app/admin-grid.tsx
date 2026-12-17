@@ -65,7 +65,7 @@ export function AdminGrid<T extends object & { id: string }>({
       i18n={GRID_I18N}
       tableLayout={{ dense: false }}
       tableClassNames={{
-        headerSticky: 'sticky top-0 z-20 bg-muted/90 font-medium text-foreground backdrop-blur-xs',
+        headerSticky: 'sticky top-0 z-20 bg-muted font-medium text-foreground',
         bodyRow: onOpen
           ? 'h-16 cursor-pointer transition-colors duration-base hover:bg-muted/40 active:bg-muted/60'
           : 'h-14',

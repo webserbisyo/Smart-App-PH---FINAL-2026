@@ -26,6 +26,7 @@ import {
 } from '@smartapp/ui/components/dropdown-menu';
 import { Button } from '@smartapp/ui/components/button';
 import { isItemSoldOut } from './item-actions.js';
+import { useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 export interface ItemsActionBarProps {
   selected: OwnerItem[];
@@ -65,6 +66,8 @@ export function ItemsActionBar({
   const anyVisible = selected.some((item) => item.status !== 'hidden');
   const anyHidden = selected.some((item) => item.status === 'hidden');
   const moveTargets = categories.filter((c) => selected.some((item) => item.categoryId !== c.id));
+  // Toasts drop in at the top while this bar is open on phones (globals.css reads the mark, T171).
+  useRootMark('bulk-bar', selected.length > 0);
 
   return (
     <ActionBar
@@ -74,8 +77,6 @@ export function ItemsActionBar({
       }}
       side="bottom"
       sideOffset={sideOffset}
-      // Lets globals.css move toasts to the top while this bar is open on phones.
-      data-bulk-bar=""
       className="w-11/12 max-w-4xl flex-wrap gap-y-1.5 border-border/80 bg-card px-2 py-2 text-card-foreground shadow-xl md:w-auto md:flex-nowrap md:px-3"
     >
       <ActionBarSelection className="rounded-md border-primary/20 bg-primary/10 px-2.5 py-1 font-semibold whitespace-nowrap text-primary">

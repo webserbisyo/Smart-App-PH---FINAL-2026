@@ -27,7 +27,7 @@ function clampSeconds(seconds: number | undefined): number {
 
 // Arrows show on hover from 768 px, only where a mouse can hover (decision R41).
 const ARROW =
-  'hidden size-10 bg-card/90 opacity-0 shadow-md backdrop-blur-sm transition-opacity duration-base hover-hover:md:flex group-hover/banner:opacity-100 focus-visible:opacity-100';
+  'hidden size-10 bg-card/90 opacity-0 shadow-md transition-opacity duration-base hover-hover:md:flex group-hover/banner:opacity-100 focus-visible:opacity-100';
 
 // Loaded lazily by BannerCarousel (decision R41). Dots sit under the banner and the active one fills like a
 // timer; the timer pauses on hover, a drag and focus, stops off-screen, and the Pause button removes
@@ -138,7 +138,6 @@ export default function BannerCarouselSlides({
                 ratio={ratio}
                 sizes={sizes}
                 priority={index === 0}
-                zoom={selected === index}
                 fallbackText={fallbackText}
                 assetOrigin={assetOrigin}
               />

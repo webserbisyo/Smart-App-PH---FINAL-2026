@@ -624,7 +624,7 @@ function PhoneList({ orders, kind, now, today, multiDay, footer, onOpen }: RowsP
       {groups.map(([key, list]) => (
         <section key={key || 'day'} className="flex flex-col gap-2">
           {key ? (
-            <h2 className="sticky top-0 z-sticky -mx-1 flex items-center gap-2 bg-background/95 px-1 py-1.5 text-sm font-semibold backdrop-blur-sm">
+            <h2 className="sticky top-0 z-sticky -mx-1 flex items-center gap-2 bg-background px-1 py-1.5 text-sm font-semibold">
               <CalendarDaysIcon className="size-4 text-muted-foreground" aria-hidden="true" />
               {formatManila(dateFromKey(key), 'date')}
             </h2>

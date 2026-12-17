@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useTransition } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { FlameIcon, HeartIcon, SparklesIcon } from 'lucide-react';
@@ -79,8 +79,14 @@ function MenuView({
   const sections = useMemo(() => menuSections(catalog), [catalog]);
   const barRef = useRef<HTMLDivElement>(null);
   const { spy, jumpTo } = useMenuSpy(barRef);
+  // A tap opens the item at once (T171): the sheet follows this state, and the address (?item=) catches
+  // up a moment later. Before, the sheet waited for the address change, which redrew the whole menu first.
+  // undefined = follow the address (Home's links, Back).
+  const [tapped, setTapped] = useState<string | null | undefined>(undefined);
+  if (tapped !== undefined && params.item === tapped) setTapped(undefined);
+  const openItem = tapped !== undefined ? tapped : params.item;
   const [sheetLoaded, loadSheet] = useWhenIdle();
-  if (params.item && !sheetLoaded) loadSheet();
+  if (openItem && !sheetLoaded) loadSheet();
 
   const query = params.q.trim();
   const mode = query
@@ -94,13 +100,20 @@ function MenuView({
           : 'browse';
   const hasFavourites = favourites.ids.length > 0;
 
+  // The latest address, so the item callbacks below stay the same between renders and the memoised
+  // cards don't redraw when only ?item= changes (T171).
+  const latestParams = useRef(params);
+  useEffect(() => {
+    latestParams.current = params;
+  });
+
   const updateParams = useCallback(
     (updates: Partial<MenuParams>, transition = false) => {
-      const href = `${pathname}${buildMenuSearch(params, updates)}`;
+      const href = `${pathname}${buildMenuSearch(latestParams.current, updates)}`;
       if (transition) startTransition(() => router.replace(href, { scroll: false }));
       else router.replace(href, { scroll: false });
     },
-    [params, pathname, router],
+    [pathname, router],
   );
 
   // ?cat= (Home's category tiles, a chip tapped in Favourites): jump once, then drop it.
@@ -116,8 +129,17 @@ function MenuView({
     if (window.location.hash === '#search') document.getElementById('search')?.focus();
   }, []);
 
-  const handleOpenItem = useCallback((id: string) => updateParams({ item: id }), [updateParams]);
-  const handleCloseItem = useCallback(() => updateParams({ item: null }), [updateParams]);
+  const handleOpenItem = useCallback(
+    (id: string) => {
+      setTapped(id);
+      updateParams({ item: id });
+    },
+    [updateParams],
+  );
+  const handleCloseItem = useCallback(() => {
+    setTapped(null);
+    updateParams({ item: null });
+  }, [updateParams]);
   const leaveForCategory = (categoryId: string) =>
     updateParams({ q: '', fav: false, show: null, cat: categoryId });
 
@@ -302,7 +324,7 @@ function MenuView({
         <ItemSheet
           slug={slug}
           catalog={catalog}
-          itemId={params.item}
+          itemId={openItem}
           onClose={handleCloseItem}
           now={now}
         />

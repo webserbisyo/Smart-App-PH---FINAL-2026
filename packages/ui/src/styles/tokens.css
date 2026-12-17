@@ -525,6 +525,7 @@
     [class*='bg-background'],
     [class*='bg-muted'],
     [class~='glass'],
+    [class~='photo-chip'],
     [data-scrolled][class*='data-scrolled:glass']
   ) {
   --foreground: var(--card-foreground);

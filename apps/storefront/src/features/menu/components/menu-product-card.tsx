@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import {
   imageSources,
   itemPriceLabel,
@@ -24,8 +25,11 @@ export interface MenuProductCardProps {
   className?: string | undefined;
 }
 
-/** The shared product card (C5) wired to favourites and the basket, for Menu and Home rows. */
-export function MenuProductCard({
+/**
+ * The shared product card (C5) wired to favourites and the basket, for Menu and Home rows. Memoised
+ * (T171): opening an item changes the address, and the Menu's 30-odd cards no longer redraw for it.
+ */
+export const MenuProductCard = memo(function MenuProductCard({
   item,
   catalog,
   now,
@@ -81,4 +85,4 @@ export function MenuProductCard({
       className={className}
     />
   );
-}
+});

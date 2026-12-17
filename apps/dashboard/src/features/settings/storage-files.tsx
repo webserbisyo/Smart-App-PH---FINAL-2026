@@ -89,6 +89,7 @@ import { GRID_ALL_ROWS } from '@/app/grid-pager';
 import { orderPhotoSrc } from '@/app/orders/order-photo';
 import { PageError } from '@/app/page-state';
 import { useDockClearance } from '@/app/use-dock-clearance';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 const W = settingsWords.storage.browse;
 // Files show a page at a time; Show more adds the next.
@@ -391,6 +392,8 @@ function FolderView({ folder, onBack }: { folder: StorageFolder; onBack: () => v
         </Button>
       ) : null}
 
+      {/* Toasts drop in at the top while the bar is open on phones (globals.css reads the mark, T171). */}
+      <RootMark mark="bulk-bar" on={chosen.length > 0} />
       <ActionBar
         open={chosen.length > 0}
         onOpenChange={(open) => {
@@ -398,7 +401,6 @@ function FolderView({ folder, onBack }: { folder: StorageFolder; onBack: () => v
         }}
         side="bottom"
         sideOffset={dock}
-        data-bulk-bar=""
         className="w-11/12 max-w-xl gap-2 border-border/80 bg-card px-2 py-2 text-card-foreground shadow-xl md:w-auto md:px-3"
       >
         <ActionBarSelection className="rounded-md border-primary/20 bg-primary/10 px-2.5 py-1 font-semibold whitespace-nowrap text-primary tabular-nums">
@@ -717,8 +719,7 @@ function FileGrid({
           recordCount={files.length}
           tableLayout={{ dense: false }}
           tableClassNames={{
-            headerSticky:
-              'sticky top-0 z-20 bg-muted/90 font-medium text-foreground backdrop-blur-xs',
+            headerSticky: 'sticky top-0 z-20 bg-muted font-medium text-foreground',
             bodyRow: 'h-14',
           }}
         >

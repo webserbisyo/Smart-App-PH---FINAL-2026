@@ -37,6 +37,14 @@ function useIndicatorIndex(items: readonly NavItem[]): { index: number; shown: b
   return { index: active >= 0 ? active : last, shown: active >= 0 };
 }
 
+// Toasts and the Preview pill sit above the dock while it shows (globals.css reads the mark, T171). A ref
+// rather than useRootMark: the storefront shows one dock, and its first load has no bytes to spare.
+function markDock(): () => void {
+  const root = document.documentElement;
+  root.setAttribute('data-mark-dock', '');
+  return () => root.removeAttribute('data-mark-dock');
+}
+
 // Floating glass pill for the storefront on phones and tablets (composition C7, decisions R5, R6 and
 // R20): equal tabs with one shop-colour pill that slides behind the active one (CSS transform only),
 // and the cart as its own round button that slides in beside the pill when the basket has items.
@@ -48,6 +56,7 @@ export function StorefrontDock({ label, items, cart }: StorefrontDockProps) {
   return (
     <div
       data-slot="storefront-dock"
+      ref={keyboardOpen ? undefined : markDock}
       data-keyboard={keyboardOpen ? 'open' : 'closed'}
       className="fixed inset-x-4 dock-pill z-dock mx-auto flex items-center gap-2 keyboard-open:hidden"
     >

@@ -13,8 +13,8 @@ export interface HeartToggleProps {
   // Spoken label while off ("Save Classic Smash") and on ("Remove Classic Smash from favourites").
   label: string;
   pressedLabel: string;
-  // glass: a frosted chip on a photo. card: a solid round button on a card.
-  variant?: 'glass' | 'card' | undefined;
+  // photo: a chip on a photo (photo-chip, no blur since T171). card: a solid round button on a card.
+  variant?: 'photo' | 'card' | undefined;
   // sm: 32 px chip with a 56 px touch area. md: 44 px.
   size?: 'sm' | 'md' | undefined;
   className?: string | undefined;
@@ -29,7 +29,7 @@ export function HeartToggle({
   onPressedChange,
   label,
   pressedLabel,
-  variant = 'glass',
+  variant = 'photo',
   size = 'sm',
   className,
 }: HeartToggleProps) {
@@ -40,7 +40,7 @@ export function HeartToggle({
       data-slot="heart-toggle"
       className={cn(
         'inline-flex rounded-full border',
-        variant === 'glass' ? 'glass shadow-sm' : 'bg-card shadow-xs',
+        variant === 'photo' ? 'photo-chip shadow-sm' : 'bg-card shadow-xs',
         className,
       )}
     >

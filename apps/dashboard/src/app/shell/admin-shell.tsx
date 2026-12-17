@@ -23,6 +23,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  useSidebar,
   SidebarRail,
 } from '@smartapp/ui/components/sidebar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
@@ -36,6 +37,7 @@ import { usePageTitle } from '../use-page-title.js';
 import { isActivePath } from '../use-nav-items.js';
 import { AccountMenu } from './account-menu.js';
 import { TopBar } from './top-bar.js';
+import { RootMark, useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 const N = adminWords.nav;
 
@@ -87,6 +89,10 @@ function AdminSidebar({
   variant: 'rail' | 'sheet';
 }) {
   const withTooltip = variant === 'rail';
+  // The Preview pill sits past the side nav (globals.css reads the marks, T171).
+  const { state } = useSidebar();
+  useRootMark('rail', variant === 'rail');
+  useRootMark('rail-open', variant === 'rail' && state === 'expanded');
   return (
     <Sidebar
       collapsible={variant === 'rail' ? 'icon' : 'none'}
@@ -199,6 +205,7 @@ function Shell({ claims }: { claims: UserClaims }) {
         {isTablet ? (
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetContent side="left" className="gap-0 p-0" showCloseButton={false}>
+              <RootMark mark="sheet" />
               <SheetTitle className="sr-only">{adminWords.area}</SheetTitle>
               <AdminSidebar claims={claims} nav={nav} variant="sheet" />
             </SheetContent>

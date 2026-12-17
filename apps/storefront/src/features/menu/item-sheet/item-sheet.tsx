@@ -37,12 +37,13 @@ import {
   DrawerTitle,
 } from '@smartapp/ui/components/drawer';
 import { Hitbox } from '@smartapp/ui/components/hitbox';
-import { ProgressiveBlur } from '@smartapp/ui/components/progressive-blur';
+import { Scroller } from '@smartapp/ui/components/scroller';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { HeartToggle } from '@smartapp/ui/compositions/heart-toggle';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { useScrollerRecheck } from '@smartapp/ui/hooks/use-scroller-recheck';
 import { ADD_LOADING_MS, ItemSheetFooter } from './item-sheet-footer';
 import { ItemSheetGoesWellWith } from './item-sheet-goes-well-with';
 import { ItemSheetGroups } from './item-sheet-groups';
@@ -52,9 +53,11 @@ import { ItemSheetVariants } from './item-sheet-variants';
 import { useAddedToast } from '../use-added-toast';
 import { useQuickAdd } from '../use-quick-add';
 import { useStockAt } from '../../basket/use-stock-at';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
-// The sheet stays open while Add to Cart shows its check, then closes and the cart pops (I7).
-const CHECK_MS = 600;
+// The sheet stays open while Add to Cart shows its check, then closes and the cart pops (I7). 450 ms in
+// all (T171: was 300 ms spinner + 600 ms check, which felt slow).
+const CHECK_MS = 450;
 
 type Layout = 'sheet' | 'dialog';
 
@@ -124,6 +127,8 @@ function ItemSheetContent({
   const [qty, setQty] = useState(edit?.qty ?? 1);
   const [invalidGroupIds, setInvalidGroupIds] = useState<string[]>([]);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number | undefined>(undefined);
+  // The choices box keeps its edge fade right as photos and fonts arrive (T77).
+  const choicesRef = useScrollerRecheck<HTMLDivElement>();
 
   // A line waiting for the check animation. It is added when the sheet closes, or at once if the
   // sheet goes away first (another item, leaving the page), so a tap on Add is never lost.
@@ -261,7 +266,7 @@ function ItemSheetContent({
                       variant="ghost"
                       size="icon"
                       aria-label={words.storefrontShell.menu.itemSheet.close}
-                      className="size-11 rounded-full border glass shadow-sm"
+                      className="size-11 rounded-full border photo-chip shadow-sm"
                     />
                   }
                 >
@@ -400,8 +405,9 @@ function ItemSheetContent({
       </>
     );
 
-  // Choices soften as they scroll under the Add bar (Magic UI Progressive Blur, decision R38).
-  const scrollEdge = <ProgressiveBlur position="bottom" height="2.5rem" />;
+  // Choices fade where more is hidden, like the order chat (installed DiceUI Scroller, T171). It replaced
+  // Magic UI Progressive Blur (R38): eight stacked blurs redrawn on every scroll step.
+  const choicesBox = 'min-h-0 flex-1 overscroll-contain';
 
   const footer = (
     <ItemSheetFooter
@@ -421,15 +427,14 @@ function ItemSheetContent({
     return (
       <>
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <Scroller ref={choicesRef} hideScrollbar size={40} className={choicesBox}>
             {photos}
             <div className="flex flex-col gap-5 px-4 pt-4 pb-10">
               {about}
               {choices}
               {goesWell}
             </div>
-          </div>
-          {scrollEdge}
+          </Scroller>
         </div>
         {footer}
       </>
@@ -453,10 +458,9 @@ function ItemSheetContent({
           <p className="shrink-0 font-bold tabular">{formatPeso(unitTotal)}</p>
         </div>
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <Scroller ref={choicesRef} hideScrollbar size={40} className={choicesBox}>
             <div className="flex flex-col gap-5 px-4 pt-4 pb-10 md:px-5">{choices}</div>
-          </div>
-          {scrollEdge}
+          </Scroller>
         </div>
         {footer}
       </div>
@@ -549,6 +553,7 @@ export function ItemSheet({
     return (
       <Drawer open={isOpen} onOpenChange={handleOpenChange}>
         <DrawerContent className="flex max-h-vh-92 flex-col overflow-hidden p-0">
+          <RootMark mark="sheet" />
           {content}
           <DrawerHeader className="sr-only">
             <DrawerTitle>{activeItem.name}</DrawerTitle>
