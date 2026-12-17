@@ -37,7 +37,15 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../../../src/db/db.service.js';
 import { PackSigner } from '../../../src/offline/pack-signer.js';
-import { admin, integrationApp, liveShop, makeAccount, signedIn, uniqueEmail } from '../support.js';
+import {
+  admin,
+  integrationApp,
+  liveShop,
+  makeAccount,
+  phoneIp,
+  signedIn,
+  uniqueEmail,
+} from '../support.js';
 
 export const DAY = 24 * 60 * 60 * 1000;
 export const HOUR = 60 * 60 * 1000;
@@ -341,8 +349,18 @@ export class ScenarioWorld {
       kind: options.kind ?? 'food',
       dailyLimit: options.dailyLimit ?? null,
     });
-    await founder.put(`/admin/shops/${s.shopId}/test`).send({ isTest: true }).expect(200);
-    await founder.put(`/admin/shops/${s.shopId}/offline`).send({ on: true }).expect(200);
+    // A fresh address per shop: the founder's 120-a-minute limit would stop the 300 nightly runs.
+    const ip = phoneIp();
+    await founder
+      .put(`/admin/shops/${s.shopId}/test`)
+      .set('x-forwarded-for', ip)
+      .send({ isTest: true })
+      .expect(200);
+    await founder
+      .put(`/admin/shops/${s.shopId}/offline`)
+      .set('x-forwarded-for', ip)
+      .send({ on: true })
+      .expect(200);
     return {
       shopId: s.shopId,
       userId: s.userId,
