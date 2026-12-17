@@ -1,0 +1,101 @@
+name: Offline nightly
+
+# T181 (blueprint 10.6.4): every night, the full-stack offline invariant tests (300 random runs of the real
+# engine against the real API on a local Supabase) and the burst test (3 phones x 200 sales). Every push already
+# runs the 10 scenarios, the burst and a few random runs in "API integration tests"; this is the long version.
+# A failure keeps the log (with the fast-check seed and the shrunk steps) as an artifact and opens or comments
+# on one issue "Offline nightly failed", so the next run can replay the seed.
+on:
+  schedule:
+    # 02:00 Manila (18:00 UTC the day before).
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Random runs (fast-check numRuns)
+        required: false
+        default: '300'
+      seed:
+        description: Replay this fast-check seed (optional)
+        required: false
+        default: ''
+      path:
+        description: Replay this fast-check path (optional, with the seed)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: offline-nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    name: Offline invariants (300 runs) and burst
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start Supabase (database, Auth, Storage, Mailpit)
+        run: pnpm exec supabase start -x studio,realtime,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor
+
+      - name: Build shared packages
+        run: pnpm --filter @smartapp/core run build
+
+      - name: Run the offline invariants and the burst
+        env:
+          OFFLINE_PROPERTY_RUNS: ${{ github.event.inputs.runs || '300' }}
+          OFFLINE_PROPERTY_SEED: ${{ github.event.inputs.seed }}
+          OFFLINE_PROPERTY_PATH: ${{ github.event.inputs.path }}
+          OFFLINE_BURST: '200'
+        run: |
+          # The local stack's own key (never a real project's); masked in the log anyway.
+          SECRET_KEY="$(pnpm exec supabase status -o env | grep '^SECRET_KEY=' | cut -d'"' -f2)"
+          echo "::add-mask::$SECRET_KEY"
+          cd apps/api
+          SUPABASE_SECRET_KEY="$SECRET_KEY" pnpm exec vitest run -c vitest.integration.config.ts \
+            --silent=false test/integration/offline-scenarios/property-full test/integration/offline-scenarios/burst \
+            2>&1 | tee ../../offline-nightly.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-nightly-log
+          path: offline-nightly.log
+          retention-days: 30
+
+      - name: Open or comment on the issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          SEED_LINE="$(grep -m1 -E 'seed: -?[0-9]+' offline-nightly.log || true)"
+          BODY="The offline nightly run failed: $RUN_URL
+          ${SEED_LINE:+Replay: $SEED_LINE (run the workflow by hand with that seed and path).}"
+          NUMBER="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq '[.[] | select(.title == "Offline nightly failed")][0].number // empty')"
+          if [ -n "$NUMBER" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$BODY"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="Offline nightly failed" -f body="$BODY"
+          fi
