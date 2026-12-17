@@ -5,6 +5,7 @@ import {
   ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
+  CirclePauseIcon,
   LockIcon,
   PackageOpenIcon,
   UserIcon,
@@ -277,6 +278,8 @@ function Composer({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | n
     window.scrollTo({ top: 0 });
   }, [step]);
 
+  // An unpaid plan paused the shop (T174): no New orders until the owner pays. Edit order still works.
+  const planPaused = editing === null && storefront.pause.plan === true;
   const lineProblems = (quote?.lines ?? []).some((l) => l.problems.length > 0);
   const quoteProblems = problemWords(quote);
   const detailsProblem =
@@ -290,6 +293,7 @@ function Composer({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | n
   const payProblem = !partValid(draft, total) ? W.pay.partInvalid(formatPeso(total)) : null;
   const blocked =
     !online ||
+    planPaused ||
     !payload ||
     !quote ||
     quoted.isFetching ||
@@ -412,16 +416,31 @@ function Composer({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | n
         });
         void navigate({ to: '/orders', search: { order: made.orderId } });
       })
-      .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
+      .catch((err: unknown) => {
+        const code = errorCodeOf(err);
+        notify({
+          title: errorWords(code),
+          tone: 'error',
+          action:
+            code === 'plan_paused'
+              ? {
+                  label: W.planPaused.pay,
+                  onClick: () => void navigate({ to: '/settings/plan' }),
+                }
+              : undefined,
+        });
+      });
   };
 
   const submitLabel = editing
     ? quote && quote.total !== editing.totals.total
       ? W.edit.save(formatPeso(editing.totals.total), formatPeso(quote.total))
       : W.edit.saveSame
-    : draft.lines.length === 0
-      ? W.problems.empty_basket
-      : W.create(formatPeso(total));
+    : planPaused
+      ? W.planPaused.button
+      : draft.lines.length === 0
+        ? W.problems.empty_basket
+        : W.create(formatPeso(total));
   const stepIndex = STEPS.indexOf(step);
   const section = 'flex-col gap-4';
   const sectionTitle = 'text-base font-bold';
@@ -575,6 +594,25 @@ function Composer({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | n
       {!online ? (
         <Notice tone="warning" icon={<WifiOffIcon />} className="mb-4">
           {ordersWords.states.offlineDisabled}
+        </Notice>
+      ) : null}
+
+      {planPaused ? (
+        <Notice
+          tone="error"
+          icon={<CirclePauseIcon className="size-4" />}
+          className="mb-4"
+          action={
+            <Button
+              className="h-11 w-full sm:w-auto md:h-8"
+              nativeButton={false}
+              render={<Link to="/settings/plan" />}
+            >
+              {W.planPaused.pay}
+            </Button>
+          }
+        >
+          {W.planPaused.body}
         </Notice>
       ) : null}
 
@@ -825,7 +863,11 @@ function Composer({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | n
               onClick={submit}
               className="h-11 shrink-0 rounded-full px-5 font-semibold"
             >
-              {editing ? W.edit.saveSame : W.create(formatPeso(total))}
+              {editing
+                ? W.edit.saveSame
+                : planPaused
+                  ? W.planPaused.button
+                  : W.create(formatPeso(total))}
             </AsyncButton>
           ) : (
             <Button

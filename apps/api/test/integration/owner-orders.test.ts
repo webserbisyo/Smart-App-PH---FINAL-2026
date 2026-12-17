@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   BoardOrderSchema,
@@ -26,6 +27,7 @@ import {
   WEBP,
   welcomeOn,
 } from './support.js';
+import { Db } from '../../src/db/db.service.js';
 
 type Shop = Awaited<ReturnType<typeof liveShop>>;
 
@@ -565,5 +567,61 @@ describe('owner Orders (phase 5)', () => {
       .send({ ...rules.body, ordersPerSlot: 4 })
       .expect(200);
     expect(saved.body.ordersPerSlot).toBe(4);
+  });
+
+  it('a paused plan takes no New order, a resend still gets its order, edits work, demo shops never pause (T174)', async () => {
+    const shop = await liveShop(app, 'oo-plan');
+    const db = app.get(Db);
+    const asAdmin = (query: ReturnType<typeof sql>) =>
+      db.run({ userId: null, shopId: null, role: 'admin' }, () => db.tx.execute(query));
+    const order = (clientKey: string) => ({
+      payload: ownerPayload(shop),
+      pay: { kind: 'unpaid', amount: null },
+      handedOver: false,
+      clientKey,
+    });
+    const firstKey = randomUUID();
+    const made = OwnerOrderCreatedSchema.parse(
+      (await shop.agent.post('/owner/orders').send(order(firstKey)).expect(200)).body,
+    );
+
+    // Paid until 10 days ago: past the 7 days of grace, so the plan paused the shop.
+    await asAdmin(sql`
+      update public.tenants set trial_ends_at = null,
+        paid_until = (now() at time zone 'Asia/Manila')::date - 10
+      where id = ${shop.shopId}::uuid`);
+    const mine = await shop.agent.get('/owner/storefront').expect(200);
+    expect(mine.body).toMatchObject({ storefront: { pause: { paused: true, plan: true } } });
+    await shop.agent
+      .post('/owner/orders')
+      .send(order(randomUUID()))
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('plan_paused'));
+    // A phone resending the order it made before the pause gets that order back.
+    const again = OwnerOrderCreatedSchema.parse(
+      (await shop.agent.post('/owner/orders').send(order(firstKey)).expect(200)).body,
+    );
+    expect(again.orderId).toBe(made.orderId);
+    // Orders the shop already has can still change.
+    const edited = OwnerOrderSchema.parse(
+      (
+        await shop.agent
+          .put(`/owner/orders/${made.orderId}`)
+          .send({
+            version: 1,
+            payload: ownerPayload(shop, {
+              lines: [
+                { itemId: shop.itemId, variantId: shop.variantId, optionIds: [], qty: 2, note: '' },
+              ],
+            }),
+          })
+          .expect(200)
+      ).body,
+    );
+    expect(edited.version).toBe(2);
+
+    // A demo shop never pauses, whatever its dates say.
+    await asAdmin(sql`update public.tenants set is_demo = true where id = ${shop.shopId}::uuid`);
+    await shop.agent.post('/owner/orders').send(order(randomUUID())).expect(200);
   });
 });

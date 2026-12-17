@@ -178,4 +178,39 @@ describe('New order and Edit order (T111)', () => {
     });
     expect(delivery.problems.map((p) => p.code)).toContain('zone_required');
   });
+
+  it('a paused plan refuses New order but still answers a resend and allows edits (T174)', async () => {
+    const { store, scenario } = testStore(mnl('2026-10-26 12:00'));
+    const [one, two] = await simpleItems(store);
+    const before = {
+      payload: walkIn([one]),
+      pay: { kind: 'unpaid' as const, amount: null },
+      handedOver: false,
+      clientKey: 'walk-in-key-0174',
+    };
+    const made = await store.ownerOrders.createOwnerOrder({ slug, input: before });
+
+    scenario.plan = 'paused';
+    const shop = await store.storefront.getStorefront({ slug });
+    expect(shop?.storefront.pause.plan).toBe(true);
+    expect(
+      await errorCode(
+        store.ownerOrders.createOwnerOrder({
+          slug,
+          input: { ...before, clientKey: 'walk-in-key-0175' },
+        }),
+      ),
+    ).toBe('plan_paused');
+    // The phone resends an order it made before the pause: the same order, not a refusal.
+    const again = await store.ownerOrders.createOwnerOrder({ slug, input: before });
+    expect(again.orderId).toBe(made.orderId);
+    // Orders the shop already has can still change.
+    const detail = await store.ownerOrders.getOrderDetail({ slug, orderId: made.orderId });
+    const edited = await store.ownerOrders.editOrder({
+      slug,
+      orderId: made.orderId,
+      input: { version: detail.version, payload: walkIn([one, two]) },
+    });
+    expect(edited.lines.length).toBe(2);
+  });
 });

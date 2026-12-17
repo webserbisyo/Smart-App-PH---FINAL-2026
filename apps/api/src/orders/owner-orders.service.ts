@@ -532,6 +532,9 @@ export class OwnerOrdersService {
       };
     }
     if (handedOver && body.type !== 'walk_in') throw new ApiFailure('invalid_input', 422);
+    // An unpaid plan pauses New order too (T174, like checkout in T118 Q11). Checked after the replay above,
+    // so a phone resending an order it made before the pause still gets that order. Demo shops never pause.
+    if (await this.shops.planPaused()) throw new ApiFailure('plan_paused', 409);
 
     const shop = await this.shops.read();
     const scheduledAt = body.type === 'walk_in' ? null : body.scheduledAt;

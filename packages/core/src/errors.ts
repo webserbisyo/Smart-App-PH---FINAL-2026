@@ -58,6 +58,8 @@ export const ErrorCode = [
   'order_locked',
   'proof_waiting',
   'order_changed',
+  // An unpaid plan paused the shop, so New order waits for Pay (T174).
+  'plan_paused',
   // Catalog (owner)
   'category_not_empty',
   'item_has_orders',
