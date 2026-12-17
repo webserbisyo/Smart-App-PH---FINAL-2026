@@ -9,43 +9,20 @@ import {
   type OwnerOrder,
   type OwnerOrderPayload,
   type OwnerPay,
-  type PaidKind,
   type PaymentMethod,
 } from '@smartapp/core';
+import {
+  NEW_ORDER_STEPS,
+  type NewOrderCustomer,
+  type NewOrderDraft,
+  type NewOrderStep,
+} from '@smartapp/data';
 
-export const STEPS = ['items', 'details', 'pay'] as const;
-export type Step = (typeof STEPS)[number];
-
-export type CustomerChoice =
-  | { kind: 'guest'; name: string; phone: string }
-  | {
-      kind: 'member';
-      memberId: string;
-      name: string;
-      stamps: { have: number; goal: number } | null;
-      prizeReady: boolean;
-    };
-
-export interface Draft {
-  lines: BasketLine[];
-  customer: CustomerChoice;
-  type: OrderType;
-  // Null = now, or a time not picked yet while `later` is on.
-  scheduledAt: string | null;
-  later: boolean;
-  addressLine: string;
-  landmark: string;
-  zoneId: string | null;
-  deliveryFee: number;
-  paymentMethod: PaymentMethod;
-  paymentAccountId: string | null;
-  note: string;
-  useReward: boolean;
-  override: boolean;
-  paidKind: PaidKind;
-  partAmount: number;
-  handedOver: boolean;
-}
+// The shape lives with its saved copy on the phone (T175), so a reload brings the same order back.
+export const STEPS = NEW_ORDER_STEPS;
+export type Step = NewOrderStep;
+export type CustomerChoice = NewOrderCustomer;
+export type Draft = NewOrderDraft;
 
 export function emptyDraft(type: OrderType, method: PaymentMethod): Draft {
   return {

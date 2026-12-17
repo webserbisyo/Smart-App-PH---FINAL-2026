@@ -2900,6 +2900,24 @@ export const newOrderWords = {
     leave: 'Leave',
     stay: 'Keep going',
   },
+  // The order kept on this phone (T175): a reload brings it back, and a cut-off send goes again once.
+  saved: {
+    restored: 'We kept the order you were making.',
+    startOver: 'Start over',
+    finishing: 'Finishing your last order…',
+    finishingBody:
+      'The page closed while it was sending. We’re sending it again, so it’s made only once.',
+    stuckTitle: 'This order may not have been sent',
+    stuckFailed:
+      'We couldn’t reach the server. Check Orders: if it’s there, clear this copy. If not, try again.',
+    stuckExpired:
+      'It’s more than a day old, so we won’t send it by itself. Check Orders: if it’s there, clear this copy.',
+    stuckWhat: (items: string, customer: string) => `${items} · ${customer}`,
+    tryAgain: 'Try again',
+    checkOrders: 'Check Orders',
+    clear: 'Clear',
+    clearNote: 'Clear removes only the copy on this phone. An order that was made stays in Orders.',
+  },
   // An unpaid plan paused the shop (T174): New order is off until the owner pays; Edit order still works.
   planPaused: {
     body: 'Your plan is paused, so new orders are off. Orders you already have still work.',
