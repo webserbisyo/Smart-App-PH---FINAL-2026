@@ -60,6 +60,8 @@ export const ErrorCode = [
   'order_changed',
   // An unpaid plan paused the shop, so New order waits for Pay (T174).
   'plan_paused',
+  // Offline New order (T176): this phone was turned off for offline sales in Settings › Devices.
+  'device_revoked',
   // Catalog (owner)
   'category_not_empty',
   'item_has_orders',

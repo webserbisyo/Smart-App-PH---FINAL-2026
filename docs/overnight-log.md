@@ -1,0 +1,7 @@
+# Overnight log
+
+One line per task built while the founder was away (2026-12-17 night, offline POS): task, PR, merged, tests, anything to know.
+
+- T174 Paused plan takes no New orders · [PR 98](https://github.com/webserbisyo/Smart-App-PH---FINAL-2026/pull/98) · merged yes (main bb51764) · CI green; staging check 16/16 (Halo Dessert Bar food and Halo Test Merch retail, 390 and 1280: no pause notice on an active plan, order made); the paused screen itself was checked on sample data (`?mock=plan-paused`) and in the API integration test, because pausing a staging shop needs Super Admin with your authenticator · main's first check run failed on two UI tests that timed out (bottom dock, storefront dock; nothing to do with T174), the re-run passed.
+- T175 No double order after a reload · [PR 99](https://github.com/webserbisyo/Smart-App-PH---FINAL-2026/pull/99) · merged yes (main dfb28f5, after main's CI went green) · staging check against the real staging API: retail 20/20, food 18/20 (the 2 misses were my test looking for a link that is a button; the screenshot shows it right); the resend after a reload returned the same order id from the server every time · it left 4 walk-in test orders on each Halo test shop (plus 4 from the T174 check).
+- T176 Offline engine foundation · [PR 100](https://github.com/webserbisyo/Smart-App-PH---FINAL-2026/pull/100) · tests: 32 new (U1 to U14 + lint wall), all 1,322 unit tests pass · no screen changed; the storefront join page stays at 299.9 KB of 300 KB.

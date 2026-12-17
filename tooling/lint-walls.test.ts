@@ -71,6 +71,22 @@ describe('ESLint walls', () => {
     expect(messages.some((m) => m.ruleId === 'no-restricted-imports')).toBe(true);
   });
 
+  it('keeps browser globals and web imports out of the offline engine (T176)', async () => {
+    const messages = await lintCode(
+      readFixture('offline-engine-browser-global.ts'),
+      'packages/data/src/offline/engine/example.ts',
+    );
+    const globals = messages.filter((m) => m.ruleId === 'no-restricted-globals');
+    expect(globals.length).toBeGreaterThanOrEqual(3);
+    expect(messages.some((m) => m.ruleId === 'no-restricted-imports')).toBe(true);
+    // The same code is fine in the web adapters.
+    const web = await lintCode(
+      readFixture('offline-engine-browser-global.ts'),
+      'packages/data/src/offline/web/example.ts',
+    );
+    expect(web.some((m) => m.ruleId === 'no-restricted-globals')).toBe(false);
+  });
+
   it('prohibits packages/ui from importing @smartapp/data', async () => {
     const messages = await lintCode(
       readFixture('ui-imports-data.ts'),
