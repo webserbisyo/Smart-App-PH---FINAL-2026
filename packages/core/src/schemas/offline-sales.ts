@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { ErrorCodeEnum } from '../errors.js';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
+import { OfflineFlagEnum } from './offline-flags.js';
 import { OwnerOrderPayloadSchema, OwnerPaySchema } from './owner-orders.js';
 import { PublicShopSchema } from './storefront.js';
 
@@ -12,24 +13,8 @@ export const OFFLINE_SALE_STATES = ['queued', 'sending', 'sent', 'needs_check'] 
 export const OfflineSaleStateEnum = z.enum(OFFLINE_SALE_STATES);
 export type OfflineSaleState = z.infer<typeof OfflineSaleStateEnum>;
 
-/**
- * Notes the server puts on an offline sale it accepted but wants the owner to look at. A note never refuses
- * a sale that was already paid (section 6.7). Mirrored by a database CHECK on `orders.offline_flags` (T177).
- */
-export const OFFLINE_FLAGS = [
-  'price_changed',
-  'price_not_recognized',
-  'item_changed',
-  'sold_past_limit',
-  'member_removed',
-  'plan_paused',
-  'time_adjusted',
-  'over_cap',
-  'late_sync',
-  'key_reused',
-] as const;
-export const OfflineFlagEnum = z.enum(OFFLINE_FLAGS);
-export type OfflineFlag = z.infer<typeof OfflineFlagEnum>;
+// The notes the server puts on an accepted offline sale live in offline-flags.ts (owner orders carry them).
+export { OFFLINE_FLAGS, OfflineFlagEnum, type OfflineFlag } from './offline-flags.js';
 
 /** The record versions this code can read. A record with any other `v` is quarantined, never sent. */
 export const OFFLINE_SALE_VERSIONS = [1] as const;

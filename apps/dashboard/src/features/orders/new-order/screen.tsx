@@ -96,6 +96,7 @@ import { receiptLink } from '@/app/orders/print-ticket';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { useShop } from '@/app/shop';
+import { useOfflineSales } from '@/app/offline/offline-context';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { ChoicesSheet } from './choices-sheet.js';
 import { CustomerFields, RECENT_MEMBERS } from './customer-fields.js';
@@ -114,6 +115,7 @@ import {
   type Step,
 } from './draft.js';
 import { ItemGrid } from './item-grid.js';
+import { OfflineSale } from './offline-sale.js';
 import { OrderLines } from './order-lines.js';
 import {
   clearKey,
@@ -154,8 +156,15 @@ function ComposerSkeleton() {
 export function NewOrderScreen() {
   const { slug } = useShop();
   const shop = useStorefront(slug);
+  const offline = useOfflineSales();
+  const online = useOnlineStatus();
   // Asked for now, so Member shows the recent members at once (T158).
   useCustomers(RECENT_MEMBERS);
+  // A phone that sells offline uses its saved menu copy only with no internet (T180); online sales stay as
+  // they are, so a sale never changes path halfway.
+  if (offline.armed && (!online || (shop.isError && errorCodeOf(shop.error) === 'offline'))) {
+    return <OfflineSale />;
+  }
   if (shop.isPending) return <ComposerSkeleton />;
   if (shop.isError || !shop.data) {
     return (

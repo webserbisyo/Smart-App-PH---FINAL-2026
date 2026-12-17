@@ -1,6 +1,13 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  ArmDeviceInput,
+  ArmedDevice,
+  OfflineDevices,
+  OfflineHeartbeatInput,
+  OfflinePack,
+  OfflineSaleUpload,
+  OfflineUploadAnswer,
   NewsOverview,
   OwnerNews,
   PushSettings,
@@ -316,6 +323,17 @@ export interface OwnerOrdersAdapter {
   setPause(input: { slug: string; mode: PauseMode }): Promise<OpenState>;
 }
 
+// Offline New order (api.md "Offline New order", T177 and T178): the shop's phones, the signed menu copy and
+// one offline sale per call. Only a phone turned on in Settings › Devices uses it.
+export interface OwnerOfflineAdapter {
+  listOfflineDevices(input: { slug: string }): Promise<OfflineDevices>;
+  armOfflineDevice(input: { slug: string; device: ArmDeviceInput }): Promise<ArmedDevice>;
+  revokeOfflineDevice(input: { slug: string; id: string }): Promise<{ revokedAt: string | null }>;
+  getOfflinePack(input: { slug: string; deviceId: string }): Promise<OfflinePack>;
+  sendOfflineSale(input: { slug: string; sale: OfflineSaleUpload }): Promise<OfflineUploadAnswer>;
+  offlineHeartbeat(input: { slug: string; beat: OfflineHeartbeatInput }): Promise<void>;
+}
+
 export interface OwnerSamplesAdapter {
   applySamplePack(input: { slug: string; packSlug: string }): Promise<PublicShop>;
   clearSamples(input: { slug: string }): Promise<PublicShop>;
@@ -526,6 +544,7 @@ export interface DataAdapters {
   customerAuth: CustomerAuthAdapter;
   ownerOrders: OwnerOrdersAdapter;
   ownerSamples: OwnerSamplesAdapter;
+  ownerOffline: OwnerOfflineAdapter;
   ownerCatalog: OwnerCatalogAdapter;
   uploads: UploadsAdapter;
   ownerMembers: OwnerMembersAdapter;

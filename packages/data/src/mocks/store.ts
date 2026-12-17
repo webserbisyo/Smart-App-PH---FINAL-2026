@@ -156,6 +156,7 @@ import { getDeviceStorage } from '../device-storage';
 import { createEditorMock } from './editor';
 import { createHomeMock } from './home';
 import { createNewsMock } from './news';
+import { createMockOwnerOffline } from './owner-offline';
 import { createSettingsMock } from './settings';
 import type { PlatformMock } from './platform';
 import { defaultPlatformSetup } from './platform-setup';
@@ -977,6 +978,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       version: o.version ?? 1,
       editedAt: o.editedAt ?? null,
       memberId: member ? memberId(member) : null,
+      offline: o.offline ?? null,
     });
   }
 
@@ -3481,6 +3483,31 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       news: newsMock.inbox(slug).slice(0, 3),
     };
   };
+  // Offline New order (T180): on only with ?mock=offline-sales; sales go through New order.
+  const ownerOffline = createMockOwnerOffline({
+    enabled: () => scenario().offlineSales,
+    now,
+    shopOf: async (slug) => {
+      const shop = await storefront.getStorefront({ slug });
+      if (!shop) fail('not_found', 404);
+      return shop;
+    },
+    membersOf: (slug) =>
+      run('members', () =>
+        membersShop(slug).members.map((m) => ({
+          id: memberId(m),
+          name: m.name,
+          code: m.memberCode,
+        })),
+      ),
+    createOrder: (slug, input) => ownerOrders.createOwnerOrder({ slug, input }),
+    markOffline: (slug, orderId, info) =>
+      run('orders', () => {
+        const order = orderById(requireShop(slug), orderId);
+        order.offline = info;
+        persist();
+      }),
+  });
   const showcase: DataAdapters['showcase'] = {
     getShowcase: () =>
       Promise.resolve().then((): Showcase =>
@@ -3500,6 +3527,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     customerAuth,
     ownerOrders,
     ownerSamples,
+    ownerOffline,
     ownerCatalog,
     uploads,
     ownerMembers,

@@ -17,6 +17,7 @@ import { SidebarTrigger } from '@smartapp/ui/components/sidebar';
 import type { FormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import type { usePageMeta } from '../page-meta.js';
 import { useBackToParent } from '../back.js';
+import { OfflineChip } from '../offline/offline-chip.js';
 import { AccountMenu } from './account-menu.js';
 
 export function TopBar({
@@ -50,6 +51,7 @@ export function TopBar({
           </Button>
         ) : null}
         <p className="min-w-0 flex-1 truncate px-2 text-lg font-semibold">{page.title}</p>
+        {admin ? null : <OfflineChip />}
         <AccountMenu claims={claims} placement="top-bar" admin={admin} />
       </header>
     );
@@ -95,6 +97,7 @@ export function TopBar({
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
+      {admin ? null : <OfflineChip className="ml-auto" />}
     </header>
   );
 }

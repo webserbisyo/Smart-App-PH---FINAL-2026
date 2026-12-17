@@ -4,6 +4,7 @@ import {
   CalendarClockIcon,
   ChevronDownIcon,
   CircleXIcon,
+  CloudOffIcon,
   HandCoinsIcon,
   PencilIcon,
   StoreIcon,
@@ -15,10 +16,18 @@ import {
   PhoneIcon,
   PrinterIcon,
   ImageDownIcon,
+  TriangleAlertIcon,
   TruckIcon,
   XIcon,
 } from 'lucide-react';
-import type { BoardOrder, OrderStatus, OwnerOrder, ShopKind, Totals } from '@smartapp/core';
+import type {
+  BoardOrder,
+  OrderStatus,
+  OwnerOfflineInfo,
+  OwnerOrder,
+  ShopKind,
+  Totals,
+} from '@smartapp/core';
 import { slipTotals } from '@smartapp/core/rules/order-summary';
 import {
   PROOFS_PER_ORDER,
@@ -26,6 +35,7 @@ import {
   canCancel,
   editBlock,
   newOrderWords,
+  offlineWords,
   canReschedule,
   errorWords,
   formatClock,
@@ -917,6 +927,7 @@ function ItemsSection({
           {E.editedAt(formatManila(detail.editedAt, 'time'))}
         </p>
       ) : null}
+      {detail?.offline ? <OfflineInfoNote info={detail.offline} /> : null}
       {order.note ? (
         <p className="flex items-start gap-1.5 rounded-lg bg-warning-soft px-2.5 py-2 text-sm text-warning-soft-foreground">
           <MessageSquareTextIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -1473,6 +1484,37 @@ function PanelFooter({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+/** A sale made on a phone with no internet (T180): its short number, when it was sold and sent, and flags. */
+function OfflineInfoNote({ info }: { info: OwnerOfflineInfo }) {
+  const O = offlineWords.order;
+  return (
+    <div
+      data-testid="offline-info"
+      className={cn(
+        'flex flex-col gap-1 rounded-lg px-2.5 py-2 text-sm',
+        info.flags.length > 0 ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-muted',
+      )}
+    >
+      <p className="flex items-center gap-1.5 font-semibold">
+        <CloudOffIcon className="size-4 shrink-0" aria-hidden="true" />
+        {O.title(info.label)}
+      </p>
+      {info.soldAt ? <p>{O.soldAt(formatManila(info.soldAt, 'datetime'))}</p> : null}
+      {info.sentAt ? <p>{O.sentAt(formatManila(info.sentAt, 'datetime'))}</p> : null}
+      {info.flags.length > 0 ? (
+        <ul className="mt-1 flex flex-col gap-1">
+          {info.flags.map((flag) => (
+            <li key={flag} className="flex items-start gap-1.5">
+              <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{O.flags[flag]}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

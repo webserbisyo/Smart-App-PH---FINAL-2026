@@ -5,12 +5,13 @@ import {
   GemIcon,
   HardDriveIcon,
   ShoppingBagIcon,
+  SmartphoneIcon,
   StoreIcon,
   TruckIcon,
   UserIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { settingsWords } from '@smartapp/core';
+import { offlineWords, settingsWords } from '@smartapp/core';
 
 const t = settingsWords.sectionTitles;
 const l = settingsWords.lines;
@@ -66,6 +67,15 @@ export const SETTINGS_SECTIONS = [
     label: t.notifications,
     line: l.notifications,
     icon: BellIcon,
+  },
+  // Selling without internet (T180): listed only where the shop has it on or this phone is on (useSections).
+  {
+    id: 'devices',
+    group: 'you',
+    to: '/settings/devices',
+    label: offlineWords.devices.sectionTitle,
+    line: offlineWords.devices.sectionLine,
+    icon: SmartphoneIcon,
   },
   { id: 'plan', group: 'plan', to: '/settings/plan', label: t.plan, line: l.plan, icon: GemIcon },
   {

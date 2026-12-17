@@ -27,6 +27,7 @@ import {
   type ReceiptLine,
   type RewardClaim,
   type Rider,
+  type OwnerOfflineInfo,
   type VariantTemplate,
   defaultMemberFace,
   dueTimes,
@@ -57,6 +58,8 @@ export interface OrderRecord {
   paidAmount?: number | undefined;
   version?: number | undefined;
   editedAt?: string | null | undefined;
+  // A sale sent from a phone that sold without internet (T180).
+  offline?: OwnerOfflineInfo | null | undefined;
 }
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */

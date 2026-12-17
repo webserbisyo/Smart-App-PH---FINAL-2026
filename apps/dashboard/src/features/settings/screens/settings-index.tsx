@@ -14,7 +14,8 @@ import {
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
 import { cn } from 'cn';
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../sections.js';
+import { SETTINGS_GROUPS } from '../sections.js';
+import { useSettingsSections } from '../use-sections.js';
 import type { StatusTone } from '../status.js';
 import { useSectionStatuses } from '../use-status.js';
 
@@ -28,6 +29,7 @@ const TONE_TEXT: Record<StatusTone, string> = {
 // list; laptops show it beside the sub-menu until a section is picked.
 export function SettingsIndexScreen() {
   const statusOf = useSectionStatuses();
+  const sections = useSettingsSections();
 
   return (
     <div className="flex min-h-full flex-col pb-24">
@@ -49,44 +51,49 @@ export function SettingsIndexScreen() {
               {group.label}
             </h2>
             <ItemGroup className="overflow-hidden rounded-xl border border-border bg-card">
-              {SETTINGS_SECTIONS.filter((s) => s.group === group.id).map((section, index) => {
-                const status = statusOf(section.id);
-                return (
-                  <Item
-                    key={section.id}
-                    render={createElement(Link, { to: section.to })}
-                    className={cn(
-                      'min-h-16 rounded-none border-0 px-4 hover:bg-muted/60',
-                      index > 0 && 'border-t border-border',
-                    )}
-                  >
-                    <ItemMedia
-                      variant="icon"
-                      className="size-10 rounded-lg bg-primary/10 text-primary [&_svg]:size-5"
-                    >
-                      {createElement(section.icon)}
-                    </ItemMedia>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle>{section.label}</ItemTitle>
-                      {status ? (
-                        <ItemDescription
-                          className={cn('flex items-center gap-1 truncate', TONE_TEXT[status.tone])}
-                        >
-                          {status.tone !== 'ok' ? (
-                            <CircleAlertIcon className="size-3.5 shrink-0" aria-hidden />
-                          ) : null}
-                          <span className="truncate">{status.line}</span>
-                        </ItemDescription>
-                      ) : (
-                        <Skeleton className="h-3.5 w-40" />
+              {sections
+                .filter((s) => s.group === group.id)
+                .map((section, index) => {
+                  const status = statusOf(section.id);
+                  return (
+                    <Item
+                      key={section.id}
+                      render={createElement(Link, { to: section.to })}
+                      className={cn(
+                        'min-h-16 rounded-none border-0 px-4 hover:bg-muted/60',
+                        index > 0 && 'border-t border-border',
                       )}
-                    </ItemContent>
-                    <ItemActions>
-                      <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
-                    </ItemActions>
-                  </Item>
-                );
-              })}
+                    >
+                      <ItemMedia
+                        variant="icon"
+                        className="size-10 rounded-lg bg-primary/10 text-primary [&_svg]:size-5"
+                      >
+                        {createElement(section.icon)}
+                      </ItemMedia>
+                      <ItemContent className="min-w-0">
+                        <ItemTitle>{section.label}</ItemTitle>
+                        {status ? (
+                          <ItemDescription
+                            className={cn(
+                              'flex items-center gap-1 truncate',
+                              TONE_TEXT[status.tone],
+                            )}
+                          >
+                            {status.tone !== 'ok' ? (
+                              <CircleAlertIcon className="size-3.5 shrink-0" aria-hidden />
+                            ) : null}
+                            <span className="truncate">{status.line}</span>
+                          </ItemDescription>
+                        ) : (
+                          <Skeleton className="h-3.5 w-40" />
+                        )}
+                      </ItemContent>
+                      <ItemActions>
+                        <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
+                      </ItemActions>
+                    </Item>
+                  );
+                })}
             </ItemGroup>
           </section>
         ))}

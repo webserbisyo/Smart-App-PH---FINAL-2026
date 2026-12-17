@@ -53,6 +53,7 @@ import { setAppearance, useAppearance } from '@/app/appearance';
 import { OwnerAvatarView } from '@/app/owner-avatar';
 import { PageError } from '@/app/page-state';
 import { useShop } from '@/app/shop';
+import { logoutBlocked } from '@/app/offline/unsent-count';
 import { useSupport } from '@/app/support';
 import { AvatarPicker } from '../avatar-picker.js';
 import {
@@ -224,6 +225,11 @@ function SessionsCard() {
   const action = useAsyncAction();
 
   const confirm = async () => {
+    // Sales still on this phone hold every log out (decision 11A); the dialog says why.
+    if (ask === 'signout' && logoutBlocked()) {
+      setAsk(null);
+      return;
+    }
     try {
       if (ask === 'signout') {
         await action.run(() => signOutAll.mutateAsync());

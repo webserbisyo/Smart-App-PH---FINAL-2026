@@ -9,6 +9,7 @@ import type {
   OwnerMembersAdapter,
   OwnerNewsAdapter,
   OwnerOrdersAdapter,
+  OwnerOfflineAdapter,
   OwnerSamplesAdapter,
   OnboardingAdapter,
   OwnerSettingsAdapter,
@@ -108,6 +109,15 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
   const ownerSamples: OwnerSamplesAdapter = {
     applySamplePack: async (input) => (await real()).ownerSamples.applySamplePack(input),
     clearSamples: async (input) => (await real()).ownerSamples.clearSamples(input),
+  };
+
+  const ownerOffline: OwnerOfflineAdapter = {
+    listOfflineDevices: async (input) => (await real()).ownerOffline.listOfflineDevices(input),
+    armOfflineDevice: async (input) => (await real()).ownerOffline.armOfflineDevice(input),
+    revokeOfflineDevice: async (input) => (await real()).ownerOffline.revokeOfflineDevice(input),
+    getOfflinePack: async (input) => (await real()).ownerOffline.getOfflinePack(input),
+    sendOfflineSale: async (input) => (await real()).ownerOffline.sendOfflineSale(input),
+    offlineHeartbeat: async (input) => (await real()).ownerOffline.offlineHeartbeat(input),
   };
 
   const ownerCatalog: OwnerCatalogAdapter = {
@@ -271,6 +281,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     customerAuth,
     ownerOrders,
     ownerSamples,
+    ownerOffline,
     ownerCatalog,
     uploads,
     ownerMembers,

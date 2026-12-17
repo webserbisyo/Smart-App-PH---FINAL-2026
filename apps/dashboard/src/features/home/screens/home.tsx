@@ -31,6 +31,7 @@ import { MoneyCard, MoneyCardSkeleton } from '../money-card.js';
 import { NewsHomeCard } from '../news-card.js';
 import { NeedsCard } from '../needs-card.js';
 import { PlanBanner } from '../plan-banner.js';
+import { OfflineHomeRow } from '@/app/offline/offline-home-row';
 import { PeriodPicker, periodLabel } from '../period-picker.js';
 import { SalesCard } from '@/app/home/sales-card';
 import { useHomePeriodSearch, useSetHomePeriod } from '../search.js';
@@ -215,6 +216,7 @@ export function HomeScreen() {
           failed={home.isError}
         />
         <PlanBanner now={now} />
+        <OfflineHomeRow />
         <PauseNotice slug={shop.slug} open={view.open} online={online} />
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>

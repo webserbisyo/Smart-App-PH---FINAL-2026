@@ -76,6 +76,7 @@ export { setMockOwnerSlug, setMockSupportSession } from './mocks/store';
 export * from './hooks/owner-catalog/index';
 export * from './hooks/owner-orders/index';
 export * from './hooks/owner-members/index';
+export * from './hooks/owner-offline/index';
 export * from './hooks/owner-news/index';
 export * from './hooks/owner-settings/index';
 export * from './hooks/owner-home/index';
