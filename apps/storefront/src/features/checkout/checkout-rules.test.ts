@@ -10,7 +10,12 @@ import {
   type PaymentMethod,
   type PhBank,
 } from '@smartapp/core';
-import { checkPlaceOrderEligibility, problemBlock, resolvePaymentOptions } from './checkout-rules';
+import {
+  checkPlaceOrderEligibility,
+  emailOk,
+  problemBlock,
+  resolvePaymentOptions,
+} from './checkout-rules';
 
 function makePayment(
   method: PaymentMethod,
@@ -161,6 +166,38 @@ describe('checkPlaceOrderEligibility', () => {
     quoteLoading: false,
     submitting: false,
   };
+
+  // T173: every reason with a place to go names the box the button takes the customer to.
+  it('names a half-typed email, but lets an empty one through', () => {
+    const typo = checkPlaceOrderEligibility({ ...defaultInput, email: 'juan@' });
+    expect(typo).toEqual({
+      canPlace: false,
+      reason: words.checkout.checkEmail,
+      missingField: 'email',
+    });
+    expect(checkPlaceOrderEligibility({ ...defaultInput, email: '  ' }).canPlace).toBe(true);
+    expect(
+      checkPlaceOrderEligibility({ ...defaultInput, email: 'juan@example.com' }).canPlace,
+    ).toBe(true);
+  });
+
+  it('emailOk takes empty or whole emails only', () => {
+    expect(emailOk('')).toBe(true);
+    expect(emailOk(' juan@example.com ')).toBe(true);
+    expect(emailOk('juan@')).toBe(false);
+    expect(emailOk('juan@gmail')).toBe(false);
+  });
+
+  it('points a delivery without a street address at the address', () => {
+    const res = checkPlaceOrderEligibility({
+      ...defaultInput,
+      orderType: 'delivery',
+      addressLine: '  ',
+      zoneId: baseSf.delivery.zones[0]?.id ?? null,
+    });
+    expect(res.missingField).toBe('address');
+    expect(res.reason).toBe(words.checkout.enterAddress);
+  });
 
   it('waits for the order type when none is picked', () => {
     const res = checkPlaceOrderEligibility({ ...defaultInput, orderType: null });

@@ -10,10 +10,12 @@ import {
   openingWhen,
   readyEstimate,
   words,
+  type LastAddress,
   type LocationChoice,
   type Storefront,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
+import { AlertTriangleIcon } from 'lucide-react';
 import { ORDER_TYPE_ICON } from '../../location/components/order-type-icons';
 import { CheckoutStep } from './checkout-step';
 
@@ -34,6 +36,12 @@ interface CheckoutHowProps {
   rejectKey?: number | undefined;
   /** Each new value opens the sheet (Place order tapped before the customer picked how). */
   askKey?: number | undefined;
+  /** The box the sheet opens at when Place order asked for it (T173). */
+  askFocus?: 'address' | 'zone' | null | undefined;
+  /** The rider details, shown on the card for delivery (T173: the address was never shown). */
+  address: LastAddress;
+  /** Opens the sheet at a box (the missing address row). */
+  onAsk: (focus: 'address' | 'zone' | null) => void;
 }
 
 /**
@@ -47,6 +55,9 @@ export function CheckoutHow({
   rejectedFull = false,
   rejectKey = 0,
   askKey = 0,
+  askFocus = null,
+  address,
+  onAsk,
 }: CheckoutHowProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetLoaded, setSheetLoaded] = useState(false);
@@ -56,8 +67,11 @@ export function CheckoutHow({
     setSeenRejectKey(rejectKey);
     setSheetOpen(true);
   }
+  // The sheet opens at a box only when Place order or the missing row asked; Change opens it at the top.
+  const [focus, setFocus] = useState<'address' | 'zone' | null>(null);
   if (askKey !== seenAskKey) {
     setSeenAskKey(askKey);
+    setFocus(askFocus);
     setSheetOpen(true);
   }
   if (sheetOpen && !sheetLoaded) setSheetLoaded(true);
@@ -78,6 +92,15 @@ export function CheckoutHow({
     if (!choice.scheduledAt && zone) detail = zone.etaText;
   }
 
+  // Delivery shows where the rider goes, or a row that opens the sheet at the street address (T173).
+  const riderLine =
+    choice.type === 'delivery'
+      ? [address.addressLine, address.houseNo, address.floor, address.landmark]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
+  const addressMissing = choice.type === 'delivery' && !address.addressLine.trim();
+
   const Icon = ORDER_TYPE_ICON[choice.type ?? sf.orderTypes[0] ?? 'pickup'];
 
   return (
@@ -91,7 +114,10 @@ export function CheckoutHow({
             id="checkout-change-location"
             type="button"
             variant="outline"
-            onClick={() => setSheetOpen(true)}
+            onClick={() => {
+              setFocus(null);
+              setSheetOpen(true);
+            }}
             className="h-11 rounded-full px-4"
           >
             {choice.type ? words.checkout.change : words.checkout.choose}
@@ -105,8 +131,22 @@ export function CheckoutHow({
           <div className="flex min-w-0 flex-col">
             <span className="text-base font-semibold break-words">{label}</span>
             {detail ? <span className="text-sm text-muted-foreground">{detail}</span> : null}
+            {riderLine && !addressMissing ? (
+              <span className="text-sm break-words text-muted-foreground">{riderLine}</span>
+            ) : null}
           </div>
         </div>
+        {addressMissing ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onAsk('address')}
+            className="h-auto min-h-11 justify-start gap-2 rounded-2xl px-3.5 py-2 text-left whitespace-normal text-destructive-text"
+          >
+            <AlertTriangleIcon aria-hidden="true" />
+            {words.checkout.enterAddress}
+          </Button>
+        ) : null}
       </CheckoutStep>
 
       {sheetLoaded ? (
@@ -116,6 +156,8 @@ export function CheckoutHow({
           now={now}
           rejectedAt={rejectedAt}
           rejectedFull={rejectedFull}
+          focus={focus}
+          requireAddress
         />
       ) : null}
     </>
