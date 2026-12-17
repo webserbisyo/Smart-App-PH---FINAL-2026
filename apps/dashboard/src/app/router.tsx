@@ -14,6 +14,7 @@ import {
   membersWords,
   newOrderWords,
   newsWords,
+  offlineWords,
   settingsWords,
   words,
 } from '@smartapp/core';
@@ -29,6 +30,8 @@ import { OrdersSearchSchema } from '../features/orders/search.js';
 import { AdminPaymentsSearchSchema, AdminShopsSearchSchema } from '../features/admin/search.js';
 import { requireAdmin, requireSecondStepOwed } from './admin.js';
 import { NotFoundPage } from './not-found.js';
+import { offlineShellSession } from './offline/cold-start.js';
+import { logoutBlocked } from './offline/unsent-count.js';
 import { RouteError } from './route-error.js';
 import { AdminShell } from './shell/admin-shell.js';
 import { currentSupport } from './support.js';
@@ -151,6 +154,10 @@ const AccountSettingsScreen = lazyRouteComponent(
   () => import('../features/settings/screens/account.js'),
   'AccountSettingsScreen',
 );
+const DevicesSettingsScreen = lazyRouteComponent(
+  () => import('../features/settings/screens/devices.js'),
+  'DevicesSettingsScreen',
+);
 const DeliverySettingsScreen = lazyRouteComponent(
   () => import('../features/settings/screens/delivery.js'),
   'DeliverySettingsScreen',
@@ -257,7 +264,11 @@ function SecondStepPage() {
 const logoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/logout',
-  beforeLoad: signOut,
+  // Sales still on this phone hold Log out (decision 11A): back Home, where the dialog says why.
+  beforeLoad: () => {
+    if (logoutBlocked()) throw redirect({ to: '/' });
+    return signOut();
+  },
   component: () => null,
 });
 
@@ -299,6 +310,14 @@ async function loadShell(pathname: string): Promise<ShellSession> {
     // No connection is not a sign-out (T158): keep working with the last copy; the offline bar says why.
     const last = keptShellSession();
     if (last && errorCodeOf(error) === 'offline') return last;
+    // Opened with no signal on a phone that sells offline (T180): the login copy saved on the phone.
+    if (errorCodeOf(error) === 'offline') {
+      const copy = await offlineShellSession().catch(() => null);
+      if (copy) {
+        keepShellSession(copy);
+        return copy;
+      }
+    }
     throw error;
   }
 }
@@ -525,6 +544,7 @@ const settingsChildren = [
   settingsPage('/payments', PaymentsSettingsScreen, st.payments),
   settingsPage('/account', AccountSettingsScreen, st.account),
   settingsPage('/notifications', NotificationsSettingsScreen, st.notifications),
+  settingsPage('/devices', DevicesSettingsScreen, offlineWords.devices.sectionTitle),
   settingsPage('/plan', PlanSettingsScreen, st.plan),
   settingsPage('/storage', StorageSettingsScreen, st.storage),
 ] as const;

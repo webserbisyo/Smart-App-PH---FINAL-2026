@@ -11,6 +11,7 @@ import {
   PaymentStatusEnum,
 } from './enums.js';
 import { OwnerAvatarSchema } from './owner-avatar.js';
+import { OwnerOfflineInfoSchema } from './offline-flags.js';
 import {
   DeliveryDetailsSchema,
   OrderMessageSchema,
@@ -93,6 +94,8 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   editedAt: IsoDateTimeSchema.nullable().default(null),
   // The member on the order (for Edit order's customer step); null for guests.
   memberId: IdSchema.nullable().default(null),
+  // A sale made on a phone without internet (T180): its label, sale time and notes; null for every other.
+  offline: OwnerOfflineInfoSchema.nullable().default(null),
 });
 export type OwnerOrder = z.infer<typeof OwnerOrderSchema>;
 

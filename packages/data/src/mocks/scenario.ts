@@ -88,6 +88,7 @@ const MOCK_VALUES = [
   'home-closed',
   'home-error',
   'home-slow',
+  'offline-sales',
   'none',
 ] as const;
 
@@ -138,6 +139,9 @@ export function parseMockScenario(params: URLSearchParams): UrlScenario {
       break;
     case 'plan-paused':
       out.scenario.plan = 'paused';
+      break;
+    case 'offline-sales':
+      out.scenario.offlineSales = true;
       break;
     case 'plan-checking':
       out.scenario.plan = 'checking';
@@ -215,6 +219,7 @@ export function readMockScenarioFromUrl(
           plan: 'default' as const,
           storage: 'default' as const,
           exportFails: false,
+          offlineSales: false,
           now: null,
         }
       : {};

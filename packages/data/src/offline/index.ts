@@ -8,6 +8,7 @@ export * from './engine/save-sale.js';
 export * from './engine/engine.js';
 export * from './engine/session.js';
 export * from './engine/arming.js';
+export * from './engine/adapter-uploader.js';
 export * from './web/idb-stores.js';
 export * from './web/adapters.js';
 export { memoryOutboxStore, memorySnapshotStore } from '../mocks/offline.js';

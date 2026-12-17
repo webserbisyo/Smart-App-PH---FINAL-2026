@@ -13,6 +13,7 @@ import { createApiOwnerMembersAdapter } from './api/owner-members';
 import { createApiOwnerNewsAdapter } from './api/owner-news';
 import { createApiOwnerOrdersAdapter } from './api/owner-orders';
 import { createApiOwnerSamplesAdapter } from './api/owner-samples';
+import { createApiOwnerOfflineAdapter } from './api/owner-offline';
 import { createApiOwnerSettingsAdapter } from './api/owner-settings';
 import { createApiPlatformAdapter } from './api/platform';
 import { createApiUploadsAdapter } from './api/uploads';
@@ -69,7 +70,10 @@ export function createAdapters(source: DataSource, options: AdapterOptions = {})
         }
       : {}),
     ...(usesApi(plan, 'ownerOrders')
-      ? { ownerOrders: createApiOwnerOrdersAdapter({ baseUrl, getToken }) }
+      ? {
+          ownerOrders: createApiOwnerOrdersAdapter({ baseUrl, getToken }),
+          ownerOffline: createApiOwnerOfflineAdapter({ baseUrl, getToken }),
+        }
       : {}),
     ...(usesApi(plan, 'ownerMembers')
       ? { ownerMembers: createApiOwnerMembersAdapter({ baseUrl, getToken }) }

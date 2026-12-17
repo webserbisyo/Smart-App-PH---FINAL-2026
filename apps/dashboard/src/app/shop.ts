@@ -38,6 +38,11 @@ function sampleShop(slug0: string | undefined): CurrentShop {
  * and an owner whose sign-up stopped before the shop step goes back to finish it. On sample data it is the
  * owner's demo shop, a food shop by default. In help mode (T91) the founder sees the shop they opened.
  */
+/** The shop from the login copy kept on a phone that sells offline (T180), opened with no signal. */
+export function shopFromCopy(slug: string, name: string, kind: ShopKind): CurrentShop {
+  return shopOf(slug, name, kind);
+}
+
 export async function resolveShop(claims: UserClaims): Promise<CurrentShop> {
   const helping = claims.isAdmin ? currentSupport() : null;
   if (helping && realShops) {

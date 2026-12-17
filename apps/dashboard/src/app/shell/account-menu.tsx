@@ -40,6 +40,7 @@ import { setAppearance, useAppearance } from '../appearance.js';
 import { useInstallGuide } from '../install.js';
 import { MyAvatar } from '../owner-avatar.js';
 import { ShopContext } from '../shop.js';
+import { logoutBlocked } from '../offline/unsent-count.js';
 import { useOnlineStatus } from '../use-online-status.js';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
@@ -196,7 +197,13 @@ export function AccountMenu({
           </DropdownMenuItem>
         ) : null}
         {admin ? null : <DropdownMenuSeparator />}
-        <DropdownMenuItem className="min-h-10" onClick={() => void navigate({ to: '/logout' })}>
+        <DropdownMenuItem
+          className="min-h-10"
+          onClick={() => {
+            // Sales still on this phone hold Log out (decision 11A); the dialog says why.
+            if (!logoutBlocked()) void navigate({ to: '/logout' });
+          }}
+        >
           <LogOutIcon aria-hidden="true" />
           {words.auth.logout}
         </DropdownMenuItem>

@@ -4,6 +4,7 @@ import {
   formatStorage,
   manilaDate,
   manilaToDate,
+  offlineWords,
   settingsWords,
   storageLevel,
   todayHoursText,
@@ -137,6 +138,8 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
       ).length;
       return { line: S.notificationsOn(on), tone: 'ok' };
     }
+    case 'devices':
+      return { line: offlineWords.devices.sectionLine, tone: 'ok' };
     case 'plan':
       return plan ? planStatusLine(plan) : null;
     case 'storage':

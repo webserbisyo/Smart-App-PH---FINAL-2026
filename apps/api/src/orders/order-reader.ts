@@ -14,6 +14,7 @@ import {
   OrderRowSchema,
   OrderStatusEnum,
   OwnerAvatarSchema,
+  OfflineFlagEnum,
   OwnerOrderSchema,
   PaymentMethodEnum,
   PaymentSchema,
@@ -545,6 +546,18 @@ export class OrderReader {
       version: row.version,
       editedAt: iso(row.editedAt),
       memberId: view.isMember ? row.memberId : null,
+      offline:
+        row.origin === 'offline'
+          ? {
+              label: row.offlineLabel ?? '',
+              flags: row.offlineFlags.flatMap((f) => {
+                const flag = OfflineFlagEnum.safeParse(f);
+                return flag.success ? [flag.data] : [];
+              }),
+              soldAt: iso(row.clientPlacedAt),
+              sentAt: iso(row.syncedAt),
+            }
+          : null,
     });
   }
 

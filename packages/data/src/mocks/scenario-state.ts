@@ -62,6 +62,8 @@ export const MockScenarioSchema = z.object({
   exportFails: z.boolean().default(false),
   // The owner's shop stage (T89): live by default.
   stage: z.enum(['live', 'setting_up', 'asked']).default('live'),
+  // Offline New order is on for the sample shop (T180), so its screens can be seen on sample data.
+  offlineSales: z.boolean().default(false),
 });
 export type MockScenario = z.infer<typeof MockScenarioSchema>;
 
@@ -79,6 +81,7 @@ export const DEFAULT_SCENARIO: MockScenario = {
   storage: 'default',
   exportFails: false,
   stage: 'live',
+  offlineSales: false,
 };
 
 let current: MockScenario = DEFAULT_SCENARIO;

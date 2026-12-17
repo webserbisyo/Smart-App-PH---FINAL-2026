@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle } from '@smartapp/ui/components/sheet';
 import { SidebarInset, SidebarProvider } from '@smartapp/ui/components/sidebar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
+import { OfflineProvider } from '../offline/offline-context.js';
 import { usePageMeta } from '../page-meta.js';
 import { ShopContext, useShop, type CurrentShop } from '../shop.js';
 import { useCoarsePointer } from '../use-coarse-pointer.js';
@@ -127,7 +128,9 @@ function Shell({ claims }: { claims: UserClaims }) {
 export function AppShell({ claims, shop }: { claims: UserClaims; shop: CurrentShop }) {
   return (
     <ShopContext value={shop}>
-      <Shell claims={claims} />
+      <OfflineProvider claims={claims} slug={shop.slug} shopName={shop.name}>
+        <Shell claims={claims} />
+      </OfflineProvider>
     </ShopContext>
   );
 }
