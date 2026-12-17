@@ -170,21 +170,24 @@ async function page(request: Request): Promise<Response> {
 
 /** A script, style or font of the app: the saved copy first (files are named by their content). */
 async function file(request: Request): Promise<Response> {
-  const hit = await caches.match(request, { ignoreSearch: true });
+  // ignoreVary: a module script asks with an Origin header and some hosts answer "Vary: Origin"; the saved
+  // copy was fetched without one, and a file named by its content is the same file either way.
+  const hit = await caches.match(request, { ignoreSearch: true, ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(request);
-  // A part left out of the saved shell (charts, the QR reader) is kept once it has loaded.
-  if (res.ok) await (await caches.open(shellName())).put(request, res.clone());
+  // A part left out of the saved shell (charts, the QR reader) is kept once it has loaded, unless the phone
+  // was turned off while it loaded (that would leave a shell behind).
+  if (res.ok && (await armed())) await (await caches.open(shellName())).put(request, res.clone());
   return res;
 }
 
 /** Menu photos: the saved copy first, kept to the newest 150 (10.3, like the storefront). */
 async function photo(request: Request): Promise<Response> {
-  const cache = await caches.open(PHOTOS_CACHE);
-  const hit = await cache.match(request);
+  const hit = await caches.match(request, { cacheName: PHOTOS_CACHE });
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok || res.type === 'opaque') {
+  if ((res.ok || res.type === 'opaque') && (await armed())) {
+    const cache = await caches.open(PHOTOS_CACHE);
     await cache.put(request, res.clone());
     const keys = await cache.keys();
     for (const old of keys.slice(0, Math.max(0, keys.length - PHOTOS_MAX))) await cache.delete(old);

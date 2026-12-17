@@ -77,11 +77,20 @@ for (const size of SIZES) {
       await context.setOffline(true);
       await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByText('Smart App PH').or(page.getByText('Home')).first()).toBeVisible();
-      await page.goto(`${BASE}/orders`, { waitUntil: 'domcontentloaded' });
+      // Wait for the whole page load, so no navigation is still running when the phone comes back online.
+      await page.goto(`${BASE}/orders`, { waitUntil: 'load' });
+      // The Orders page's own files come from the saved shell: no part failed, so the router never reloaded.
+      await page.waitForTimeout(1500);
       await expect(page.getByText('This page didn’t load')).toHaveCount(0);
+      expect(
+        await page.evaluate(() =>
+          Object.keys(sessionStorage).filter((k) => k.startsWith('tanstack_router_reload')),
+        ),
+      ).toEqual([]);
       expect(pageErrors).toEqual([]);
 
       await context.setOffline(false);
+      await page.waitForLoadState('load');
       await page.evaluate(async () => {
         const reg = await navigator.serviceWorker.getRegistration('/');
         reg?.active?.postMessage({ type: 'smartapp:offline-shell-off' });
