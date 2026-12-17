@@ -1087,6 +1087,58 @@ export const notificationOutbox = pgTable(
   ],
 );
 
+export const offlineDevices = pgTable(
+  'offline_devices',
+  {
+    id: uuid().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    label: text().notNull(),
+    name: text().default('').notNull(),
+    installed: boolean().default(false).notNull(),
+    persisted: boolean(),
+    armedAt: timestamp('armed_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'string' }),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'string' }),
+    lastSeq: integer('last_seq').default(0).notNull(),
+    lastQueued: integer('last_queued').default(0).notNull(),
+    lastNeedsCheck: integer('last_needs_check').default(0).notNull(),
+    lastQuarantined: integer('last_quarantined').default(0).notNull(),
+    lastOldestAt: timestamp('last_oldest_at', { withTimezone: true, mode: 'string' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    usageBytes: bigint('usage_bytes', { mode: 'number' }),
+    build: text(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check('offline_devices_build_check', sql`char_length(build) <= 40`),
+    check('offline_devices_check', sql`expires_at > armed_at`),
+    check('offline_devices_label_check', sql`label ~ '^[A-Z]{1,3}$'::text`),
+    check('offline_devices_last_needs_check_check', sql`last_needs_check >= 0`),
+    check('offline_devices_last_quarantined_check', sql`last_quarantined >= 0`),
+    check('offline_devices_last_queued_check', sql`last_queued >= 0`),
+    check('offline_devices_last_seq_check', sql`last_seq >= 0`),
+    check('offline_devices_name_check', sql`char_length(name) <= 60`),
+    check('offline_devices_usage_bytes_check', sql`usage_bytes >= 0`),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'offline_devices_tenant_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [authUsers.id],
+      name: 'offline_devices_user_id_fkey',
+    }).onDelete('cascade'),
+    index('offline_devices_user').using('btree', table.userId.asc().nullsLast().op('uuid_ops')),
+    unique('offline_devices_tenant_id_id_key').on(table.id, table.tenantId),
+    unique('offline_devices_tenant_id_label_key').on(table.tenantId, table.label),
+  ],
+);
+
 export const openingHours = pgTable(
   'opening_hours',
   {
@@ -1497,6 +1549,14 @@ export const orders = pgTable(
     paidAmount: integer('paid_amount').default(0).notNull(),
     version: integer().default(1).notNull(),
     editedAt: timestamp('edited_at', { withTimezone: true, mode: 'string' }),
+    origin: text().default('online').notNull(),
+    deviceId: uuid('device_id'),
+    deviceSeq: integer('device_seq'),
+    offlineLabel: text('offline_label'),
+    clientPlacedAt: timestamp('client_placed_at', { withTimezone: true, mode: 'string' }),
+    syncedAt: timestamp('synced_at', { withTimezone: true, mode: 'string' }),
+    offlineFlags: text('offline_flags').array().default(['']).notNull(),
+    payloadHash: text('payload_hash'),
   },
   (table) => [
     check(
@@ -1544,6 +1604,7 @@ export const orders = pgTable(
       sql`(char_length(customer_phone) >= 1) AND (char_length(customer_phone) <= 20)`,
     ),
     check('orders_delivery_fee_check', sql`delivery_fee >= 0`),
+    check('orders_device_seq_check', sql`device_seq >= 1`),
     check('orders_discount_check', sql`discount >= 0`),
     check('orders_distance_m_check', sql`distance_m >= 0`),
     check('orders_floor_check', sql`char_length(floor) <= 40`),
@@ -1558,9 +1619,23 @@ export const orders = pgTable(
       sql`(lng >= ('-180'::integer)::double precision) AND (lng <= (180)::double precision)`,
     ),
     check('orders_note_check', sql`char_length(note) <= 240`),
+    check(
+      'orders_offline_flags_check',
+      sql`offline_flags <@ ARRAY['price_changed'::text, 'price_not_recognized'::text, 'item_changed'::text, 'sold_past_limit'::text, 'member_removed'::text, 'plan_paused'::text, 'time_adjusted'::text, 'over_cap'::text, 'late_sync'::text, 'key_reused'::text]`,
+    ),
+    check(
+      'orders_offline_label_check',
+      sql`(char_length(offline_label) >= 1) AND (char_length(offline_label) <= 12)`,
+    ),
+    check(
+      'orders_offline_shape',
+      sql`((origin = 'online'::text) AND (device_id IS NULL) AND (device_seq IS NULL) AND (offline_label IS NULL) AND (client_placed_at IS NULL) AND (synced_at IS NULL) AND (payload_hash IS NULL) AND (offline_flags = '{}'::text[])) OR ((origin = 'offline'::text) AND (device_seq IS NOT NULL) AND (offline_label IS NOT NULL) AND (client_placed_at IS NOT NULL) AND (synced_at IS NOT NULL) AND (payload_hash IS NOT NULL))`,
+    ),
     check('orders_order_no_check', sql`order_no >= 1`),
+    check('orders_origin_check', sql`origin = ANY (ARRAY['online'::text, 'offline'::text])`),
     check('orders_owner_note_check', sql`char_length(owner_note) <= 300`),
     check('orders_paid_amount_check', sql`paid_amount >= 0`),
+    check('orders_payload_hash_check', sql`payload_hash ~ '^[0-9a-f]{64}$'::text`),
     check(
       'orders_payment_method_check',
       sql`payment_method = ANY (ARRAY['cash'::text, 'cod'::text, 'gcash'::text, 'maya'::text, 'bank'::text, 'qr_ph'::text])`,
@@ -1600,6 +1675,11 @@ export const orders = pgTable(
     ),
     check('orders_version_check', sql`version >= 1`),
     foreignKey({
+      columns: [table.deviceId, table.tenantId],
+      foreignColumns: [offlineDevices.id, offlineDevices.tenantId],
+      name: 'orders_device_fk',
+    }).onDelete('set null'),
+    foreignKey({
       columns: [table.memberId, table.tenantId],
       foreignColumns: [members.id, members.tenantId],
       name: 'orders_tenant_id_member_id_fkey',
@@ -1619,14 +1699,24 @@ export const orders = pgTable(
       foreignColumns: [tenants.id],
       name: 'orders_tenant_id_fkey',
     }).onDelete('cascade'),
+    index('orders_device')
+      .using('btree', table.deviceId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(device_id IS NOT NULL)`),
     index('orders_member').using('btree', table.memberId.asc().nullsLast().op('uuid_ops')),
+    index('orders_offline_flagged')
+      .using(
+        'btree',
+        table.tenantId.asc().nullsLast().op('timestamptz_ops'),
+        table.placedAt.desc().nullsFirst().op('uuid_ops'),
+      )
+      .where(sql`(offline_flags <> '{}'::text[])`),
     index('orders_payment_account').using(
       'btree',
       table.paymentAccountId.asc().nullsLast().op('uuid_ops'),
     ),
     index('orders_tenant_day').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('date_ops'),
+      table.tenantId.asc().nullsLast().op('uuid_ops'),
       table.businessDate.asc().nullsLast().op('uuid_ops'),
     ),
     index('orders_tenant_member')
@@ -1640,7 +1730,7 @@ export const orders = pgTable(
     index('orders_tenant_open')
       .using(
         'btree',
-        table.tenantId.asc().nullsLast().op('text_ops'),
+        table.tenantId.asc().nullsLast().op('uuid_ops'),
         table.status.asc().nullsLast().op('text_ops'),
       )
       .where(
@@ -1650,17 +1740,17 @@ export const orders = pgTable(
       'btree',
       table.tenantId.asc().nullsLast().op('text_ops'),
       table.customerPhone.asc().nullsLast().op('timestamptz_ops'),
-      table.placedAt.desc().nullsFirst().op('text_ops'),
+      table.placedAt.desc().nullsFirst().op('timestamptz_ops'),
     ),
     index('orders_tenant_pickup_code').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.pickupCode.asc().nullsLast().op('text_ops'),
+      table.tenantId.asc().nullsLast().op('text_ops'),
+      table.pickupCode.asc().nullsLast().op('uuid_ops'),
     ),
     index('orders_tenant_scheduled')
       .using(
         'btree',
-        table.tenantId.asc().nullsLast().op('timestamptz_ops'),
+        table.tenantId.asc().nullsLast().op('uuid_ops'),
         table.scheduledAt.asc().nullsLast().op('uuid_ops'),
       )
       .where(sql`(scheduled_at IS NOT NULL)`),
@@ -1676,6 +1766,14 @@ export const orders = pgTable(
     unique('orders_tenant_id_client_key_key').on(table.tenantId, table.clientKey),
     unique('orders_tenant_id_id_key').on(table.id, table.tenantId),
     unique('orders_token_key').on(table.token),
+    uniqueIndex('orders_device_seq')
+      .using(
+        'btree',
+        table.tenantId.asc().nullsLast().op('int4_ops'),
+        table.deviceId.asc().nullsLast().op('int4_ops'),
+        table.deviceSeq.asc().nullsLast().op('uuid_ops'),
+      )
+      .where(sql`(device_id IS NOT NULL)`),
   ],
 );
 
@@ -3023,6 +3121,7 @@ export const tenants = pgTable(
       .defaultNow()
       .notNull(),
     isTest: boolean('is_test').default(false).notNull(),
+    offlineSales: boolean('offline_sales').default(false).notNull(),
   },
   (table) => [
     check('tenants_campaign_check', sql`char_length(campaign) <= 100`),
@@ -3047,6 +3146,7 @@ export const tenants = pgTable(
     check('tenants_facebook_page_check', sql`char_length(facebook_page) <= 200`),
     check('tenants_kind_check', sql`kind = ANY (ARRAY['food'::text, 'retail'::text])`),
     check('tenants_name_check', sql`(char_length(name) >= 1) AND (char_length(name) <= 60)`),
+    check('tenants_offline_sales_test_only', sql`(NOT offline_sales) OR is_test OR is_demo`),
     check('tenants_price_monthly_check', sql`price_monthly >= 100`),
     check(
       'tenants_slug_check',

@@ -442,27 +442,28 @@ Purchase and Subscribe carry the time the owner sent the payment and wait out th
 
 ### Every setting, by place
 
-| Name                                                                     | Where                                 | Secret  | Staging               | Live              |
-| ------------------------------------------------------------------------ | ------------------------------------- | ------- | --------------------- | ----------------- |
-| `SUPABASE_ACCESS_TOKEN`                                                  | GitHub repo secret + `production` env | yes     | Part A                | same token        |
-| `SUPABASE_DB_PASSWORD`, `SUPABASE_DEV_PROJECT_REF`                       | GitHub repo secrets                   | yes     | Part A                | n/a               |
-| `SUPABASE_LIVE_DB_PASSWORD`, `SUPABASE_LIVE_PROJECT_REF`                 | GitHub `production` env               | yes     | n/a                   | G2                |
-| `LIVE_DB_URL`                                                            | GitHub `restore-drill` env            | yes     | n/a                   | G2                |
-| `APP_ENV`                                                                | Railway                               | no      | `staging`             | `production`      |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`                                    | Railway                               | key     | dev project           | live project      |
-| `DATABASE_URL`, `DATABASE_CA_CERT`                                       | Railway                               | yes     | dev pooler            | live pooler       |
-| `CORS_ORIGINS`                                                           | Railway                               | no      | staging-app + staging | app + shop        |
-| `SHOP_DOMAIN`                                                            | Railway                               | no      | empty                 | `webserbisyo.com` |
-| `DASHBOARD_URL`, `STOREFRONT_URL`                                        | Railway                               | no      | staging-app, staging  | app, shop         |
-| `STOREFRONT_REVALIDATE_SECRET`, `SERVER_READ_SECRET`                     | Railway + Vercel storefront           | yes     | C1                    | new pair          |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                 | Railway                               | private | C1                    | new pair          |
-| `RESEND_API_KEY`, `EMAIL_FROM`                                           | Railway                               | key     | `railway-staging`     | `railway-live`    |
-| `ADMIN_EMAIL`                                                            | Railway + laptop                      | no      | your email            | your email        |
-| `META_PIXEL_ID`, `META_CAPI_TOKEN`, `META_GRAPH_VERSION`                 | Railway                               | token   | Part F                | same              |
-| `META_TEST_EVENT_CODE`                                                   | Railway                               | no      | only while testing    | never             |
-| `TRUST_PROXY_HOPS`, `DB_POOL_MAX`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | Railway                               | no      | `1`, `10`, `15`       | same              |
-| `LOG_LEVEL` (optional, T136; leave unset for `info`)                     | Railway                               | no      | unset                 | unset             |
-| `NEXT_PUBLIC_*` (storefront)                                             | Vercel storefront                     | no      | D1                    | G4                |
-| `VITE_*` (dashboard)                                                     | Vercel dashboard                      | no      | D2                    | G4                |
+| Name                                                                     | Where                                 | Secret  | Staging               | Live                |
+| ------------------------------------------------------------------------ | ------------------------------------- | ------- | --------------------- | ------------------- |
+| `SUPABASE_ACCESS_TOKEN`                                                  | GitHub repo secret + `production` env | yes     | Part A                | same token          |
+| `SUPABASE_DB_PASSWORD`, `SUPABASE_DEV_PROJECT_REF`                       | GitHub repo secrets                   | yes     | Part A                | n/a                 |
+| `SUPABASE_LIVE_DB_PASSWORD`, `SUPABASE_LIVE_PROJECT_REF`                 | GitHub `production` env               | yes     | n/a                   | G2                  |
+| `LIVE_DB_URL`                                                            | GitHub `restore-drill` env            | yes     | n/a                   | G2                  |
+| `APP_ENV`                                                                | Railway                               | no      | `staging`             | `production`        |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`                                    | Railway                               | key     | dev project           | live project        |
+| `DATABASE_URL`, `DATABASE_CA_CERT`                                       | Railway                               | yes     | dev pooler            | live pooler         |
+| `CORS_ORIGINS`                                                           | Railway                               | no      | staging-app + staging | app + shop          |
+| `SHOP_DOMAIN`                                                            | Railway                               | no      | empty                 | `webserbisyo.com`   |
+| `DASHBOARD_URL`, `STOREFRONT_URL`                                        | Railway                               | no      | staging-app, staging  | app, shop           |
+| `STOREFRONT_REVALIDATE_SECRET`, `SERVER_READ_SECRET`                     | Railway + Vercel storefront           | yes     | C1                    | new pair            |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                 | Railway                               | private | C1                    | new pair            |
+| `RESEND_API_KEY`, `EMAIL_FROM`                                           | Railway                               | key     | `railway-staging`     | `railway-live`      |
+| `ADMIN_EMAIL`                                                            | Railway + laptop                      | no      | your email            | your email          |
+| `META_PIXEL_ID`, `META_CAPI_TOKEN`, `META_GRAPH_VERSION`                 | Railway                               | token   | Part F                | same                |
+| `META_TEST_EVENT_CODE`                                                   | Railway                               | no      | only while testing    | never               |
+| `TRUST_PROXY_HOPS`, `DB_POOL_MAX`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | Railway                               | no      | `1`, `10`, `15`       | same                |
+| `OFFLINE_PACK_KEY` (T177, 32+ random characters; offline pilot only)     | Railway                               | yes     | only for the pilot    | never (unset = off) |
+| `LOG_LEVEL` (optional, T136; leave unset for `info`)                     | Railway                               | no      | unset                 | unset               |
+| `NEXT_PUBLIC_*` (storefront)                                             | Vercel storefront                     | no      | D1                    | G4                  |
+| `VITE_*` (dashboard)                                                     | Vercel dashboard                      | no      | D2                    | G4                  |
 
 The demo projects (`smartapp-demo-storefront`, `smartapp-demo-dashboard`) keep sample data: never give them API values. How they were made: `docs/previews.md`.

@@ -25,6 +25,7 @@ import {
   RecordPlanPaymentInputSchema,
   RegisterShopInputSchema,
   ReviewPlanPaymentInputSchema,
+  SetOfflineSalesInputSchema,
   SetTestShopInputSchema,
   TestPlanInputSchema,
   SetTrackingInputSchema,
@@ -153,6 +154,8 @@ interface PShop {
   demo: boolean;
   // A shop the founder marks as a test: nothing goes to Meta and it stays out of Today (T118 Q7).
   isTest: boolean;
+  // Offline New order (T177): only a test or sample shop, like the database CHECK.
+  offlineSales: boolean;
   book: PlanBook;
 }
 
@@ -633,6 +636,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         remindedAt: null,
         demo: true,
         isTest: false,
+        offlineSales: false,
         book,
       };
       activity(s, 'signed_up', 'owner', s.createdAt, { events: ['CompleteRegistration'] });
@@ -773,6 +777,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         remindedAt: l.paidDays !== undefined && l.paidDays < 0 ? ago(2 * DAY) : null,
         demo: false,
         isTest: false,
+        offlineSales: false,
         book,
       };
       activity(s, 'signed_up', 'owner', createdAt, {
@@ -1202,6 +1207,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           remindedAt: null,
           demo: false,
           isTest: false,
+          offlineSales: false,
           book: { trialEndsAt: null, paidUntil: null, history: [], thread: [] },
         };
         events.push({
@@ -1577,6 +1583,19 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         if (!parsed.success) fail('invalid_input', 400);
         const s = shopById(parsed.data.shopId);
         s.isTest = parsed.data.isTest;
+        s.offlineSales = s.offlineSales && (s.isTest || s.demo);
+        return detailOf(s);
+      });
+    },
+
+    setOfflineSales: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = SetOfflineSalesInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const s = shopById(parsed.data.shopId);
+        if (parsed.data.on && !s.isTest && !s.demo) fail('not_allowed', 409);
+        s.offlineSales = parsed.data.on;
         return detailOf(s);
       });
     },
@@ -1882,6 +1901,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           remindedAt: null,
           demo: false,
           isTest: false,
+          offlineSales: false,
           book: { trialEndsAt: null, paidUntil: null, history: [], thread: [] },
         };
         activity(s, 'created_by_admin', 'admin', at);

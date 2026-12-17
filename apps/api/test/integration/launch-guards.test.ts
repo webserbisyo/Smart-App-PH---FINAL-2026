@@ -5,6 +5,8 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { DiscoveryService, MetadataScanner } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
+  ArmedDeviceSchema,
+  OfflineDevicesSchema,
   OwnerOptionGroupSchema,
   OwnerClaimSchema,
   PaymentSchema,
@@ -13,7 +15,9 @@ import {
   type OrderPayload,
   type StampCardSettings,
 } from '@smartapp/core';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { Db } from '../../src/db/db.service.js';
 import {
   admin,
   integrationApp,
@@ -223,6 +227,21 @@ describe('launch guards (T136)', () => {
         ).body,
       ).id;
 
+      // A phone turned on for offline sales (T177): B is a test shop with the switch on.
+      const db = app.get(Db);
+      await db.run({ userId: null, shopId: null, role: 'admin' }, () =>
+        db.tx.execute(sql`
+          update public.tenants set is_test = true, offline_sales = true where id = ${b.shopId}::uuid`),
+      );
+      ids['offline'] = ArmedDeviceSchema.parse(
+        (
+          await b.agent
+            .post('/owner/offline/devices')
+            .send({ deviceId: randomUUID(), name: 'B phone', installed: true, persisted: true })
+            .expect(200)
+        ).body,
+      ).deviceId;
+
       for (const [kind, id] of Object.entries(ids)) expect(id, kind).not.toBe('');
       return { shop: b, ids };
     }
@@ -388,6 +407,10 @@ describe('launch guards (T136)', () => {
       expect(claims[0]?.status).toBe('pending');
       await b.agent.get(`/owner/news/${ids['news']}`).expect(200);
       await b.agent.get(`/owner/members/${ids['members']}`).expect(200);
+      const phones = OfflineDevicesSchema.parse(
+        (await b.agent.get('/owner/offline/devices').expect(200)).body,
+      );
+      expect(phones.devices.map((d) => [d.id, d.revokedAt])).toEqual([[ids['offline'], null]]);
     });
   });
 

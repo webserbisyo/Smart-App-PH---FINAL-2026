@@ -168,3 +168,70 @@ export const OfflineDeviceIdentitySchema = z
   })
   .strict();
 export type OfflineDeviceIdentity = z.infer<typeof OfflineDeviceIdentitySchema>;
+
+// Settings › Devices (T177, section 6.8): turning a phone on, the list, the heartbeat.
+export const OfflineCapsSchema = z
+  .object({ saleMax: CentavosSchema, hourMax: z.number().int().min(1) })
+  .strict();
+export type OfflineCaps = z.infer<typeof OfflineCapsSchema>;
+
+export const ArmDeviceInputSchema = z
+  .object({
+    deviceId: z.uuid(),
+    name: z.string().trim().max(60),
+    installed: z.boolean(),
+    persisted: z.boolean().nullable(),
+  })
+  .strict();
+export type ArmDeviceInput = z.infer<typeof ArmDeviceInputSchema>;
+
+export const ArmedDeviceSchema = OfflineDeviceIdentitySchema.extend({
+  caps: OfflineCapsSchema,
+}).strict();
+export type ArmedDevice = z.infer<typeof ArmedDeviceSchema>;
+
+export const OfflineDeviceSchema = z
+  .object({
+    id: z.uuid(),
+    label: z.string().min(1).max(4),
+    name: z.string().max(60),
+    installed: z.boolean(),
+    persisted: z.boolean().nullable(),
+    armedAt: IsoDateTimeSchema,
+    expiresAt: IsoDateTimeSchema,
+    revokedAt: IsoDateTimeSchema.nullable(),
+    lastSeenAt: IsoDateTimeSchema.nullable(),
+    lastQueued: z.number().int().min(0),
+    lastNeedsCheck: z.number().int().min(0),
+    lastQuarantined: z.number().int().min(0),
+    lastOldestAt: IsoDateTimeSchema.nullable(),
+    build: z.string().max(40).nullable(),
+    // Turned on by the person looking (their own phone or computer).
+    mine: z.boolean(),
+  })
+  .strict();
+export type OfflineDevice = z.infer<typeof OfflineDeviceSchema>;
+
+export const OfflineDevicesSchema = z
+  .object({
+    // The shop's switch (decision 14A): Super Admin turns it on for the pilot.
+    enabled: z.boolean(),
+    devices: z.array(OfflineDeviceSchema),
+  })
+  .strict();
+export type OfflineDevices = z.infer<typeof OfflineDevicesSchema>;
+
+export const OfflineHeartbeatInputSchema = z
+  .object({
+    deviceId: z.uuid(),
+    lastSeq: z.number().int().min(0),
+    queued: z.number().int().min(0),
+    needsCheck: z.number().int().min(0),
+    quarantined: z.number().int().min(0),
+    oldestAt: IsoDateTimeSchema.nullable(),
+    persisted: z.boolean().nullable(),
+    usageBytes: z.number().int().min(0).nullable(),
+    build: z.string().max(40),
+  })
+  .strict();
+export type OfflineHeartbeatInput = z.infer<typeof OfflineHeartbeatInputSchema>;
