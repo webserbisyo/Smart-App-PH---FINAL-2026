@@ -8,6 +8,8 @@ export const offlineWords = {
     phone_storage_lost:
       "This phone couldn't save the sale. Close the app, open it again, then try again.",
   },
+  // An add-on deleted from the menu before an offline sale that used it was sent (T178).
+  removedOption: 'Removed add-on',
   arming: {
     installed: {
       ok: 'Installed as an app',

@@ -47,6 +47,19 @@ export function periodStart(period: StampPeriod, now: string | Date): string {
   return manilaToDate(`${today.slice(0, 8)}01`, '00:00').toISOString();
 }
 
+/**
+ * End of the Manila day, week or month that holds `at` (the next one's start), as ISO UTC. With
+ * `periodStart` it gives the period a sale belongs to, so a sale sent late counts in its own period (T178).
+ */
+export function periodEnd(period: StampPeriod, at: string | Date): string {
+  const start = manilaDate(periodStart(period, at));
+  if (period === 'day') return manilaToDate(addDays(start, 1), '00:00').toISOString();
+  if (period === 'week') return manilaToDate(addDays(start, 7), '00:00').toISOString();
+  const [y = 0, m = 1] = start.split('-').map(Number);
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+  return manilaToDate(next, '00:00').toISOString();
+}
+
 export interface RewardStateInput {
   card: { status: StampCardStatus; rule: Pick<StampRule, 'stampsNeeded'>; reward: Reward };
   member: { balance: number; pendingStamps: number } | null;

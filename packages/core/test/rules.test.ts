@@ -46,6 +46,7 @@ import {
 import { pickupCode } from '../src/rules/pickup-code.js';
 import {
   earnsStamp,
+  periodEnd,
   periodStart,
   quantityLabel,
   rewardState,
@@ -483,6 +484,10 @@ describe('stamps', () => {
     expect(earnsStamp(tala.storefront.stampCard.rule, 100000, 0)).toEqual({ earns: true });
     expect(periodStart('day', mnl('2026-10-26 12:00'))).toBe(mnl('2026-10-26 00:00'));
     expect(periodStart('week', mnl('2026-10-25 12:00'))).toBe(mnl('2026-10-19 00:00'));
+    expect(periodEnd('day', mnl('2026-10-26 23:59'))).toBe(mnl('2026-10-27 00:00'));
+    expect(periodEnd('week', mnl('2026-10-25 12:00'))).toBe(mnl('2026-10-26 00:00'));
+    expect(periodEnd('month', mnl('2026-12-31 23:00'))).toBe(mnl('2027-01-01 00:00'));
+    expect(periodEnd('month', mnl('2026-02-03 08:00'))).toBe(mnl('2026-03-01 00:00'));
   });
 
   it.each([

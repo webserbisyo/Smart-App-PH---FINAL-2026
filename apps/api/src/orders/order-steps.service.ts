@@ -319,9 +319,13 @@ export class OrderSteps {
    * A walk-in handed over at the counter (New order, T111): Completed at once, and a member's order earns its
    * stamp like any other finished order (audit F-09).
    */
-  async completeAtCounter(orderId: string, at: string): Promise<void> {
+  async completeAtCounter(
+    orderId: string,
+    at: string,
+    offline: { soldAt: Date; push: boolean } | null = null,
+  ): Promise<void> {
     const eventId = await this.step(orderId, 'completed', 'shop', at);
-    await this.earnStamp(await this.fresh(orderId), eventId);
+    await this.earnStamp(await this.fresh(orderId), eventId, offline);
   }
 
   /**
@@ -340,16 +344,21 @@ export class OrderSteps {
 
   /**
    * A finished member order earns its stamp (S20), and the Completed push goes out with it (T106) when the
-   * shop keeps those pushes on. Undo keeps the stamp; completing again never adds a second one.
+   * shop keeps those pushes on. Undo keeps the stamp; completing again never adds a second one. An offline
+   * sale (T178) counts in the period it was sold, and its push goes only while the sale is under a day old.
    */
-  private async earnStamp(view: OrderView, eventId: string): Promise<void> {
+  private async earnStamp(
+    view: OrderView,
+    eventId: string,
+    offline: { soldAt: Date; push: boolean } | null = null,
+  ): Promise<void> {
     const card = await this.shops.stampCard();
     const earned = await this.ledger.earnForOrder(
       { id: view.id, memberId: view.row.memberId, subtotal: view.row.subtotal },
       card,
-      new Date(),
+      offline?.soldAt ?? new Date(),
     );
-    if (!earned.earned) return;
+    if (!earned.earned || offline?.push === false) return;
     const settings = await this.db.tx.execute<{ stamp: boolean; reward: boolean }>(sql`
       select push_stamp_added as stamp, push_reward_ready as reward
       from public.shop_settings where tenant_id = ${this.db.shopId}`);
