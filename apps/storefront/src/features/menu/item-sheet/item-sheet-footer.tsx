@@ -48,7 +48,9 @@ export function ItemSheetFooter({
 }: ItemSheetFooterProps) {
   const sheet = words.storefrontShell.menu.itemSheet;
   const price = formatPeso(totalPrice);
-  const firstProblem = problems.find((p) => p.code === 'required_missing' || p.code === 'too_few');
+  const firstProblem = problems.find(
+    (p) => p.code === 'required_missing' || p.code === 'too_few' || p.code === 'option_sold_out',
+  );
 
   return (
     <div className="shrink-0 border-t bg-popover pb-safe">
@@ -85,9 +87,11 @@ export function ItemSheetFooter({
             onClick={() => onMissingClick(firstProblem)}
           >
             <span className="truncate">
-              {firstProblem.groupName
-                ? sheet.chooseToContinue(firstProblem.groupName)
-                : sheet.addWithPrice(price)}
+              {!firstProblem.groupName
+                ? sheet.addWithPrice(price)
+                : firstProblem.code === 'option_sold_out'
+                  ? orderFlowWords.changeSoldOutPick(firstProblem.groupName)
+                  : sheet.chooseToContinue(firstProblem.groupName)}
             </span>
           </Button>
         ) : (

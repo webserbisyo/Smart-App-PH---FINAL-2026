@@ -43,7 +43,7 @@ export const MenuProductCard = memo(function MenuProductCard({
   const quickAdd = useQuickAdd();
   const price = itemPriceLabel(item);
   // Sold out is judged once the clock is known, so the first paint matches the server.
-  const soldOut = now ? itemSoldOutLabel(item, now) : null;
+  const soldOut = now ? itemSoldOutLabel(item, now, catalog.optionGroups) : null;
   const saved = favourites.has(item.id);
   const icon = catalog.categories.find((c) => c.id === item.categoryId)?.icon;
   const photo = item.photos[0];

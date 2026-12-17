@@ -39,7 +39,8 @@ export function unitPrice(
 ): number {
   const variant = item.variants.find((v) => v.id === picks.variantId);
   const options = groupsOf(item, groups).flatMap((g) => g.options);
-  const extras = picks.optionIds.reduce(
+  // Each add-on counts once, even if a request repeats its id.
+  const extras = [...new Set(picks.optionIds)].reduce(
     (sum, id) => sum + (options.find((o) => o.id === id)?.priceDelta ?? 0),
     0,
   );

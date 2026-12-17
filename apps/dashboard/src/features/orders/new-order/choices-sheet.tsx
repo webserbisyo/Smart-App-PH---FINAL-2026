@@ -244,6 +244,12 @@ function ChoicesBody({
                     <FieldLabel
                       key={o.id}
                       htmlFor={`no-${o.id}`}
+                      // An optional "Choose 1" clears when its pick is tapped again (row or dot).
+                      onClick={(event) => {
+                        if (group.min > 0 || !chosen.includes(o.id)) return;
+                        event.preventDefault();
+                        setOptionIds(others);
+                      }}
                       className={cn(
                         'flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 font-normal',
                         o.soldOut ? 'opacity-50' : 'cursor-pointer hover:bg-muted/40',
@@ -274,7 +280,7 @@ function ChoicesBody({
                       >
                         <CheckboxGroupItem
                           value={o.id}
-                          disabled={o.soldOut || atMax}
+                          disabled={(o.soldOut && !chosen.includes(o.id)) || atMax}
                           className="flex size-5 items-center justify-center rounded-md"
                         >
                           <span>{o.name}</span>

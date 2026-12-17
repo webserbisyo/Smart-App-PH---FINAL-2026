@@ -148,7 +148,7 @@ function ItemTile({
   onPick: () => void;
 }) {
   const price = itemPriceLabel(item);
-  const soldOut = itemSoldOutLabel(item, now);
+  const soldOut = itemSoldOutLabel(item, now, catalog.optionGroups);
   const photo = item.photos[0];
   const icon = catalog.categories.find((c) => c.id === item.categoryId)?.icon;
   return (
