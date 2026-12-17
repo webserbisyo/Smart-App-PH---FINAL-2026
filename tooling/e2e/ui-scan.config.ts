@@ -10,7 +10,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 
 export default defineConfig({
   testDir: '.',
-  testMatch: 'ui-scan.e2e.ts',
+  testMatch: ['ui-scan.e2e.ts', 'offline-*.e2e.ts'],
   outputDir: '../test-results/ui-scan-runs',
   timeout: 60_000,
   retries: 0,

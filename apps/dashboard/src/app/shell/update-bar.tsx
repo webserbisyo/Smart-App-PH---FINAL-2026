@@ -4,6 +4,7 @@ import { RefreshCwIcon, SparklesIcon } from 'lucide-react';
 import { updateBarWords } from '@smartapp/core';
 import { Banner, BannerActions, BannerContent, BannerIcon } from '@smartapp/ui/components/banner';
 import { Button } from '@smartapp/ui/components/button';
+import { refreshToNewVersion } from '../offline-shell.js';
 
 // How often an open dashboard looks for a newer one, besides when the owner comes back to the tab.
 const CHECK_MS = 5 * 60_000;
@@ -70,7 +71,7 @@ export function UpdateBar({ aboveDock }: { aboveDock: boolean }) {
       </BannerIcon>
       <BannerContent className="text-sm font-medium">{updateBarWords.ready}</BannerContent>
       <BannerActions>
-        <Button size="sm" className="h-9" onClick={() => window.location.reload()}>
+        <Button size="sm" className="h-9" onClick={() => void refreshToNewVersion()}>
           <RefreshCwIcon aria-hidden="true" />
           {updateBarWords.refresh}
         </Button>

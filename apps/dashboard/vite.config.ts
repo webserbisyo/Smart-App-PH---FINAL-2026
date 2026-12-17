@@ -56,13 +56,24 @@ export default defineConfig(({ mode }) => {
       react(),
       versionFile(),
       launchPictures(),
-      // The owner's alert worker (launch phase 5, Q2): /push-sw.js, push only, nothing precached.
+      // The owner's worker (launch phase 5, Q2): /push-sw.js, alerts, and since T179 the app shell for offline
+      // New order. The list below is saved only on a phone turned on for offline sales (about 1.5 MB gzipped):
+      // the page, the app's scripts and styles and the dashboard font; charts, the QR reader and the editor
+      // are kept when first opened instead.
       serwist({
         swSrc: 'src/sw/push-sw.ts',
         swDest: 'push-sw.js',
         swUrl: '/push-sw.js',
         globDirectory: 'dist',
-        globPatterns: [],
+        globPatterns: [
+          'index.html',
+          'assets/*.{js,css}',
+          'assets/plus-jakarta-sans-latin-wght-normal-*.woff2',
+          'icon-192.png',
+          'manifest.webmanifest',
+        ],
+        globIgnores: ['assets/CategoricalChart-*', 'assets/jsQR-*', 'assets/editor-*'],
+        maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         injectionPoint: 'self.__SW_MANIFEST',
         rollupFormat: 'iife',
         devOptions: { bundle: true },

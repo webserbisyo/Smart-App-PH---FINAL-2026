@@ -89,3 +89,12 @@ export function offlineBackoffMs(failures: number, random: number): number {
   const jitter = 1 + (Math.min(1, Math.max(0, random)) * 0.4 - 0.2);
   return Math.round(base * jitter);
 }
+
+// Messages between the dashboard and its worker (T179): keep the app shell for offline sales, drop it, and
+// let a waiting new version take over when no sale is being sent.
+export const OFFLINE_SHELL_ON = 'smartapp:offline-shell-on';
+export const OFFLINE_SHELL_OFF = 'smartapp:offline-shell-off';
+export const OFFLINE_SHELL_SKIP_WAITING = 'smartapp:offline-shell-skip-waiting';
+/** The worker's cache that says this phone sells offline, and the prefix of its saved-shell caches. */
+export const OFFLINE_ARMED_CACHE = 'smartapp-offline-armed';
+export const OFFLINE_SHELL_PREFIX = 'smartapp-shell-';
