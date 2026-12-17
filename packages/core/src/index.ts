@@ -31,6 +31,7 @@ export * from './schemas/loyalty.js';
 export * from './schemas/shop-pack.js';
 export * from './schemas/owner-orders.js';
 export * from './schemas/offline-sales.js';
+export * from './schemas/offline-admin.js';
 export { OwnerOfflineInfoSchema, type OwnerOfflineInfo } from './schemas/offline-flags.js';
 export * from './schemas/schedule.js';
 export * from './schemas/members.js';

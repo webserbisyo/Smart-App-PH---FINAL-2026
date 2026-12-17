@@ -208,4 +208,45 @@ export const offlineWords = {
     waiting: (n: number) => `${n} offline ${n === 1 ? 'sale is' : 'sales are'} waiting to send`,
     open: 'Open',
   },
+  // Super Admin (T182): every phone that sells offline, and the shop's switch.
+  admin: {
+    nav: 'Offline phones',
+    title: 'Offline phones',
+    line: 'Every phone that sells without internet, from its last check-in. Phones that need a look come first.',
+    empty: 'No phone sells offline yet',
+    emptyLine:
+      'Turn on Sell without internet for a test shop, then turn on a phone in its Settings › Devices.',
+    loadError: "Couldn't load the phones. Check your connection, then try again.",
+    tryAgain: 'Try again',
+    columns: {
+      shop: 'Shop',
+      phone: 'Phone',
+      lastSeen: 'Last online',
+      notSent: 'Not sent',
+      oldest: 'Oldest unsent',
+      toCheck: 'To check',
+      saved: 'Storage',
+      build: 'App build',
+    },
+    alarm: {
+      not_seen: 'Not seen for 3 days',
+      old_queue: 'Unsent for over a day',
+    },
+    mayBeLost: (n: number, since: string) =>
+      `${n} not sent since ${since}. These may be lost if the phone doesn't come back.`,
+    notSent: (n: number) => `${n} not sent`,
+    allSent: 'All sent',
+    toCheck: (n: number) => `${n} to check`,
+    unreadable: (n: number) => `${n} unreadable`,
+    saved: { yes: 'Saved for good', no: 'May be cleared', unknown: 'Not known' },
+    neverSeen: 'Not online since it was turned on',
+    since: (when: string) => `since ${when}`,
+    openShop: 'Open shop',
+    switchLabel: 'Sell without internet',
+    switchLine:
+      'New order keeps working for walk-in cash sales on the phones the owner turns on. Turning it off turns off every phone; sales still on them stay there.',
+    switchTestOnly: 'Only a test or sample shop can have this on until the pilot.',
+    switchOn: 'Selling without internet is on',
+    switchOff: 'Selling without internet is off',
+  },
 } as const;

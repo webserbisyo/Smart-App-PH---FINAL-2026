@@ -80,6 +80,33 @@ export function deviceLabelAt(index: number): string {
 /** The short name of an offline sale before it has an order number (decision 5A): "A-12". */
 export const offlineSaleLabel = (deviceLabel: string, seq: number) => `${deviceLabel}-${seq}`;
 
+/** Super Admin shows a phone in red past these (blueprint 10.3): an unsent sale older than a day … */
+export const OFFLINE_OLD_QUEUE_MS = 24 * 60 * 60 * 1000;
+/** … or no word from a phone for 3 days while it still holds unsent sales. */
+export const OFFLINE_NOT_SEEN_MS = 72 * 60 * 60 * 1000;
+
+export type OfflineDeviceAlarm = 'not_seen' | 'old_queue';
+
+/**
+ * Why a phone needs a look (T182), from its last heartbeat: not seen for 3 days with sales on it (they may be
+ * lost) comes first, then an unsent sale older than a day. Null when it is fine.
+ */
+export function offlineDeviceAlarm(
+  d: {
+    lastSeenAt: string | null;
+    lastQueued: number;
+    lastOldestAt: string | null;
+    armedAt: string;
+  },
+  now: Date,
+): OfflineDeviceAlarm | null {
+  const seen = new Date(d.lastSeenAt ?? d.armedAt).getTime();
+  if (d.lastQueued > 0 && now.getTime() - seen > OFFLINE_NOT_SEEN_MS) return 'not_seen';
+  if (d.lastOldestAt && now.getTime() - new Date(d.lastOldestAt).getTime() > OFFLINE_OLD_QUEUE_MS)
+    return 'old_queue';
+  return null;
+}
+
 /**
  * Wait before the next try after a lost connection (6.4 rule 5): 5 s, 10 s, 20 s … capped at 5 minutes,
  * ±20 % so many phones coming back at once don't all knock together. `random` is 0 to 1.

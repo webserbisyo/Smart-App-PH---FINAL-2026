@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import {
   CircleAlertIcon,
+  CircleSlashIcon,
   CircleCheckIcon,
   CirclePauseIcon,
   ClockIcon,
@@ -15,7 +16,9 @@ import {
 } from 'lucide-react';
 import {
   adminWords,
+  offlineWords,
   type AdminFlag,
+  type OfflineDeviceAlarm,
   type AdminShopRow,
   type PlanPaymentStatus,
   type PlanStatus,
@@ -171,4 +174,35 @@ export function initialsOf(name: string): string {
   const first = parts[0] ?? '';
   const last = parts.length > 1 ? (parts[parts.length - 1] ?? '') : '';
   return `${first.charAt(0)}${last.charAt(0) || first.charAt(1)}`.toUpperCase();
+}
+
+const O = offlineWords.admin;
+
+/** An offline phone (T182): what needs a look first, else how many sales wait on it (icon + word + colour). */
+export function OfflinePhoneBadge({
+  alarm,
+  queued,
+}: {
+  alarm: OfflineDeviceAlarm | null;
+  queued: number;
+}) {
+  if (alarm === 'not_seen')
+    return (
+      <LookBadge
+        look={{ icon: <CircleSlashIcon />, variant: 'destructive-light', label: O.alarm.not_seen }}
+      />
+    );
+  if (alarm === 'old_queue')
+    return (
+      <LookBadge
+        look={{ icon: <HourglassIcon />, variant: 'warning-light', label: O.alarm.old_queue }}
+      />
+    );
+  if (queued > 0)
+    return (
+      <LookBadge look={{ icon: <ClockIcon />, variant: 'secondary', label: O.notSent(queued) }} />
+    );
+  return (
+    <LookBadge look={{ icon: <CircleCheckIcon />, variant: 'success-light', label: O.allSent }} />
+  );
 }

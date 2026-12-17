@@ -12,6 +12,7 @@ import {
   SupportEndSchema,
   SupportSessionSchema,
   TrackingSummarySchema,
+  AdminOfflineDevicesSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
 import { fetchApi } from '../../api-client';
@@ -133,6 +134,7 @@ export function createApiPlatformAdapter({
     endSupport: () => call('/support/end', SupportEndSchema, 'POST', {}),
     listAdminPayments: ({ view }) =>
       call(`/payments?view=${encodeURIComponent(view)}`, AdminPaymentListSchema, 'GET'),
+    listOfflineDevices: () => call('/offline/devices', AdminOfflineDevicesSchema, 'GET'),
     getTracking: () => call('/tracking', TrackingSummarySchema, 'GET'),
     setTracking: (input) => call('/tracking', TrackingSummarySchema, 'PUT', input),
     retryTrackEvents: () => call('/tracking/retry', TrackingSummarySchema, 'POST', {}),

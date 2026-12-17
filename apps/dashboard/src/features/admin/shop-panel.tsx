@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   adminWords,
+  offlineWords,
   billingWords,
   errorWords,
   formatManila,
@@ -53,6 +54,7 @@ import {
   useSendBillingNote,
   useSendOwnerCode,
   useSendPlanReminder,
+  useSetOfflineSales,
   useSetTestShop,
   useTestPlan,
   useUndoPlanApproval,
@@ -558,6 +560,7 @@ function Overview({
       </section>
 
       {!shop.hasDemoData ? <TestShopSwitch shop={shop} /> : null}
+      <OfflineSalesSwitch shop={shop} />
       {shop.testTools ? <TestTools shop={shop} /> : null}
 
       <ExtraDaysDialog
@@ -613,6 +616,42 @@ function TestShopSwitch({ shop }: { shop: AdminShopDetail }) {
           void set
             .mutateAsync({ shopId: shop.id, isTest })
             .then(() => notify({ title: isTest ? P.testOn : P.testOff, tone: 'success' }))
+            .catch(failed)
+        }
+      />
+    </Field>
+  );
+}
+
+/**
+ * Sell without internet (decision 14A, T182): only a test or sample shop may have it on until the pilot, so
+ * the switch is locked for a real shop that has it off. Off turns every phone of the shop off.
+ */
+function OfflineSalesSwitch({ shop }: { shop: AdminShopDetail }) {
+  const online = useOnlineStatus();
+  const set = useSetOfflineSales();
+  const allowed = shop.isTest || shop.hasDemoData;
+  return (
+    <Field orientation="horizontal" className="rounded-xl border border-border p-3">
+      <FieldContent>
+        <FieldLabel htmlFor="shop-offline">{offlineWords.admin.switchLabel}</FieldLabel>
+        <FieldDescription>
+          {allowed ? offlineWords.admin.switchLine : offlineWords.admin.switchTestOnly}
+        </FieldDescription>
+      </FieldContent>
+      <Switch
+        id="shop-offline"
+        checked={shop.offlineSales}
+        disabled={!online || set.isPending || (!allowed && !shop.offlineSales)}
+        onCheckedChange={(on) =>
+          void set
+            .mutateAsync({ shopId: shop.id, on })
+            .then(() =>
+              notify({
+                title: on ? offlineWords.admin.switchOn : offlineWords.admin.switchOff,
+                tone: 'success',
+              }),
+            )
             .catch(failed)
         }
       />

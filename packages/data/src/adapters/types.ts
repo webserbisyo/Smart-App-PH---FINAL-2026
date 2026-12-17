@@ -138,6 +138,7 @@ import type {
   SupportSession,
   TrackInput,
   TrackingSummary,
+  AdminOfflineDevices,
   Showcase,
   SupportEnd,
 } from '@smartapp/core';
@@ -523,6 +524,8 @@ export interface PlatformAdapter {
   startSupport(input: StartSupportInput): Promise<SupportSession>;
   endSupport(): Promise<SupportEnd>;
   listAdminPayments(input: ListAdminPaymentsInput): Promise<AdminPaymentList>;
+  /** Super Admin › Offline phones (T182): every phone turned on, across shops. */
+  listOfflineDevices(): Promise<AdminOfflineDevices>;
   getTracking(): Promise<TrackingSummary>;
   setTracking(input: SetTrackingInput): Promise<TrackingSummary>;
   retryTrackEvents(): Promise<TrackingSummary>;

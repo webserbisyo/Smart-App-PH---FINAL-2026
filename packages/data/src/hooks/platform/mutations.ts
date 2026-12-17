@@ -18,6 +18,7 @@ import type {
   TrackingSummary,
   UndoApprovalInput,
   VoidPlanPaymentInput,
+  SetOfflineSalesInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 import { putSignedFile, type SentUpload } from '../owner-catalog/mutations';
@@ -33,6 +34,7 @@ function shopChanged(qc: QueryClient, shop: AdminShopDetail): void {
   void qc.invalidateQueries({ queryKey: platformQk.today() });
   void qc.invalidateQueries({ queryKey: ['platform', 'payments'] });
   void qc.invalidateQueries({ queryKey: platformQk.tracking() });
+  void qc.invalidateQueries({ queryKey: platformQk.offlineDevices() });
   // The demo shares one browser: the owner's own Plan and go-live card show the change too.
   void qc.invalidateQueries({ queryKey: ownerSettingsQk.plan() });
   void qc.invalidateQueries({ queryKey: onboardingQk.status() });
@@ -77,6 +79,12 @@ export function useUndoPlanApproval() {
 export function useSetTestShop() {
   const { platform } = useAdapters();
   return useShopMutation((input: SetTestShopInput) => platform.setTestShop(input));
+}
+
+/** The shop's Sell without internet switch (decision 14A, T182): test and sample shops only. */
+export function useSetOfflineSales() {
+  const { platform } = useAdapters();
+  return useShopMutation((input: SetOfflineSalesInput) => platform.setOfflineSales(input));
 }
 
 export function useTestPlan() {

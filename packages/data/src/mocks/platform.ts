@@ -82,6 +82,9 @@ import {
   type TrackStatus,
   type TrackVia,
   planTierOf,
+  AdminOfflineDevicesSchema,
+  offlineDeviceAlarm,
+  type AdminOfflineDevice,
 } from '@smartapp/core';
 import type { OnboardingAdapter, PlatformAdapter } from '../adapters/types';
 import type { PlanBook } from './settings';
@@ -636,7 +639,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         remindedAt: null,
         demo: true,
         isTest: false,
-        offlineSales: false,
+        // The first sample shop sells offline (T182), so Super Admin's Offline phones has rows to show.
+        offlineSales: i === 0,
         book,
       };
       activity(s, 'signed_up', 'owner', s.createdAt, { events: ['CompleteRegistration'] });
@@ -943,7 +947,50 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       undo: undoOf(s),
       // Sample data is never live money: the Test tools card shows on any live test shop (T140).
       testTools: s.isTest && s.stage === 'live',
+      offlineSales: s.offlineSales,
     });
+  }
+
+  // Phones a sample shop turned on (T182). Turning the shop's switch off turns its phones off for good.
+  const phonesOff = new Set<string>();
+  function samplePhones(s: PShop): AdminOfflineDevice[] {
+    const t = now().getTime();
+    const at = (ms: number) => new Date(t - ms).toISOString();
+    const base = {
+      shopId: s.id,
+      shopName: s.name,
+      isTest: s.isTest,
+      installed: true,
+      build: 'sample',
+    };
+    return [
+      {
+        ...base,
+        id: '7e57da7a-0000-4000-8000-00000000000a',
+        label: 'A',
+        name: 'Counter phone',
+        persisted: true,
+        armedAt: at(9 * DAY),
+        lastSeenAt: at(12 * 60_000),
+        lastQueued: 0,
+        lastNeedsCheck: 1,
+        lastQuarantined: 0,
+        lastOldestAt: null,
+      },
+      {
+        ...base,
+        id: '7e57da7a-0000-4000-8000-00000000000b',
+        label: 'B',
+        name: 'Kitchen tablet',
+        persisted: false,
+        armedAt: at(6 * DAY),
+        lastSeenAt: at(30 * HOUR),
+        lastQueued: 3,
+        lastNeedsCheck: 0,
+        lastQuarantined: 0,
+        lastOldestAt: at(31 * HOUR),
+      },
+    ];
   }
 
   function undoOf(s: PShop): { paymentId: string; until: string } | null {
@@ -1596,6 +1643,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const s = shopById(parsed.data.shopId);
         if (parsed.data.on && !s.isTest && !s.demo) fail('not_allowed', 409);
         s.offlineSales = parsed.data.on;
+        if (!parsed.data.on) phonesOff.add(s.id);
         return detailOf(s);
       });
     },
@@ -1972,6 +2020,28 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           toCheck: toCheck.length,
           monthTotal: monthTotal(),
         });
+      });
+    },
+
+    listOfflineDevices: async () => {
+      await init();
+      return run('platform', () => {
+        const now0 = now();
+        const rows = [...shops.values()]
+          .filter((s) => s.offlineSales && !phonesOff.has(s.id))
+          .flatMap(samplePhones);
+        const rank = (d: AdminOfflineDevice) => {
+          const alarm = offlineDeviceAlarm(d, now0);
+          return alarm === 'not_seen' ? 0 : alarm === 'old_queue' ? 1 : 2;
+        };
+        rows.sort(
+          (a, b) =>
+            rank(a) - rank(b) ||
+            (a.lastOldestAt ?? '9999').localeCompare(b.lastOldestAt ?? '9999') ||
+            a.shopName.localeCompare(b.shopName) ||
+            a.label.localeCompare(b.label),
+        );
+        return AdminOfflineDevicesSchema.parse({ rows });
       });
     },
 

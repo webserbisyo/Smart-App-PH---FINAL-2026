@@ -8,6 +8,7 @@ import {
   offlineSaleLabel,
   offlineTotals,
   quote,
+  offlineDeviceAlarm,
 } from '@smartapp/core';
 import { buildOfflineSale, uploadBody } from '../src/offline';
 import { DEVICE, key, nodeHasher, packFor, shopAndLines, walkIn } from './offline-helpers';
@@ -170,5 +171,40 @@ describe('labels and backoff', () => {
     expect([1, 2, 3, 4].map((n) => offlineBackoffMs(n, 0.5))).toEqual([
       5_000, 10_000, 20_000, 40_000,
     ]);
+  });
+});
+
+describe('offline phone alarm for Super Admin (T182)', () => {
+  const now = new Date('2026-12-18T00:00:00.000Z');
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+  const phone = (over: Partial<Parameters<typeof offlineDeviceAlarm>[0]>) => ({
+    lastSeenAt: hoursAgo(1),
+    lastQueued: 0,
+    lastOldestAt: null,
+    armedAt: hoursAgo(200),
+    ...over,
+  });
+
+  it('is fine with nothing unsent, however long ago it was seen', () => {
+    expect(offlineDeviceAlarm(phone({ lastSeenAt: hoursAgo(500) }), now)).toBeNull();
+  });
+
+  it('flags an unsent sale over a day old, and a silent phone holding sales over 3 days first', () => {
+    expect(
+      offlineDeviceAlarm(phone({ lastQueued: 2, lastOldestAt: hoursAgo(23) }), now),
+    ).toBeNull();
+    expect(offlineDeviceAlarm(phone({ lastQueued: 2, lastOldestAt: hoursAgo(25) }), now)).toBe(
+      'old_queue',
+    );
+    expect(
+      offlineDeviceAlarm(
+        phone({ lastQueued: 2, lastOldestAt: hoursAgo(80), lastSeenAt: hoursAgo(73) }),
+        now,
+      ),
+    ).toBe('not_seen');
+    // Never seen since it was turned on: counted from the time it was turned on.
+    expect(
+      offlineDeviceAlarm(phone({ lastQueued: 1, lastSeenAt: null, armedAt: hoursAgo(80) }), now),
+    ).toBe('not_seen');
   });
 });
