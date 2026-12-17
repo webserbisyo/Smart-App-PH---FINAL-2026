@@ -214,6 +214,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Checkout tap to fix: Place order takes the customer to what is missing, address on the How card, street address required from checkout, Landmark optional, half-typed email fixed (T173, 2026-12-17)
 - [x] Offline New order planned: `docs/blueprints/offline-pos.md` and `native-apps.md` (plan only; founder answered all 20 decisions with A; online fixes T174 paused-plan New orders and T175 reload duplicate come first, then offline tasks T176 to T183) (2026-12-17)
 - [x] Paused plan: no New orders (API `plan_paused`, a resend of an earlier order still answers, Edit order still works, demo shops exempt; New order shows Plan paused with Pay plan) (T174, 2026-12-17)
+- [x] Offline engine foundation (no screen yet): offline sale schemas and flags, pricing from signed prices, outbox engine (save first, one sender, oldest first, 8 s deadline, backoff), IndexedDB stores, login copy, arming checks, engine lint wall; packages `idb`, `fake-indexeddb`, `fast-check` (T176, 2026-12-17)
 - [ ] API refuses to start without `APP_ENV`, and staging and live always check the database certificate (code built in T160, 2026-12-12); left: Enforce SSL on live Supabase (`launch.md` G1)
 - [ ] Live Supabase project on Pro with daily backups; dev becomes staging (D4)
 - [ ] Live Supabase settings: custom SMTP through Resend, email confirmation on, code expiry 10 minutes, leaked-password protection on, Data API off, "automatically expose new tables" off

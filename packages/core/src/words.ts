@@ -1289,6 +1289,7 @@ export const words = {
       order_changed:
         'This order changed on another phone. Load the newest, then make your change again.',
       plan_paused: 'Your plan is paused. Pay in Plan to take new orders again.',
+      device_revoked: 'This phone is off for offline sales. Turn it on in Settings.',
       category_not_empty: 'Move its items to another category first.',
       item_has_orders: 'This item has past orders. Hide it instead of removing.',
       variant_is_reward:

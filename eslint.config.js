@@ -246,6 +246,46 @@ export default tseslint.config(
       ],
     },
   },
+  // Offline engine wall (decision T176, blueprint 6.1): the engine runs in a browser, in Node tests and later in a
+  // native app, so it reaches storage, the network and other tabs only through its ports.
+  {
+    files: ['packages/data/src/offline/engine/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'window',
+          'document',
+          'indexedDB',
+          'localStorage',
+          'sessionStorage',
+          'navigator',
+          'BroadcastChannel',
+          'caches',
+          'self',
+          'fetch',
+        ].map((name) => ({
+          name,
+          message: 'Offline engine wall: use the ports in engine/ports.ts, not browser globals.',
+        })),
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@supabase/*', '@supabase/**'],
+              message: 'Import wall: only apps/api may import @supabase/*.',
+            },
+            {
+              group: ['idb', '../web/**', '**/offline/web/**', 'react', 'react-dom'],
+              message: 'Offline engine wall: the engine may not import web or React code.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Import walls for apps/api
   {
     files: ['apps/api/**/*.{ts,tsx,js,jsx}'],
