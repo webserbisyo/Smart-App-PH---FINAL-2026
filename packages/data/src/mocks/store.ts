@@ -790,6 +790,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     startSupport: async (input) => (await loadPlatform()).platform.startSupport(input),
     endSupport: async () => (await loadPlatform()).platform.endSupport(),
     listAdminPayments: async (input) => (await loadPlatform()).platform.listAdminPayments(input),
+    listOfflineDevices: async () => (await loadPlatform()).platform.listOfflineDevices(),
     getTracking: async () => (await loadPlatform()).platform.getTracking(),
     setTracking: async (input) => (await loadPlatform()).platform.setTracking(input),
     retryTrackEvents: async () => (await loadPlatform()).platform.retryTrackEvents(),

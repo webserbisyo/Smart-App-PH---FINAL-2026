@@ -5,9 +5,10 @@ import {
   CreditCardIcon,
   LayoutDashboardIcon,
   SettingsIcon,
+  SmartphoneIcon,
   StoreIcon,
 } from 'lucide-react';
-import { adminWords, words } from '@smartapp/core';
+import { adminWords, offlineWords, words } from '@smartapp/core';
 import { useAdminPayments, useAdminToday, type UserClaims } from '@smartapp/data';
 import { BottomDock } from '@smartapp/ui/compositions/bottom-dock';
 import { Sheet, SheetContent, SheetTitle } from '@smartapp/ui/components/sheet';
@@ -49,6 +50,7 @@ const ADMIN_NAV = [
   { id: 'shops', path: '/admin/shops', icon: StoreIcon, label: N.shops },
   { id: 'payments', path: '/admin/payments', icon: CreditCardIcon, label: N.payments },
   { id: 'tracking', path: '/admin/tracking', icon: ActivityIcon, label: N.tracking },
+  { id: 'offline', path: '/admin/offline', icon: SmartphoneIcon, label: offlineWords.admin.nav },
   { id: 'setup', path: '/admin/setup', icon: SettingsIcon, label: N.setup },
 ] as const;
 

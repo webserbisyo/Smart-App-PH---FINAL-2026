@@ -79,6 +79,7 @@ export const ADMIN_ROUTES: readonly CatalogRoute[] = [
   { path: '/admin/shops', open: '/admin/shops', label: 'Shops', scan: true },
   { path: '/admin/payments', open: '/admin/payments', label: 'Payments', scan: true },
   { path: '/admin/tracking', open: '/admin/tracking', label: 'Tracking', scan: true },
+  { path: '/admin/offline', open: '/admin/offline', label: 'Offline phones', scan: true },
   { path: '/admin/setup', open: '/admin/setup', label: 'Setup', scan: true },
   {
     path: '/second-step',

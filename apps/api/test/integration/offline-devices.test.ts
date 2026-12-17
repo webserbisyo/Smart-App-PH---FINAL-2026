@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ArmedDeviceSchema, OfflineDevicesSchema, OfflinePackSchema } from '@smartapp/core';
+import {
+  AdminOfflineDeviceSchema,
+  AdminOfflineDevicesSchema,
+  ArmedDeviceSchema,
+  OfflineDevicesSchema,
+  OfflinePackSchema,
+  offlineDeviceAlarm,
+} from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Db } from '../../src/db/db.service.js';
@@ -267,5 +274,61 @@ describe('offline devices and packs (T177)', () => {
       (await shop.agent.get(`/owner/offline/pack?deviceId=${armed.deviceId}`).expect(200)).body,
     );
     expect(pack.planPaused).toBe(true);
+  });
+  it('Super Admin sees every phone with its last check-in, needing a look first; owners cannot (T182)', async () => {
+    const shop = await offlineShop('off-admin-view');
+    const detail = await founder.get(`/admin/shops/${shop.shopId}`).expect(200);
+    expect(detail.body).toMatchObject({ offlineSales: true });
+    const fine = randomUUID();
+    const stuck = randomUUID();
+    for (const deviceId of [fine, stuck]) {
+      await shop.agent.post('/owner/offline/devices').send(phoneInput(deviceId)).expect(200);
+    }
+    const oldest = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
+    await shop.agent
+      .post('/owner/offline/heartbeat')
+      .send({
+        deviceId: stuck,
+        lastSeq: 9,
+        queued: 3,
+        needsCheck: 1,
+        quarantined: 0,
+        oldestAt: oldest,
+        persisted: false,
+        usageBytes: 1000,
+        build: 'abc1234',
+      })
+      .expect(204);
+
+    const res = await founder.get('/admin/offline/devices').expect(200);
+    const list = AdminOfflineDevicesSchema.parse(res.body);
+    const mine = list.rows.filter((r) => r.shopId === shop.shopId);
+    expect(mine.map((r) => r.id)).toEqual([stuck, fine]);
+    expect(mine[0]).toMatchObject({
+      label: 'B',
+      lastQueued: 3,
+      lastNeedsCheck: 1,
+      lastOldestAt: oldest,
+      persisted: false,
+      build: 'abc1234',
+      isTest: true,
+    });
+    // Phones that need a look come before every fine phone in the whole list.
+    const firstFine = list.rows.findIndex((r) => offlineDeviceAlarm(r, new Date()) === null);
+    const lastAlarm = list.rows.findLastIndex((r) => offlineDeviceAlarm(r, new Date()) !== null);
+    if (firstFine >= 0) expect(lastAlarm).toBeLessThan(firstFine);
+    // No customer data: only these fields.
+    expect(Object.keys(mine[0] ?? {}).sort()).toEqual(
+      Object.keys(AdminOfflineDeviceSchema.shape).sort(),
+    );
+
+    // An owner never reads it: Super Admin pages answer Not found to anyone else (rule 12).
+    await shop.agent.get('/admin/offline/devices').expect(404);
+    // Turning the shop off turns its phones off: they leave the list.
+    await founder.put(`/admin/shops/${shop.shopId}/offline`).send({ on: false }).expect(200);
+    const after = AdminOfflineDevicesSchema.parse(
+      (await founder.get('/admin/offline/devices').expect(200)).body,
+    );
+    expect(after.rows.some((r) => r.shopId === shop.shopId)).toBe(false);
   });
 });

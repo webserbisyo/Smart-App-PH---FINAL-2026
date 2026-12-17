@@ -77,6 +77,16 @@ interface PricedLine {
   options: { optionId: string | null; name: string; price: number }[];
 }
 
+/** How late a sale reached the server, in buckets for the logs (8.6): never the exact time. */
+export function syncLagBucket(ms: number): string {
+  const minutes = ms / 60_000;
+  if (minutes < 1) return 'under_1m';
+  if (minutes < 60) return 'under_1h';
+  if (minutes < 24 * 60) return 'under_1d';
+  if (minutes < 72 * 60) return 'under_3d';
+  return 'over_3d';
+}
+
 /**
  * One offline sale from an armed phone (T178, blueprint 6.6 and 6.7). The cash is already taken, so the
  * server keeps the sale and notes what it wants the owner to check instead of refusing it. Everything runs
@@ -249,10 +259,17 @@ export class OfflineSalesService {
         lastSeq: sql`greatest(${offlineDevices.lastSeq}, ${sale.seq})`,
       })
       .where(eq(offlineDevices.id, device.id));
-    if (noted.length > 0) {
-      // Shop, phone letter and notes only: no customer data in logs (rule 12).
-      this.logger.log({ shopId, device: device.label, flags: noted }, 'offline sale noted');
-    }
+    // Counters for the pilot (blueprint 8.6): shop, phone letter, notes and how late, never a customer.
+    this.logger.log(
+      {
+        event: 'offline_sale_received',
+        shopId,
+        device: device.label,
+        lag: syncLagBucket(receivedAt.getTime() - placedAt.getTime()),
+        flags: noted,
+      },
+      noted.length > 0 ? 'offline sale noted' : 'offline sale received',
+    );
     return { orderId: order.id, orderNo, token: ticket.token, flags: noted, replayed: false };
   }
 
@@ -270,6 +287,10 @@ export class OfflineSalesService {
     label: string,
   ): Promise<OfflineUploadAnswer> {
     const flags = new Set(this.knownFlags(again.flags));
+    this.logger.log(
+      { event: 'offline_sale_replayed', shopId: this.db.shopId, device: label },
+      'offline sale replayed',
+    );
     if (again.payloadHash !== hash) {
       flags.add('key_reused');
       this.logger.warn({ shopId: this.db.shopId, device: label }, 'offline key reused');

@@ -262,6 +262,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     startSupport: async (input) => (await real()).platform.startSupport(input),
     endSupport: async () => (await real()).platform.endSupport(),
     listAdminPayments: async (input) => (await real()).platform.listAdminPayments(input),
+    listOfflineDevices: async () => (await real()).platform.listOfflineDevices(),
     getTracking: async () => (await real()).platform.getTracking(),
     setTracking: async (input) => (await real()).platform.setTracking(input),
     retryTrackEvents: async () => (await real()).platform.retryTrackEvents(),

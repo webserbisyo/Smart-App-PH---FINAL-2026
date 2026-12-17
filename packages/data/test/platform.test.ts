@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AdminOfflineDevicesSchema,
   AdminShopListSchema,
   AdminTodaySchema,
   TrackingSummarySchema,
@@ -215,5 +216,24 @@ describe('Super Admin mock (T88 to T92)', () => {
       'payment_not_pending',
     );
     expect(await status('paid')).toBe('active');
+  });
+  it('Offline phones: needing a look first; the shop switch is for test or sample shops only (T182)', async () => {
+    const s = store();
+    const list = await s.platform.listOfflineDevices();
+    expect(AdminOfflineDevicesSchema.safeParse(list).success).toBe(true);
+    expect(list.rows.map((r) => r.label)).toEqual(['B', 'A']);
+    const shopId = list.rows[0]?.shopId ?? '';
+    expect((await s.platform.getAdminShop({ shopId })).offlineSales).toBe(true);
+
+    // A real (not test, not sample) shop can't turn it on.
+    const all = await s.platform.listAdminShops({ filter: 'all' });
+    const real = all.rows.find((r) => !r.isTest && !r.hasDemoData);
+    expect(await errorCode(s.platform.setOfflineSales({ shopId: real?.id ?? '', on: true }))).toBe(
+      'not_allowed',
+    );
+
+    // Turning the sample shop off turns its phones off.
+    expect((await s.platform.setOfflineSales({ shopId, on: false })).offlineSales).toBe(false);
+    expect((await s.platform.listOfflineDevices()).rows).toHaveLength(0);
   });
 });

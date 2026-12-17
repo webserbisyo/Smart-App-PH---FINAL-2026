@@ -10,5 +10,6 @@ export const platformQk = {
   leads: () => ['platform', 'leads'] as const,
   payments: (view: AdminPaymentView) => ['platform', 'payments', view] as const,
   tracking: () => ['platform', 'tracking'] as const,
+  offlineDevices: () => ['platform', 'offline-devices'] as const,
   setup: () => ['platform', 'setup'] as const,
 };

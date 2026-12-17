@@ -50,6 +50,7 @@ import {
   type SupportSession,
   type TrackingSummary,
   type SupportEnd,
+  type AdminOfflineDevices,
 } from '@smartapp/core';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -404,6 +405,12 @@ export class AdminController {
   async endSupport(@Res({ passthrough: true }) res: Response): Promise<SupportEnd> {
     clearSupportCookie(res, this.env);
     return this.admin.endSupport();
+  }
+
+  @Get('offline/devices')
+  @Can('platform:admin')
+  offlineDevices(): Promise<AdminOfflineDevices> {
+    return this.reader.offlineDevices();
   }
 
   @Get('tracking')

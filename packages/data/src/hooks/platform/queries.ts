@@ -50,6 +50,15 @@ export function useAdminPayments(view: AdminPaymentView) {
   });
 }
 
+/** Super Admin › Offline phones (T182). */
+export function useAdminOfflineDevices() {
+  const { platform } = useAdapters();
+  return useQuery({
+    queryKey: platformQk.offlineDevices(),
+    queryFn: () => platform.listOfflineDevices(),
+  });
+}
+
 export function useTracking() {
   const { platform } = useAdapters();
   return useQuery({ queryKey: platformQk.tracking(), queryFn: () => platform.getTracking() });

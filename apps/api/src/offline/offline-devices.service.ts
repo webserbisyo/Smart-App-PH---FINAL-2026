@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   OFFLINE_CAPS,
   OFFLINE_MAX_MS,
@@ -29,6 +29,8 @@ const isoOrNull = (value: string | null) => (value ? iso(value) : null);
  */
 @Injectable()
 export class OfflineDevicesService {
+  private readonly logger = new Logger('OfflineDevices');
+
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(ShopReader) private readonly shops: ShopReader,
@@ -230,5 +232,17 @@ export class OfflineDevicesService {
         build: input.build,
       })
       .where(eq(offlineDevices.id, input.deviceId));
+    // Counters for the pilot (blueprint 8.6): counts only.
+    this.logger.log(
+      {
+        event: 'offline_device_heartbeat',
+        shopId: this.db.shopId,
+        device: device.label,
+        queued: input.queued,
+        needsCheck: input.needsCheck,
+        quarantined: input.quarantined,
+      },
+      'offline phone checked in',
+    );
   }
 }

@@ -608,6 +608,16 @@ const adminChildren = [
   }),
   createRoute({
     getParentRoute: () => adminRoute,
+    path: '/offline',
+    // Owners never download Super Admin.
+    component: lazyRouteComponent(
+      () => import('../features/admin/screens/offline.js'),
+      'AdminOfflineScreen',
+    ),
+    staticData: page(() => offlineWords.admin.title),
+  }),
+  createRoute({
+    getParentRoute: () => adminRoute,
     path: '/setup',
     // Owners never download Super Admin.
     component: lazyRouteComponent(

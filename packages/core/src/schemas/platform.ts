@@ -225,6 +225,8 @@ export const AdminShopDetailSchema = AdminShopRowSchema.extend({
   undo: z.object({ paymentId: IdSchema, until: IsoDateTimeSchema }).nullable().default(null),
   // Staging and sample data only, on a test shop (T140): the billing Test tools card. Never on the live API.
   testTools: z.boolean().default(false),
+  // Selling without internet (decision 14A, T177): only a test or sample shop may have it on until the pilot.
+  offlineSales: z.boolean().default(false),
 });
 export type AdminShopDetail = z.infer<typeof AdminShopDetailSchema>;
 

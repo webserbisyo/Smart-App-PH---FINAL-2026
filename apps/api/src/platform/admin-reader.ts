@@ -38,6 +38,9 @@ import {
   type ShopActivity,
   type TrackingSummary,
   planTierOf,
+  AdminOfflineDevicesSchema,
+  offlineDeviceAlarm,
+  type AdminOfflineDevices,
 } from '@smartapp/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -74,6 +77,7 @@ const ShopRowSchema = z.object({
   facebook_page: z.string().nullable(),
   is_demo: z.boolean(),
   is_test: z.boolean(),
+  offline_sales: z.boolean(),
   reminded_at: TimeSchema.nullable(),
   owner_id: z.string().nullable(),
   notify_email: z.string().nullable(),
@@ -141,7 +145,8 @@ function shopsQuery(where: SQL): SQL {
   return sql`
     select t.id, t.slug, t.name, t.kind, t.city, t.stage, t.price_monthly, t.storage_limit_bytes,
       t.trial_ends_at, t.paid_until, t.created_at, t.asked_at, t.live_at, t.closed_at, t.closes_on,
-      t.close_reason, t.channel, t.campaign, t.facebook_page, t.is_demo, t.is_test, t.reminded_at,
+      t.close_reason, t.channel, t.campaign, t.facebook_page, t.is_demo, t.is_test, t.offline_sales,
+      t.reminded_at,
       o.user_id as owner_id, o.notify_email, p.full_name, p.phone,
       l.email as lead_email, l.phone as lead_phone, l.full_name as lead_name,
       coalesce((select sum(m.bytes) from public.media_files m
@@ -373,6 +378,7 @@ export class AdminReader {
       remindedAt: iso(found.db.reminded_at),
       undo: await this.undoOf(shopId),
       testTools: this.testTools && found.row.isTest && found.row.stage === 'live',
+      offlineSales: found.db.offline_sales,
     });
   }
 
@@ -604,6 +610,72 @@ export class AdminReader {
         .parse(result.rows)
         .map((r) => [r.tenant_id, iso(r.at)]),
     );
+  }
+
+  /**
+   * Super Admin › Offline phones (T182, blueprint 10.3): every phone still turned on, across shops, from its
+   * last heartbeat. Phones that need a look first (not seen for 3 days with sales on them, then an unsent
+   * sale over a day old), then the oldest unsent sale. Counts and times only, never a customer.
+   */
+  async offlineDevices(): Promise<AdminOfflineDevices> {
+    const result = await this.db.tx.execute(sql`
+      select d.id, d.tenant_id, t.name as shop_name, t.is_test, d.label, d.name, d.installed, d.persisted,
+        d.armed_at, d.last_seen_at, d.last_queued, d.last_needs_check, d.last_quarantined,
+        d.last_oldest_at, d.build
+      from public.offline_devices d
+      join public.tenants t on t.id = d.tenant_id
+      where d.revoked_at is null`);
+    const rows = z
+      .array(
+        z.object({
+          id: z.string(),
+          tenant_id: z.string(),
+          shop_name: z.string(),
+          is_test: z.boolean(),
+          label: z.string(),
+          name: z.string(),
+          installed: z.boolean(),
+          persisted: z.boolean().nullable(),
+          armed_at: TimeSchema,
+          last_seen_at: TimeSchema.nullable(),
+          last_queued: z.number(),
+          last_needs_check: z.number(),
+          last_quarantined: z.number(),
+          last_oldest_at: TimeSchema.nullable(),
+          build: z.string().nullable(),
+        }),
+      )
+      .parse(result.rows)
+      .map((r) => ({
+        id: r.id,
+        shopId: r.tenant_id,
+        shopName: r.shop_name,
+        isTest: r.is_test,
+        label: r.label,
+        name: r.name,
+        installed: r.installed,
+        persisted: r.persisted,
+        armedAt: iso(r.armed_at),
+        lastSeenAt: r.last_seen_at === null ? null : iso(r.last_seen_at),
+        lastQueued: r.last_queued,
+        lastNeedsCheck: r.last_needs_check,
+        lastQuarantined: r.last_quarantined,
+        lastOldestAt: r.last_oldest_at === null ? null : iso(r.last_oldest_at),
+        build: r.build,
+      }));
+    const now = new Date();
+    const rank = (d: (typeof rows)[number]) => {
+      const alarm = offlineDeviceAlarm(d, now);
+      return alarm === 'not_seen' ? 0 : alarm === 'old_queue' ? 1 : 2;
+    };
+    rows.sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (a.lastOldestAt ?? '9999').localeCompare(b.lastOldestAt ?? '9999') ||
+        a.shopName.localeCompare(b.shopName) ||
+        a.label.localeCompare(b.label),
+    );
+    return AdminOfflineDevicesSchema.parse({ rows });
   }
 
   async tracking(): Promise<TrackingSummary> {
