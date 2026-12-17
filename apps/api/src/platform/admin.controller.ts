@@ -93,6 +93,8 @@ type VoidBody = z.infer<typeof VoidBodySchema>;
 const NotYetBodySchema = NotYetInputSchema.omit({ shopId: true });
 type NotYetBody = z.infer<typeof NotYetBodySchema>;
 const TestBodySchema = z.object({ isTest: z.boolean() });
+const OfflineBodySchema = z.object({ on: z.boolean() }).strict();
+type OfflineBody = z.infer<typeof OfflineBodySchema>;
 type TestBody = z.infer<typeof TestBodySchema>;
 
 // Any uuid: the demo shops' seeded ids are not all version 4.
@@ -299,6 +301,15 @@ export class AdminController {
     @Body({ schema: TestBodySchema }) body: TestBody,
   ): Promise<AdminShopDetail> {
     return this.admin.setTestShop(id, body.isTest);
+  }
+
+  @Put('shops/:id/offline')
+  @Can('platform:admin')
+  setOffline(
+    @Param('id', UUID) id: string,
+    @Body({ schema: OfflineBodySchema }) body: OfflineBody,
+  ): Promise<AdminShopDetail> {
+    return this.admin.setOfflineSales(id, body.on);
   }
 
   @Post('shops/:id/payments')

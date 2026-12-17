@@ -775,6 +775,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     voidPlanPayment: async (input) => (await loadPlatform()).platform.voidPlanPayment(input),
     notYetGoLive: async (input) => (await loadPlatform()).platform.notYetGoLive(input),
     setTestShop: async (input) => (await loadPlatform()).platform.setTestShop(input),
+    setOfflineSales: async (input) => (await loadPlatform()).platform.setOfflineSales(input),
     testPlan: async (input) => (await loadPlatform()).platform.testPlan(input),
     recordPlanPayment: async (input) => (await loadPlatform()).platform.recordPlanPayment(input),
     extendPlan: async (input) => (await loadPlatform()).platform.extendPlan(input),

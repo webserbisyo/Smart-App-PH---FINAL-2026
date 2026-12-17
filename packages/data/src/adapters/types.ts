@@ -117,6 +117,7 @@ import type {
   VoidPlanPaymentInput,
   RegisterShopInput,
   ReviewPlanPaymentInput,
+  SetOfflineSalesInput,
   SetTestShopInput,
   TestPlanInput,
   UndoApprovalInput,
@@ -487,6 +488,8 @@ export interface PlatformAdapter {
   undoPlanApproval(input: UndoApprovalInput): Promise<AdminShopDetail>;
   // Marks a shop as a test: no Meta events, left out of Today's money (T118 Q7).
   setTestShop(input: SetTestShopInput): Promise<AdminShopDetail>;
+  // Offline New order for a test or sample shop (T177); off turns every phone of the shop off.
+  setOfflineSales(input: SetOfflineSalesInput): Promise<AdminShopDetail>;
   // Billing Test tools on a test shop (T140): staging and sample data only.
   testPlan(input: TestPlanInput): Promise<AdminShopDetail>;
   recordPlanPayment(input: RecordPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;

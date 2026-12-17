@@ -407,7 +407,12 @@ export class AdminService {
   async setTestShop(shopId: string, isTest: boolean): Promise<AdminShopDetail> {
     await this.plans.book(shopId, true);
     const result = await this.db.tx.execute(sql`
-      update public.tenants set is_test = ${isTest}, updated_at = now() where id = ${shopId}::uuid
+      update public.tenants set is_test = ${isTest},
+        -- Offline selling is for test and sample shops only (T177): a shop that stops being a test shop
+        -- loses it too (the database refuses the switch on a real shop).
+        offline_sales = offline_sales and (${isTest} or is_demo),
+        updated_at = now()
+      where id = ${shopId}::uuid
       returning id`);
     if (result.rows.length === 0) throw notFound();
     // Its events not sent yet never go to Meta (T132, audit S12).
@@ -417,6 +422,31 @@ export class AdminService {
           client_ip = null, client_ua = null
         where tenant_id = ${shopId}::uuid and status in ('waiting', 'queued', 'failed')`);
     await this.audit(shopId, 'shop.test', shopId, { isTest });
+    return this.reader.detail(shopId, false);
+  }
+
+  /**
+   * The shop's offline selling switch (decision 14A, T177): Super Admin turns it on for the pilot, and only
+   * for a test or sample shop (the founder's rule until the live pilot; the database checks it too).
+   */
+  async setOfflineSales(shopId: string, on: boolean): Promise<AdminShopDetail> {
+    const result = await this.db.tx.execute<{ ok: boolean }>(sql`
+      update public.tenants set offline_sales = ${on}, updated_at = now()
+      where id = ${shopId}::uuid and (not ${on} or is_test or is_demo)
+      returning true as ok`);
+    if (result.rows.length === 0) {
+      const exists = await this.db.tx.execute(
+        sql`select 1 from public.tenants where id = ${shopId}::uuid`,
+      );
+      if (exists.rows.length === 0) throw notFound();
+      throw new ApiFailure('not_allowed', 409);
+    }
+    if (!on)
+      // Turning it off turns every phone off too; their sales stay on the phones (Save a copy).
+      await this.db.tx.execute(sql`
+        update public.offline_devices set revoked_at = now()
+        where tenant_id = ${shopId}::uuid and revoked_at is null`);
+    await this.audit(shopId, 'shop.offline', shopId, { on });
     return this.reader.detail(shopId, false);
   }
 

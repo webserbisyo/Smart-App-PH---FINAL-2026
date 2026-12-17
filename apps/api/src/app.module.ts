@@ -22,6 +22,7 @@ import { SamplesModule } from './samples/samples.module.js';
 import { MembersModule } from './members/members.module.js';
 import { MediaModule } from './media/media.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { OfflineModule } from './offline/offline.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { TestToolsModule } from './platform/test-tools.module.js';
 import { testToolsAllowed } from './platform/test-tools-env.js';
@@ -66,6 +67,7 @@ import { StorefrontCacheModule } from './public/pages-cache.module.js';
     EditorModule,
     CatalogModule,
     OrdersModule,
+    OfflineModule,
     PublicModule,
     MembersModule,
     HomeModule,

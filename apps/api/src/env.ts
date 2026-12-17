@@ -73,6 +73,14 @@ export const EnvSchema = z
     // How much the API logs (pino, T136): `info` on Railway, `silent` in tests. One JSON line per request on
     // staging and production; readable lines on a laptop.
     LOG_LEVEL: LogLevelEnum.default('info'),
+    // Offline New order (T177, blueprint 10.1 S1): the key that signs the prices in a phone's menu copy, 32+
+    // random characters, and its id (kept in each pack id so the key can be changed later). Optional: without
+    // it outside a laptop, no phone can be turned on for offline sales (the feature stays off).
+    OFFLINE_PACK_KEY: optionalText(z.string().min(32)),
+    OFFLINE_PACK_KEY_ID: z
+      .string()
+      .regex(/^[a-z0-9]{1,8}$/)
+      .default('k1'),
     META_GRAPH_VERSION: z
       .string()
       .regex(/^v\d+\.\d+$/)

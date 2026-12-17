@@ -101,6 +101,8 @@ export function createApiPlatformAdapter({
       ),
     setTestShop: (input) =>
       call(`${shop(input.shopId)}/test`, AdminShopDetailSchema, 'PUT', { isTest: input.isTest }),
+    setOfflineSales: (input) =>
+      call(`${shop(input.shopId)}/offline`, AdminShopDetailSchema, 'PUT', { on: input.on }),
     testPlan: (input) =>
       call(`${shop(input.shopId)}/test-plan`, AdminShopDetailSchema, 'POST', {
         action: input.action,

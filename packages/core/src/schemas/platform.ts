@@ -305,6 +305,10 @@ export type TestPlanInput = z.infer<typeof TestPlanInputSchema>;
 export const SetTestShopInputSchema = z.object({ shopId: IdSchema, isTest: z.boolean() });
 export type SetTestShopInput = z.infer<typeof SetTestShopInputSchema>;
 
+// Offline New order for a test or sample shop only (T177): real shops are refused.
+export const SetOfflineSalesInputSchema = z.object({ shopId: IdSchema, on: z.boolean() });
+export type SetOfflineSalesInput = z.infer<typeof SetOfflineSalesInputSchema>;
+
 // Money received outside the app (cash, a bank transfer to the founder): same path as Approve (T88).
 export const RecordPlanPaymentInputSchema = z.object({
   shopId: IdSchema,
