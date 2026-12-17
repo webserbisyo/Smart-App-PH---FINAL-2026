@@ -30,7 +30,7 @@ export function CheckoutSummary({ slug, lines, count, total, footer }: CheckoutS
   const thumbs = lines.slice(0, 3);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div id="checkout-summary" className="flex flex-col gap-3">
       <div className="flex items-center gap-1">
         <Button
           variant="ghost"

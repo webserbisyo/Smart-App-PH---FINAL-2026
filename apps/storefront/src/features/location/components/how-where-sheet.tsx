@@ -81,18 +81,34 @@ function Required() {
 
 type GeoStatus = 'idle' | 'locating' | 'done' | 'denied';
 
+/** The box the sheet opens at, when checkout sent the customer here to fill it (T173). */
+type SheetFocus = 'address' | 'zone' | null | undefined;
+
+// Waits for the sheet to finish opening, then brings the box into view (and the cursor into a text box).
+const SHEET_OPEN_MS = 320;
+function bringIntoView(id: string, focus: boolean) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  if (focus) el.focus({ preventScroll: true });
+}
+
 function HowWhereForm({
   now,
   onDone,
   initialMode,
   rejectedAt,
   rejectedFull,
+  focus,
+  requireAddress = false,
 }: {
   now: string;
   onDone: () => void;
   initialMode?: WhenMode | undefined;
   rejectedAt?: string | null | undefined;
   rejectedFull?: boolean | undefined;
+  focus?: SheetFocus;
+  requireAddress?: boolean | undefined;
 }) {
   const { slug, shop } = useShop();
   const sf = shop.storefront;
@@ -132,6 +148,18 @@ function HowWhereForm({
   const [houseNo, setHouseNo] = useState(address.houseNo ?? '');
   const [floor, setFloor] = useState(address.floor ?? '');
   const [landmark, setLandmark] = useState(address.landmark ?? '');
+  // Checkout needs a street address before Save (T173: Save took an empty one and checkout greyed out).
+  const [addressError, setAddressError] = useState(false);
+
+  // Opened from checkout at a missing box: show it, cursor in the street address.
+  useEffect(() => {
+    if (!focus) return;
+    const timer = setTimeout(
+      () => bringIntoView(focus === 'address' ? 'rider-address' : 'how-area', focus === 'address'),
+      SHEET_OPEN_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [focus]);
 
   // Geolocation state (pattern c-button-44)
   const [geoStatus, setGeoStatus] = useState<GeoStatus>('idle');
@@ -216,6 +244,11 @@ function HowWhereForm({
       : 'https://www.google.com/maps';
 
   function submit() {
+    if (requireAddress && type === 'delivery' && !addressLine.trim()) {
+      setAddressError(true);
+      bringIntoView('rider-address', true);
+      return;
+    }
     save({
       type,
       scheduledAt: type === 'walk_in' || when.mode === 'asap' ? null : when.at,
@@ -309,7 +342,7 @@ function HowWhereForm({
 
       {type === 'delivery' ? (
         <div className="flex flex-col gap-6">
-          <FieldSet className="gap-3">
+          <FieldSet id="how-area" className="gap-3">
             <FieldLegend variant="label">{words.location.area}</FieldLegend>
             {/* Use my location: pattern c-button-44, big and first. */}
             <Button
@@ -444,12 +477,12 @@ function HowWhereForm({
                 {deliveryResult.via === 'distance'
                   ? words.location.deliverySummary(
                       roundKm(deliveryResult.distanceM ?? 0),
-                      formatPeso(deliveryResult.fee),
+                      deliveryResult.fee === 0 ? words.shop.free : formatPeso(deliveryResult.fee),
                       deliveryResult.etaText,
                     )
                   : words.location.zoneSummary(
                       zone?.name ?? '',
-                      formatPeso(deliveryResult.fee),
+                      deliveryResult.fee === 0 ? words.shop.free : formatPeso(deliveryResult.fee),
                       deliveryResult.etaText,
                     )}
               </span>
@@ -486,18 +519,28 @@ function HowWhereForm({
           <FieldSet className="gap-3">
             <FieldLegend variant="label">{words.location.riderDetails}</FieldLegend>
             <FieldGroup className="gap-4">
-              <Field>
+              <Field data-invalid={addressError ? 'true' : undefined}>
                 <FieldLabel htmlFor="rider-address">
                   {words.location.addressLine} <Required />
                 </FieldLabel>
                 <Input
                   id="rider-address"
                   value={addressLine}
-                  onChange={(e) => setAddressLine(e.target.value)}
+                  onChange={(e) => {
+                    setAddressLine(e.target.value);
+                    if (e.target.value.trim()) setAddressError(false);
+                  }}
                   placeholder={words.location.addressPlaceholder}
                   autoComplete="street-address"
                   className="h-11 rounded-xl"
+                  aria-invalid={addressError}
+                  aria-describedby={addressError ? 'rider-address-error' : undefined}
                 />
+                {addressError ? (
+                  <p id="rider-address-error" className="text-sm text-destructive-text">
+                    {words.checkout.enterAddress}
+                  </p>
+                ) : null}
               </Field>
 
               <div className="grid grid-cols-2 gap-3">
@@ -533,11 +576,14 @@ function HowWhereForm({
                 </Field>
               </div>
 
-              {/* Landmark: pattern c-input-13 */}
+              {/* Landmark: pattern c-input-13. Optional, as the server takes it (T173). */}
               <Field>
-                <FieldLabel htmlFor="rider-landmark">
-                  {words.location.landmark} <Required />
-                </FieldLabel>
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="rider-landmark">{words.location.landmark}</FieldLabel>
+                  <Badge variant="outline" size="lg" radius="full">
+                    {words.location.optionalBadge}
+                  </Badge>
+                </div>
                 <Input
                   id="rider-landmark"
                   value={landmark}
@@ -579,6 +625,8 @@ export function HowWhereSheet({
   initialMode,
   rejectedAt,
   rejectedFull,
+  focus,
+  requireAddress,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -589,6 +637,10 @@ export function HowWhereSheet({
   rejectedAt?: string | null | undefined;
   /** The turned-away time was full, not closed. */
   rejectedFull?: boolean | undefined;
+  /** Checkout sent the customer here for a missing box (T173). */
+  focus?: SheetFocus;
+  /** Save waits for a street address (checkout only; the top pill can save a delivery area alone). */
+  requireAddress?: boolean | undefined;
 }) {
   return (
     <ResponsiveDialog
@@ -605,6 +657,8 @@ export function HowWhereSheet({
           initialMode={initialMode}
           rejectedAt={rejectedAt}
           rejectedFull={rejectedFull}
+          focus={focus}
+          requireAddress={requireAddress}
         />
       ) : null}
     </ResponsiveDialog>

@@ -529,6 +529,7 @@ export const words = {
     enterName: 'Enter your name',
     enterPhone: 'Enter a valid mobile number',
     enterAddress: 'Enter your street address',
+    checkEmail: 'Check your email',
     choosePayment: 'Choose a payment method',
     belowMinOrder: 'Add more items to reach the delivery minimum',
     yourOrder: 'Your order',

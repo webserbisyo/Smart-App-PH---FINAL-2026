@@ -1,4 +1,5 @@
 import {
+  CustomerEmailSchema,
   closedShopWords,
   formatClock,
   formatPeso,
@@ -110,6 +111,8 @@ export interface PlaceOrderEligibilityInput {
   scheduledAt: string | null;
   name: string;
   phone: string;
+  /** Optional, but a half-typed one is named (the server turns it away, T173). */
+  email?: string | undefined;
   addressLine: string;
   spot: { lat: number; lng: number } | null;
   zoneId: string | null;
@@ -124,7 +127,9 @@ export interface PlaceOrderEligibilityInput {
 export interface PlaceOrderEligibilityResult {
   canPlace: boolean;
   reason: string | null;
-  missingField: 'type' | 'name' | 'phone' | 'address' | 'zone' | 'payment' | 'basket' | null;
+  /** What the Place order button takes the customer to when tapped (T173: tap to fix). */
+  missingField:
+    'type' | 'name' | 'phone' | 'email' | 'address' | 'zone' | 'payment' | 'basket' | null;
 }
 
 /**
@@ -143,6 +148,7 @@ export function checkPlaceOrderEligibility(
     scheduledAt,
     name,
     phone,
+    email = '',
     addressLine,
     spot,
     zoneId,
@@ -229,6 +235,10 @@ export function checkPlaceOrderEligibility(
     return { canPlace: false, reason: words.checkout.enterPhone, missingField: 'phone' };
   }
 
+  if (!emailOk(email)) {
+    return { canPlace: false, reason: words.checkout.checkEmail, missingField: 'email' };
+  }
+
   if (orderType === 'delivery') {
     if (!addressLine.trim()) {
       return { canPlace: false, reason: words.checkout.enterAddress, missingField: 'address' };
@@ -259,6 +269,12 @@ export function checkPlaceOrderEligibility(
   }
 
   return { canPlace: true, reason: null, missingField: null };
+}
+
+/** Email is optional: empty is fine, a half-typed one is not (T173). */
+export function emailOk(email: string): boolean {
+  const trimmed = email.trim();
+  return trimmed === '' || CustomerEmailSchema.safeParse(trimmed).success;
 }
 
 /** What one price-check problem says on the Place order button, or null when it does not block. */

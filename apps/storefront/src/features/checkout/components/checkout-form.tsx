@@ -2,10 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  artPath,
   errorWords,
   availabilityAt,
   formatPeso,
@@ -16,7 +14,6 @@ import {
   quickAddLine,
   rewardState,
   variantAvailability,
-  vocab,
   words,
   type BasketLine as SavedLine,
   type OrderPayload,
@@ -39,7 +36,6 @@ import { Button } from '@smartapp/ui/components/button';
 import { Pending } from '@smartapp/ui/components/pending';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { Spinner } from '@smartapp/ui/components/spinner';
-import { EmptyState } from '@smartapp/ui/compositions/empty-state';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { AlertTriangleIcon } from 'lucide-react';
 import { formatManilaDateTime } from '../../receipt/receipt-rules';
@@ -51,6 +47,7 @@ import { useWhenIdle } from '../../shell/use-when-idle';
 import { useLocationChoice } from '../../location/components/use-location-choice';
 import {
   checkPlaceOrderEligibility,
+  emailOk,
   generateClientKey,
   resolvePaymentOptions,
 } from '../checkout-rules';
@@ -66,6 +63,9 @@ import type { PrinterSlip, PrinterState } from './order-printer';
 const OrderPrinter = dynamic(() => import('./order-printer').then((m) => m.OrderPrinter), {
   ssr: false,
 });
+
+// The empty basket view loads only when shown (T173, JS budget).
+const CheckoutEmpty = dynamic(() => import('./checkout-empty'), { ssr: false });
 
 // Lines that can't be ordered and the Goes well pairings load only when shown (T127, JS budget).
 const CheckoutFixLines = dynamic(() => import('./checkout-fix-lines'), { ssr: false });
@@ -177,8 +177,10 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
 
   // The quote still needs a type before the pick; Place order waits for the pick.
   const orderType = pickedType ?? sf.orderTypes[0] ?? 'pickup';
-  // Each new value opens the How and where sheet (Place order tapped before a pick).
+  // Each new value opens the How and where sheet (Place order tapped before a pick), at the box that is
+  // missing (T173).
   const [askKey, setAskKey] = useState(0);
+  const [askFocus, setAskFocus] = useState<'address' | 'zone' | null>(null);
 
   // Client idempotency key (stable across manual retries)
   const clientKeyRef = useRef<string>(generateClientKey());
@@ -201,7 +203,29 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   const placedTokenRef = useRef<string | null>(null);
   const openedRef = useRef(false);
   const reducedMotion = useReducedMotion();
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; phone?: string }>({});
+  type WhoField = 'name' | 'phone' | 'email';
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<WhoField, string>>>({});
+  // What is wrong with one detail box, or undefined (shown when the box is left, or on tap, T173).
+  const whoError = (field: WhoField, value: string): string | undefined =>
+    field === 'name'
+      ? value.trim()
+        ? undefined
+        : words.checkout.enterName
+      : field === 'phone'
+        ? normalisePhPhone(value).ok
+          ? undefined
+          : words.shop.phoneInvalid
+        : emailOk(value)
+          ? undefined
+          : words.join.emailInvalid;
+  const who = { name, phone, email };
+  const showWhoError = (field: WhoField, value = who[field]) =>
+    setFieldErrors((prev) => ({ ...prev, [field]: whoError(field, value) }));
+  // Typing clears a shown error once the box is right; a new error waits until the box is left.
+  const changeWho = (field: WhoField, value: string, set: (v: string) => void) => {
+    set(value);
+    if (fieldErrors[field] && !whoError(field, value)) showWhoError(field, value);
+  };
 
   // Next keeps a page alive, hidden, when the customer moves on (React Activity). Once an order went
   // through, hiding the page asks for a fresh checkout: no old printer, a new order key, the saved details
@@ -335,7 +359,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       customer: {
         name: name.trim() || 'Guest',
         phone: phoneRes.ok ? phoneRes.e164 : '+639000000000',
-        email: email.trim() || null,
+        // A half-typed email never breaks the price check (T173: the server turned the quote away).
+        email: emailOk(email) ? email.trim() || null : null,
       },
       delivery:
         orderType === 'delivery'
@@ -436,6 +461,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     scheduledAt,
     name,
     phone,
+    email,
     addressLine: address.addressLine,
     spot: address.spot,
     zoneId: address.zoneId,
@@ -450,21 +476,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     setSubmitError(null);
     setFieldErrors({});
 
-    // Field-level checks
-    const errors: { name?: string; phone?: string } = {};
-    if (!name.trim()) errors.name = words.checkout.enterName;
-    if (!normalisePhPhone(phone).ok) errors.phone = words.shop.phoneInvalid;
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      if (errors.name) {
-        document.getElementById('checkout-name')?.focus();
-      } else if (errors.phone) {
-        document.getElementById('checkout-phone')?.focus();
-      }
-      return;
-    }
-
+    // Name, phone and email were checked before the button could place (checkPlaceOrderEligibility):
+    // while one is missing the button takes the customer to it instead (T173).
     if (!quotePayload) return;
 
     skipRef.current = false;
@@ -540,6 +553,33 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
           setSubmitError(errorWords(errCode));
           break;
       }
+    }
+  }
+
+  // Tap to fix (T173): the button names what is missing and takes the customer to it: the box gets the
+  // cursor and its error, or the How and where sheet opens at the address or area.
+  function goTo(id: string, focus?: boolean) {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+    if (focus) el?.focus({ preventScroll: true });
+  }
+  function fixMissing(field: NonNullable<typeof eligibility.missingField>) {
+    switch (field) {
+      case 'type':
+      case 'address':
+      case 'zone':
+        setAskFocus(field === 'type' ? null : field);
+        setAskKey((k) => k + 1);
+        return;
+      case 'name':
+      case 'phone':
+      case 'email':
+        showWhoError(field);
+        goTo(`checkout-${field}`, true);
+        return;
+      default:
+        // The way to pay, or the basket lines at the top.
+        goTo(field === 'payment' ? 'checkout-pay-title' : 'checkout-summary');
     }
   }
 
@@ -642,7 +682,9 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   };
 
   const busy = placeOrder.isPending || placedOk;
-  const askForType = !busy && eligibility.missingField === 'type';
+  // Every reason with a place to go keeps the button tappable (T173); only sending, offline, a paused
+  // shop or a failed price check leave it greyed.
+  const fixField = busy ? null : eligibility.missingField;
   const placeLabel = placedOk
     ? words.checkout.placed
     : placeOrder.isPending
@@ -657,25 +699,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
 
   // Nothing to check out (and no order just placed): one way back to the menu.
   if (basket.lines.length === 0 && !placedOk) {
-    return (
-      <div className="mx-auto flex w-full max-w-160 flex-col pt-2 pb-24">
-        <EmptyState
-          id="checkout-empty"
-          art={artPath('basket_empty')}
-          title={words.basket.empty}
-          description={words.basket.emptyHint}
-          action={
-            <Button
-              nativeButton={false}
-              render={<Link href={`/${slug}/menu`} />}
-              className="h-11 rounded-full bg-shop-10 px-6 text-shop-10-foreground hover:bg-shop-10-hover"
-            >
-              {words.basket.browse(vocab(sf.info.kind).catalog)}
-            </Button>
-          }
-        />
-      </div>
-    );
+    return <CheckoutEmpty slug={slug} kind={sf.info.kind} />;
   }
 
   return (
@@ -708,15 +732,22 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
         rejectedFull={rejected.full}
         rejectKey={rejected.key}
         askKey={askKey}
+        askFocus={askFocus}
+        address={address}
+        onAsk={(focus) => {
+          setAskFocus(focus);
+          setAskKey((k) => k + 1);
+        }}
       />
 
       <CheckoutWho
         name={name}
-        onNameChange={setName}
+        onNameChange={(v) => changeWho('name', v, setName)}
         phone={phone}
-        onPhoneChange={setPhone}
+        onPhoneChange={(v) => changeWho('phone', v, setPhone)}
         email={email}
-        onEmailChange={setEmail}
+        onEmailChange={(v) => changeWho('email', v, setEmail)}
+        onLeave={showWhoError}
         rememberMe={rememberMe}
         onRememberMeChange={setRememberMe}
         errors={fieldErrors}
@@ -819,10 +850,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
               type="button"
               size="lg"
               className="h-auto min-h-12 w-full rounded-full px-5 py-2 text-base font-bold whitespace-normal shadow-md"
-              disabled={!placedOk && !askForType && (!eligibility.canPlace || placeOrder.isPending)}
-              onClick={
-                busy ? undefined : askForType ? () => setAskKey((k) => k + 1) : handlePlaceOrder
-              }
+              disabled={!placedOk && !fixField && (!eligibility.canPlace || placeOrder.isPending)}
+              onClick={busy ? undefined : fixField ? () => fixMissing(fixField) : handlePlaceOrder}
               aria-busy={placeOrder.isPending}
             >
               {placedOk ? (
@@ -832,7 +861,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
               ) : null}
               <span
                 className={
-                  eligibility.canPlace || busy || askForType ? undefined : 'text-sm font-semibold'
+                  eligibility.canPlace || busy || fixField ? undefined : 'text-sm font-semibold'
                 }
               >
                 {placeLabel}

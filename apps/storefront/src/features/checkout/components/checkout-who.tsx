@@ -32,9 +32,12 @@ interface CheckoutWhoProps {
   onEmailChange: (val: string) => void;
   rememberMe: boolean;
   onRememberMeChange: (val: boolean) => void;
+  /** A box was left: its error shows now, not only after Place order (T173). */
+  onLeave: (field: 'name' | 'phone' | 'email') => void;
   errors: {
     name?: string | undefined;
     phone?: string | undefined;
+    email?: string | undefined;
   };
 }
 
@@ -50,6 +53,7 @@ export function CheckoutWho({
   onEmailChange,
   rememberMe,
   onRememberMeChange,
+  onLeave,
   errors,
 }: CheckoutWhoProps) {
   return (
@@ -64,6 +68,7 @@ export function CheckoutWho({
             id="checkout-name"
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
+            onBlur={() => onLeave('name')}
             placeholder={words.checkout.namePlaceholder}
             maxLength={60}
             autoComplete="name"
@@ -94,6 +99,7 @@ export function CheckoutWho({
             inputMode="numeric"
             value={phone}
             onValueChange={(_, unmasked) => onPhoneChange(unmasked)}
+            onBlur={() => onLeave('phone')}
             placeholder={words.checkout.mobilePlaceholder}
             autoComplete="tel"
             className="h-11 rounded-xl"
@@ -108,8 +114,8 @@ export function CheckoutWho({
           ) : null}
         </Field>
 
-        {/* Email: optional */}
-        <Field>
+        {/* Email: optional, but a half-typed one is named (T173). */}
+        <Field data-invalid={errors.email ? 'true' : undefined}>
           <div className="flex items-center justify-between gap-2">
             <FieldLabel htmlFor="checkout-email">{words.checkout.email}</FieldLabel>
             <Badge variant="outline" size="lg" radius="full">
@@ -121,10 +127,18 @@ export function CheckoutWho({
             type="email"
             value={email}
             onChange={(e) => onEmailChange(e.target.value)}
+            onBlur={() => onLeave('email')}
             placeholder={words.checkout.emailPlaceholder}
             autoComplete="email"
             className="h-11 rounded-xl"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'checkout-email-error' : undefined}
           />
+          {errors.email ? (
+            <p id="checkout-email-error" className="text-sm text-destructive-text">
+              {errors.email}
+            </p>
+          ) : null}
         </Field>
 
         {/* Remember me: pattern c-checkbox-5 */}
