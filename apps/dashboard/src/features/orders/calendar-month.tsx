@@ -115,29 +115,35 @@ export function MonthView({
   const all = shown.flatMap((d) => facts.byDay.get(d) ?? []);
   const booked = all.filter((o) => o.scheduledAt !== null);
 
+  // The month's 3 numbers: above the month on a laptop, under the day's orders on a phone (T189), so the
+  // days start higher.
+  const summary = (
+    <dl data-slot="month-summary" className="grid grid-cols-3 gap-2">
+      <MonthStat
+        icon={ReceiptTextIcon}
+        tone="bg-primary/10 text-primary"
+        label={W.monthOrders}
+        value={W.dayCount(all.length)}
+      />
+      <MonthStat
+        icon={CalendarClockIcon}
+        tone="bg-info-soft text-info-text"
+        label={W.monthBooked}
+        value={W.dayCount(booked.length)}
+      />
+      <MonthStat
+        icon={WalletIcon}
+        tone="bg-success-soft text-success-text"
+        label={W.monthPesos}
+        value={formatPeso(sumOf(all))}
+      />
+    </dl>
+  );
+
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-5 lg:items-start lg:gap-4">
       <div className="flex min-w-0 flex-col gap-3 lg:col-span-3">
-        <dl data-slot="month-summary" className="grid grid-cols-3 gap-2">
-          <MonthStat
-            icon={ReceiptTextIcon}
-            tone="bg-primary/10 text-primary"
-            label={W.monthOrders}
-            value={W.dayCount(all.length)}
-          />
-          <MonthStat
-            icon={CalendarClockIcon}
-            tone="bg-info-soft text-info-text"
-            label={W.monthBooked}
-            value={W.dayCount(booked.length)}
-          />
-          <MonthStat
-            icon={WalletIcon}
-            tone="bg-success-soft text-success-text"
-            label={W.monthPesos}
-            value={formatPeso(sumOf(all))}
-          />
-        </dl>
+        {compact ? null : summary}
 
         <div
           data-slot="orders-calendar"
@@ -200,6 +206,7 @@ export function MonthView({
         onWhatToMake={onWhatToMake}
         className="lg:col-span-2"
       />
+      {compact ? summary : null}
     </div>
   );
 }

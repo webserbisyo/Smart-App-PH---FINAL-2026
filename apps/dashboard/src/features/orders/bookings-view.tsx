@@ -17,6 +17,7 @@ import { Calendar } from '@smartapp/ui/components/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@smartapp/ui/components/popover';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
+import { Toggle } from '@smartapp/ui/components/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
@@ -159,6 +160,49 @@ export default function BookingsView({
     </label>
   );
 
+  // Phone (T189): Booked only and How to read share the Week / Day / Month row, so days start higher.
+  const phoneTools = isPhone ? (
+    <>
+      <Toggle
+        pressed={bookedOnly}
+        onPressedChange={setBookedOnly}
+        variant="outline"
+        aria-label={W.bookedOnly}
+        aria-describedby="calendar-booked-only-hint"
+        className="h-11 shrink-0 gap-1.5 rounded-xl px-2.5 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+      >
+        <CalendarCheckIcon aria-hidden="true" />
+        {W.bookedShort}
+        <span id="calendar-booked-only-hint" className="sr-only">
+          {W.bookedOnlyHint}
+        </span>
+      </Toggle>
+      <Popover>
+        <PopoverTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={W.tips}
+              className="size-11 shrink-0 text-muted-foreground"
+            />
+          }
+        >
+          <InfoIcon aria-hidden="true" />
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 gap-3 p-3">
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <MoveIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {view === 'month' ? W.hintMonth : W.hintPhone}
+          </p>
+          {view === 'month' ? null : <CalendarKey />}
+          {view === 'month' ? null : <CustomerLegend />}
+        </PopoverContent>
+      </Popover>
+    </>
+  ) : null;
+
   return (
     <div className="flex flex-col gap-3">
       <CalendarBar
@@ -176,35 +220,10 @@ export default function BookingsView({
         onLater={() => go(step(1))}
         onToday={() => go(today)}
         onPickDate={go}
+        trailing={phoneTools}
       />
 
-      {isPhone ? (
-        <div className="flex items-center justify-between gap-2">
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-11 gap-1.5 px-2 text-sm font-medium text-muted-foreground"
-                />
-              }
-            >
-              <InfoIcon aria-hidden="true" />
-              {W.tips}
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-72 gap-3 p-3">
-              <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                <MoveIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {view === 'month' ? W.hintMonth : W.hintPhone}
-              </p>
-              {view === 'month' ? null : <CalendarKey />}
-              {view === 'month' ? null : <CustomerLegend />}
-            </PopoverContent>
-          </Popover>
-          {bookedSwitch}
-        </div>
-      ) : (
+      {isPhone ? null : (
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <MoveIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -315,6 +334,7 @@ function CalendarBar({
   onLater,
   onToday,
   onPickDate,
+  trailing,
 }: {
   view: CalendarMode;
   label: string;
@@ -330,6 +350,8 @@ function CalendarBar({
   onLater: () => void;
   onToday: () => void;
   onPickDate: (date: string) => void;
+  // Beside the Week / Day / Month switch on a phone (T189).
+  trailing?: React.ReactNode;
 }) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
   return (
@@ -410,30 +432,36 @@ function CalendarBar({
           </PopoverContent>
         </Popover>
       </div>
-      <ToggleGroup
-        value={[view]}
-        onValueChange={(value) => {
-          const next = CALENDAR_VIEWS.find((v) => v === value[0]);
-          if (next) onViewChange(next);
-        }}
-        aria-label={W.viewLabel}
-        spacing={1}
-        className="grid w-full shrink-0 grid-cols-3 rounded-xl border border-border/60 bg-muted/60 p-1 md:w-auto"
-      >
-        {CALENDAR_VIEWS.map((v) => {
-          const Icon = VIEW_ICON[v];
-          return (
-            <ToggleGroupItem
-              key={v}
-              value={v}
-              className="h-10 gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs md:h-7"
-            >
-              <Icon aria-hidden="true" />
-              {W.views[v]}
-            </ToggleGroupItem>
-          );
-        })}
-      </ToggleGroup>
+      <div className="flex min-w-0 items-center gap-1.5 md:contents">
+        <ToggleGroup
+          value={[view]}
+          onValueChange={(value) => {
+            const next = CALENDAR_VIEWS.find((v) => v === value[0]);
+            if (next) onViewChange(next);
+          }}
+          aria-label={W.viewLabel}
+          spacing={1}
+          className="grid min-w-0 flex-1 grid-cols-3 rounded-xl border border-border/60 bg-muted/60 p-1 md:w-auto md:flex-none"
+        >
+          {CALENDAR_VIEWS.map((v) => {
+            const Icon = VIEW_ICON[v];
+            return (
+              <ToggleGroupItem
+                key={v}
+                value={v}
+                className="h-10 min-w-0 gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:px-3 md:h-7"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={cn(trailing ? 'hidden' : undefined, 'sm:inline')}
+                />
+                {W.views[v]}
+              </ToggleGroupItem>
+            );
+          })}
+        </ToggleGroup>
+        {trailing}
+      </div>
     </div>
   );
 }
