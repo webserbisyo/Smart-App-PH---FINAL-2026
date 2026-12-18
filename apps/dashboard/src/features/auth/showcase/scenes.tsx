@@ -366,7 +366,7 @@ function LockScreen({
       <img
         src={WALLPAPER}
         srcSet={WALLPAPER_SET}
-        sizes="360px"
+        sizes="390px"
         alt=""
         decoding="async"
         className="absolute inset-0 size-full object-cover"

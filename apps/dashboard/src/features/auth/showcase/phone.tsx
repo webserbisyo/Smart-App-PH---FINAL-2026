@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { BatteryFullIcon, SignalIcon, WifiIcon } from 'lucide-react';
-import { Android } from '@smartapp/ui/components/android';
+import { Iphone } from '@smartapp/ui/components/iphone';
 import { cn } from '@smartapp/ui/lib/utils';
 
 const CLOCK = new Intl.DateTimeFormat('en-PH', {
@@ -45,7 +45,7 @@ export function StatusBar({ now, className }: { now: Date; className?: string | 
   return (
     <div
       className={cn(
-        'flex h-10 shrink-0 items-center justify-between px-7 text-sm font-semibold tabular',
+        'flex h-13 shrink-0 items-center justify-between px-9 text-sm font-semibold tabular',
         className,
       )}
     >
@@ -61,16 +61,21 @@ export function StatusBar({ now, className }: { now: Date; className?: string | 
 
 export type PhoneSize = 'sm' | 'lg';
 
-// The box the scaled phone takes, and the scale (380 × 830 drawn, then 60 or 70 percent).
+// The box the scaled phone takes, and the scale (433 × 882 drawn, then 55 or 65 percent).
 const SIZE: Record<PhoneSize, { box: string; scale: string }> = {
-  sm: { box: 'h-124.5 w-57', scale: 'scale-60' },
-  lg: { box: 'h-145.25 w-66.5', scale: 'scale-70' },
+  sm: { box: 'h-121.25 w-59.5', scale: 'scale-55' },
+  lg: { box: 'h-143.5 w-70.5', scale: 'scale-65' },
 };
 
+// A see-through picture: it makes Magic UI's iPhone cut its screen open, so the live screen behind the
+// frame shows through with the frame's own rounded corners.
+const OPEN_SCREEN = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
 /**
- * A neutral modern phone (T108 L13): Magic UI's Android frame drawn at its real 380 × 830 size with a real
- * 360 × 800 screen on top, so the shop screens inside lay out exactly as on a phone; the whole phone is then
- * scaled down. The screen is a picture of the tour (role img, inert): the controls sit beside it.
+ * The tour phone (T184): Magic UI's iPhone frame with its Dynamic Island, drawn at its real 433 × 882 size
+ * in its graphite (dark) colours, with a real 390 × 844 screen behind its open screen, so the shop screens
+ * inside lay out exactly as on an iPhone 14; the whole phone is then scaled down. The screen is a picture
+ * of the tour (role img, inert): the controls sit beside it.
  */
 export function ShowcasePhone({
   label,
@@ -89,23 +94,23 @@ export function ShowcasePhone({
       aria-label={label}
       className={cn('relative shrink-0', SIZE[size].box, className)}
     >
-      <div className={cn('absolute top-0 left-0 h-207.5 w-95 origin-top-left', SIZE[size].scale)}>
-        <Android width={380} height={830} className="absolute inset-0 drop-shadow-xl" />
+      <div
+        className={cn(
+          'dark absolute top-0 left-0 h-220.5 w-108.25 origin-top-left',
+          SIZE[size].scale,
+        )}
+      >
         {/* transform-gpu makes the screen the frame for fixed parts, so the storefront's floating dock
-            sits inside the phone like on a real one. */}
+            sits inside the phone like on a real one. light keeps the shop screens light. */}
         <div
           inert
-          className="absolute top-3.5 left-2.25 flex h-200 w-90 transform-gpu flex-col overflow-hidden rounded-4xl bg-background"
+          className="light absolute top-4.75 left-5.25 flex h-211 w-97.5 transform-gpu flex-col overflow-hidden bg-background"
         >
           {children}
         </div>
-        {/* The punch-hole camera, drawn again above the screen. */}
-        <span
-          aria-hidden="true"
-          className="light absolute top-4.75 left-45 flex size-4.5 items-center justify-center rounded-full bg-foreground"
-        >
-          <span className="size-2 rounded-full bg-muted-foreground" />
-        </span>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 drop-shadow-xl">
+          <Iphone src={OPEN_SCREEN} />
+        </div>
       </div>
     </div>
   );

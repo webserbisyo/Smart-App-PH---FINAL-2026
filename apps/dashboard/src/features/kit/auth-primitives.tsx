@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { signupWords, words } from '@smartapp/core';
 import { Android } from '@smartapp/ui/components/android';
+import { Iphone } from '@smartapp/ui/components/iphone';
 import { BlurFade } from '@smartapp/ui/components/blur-fade';
 import { BorderBeam } from '@smartapp/ui/components/border-beam';
 import { Button } from '@smartapp/ui/components/button';
@@ -90,10 +91,20 @@ export function AuthPrimitiveSections() {
         title="Android"
         library="Magic UI"
         path="packages/ui/src/components/android.tsx"
-        usedIn="Sign-up tour and Log in phone (T108 L13), drawn at 380 × 830 with a real 360 × 800 screen on top; ships raw greys"
+        usedIn="Only here since T184 (the tour phone is now the iPhone); ships raw greys"
       >
         <div className="h-104 w-48">
           <Android width={380} height={830} className="h-full w-auto" />
+        </div>
+      </KitSection>
+      <KitSection
+        title="iPhone"
+        library="Magic UI"
+        path="packages/ui/src/components/iphone.tsx"
+        usedIn="Sign-up tour phone (our live 390 × 844 screen behind an open screen), landing page hero and Main event (a recording of the tour) (T184); graphite under dark; ships raw greys"
+      >
+        <div className="dark w-48">
+          <Iphone />
         </div>
       </KitSection>
       <KitSection

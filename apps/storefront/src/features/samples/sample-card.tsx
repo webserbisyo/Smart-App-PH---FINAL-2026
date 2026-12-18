@@ -1,4 +1,10 @@
-import { ShoppingBagIcon, SlidersHorizontalIcon, StampIcon, type LucideIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  ShoppingBagIcon,
+  SlidersHorizontalIcon,
+  StampIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   imageSources,
   samplesWords,
@@ -11,6 +17,7 @@ import { buttonVariants } from '@smartapp/ui/components/button';
 import { Card, CardContent } from '@smartapp/ui/components/card';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { cn } from '@smartapp/ui/lib/utils';
+import { samplesOrigin } from '@/env';
 
 const W = samplesWords;
 // The shop's logo shape, as the shop logo part draws it.
@@ -134,7 +141,7 @@ export function SampleCard({
           </ul>
           <div className="mt-auto flex flex-col gap-2 pt-1">
             <a
-              href={`/${slug}`}
+              href={`${samplesOrigin}/${slug}`}
               aria-label={W.openLabel(info.name)}
               className={buttonVariants({
                 size: 'lg',
@@ -156,6 +163,70 @@ export function SampleCard({
           </div>
         </CardContent>
       </Card>
+    </ShopTheme>
+  );
+}
+
+/**
+ * One sample shop as a small tile, for the landing page's "Try it like a customer" band (T184): cover with
+ * the logo over its edge, name and kind, and one Open shop link in the shop's own colour. The whole tile is
+ * that link, so a thumb can hit it anywhere.
+ */
+export function SampleTile({
+  slug,
+  shop,
+  openLabel,
+  open,
+  kind,
+}: {
+  slug: string;
+  shop: PublicShop;
+  openLabel: string;
+  open: string;
+  kind: string;
+}) {
+  const { info, look } = shop.storefront;
+  const cover = look.banners[0];
+  return (
+    <ShopTheme brandColor={look.brandColor} surface="light" fontPair={look.fontPair}>
+      <a
+        href={`${samplesOrigin}/${slug}`}
+        aria-label={openLabel}
+        className="group flex h-full flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-lg ring-1 ring-foreground/8 transition-transform duration-base outline-none focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none hover-hover:hover:-translate-y-1"
+      >
+        <span className="relative block">
+          <StaticPhoto
+            src={imageSources(cover?.ref)}
+            sizes="(min-width: 1024px) 240px, 70vw"
+            priority={false}
+            className="block aspect-video w-full"
+          />
+          <span
+            className={cn(
+              'absolute -bottom-6 left-3 flex size-12 overflow-hidden bg-shop-10 ring-4 ring-card',
+              LOGO_RADIUS[look.logoShape],
+            )}
+          >
+            <StaticPhoto
+              src={imageSources(info.logo)}
+              sizes="48px"
+              priority={false}
+              className="size-full"
+            />
+          </span>
+        </span>
+        <span className="flex flex-1 flex-col gap-1 px-3 pt-8 pb-3">
+          <span className="font-heading leading-snug font-bold">{info.name}</span>
+          <span className="text-sm text-muted-foreground">{kind}</span>
+          <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-bold text-shop-10-text">
+            {open}
+            <ArrowRightIcon
+              aria-hidden="true"
+              className="size-4 transition-transform duration-base group-hover:translate-x-0.5 motion-reduce:transition-none"
+            />
+          </span>
+        </span>
+      </a>
     </ShopTheme>
   );
 }

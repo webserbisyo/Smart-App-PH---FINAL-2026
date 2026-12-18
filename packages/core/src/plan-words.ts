@@ -27,12 +27,39 @@ export const planWords = {
   metaDescription: (price: string, days: number) =>
     `Your own ordering app with a stamp card built in. ${price} a month, free for ${days} days. No cut per order.`,
   brand: 'Smart App PH by Webserbisyo',
-  nav: { samples: 'Sample shops', login: 'Log in', start: 'Start free' },
-  eyebrow: 'One plan. Everything built in.',
+  // The landing page's top bar (T184): page sections on laptops, and the sample shops always in sight.
+  nav: {
+    label: 'Page sections',
+    how: 'How it works',
+    stamps: 'Stamp card',
+    price: 'Price',
+    questions: 'Questions',
+    samples: 'Try a sample shop',
+    samplesShort: 'Samples',
+    login: 'Log in',
+    start: 'Start free',
+  },
+  eyebrow: 'For food and retail shops in the Philippines',
   headline: 'Your own ordering app. Customers who keep coming back.',
   intro:
-    'Starter gives your shop its own app with a stamp card built in. Customers order from you directly and turn into suki. No cut per order, no hidden fees.',
-  heroFacts: ['For food and retail shops', '0% commission', 'Works on any phone'],
+    'Customers order from your own link, pay you by GCash or cash, and earn a stamp every time. No cut per order, no hidden fees.',
+  heroStart: (days: number) => `Start ${days} days free`,
+  heroSample: 'Open a sample shop',
+  heroFacts: (price: string) => [
+    `${price} a month after the trial`,
+    'No card needed',
+    '0% commission',
+  ],
+  // The recorded tour in the iPhone (T184): a real sample shop, so the words say what plays.
+  tourLabel:
+    'A sample shop on a phone: a customer orders, pays by GCash, gets a stamp and shop news, then the owner sees the order.',
+  samples: {
+    title: 'Try it like a customer',
+    line: 'Five sample shops, food and retail. Order, get a stamp, see your receipt. Nothing is charged.',
+    open: 'Open shop',
+    openLabel: (name: string) => `Open ${name}, a sample shop`,
+    all: 'See all sample shops',
+  },
   card: {
     name: 'Starter',
     trialBadge: (days: number) => `${days} days free`,
@@ -53,9 +80,7 @@ export const planWords = {
     title: 'Turn first-timers into suki',
     intro:
       "Every order earns a stamp. Fill the card, get the prize. It's the reason customers order from your app instead of somewhere else.",
-    sampleShop: 'Your shop · Stamp card',
-    sampleCount: (stamped: number, needed: number) => `${stamped} of ${needed} stamps`,
-    samplePrize: (left: number) => `${left} more for a free drink`,
+    videoLabel: "A sample customer's stamp card filling up until the prize is ready.",
     lines: [
       {
         id: 'stamp',
@@ -199,7 +224,7 @@ export const planWords = {
     },
   ] satisfies readonly PlanFeatureGroup[],
   steps: {
-    title: 'How it works',
+    title: 'Three steps to your own app',
     signup: { title: 'Sign up in 5 minutes', line: 'Your name, email, shop name and type.' },
     live: {
       title: (days: number) => `Go live, free for ${days} days`,
@@ -245,11 +270,21 @@ export const planWords = {
       },
     ],
   },
+  price: {
+    title: 'One plan. No cut per order.',
+    line: 'Delivery apps take a share of every sale. Starter is one flat price a month, and every peso of your orders stays yours.',
+  },
+  // The bar pinned to the bottom of a phone screen.
+  bar: {
+    price: (price: string) => `${price} a month`,
+    trial: (days: number) => `${days} days free`,
+    start: 'Start free',
+  },
   closing: {
     title: (days: number) => `Try it free for ${days} days`,
     line: 'See how your shop looks as an app before you pay a peso.',
     start: 'Start free',
-    sample: 'See a sample shop',
+    sample: 'Open a sample shop',
   },
   footer: { terms: 'Terms', privacy: 'Privacy' },
   // On the platform home and in Settings › Plan.

@@ -284,7 +284,7 @@ function Tour({ yours, wide }: { yours: Yours | null; wide: boolean }) {
         nativeButton={false}
         render={
           <a
-            href={`${env.VITE_STOREFRONT_URL}${SAMPLES_PATH}`}
+            href={`${(env.VITE_SAMPLES_URL ?? env.VITE_STOREFRONT_URL).replace(/\/+$/, '')}${SAMPLES_PATH}`}
             target="_blank"
             rel="noopener noreferrer"
           />
