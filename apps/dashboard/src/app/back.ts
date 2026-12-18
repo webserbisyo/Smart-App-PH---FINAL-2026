@@ -1,3 +1,4 @@
+import * as React from 'react';
 import type { MouseEvent } from 'react';
 import { useCanGoBack, useRouter } from '@tanstack/react-router';
 
@@ -23,5 +24,38 @@ export function useBackToParent(parentTo: string | undefined) {
       return;
     event.preventDefault();
     router.history.back();
+  };
+}
+
+// A page with its own steps (New order, T185) can take the phone header's back arrow for one step back.
+let stepBack: (() => boolean) | null = null;
+
+/**
+ * While the page is open, the phone header's back arrow first asks `back`: it returns true when it moved
+ * one step back, so the arrow does nothing else; false lets the arrow leave the page as usual.
+ */
+export function useStepBack(back: () => boolean): void {
+  const latest = React.useRef(back);
+  React.useEffect(() => {
+    latest.current = back;
+  });
+  React.useEffect(() => {
+    const run = () => latest.current();
+    stepBack = run;
+    return () => {
+      if (stepBack === run) stepBack = null;
+    };
+  }, []);
+}
+
+/** The phone header's back arrow: one step back on a page with steps, else back to the parent. */
+export function usePhoneBack(parentTo: string | undefined) {
+  const toParent = useBackToParent(parentTo);
+  return (event: MouseEvent) => {
+    if (stepBack?.()) {
+      event.preventDefault();
+      return;
+    }
+    toParent(event);
   };
 }

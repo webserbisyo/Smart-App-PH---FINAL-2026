@@ -49,7 +49,7 @@ function saved(over: Partial<SavedNewOrder> = {}, ageMs = HOUR): SavedNewOrder {
     clientKey: 'key-0000-0175',
     tabId: 'tab-a',
     status: 'editing',
-    step: 'pay',
+    step: 'final',
     draft,
     savedAt: at,
     sentAt: null,
@@ -128,6 +128,20 @@ describe('New order saved copy (T175)', () => {
     );
     expect(createSavedNewOrderStore(backend).read(slug)).toBeNull();
     expect(backend.map.has(storageKey('newOrder', slug))).toBe(false);
+  });
+
+  it('a copy kept before the T185 steps comes back on the matching step', () => {
+    const backend = mapBackend();
+    for (const [old, now] of [
+      ['details', 'cart'],
+      ['pay', 'final'],
+    ] as const) {
+      backend.map.set(
+        storageKey('newOrder', slug),
+        JSON.stringify({ v: 1, data: { ...saved(), step: old } }),
+      );
+      expect(createSavedNewOrderStore(backend).read(slug)?.step).toBe(now);
+    }
   });
 
   it('sending the same order again after a reload makes it once', async () => {

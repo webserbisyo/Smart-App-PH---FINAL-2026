@@ -155,3 +155,32 @@ export function payOf(draft: Draft): OwnerPay {
 export function partValid(draft: Draft, total: number): boolean {
   return draft.paidKind !== 'part' || (draft.partAmount > 0 && draft.partAmount < total);
 }
+
+/** The last step (T185): Charge for a walk-in, Schedule for pickup and delivery, Save when editing. */
+export type FinalStep = 'charge' | 'schedule' | 'save';
+
+export function finalStepOf(type: OrderType, editing: boolean): FinalStep {
+  if (editing) return 'save';
+  return type === 'walk_in' ? 'charge' : 'schedule';
+}
+
+/** Pickup and delivery need to know who it is for: a member, or a guest with a name. */
+export function needsCustomer(draft: Pick<Draft, 'type' | 'customer'>): boolean {
+  return (
+    draft.type !== 'walk_in' && draft.customer.kind === 'guest' && draft.customer.name.trim() === ''
+  );
+}
+
+/**
+ * Cash the customer may hand over (T185), in centavos: the exact amount, then the next ₱100, ₱500 and
+ * ₱1,000 above it, without repeats, always four when the total is above ₱0.
+ */
+export function cashPresets(total: number): number[] {
+  if (total <= 0) return [];
+  const up = (step: number) => Math.ceil((total + 1) / step) * step;
+  const list = [total, up(10_000), up(50_000), up(100_000)].filter(
+    (v, i, all) => all.indexOf(v) === i,
+  );
+  while (list.length < 4) list.push((list[list.length - 1] ?? total) + 50_000);
+  return list.slice(0, 4);
+}

@@ -1,23 +1,20 @@
 import * as React from 'react';
 import { Link, useBlocker, useNavigate, useParams } from '@tanstack/react-router';
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
-  CheckIcon,
-  ChevronDownIcon,
   CircleAlertIcon,
   CirclePauseIcon,
   HistoryIcon,
   LockIcon,
   PackageOpenIcon,
-  UserIcon,
-  UsersIcon,
-  WalletIcon,
+  PlusIcon,
+  UserRoundPlusIcon,
   WifiOffIcon,
 } from 'lucide-react';
 import {
   editBlock,
   errorWords,
+  formatClock,
   formatManila,
   formatPeso,
   manilaDate,
@@ -64,30 +61,15 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@smartapp/ui/components/empty';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@smartapp/ui/components/collapsible';
-import {
-  Stepper,
-  StepperIndicator,
-  StepperItem,
-  StepperNav,
-  StepperSeparator,
-  StepperTitle,
-} from '@smartapp/ui/components/reui/stepper';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogFooter,
-} from '@smartapp/ui/compositions/responsive-dialog';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 import { copyText } from '@smartapp/ui/lib/copy-text';
 import { cn } from 'cn';
+import { useStepBack } from '@/app/back';
 import { Notice } from '@/app/notice';
 import { PhotoStack } from '@/app/orders/item-photo';
 import { ORDER_TYPE_ICON as TYPE_ICON } from '@/app/orders/order-type-icons';
@@ -98,22 +80,25 @@ import { PageEmpty, PageError } from '@/app/page-state';
 import { useShop } from '@/app/shop';
 import { useOfflineSales } from '@/app/offline/offline-context';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { CartStep } from './cart-step.js';
+import { ChargeFields } from './charge-fields.js';
 import { ChoicesSheet } from './choices-sheet.js';
 import { CustomerFields, RECENT_MEMBERS } from './customer-fields.js';
-import { DetailsFields } from './details-fields.js';
 import {
   addLine,
   draftFromOrder,
   emptyDraft,
+  finalStepOf,
   itemCount,
+  needsCustomer,
   partValid,
   payloadOf,
   payOf,
   qtyOfItem,
-  STEPS,
   type Draft,
   type Step,
 } from './draft.js';
+import { FinishScreen, type FinishFacts } from './finish-screen.js';
 import { ItemGrid } from './item-grid.js';
 import { OfflineSale } from './offline-sale.js';
 import { OrderLines } from './order-lines.js';
@@ -126,9 +111,10 @@ import {
   writeSaved,
   type ComposerStart,
 } from './saved.js';
-import { choiceKey, PayFields, payChoices, Totals } from './pay-fields.js';
-import { SummaryRow } from './summary-row.js';
-import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
+import { choiceKey, MethodTiles, payChoices, Totals } from './pay-fields.js';
+import { DeliveryFields, PaidSoFar, WhenPicker } from './schedule-fields.js';
+import { StepBar } from './step-bar.js';
+import { ownerTypes, typePatch } from './type-tiles.js';
 
 const W = newOrderWords;
 
@@ -292,6 +278,8 @@ function SavedStart({ shop }: { shop: PublicShop }) {
       restored: true,
     };
   });
+  // The order just made (T185): the finish screen shows until New order starts the next one.
+  const [finished, setFinished] = React.useState<FinishFacts | null>(null);
   const [phase, setPhase] = React.useState<SavedPhase>(
     plan.kind === 'resend' ? 'sending' : plan.kind === 'expired' ? 'expired' : 'ready',
   );
@@ -326,7 +314,11 @@ function SavedStart({ shop }: { shop: PublicShop }) {
       .catch((err: unknown) => {
         if (refusedForSure(err)) {
           // The server said no, so nothing was made: back to the order to fix it, with the same key.
-          const back = { clientKey: pending.clientKey, draft: pending.draft, step: 'pay' as const };
+          const back = {
+            clientKey: pending.clientKey,
+            draft: pending.draft,
+            step: 'final' as const,
+          };
           writeSaved(slug, back, 'editing');
           setStart({ ...back, restored: true });
           setPhase('ready');
@@ -345,6 +337,18 @@ function SavedStart({ shop }: { shop: PublicShop }) {
   }, [plan.kind, resend]);
 
   const box = 'border border-dashed border-border bg-card/50 py-12 md:py-16';
+
+  if (finished) {
+    return (
+      <FinishScreen
+        facts={finished}
+        onNext={() => {
+          setFinished(null);
+          setStart(freshStart());
+        }}
+      />
+    );
+  }
 
   if (phase === 'sending') {
     return (
@@ -422,6 +426,7 @@ function SavedStart({ shop }: { shop: PublicShop }) {
         clearUnsent(slug, start.clientKey);
         setStart(freshStart());
       }}
+      onMade={setFinished}
     />
   );
 }
@@ -435,12 +440,15 @@ function Composer({
   editing,
   start,
   onStartOver,
+  onMade,
 }: {
   shop: PublicShop;
   editing: OwnerOrder | null;
   // New order only: the fresh order or the copy kept on this phone (T175).
   start?: ComposerStart;
   onStartOver?: () => void;
+  // New order only: the order was made, so the finish screen takes over (T185).
+  onMade?: (facts: FinishFacts) => void;
 }) {
   const { slug } = useShop();
   const navigate = useNavigate();
@@ -459,12 +467,12 @@ function Composer({
   const [picking, setPicking] = React.useState<{ item: Item; index: number | null } | null>(null);
   const [tried, setTried] = React.useState(false);
   const desktop = useFormFactor() === 'desktop';
-  const [part, setPart] = React.useState<'customer' | 'details' | 'pay' | null>(null);
-  const [showLines, setShowLines] = React.useState(false);
   const [phoneError, setPhoneError] = React.useState<string | null>(null);
+  // Cash handed over on Charge (T185): for the change only, never saved.
+  const [received, setReceived] = React.useState(0);
   const [clientKey] = React.useState(() => start?.clientKey ?? crypto.randomUUID());
   const leaving = React.useRef(false);
-  // While Make order is out, the copy on this phone stays marked sending (T175).
+  // While the order is going out, the copy on this phone stays marked sending (T175).
   const sending = React.useRef(false);
   const action = useAsyncAction();
   const create = useCreateOwnerOrder(slug);
@@ -475,12 +483,7 @@ function Composer({
   const payload = payloadOf(draft);
   const quoted = useOwnerQuote(slug, payload, editing?.id);
   const quote = payload ? quoted.data : undefined;
-  const schedule = useOwnerSchedule(
-    slug,
-    draft.lines,
-    draft.type !== 'walk_in' && draft.later,
-    editing?.id,
-  );
+  const schedule = useOwnerSchedule(slug, draft.lines, draft.type !== 'walk_in', editing?.id);
   const count = itemCount(draft.lines);
   const total = quote?.total ?? 0;
   const summary = quote ? W.basket.summary(count, formatPeso(total)) : W.basket.count(count);
@@ -490,6 +493,10 @@ function Composer({
     : draft.lines.length > 0 ||
       draft.customer.kind === 'member' ||
       draft.customer.name.trim() !== '';
+  const final = finalStepOf(draft.type, editing !== null);
+  // A laptop keeps the items beside the cart, so Items and Cart are one pane there.
+  const shown: Step = desktop && step === 'items' ? 'cart' : step;
+  const hasItems = draft.lines.length > 0;
 
   const blocker = useBlocker({
     shouldBlockFn: () => dirty && !leaving.current,
@@ -506,23 +513,34 @@ function Composer({
 
   // Step changes on a phone move focus to the step's heading, so a screen reader hears where it is.
   React.useEffect(() => {
+    if (desktop) return;
     if (step !== 'items') heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-  }, [step]);
+  }, [step, desktop]);
+
+  // The phone header's back arrow goes one step back before it leaves the page (T185).
+  useStepBack(() => {
+    if (shown === 'items' || (desktop && shown === 'cart')) return false;
+    setStep(shown === 'final' ? 'cart' : 'items');
+    return true;
+  });
 
   // An unpaid plan paused the shop (T174): no New orders until the owner pays. Edit order still works.
   const planPaused = editing === null && storefront.pause.plan === true;
   const lineProblems = (quote?.lines ?? []).some((l) => l.problems.length > 0);
   const quoteProblems = problemWords(quote);
-  const detailsProblem =
-    draft.lines.length === 0
-      ? W.problems.empty_basket
-      : draft.type !== 'walk_in' && draft.later && !draft.scheduledAt
-        ? W.when.pickTime
-        : draft.type === 'delivery' && draft.addressLine.trim() === ''
-          ? W.delivery.addressMissing
-          : null;
-  const payProblem = !partValid(draft, total) ? W.pay.partInvalid(formatPeso(total)) : null;
+  const customerMissing = editing === null && needsCustomer(draft);
+  const finalProblem = !hasItems
+    ? W.problems.empty_basket
+    : draft.type !== 'walk_in' && draft.later && !draft.scheduledAt
+      ? W.when.pickTime
+      : draft.type === 'delivery' && draft.addressLine.trim() === ''
+        ? W.delivery.addressMissing
+        : customerMissing
+          ? W.schedule.needCustomer(W.how[draft.type])
+          : !partValid(draft, total)
+            ? W.pay.partInvalid(formatPeso(total))
+            : null;
   const blocked =
     !online ||
     planPaused ||
@@ -531,8 +549,7 @@ function Composer({
     quoted.isFetching ||
     lineProblems ||
     quoteProblems.length > 0 ||
-    detailsProblem !== null ||
-    payProblem !== null ||
+    finalProblem !== null ||
     (editing !== null && !dirty);
 
   const checkPhone = (): boolean => {
@@ -543,6 +560,11 @@ function Composer({
     const ok = normalisePhPhone(draft.customer.phone).ok;
     setPhoneError(ok ? null : W.customer.phoneInvalid);
     return ok;
+  };
+
+  // Adding an item on a laptop while on the last step shows the cart again, so the owner sees it land.
+  const added = () => {
+    if (step === 'final') setStep('cart');
   };
 
   const pick = (item: Item) => {
@@ -558,6 +580,7 @@ function Composer({
           qty: 1,
         }),
       });
+      added();
       return;
     }
     setPicking({ item, index: null });
@@ -570,25 +593,32 @@ function Composer({
       change({ lines: addLine(rest, line) });
     } else {
       change({ lines: addLine(draft.lines, line) });
+      added();
     }
     setPicking(null);
   };
 
-  const goNext = () => {
-    setTried(true);
-    if (step === 'items' && draft.lines.length > 0) setStep('details');
-    else if (step === 'details' && detailsProblem === null && checkPhone()) setStep('pay');
+  const goTo = (next: Step) => {
+    if (next !== 'items' && !hasItems) return;
+    if (next === 'final' && !checkPhone()) {
+      setStep('cart');
+      return;
+    }
+    setStep(next);
   };
+
+  const customerName =
+    draft.customer.kind === 'member'
+      ? draft.customer.name
+      : draft.customer.name.trim() || W.customer.walkIn;
+  const payLabel =
+    payChoices(storefront, draft.type).find((c) => c.key === choiceKey(draft))?.label ??
+    words.shop.paymentMethod[draft.paymentMethod];
 
   const submit = () => {
     setTried(true);
     if (!checkPhone()) {
-      setStep('details');
-      if (desktop) setPart('customer');
-      return;
-    }
-    if (desktop && detailsProblem !== null && draft.lines.length > 0) {
-      setPart('details');
+      setStep('cart');
       return;
     }
     if (blocked || !payload) return;
@@ -622,21 +652,33 @@ function Composer({
         });
       return;
     }
+    const handedOver = draft.type === 'walk_in' && draft.paidKind === 'paid' && draft.handedOver;
+    const facts: Omit<FinishFacts, 'made'> = {
+      type: draft.type,
+      total,
+      paidKind: draft.paidKind,
+      partAmount: draft.partAmount,
+      method: payLabel,
+      received:
+        draft.type === 'walk_in' && draft.paidKind === 'paid' && draft.paymentMethod === 'cash'
+          ? received
+          : 0,
+      handedOver,
+      customer: customerName,
+      scheduledAt: draft.type !== 'walk_in' && draft.later ? draft.scheduledAt : null,
+    };
     // Saved as sending before it goes out: a reload now sends this same order again, never a second one.
     sending.current = true;
     writeSaved(slug, { clientKey, draft, step }, 'sending');
     action
-      .run(() =>
-        create.mutateAsync({
-          payload,
-          pay: payOf(draft),
-          handedOver: draft.type === 'walk_in' && draft.handedOver,
-          clientKey,
-        }),
-      )
+      .run(() => create.mutateAsync({ payload, pay: payOf(draft), handedOver, clientKey }))
       .then((made) => {
         leaving.current = true;
         clearKey(slug, clientKey);
+        if (onMade) {
+          onMade({ ...facts, made });
+          return;
+        }
         notifyMade(slug, made);
         void navigate({ to: '/orders', search: { order: made.orderId } });
       })
@@ -660,42 +702,50 @@ function Composer({
       });
   };
 
-  const submitLabel = editing
+  const whenWord =
+    draft.later && draft.scheduledAt
+      ? formatManila(draft.scheduledAt, 'datetime')
+      : W.schedule.soonestWhen;
+  const finalLabel = editing
     ? quote && quote.total !== editing.totals.total
       ? W.edit.save(formatPeso(editing.totals.total), formatPeso(quote.total))
       : W.edit.saveSame
     : planPaused
       ? W.planPaused.button
-      : draft.lines.length === 0
+      : !hasItems
         ? W.problems.empty_basket
-        : W.create(formatPeso(total));
-  const stepIndex = STEPS.indexOf(step);
-  const section = 'flex-col gap-4';
-  const sectionTitle = 'text-base font-bold';
+        : final === 'charge'
+          ? draft.paidKind === 'paid'
+            ? W.charge.complete(formatPeso(total))
+            : draft.paidKind === 'part'
+              ? W.charge.savePart(formatPeso(draft.partAmount))
+              : W.charge.saveUnpaid(formatPeso(total))
+          : draft.later && !draft.scheduledAt
+            ? W.schedule.pickTime
+            : W.schedule.save(W.how[draft.type], whenWord);
+  const cartLabel = !hasItems
+    ? W.problems.empty_basket
+    : final === 'charge'
+      ? quote
+        ? W.cart.toCharge(formatPeso(total))
+        : W.steps.charge
+      : final === 'schedule'
+        ? W.cart.toSchedule
+        : W.cart.toSave;
+  const subs: Record<Step, string> = {
+    items: hasItems ? W.basket.count(count) : W.stepTapToAdd,
+    cart: quote ? formatPeso(total) : W.basket.count(count),
+    final:
+      draft.type !== 'walk_in' && draft.later && draft.scheduledAt
+        ? W.dot(W.how[draft.type], formatClock(draft.scheduledAt))
+        : W.how[draft.type],
+  };
+  const TypeIcon = TYPE_ICON[draft.type];
 
   const basketPhotos = draft.lines.map((l) => {
     const item = catalog.items.find((i) => i.id === l.itemId);
     return { name: item?.name ?? '', photo: item?.photos[0] ?? null };
   });
-  const guestName = draft.customer.name.trim() || W.customer.walkIn;
-  const customerValue =
-    draft.customer.kind === 'member' ? W.pane.member(draft.customer.name) : W.pane.guest(guestName);
-  const whenValue =
-    draft.type === 'walk_in' || !draft.later
-      ? W.when.now
-      : draft.scheduledAt
-        ? formatManila(draft.scheduledAt, 'datetime')
-        : W.when.later;
-  const howValue = W.pane.when(W.how[draft.type], whenValue);
-  const payLabel =
-    payChoices(storefront, draft.type).find((c) => c.key === choiceKey(draft))?.label ??
-    words.shop.paymentMethod[draft.paymentMethod];
-  const payValue = W.pane.pay(
-    payLabel,
-    draft.paidKind === 'part' && draft.partAmount > 0
-      ? `${W.pay.part} ${formatPeso(draft.partAmount)}`
-      : W.pay[draft.paidKind],
-  );
 
   const lines = (
     <OrderLines
@@ -711,7 +761,6 @@ function Composer({
         const item = catalog.items.find((it) => it.id === line?.itemId);
         if (item) setPicking({ item, index });
       }}
-      className={desktop && draft.lines.length > 0 ? '' : desktop ? 'my-3' : ''}
     />
   );
   const customerFields = (
@@ -730,94 +779,201 @@ function Composer({
       {phoneError ? <p className="text-sm text-destructive">{phoneError}</p> : null}
     </>
   );
-  const detailsFields = (
-    <DetailsFields
+  const cartStep = (
+    <CartStep
       draft={draft}
       onChange={change}
-      storefront={storefront}
-      schedule={schedule.data}
-      scheduleLoading={schedule.isPending}
-      today={today}
-      problems={tried && detailsProblem && draft.lines.length > 0 ? [detailsProblem] : []}
+      onType={(type) => change(typePatch(draft, type))}
+      types={ownerTypes(storefront)}
+      lines={lines}
+      linesLabel={W.basket.count(count)}
+      customer={customerFields}
+      customerNeeded={customerMissing}
+      headingRef={desktop ? undefined : heading}
+      linesAction={
+        desktop ? (
+          hasItems && !editing ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 shrink-0 text-muted-foreground"
+              onClick={() => change({ lines: [] })}
+            >
+              {W.basket.clear}
+            </Button>
+          ) : null
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 gap-1.5 rounded-full px-3"
+            onClick={() => setStep('items')}
+          >
+            <PlusIcon aria-hidden="true" />
+            {W.cart.addItems}
+          </Button>
+        )
+      }
     />
   );
-  const payFields = (
-    <PayFields
-      draft={draft}
-      onChange={change}
-      storefront={storefront}
-      total={total}
-      editing={editing !== null}
-    />
+
+  // The last step opens with what is being charged or booked, and Edit cart to go back (T185).
+  const contextCard = (
+    <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-primary ring-1 ring-border">
+        <TypeIcon aria-hidden="true" className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="truncate text-sm font-semibold tabular-nums">
+          {W.dot(W.how[draft.type], summary)}
+        </p>
+        {customerMissing ? null : (
+          <p className="truncate text-xs text-muted-foreground">{customerName}</p>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-11 shrink-0 px-2 text-primary md:h-9"
+        onClick={() => setStep('cart')}
+      >
+        {W.schedule.editCart}
+      </Button>
+    </div>
+  );
+  const finalFields = (
+    <div className="flex flex-col gap-6">
+      <h2 ref={desktop ? undefined : heading} tabIndex={-1} className="sr-only outline-none">
+        {W.steps[final]}
+      </h2>
+      {contextCard}
+      {final === 'charge' ? (
+        <>
+          {quote ? (
+            <div className="flex flex-col items-center gap-0.5 py-1">
+              <span className="text-sm font-medium text-muted-foreground">{W.totals.total}</span>
+              <span className="text-4xl font-bold tracking-tight tabular-nums">
+                {formatPeso(total)}
+              </span>
+            </div>
+          ) : null}
+          <ChargeFields
+            draft={draft}
+            onChange={change}
+            storefront={storefront}
+            total={total}
+            received={received}
+            onReceived={setReceived}
+          />
+        </>
+      ) : (
+        <>
+          {customerMissing ? (
+            <Notice
+              tone="warning"
+              icon={<UserRoundPlusIcon className="size-4" />}
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 w-full sm:w-auto md:h-8"
+                  onClick={() => setStep('cart')}
+                >
+                  {W.schedule.addCustomer}
+                </Button>
+              }
+            >
+              {W.schedule.needCustomer(W.how[draft.type])}
+            </Notice>
+          ) : null}
+          {draft.type !== 'walk_in' ? (
+            <section className="flex flex-col gap-3" aria-labelledby="new-order-when">
+              <h3 id="new-order-when" className="text-base font-bold">
+                {W.when.title}
+              </h3>
+              <WhenPicker
+                draft={draft}
+                onChange={change}
+                schedule={schedule.data}
+                loading={schedule.isPending}
+                today={today}
+              />
+            </section>
+          ) : null}
+          {draft.type === 'delivery' ? (
+            <section className="flex flex-col gap-3" aria-labelledby="new-order-address-title">
+              <h3 id="new-order-address-title" className="text-base font-bold">
+                {W.delivery.address}
+              </h3>
+              <DeliveryFields draft={draft} onChange={change} storefront={storefront} />
+            </section>
+          ) : null}
+          {final === 'schedule' ? (
+            <PaidSoFar draft={draft} onChange={change} total={total} />
+          ) : null}
+          <MethodTiles draft={draft} onChange={change} storefront={storefront} />
+        </>
+      )}
+    </div>
   );
   const problemList =
-    quoteProblems.length > 0 ? (
+    quoteProblems.length > 0 || (tried && shown === 'final' && finalProblem) ? (
       <ul className="flex flex-col gap-1 text-sm text-destructive">
         {quoteProblems.map((p) => (
           <li key={p}>{p}</li>
         ))}
+        {tried && shown === 'final' && finalProblem && !quoteProblems.includes(finalProblem) ? (
+          <li>{finalProblem}</li>
+        ) : null}
       </ul>
     ) : null;
-  const submitButton = (className: string) => (
-    <AsyncButton
-      type="button"
-      status={action.status}
-      busyLabel={editing ? W.edit.saving : W.creating}
-      doneLabel={editing ? W.edit.saveSame : W.title}
-      disabled={blocked}
-      onClick={submit}
-      className={className}
-    >
-      {submitLabel}
-    </AsyncButton>
-  );
+  const totals = (className?: string) =>
+    shown === 'items' ? null : (
+      <Totals quote={quote} draft={draft} editing={editing !== null} className={className} />
+    );
+  const primaryButton = (className: string) =>
+    shown === 'final' ? (
+      <AsyncButton
+        type="button"
+        status={action.status}
+        busyLabel={editing ? W.edit.saving : W.creating}
+        doneLabel={editing ? W.edit.saveSame : W.title}
+        disabled={blocked}
+        onClick={submit}
+        className={className}
+      >
+        {finalLabel}
+      </AsyncButton>
+    ) : (
+      <Button
+        type="button"
+        className={cn('gap-2', className)}
+        disabled={!hasItems}
+        onClick={() => {
+          setTried(true);
+          goTo('final');
+        }}
+      >
+        {cartLabel}
+        <ArrowRightIcon aria-hidden="true" />
+      </Button>
+    );
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-6 md:px-6 md:pt-6">
       <h1 className="sr-only">{editing ? W.editTitle(orderNoLabel(editing.orderNo)) : W.title}</h1>
 
-      <Stepper value={stepIndex + 1} indicators={{}} className="mb-4 w-full lg:hidden">
-        <StepperNav aria-label={W.stepsLabel}>
-          {STEPS.map((s, i) => (
-            <StepperItem
-              key={s}
-              step={i + 1}
-              completed={stepIndex > i}
-              className="relative items-start not-last:flex-1"
-            >
-              <div className="flex flex-col items-center gap-1">
-                <StepperIndicator className="size-8">
-                  <span
-                    className={cn(
-                      'flex size-8 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
-                      stepIndex > i
-                        ? 'bg-primary text-primary-foreground'
-                        : stepIndex === i
-                          ? 'bg-card text-primary ring-2 ring-primary ring-inset'
-                          : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {stepIndex > i ? <CheckIcon className="size-4" aria-hidden="true" /> : i + 1}
-                  </span>
-                </StepperIndicator>
-                <StepperTitle
-                  className={cn(
-                    'text-xs whitespace-nowrap',
-                    stepIndex === i ? 'font-bold text-foreground' : 'text-muted-foreground',
-                  )}
-                >
-                  {W.steps[s]}
-                </StepperTitle>
-              </div>
-              {i < STEPS.length - 1 ? (
-                <StepperSeparator
-                  className={cn('mx-2 mt-4 flex-1', stepIndex > i && 'bg-primary')}
-                />
-              ) : null}
-            </StepperItem>
-          ))}
-        </StepperNav>
-      </Stepper>
+      {desktop ? null : (
+        <StepBar
+          step={step}
+          final={final}
+          canMove={hasItems}
+          subs={subs}
+          onStep={goTo}
+          className="mb-4"
+        />
+      )}
 
       {!online ? (
         <Notice tone="warning" icon={<WifiOffIcon />} className="mb-4">
@@ -879,191 +1035,45 @@ function Composer({
         </div>
 
         {desktop ? (
-          /* Laptop (T113): the header and the total stay put, only the items scroll, and customer, how
-             and payment are one line each that open their fields. */
+          /* Laptop (T185): the steps on top, the cart or the last step in the middle (only it scrolls),
+             and the total with the next button at the bottom. */
           <aside
             aria-label={W.basket.title}
             className="sticky top-20 col-span-2 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm"
           >
-            <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <h2 id="new-order-lines" className="text-sm font-semibold">
-                  {W.basket.title}
-                </h2>
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {draft.lines.length > 0 ? summary : W.basket.count(0)}
-                </p>
-              </div>
-              <PhotoStack lines={basketPhotos} label={W.basket.photosAria(count)} />
-              {draft.lines.length > 0 && !editing ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 shrink-0 text-muted-foreground"
-                  onClick={() => change({ lines: [] })}
-                >
-                  {W.basket.clear}
-                </Button>
-              ) : null}
+            <div className="shrink-0 border-b px-3 pt-3 pb-2">
+              <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />
             </div>
-
-            <div className="scrollbar-fine min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-1">
-              {lines}
+            <div className="scrollbar-fine min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+              {shown === 'final' ? finalFields : cartStep}
             </div>
-
-            <div className="flex shrink-0 flex-col divide-y border-t">
-              <SummaryRow
-                icon={draft.customer.kind === 'member' ? UsersIcon : UserIcon}
-                label={W.customer.title}
-                value={customerValue}
-                onClick={() => setPart('customer')}
-                problem={phoneError}
-              />
-              <SummaryRow
-                icon={TYPE_ICON[draft.type]}
-                label={W.pane.how}
-                value={howValue}
-                onClick={() => setPart('details')}
-                problem={tried && draft.lines.length > 0 ? detailsProblem : null}
-              />
-              <SummaryRow
-                icon={WalletIcon}
-                label={W.pay.title}
-                value={payValue}
-                onClick={() => setPart('pay')}
-                problem={payProblem}
-              />
-            </div>
-
             <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
-              <Totals quote={quote} draft={draft} editing={editing !== null} />
+              {totals()}
               {problemList}
-              {submitButton('h-11 w-full text-base font-semibold')}
+              {primaryButton('h-11 w-full text-base font-semibold')}
               {editing && !dirty ? (
                 <p className="text-center text-sm text-muted-foreground">{W.edit.noChanges}</p>
               ) : null}
             </div>
-
-            <ResponsiveDialog
-              open={part !== null}
-              onOpenChange={(open) => {
-                if (!open) setPart(null);
-              }}
-              title={
-                part === 'customer'
-                  ? W.customer.title
-                  : part === 'details'
-                    ? W.pane.how
-                    : W.pay.title
-              }
-              scroll
-            >
-              <div className="flex flex-col gap-4 pb-2">
-                {part === 'customer' ? customerFields : null}
-                {part === 'details' ? detailsFields : null}
-                {part === 'pay' ? payFields : null}
-              </div>
-              <ResponsiveDialogFooter>
-                <Button
-                  type="button"
-                  className="h-11 w-full font-semibold md:h-9"
-                  onClick={() => {
-                    if (part === 'customer' && !checkPhone()) return;
-                    setPart(null);
-                  }}
-                >
-                  {W.pane.done}
-                </Button>
-              </ResponsiveDialogFooter>
-            </ResponsiveDialog>
           </aside>
-        ) : (
+        ) : step === 'cart' ? (
           <div className="flex flex-col gap-6">
-            <section
-              className={cn(step === 'details' ? 'flex' : 'hidden', section)}
-              aria-labelledby="new-order-lines"
-            >
-              {/* Phone (T113): the items fold into one line with their photos; Show items opens them. */}
-              <Collapsible open={showLines} onOpenChange={setShowLines}>
-                <div className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <h2
-                      id="new-order-lines"
-                      ref={step === 'details' ? heading : undefined}
-                      tabIndex={-1}
-                      className={cn(sectionTitle, 'outline-none')}
-                    >
-                      {W.steps.items}
-                    </h2>
-                    <p className="text-sm text-muted-foreground tabular-nums">{summary}</p>
-                  </div>
-                  <PhotoStack lines={basketPhotos} label={W.basket.photosAria(count)} />
-                  <CollapsibleTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-11 shrink-0 gap-1 rounded-full px-3"
-                      />
-                    }
-                  >
-                    {showLines ? W.basket.hideItems : W.basket.showItems}
-                    <ChevronDownIcon
-                      aria-hidden="true"
-                      className={cn(
-                        'transition-transform duration-base',
-                        showLines && 'rotate-180',
-                      )}
-                    />
-                  </CollapsibleTrigger>
-                </div>
-                <CollapsibleContent className="pt-2">{lines}</CollapsibleContent>
-              </Collapsible>
-            </section>
-
-            <section
-              className={cn(step === 'details' ? 'flex' : 'hidden', section)}
-              aria-labelledby="new-order-customer"
-            >
-              <h2 id="new-order-customer" className={sectionTitle}>
-                {W.customer.title}
-              </h2>
-              {customerFields}
-            </section>
-
-            <section
-              className={cn(step === 'details' ? 'flex' : 'hidden', section)}
-              aria-labelledby="new-order-details"
-            >
-              <h2 id="new-order-details" className={sectionTitle}>
-                {W.steps.details}
-              </h2>
-              {detailsFields}
-            </section>
-
-            <section
-              className={cn(step === 'pay' ? 'flex' : 'hidden', section)}
-              aria-labelledby="new-order-pay"
-            >
-              <h2
-                id="new-order-pay"
-                ref={step === 'pay' ? heading : undefined}
-                tabIndex={-1}
-                className={cn(sectionTitle, 'outline-none')}
-              >
-                {W.pay.title}
-              </h2>
-              {payFields}
-              <Totals quote={quote} draft={draft} editing={editing !== null} className="pt-1" />
-              {problemList}
-            </section>
+            {cartStep}
+            {totals('pt-1')}
+            {problemList}
           </div>
-        )}
+        ) : step === 'final' ? (
+          <div className="flex flex-col gap-6">
+            {finalFields}
+            {totals('pt-1')}
+            {problemList}
+          </div>
+        ) : null}
       </div>
 
       {/* Phone and tablet: the step's bar on the bottom edge (the dock steps aside on this page). The
-          Preview pill sits above it (globals.css reads the mark, T171). */}
+          Preview pill sits above it (globals.css reads the mark, T171). After Items the button takes the
+          whole bar, so a long label never gets cut (iPhone, T185). */}
       <RootMark mark="step-bar" on={!desktop} />
       <div
         className={cn(
@@ -1077,55 +1087,30 @@ function Composer({
           aria-label={W.stepsLabel}
           className="pointer-events-auto flex w-full items-center gap-2 rounded-full border border-border bg-card p-1.5 elevation-md"
         >
-          {step !== 'items' ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={W.back}
-              className="size-11 shrink-0 rounded-full"
-              onClick={() => setStep(STEPS[stepIndex - 1] ?? 'items')}
-            >
-              <ArrowLeftIcon aria-hidden="true" />
-            </Button>
-          ) : null}
-          {/* The photos ride in the bar on the items step; later steps show them at the top. */}
-          {draft.lines.length > 0 && step === 'items' ? (
-            <PhotoStack
-              lines={basketPhotos}
-              label={W.basket.photosAria(count)}
-              className="pl-1.5"
-            />
-          ) : null}
-          <span className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold tabular-nums">
-            {draft.lines.length === 0 ? W.basket.empty : summary}
-          </span>
-          {step === 'pay' ? (
-            <AsyncButton
-              type="button"
-              status={action.status}
-              busyLabel={editing ? W.edit.saving : W.creating}
-              doneLabel={editing ? W.edit.saveSame : W.title}
-              disabled={blocked}
-              onClick={submit}
-              className="h-11 shrink-0 rounded-full px-5 font-semibold"
-            >
-              {editing
-                ? W.edit.saveSame
-                : planPaused
-                  ? W.planPaused.button
-                  : W.create(formatPeso(total))}
-            </AsyncButton>
+          {step === 'items' ? (
+            <>
+              {hasItems ? (
+                <PhotoStack
+                  lines={basketPhotos}
+                  label={W.basket.photosAria(count)}
+                  className="pl-1.5"
+                />
+              ) : null}
+              <span className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold tabular-nums">
+                {hasItems ? summary : W.basket.empty}
+              </span>
+              <Button
+                type="button"
+                className="h-11 shrink-0 gap-1.5 rounded-full px-5 font-semibold"
+                disabled={!hasItems}
+                onClick={() => goTo('cart')}
+              >
+                {W.next}
+                <ArrowRightIcon aria-hidden="true" />
+              </Button>
+            </>
           ) : (
-            <Button
-              type="button"
-              className="h-11 shrink-0 gap-1.5 rounded-full px-5 font-semibold"
-              disabled={draft.lines.length === 0}
-              onClick={goNext}
-            >
-              {W.next}
-              <ArrowRightIcon aria-hidden="true" />
-            </Button>
+            primaryButton('h-12 w-full min-w-0 rounded-full px-5 text-base font-semibold')
           )}
         </div>
       </div>
