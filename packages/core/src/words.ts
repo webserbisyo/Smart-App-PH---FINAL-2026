@@ -1974,6 +1974,8 @@ export const ordersWords = {
     // Booked only (T95): the Calendar counts every order; this shows the booked ones alone.
     bookedOnly: 'Booked only',
     bookedOnlyHint: 'Show only orders customers booked for a later time.',
+    // Phone (T189): the short word on the toggle beside Week, Day and Month.
+    bookedShort: 'Booked',
     // Phone (T113, renamed T159): the tip sits behind one small button, so orders start higher.
     tips: 'How to read',
     // A past day (T95): read only, and what is still open on it.
