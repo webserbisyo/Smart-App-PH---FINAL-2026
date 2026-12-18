@@ -3,6 +3,8 @@ import {
   CommitShaSchema,
   DashboardUrlSchema,
   DataSourceSchema,
+  SAMPLES_URL_LIVE,
+  SamplesUrlSchema,
   SwitchSchema,
 } from '@smartapp/data/env';
 
@@ -30,3 +32,10 @@ export const vercelCommit = CommitShaSchema.parse(process.env.VERCEL_GIT_COMMIT_
 export const dashboardOrigin = new URL(
   DashboardUrlSchema.parse(process.env.NEXT_PUBLIC_DASHBOARD_URL || undefined),
 ).origin;
+
+// Where the sample shops open (T184): their shops live only on the sample-data site (demo.webserbisyo.com), so
+// a live build links there; preview and development builds have them and open their own ('' = this site).
+const samplesUrl =
+  SamplesUrlSchema.parse(process.env.NEXT_PUBLIC_SAMPLES_URL || undefined) ??
+  (appEnv === 'production' ? SAMPLES_URL_LIVE : undefined);
+export const samplesOrigin = samplesUrl ? new URL(samplesUrl).origin : '';

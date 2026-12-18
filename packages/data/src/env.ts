@@ -22,3 +22,7 @@ export const CommitShaSchema = z
 // the live dashboard so no dev address ships in a build; `pnpm dev` sets the local one.
 export const DASHBOARD_URL_LIVE = 'https://app.webserbisyo.com';
 export const DashboardUrlSchema = z.url().default(DASHBOARD_URL_LIVE);
+// The sample-data site (decision T184): the sample shops exist only there, so a live storefront links its
+// sample shops to it. A sample-data build (preview, development) opens its own.
+export const SAMPLES_URL_LIVE = 'https://demo.webserbisyo.com';
+export const SamplesUrlSchema = z.url().optional();

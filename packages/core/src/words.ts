@@ -200,9 +200,6 @@ export const words = {
       title: 'Smart App PH',
       intro:
         'An ordering app for small shops in the Philippines. Customers order from the shop’s own link, pay the way the shop allows and collect stamps as members.',
-      shopHint: 'Got a link from a shop? Open it to see their menu and order.',
-      ownerTitle: 'Run a shop?',
-      ownerLink: 'Open the shop dashboard',
     },
     notFound: {
       title: 'Shop not found',
@@ -6451,5 +6448,4 @@ export const samplesWords = {
   readyTitle: 'Ready for your own?',
   readyLine: (days: number) => `Your own link, stamp card and dashboard. ${days} days free.`,
   start: (days: number) => `Start ${days} days free`,
-  platformLink: 'Try a sample shop',
 };

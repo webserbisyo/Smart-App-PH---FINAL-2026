@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import {
+  ArrowRightIcon,
   BadgePercentIcon,
   BellRingIcon,
   BikeIcon,
@@ -30,18 +31,21 @@ import {
   UsersRoundIcon,
   WalletIcon,
 } from 'lucide-react';
-import { SAMPLES_PATH } from '@smartapp/core';
+import { DEMO_SHOP_SLUGS, SAMPLES_PATH, samplesWords } from '@smartapp/core';
 import {
   PLATFORM_CONTACT_EMAIL,
   PLATFORM_PRIVACY_PATH,
   PLATFORM_TERMS_PATH,
 } from '@smartapp/core/legal-words.js';
 import { planWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { getStorefrontForServer } from '@smartapp/data/server';
 import { buttonVariants } from '@smartapp/ui/components/button';
+import { Iphone } from '@smartapp/ui/components/iphone';
 import { BrandLockup } from '@smartapp/ui/compositions/brand-lockup';
 import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { cn } from '@smartapp/ui/lib/utils';
 import { dashboardOrigin } from '@/env';
+import { SampleTile } from '@/features/samples/sample-card';
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -80,11 +84,8 @@ function iconOf(id: string): Icon {
   return PLAN_ICONS[id] ?? CheckIcon;
 }
 
-const HERO_ICONS: readonly Icon[] = [StoreIcon, BadgePercentIcon, SmartphoneIcon];
-
-// The sample stamp card: 5 of 8, the last tile is the prize.
-const SAMPLE_NEEDED = 8;
-const SAMPLE_STAMPED = 5;
+// The hero's three facts: the price after the trial, no card, no cut.
+const HERO_ICONS: readonly Icon[] = [WalletIcon, ShieldCheckIcon, BadgePercentIcon];
 
 function Tile({ icon: IconPart, tone }: { icon: Icon; tone: 'brand' | 'soft' | 'member' }) {
   return (
@@ -199,63 +200,94 @@ function PriceCard() {
   );
 }
 
-function SampleStampCard() {
-  const S = W.suki;
-  const tiles = Array.from({ length: SAMPLE_NEEDED }, (_, index) => index);
+/**
+ * The recorded tour in Magic UI's iPhone frame (T184), drawn on the server with no JavaScript. The still
+ * picture sits under the video so the screen is never empty while the video loads; under reduced motion only
+ * the still shows. Graphite frame (dark) like a real iPhone; the page stays light.
+ */
+function TourPhone({
+  video,
+  poster,
+  label,
+  className,
+}: {
+  video: string;
+  poster: string;
+  label: string;
+  className?: string | undefined;
+}) {
   return (
-    <figure className="flex w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-card shadow-lg ring-1 ring-member/20">
-      {/* The logo gradient as the loyalty card strip (T35): decoration only, no text on it. */}
-      <div aria-hidden="true" className="h-2 brand-gradient" />
-      <div className="flex flex-col gap-4 p-5">
-        <figcaption className="flex items-center justify-between gap-3">
-          <span className="flex flex-col">
-            <span className="text-sm text-muted-foreground">{S.sampleShop}</span>
-            <span className="text-lg font-extrabold">
-              {S.sampleCount(SAMPLE_STAMPED, SAMPLE_NEEDED)}
-            </span>
-          </span>
-          <StampIcon aria-hidden="true" className="size-7 text-member-text" />
-        </figcaption>
-        <ul aria-hidden="true" className="grid grid-cols-4 gap-3">
-          {tiles.map((index) => {
-            const stamped = index < SAMPLE_STAMPED;
-            const prize = index === SAMPLE_NEEDED - 1;
-            return (
-              <li
-                key={index}
-                className={cn(
-                  'flex aspect-square items-center justify-center rounded-full text-sm font-semibold tabular',
-                  stamped && 'bg-member text-member-foreground',
-                  !stamped &&
-                    !prize &&
-                    'border-2 border-dashed border-member/40 text-muted-foreground',
-                  prize && 'bg-member-soft text-member-text ring-2 ring-member/40',
-                )}
-              >
-                {stamped ? (
-                  <StampIcon className="size-5" />
-                ) : prize ? (
-                  <GiftIcon className="size-5" />
-                ) : (
-                  index + 1
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="flex items-center gap-2 rounded-xl bg-member-soft px-3 py-2.5 text-sm font-semibold text-member-soft-foreground">
-          <GiftIcon aria-hidden="true" className="size-4 shrink-0" />
-          {S.samplePrize(SAMPLE_NEEDED - SAMPLE_STAMPED - 1)}
-        </p>
-      </div>
+    <figure role="img" aria-label={label} className={cn('dark relative shrink-0', className)}>
+      <Iphone src={poster} className="drop-shadow-2xl" />
+      <span className="absolute inset-0 motion-reduce:hidden">
+        <Iphone videoSrc={video} />
+      </span>
     </figure>
   );
 }
 
+function SamplesBand() {
+  const S = W.samples;
+  const shops = DEMO_SHOP_SLUGS.flatMap((slug) => {
+    const shop = getStorefrontForServer(slug);
+    return shop ? [{ slug, shop }] : [];
+  });
+  return (
+    <section
+      id="samples"
+      aria-labelledby="samples-title"
+      className="scroll-mt-20 bg-foreground text-background"
+    >
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-12 sm:px-6 sm:py-14">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <h2
+              id="samples-title"
+              className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl"
+            >
+              {S.title}
+            </h2>
+            <p className="text-background/80">{S.line}</p>
+          </div>
+          <a
+            href={SAMPLES_PATH}
+            className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-background underline-offset-4 hover:underline"
+          >
+            {S.all}
+            <ArrowRightIcon aria-hidden="true" className="size-4" />
+          </a>
+        </div>
+        <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
+          {shops.map(({ slug, shop }) => (
+            <li key={slug} className="w-56 shrink-0 snap-start sm:w-auto">
+              <SampleTile
+                slug={slug}
+                shop={shop}
+                open={S.open}
+                openLabel={S.openLabel(shop.storefront.info.name)}
+                kind={samplesWords.kind[shop.storefront.info.kind]}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+const NAV_LINKS = [
+  { href: '#how', label: W.nav.how },
+  { href: '#stamps', label: W.nav.stamps },
+  { href: '#price', label: W.nav.price },
+  { href: '#questions', label: W.nav.questions },
+] as const;
+
 /**
- * The public Starter plan page (T168): price card, the stamp card first, everything in Starter in four
- * groups with one icon per line, how it works, questions and one last call. Static and server-only: no
- * client part, so it adds nothing to the shop pages' first JavaScript (T31). Questions use <details>.
+ * The public landing page (T168, redesigned T184): what it is and the phone tour first, the sample shops to
+ * try right under it, then the stamp card (the main event), three steps, everything in Starter, the price,
+ * questions and one last call; on phones a bar with the price and Start free stays at the bottom. Static and
+ * server-only: no client part, so it adds nothing to the shop pages' first JavaScript (T31). Questions use
+ * <details>; the phones play short recorded videos.
  */
 export function PlansScreen() {
   const p = starterPrices();
@@ -267,190 +299,256 @@ export function PlansScreen() {
   ];
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <a href="/" className="inline-flex min-h-11 items-center" aria-label={W.brand}>
+      <header className="sticky top-0 z-20 border-b bg-card pt-safe">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 sm:px-6">
+          <a href="/" className="inline-flex min-h-11 shrink-0 items-center" aria-label={W.brand}>
             <BrandLockup name="Smart App PH" size="sm" />
           </a>
-          <nav aria-label={W.title} className="flex flex-wrap items-center gap-1">
-            <a
-              href={SAMPLES_PATH}
-              className={cn(buttonVariants({ variant: 'ghost' }), 'h-11 max-sm:hidden')}
-            >
-              {W.nav.samples}
-            </a>
-            <a
-              href={`${dashboardOrigin}/login`}
-              className={cn(buttonVariants({ variant: 'ghost' }), 'h-11')}
-            >
-              {W.nav.login}
-            </a>
-            <a href={signup} className={cn(buttonVariants(), 'h-11 px-4')}>
-              {W.nav.start}
-            </a>
+          <nav aria-label={W.nav.label} className="ml-4 hidden items-center gap-1 lg:flex">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className={cn(buttonVariants({ variant: 'ghost' }), 'h-11 text-muted-foreground')}
+              >
+                {link.label}
+              </a>
+            ))}
           </nav>
+          <span className="flex-1" />
+          <a
+            href="#samples"
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-member-soft px-4 text-sm font-bold text-member-soft-foreground ring-1 ring-member/30 transition-colors duration-base outline-none focus-visible:ring-2 focus-visible:ring-ring hover-hover:hover:bg-member/20"
+          >
+            <StoreIcon aria-hidden="true" className="size-4" />
+            <span className="sm:hidden">{W.nav.samplesShort}</span>
+            <span className="max-sm:hidden">{W.nav.samples}</span>
+          </a>
+          <a
+            href={`${dashboardOrigin}/login`}
+            className={cn(buttonVariants({ variant: 'ghost' }), 'h-11 shrink-0')}
+          >
+            {W.nav.login}
+          </a>
+          <a href={signup} className={cn(buttonVariants(), 'h-11 shrink-0 px-4 max-sm:hidden')}>
+            {W.nav.start}
+          </a>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-10 sm:gap-16 sm:px-6 sm:py-14">
-        <section className="flex flex-col items-center gap-10 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex max-w-xl flex-col gap-5">
-            <p className="inline-flex items-center gap-2 self-start rounded-full bg-info-soft px-3 py-1.5 text-sm font-bold text-info-soft-foreground">
-              <SparklesIcon aria-hidden="true" className="size-4" />
-              {W.eyebrow}
-            </p>
-            <h1 className="text-4xl leading-tight font-extrabold tracking-tight text-balance sm:text-5xl">
-              {W.headline}
-            </h1>
-            <p className="text-lg text-muted-foreground">{W.intro}</p>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2">
-              {W.heroFacts.map((fact, index) => {
-                const FactIcon = HERO_ICONS[index] ?? CheckIcon;
-                return (
-                  <li key={fact} className="inline-flex items-center gap-2 text-sm font-medium">
-                    <FactIcon aria-hidden="true" className="size-4 text-primary" />
-                    {fact}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-          <PriceCard />
-        </section>
-
-        <section
-          aria-labelledby="suki-title"
-          className="flex flex-col items-center gap-8 rounded-3xl bg-member-soft p-6 sm:p-10 lg:flex-row lg:items-center"
-        >
-          <SampleStampCard />
-          <div className="flex min-w-0 flex-1 flex-col gap-6">
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-bold tracking-wide text-member-text uppercase">
-                {W.suki.eyebrow}
+      <main className="flex flex-col">
+        <section className="bg-info-soft/40">
+          <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-10 px-4 pt-10 pb-12 sm:px-6 sm:pt-14 lg:flex-row lg:justify-between lg:gap-16">
+            <div className="flex max-w-xl flex-col gap-5">
+              <p className="inline-flex items-center gap-2 self-start rounded-full bg-info-soft px-3 py-1.5 text-sm font-bold text-info-soft-foreground">
+                <SparklesIcon aria-hidden="true" className="size-4" />
+                {W.eyebrow}
               </p>
-              <SectionTitle id="suki-title">{W.suki.title}</SectionTitle>
-              <p className="text-muted-foreground">{W.suki.intro}</p>
+              <h1 className="text-4xl leading-tight font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+                {W.headline}
+              </h1>
+              <p className="text-lg text-muted-foreground">{W.intro}</p>
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href={signup}
+                  className={cn(buttonVariants({ size: 'lg' }), 'h-12 px-6 text-base')}
+                >
+                  {W.heroStart(p.trialDays)}
+                </a>
+                <a
+                  href="#samples"
+                  className={cn(
+                    buttonVariants({ size: 'lg', variant: 'outline' }),
+                    'h-12 px-6 text-base',
+                  )}
+                >
+                  {W.heroSample}
+                </a>
+              </div>
+              <ul className="flex flex-wrap gap-x-5 gap-y-2">
+                {W.heroFacts(p.monthly).map((fact, index) => {
+                  const FactIcon = HERO_ICONS[index] ?? CheckIcon;
+                  return (
+                    <li key={fact} className="inline-flex items-center gap-2 text-sm font-medium">
+                      <FactIcon aria-hidden="true" className="size-4 text-primary" />
+                      {fact}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <ul className="grid gap-5 sm:grid-cols-2">
-              {W.suki.lines.map((line) => (
-                <FeatureLine key={line.id} {...line} tone="member" />
-              ))}
-            </ul>
+            <TourPhone
+              video="/landing/tour.mp4"
+              poster="/landing/tour.webp"
+              label={W.tourLabel}
+              className="w-64 sm:w-72"
+            />
           </div>
         </section>
 
-        <section aria-labelledby="everything-title" className="flex flex-col gap-7">
-          <div className="flex max-w-2xl flex-col gap-2">
-            <SectionTitle id="everything-title">{W.everything.title}</SectionTitle>
-            <p className="text-muted-foreground">{W.everything.intro}</p>
-          </div>
-          <div className="grid items-start gap-5 md:grid-cols-2">
-            {W.groups.map((group) => (
-              <section
-                key={group.id}
-                aria-labelledby={`group-${group.id}`}
-                className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-xs ring-1 ring-foreground/8"
-              >
-                <div className="flex items-center gap-3">
-                  <Tile icon={iconOf(group.id)} tone="brand" />
-                  <span className="flex flex-col">
-                    <h3 id={`group-${group.id}`} className="text-xl font-bold">
-                      {group.title}
-                    </h3>
-                    <span className="text-sm text-muted-foreground">{group.subtitle}</span>
-                  </span>
-                </div>
-                <ul className="flex flex-col gap-4">
-                  {group.lines.map((line) => (
-                    <FeatureLine key={line.id} {...line} tone="soft" />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </section>
+        <SamplesBand />
 
-        <section
-          aria-labelledby="steps-title"
-          className="flex flex-col gap-6 rounded-3xl bg-card p-6 shadow-xs ring-1 ring-foreground/8 sm:p-10"
-        >
-          <h2 id="steps-title" className="text-2xl font-extrabold tracking-tight">
-            {W.steps.title}
-          </h2>
-          <ol className="grid gap-5 md:grid-cols-3">
-            {steps.map((step, index) => (
-              <li key={step.line} className="flex gap-3.5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-extrabold text-primary-foreground tabular">
-                  {index + 1}
-                </span>
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-semibold">{step.title}</span>
-                  <span className="text-sm text-muted-foreground">{step.line}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-12 sm:gap-16 sm:px-6 sm:py-16">
+          <section
+            id="stamps"
+            aria-labelledby="suki-title"
+            className="flex scroll-mt-20 flex-col items-center gap-10 rounded-3xl bg-member-soft p-6 sm:p-10 lg:flex-row lg:items-center lg:gap-14"
+          >
+            <TourPhone
+              video="/landing/stamps.mp4"
+              poster="/landing/stamps.webp"
+              label={W.suki.videoLabel}
+              className="w-56 sm:w-64"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-6">
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-bold tracking-wide text-member-text uppercase">
+                  {W.suki.eyebrow}
+                </p>
+                <SectionTitle id="suki-title">{W.suki.title}</SectionTitle>
+                <p className="text-muted-foreground">{W.suki.intro}</p>
+              </div>
+              <ul className="grid gap-5 sm:grid-cols-2">
+                {W.suki.lines.map((line) => (
+                  <FeatureLine key={line.id} {...line} tone="member" />
+                ))}
+              </ul>
+            </div>
+          </section>
 
-        <section aria-labelledby="questions-title" className="flex flex-col gap-8 lg:flex-row">
-          <div className="flex flex-col gap-4 lg:w-80 lg:shrink-0">
-            <h2 id="questions-title" className="text-2xl font-extrabold tracking-tight">
-              {W.questions.title}
+          <section
+            id="how"
+            aria-labelledby="steps-title"
+            className="flex scroll-mt-20 flex-col gap-6 rounded-3xl bg-card p-6 shadow-xs ring-1 ring-foreground/8 sm:p-10"
+          >
+            <h2 id="steps-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {W.steps.title}
             </h2>
-            <p className="text-muted-foreground">{W.questions.intro}</p>
-            <div className="flex flex-col gap-2 rounded-2xl bg-info-soft p-5">
-              <p className="font-semibold text-info-soft-foreground">{W.questions.moreTitle}</p>
-              <p className="text-sm text-muted-foreground">{W.questions.moreLine}</p>
+            <ol className="grid gap-5 md:grid-cols-3">
+              {steps.map((step, index) => (
+                <li key={step.line} className="flex gap-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-extrabold text-primary-foreground tabular">
+                    {index + 1}
+                  </span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-semibold">{step.title}</span>
+                    <span className="text-sm text-muted-foreground">{step.line}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="everything-title" className="flex flex-col gap-7">
+            <div className="flex max-w-2xl flex-col gap-2">
+              <SectionTitle id="everything-title">{W.everything.title}</SectionTitle>
+              <p className="text-muted-foreground">{W.everything.intro}</p>
+            </div>
+            <div className="grid items-start gap-5 md:grid-cols-2">
+              {W.groups.map((group) => (
+                <section
+                  key={group.id}
+                  aria-labelledby={`group-${group.id}`}
+                  className="flex flex-col gap-5 rounded-2xl bg-card p-6 shadow-xs ring-1 ring-foreground/8"
+                >
+                  <div className="flex items-center gap-3">
+                    <Tile icon={iconOf(group.id)} tone="brand" />
+                    <span className="flex flex-col">
+                      <h3 id={`group-${group.id}`} className="text-xl font-bold">
+                        {group.title}
+                      </h3>
+                      <span className="text-sm text-muted-foreground">{group.subtitle}</span>
+                    </span>
+                  </div>
+                  <ul className="flex flex-col gap-4">
+                    {group.lines.map((line) => (
+                      <FeatureLine key={line.id} {...line} tone="soft" />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </section>
+
+          <section
+            id="price"
+            aria-labelledby="price-title"
+            className="flex scroll-mt-20 flex-col items-center gap-8 lg:flex-row lg:justify-between"
+          >
+            <div className="flex max-w-xl flex-col gap-3">
+              <SectionTitle id="price-title">{W.price.title}</SectionTitle>
+              <p className="text-lg text-muted-foreground">{W.price.line}</p>
+            </div>
+            <PriceCard />
+          </section>
+
+          <section
+            id="questions"
+            aria-labelledby="questions-title"
+            className="flex scroll-mt-20 flex-col gap-8 lg:flex-row"
+          >
+            <div className="flex flex-col gap-4 lg:w-80 lg:shrink-0">
+              <h2 id="questions-title" className="text-2xl font-extrabold tracking-tight">
+                {W.questions.title}
+              </h2>
+              <p className="text-muted-foreground">{W.questions.intro}</p>
+              <div className="flex flex-col gap-2 rounded-2xl bg-info-soft p-5">
+                <p className="font-semibold text-info-soft-foreground">{W.questions.moreTitle}</p>
+                <p className="text-sm text-muted-foreground">{W.questions.moreLine}</p>
+                <a
+                  href={`mailto:${PLATFORM_CONTACT_EMAIL}`}
+                  className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-primary underline-offset-2 hover:underline"
+                >
+                  <MailIcon aria-hidden="true" className="size-4" />
+                  {W.questions.moreLink}
+                </a>
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col border-t">
+              {W.questions.items.map((item) => (
+                <details key={item.q} className="group border-b">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-4 font-semibold">
+                    {item.q}
+                    <ChevronDownIcon
+                      aria-hidden="true"
+                      className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                    />
+                  </summary>
+                  <p className="pb-5 text-muted-foreground">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section
+            aria-labelledby="closing-title"
+            className="flex flex-col items-start gap-6 rounded-3xl bg-foreground p-7 text-background sm:p-12 lg:flex-row lg:items-center lg:justify-between"
+          >
+            <div className="flex max-w-xl flex-col gap-2">
+              <h2 id="closing-title" className="text-3xl font-extrabold tracking-tight">
+                {W.closing.title(p.trialDays)}
+              </h2>
+              <p className="text-background/80">{W.closing.line}</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
               <a
-                href={`mailto:${PLATFORM_CONTACT_EMAIL}`}
-                className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-primary underline-offset-2 hover:underline"
+                href={signup}
+                className={cn(buttonVariants({ size: 'lg' }), 'h-12 px-6 text-base')}
               >
-                <MailIcon aria-hidden="true" className="size-4" />
-                {W.questions.moreLink}
+                {W.closing.start}
+              </a>
+              <a
+                href={SAMPLES_PATH}
+                className={cn(
+                  buttonVariants({ size: 'lg', variant: 'outline' }),
+                  'h-12 border-background/30 bg-transparent px-6 text-base text-background hover:bg-background/10 hover:text-background',
+                )}
+              >
+                {W.closing.sample}
               </a>
             </div>
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col border-t">
-            {W.questions.items.map((item) => (
-              <details key={item.q} className="group border-b">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-4 font-semibold">
-                  {item.q}
-                  <ChevronDownIcon
-                    aria-hidden="true"
-                    className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                  />
-                </summary>
-                <p className="pb-5 text-muted-foreground">{item.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="closing-title"
-          className="flex flex-col items-start gap-6 rounded-3xl bg-foreground p-7 text-background sm:p-12 lg:flex-row lg:items-center lg:justify-between"
-        >
-          <div className="flex max-w-xl flex-col gap-2">
-            <h2 id="closing-title" className="text-3xl font-extrabold tracking-tight">
-              {W.closing.title(p.trialDays)}
-            </h2>
-            <p className="text-background/80">{W.closing.line}</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <a href={signup} className={cn(buttonVariants({ size: 'lg' }), 'h-12 px-6 text-base')}>
-              {W.closing.start}
-            </a>
-            <a
-              href={SAMPLES_PATH}
-              className={cn(
-                buttonVariants({ size: 'lg', variant: 'outline' }),
-                'h-12 border-background/30 bg-transparent px-6 text-base text-background hover:bg-background/10 hover:text-background',
-              )}
-            >
-              {W.closing.sample}
-            </a>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <footer className="border-t bg-card">
@@ -478,6 +576,18 @@ export function PlansScreen() {
           </nav>
         </div>
       </footer>
+
+      <div className="sticky bottom-0 z-20 border-t bg-card pb-safe sm:hidden">
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          <p className="flex min-w-0 flex-1 flex-col">
+            <span className="font-extrabold tabular">{W.bar.price(p.monthly)}</span>
+            <span className="text-sm text-muted-foreground">{W.bar.trial(p.trialDays)}</span>
+          </p>
+          <a href={signup} className={cn(buttonVariants({ size: 'lg' }), 'h-12 px-6 text-base')}>
+            {W.bar.start}
+          </a>
+        </div>
+      </div>
     </div>
   );
 }
