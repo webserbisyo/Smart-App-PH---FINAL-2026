@@ -15,9 +15,16 @@ import { storageKey } from './device-storage';
 /** A saved copy older than this is not sent again by itself (a sending one waits for the owner, T175). */
 export const SAVED_NEW_ORDER_MAX_MS = 86_400_000;
 
-export const NEW_ORDER_STEPS = ['items', 'details', 'pay'] as const;
+// Items, Cart, then Charge (walk-in) or Schedule (pickup, delivery) (T185). A copy saved before T185 used
+// Details and Pay: it comes back on Cart or on the last step.
+export const NEW_ORDER_STEPS = ['items', 'cart', 'final'] as const;
 export const NewOrderStepEnum = z.enum(NEW_ORDER_STEPS);
 export type NewOrderStep = z.infer<typeof NewOrderStepEnum>;
+const OLD_STEPS: Readonly<Record<string, NewOrderStep>> = { details: 'cart', pay: 'final' };
+const SavedStepSchema = z.preprocess(
+  (step) => (typeof step === 'string' ? (OLD_STEPS[step] ?? step) : step),
+  NewOrderStepEnum,
+);
 
 // editing: not sent yet. sending: Make order was tapped and the server has not answered on this phone.
 export const SAVED_NEW_ORDER_STATUSES = ['editing', 'sending'] as const;
@@ -63,7 +70,7 @@ export const SavedNewOrderSchema = z.object({
   // The browser tab that made it: a reload keeps its key; another tab takes the copy with a new key.
   tabId: z.string().min(1).max(64),
   status: SavedNewOrderStatusEnum,
-  step: NewOrderStepEnum,
+  step: SavedStepSchema,
   draft: NewOrderDraftSchema,
   savedAt: IsoDateTimeSchema,
   sentAt: IsoDateTimeSchema.nullable(),
