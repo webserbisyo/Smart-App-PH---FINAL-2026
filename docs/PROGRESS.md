@@ -209,6 +209,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Editor on tablets and computers: page buttons in the top bar, taller preview (T167, 2026-12-14)
 - [x] Public Starter plan page at /plans, linked from the platform home and Settings › Plan (T168, 2026-12-14)
 - [x] Landing page redesign at /plans (the root opens it): tour recordings in an iPhone frame, sample shops band, Samples button in the top bar, phone price bar; sample links open the demo site; Log in is form only, Sign up keeps the tour in an iPhone (T184, 2026-12-18)
+- [x] Offline sale on the same steps (Items, Cart, Charge) with the change to give and the slip on the finish screen (T187, 2026-12-18)
 - [x] New order redesign: Items, Cart, then Charge or Schedule; tappable steps; back arrow one step back; change to give; finish screen with the slip (T185 + T186, 2026-12-18)
 - [x] Receipt and ticket fixes: faster Save image, cancelled and expired stamp, paid state line, shop logo on the picture, App QR with the shop icon, Save ticket picture, honest printer words (T170, 2026-12-15)
 - [x] Speed and smoothness Batch A: no blur behind dialogs and sheets, chat fade in the item window, solid heart and photo chips, beams go around once, no banner zoom, faster tap and Add (T171, 2026-12-16)
