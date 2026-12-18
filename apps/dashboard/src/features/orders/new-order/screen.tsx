@@ -495,8 +495,8 @@ function Composer({
       draft.customer.name.trim() !== '';
   const final = finalStepOf(draft.type, editing !== null);
   // A laptop keeps the items beside the cart, so Items and Cart are one pane there.
-  const shown: Step = desktop && step === 'items' ? 'cart' : step;
   const hasItems = draft.lines.length > 0;
+  const shown: Step = desktop && step === 'items' && hasItems ? 'cart' : step;
 
   const blocker = useBlocker({
     shouldBlockFn: () => dirty && !leaving.current,

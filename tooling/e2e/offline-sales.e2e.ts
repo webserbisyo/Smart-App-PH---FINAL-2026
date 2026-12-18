@@ -38,6 +38,13 @@ async function addFirstItem(page: Page): Promise<void> {
 
 async function sellOne(page: Page): Promise<string> {
   await addFirstItem(page);
+  // Since T187 the sale follows New order's steps: Items › Cart (phone) › Charge › Save sale.
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  if (await next.isVisible().catch(() => false)) await next.click();
+  await page
+    .getByRole('button', { name: /^Charge / })
+    .last()
+    .click();
   await page.getByRole('button', { name: /^Save sale · / }).click();
   const saved = page.getByTestId('offline-saved');
   await expect(saved).toBeVisible();
