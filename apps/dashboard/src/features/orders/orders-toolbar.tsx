@@ -8,8 +8,6 @@ import {
   ListIcon,
   MoreHorizontalIcon,
   PlusIcon,
-  SearchIcon,
-  XIcon,
 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { newOrderWords, ordersWords } from '@smartapp/core';
@@ -64,7 +62,6 @@ export function OrdersToolbar({
 }: OrdersToolbarProps) {
   // The box keeps its own letters; the address follows after a short pause (T158).
   const [text, setText] = useSearchText(query, onQueryChange);
-  const [searchOpen, setSearchOpen] = React.useState(query !== '');
   const [timesOpen, setTimesOpen] = React.useState(false);
 
   const search = (
@@ -88,7 +85,9 @@ export function OrdersToolbar({
   };
 
   return (
-    <div className="relative flex items-center gap-2" data-slot="orders-toolbar">
+    // Phones (T190): Board, List and Calendar with their words on their own full-width row, then the
+    // search box and the tools; a laptop keeps one row.
+    <div className="flex flex-col gap-2 md:flex-row md:items-center" data-slot="orders-toolbar">
       <ToggleGroup
         value={[view]}
         onValueChange={(value) => {
@@ -97,7 +96,10 @@ export function OrdersToolbar({
         }}
         aria-label={ordersWords.views.label}
         spacing={1}
-        className="shrink-0 rounded-xl border border-border/60 bg-muted/60 p-1"
+        className={cn(
+          'grid w-full rounded-xl border border-border/60 bg-muted/60 p-1 md:flex md:w-auto md:shrink-0',
+          views.length === 3 ? 'grid-cols-3' : 'grid-cols-2',
+        )}
       >
         {views.map((v) => {
           const Icon = VIEW_ICON[v];
@@ -105,128 +107,95 @@ export function OrdersToolbar({
             <ToggleGroupItem
               key={v}
               value={v}
-              aria-label={ordersWords.views[v]}
-              className="h-9 gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs md:h-7"
+              className="h-10 min-w-0 gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-xs md:h-7 md:aria-pressed:text-foreground"
             >
               <Icon aria-hidden="true" />
-              <span className="hidden md:inline">{ordersWords.views[v]}</span>
+              {ordersWords.views[v]}
             </ToggleGroupItem>
           );
         })}
       </ToggleGroup>
 
-      {/* Laptop: the search is always there. */}
-      <div className="hidden w-full max-w-sm md:block">{search}</div>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 md:gap-2">
+        <div className="min-w-0 flex-1 md:max-w-sm">{search}</div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={ordersWords.toolbar.openSearch}
-          onClick={() => setSearchOpen(true)}
-          className={cn('size-11 md:hidden', query !== '' && 'text-primary')}
-        >
-          <SearchIcon />
-        </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {chats ? <div className="md:hidden">{chats}</div> : null}
 
-        {chats ? <div className="md:hidden">{chats}</div> : null}
+          {/* Laptop and tablet: New order next to the tools; phones use the dock's + (T111). */}
+          <Button
+            className="hidden h-9 gap-1.5 font-semibold md:inline-flex"
+            aria-keyshortcuts={newOrderWords.shortcut}
+            nativeButton={false}
+            render={<Link to="/orders/new" />}
+          >
+            <PlusIcon aria-hidden="true" />
+            {newOrderWords.title}
+          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-pressed={soundOn}
+                  aria-label={soundOn ? ordersWords.toolbar.soundOn : ordersWords.toolbar.soundOff}
+                  onClick={toggleSound}
+                  className={cn(
+                    'relative hidden size-11 md:inline-flex md:size-9',
+                    !soundOn && 'text-muted-foreground',
+                  )}
+                >
+                  <SoundIcon />
+                  {!soundOn ? (
+                    <span className="absolute top-2 right-2 size-2 rounded-full bg-warning md:top-1.5 md:right-1.5" />
+                  ) : null}
+                </Button>
+              }
+            />
+            <TooltipContent>
+              {soundOn ? ordersWords.toolbar.soundOn : ordersWords.toolbar.soundOff}
+            </TooltipContent>
+          </Tooltip>
 
-        {/* Laptop and tablet: New order next to the tools; phones use the dock's + (T111). */}
-        <Button
-          className="hidden h-9 gap-1.5 font-semibold md:inline-flex"
-          aria-keyshortcuts={newOrderWords.shortcut}
-          nativeButton={false}
-          render={<Link to="/orders/new" />}
-        >
-          <PlusIcon aria-hidden="true" />
-          {newOrderWords.title}
-        </Button>
+          <BusyMenu slug={slug} />
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-pressed={soundOn}
-                aria-label={soundOn ? ordersWords.toolbar.soundOn : ordersWords.toolbar.soundOff}
-                onClick={toggleSound}
-                className={cn(
-                  'relative hidden size-11 md:inline-flex md:size-9',
-                  !soundOn && 'text-muted-foreground',
-                )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={ordersWords.toolbar.more}
+                  className="relative size-11 md:size-9"
+                >
+                  <MoreHorizontalIcon />
+                  {/* Phones keep the sound switch in this menu; the dot says it is off. */}
+                  {!soundOn ? (
+                    <span className="absolute top-2 right-2 size-2 rounded-full bg-warning md:hidden" />
+                  ) : null}
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuCheckboxItem
+                checked={soundOn}
+                onCheckedChange={toggleSound}
+                className="md:hidden"
               >
                 <SoundIcon />
-                {!soundOn ? (
-                  <span className="absolute top-2 right-2 size-2 rounded-full bg-warning md:top-1.5 md:right-1.5" />
-                ) : null}
-              </Button>
-            }
-          />
-          <TooltipContent>
-            {soundOn ? ordersWords.toolbar.soundOn : ordersWords.toolbar.soundOff}
-          </TooltipContent>
-        </Tooltip>
-
-        <BusyMenu slug={slug} />
-
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={ordersWords.toolbar.more}
-                className="relative size-11 md:size-9"
-              >
-                <MoreHorizontalIcon />
-                {/* Phones keep the sound switch in this menu; the dot says it is off. */}
-                {!soundOn ? (
-                  <span className="absolute top-2 right-2 size-2 rounded-full bg-warning md:hidden" />
-                ) : null}
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuCheckboxItem
-              checked={soundOn}
-              onCheckedChange={toggleSound}
-              className="md:hidden"
-            >
-              <SoundIcon />
-              {ordersWords.toolbar.orderSound}
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuItem onClick={() => setTimesOpen(true)}>
-              <ClockIcon />
-              {ordersWords.toolbar.orderTimes}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {/* Phone: the search opens over the row. */}
-      {searchOpen ? (
-        <div className="absolute inset-0 z-10 flex items-center gap-1.5 bg-background md:hidden">
-          {search}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={ordersWords.toolbar.closeSearch}
-            onClick={() => {
-              setSearchOpen(false);
-              setText('');
-              onQueryChange('');
-            }}
-            className="size-11 shrink-0"
-          >
-            <XIcon />
-          </Button>
+                {ordersWords.toolbar.orderSound}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuItem onClick={() => setTimesOpen(true)}>
+                <ClockIcon />
+                {ordersWords.toolbar.orderTimes}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      ) : null}
+      </div>
 
       <BookingRulesSheet open={timesOpen} onOpenChange={setTimesOpen} slug={slug} />
     </div>

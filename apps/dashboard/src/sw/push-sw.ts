@@ -183,9 +183,17 @@ async function file(request: Request): Promise<Response> {
 
 /** Menu photos: the saved copy first, kept to the newest 150 (10.3, like the storefront). */
 async function photo(request: Request): Promise<Response> {
-  const hit = await caches.match(request, { cacheName: PHOTOS_CACHE });
+  const hit = await caches.match(request, { cacheName: PHOTOS_CACHE, ignoreVary: true });
   if (hit) return hit;
-  const res = await fetch(request);
+  let res: Response;
+  try {
+    res = await fetch(request);
+  } catch (error) {
+    // No signal: another size or format of the same photo is just as good (T190).
+    const sibling = await samePhoto(request.url);
+    if (sibling) return sibling;
+    throw error;
+  }
   if ((res.ok || res.type === 'opaque') && (await armed())) {
     const cache = await caches.open(PHOTOS_CACHE);
     await cache.put(request, res.clone());
@@ -193,6 +201,17 @@ async function photo(request: Request): Promise<Response> {
     for (const old of keys.slice(0, Math.max(0, keys.length - PHOTOS_MAX))) await cache.delete(old);
   }
   return res;
+}
+
+// A sample photo's sizes and formats share one name: kanto-smash/items/burger-400.avif, …-800.webp.
+const SIZED = /-\d+\.(?:avif|webp|jpe?g|png)$/;
+
+async function samePhoto(url: string): Promise<Response | undefined> {
+  if (!SIZED.test(url)) return undefined;
+  const stem = url.replace(SIZED, '');
+  const cache = await caches.open(PHOTOS_CACHE);
+  const key = (await cache.keys()).find((k) => k.url.replace(SIZED, '') === stem);
+  return key ? cache.match(key, { ignoreVary: true }) : undefined;
 }
 
 self.addEventListener('fetch', (event) => {

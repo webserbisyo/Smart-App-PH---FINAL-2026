@@ -47,6 +47,7 @@ import { cn } from 'cn';
 import { useStepBack } from '@/app/back';
 import { Notice } from '@/app/notice';
 import { useOfflineSales } from '@/app/offline/offline-context';
+import { hideOfflineNote, offlineNoteHidden } from '@/app/offline/note';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { useTicketPaper } from '@/app/orders/ticket-paper';
 import { useNow } from '@/app/orders/use-now';
@@ -165,6 +166,12 @@ export function OfflineSale() {
 }
 
 function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: string; now: Date }) {
+  // The note closes for this visit (T190); the top bar's Offline sign keeps the details.
+  const [noteHidden, setNoteHidden] = React.useState(() => offlineNoteHidden());
+  const hideNote = () => {
+    hideOfflineNote();
+    setNoteHidden(true);
+  };
   const offline = useOfflineSales();
   const { catalog } = pack.shop;
   const desktop = useFormFactor() === 'desktop';
@@ -479,10 +486,25 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
       {desktop ? null : (
         <StepBar step={step} final="charge" canMove={hasItems} subs={subs} onStep={goTo} />
       )}
-      <Notice tone="warning" icon={<CloudOffIcon className="size-4" />}>
-        <p className="font-semibold">{W.banner(label)}</p>
-        <p>{W.needsInternet}</p>
-      </Notice>
+      {noteHidden ? null : (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-warning/20 bg-warning-soft py-1 pr-1 pl-3 text-sm font-medium text-warning-text"
+        >
+          <CloudOffIcon aria-hidden="true" className="size-4 shrink-0" />
+          <p className="min-w-0 flex-1">{W.bannerShort(label)}</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={W.hideBanner}
+            onClick={hideNote}
+            className="size-11 shrink-0 text-warning-text hover:bg-warning/10 hover:text-warning-text md:size-9"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </div>
+      )}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-5 lg:items-start">
         <div
           className={cn(desktop || step === 'items' ? 'block' : 'hidden', 'min-w-0 lg:col-span-3')}
@@ -702,7 +724,7 @@ function SavedSale({
   );
 }
 
-/** The slip of an offline sale (18A): "Offline sale A-12", paid cash, no QR, "Not a receipt". */
+/** The slip of an offline sale (18A, T190): "Sale A-12" with an Offline tag, paid cash, no QR, "Not a receipt". */
 function OfflineSlip({
   sale,
   pack,
@@ -727,9 +749,16 @@ function OfflineSlip({
       orderId={sale.label}
       date={formatManila(sale.createdAt, 'datetime')}
       header={
-        <div>
+        <div className="flex flex-col gap-1">
           <p className="text-center text-sm font-bold tracking-widest uppercase">{shop.name}</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{S.title(sale.label)}</p>
+          {/* T190: a normal-size title with a small Offline tag, like the online slip's order line. */}
+          <p className="mt-1 flex items-center justify-between gap-2">
+            <span className="text-lg font-bold tabular-nums">{S.title(sale.label)}</span>
+            <span className="rounded border border-current px-1.5 text-xs font-bold tracking-wider uppercase">
+              {S.tag}
+            </span>
+          </p>
+          <p className="text-xs tabular-nums">{formatManila(sale.createdAt, 'datetime')}</p>
           {memberName ? <p className="text-sm font-semibold">{memberName}</p> : null}
         </div>
       }
@@ -739,14 +768,7 @@ function OfflineSlip({
       totalLabel={S.paid}
       total={formatPeso(sale.totals.total)}
       footer={S.footer}
-      code={
-        <div className="flex w-full flex-col items-center gap-1 text-center">
-          <p className="w-full border-y border-dashed border-border-strong py-2 text-sm font-bold uppercase">
-            {S.paid}
-          </p>
-          <p className="text-xs">{S.later}</p>
-        </div>
-      }
+      code={<p className="w-full text-center text-xs">{S.later}</p>}
     />
   );
 }

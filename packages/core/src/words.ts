@@ -1976,6 +1976,32 @@ export const ordersWords = {
     bookedOnlyHint: 'Show only orders customers booked for a later time.',
     // Phone (T189): the short word on the toggle beside Week, Day and Month.
     bookedShort: 'Booked',
+    // T190: the phone Calendar's switch says what it shows (the approved board): All orders or Booked.
+    allOrders: 'All orders',
+    // T190: the picked day's list on the approved board: a timeline of its orders and their pay state.
+    seeAll: 'See all',
+    emptyDayBook: 'No orders yet. Tap + Schedule to book one.',
+    closedThisDay: 'You are closed this day.',
+    agendaType: (time: string, type: string) => `${time} · ${type}`,
+    agendaDone: 'Done',
+    agendaBooked: 'Booked',
+    agendaNotPaid: 'Not paid',
+    agendaDeposit: (pesos: string) => `Deposit ${pesos}`,
+    keyBarNote: 'Bar = how busy (orange), red = Full',
+    keyStruck: 'Struck number = Closed',
+    // T190: the month in one line beside its name on a laptop.
+    monthLine: (orders: number, booked: number, pesos: string) =>
+      `${orders} ${orders === 1 ? 'order' : 'orders'} · ${booked} booked · ${pesos}`,
+    // T190: book an order for the picked day straight from the Calendar.
+    scheduleDay: 'Schedule',
+    // T190: a long day shows its first 4 orders; the rest are a tap away in the Day view.
+    showingFirst: (shown: number) => `showing first ${shown}`,
+    seeAllDay: (n: number) => `See all ${n} orders`,
+    scheduleDayAria: (day: string) => `Schedule an order for ${day}`,
+    openNote: (n: number) =>
+      n === 1
+        ? '1 order from this day is still open. Mark it Done or cancel it.'
+        : `${n} orders from this day are still open. Mark them Done or cancel them.`,
     // Phone (T113, renamed T159): the tip sits behind one small button, so orders start higher.
     tips: 'How to read',
     // A past day (T95): read only, and what is still open on it.
@@ -2955,6 +2981,15 @@ export const newOrderWords = {
     save: (how: string, when: string) => `Save ${how.toLowerCase()} · ${when}`,
     pickTime: 'Pick a time',
     soonestWhen: 'soonest',
+    // T190: one sheet with the month and Hour, Minute and AM or PM, instead of a long list of times.
+    pickTitle: 'Pick day and time',
+    pickHint: 'Tap to choose a day and time',
+    pickChange: 'Change',
+    pickUse: (when: string) => `Use ${when}`,
+    pickNeedTime: 'Pick a time',
+    pickNoDay: 'Pick a day first',
+    pickClosed: 'Closed this day. Pick another day.',
+    pickLegend: 'Grey days are closed or full. Allow anyway opens full ones.',
   },
   // After the order is made (T185): one screen with the slip and the next order.
   done: {

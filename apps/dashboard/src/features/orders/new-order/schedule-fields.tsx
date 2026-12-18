@@ -1,10 +1,11 @@
 import * as React from 'react';
-import { ZapIcon } from 'lucide-react';
+import { CalendarClockIcon, ZapIcon } from 'lucide-react';
 import {
+  addDays,
+  closedShopWords,
   formatClock,
   formatPeso,
   manilaDate,
-  manilaParts,
   newOrderWords,
   ordersWords,
   type Schedule,
@@ -15,9 +16,13 @@ import { Input } from '@smartapp/ui/components/input';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
-import { DayChips, TimeChips, type SlotChip } from '@smartapp/ui/compositions/slot-chips';
+import { Button } from '@smartapp/ui/components/button';
+import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
+import { type SlotChip } from '@smartapp/ui/compositions/slot-chips';
+import { SlotMonth, type SlotMonthDay } from '@smartapp/ui/compositions/slot-month';
+import { SlotTimeColumns, columnSlotsFromChips } from '@smartapp/ui/compositions/slot-time-columns';
 import { cn } from 'cn';
-import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
+import { dayChipLabel, dayLong, whenLong } from '@/app/orders/calendar-days';
 import { PesoInput } from '@/app/peso-input';
 import { partValid, type Draft } from './draft.js';
 
@@ -25,13 +30,6 @@ const W = newOrderWords;
 const PRESSED = 'aria-pressed:bg-primary aria-pressed:text-primary-foreground';
 const SOFT_PRESSED =
   'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:ring-1 aria-pressed:ring-primary';
-
-type TimeGroup = keyof typeof W.schedule.groups;
-
-function groupOf(at: string): TimeGroup {
-  const { hour } = manilaParts(at);
-  return hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
-}
 
 function dayDetail(state: Schedule['days'][number]['state']): string | undefined {
   if (state === 'closed') return ordersWords.bookings.closed;
@@ -41,10 +39,17 @@ function dayDetail(state: Schedule['days'][number]['state']): string | undefined
   return undefined;
 }
 
+/** "Today · 5:30 PM", "Tomorrow · 9 AM" or "Sun 20 Dec · 11 AM": the picked time in one line. */
+export function whenLabel(at: string, today: string): string {
+  const day = manilaDate(at);
+  const near = day === today || day === addDays(today, 1);
+  return near ? `${dayChipLabel(day, today)} · ${formatClock(at)}` : whenLong(at);
+}
+
 /**
- * When (T185): Soonest, or a day from a row of day chips and a time from chips grouped Morning,
- * Afternoon and Evening, all from the shop's own schedule. Full times are struck out; Allow anyway books
- * one (closed days stay closed). Replaces the month and the Hour and Minute columns on this screen only.
+ * When (T185, T190): Soonest, or Pick day and time. The second opens one sheet with the month (any open
+ * day the owner can book) and Hour, Minute and AM or PM built from that day's real times, plus Allow
+ * anyway; Use sets the time. The step itself stays two short tiles.
  */
 export function WhenPicker({
   draft,
@@ -52,66 +57,37 @@ export function WhenPicker({
   schedule,
   loading,
   today,
+  startDay,
 }: {
   draft: Draft;
   onChange: (patch: Partial<Draft>) => void;
   schedule: Schedule | undefined;
   loading: boolean;
   today: string;
+  // "+ Schedule" on a Calendar day (T190): the sheet opens on that day.
+  startDay?: string | undefined;
 }) {
-  const days = schedule?.days ?? [];
-  const pickable = (state: Schedule['days'][number]['state']) =>
-    state === 'open' || (draft.override && state !== 'closed' && state !== 'no_times');
-  const [day, setDay] = React.useState<string | null>(
-    draft.scheduledAt ? manilaDate(draft.scheduledAt) : null,
-  );
-  const shownDay = day ?? days.find((d) => pickable(d.state))?.date ?? null;
-  const active = days.find((d) => d.date === shownDay);
-
-  const dayChips: SlotChip[] = days.map((d) => ({
-    value: d.date,
-    label: dayChipLabel(d.date, today),
-    detail: dayDetail(d.state),
-    tone: d.state === 'open' ? 'muted' : 'danger',
-    disabled: !pickable(d.state),
-    ariaLabel: [dayLong(d.date), dayDetail(d.state)].filter(Boolean).join(', '),
-  }));
-
-  const groups = (['morning', 'afternoon', 'evening'] as const)
-    .map((g) => ({
-      group: g,
-      chips: (active?.slots ?? [])
-        .filter((slot) => groupOf(slot.at) === g)
-        .map((slot): SlotChip => {
-          const full = slot.state === 'full';
-          return {
-            value: slot.at,
-            label: formatClock(slot.at),
-            detail: full ? W.when.full : undefined,
-            tone: full ? 'danger' : 'muted',
-            disabled: full && !draft.override,
-            struck: full && !draft.override,
-          };
-        }),
-    }))
-    .filter((g) => g.chips.length > 0);
-  const anyFull = (active?.slots ?? []).some((s) => s.state === 'full');
+  // Opens only on a tap; a day from the Calendar is already picked inside.
+  const [open, setOpen] = React.useState(false);
+  const picked = draft.later && draft.scheduledAt ? draft.scheduledAt : null;
+  const missing = draft.later && !draft.scheduledAt;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       <ToggleGroup
-        value={draft.later ? [] : ['soonest']}
+        value={draft.later ? ['pick'] : ['soonest']}
         onValueChange={(next) => {
           if (next[0] === 'soonest') onChange({ later: false, scheduledAt: null });
         }}
         aria-label={W.when.title}
-        className="w-full"
+        spacing={2}
+        className="grid w-full grid-cols-2 items-stretch"
       >
         <ToggleGroupItem
           value="soonest"
           variant="outline"
           className={cn(
-            'h-auto min-h-12 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left',
+            'h-auto min-h-14 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left whitespace-normal',
             SOFT_PRESSED,
           )}
         >
@@ -123,78 +99,212 @@ export function WhenPicker({
             </span>
           </span>
         </ToggleGroupItem>
+        <ToggleGroupItem
+          value="pick"
+          variant="outline"
+          onClick={() => setOpen(true)}
+          className={cn(
+            'h-auto min-h-14 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left whitespace-normal',
+            SOFT_PRESSED,
+            missing &&
+              'aria-pressed:border-warning aria-pressed:bg-warning-soft aria-pressed:text-warning-text aria-pressed:ring-warning',
+          )}
+        >
+          <CalendarClockIcon aria-hidden="true" className="size-5 shrink-0" />
+          <span className="flex min-w-0 flex-col">
+            <span className="text-sm font-semibold text-balance tabular-nums">
+              {picked ? whenLabel(picked, today) : W.schedule.pickTitle}
+            </span>
+            <span className="text-xs font-medium text-muted-foreground">
+              {picked ? W.schedule.pickChange : W.schedule.pickHint}
+            </span>
+          </span>
+        </ToggleGroupItem>
       </ToggleGroup>
 
-      {loading && days.length === 0 ? (
-        <div className="flex flex-col gap-2" aria-label={W.when.loading}>
-          <Skeleton className="h-16 w-full rounded-2xl" />
-          <Skeleton className="h-24 w-full rounded-2xl" />
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-semibold">{W.schedule.day}</span>
-            <DayChips
-              chips={dayChips}
-              value={draft.later ? shownDay : null}
-              onValueChange={(date) => {
-                setDay(date);
-                onChange({ later: true, scheduledAt: null });
-              }}
-              label={W.schedule.day}
-              pressedClassName={PRESSED}
-            />
-          </div>
-          <div className="flex flex-col gap-3">
-            <span className="text-sm font-semibold">
-              {W.schedule.time}
-              {shownDay ? (
-                <span className="font-normal text-muted-foreground"> · {dayLong(shownDay)}</span>
-              ) : null}
-            </span>
-            {groups.length === 0 ? (
-              <p className="rounded-xl border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
-                {W.when.noTimes}
-              </p>
-            ) : (
-              groups.map((g) => (
-                <div key={g.group} className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase">
-                    {W.schedule.groups[g.group]}
-                  </span>
-                  <TimeChips
-                    chips={g.chips}
-                    value={draft.later ? draft.scheduledAt : null}
-                    onValueChange={(at) => onChange({ later: true, scheduledAt: at })}
-                    label={`${W.schedule.time}, ${W.schedule.groups[g.group]}`}
-                    pressedClassName={PRESSED}
-                  />
-                </div>
-              ))
-            )}
-            {anyFull && !draft.override ? (
-              <p className="text-sm text-muted-foreground">{W.schedule.struckHint}</p>
-            ) : null}
-          </div>
-          <Field orientation="horizontal" className="rounded-xl border p-3">
-            <FieldContent>
-              <FieldLabel htmlFor="new-order-allow">{W.when.allowAnyway}</FieldLabel>
-              <FieldDescription>{W.when.allowAnywayHint}</FieldDescription>
-            </FieldContent>
-            <Switch
-              id="new-order-allow"
-              checked={draft.override}
-              onCheckedChange={(on) => {
-                const slot = active?.slots.find((s) => s.at === draft.scheduledAt);
-                // Turning it off drops a time that only Allow anyway made possible.
-                const keep = on || (slot?.state === 'open' && active?.state === 'open');
-                onChange({ override: on, scheduledAt: keep ? draft.scheduledAt : null });
-              }}
-            />
-          </Field>
-        </>
-      )}
+      <WhenSheet
+        open={open}
+        onOpenChange={setOpen}
+        draft={draft}
+        onChange={onChange}
+        schedule={schedule}
+        loading={loading}
+        today={today}
+        startDay={startDay}
+      />
     </div>
+  );
+}
+
+function WhenSheet({
+  open,
+  onOpenChange,
+  draft,
+  onChange,
+  schedule,
+  loading,
+  today,
+  startDay,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  draft: Draft;
+  onChange: (patch: Partial<Draft>) => void;
+  schedule: Schedule | undefined;
+  loading: boolean;
+  today: string;
+  startDay: string | undefined;
+}) {
+  const days = schedule?.days ?? [];
+  const pickable = (state: Schedule['days'][number]['state']) =>
+    state === 'open' || (draft.override && state !== 'closed' && state !== 'no_times');
+  // What the sheet holds until Use; the order changes only then.
+  const [day, setDay] = React.useState<string | null>(
+    draft.scheduledAt ? manilaDate(draft.scheduledAt) : (startDay ?? null),
+  );
+  const [at, setAt] = React.useState<string | null>(draft.scheduledAt);
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDay(draft.scheduledAt ? manilaDate(draft.scheduledAt) : (day ?? startDay ?? null));
+      setAt(draft.scheduledAt);
+    }
+  }
+  const shownDay = day ?? days.find((d) => pickable(d.state))?.date ?? null;
+  const active = days.find((d) => d.date === shownDay);
+
+  const monthDays: SlotMonthDay[] = days.map((d) => {
+    const detail = dayDetail(d.state);
+    return {
+      date: d.date,
+      disabled: !pickable(d.state),
+      detail,
+      tone: d.state === 'open' ? 'muted' : 'danger',
+      ariaLabel: [dayLong(d.date), detail].filter(Boolean).join(', '),
+    };
+  });
+  const chips: SlotChip[] = (active?.slots ?? []).map((slot) => {
+    const full = slot.state === 'full';
+    return {
+      value: slot.at,
+      label: formatClock(slot.at),
+      detail: full ? W.when.full : undefined,
+      tone: full ? 'danger' : 'muted',
+      disabled: full && !draft.override,
+      struck: full && !draft.override,
+    };
+  });
+  const usable =
+    at !== null &&
+    (active?.slots ?? []).some((s) => s.at === at) &&
+    (active ? pickable(active.state) : false);
+
+  const footer = (
+    <div className="flex flex-col gap-2 border-t p-4">
+      <Button
+        type="button"
+        disabled={!usable}
+        onClick={() => {
+          if (!at) return;
+          onChange({ later: true, scheduledAt: at });
+          onOpenChange(false);
+        }}
+        className="h-12 w-full text-base font-semibold md:h-10 md:text-sm"
+      >
+        {usable && at
+          ? W.schedule.pickUse(whenLabel(at, today))
+          : shownDay
+            ? W.schedule.pickNeedTime
+            : W.schedule.pickNoDay}
+      </Button>
+    </div>
+  );
+
+  return (
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={W.schedule.pickTitle}
+      header={
+        <div className="flex shrink-0 flex-col border-b px-4 py-3">
+          <h2 className="text-lg font-bold">{W.schedule.pickTitle}</h2>
+          <p className="truncate text-sm text-muted-foreground">
+            {shownDay ? dayLong(shownDay) : W.schedule.pickNoDay}
+          </p>
+        </div>
+      }
+      footer={footer}
+    >
+      <div className="flex flex-col gap-5 p-4">
+        {loading && days.length === 0 ? (
+          <div className="flex flex-col gap-2" aria-label={W.when.loading}>
+            <Skeleton className="h-72 w-full rounded-2xl" />
+            <Skeleton className="h-40 w-full rounded-2xl" />
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">{W.schedule.day}</span>
+              <SlotMonth
+                days={monthDays}
+                value={shownDay}
+                today={today}
+                onValueChange={(date) => {
+                  setDay(date);
+                  setAt(null);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">{W.schedule.pickLegend}</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">{W.schedule.time}</span>
+              {active && active.state === 'closed' ? (
+                <p className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+                  {W.schedule.pickClosed}
+                </p>
+              ) : chips.length === 0 ? (
+                <p className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+                  {W.when.noTimes}
+                </p>
+              ) : (
+                // Hour, Minute and AM or PM from the day's real times (T129), as in Change time.
+                <SlotTimeColumns
+                  slots={columnSlotsFromChips(chips)}
+                  value={at}
+                  onValueChange={setAt}
+                  labels={{
+                    hour: closedShopWords.hour,
+                    minute: closedShopWords.minute,
+                    period: closedShopWords.amPm,
+                  }}
+                  pressedClassName={PRESSED}
+                />
+              )}
+              {chips.some((c) => c.struck) ? (
+                <p className="text-sm text-muted-foreground">{W.schedule.struckHint}</p>
+              ) : null}
+            </div>
+            <Field orientation="horizontal" className="rounded-xl border p-3">
+              <FieldContent>
+                <FieldLabel htmlFor="new-order-allow">{W.when.allowAnyway}</FieldLabel>
+                <FieldDescription>{W.when.allowAnywayHint}</FieldDescription>
+              </FieldContent>
+              <Switch
+                id="new-order-allow"
+                checked={draft.override}
+                onCheckedChange={(on) => {
+                  onChange({ override: on });
+                  const slot = active?.slots.find((s) => s.at === at);
+                  // Turning it off drops a time that only Allow anyway made possible.
+                  if (!on && !(slot?.state === 'open' && active?.state === 'open')) setAt(null);
+                }}
+              />
+            </Field>
+          </>
+        )}
+      </div>
+    </ResponsiveSheet>
   );
 }
 

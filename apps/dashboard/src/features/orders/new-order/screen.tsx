@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useBlocker, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
   ArrowRightIcon,
   CircleAlertIcon,
@@ -106,6 +106,7 @@ import {
   clearKey,
   clearUnsent,
   freshStart,
+  scheduledStart,
   readSaved,
   saveProgress,
   writeSaved,
@@ -267,8 +268,16 @@ function SavedStart({ shop }: { shop: PublicShop }) {
     planSavedNewOrder(readSaved(slug), browserTabId(), new Date()),
   );
   const pending = plan.kind === 'resend' || plan.kind === 'expired' ? plan.saved : null;
+  // "+ Schedule" on a Calendar day (T190) starts a fresh order for later on that day.
+  const { day: startDay } = useSearch({ strict: false });
+  const laterType = shop.storefront.orderTypes.includes('pickup') ? 'pickup' : 'delivery';
+  const canLater =
+    shop.storefront.orderTypes.includes('pickup') ||
+    shop.storefront.orderTypes.includes('delivery');
   const [start, setStart] = React.useState<ComposerStart>(() => {
-    if (plan.kind === 'fresh') return freshStart();
+    if (plan.kind === 'fresh') {
+      return startDay && canLater ? scheduledStart(startDay, laterType) : freshStart();
+    }
     const { saved } = plan;
     const keep = plan.kind !== 'restore' || plan.keepKey;
     return {
@@ -898,6 +907,7 @@ function Composer({
                 schedule={schedule.data}
                 loading={schedule.isPending}
                 today={today}
+                startDay={start?.startDay}
               />
             </section>
           ) : null}

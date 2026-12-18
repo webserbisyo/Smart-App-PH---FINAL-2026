@@ -13,6 +13,8 @@ import { currentSupport } from '../support.js';
 import { clearArmedMarker, readArmedMarker, type ArmedMarker } from './marker.js';
 import type { ArmResult, OfflineRuntime, OfflineView } from './runtime.js';
 import { onLogoutBlocked, setUnsentNow } from './unsent-count.js';
+import { env } from '../env.js';
+import { menuPhotoUrls, warmMenuPhotos } from './warm-photos.js';
 
 const BUILD = String(import.meta.env.VITE_BUILD_ID ?? 'dev');
 // The menu copy and the phone's report are refreshed this often while online (6.4 rule 9).
@@ -165,6 +167,17 @@ export function OfflineProvider({
       window.removeEventListener('online', onOnline);
     };
   }, [runtime, marker, userId, slug, shopName]);
+
+  // T190: once per saved menu copy, while online, load the item photos so they show with no internet.
+  const packId = view?.pack?.packId ?? null;
+  const warmed = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const pack = viewRef.current?.pack;
+    if (!marker || !pack || packId === null || warmed.current === packId) return;
+    if (!navigator.onLine) return;
+    warmed.current = packId;
+    void warmMenuPhotos(menuPhotoUrls(pack, env.VITE_STOREFRONT_URL));
+  }, [marker, packId]);
 
   const unsent = unsentOf(view);
   React.useEffect(() => {

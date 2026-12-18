@@ -102,6 +102,11 @@ export const offlineWords = {
     banner: (label: string) =>
       `No internet. Selling offline as phone ${label}: walk-in customers paying cash.`,
     needsInternet: 'Pickup, delivery, GCash, Maya and prizes need internet.',
+    // T190: the short line on New order, with a close button; the top bar keeps an Offline sign.
+    bannerShort: (label: string) => `No internet · phone ${label} · walk-in cash only`,
+    hideBanner: 'Hide this note',
+    chipOffline: 'Offline',
+    chipOfflineAria: (label: string) => `Offline, selling as phone ${label}. Tap for details.`,
     packOld:
       "This phone hasn't been online for 3 days, so it can't sell offline. Connect to the internet to get your newest menu.",
     noPack: 'This phone has no copy of your menu yet. Connect to the internet once.',
@@ -143,9 +148,10 @@ export const offlineWords = {
   },
   // The paper slip of an offline sale (decision 18A): no QR until it is sent.
   slip: {
-    title: (label: string) => `Offline sale ${label}`,
+    title: (label: string) => `Sale ${label}`,
+    tag: 'Offline',
     paid: 'PAID · CASH',
-    later: 'The order number comes when this phone is back online.',
+    later: 'Order number comes once back online.',
     footer: 'Not a receipt',
   },
   // The top-bar chip and the list of sales on this phone (T180).
