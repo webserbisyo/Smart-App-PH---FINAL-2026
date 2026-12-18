@@ -1976,6 +1976,19 @@ export const ordersWords = {
     bookedOnlyHint: 'Show only orders customers booked for a later time.',
     // Phone (T189): the short word on the toggle beside Week, Day and Month.
     bookedShort: 'Booked',
+    // T190: the phone Calendar's switch says what it shows (the approved board): All orders or Booked.
+    allOrders: 'All orders',
+    // T190: the picked day's list on the approved board: a timeline of its orders and their pay state.
+    seeAll: 'See all',
+    emptyDayBook: 'No orders yet. Tap + Schedule to book one.',
+    closedThisDay: 'You are closed this day.',
+    agendaType: (time: string, type: string) => `${time} · ${type}`,
+    agendaDone: 'Done',
+    agendaBooked: 'Booked',
+    agendaNotPaid: 'Not paid',
+    agendaDeposit: (pesos: string) => `Deposit ${pesos}`,
+    keyBarNote: 'Bar = how busy (orange), red = Full',
+    keyStruck: 'Struck number = Closed',
     // T190: the month in one line beside its name on a laptop.
     monthLine: (orders: number, booked: number, pesos: string) =>
       `${orders} ${orders === 1 ? 'order' : 'orders'} · ${booked} booked · ${pesos}`,

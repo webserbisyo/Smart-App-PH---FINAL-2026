@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
-  CalendarCheckIcon,
   CalendarDaysIcon,
   CalendarRangeIcon,
-  CalendarSearchIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   InfoIcon,
@@ -161,10 +160,9 @@ export default function BookingsView({
       variant="outline"
       aria-label={W.bookedOnly}
       aria-describedby="calendar-booked-only-hint"
-      className="h-11 shrink-0 gap-1.5 rounded-xl px-2.5 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary md:h-9 md:rounded-full"
+      className="h-11 shrink-0 rounded-full px-3 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary md:h-9"
     >
-      <CalendarCheckIcon aria-hidden="true" />
-      {W.bookedShort}
+      {bookedOnly ? W.bookedOnly : W.allOrders}
       <span id="calendar-booked-only-hint" className="sr-only">
         {W.bookedOnlyHint}
       </span>
@@ -173,7 +171,7 @@ export default function BookingsView({
   const tools = (
     <>
       {bookedToggle}
-      {isPhone ? (
+      {isPhone && view !== 'month' ? (
         <Popover>
           <PopoverTrigger
             render={
@@ -191,10 +189,10 @@ export default function BookingsView({
           <PopoverContent align="end" className="w-72 gap-3 p-3">
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <MoveIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {view === 'month' ? W.hintMonth : W.hintPhone}
+              {W.hintPhone}
             </p>
-            {view === 'month' ? null : <CalendarKey />}
-            {view === 'month' ? null : <CustomerLegend />}
+            <CalendarKey />
+            <CustomerLegend />
           </PopoverContent>
         </Popover>
       ) : null}
@@ -203,47 +201,50 @@ export default function BookingsView({
   const totals = view === 'month' ? monthTotals(date, facts, firstDay, lastDay) : null;
   const schedule = (day: string) => void navigate({ to: '/orders/new', search: { day } });
 
+  const bar = (
+    <CalendarBar
+      view={view}
+      label={rangeLabel(view, date, days)}
+      date={date}
+      today={today}
+      firstDay={firstDay}
+      lastDay={lastDay}
+      isPhone={isPhone}
+      canEarlier={canEarlier}
+      canLater={canLater}
+      onViewChange={(next) => onNavigate({ view: next })}
+      onEarlier={() => go(step(-1))}
+      onLater={() => go(step(1))}
+      onToday={() => go(today)}
+      onPickDate={go}
+      trailing={tools}
+      summary={
+        totals && !isPhone
+          ? W.monthLine(totals.orders, totals.booked, formatPeso(totals.pesos))
+          : undefined
+      }
+    />
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      <CalendarBar
-        view={view}
-        label={rangeLabel(view, date, days)}
-        date={date}
-        today={today}
-        firstDay={firstDay}
-        lastDay={lastDay}
-        isPhone={isPhone}
-        canEarlier={canEarlier}
-        canLater={canLater}
-        onViewChange={(next) => onNavigate({ view: next })}
-        onEarlier={() => go(step(-1))}
-        onLater={() => go(step(1))}
-        onToday={() => go(today)}
-        onPickDate={go}
-        trailing={tools}
-        summary={
-          totals && !isPhone
-            ? W.monthLine(totals.orders, totals.booked, formatPeso(totals.pesos))
-            : undefined
-        }
-      />
+      {/* Phone (T190, the approved board): the band, the switches and the month's days are one card. */}
+      {!isPhone ? (
+        bar
+      ) : view === 'month' ? null : (
+        <div className="overflow-hidden rounded-2xl border bg-card pb-2 text-card-foreground shadow-xs">
+          {bar}
+        </div>
+      )}
 
-      {isPhone ? null : (
+      {isPhone || view === 'month' ? null : (
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <MoveIcon aria-hidden="true" className="size-4 shrink-0" />
-            {view === 'month'
-              ? W.hintMonth
-              : isPhone
-                ? W.hintPhone
-                : view === 'day'
-                  ? W.hintDay
-                  : formFactor === 'tablet'
-                    ? W.hintTablet
-                    : W.hint}
+            {view === 'day' ? W.hintDay : formFactor === 'tablet' ? W.hintTablet : W.hint}
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {view === 'month' ? null : <CustomerLegend />}
+            <CustomerLegend />
           </div>
         </div>
       )}
@@ -255,15 +256,15 @@ export default function BookingsView({
           facts={facts}
           rules={rules}
           today={today}
-          now={now}
           firstDay={firstDay}
           lastDay={lastDay}
           compact={isPhone}
           onPickDay={go}
           onOpenDay={openDay}
           onOpen={onOpen}
-          onWhatToMake={setWhatDay}
           onSchedule={schedule}
+          onWhatToMake={setWhatDay}
+          header={isPhone ? bar : undefined}
         />
       ) : view === 'day' ? (
         <DayView
@@ -321,8 +322,9 @@ export default function BookingsView({
 // ---------------------------------------------------------------- The top bar
 
 /**
- * One bar above every view (T86): Today, arrows that stop at today and at day 60, what is on screen,
- * Go to date, and the Week / Day / Month switch in plain sight.
+ * One bar above every view (T86, T190 to the approved board). Laptop: Today, ‹ ›, the month name (it opens
+ * Go to date), the month line, then All orders and Week / Day / Month. Phone: a blue band with ‹ month ›
+ * (the name opens Go to date, Today on top), and Week / Day / Month with All orders under it.
  */
 function CalendarBar({
   view,
@@ -356,34 +358,55 @@ function CalendarBar({
   onLater: () => void;
   onToday: () => void;
   onPickDate: (date: string) => void;
-  // Beside the Week / Day / Month switch (T189, T190).
+  // All orders (and on a phone, How to read for Week and Day).
   trailing?: React.ReactNode;
   // Laptop Month (T190): the month's orders, booked and sales in one line beside its name.
   summary?: string | undefined;
 }) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
-  const goToDate = (
+  const picker = (
     <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
       <PopoverTrigger
         render={
           <Button
             type="button"
-            variant={isPhone ? 'ghost' : 'outline'}
-            aria-label={isPhone ? W.goToDate : undefined}
+            variant="ghost"
+            aria-label={`${label}. ${W.goToDate}`}
             className={cn(
-              'h-11 shrink-0 gap-1.5 font-semibold md:h-9',
+              'h-11 min-w-0 gap-1 font-extrabold tabular-nums',
               isPhone
-                ? 'w-11 px-0 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground'
-                : 'px-3',
+                ? 'flex-1 px-1 text-base text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground'
+                : 'shrink-0 px-1.5 text-xl md:h-9',
             )}
           >
-            <CalendarSearchIcon aria-hidden="true" />
-            {isPhone ? null : W.goToDate}
+            <span aria-live="polite" className="truncate">
+              {label}
+            </span>
+            <ChevronDownIcon aria-hidden="true" className="size-4 opacity-70" />
           </Button>
         }
       />
-      {/* Below its button, lined up with its left edge (T95), so the legend and day list stay in view. */}
-      <PopoverContent side="bottom" align={isPhone ? 'end' : 'start'} className="w-auto p-0">
+      <PopoverContent
+        side="bottom"
+        align={isPhone ? 'center' : 'start'}
+        className="w-auto gap-0 p-0"
+      >
+        {isPhone ? (
+          <div className="flex justify-end border-b p-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={date === today}
+              onClick={() => {
+                onToday();
+                setPickerOpen(false);
+              }}
+              className="h-11 px-3 font-semibold"
+            >
+              {W.calendar.today}
+            </Button>
+          </div>
+        ) : null}
         <Calendar
           mode="single"
           selected={dateFromKey(date)}
@@ -400,17 +423,38 @@ function CalendarBar({
       </PopoverContent>
     </Popover>
   );
-  // Phone (T190, CakeDino-clear): the month name between its arrows on a brand band, Today and Go to
-  // date at its end.
+  const views = (
+    <ToggleGroup
+      value={[view]}
+      onValueChange={(value) => {
+        const next = CALENDAR_VIEWS.find((v) => v === value[0]);
+        if (next) onViewChange(next);
+      }}
+      aria-label={W.viewLabel}
+      spacing={1}
+      className="shrink-0 rounded-xl bg-muted p-1"
+    >
+      {CALENDAR_VIEWS.map((v) => {
+        const Icon = VIEW_ICON[v];
+        return (
+          <ToggleGroupItem
+            key={v}
+            value={v}
+            className="h-9 min-w-0 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:font-bold aria-pressed:text-primary aria-pressed:shadow-xs md:h-8"
+          >
+            {isPhone ? null : <Icon aria-hidden="true" />}
+            {W.views[v]}
+          </ToggleGroupItem>
+        );
+      })}
+    </ToggleGroup>
+  );
   const onBand =
     'size-11 shrink-0 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground disabled:opacity-40';
-  return (
-    <div
-      data-slot="calendar-bar"
-      className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3"
-    >
-      {isPhone ? (
-        <div className="flex min-w-0 items-center gap-0.5 rounded-xl bg-primary p-1 text-primary-foreground shadow-xs">
+  if (isPhone) {
+    return (
+      <div data-slot="calendar-bar" className="flex flex-col gap-2">
+        <div className="flex min-w-0 items-center gap-1 bg-primary p-1.5 text-primary-foreground">
           <Button
             type="button"
             variant="ghost"
@@ -422,12 +466,7 @@ function CalendarBar({
           >
             <ChevronLeftIcon aria-hidden="true" />
           </Button>
-          <h2
-            aria-live="polite"
-            className="min-w-0 flex-1 truncate text-center text-sm font-bold tabular-nums"
-          >
-            {label}
-          </h2>
+          {picker}
           <Button
             type="button"
             variant="ghost"
@@ -439,91 +478,54 @@ function CalendarBar({
           >
             <ChevronRightIcon aria-hidden="true" />
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onToday}
-            disabled={date === today}
-            className="h-11 shrink-0 px-2.5 font-semibold disabled:opacity-60"
-          >
-            {W.calendar.today}
-          </Button>
-          {goToDate}
         </div>
-      ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onToday}
-            disabled={date === today}
-            className="h-11 shrink-0 px-3 font-semibold md:h-9"
-          >
-            {W.calendar.today}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={W.earlier[view]}
-            disabled={!canEarlier}
-            onClick={onEarlier}
-            className="size-11 shrink-0 md:size-9"
-          >
-            <ChevronLeftIcon aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={W.later[view]}
-            disabled={!canLater}
-            onClick={onLater}
-            className="size-11 shrink-0 md:size-9"
-          >
-            <ChevronRightIcon aria-hidden="true" />
-          </Button>
-          <div className="flex min-w-0 flex-1 flex-col px-1">
-            <h2 aria-live="polite" className="text-lg leading-tight font-bold tabular-nums">
-              {label}
-            </h2>
-            {summary ? (
-              <p className="truncate text-xs text-muted-foreground tabular-nums">{summary}</p>
-            ) : null}
-          </div>
-          {goToDate}
+        <div className="flex min-w-0 items-center justify-between gap-2 px-2.5">
+          {views}
+          <div className="flex shrink-0 items-center gap-1">{trailing}</div>
         </div>
-      )}
-      <div className="flex min-w-0 items-center gap-1.5 md:contents">
-        <ToggleGroup
-          value={[view]}
-          onValueChange={(value) => {
-            const next = CALENDAR_VIEWS.find((v) => v === value[0]);
-            if (next) onViewChange(next);
-          }}
-          aria-label={W.viewLabel}
-          spacing={1}
-          className="grid min-w-0 flex-1 grid-cols-3 rounded-xl border border-border/60 bg-muted/60 p-1 md:order-last md:w-auto md:flex-none"
-        >
-          {CALENDAR_VIEWS.map((v) => {
-            const Icon = VIEW_ICON[v];
-            return (
-              <ToggleGroupItem
-                key={v}
-                value={v}
-                className="h-10 min-w-0 gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:px-3 md:h-7"
-              >
-                <Icon
-                  aria-hidden="true"
-                  className={cn(trailing ? 'hidden' : undefined, 'sm:inline')}
-                />
-                {W.views[v]}
-              </ToggleGroupItem>
-            );
-          })}
-        </ToggleGroup>
-        {trailing}
       </div>
+    );
+  }
+  return (
+    <div data-slot="calendar-bar" className="flex min-w-0 flex-wrap items-center gap-2.5">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onToday}
+        disabled={date === today}
+        className="h-11 shrink-0 px-3 font-semibold md:h-9"
+      >
+        {W.calendar.today}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        aria-label={W.earlier[view]}
+        disabled={!canEarlier}
+        onClick={onEarlier}
+        className="size-11 shrink-0 md:size-9"
+      >
+        <ChevronLeftIcon aria-hidden="true" />
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        aria-label={W.later[view]}
+        disabled={!canLater}
+        onClick={onLater}
+        className="size-11 shrink-0 md:size-9"
+      >
+        <ChevronRightIcon aria-hidden="true" />
+      </Button>
+      {picker}
+      {summary ? (
+        <p className="min-w-0 truncate text-sm text-muted-foreground tabular-nums">{summary}</p>
+      ) : null}
+      <span className="flex-1" />
+      {trailing}
+      {views}
     </div>
   );
 }

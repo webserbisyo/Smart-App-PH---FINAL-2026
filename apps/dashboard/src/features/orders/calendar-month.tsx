@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import {
   BanIcon,
   CalendarClockIcon,
@@ -11,49 +12,48 @@ import {
 } from 'lucide-react';
 import {
   addDays,
+  formatClock,
   formatPeso,
   ordersWords,
   weekdayOf,
+  words,
   type BoardOrder,
+  type OrderType,
   type ShopKind,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { cn } from 'cn';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
+import { ItemPhotos } from '@/app/orders/order-card';
+import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
 import {
   busyLevel,
   closedWords,
-  dayBusy,
   dayCapacity,
-  dayLabel,
   daySummary,
   isClosedDay,
   isFullDay,
   monthStart,
   sumOf,
-  timeGroups,
   WEEK_DAYS,
   type DayFacts,
   type ScheduleRules,
 } from './calendar-facts.js';
-import { CalendarOrderRow, NowLine, TimeLabel, WhatToMakeButton } from './calendar-order.js';
 import {
   BusyBar,
-  BusyLine,
   CalendarKey,
   OrderCount,
   StillOpenMark,
   stillOpenCount,
 } from './calendar-signals.js';
+import { WhatToMakeButton } from './calendar-order.js';
 
 const W = ordersWords.bookings;
 
-// A day box (T159): white, with the order count, a 3-step busy bar and an amber clock for orders still
-// open, each in its own place. Full is red (bar, icon, word); Closed is striped. Blue is only today (a
-// circle on the date) and the picked day (an outline), so it never clashes with the busy signal.
-const FULL_LOOK = 'border-destructive/50';
-const CLOSED_LOOK = 'bg-stripes text-muted-foreground aria-pressed:bg-stripes';
+// A day box (T190, the approved board; every T159 signal kept): the date, the order count on a blue chip
+// (red when the day is full), a 3-step busy bar, an amber dot for orders still open and a struck date
+// when closed. Blue is today (a filled circle) and the picked day (an outline).
 
 /** The weeks on screen, Sunday first: from the month's first (or the first day the Calendar reaches) to its last. */
 function monthWeeks(date: string, firstDay: string): (string | null)[][] {
@@ -93,9 +93,8 @@ export function monthTotals(
 }
 
 /**
- * The month (T93, replaces T86's Event Calendar month): tiles from this week on, each with its order count
- * on a solid chip and a tint that darkens as the day fills. Tapping a day picks it and lists its orders
- * beside the month (laptop) or under it (phone), so the owner stays on Month.
+ * The month (T93, T190 to the approved board): the days, and the picked day's orders as a timeline beside
+ * the month (laptop) or under it (phone), so the owner stays on Month.
  */
 export function MonthView({
   kind,
@@ -103,15 +102,15 @@ export function MonthView({
   facts,
   rules,
   today,
-  now,
   firstDay,
   lastDay,
   compact,
   onPickDay,
   onOpenDay,
   onOpen,
-  onWhatToMake,
   onSchedule,
+  onWhatToMake,
+  header,
 }: {
   kind: ShopKind;
   // The picked day; its month is on screen.
@@ -119,15 +118,16 @@ export function MonthView({
   facts: DayFacts;
   rules: ScheduleRules;
   today: string;
-  now: Date;
   firstDay: string;
   lastDay: string;
   compact: boolean;
   onPickDay: (date: string) => void;
   onOpenDay: (date: string) => void;
   onOpen: (order: BoardOrder) => void;
-  onWhatToMake: (date: string) => void;
   onSchedule: (date: string) => void;
+  onWhatToMake: (date: string) => void;
+  // The phone's month band and switches, drawn in the same card as the days (T190, the approved board).
+  header?: React.ReactNode;
 }) {
   const weeks = monthWeeks(date, firstDay);
   const shown = weeks
@@ -137,103 +137,103 @@ export function MonthView({
   const busiest = Math.max(0, ...counts);
   const totals = monthTotals(date, facts, firstDay, lastDay);
 
-  // The month's 3 numbers under the day's orders on a phone (T189); a laptop shows them in one line in
-  // the bar (T190).
-  const summary = (
-    <dl data-slot="month-summary" className="grid grid-cols-3 gap-2">
-      <MonthStat
-        icon={ReceiptTextIcon}
-        tone="bg-primary/10 text-primary"
-        label={W.monthOrders}
-        value={W.dayCount(totals.orders)}
-      />
-      <MonthStat
-        icon={CalendarClockIcon}
-        tone="bg-info-soft text-info-text"
-        label={W.monthBooked}
-        value={W.dayCount(totals.booked)}
-      />
-      <MonthStat
-        icon={WalletIcon}
-        tone="bg-success-soft text-success-text"
-        label={W.monthPesos}
-        value={formatPeso(totals.pesos)}
-      />
-    </dl>
-  );
-
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-5 lg:items-start lg:gap-4">
-      <div className="flex min-w-0 flex-col gap-3 lg:col-span-3">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
+      <div
+        data-slot="orders-calendar"
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-xs',
+          header ? 'pb-0' : 'p-2.5',
+        )}
+      >
+        {header}
         <div
-          data-slot="orders-calendar"
-          className="flex flex-col gap-1 rounded-xl border bg-card p-2 text-card-foreground shadow-xs"
+          aria-hidden="true"
+          className={cn(
+            'grid grid-cols-7 text-center text-xs font-semibold text-muted-foreground',
+            compact ? 'px-1.5 pt-1' : 'pb-1',
+          )}
         >
-          <div aria-hidden="true" className="grid grid-cols-7 gap-1">
-            {W.weekdayShort.map((name) => (
-              <span
-                key={name}
-                className="py-1 text-center text-xs font-semibold text-muted-foreground"
-              >
-                {compact ? name.slice(0, 1) : name}
-              </span>
-            ))}
-          </div>
-          <ToggleGroup
-            value={[date]}
-            onValueChange={(value) => {
-              const next = value[0];
-              if (typeof next === 'string') onPickDay(next);
-            }}
-            aria-label={W.monthDays}
-            spacing={1}
-            className="grid w-full grid-cols-7 items-stretch gap-1"
-          >
-            {weeks
-              .flat()
-              .map((d, i) =>
-                d === null ? (
-                  <span key={`gap-${i}`} aria-hidden="true" />
-                ) : (
-                  <DayTile
-                    key={d}
-                    day={d}
-                    facts={facts}
-                    rules={rules}
-                    today={today}
-                    firstDay={firstDay}
-                    lastDay={lastDay}
-                    busiest={busiest}
-                    compact={compact}
-                  />
-                ),
-              )}
-          </ToggleGroup>
-          {/* The key under the days (T190, CakeDino-clear): read after the days, not before them. */}
-          <CalendarKey className="mt-1 border-t px-1 pt-2" />
+          {W.weekdayShort.map((name) => (
+            <span key={name}>{compact ? name.slice(0, 2) : name}</span>
+          ))}
         </div>
+        <ToggleGroup
+          value={[date]}
+          onValueChange={(value) => {
+            const next = value[0];
+            if (typeof next === 'string') onPickDay(next);
+          }}
+          aria-label={W.monthDays}
+          spacing={1}
+          className={cn(
+            'grid w-full grid-cols-7 items-stretch',
+            compact ? 'gap-1 px-1.5' : 'gap-1.5',
+          )}
+        >
+          {weeks
+            .flat()
+            .map((d, i) =>
+              d === null ? (
+                <span key={`gap-${i}`} aria-hidden="true" />
+              ) : (
+                <DayTile
+                  key={d}
+                  day={d}
+                  facts={facts}
+                  rules={rules}
+                  today={today}
+                  firstDay={firstDay}
+                  lastDay={lastDay}
+                  busiest={busiest}
+                  compact={compact}
+                />
+              ),
+            )}
+        </ToggleGroup>
+        {/* The key under the days (T190): read after the days, not before them. */}
+        <CalendarKey className={cn('border-t pt-2', compact ? 'mt-1 px-3 pb-3' : 'mt-0.5 px-1')} />
       </div>
 
       <MonthDayList
         kind={kind}
         day={date}
-        busiest={busiest}
         facts={facts}
         rules={rules}
         today={today}
-        now={now}
         onOpenDay={onOpenDay}
         onOpen={onOpen}
-        onWhatToMake={onWhatToMake}
         onSchedule={onSchedule}
-        className="lg:col-span-2"
+        onWhatToMake={onWhatToMake}
+        className="lg:w-96 lg:shrink-0"
       />
-      {compact ? summary : null}
+      {/* The month's 3 numbers under the day on a phone (T189); a laptop has them beside the month name. */}
+      {compact ? (
+        <dl data-slot="month-summary" className="grid grid-cols-3 gap-2">
+          <MonthStat
+            icon={ReceiptTextIcon}
+            tone="bg-primary/10 text-primary"
+            label={W.monthOrders}
+            value={String(totals.orders)}
+          />
+          <MonthStat
+            icon={CalendarClockIcon}
+            tone="bg-info-soft text-info-text"
+            label={W.monthBooked}
+            value={String(totals.booked)}
+          />
+          <MonthStat
+            icon={WalletIcon}
+            tone="bg-success-soft text-success-text"
+            label={W.monthPesos}
+            value={formatPeso(totals.pesos)}
+          />
+        </dl>
+      ) : null}
     </div>
   );
 }
 
-/** One of the month's 3 numbers (T159): its icon in a soft square beside the label, the value under. */
 function MonthStat({
   icon: Icon,
   tone,
@@ -246,8 +246,8 @@ function MonthStat({
   value: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-2 shadow-xs md:px-3">
-      <dt className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-2.5 shadow-xs">
+      <dt className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         <span
           aria-hidden="true"
           className={cn('flex size-6 shrink-0 items-center justify-center rounded-md', tone)}
@@ -256,7 +256,7 @@ function MonthStat({
         </span>
         <span className="truncate">{label}</span>
       </dt>
-      <dd className="truncate text-sm font-bold tabular-nums md:text-base">{value}</dd>
+      <dd className="text-sm font-extrabold break-words tabular-nums sm:text-base">{value}</dd>
     </div>
   );
 }
@@ -298,88 +298,83 @@ function DayTile({
       disabled={out}
       aria-label={W.dayTileAria(dayLong(day), daySummary(rules, facts, day), isToday, extra)}
       className={cn(
-        'relative flex h-auto min-h-16 min-w-0 flex-col items-stretch justify-between gap-1 overflow-hidden rounded-lg border border-border/70 bg-card p-1 text-left whitespace-normal hover:bg-muted aria-pressed:border-transparent aria-pressed:bg-card aria-pressed:ring-2 aria-pressed:ring-primary md:min-h-20 md:p-1.5',
-        past && !closed && 'bg-muted/50 aria-pressed:bg-muted/50',
-        closed ? CLOSED_LOOK : full && FULL_LOOK,
+        'relative flex h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg border border-border/60 bg-card whitespace-normal hover:bg-muted aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-primary/5',
+        compact
+          ? 'min-h-14 items-center justify-start px-0 pt-1 pb-1'
+          : 'min-h-20 items-start justify-between p-1.5 text-left',
+        past && !closed && 'bg-muted/40 aria-pressed:bg-primary/5',
+        closed && 'bg-muted text-muted-foreground aria-pressed:bg-muted',
       )}
     >
-      <span className="flex min-w-0 items-start justify-between gap-0.5">
+      <span
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums',
+          past && 'text-muted-foreground',
+          closed && 'line-through',
+          isToday && 'bg-primary text-primary-foreground',
+        )}
+      >
+        {Number(day.slice(8))}
+      </span>
+      {/* One mark in the corner (T159): still open first, then closed or full. */}
+      {open > 0 ? (
+        <StillOpenMark count={open} showCount={!compact} className="absolute top-1 right-1" />
+      ) : closed ? (
+        <BanIcon aria-hidden="true" className="absolute top-1.5 right-1.5 size-3" />
+      ) : full ? (
+        <CalendarX2Icon
+          aria-hidden="true"
+          className="absolute top-1.5 right-1.5 size-3 text-destructive"
+        />
+      ) : null}
+      {list.length > 0 ? (
         <span
           className={cn(
-            'flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
-            past && 'text-muted-foreground',
-            isToday && 'bg-primary font-bold text-primary-foreground',
+            'flex min-w-0 flex-col gap-1',
+            compact ? 'items-center' : 'w-full items-start',
           )}
         >
-          {Number(day.slice(8))}
+          <OrderCount count={list.length} chip={full ? 'full' : 'count'} />
+          <BusyBar level={level} full={full} className={compact ? 'w-6' : 'w-full'} />
         </span>
-        {open > 0 ? (
-          <StillOpenMark count={open} showCount={!compact} className="mt-0.5" />
-        ) : closed ? (
-          <BanIcon aria-hidden="true" className="mt-1 size-3 shrink-0" />
-        ) : full ? (
-          <CalendarX2Icon aria-hidden="true" className="mt-1 size-3 shrink-0 text-destructive" />
-        ) : null}
-      </span>
-      {list.length > 0 ? (
-        <span className="flex min-w-0 flex-col items-stretch gap-1">
-          {full && !compact ? (
-            <span className="truncate text-xs font-bold text-destructive">{W.full}</span>
-          ) : null}
-          <OrderCount count={list.length} />
-          <BusyBar level={level} full={full} />
-        </span>
-      ) : closed && !compact ? (
-        <span className="truncate text-xs">{W.closed}</span>
       ) : null}
     </ToggleGroupItem>
   );
 }
 
-/** The picked day's orders under their times, with What to make and a way into the Day view. */
+/** The picked day (T190, the approved board): its orders as a timeline, + Schedule, and See all. */
 function MonthDayList({
   kind,
   day,
-  busiest,
   facts,
   rules,
   today,
-  now,
   onOpenDay,
   onOpen,
-  onWhatToMake,
   onSchedule,
+  onWhatToMake,
   className,
 }: {
   kind: ShopKind;
   day: string;
-  busiest: number;
   facts: DayFacts;
   rules: ScheduleRules;
   today: string;
-  now: Date;
   onOpenDay: (date: string) => void;
   onOpen: (order: BoardOrder) => void;
-  onWhatToMake: (date: string) => void;
   onSchedule: (date: string) => void;
+  onWhatToMake: (date: string) => void;
   className?: string | undefined;
 }) {
   const list = facts.byDay.get(day) ?? [];
   const open = stillOpenCount(list, today);
-  const canSchedule = day >= today && !isClosedDay(rules, day);
+  const closed = isClosedDay(rules, day);
+  const canSchedule = day >= today && !closed;
   const long = dayLong(day);
   const isToday = day === today;
-  // T190 (CakeDino-clear): the first 4 orders, then See all opens the Day view, so a busy day doesn't
-  // turn the Month into a long page.
+  // The first 4 orders, then See all opens the Day view, so a busy day doesn't make a long page.
   const SHOW = 4;
-  let left = SHOW;
-  const groups = timeGroups(list, rules, facts)
-    .map((g) => {
-      const orders = g.orders.slice(0, Math.max(0, left));
-      left -= orders.length;
-      return { ...g, orders };
-    })
-    .filter((g) => g.orders.length > 0);
+  const rows = list.slice(0, SHOW);
   const more = list.length > SHOW;
   return (
     <section
@@ -387,41 +382,36 @@ function MonthDayList({
       aria-label={W.orderList(long)}
       aria-live="polite"
       className={cn(
-        'flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs',
+        'flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-3.5 text-card-foreground shadow-xs',
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 basis-40 flex-col">
-          <h3 className={cn('truncate text-base font-bold', isToday && 'text-primary')}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col">
+          <h3 className={cn('truncate text-lg font-extrabold', isToday && 'text-primary')}>
             {isToday ? `${dayChipLabel(day, today)} · ${long}` : long}
           </h3>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
-            {daySummary(rules, facts, day)}
-            {more ? <span>· {W.showingFirst(SHOW)}</span> : null}
-            {list.length > 0 ? <BusyLine {...dayBusy(rules, facts, day, busiest)} /> : null}
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {closed && list.length === 0 ? W.closed : daySummary(rules, facts, day)}
+            {more ? (
+              <>
+                {' · '}
+                {W.showingFirst(SHOW)}
+              </>
+            ) : null}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {list.length > 0 ? (
             <WhatToMakeButton compact onClick={() => onWhatToMake(day)} className="shrink-0" />
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenDay(day)}
-            className="h-11 shrink-0 gap-1 rounded-full font-semibold md:h-8"
-          >
-            {W.openDayButton}
-            <ChevronRightIcon aria-hidden="true" />
-          </Button>
           {canSchedule ? (
             <Button
               type="button"
               variant="outline"
               aria-label={W.scheduleDayAria(long)}
               onClick={() => onSchedule(day)}
-              className="h-11 shrink-0 gap-1 rounded-full border-primary font-semibold text-primary hover:text-primary md:h-8"
+              className="h-11 shrink-0 gap-1 rounded-xl border-primary font-bold text-primary hover:text-primary md:h-9"
             >
               <PlusIcon aria-hidden="true" />
               {W.scheduleDay}
@@ -435,32 +425,129 @@ function MonthDayList({
           {W.openNote(open)}
         </p>
       ) : null}
-      {isToday && list.length > 0 ? <NowLine now={now} /> : null}
       {list.length === 0 ? (
-        <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
-          {isClosedDay(rules, day) ? closedWords(rules, day) : W.noOrdersDay(dayLabel(day))}
+        <p className="rounded-xl border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+          {closed ? closedWords(rules, day) || W.closedThisDay : W.emptyDayBook}
         </p>
       ) : (
-        groups.map((group) => (
-          <div key={group.minutes} className="flex flex-col gap-1.5">
-            <TimeLabel label={group.label} count={group.count} full={group.full} />
-            {group.orders.map((o) => (
-              <CalendarOrderRow key={o.id} order={o} shopKind={kind} now={now} onOpen={onOpen} />
-            ))}
-          </div>
-        ))
+        <ol className="flex flex-col">
+          {rows.map((o, i) => (
+            <AgendaRow
+              key={o.id}
+              order={o}
+              kind={kind}
+              past={day < today}
+              last={i === rows.length - 1}
+              onOpen={onOpen}
+            />
+          ))}
+        </ol>
       )}
-      {more ? (
+      {list.length > 0 ? (
         <Button
           type="button"
           variant="outline"
           onClick={() => onOpenDay(day)}
           className="h-11 w-full gap-1 font-semibold md:h-9"
         >
-          {W.seeAllDay(list.length)}
+          {more ? W.seeAllDay(list.length) : W.openDayButton}
           <ChevronRightIcon aria-hidden="true" />
         </Button>
       ) : null}
     </section>
+  );
+}
+
+const TYPE_TONE: Readonly<Record<OrderType, string>> = {
+  pickup: 'bg-info-soft text-info-text',
+  delivery: 'bg-stage-out-soft text-stage-out-text',
+  walk_in: 'bg-success-soft text-success-text',
+};
+
+/** The pay or done state on the right of a timeline row (T190, the approved board). */
+function agendaState(order: BoardOrder, past: boolean): { word: string; tone: string } {
+  const S = words.shop.paymentStatus;
+  if (order.status === 'completed') return { word: W.agendaDone, tone: 'bg-muted text-foreground' };
+  if (order.status === 'cancelled' || order.status === 'expired')
+    return { word: words.shop.orderStatus[order.status], tone: 'bg-muted text-muted-foreground' };
+  if (past) return { word: W.stillOpen, tone: 'bg-warning-soft text-warning-text' };
+  if (order.paymentStatus === 'paid')
+    return { word: S.paid, tone: 'bg-success-soft text-success-text' };
+  if (order.paymentStatus === 'pending')
+    return { word: S.pending, tone: 'bg-warning-soft text-warning-text' };
+  if (order.paidAmount > 0)
+    return {
+      word: W.agendaDeposit(formatPeso(order.paidAmount)),
+      tone: 'bg-warning-soft text-warning-text',
+    };
+  if (order.scheduledAt !== null)
+    return { word: W.agendaBooked, tone: 'bg-info-soft text-info-text' };
+  return { word: W.agendaNotPaid, tone: 'bg-muted text-foreground' };
+}
+
+function AgendaRow({
+  order,
+  kind,
+  past,
+  last,
+  onOpen,
+}: {
+  order: BoardOrder;
+  kind: ShopKind;
+  past: boolean;
+  last: boolean;
+  onOpen: (order: BoardOrder) => void;
+}) {
+  const Icon = ORDER_TYPE_ICON[order.type];
+  const state = agendaState(order, past);
+  const time = formatClock(order.dueAt);
+  const type = ordersWords.types[order.type];
+  return (
+    <li className="flex gap-2.5">
+      <span aria-hidden="true" className="flex w-8 shrink-0 flex-col items-center">
+        <span
+          className={cn(
+            'flex size-8 items-center justify-center rounded-full',
+            TYPE_TONE[order.type],
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        {last ? null : <span className="min-h-3 w-0.5 flex-1 bg-border" />}
+      </span>
+      <button
+        type="button"
+        data-slot="calendar-agenda-row"
+        data-kind={kind}
+        onClick={() => onOpen(order)}
+        aria-label={W.eventAria(`#${order.orderNo}`, order.customerName, time, type)}
+        className="-mt-0.5 flex min-w-0 flex-1 flex-col rounded-lg px-1.5 pt-0.5 pb-3 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <span className="flex min-w-0 items-center justify-between gap-1.5">
+          <span className="truncate text-sm font-bold text-primary tabular-nums">
+            {W.agendaType(time, type)}
+          </span>
+          <span
+            className={cn(
+              'shrink-0 rounded-full px-2 py-px text-xs font-semibold whitespace-nowrap',
+              state.tone,
+            )}
+          >
+            {state.word}
+          </span>
+        </span>
+        <span className="mt-0.5 flex min-w-0 items-baseline justify-between gap-1.5">
+          <span className="truncate text-base font-bold">{order.customerName}</span>
+          <span className="shrink-0 text-base font-extrabold tabular-nums">
+            {formatPeso(order.total)}
+          </span>
+        </span>
+        {/* Our photo stack (T113) beside the board's items line, so the food is seen at a glance. */}
+        <span className="mt-1 flex min-w-0 items-center justify-between gap-2">
+          <span className="truncate text-sm text-muted-foreground">{order.itemsSummary}</span>
+          <ItemPhotos order={order} />
+        </span>
+      </button>
+    </li>
   );
 }
