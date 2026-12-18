@@ -249,6 +249,24 @@ export interface OrderPanelProps {
 export type PanelTab = 'order' | 'chat';
 
 /**
+ * A walk-in made in the shop and paid in full has no customer thread to follow, so it has no Chat tab
+ * (T188). Pickup, delivery, storefront orders and anything not fully paid keep it.
+ */
+function hasChat(order: BoardOrder): boolean {
+  return !(
+    order.source === 'owner' &&
+    order.type === 'walk_in' &&
+    order.paymentStatus === 'paid' &&
+    !chatWaits(order)
+  );
+}
+
+/** The pickup code is for collecting the order; once a walk-in is Done there is nothing left to collect. */
+function showsPickupCode(order: BoardOrder): boolean {
+  return !(order.type === 'walk_in' && order.status === 'completed');
+}
+
+/**
  * The order panel (D5): a right Sheet from 768 px, a bottom Drawer below. The header, steps and payment
  * state come from the card the owner tapped, so it opens instantly; the rest loads into its own sections.
  */
@@ -329,7 +347,8 @@ export function OrderPanel({
       ? ordersWords.panel.title(orderNoLabel(order.orderNo))
       : ordersWords.panel.close;
 
-  const chat = tab === 'chat' && !timeMode;
+  const chatOn = order ? hasChat(order) : true;
+  const chat = tab === 'chat' && !timeMode && chatOn;
 
   return (
     // The tabs wrap the whole panel (header, body and footer reach it through the portal); `contents`
@@ -371,7 +390,7 @@ export function OrderPanel({
           ) : order ? (
             <>
               <PanelHeader order={order} onClose={onClose} />
-              <PanelTabs order={order} />
+              {chatOn ? <PanelTabs order={order} /> : null}
             </>
           ) : (
             <HeaderSkeleton onClose={onClose} />
@@ -509,13 +528,15 @@ function PanelHeader({ order, onClose }: { order: BoardOrder; onClose: () => voi
             {newOrderWords.madeInShop}
           </Badge>
         ) : null}
-        <span className="ml-auto inline-flex items-center gap-1.5">
-          <span className="text-xs">{ordersWords.panel.pickupCode(order.type)}</span>
-          <span className="font-mono text-base font-bold tracking-widest text-foreground">
-            {order.pickupCode}
+        {showsPickupCode(order) ? (
+          <span className="ml-auto inline-flex items-center gap-1.5">
+            <span className="text-xs">{ordersWords.panel.pickupCode(order.type)}</span>
+            <span className="font-mono text-base font-bold tracking-widest text-foreground">
+              {order.pickupCode}
+            </span>
+            <CopyButton value={order.pickupCode} iconOnly className="size-9" />
           </span>
-          <CopyButton value={order.pickupCode} iconOnly className="size-9" />
-        </span>
+        ) : null}
       </div>
     </div>
   );
