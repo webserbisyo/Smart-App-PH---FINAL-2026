@@ -9,6 +9,8 @@ export interface ComposerStart {
   step: Step;
   clientKey: string;
   restored: boolean;
+  // "+ Schedule" on a Calendar day (T190): the day the When sheet opens on.
+  startDay?: string | undefined;
 }
 
 export function freshStart(): ComposerStart {
@@ -17,6 +19,19 @@ export function freshStart(): ComposerStart {
     step: 'items',
     clientKey: crypto.randomUUID(),
     restored: false,
+  };
+}
+
+/** A fresh order for later on `day` (T190): pickup when the shop does pickup, else delivery. */
+export function scheduledStart(day: string, laterType: 'pickup' | 'delivery'): ComposerStart {
+  const fresh = freshStart();
+  return {
+    ...fresh,
+    draft: {
+      ...emptyDraft(laterType, laterType === 'delivery' ? 'cod' : 'cash'),
+      later: true,
+    },
+    startDay: day,
   };
 }
 

@@ -90,12 +90,31 @@ for (const size of SIZES) {
           }),
       );
       expect(saved).toBe(true);
+      // T190: the menu photos are loaded once while online, so they show with no signal.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(async () => (await (await caches.open('smartapp-photos')).keys()).length),
+          { timeout: 20_000 },
+        )
+        .toBeGreaterThan(5);
 
       // No signal: New order sells from the menu copy on this phone.
       await context.setOffline(true);
       await page.goto(`${BASE}/orders/new`, { waitUntil: 'load' });
       await expect(page.getByTestId('offline-sale')).toBeVisible();
+      // T190: the top bar says Offline before any sale waits, and the one-line note can be closed.
+      await expect(page.getByTestId('offline-sign')).toBeVisible();
+      const firstPhoto = page.getByRole('button', { name: /^Add / }).first().locator('img');
+      await expect
+        .poll(() =>
+          firstPhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),
+        )
+        .toBeGreaterThan(0);
       await shot(page, 'e8-3-offline-sale');
+      await page.getByRole('button', { name: 'Hide this note' }).click();
+      await expect(page.getByRole('button', { name: 'Hide this note' })).toHaveCount(0);
+      await shot(page, 'e8-3b-note-hidden');
       const labels: string[] = [];
       for (let i = 0; i < 5; i += 1) {
         labels.push(await sellOne(page));

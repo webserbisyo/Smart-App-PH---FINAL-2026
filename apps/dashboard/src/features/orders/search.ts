@@ -37,6 +37,11 @@ const DateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const DaySchema = z.union([z.enum(LIST_PERIODS), DateSchema]);
 
+// /orders/new?day=2026-12-19 (T190): "+ Schedule" on a Calendar day starts an order for later on that day.
+export const NewOrderSearchSchema = z.object({
+  day: DateSchema.optional().catch(undefined),
+});
+
 export const OrdersSearchSchema = z.object({
   view: z.enum(ORDER_VIEWS).optional().catch(undefined),
   filter: z.enum(ORDER_FILTERS).optional().catch(undefined),

@@ -26,7 +26,7 @@ import { HomeSearchSchema } from '../features/home/search.js';
 import { InsightsSearchSchema } from '../features/insights/tabs.js';
 import { NewsComposeSearchSchema } from '../features/members/news-search.js';
 import { MembersSearchSchema } from '../features/members/search.js';
-import { OrdersSearchSchema } from '../features/orders/search.js';
+import { NewOrderSearchSchema, OrdersSearchSchema } from '../features/orders/search.js';
 import { AdminPaymentsSearchSchema, AdminShopsSearchSchema } from '../features/admin/search.js';
 import { requireAdmin, requireSecondStepOwed } from './admin.js';
 import { NotFoundPage } from './not-found.js';
@@ -389,11 +389,13 @@ const ordersRoute = createRoute({
   staticData: page(() => s.orders.title),
 });
 // New order and Edit order (T111): full-screen, so the phone dock steps aside for the step bar.
-const newOrderRoute = shellPage(
-  '/orders/new',
-  NewOrderScreen,
-  page(() => newOrderWords.title, orders, true),
-);
+const newOrderRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/orders/new',
+  validateSearch: NewOrderSearchSchema,
+  component: NewOrderScreen,
+  staticData: page(() => newOrderWords.title, orders, true),
+});
 const editOrderRoute = shellPage(
   '/orders/$orderId/edit',
   EditOrderScreen,
