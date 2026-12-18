@@ -236,7 +236,7 @@ function SamplesBand() {
     <section
       id="samples"
       aria-labelledby="samples-title"
-      className="scroll-mt-20 bg-foreground text-background"
+      className="scroll-mt-20 bg-primary text-primary-foreground"
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-12 sm:px-6 sm:py-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -247,11 +247,11 @@ function SamplesBand() {
             >
               {S.title}
             </h2>
-            <p className="text-background/80">{S.line}</p>
+            <p className="text-primary-foreground/90">{S.line}</p>
           </div>
           <a
             href={SAMPLES_PATH}
-            className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-background underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary-foreground underline-offset-4 hover:underline"
           >
             {S.all}
             <ArrowRightIcon aria-hidden="true" className="size-4" />
@@ -522,18 +522,21 @@ export function PlansScreen() {
 
           <section
             aria-labelledby="closing-title"
-            className="flex flex-col items-start gap-6 rounded-3xl bg-foreground p-7 text-background sm:p-12 lg:flex-row lg:items-center lg:justify-between"
+            className="flex flex-col items-start gap-6 rounded-3xl bg-primary p-7 text-primary-foreground sm:p-12 lg:flex-row lg:items-center lg:justify-between"
           >
             <div className="flex max-w-xl flex-col gap-2">
               <h2 id="closing-title" className="text-3xl font-extrabold tracking-tight">
                 {W.closing.title(p.trialDays)}
               </h2>
-              <p className="text-background/80">{W.closing.line}</p>
+              <p className="text-primary-foreground/90">{W.closing.line}</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <a
                 href={signup}
-                className={cn(buttonVariants({ size: 'lg' }), 'h-12 px-6 text-base')}
+                className={cn(
+                  buttonVariants({ size: 'lg' }),
+                  'h-12 bg-card px-6 text-base text-primary hover:bg-card/90',
+                )}
               >
                 {W.closing.start}
               </a>
@@ -541,7 +544,7 @@ export function PlansScreen() {
                 href={SAMPLES_PATH}
                 className={cn(
                   buttonVariants({ size: 'lg', variant: 'outline' }),
-                  'h-12 border-background/30 bg-transparent px-6 text-base text-background hover:bg-background/10 hover:text-background',
+                  'h-12 border-primary-foreground/40 bg-transparent px-6 text-base text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground',
                 )}
               >
                 {W.closing.sample}
