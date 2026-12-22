@@ -39,7 +39,16 @@ export type PaymentChipOrder = Pick<
 // Long payment words shrink with an ellipsis instead of pushing out of a narrow card.
 const CHIP_FIT = 'max-w-full min-w-0';
 
-export function PaymentChip({ order, now }: { order: PaymentChipOrder; now: Date }) {
+export function PaymentChip({
+  order,
+  now,
+  short = false,
+}: {
+  order: PaymentChipOrder;
+  now: Date;
+  // Phones: "To verify" without the way to pay, where the name needs the room (Day view, T196).
+  short?: boolean;
+}) {
   const method = words.shop.paymentMethod[order.paymentMethod];
   // A part payment (a deposit, T111): what is still to collect, in yellow so it gets noticed (T113).
   const due =
@@ -70,7 +79,8 @@ export function PaymentChip({ order, now }: { order: PaymentChipOrder; now: Date
       >
         <ShieldAlertIcon aria-hidden="true" />
         <span className="truncate">
-          {method} · {words.shop.paymentStatus.pending}
+          <span className={cn(short && 'hidden md:inline')}>{method} · </span>
+          {words.shop.paymentStatus.pending}
         </span>
       </Badge>
     );
