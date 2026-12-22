@@ -301,6 +301,9 @@ describe('owner Orders (phase 5)', () => {
       .parse((await shop.agent.get('/owner/chats').expect(200)).body);
     expect(chats[0]?.orderId).toBe(placed.orderId);
     expect(chats[0]?.waitingSince).not.toBeNull();
+    // The Messages list draws the order type and the total (T192).
+    expect(chats[0]?.type).toBe('pickup');
+    expect(chats[0]?.total).toBeGreaterThan(0);
 
     await shop.agent
       .post(`/owner/payments/${placed.orderId}/review`)

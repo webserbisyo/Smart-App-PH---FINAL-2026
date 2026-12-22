@@ -27,10 +27,6 @@ export interface ItemActions {
   restore: (item: OwnerItem) => void;
 }
 
-export function isItemSoldOut(item: OwnerItem): boolean {
-  return item.variants.every((v) => v.availability !== 'available');
-}
-
 function showError(err: unknown) {
   notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
 }

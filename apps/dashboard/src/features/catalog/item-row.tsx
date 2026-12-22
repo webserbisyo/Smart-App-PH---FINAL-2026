@@ -17,7 +17,8 @@ import { Item } from '@smartapp/ui/components/item';
 import { Switch } from '@smartapp/ui/components/switch';
 import { CatalogPhoto } from './catalog-photo.js';
 import { ItemMenu } from './components/item-menu.js';
-import { isItemSoldOut, type ItemActions } from './components/item-actions.js';
+import { isItemSoldOut } from '@/app/catalog/sold-out';
+import type { ItemActions } from './components/item-actions.js';
 import { cn } from 'cn';
 
 export interface ItemRowProps {

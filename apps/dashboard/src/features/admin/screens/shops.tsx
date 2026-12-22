@@ -40,7 +40,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
-import { dayText } from '@/app/billing-thread';
+import { dayText } from '@/app/billing-preview';
 import { Notice } from '@/app/notice';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';

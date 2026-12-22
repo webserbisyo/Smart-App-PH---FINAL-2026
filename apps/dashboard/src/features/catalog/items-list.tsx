@@ -60,7 +60,8 @@ import { ItemsGrid } from './components/items-grid.js';
 import { ItemsActionBar } from './components/items-action-bar.js';
 import { SamplesBanner } from './samples-banner.js';
 import { FloatingAddButton } from './floating-add-button.js';
-import { isItemSoldOut, useItemActions } from './components/item-actions.js';
+import { isItemSoldOut } from '@/app/catalog/sold-out';
+import { useItemActions } from './components/item-actions.js';
 import { cn } from 'cn';
 import { CATALOG_FILTERS, type CatalogFilter } from './tabs.js';
 

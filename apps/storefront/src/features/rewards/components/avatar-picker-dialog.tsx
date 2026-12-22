@@ -44,10 +44,6 @@ export interface AvatarPickerDialogProps {
   readonly current: MyPicture;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  // The Photo tab first (the join form's Photo button).
-  readonly startOnPhoto?: boolean | undefined;
-  // Join form (T95): hand the pick back instead of saving it, as there is no account yet.
-  readonly onPick?: ((avatar: OwnerAvatar) => void) | undefined;
 }
 
 /**
@@ -62,11 +58,9 @@ export function AvatarPickerDialog({
   current,
   open,
   onOpenChange,
-  startOnPhoto = false,
-  onPick,
 }: AvatarPickerDialogProps) {
   const now = current.kind === 'avatar' ? current.avatar : null;
-  const [tab, setTab] = useState<Tab>(startOnPhoto || now?.kind === 'photo' ? 'photo' : 'faces');
+  const [tab, setTab] = useState<Tab>(now?.kind === 'photo' ? 'photo' : 'faces');
   const [face, setFace] = useState<OwnerAvatar>(now && now.kind !== 'photo' ? now : FIRST_FACE);
   const [photo, setPhoto] = useState<OwnerAvatar | null>(now?.kind === 'photo' ? now : null);
   const [cropping, setCropping] = useState(false);
@@ -75,11 +69,6 @@ export function AvatarPickerDialog({
   const shown: MyPicture = draft ? { kind: 'avatar', avatar: draft } : current;
 
   function done(avatar: OwnerAvatar | null) {
-    if (onPick) {
-      if (avatar) onPick(avatar);
-      onOpenChange(false);
-      return;
-    }
     save.mutate(avatar, {
       onSuccess: () => {
         forgetPhonePicture(slug);
@@ -102,7 +91,8 @@ export function AvatarPickerDialog({
         <PictureAvatar
           picture={shown}
           name={name}
-          className="size-24 self-center text-2xl shadow-md ring-4 ring-background"
+          className="size-24 self-center shadow-md ring-4 ring-background"
+          letterClassName="text-4xl"
           fileClassName="bg-shop-10-soft"
         />
 
@@ -122,7 +112,7 @@ export function AvatarPickerDialog({
             ))}
           </TabBar>
           <TabsContent value="faces">
-            <FacePicker value={face} name={name} startStyle="people" onChange={setFace} />
+            <FacePicker value={face} name={name} startStyle="people" oneLetter onChange={setFace} />
           </TabsContent>
           <TabsContent value="photo">
             <PhotoTab onCropping={setCropping} onPicked={setPhoto} />
@@ -137,17 +127,15 @@ export function AvatarPickerDialog({
 
         <ResponsiveDialogFooter>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            {onPick ? null : (
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-12 rounded-full text-base sm:flex-1"
-                disabled={save.isPending}
-                onClick={() => done(null)}
-              >
-                {W.reset}
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-12 rounded-full text-base sm:flex-1"
+              disabled={save.isPending}
+              onClick={() => done(null)}
+            >
+              {W.reset}
+            </Button>
             <Button
               type="button"
               id="avatar-save"
@@ -156,7 +144,7 @@ export function AvatarPickerDialog({
               onClick={() => done(draft)}
             >
               {save.isPending ? <Spinner aria-hidden="true" /> : null}
-              {onPick ? W.use : W.save}
+              {W.save}
             </Button>
           </div>
         </ResponsiveDialogFooter>

@@ -53,7 +53,8 @@ export function AvatarPicker({ slug, name, current }: AvatarPickerProps) {
         <PictureAvatar
           picture={current}
           name={name}
-          className="size-16 text-lg ring-4 ring-card"
+          className="size-16 ring-4 ring-card"
+          letterClassName="text-2xl"
           fileClassName="bg-shop-10-soft"
         />
         <span

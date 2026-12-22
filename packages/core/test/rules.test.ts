@@ -29,8 +29,8 @@ import {
   validateLinePicks,
 } from '../src/rules/options.js';
 import { deliveryFee, distanceM, parseMapsLink, roundKm } from '../src/rules/delivery.js';
-import { defaultMemberFace, weekHours } from '../src/rules/shop-info.js';
-import { JOIN_FACES } from '../src/rules/face-parts.js';
+import { defaultMemberPicture, letterTheme } from '../src/rules/avatar.js';
+import { weekHours } from '../src/rules/shop-info.js';
 import {
   boardColumn,
   canAdvance,
@@ -637,10 +637,9 @@ describe('canRecall, canReschedule, pickupCode (decision T50, T51, T52)', () => 
     }
   });
 
-  it('gives a member who skips the picture the same Fun face every time (T95)', () => {
-    const face = defaultMemberFace('juan@example.com');
-    expect(face).toEqual(defaultMemberFace('juan@example.com'));
-    expect(face.kind === 'face' && face.style).toBe('fun');
-    expect(JOIN_FACES).toHaveLength(6);
+  it('gives a new member the first letter of their name on its own colour (T192)', () => {
+    const picture = defaultMemberPicture('Maria Santos');
+    expect(picture).toEqual({ kind: 'initials', theme: letterTheme('Maria Santos') });
+    expect(picture).toEqual(defaultMemberPicture(' maria santos '));
   });
 });

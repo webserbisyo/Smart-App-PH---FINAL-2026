@@ -17,6 +17,7 @@
   --primary: oklch(0.52 0.16 255);
   --primary-foreground: oklch(0.985 0 0);
   --primary-hover: oklch(0.46 0.16 255);
+  --primary-soft: oklch(0.94 0.03 255);
 
   --secondary: oklch(0.96 0.01 255);
   --secondary-foreground: oklch(0.2 0.02 255);
@@ -240,6 +241,7 @@
   --primary: oklch(0.7 0.14 255);
   --primary-foreground: oklch(0.145 0 0);
   --primary-hover: oklch(0.76 0.14 255);
+  --primary-soft: oklch(0.3 0.06 255);
 
   --secondary: oklch(0.24 0.02 255);
   --secondary-foreground: oklch(0.985 0 0);
@@ -381,6 +383,7 @@
   --primary: oklch(0.511 0.274 263.5);
   --primary-foreground: oklch(1 0 0);
   --primary-hover: oklch(0.46 0.232 263);
+  --primary-soft: oklch(0.934 0.031 266);
 
   --secondary: oklch(0.955 0.009 264.5);
   --secondary-foreground: oklch(0.209 0.059 265.9);
@@ -456,9 +459,13 @@
   --popover: oklch(0.262 0.014 264);
   --popover-foreground: oklch(0.955 0.006 264.5);
 
-  --primary: oklch(0.689 0.163 263.1);
-  --primary-foreground: oklch(0.172 0.049 265.9);
-  --primary-hover: oklch(0.789 0.105 263.2);
+  /* A deep blue button with white text, and a lighter blue (ink) for blue words and icons on the page
+     (T192, the approved boards); `text-primary` picks the ink by itself (globals.css). */
+  --primary: oklch(0.556 0.227 265);
+  --primary-foreground: oklch(1 0 0);
+  --primary-hover: oklch(0.504 0.216 265);
+  --primary-ink: oklch(0.734 0.137 264.9);
+  --primary-soft: oklch(0.289 0.058 265.2);
 
   --secondary: oklch(0.288 0.016 262);
   --secondary-foreground: oklch(0.955 0.006 264.5);
@@ -467,8 +474,9 @@
   --accent: oklch(0.288 0.016 262);
   --accent-foreground: oklch(0.955 0.006 264.5);
 
-  --destructive: oklch(0.74 0.158 24.8);
-  --destructive-foreground: oklch(0.172 0.049 265.9);
+  --destructive: oklch(0.56 0.19 25);
+  --destructive-foreground: oklch(1 0 0);
+  --destructive-ink: oklch(0.74 0.158 24.8);
   --destructive-text: oklch(0.831 0.094 24.9);
   --destructive-soft: oklch(0.33 0.08 25.1);
   --destructive-soft-foreground: oklch(0.9 0.05 25.7);

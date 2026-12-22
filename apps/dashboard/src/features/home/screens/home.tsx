@@ -10,7 +10,7 @@ import {
 } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
@@ -204,7 +204,7 @@ export function HomeScreen() {
 
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHeader title={words.screens.home.title} />
+      <PageHead title={words.screens.home.title} />
       <div className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6 md:pt-4">
         <HomeHello
           name={ownerName}

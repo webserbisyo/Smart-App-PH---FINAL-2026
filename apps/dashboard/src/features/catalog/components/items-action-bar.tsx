@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@smartapp/ui/components/dropdown-menu';
 import { Button } from '@smartapp/ui/components/button';
-import { isItemSoldOut } from './item-actions.js';
+import { isItemSoldOut } from '@/app/catalog/sold-out';
 import { useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 export interface ItemsActionBarProps {

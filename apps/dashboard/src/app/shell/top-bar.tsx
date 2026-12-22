@@ -1,44 +1,50 @@
-import { Fragment } from 'react';
+import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeftIcon, PanelLeftIcon } from 'lucide-react';
+import { ArrowLeftIcon, ChevronRightIcon, PanelLeftIcon, SearchIcon } from 'lucide-react';
 import { words } from '@smartapp/core';
 import type { UserClaims } from '@smartapp/data';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@smartapp/ui/components/breadcrumb';
 import { Button } from '@smartapp/ui/components/button';
-import { Separator } from '@smartapp/ui/components/separator';
 import { SidebarTrigger } from '@smartapp/ui/components/sidebar';
 import type { FormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { cn } from 'cn';
 import type { usePageMeta } from '../page-meta.js';
 import { useBackToParent, usePhoneBack } from '../back.js';
 import { OfflineChip } from '../offline/offline-chip.js';
+import { MyAvatar } from '../owner-avatar.js';
 import { AccountMenu } from './account-menu.js';
 
+/**
+ * The top row (T192): the page's name, big, with the page's own tabs and tools beside it on tablets and
+ * laptops (PageBar fills the slot). A phone keeps Find and the owner's picture on every main page; the
+ * picture opens Your shop. A sub-page shows Back instead.
+ */
 export function TopBar({
   formFactor,
   page,
   claims,
   onOpenMenu,
+  onFind,
+  slotRef,
+  titleRef,
+  titleFilled = false,
   admin = false,
 }: {
   formFactor: FormFactor;
   page: ReturnType<typeof usePageMeta>;
   claims: UserClaims;
   onOpenMenu: () => void;
-  // Super Admin's own pages (T88): the account menu has no owner Account link.
+  onFind?: (() => void) | undefined;
+  slotRef?: React.Ref<HTMLDivElement> | undefined;
+  titleRef?: React.Ref<HTMLDivElement> | undefined;
+  titleFilled?: boolean | undefined;
+  // Super Admin's own pages (T88): the account menu has no owner Account link, and no Find.
   admin?: boolean | undefined;
 }) {
   const onBack = useBackToParent(page.parent?.to);
   const onPhoneBack = usePhoneBack(page.parent?.to);
   if (formFactor === 'phone') {
     return (
-      <header className="sticky top-0 z-20 flex min-h-14 items-center gap-1 border-b border-border frost px-2 pt-safe">
+      <header className="sticky top-0 z-20 flex min-h-15 items-center gap-1 border-b border-border frost px-2 pt-safe">
         {page.parent ? (
           <Button
             variant="ghost"
@@ -51,21 +57,57 @@ export function TopBar({
             <ArrowLeftIcon />
           </Button>
         ) : null}
-        <p className="min-w-0 flex-1 truncate px-2 text-lg font-semibold">{page.title}</p>
-        {admin ? null : <OfflineChip />}
-        <AccountMenu claims={claims} placement="top-bar" admin={admin} />
+        <p
+          className={cn(
+            'min-w-0 flex-1 truncate px-2 text-xl font-extrabold',
+            titleFilled && 'sr-only',
+          )}
+        >
+          {page.title}
+        </p>
+        {/* A page can say who it is about here instead (PhoneTitle, T192). */}
+        <div ref={titleRef} className={cn('min-w-0 flex-1', !titleFilled && 'hidden')} />
+        {admin ? (
+          <AccountMenu claims={claims} placement="top-bar" admin />
+        ) : (
+          <>
+            <OfflineChip />
+            {page.parent ? null : (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label={words.nav.findLabel}
+                  onClick={onFind}
+                >
+                  <SearchIcon className="size-5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 rounded-full"
+                  aria-label={words.nav.yourShop}
+                  nativeButton={false}
+                  render={<Link to="/more" preload="intent" />}
+                >
+                  <MyAvatar fallbackName={claims.fullName ?? claims.email} className="size-9" />
+                </Button>
+              </>
+            )}
+          </>
+        )}
       </header>
     );
   }
 
-  const crumbs = page.parent ? [page.parent] : [];
   return (
-    <header className="sticky top-0 z-20 box-content flex h-shell-header shrink-0 items-center gap-2 border-b border-border frost px-4 transition-all ease-linear motion-reduce:transition-none sidebar-collapsed:h-shell-header-collapsed">
+    <header className="sticky top-0 z-20 flex h-shell-header shrink-0 items-center gap-3 frost px-4 transition-all ease-linear motion-reduce:transition-none md:px-6 sidebar-collapsed:h-shell-header-collapsed">
       {formFactor === 'tablet' ? (
         <Button
           variant="ghost"
           size="icon-sm"
-          className="-ml-1 pointer-coarse:size-11"
+          className="-ml-2 pointer-coarse:size-11"
           aria-label={words.shell.toggleSidebar}
           onClick={onOpenMenu}
         >
@@ -73,32 +115,32 @@ export function TopBar({
         </Button>
       ) : (
         <SidebarTrigger
-          className="-ml-1 pointer-coarse:size-11"
+          className="-ml-2 text-muted-foreground pointer-coarse:size-11"
           aria-label={words.shell.toggleSidebar}
         />
       )}
-      <Separator
-        orientation="vertical"
-        className="mr-2 data-vertical:h-4 data-vertical:self-auto"
-      />
-      <Breadcrumb className="min-w-0">
-        <BreadcrumbList>
-          {crumbs.map((crumb) => (
-            <Fragment key={crumb.to}>
-              <BreadcrumbItem>
-                <BreadcrumbLink render={<Link to={crumb.to} onClick={onBack} />}>
-                  {crumb.title}
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-            </Fragment>
-          ))}
-          <BreadcrumbItem>
-            <BreadcrumbPage className="truncate">{page.title}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-      {admin ? null : <OfflineChip className="ml-auto" />}
+      <nav aria-label={page.title} className="flex min-w-0 shrink-0 items-center gap-1.5">
+        {page.parent ? (
+          <>
+            <Link
+              to={page.parent.to}
+              onClick={onBack}
+              className="rounded-md text-xl font-extrabold text-muted-foreground transition-colors duration-fast outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {page.parent.title}
+            </Link>
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          </>
+        ) : null}
+        <p aria-current="page" className="truncate text-xl font-extrabold">
+          {page.title}
+        </p>
+      </nav>
+      <div ref={slotRef} className="flex min-w-0 flex-1 items-center gap-3" />
+      {admin ? null : <OfflineChip />}
     </header>
   );
 }

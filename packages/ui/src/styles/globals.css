@@ -33,6 +33,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  /* Blue and red words and icons take a lighter ink where the fill is too deep to read as text (the dark
+     dashboard, T192). Without an ink they are the fill's own colour, as in the storefront. */
+  --text-color-primary: var(--primary-ink, var(--primary));
+  --text-color-destructive: var(--destructive-ink, var(--destructive));
 
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -541,6 +546,13 @@
 @utility max-h-fill-* {
   max-height: max(calc(var(--spacing) * 105), calc(100vh - var(--spacing) * --value(integer)));
   max-height: max(calc(var(--spacing) * 105), calc(100dvh - var(--spacing) * --value(integer)));
+}
+
+/* A page of side by side panes under the dashboard's top bar, each scrolling on its own (T192: Messages);
+   never under 420 px, so a short laptop window scrolls the page instead of squeezing the panes. */
+@utility h-pane {
+  height: max(calc(var(--spacing) * 105), calc(100vh - var(--shell-header-height)));
+  height: max(calc(var(--spacing) * 105), calc(100dvh - var(--shell-header-height)));
 }
 
 /* Diagonal stripes for a day the shop is closed (Orders calendar, T95): the border colour on the muted one. */

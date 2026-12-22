@@ -1000,6 +1000,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       orderId: o.id,
       orderNo: o.receipt.orderNo,
       status: o.receipt.status,
+      type: board.type,
+      total: board.total,
       customerName: o.receipt.customerName,
       customerPhone: o.customerPhone || null,
       isMember: board.isMember,
@@ -1434,7 +1436,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           addresses: [],
           claims: [],
           byCustomer: true,
-          // Skipped: the shop shows their Fun face (T95).
+          // Join asks for no picture (T192): the shop shows their first letter.
           avatar: avatar ? OwnerAvatarSchema.parse(avatar) : null,
         };
         s.members.push(member);

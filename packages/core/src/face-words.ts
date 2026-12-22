@@ -55,6 +55,7 @@ export const faceWords = {
   face: (n: number) => `Face ${n}`,
   surprise: 'Surprise me',
   initialsLine: (initials: string) => `Your initials, ${initials}, on the colour you pick.`,
+  letterLine: (letter: string) => `Your first letter, ${letter}, on the colour you pick.`,
   colour: 'Colour',
   themes: {
     sky: 'Sky',
@@ -69,7 +70,7 @@ export const faceWords = {
   credit: 'Faces by DiceBear. Bright by Micah Lanier and Adventure by Lisa Wischofsky (CC BY 4.0).',
 };
 
-// The member's picture picker and the join form's face row (T95): loaded with them, not with every page.
+// The member's picture picker on the Account page (T95): loaded with it, not with every page.
 export const memberPictureWords = {
   title: 'Your picture',
   hint: 'Pick a face and change any piece, or use your own photo.',
@@ -87,19 +88,8 @@ export const memberPictureWords = {
   usePhoto: 'Use this photo',
   back: 'Back',
   save: 'Save',
-  use: 'Use this picture',
-  reset: 'Use the default face',
+  reset: 'Use my first letter',
   saved: 'Picture saved',
   saveFailed: 'Couldn’t save your picture. Check your connection and try again.',
   unreadable: 'Couldn’t read this photo. Pick another one.',
-  join: {
-    // Pick your face (T95): optional; skipping gives a Fun face.
-    face: 'Pick your face',
-    faceOptional: 'Optional',
-    faceChoice: (n: number) => `Face ${n}`,
-    faceMore: 'More faces',
-    facePhoto: 'Use a photo',
-    facePicked: 'Your picked face',
-    faceHint: 'Skip it and we pick one. The shop sees your face on your orders.',
-  },
 };

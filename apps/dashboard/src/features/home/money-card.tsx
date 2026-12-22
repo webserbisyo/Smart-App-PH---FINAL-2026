@@ -123,8 +123,7 @@ function StatusCell({
   if (to)
     return (
       <Link
-        to="/orders"
-        search={{ filter: 'to_check' }}
+        to="/messages"
         className={cn(
           cell,
           'bg-warning-soft/60 transition-colors hover:bg-warning-soft focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',

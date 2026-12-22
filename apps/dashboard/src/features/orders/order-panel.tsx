@@ -126,6 +126,7 @@ import {
 import { cn } from 'cn';
 import { cardAction, ItemPhotos, PaymentChip } from '@/app/orders/order-card';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
+import { boardShape } from '@/app/orders/board-shape';
 import { CustomerAvatar, customerTitle } from '@/app/orders/customer-avatar';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
 import { TYPE_LOOK } from '@/app/orders/type-look';
@@ -145,16 +146,7 @@ import {
 } from './change-time.js';
 import { WhenCard } from './when-card.js';
 import { MessengerOrderButton } from '@/app/orders/messenger-inbox';
-import {
-  BackToChatsButton,
-  ChatFooter,
-  ChatHeader,
-  ChatThread,
-  NextWaitingChat,
-  chatWaits,
-  scrollBox,
-  type ChatNav,
-} from '@/app/orders/order-chat';
+import { ChatFooter, ChatHeader, ChatThread, chatWaits, scrollBox } from '@/app/orders/order-chat';
 
 const CANCEL_REASON_KEYS = [
   'sold_out',
@@ -165,53 +157,9 @@ const CANCEL_REASON_KEYS = [
 ] as const;
 type CancelReasonKey = (typeof CANCEL_REASON_KEYS)[number];
 
-/** The board's card shape from the full order, for an order opened from a link (no card loaded yet). */
 /** What the board and the full order must agree on: a difference means the panel is behind. */
 function liveKey(o: BoardOrder): string {
   return [o.status, o.paymentStatus, o.lastStepAt, o.paidAmount].join('|');
-}
-
-function boardShape(o: OwnerOrder): BoardOrder {
-  return {
-    id: o.id,
-    token: o.token,
-    orderNo: o.orderNo,
-    type: o.type,
-    status: o.status,
-    paymentStatus: o.paymentStatus,
-    paymentMethod: o.paymentMethod,
-    scheduledAt: o.scheduledAt,
-    placedAt: o.placedAt,
-    customerName: o.customerName,
-    isFirstOrder: o.isFirstOrder,
-    isMember: o.isMember,
-    hasReward: o.rewardTitle !== null,
-    itemsSummary: o.lines.map((l) => `${l.qty} × ${l.name}`).join(', '),
-    total: o.totals.total,
-    dueAt: o.dueAt,
-    startBy: o.startBy,
-    pickupCode: o.pickupCode,
-    seenAt: o.seenAt,
-    lines: o.lines.slice(0, 8).map((l) => ({
-      qty: l.qty,
-      name: l.name,
-      variantLabel: l.variantLabel,
-      optionLabels: l.optionLabels,
-      note: l.note || null,
-      photo: null,
-    })),
-    moreLines: Math.max(0, o.lines.length - 8),
-    note: o.note,
-    ownerNote: o.ownerNote,
-    deliveryArea: null,
-    lastStepAt: o.lastStepAt,
-    expiresAt: o.expiresAt,
-    memberStamps: null,
-    // The face shows once the card loads; the link opens with initials.
-    customerAvatar: null,
-    source: o.source,
-    paidAmount: o.paidAmount,
-  };
 }
 
 /** The one money row after Subtotal on the panel's slip: the delivery fee, else the discount (12-08). */
@@ -239,12 +187,10 @@ export interface OrderPanelProps {
   shopName: string;
   // The Calendar asked for Change time on a day (an order dropped where its time isn't open, T86).
   timeRequest?: { orderId: string; day: string } | null | undefined;
-  // Order or Chat (T87); the address keeps it, so the Chats list can open an order on its chat.
+  // Order or Chat (T87); the address keeps it, so a link can open an order on its chat.
   tab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
   onClose: () => void;
-  // Set when the chat was opened from the Chats list: Back to chats and the next waiting chat (T112).
-  chatNav?: ChatNav | null | undefined;
 }
 
 export type PanelTab = 'order' | 'chat';
@@ -282,7 +228,6 @@ export function OrderPanel({
   tab,
   onTabChange,
   onClose,
-  chatNav,
 }: OrderPanelProps) {
   // Keep the last order while the panel slides away.
   const [lastId, setLastId] = React.useState(orderId);
@@ -386,11 +331,8 @@ export function OrderPanel({
                 order={order}
                 detail={detail}
                 close={<CloseButton onClose={onClose} />}
-                back={chatNav ? <BackToChatsButton onBack={chatNav.onBack} /> : undefined}
+                className="border-b px-4 pt-1 pb-3 md:pt-3"
               />
-              {chatNav?.next ? (
-                <NextWaitingChat next={chatNav.next} onNext={chatNav.onNext} />
-              ) : null}
               <PanelTabs order={order} />
             </>
           ) : order ? (

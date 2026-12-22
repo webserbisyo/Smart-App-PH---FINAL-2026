@@ -6,7 +6,7 @@ import { Spinner } from '@smartapp/ui/components/spinner';
 import type { Point } from '@smartapp/ui/compositions/celebrate';
 import { MemberAvatar } from './member-rows.js';
 import { StampDots } from './stamp-dots.js';
-import { originOf } from './use-counter-actions.js';
+import { originOf } from '@/app/members/use-counter-actions';
 import { lastInLabel } from './when.js';
 
 const W = membersWords;

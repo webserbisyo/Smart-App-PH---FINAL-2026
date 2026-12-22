@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { CalendarDaysIcon, PlusIcon, UserIcon } from 'lucide-react';
-import { manilaDate, vocab, words } from '@smartapp/core';
+import { CalendarDaysIcon, PlusIcon, StoreIcon, UserIcon } from 'lucide-react';
+import { manilaDate, needsProofCheck, vocab, words } from '@smartapp/core';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 import { useOpenOrders, useStorefront } from '@smartapp/data';
 import { calendarLink } from './orders/calendar-link.js';
@@ -17,7 +17,7 @@ import { storefrontUrl } from './shop-link.js';
 
 export { storefrontUrl };
 
-function navLink(to: NavPath | '/settings/account' | '/orders/new') {
+function navLink(to: NavPath | '/settings/account' | '/orders/new' | '/more') {
   return createElement(Link, { to, preload: 'intent' });
 }
 
@@ -26,6 +26,8 @@ export interface NavItems {
   more: NavItem[];
   // dock + more, in order: the sidebar and rail list.
   all: NavItem[];
+  // Your shop (T192): the phone page behind the owner's picture.
+  yourShop: NavItem;
   viewMyShop: NavItem;
   shareMyShop: NavItem;
   account: NavItem;
@@ -45,6 +47,8 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
   const shopVocab = vocab(shop.kind);
   const { data: openOrders } = useOpenOrders(shop.slug);
   const openCount = openOrders?.length ?? 0;
+  // Payment photos waiting for the owner's check: the red number on Messages (T192).
+  const toCheck = (openOrders ?? []).filter(needsProofCheck).length;
   const { data: storefront } = useStorefront(shop.slug);
   const takesLater = (storefront?.storefront.daysAhead ?? 1) > 1;
   const today = manilaDate(new Date());
@@ -55,7 +59,8 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
   const all = NAV.map((def): NavItem & { placement: string } => {
     const icon = def.icon === 'catalog' ? CATALOG_ICONS[shopVocab.catalogIcon] : def.icon;
     const label = def.words === 'catalog' ? words.nav.catalog(shop.kind) : words.nav[def.words];
-    const count = def.id === 'orders' && openCount > 0 ? openCount : undefined;
+    const n = def.id === 'orders' ? openCount : def.id === 'messages' ? toCheck : 0;
+    const count = n > 0 ? n : undefined;
     return {
       id: def.id,
       label,
@@ -64,6 +69,13 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       active: isActivePath(pathname, def.path),
       placement: def.placement,
       count,
+      countTone: def.id === 'messages' ? 'alert' : undefined,
+      countText:
+        count === undefined
+          ? undefined
+          : def.id === 'messages'
+            ? words.nav.messagesCount(count)
+            : words.nav.ordersCount(count),
       featured: 'featured' in def ? def.featured : undefined,
     };
   });
@@ -72,9 +84,16 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
     all,
     dock: all.filter((item) => item.placement === 'dock'),
     more: all.filter((item) => item.placement === 'more'),
+    yourShop: {
+      id: 'your-shop',
+      label: words.nav.yourShop,
+      icon: createElement(StoreIcon),
+      link: navLink('/more'),
+      active: isActivePath(pathname, '/more'),
+    },
     viewMyShop: {
       id: 'view-my-shop',
-      label: words.nav.viewMyShop,
+      label: words.nav.viewShop,
       icon: createElement(FOOTER_ICONS.viewMyShop),
       link: createElement('a', {
         href: storefrontUrl(shop.slug),
@@ -85,7 +104,7 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
     },
     shareMyShop: {
       id: 'share-my-shop',
-      label: words.nav.shareMyShop,
+      label: words.nav.share,
       icon: createElement(FOOTER_ICONS.shareMyShop),
       link: createElement('button', { type: 'button', onClick: onShare }),
       active: false,

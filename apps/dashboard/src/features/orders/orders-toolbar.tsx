@@ -1,203 +1,63 @@
 import * as React from 'react';
-import {
-  BellIcon,
-  BellOffIcon,
-  CalendarDaysIcon,
-  ClockIcon,
-  KanbanSquareIcon,
-  ListIcon,
-  MoreHorizontalIcon,
-  PlusIcon,
-} from 'lucide-react';
+import { CalendarDaysIcon, KanbanSquareIcon, ListIcon } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import { newOrderWords, ordersWords } from '@smartapp/core';
-import { Button } from '@smartapp/ui/components/button';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@smartapp/ui/components/dropdown-menu';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@smartapp/ui/components/tooltip';
-import { notify } from '@smartapp/ui/compositions/notify';
-import { cn } from 'cn';
-import { SearchField } from '@/app/search-field';
-import { useSearchText } from '@/app/use-search-text';
+import { ordersWords, words } from '@smartapp/core';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { BusyMenu } from '@/app/orders/busy-menu';
+import { SoundButton } from '@/app/orders/sound-button';
+import { PageHead } from '@/app/shell/page-bar';
 import { BookingRulesSheet } from './booking-rules-sheet.js';
-import { BusyMenu } from './busy-menu.js';
 import type { OrderView } from './search.js';
-
-export interface OrdersToolbarProps {
-  slug: string;
-  view: OrderView;
-  // The views this shop has (Bookings only when it takes orders ahead).
-  views: readonly OrderView[];
-  onViewChange: (view: OrderView) => void;
-  query: string;
-  onQueryChange: (q: string) => void;
-  soundOn: boolean;
-  onSoundChange: (on: boolean) => void;
-  // Phones: the Chats button sits in this row instead of floating over the orders (T93).
-  chats?: React.ReactNode;
-}
 
 const VIEW_ICON = { board: KanbanSquareIcon, list: ListIcon, bookings: CalendarDaysIcon } as const;
 
 /**
- * The one toolbar row (D2): Board, List and Bookings, search, sound, Busy and "⋯". On phones the search folds into an
- * icon and opens over the row, so the first order stays near the top.
+ * Orders' one top row (T192): Board, List and Calendar beside the title, with the bell and Busy at the end.
+ * Find (the top bar's magnifier, or "/") searches every order, so this row has no search box. A phone keeps
+ * the three views only; the bell and Busy are on Your shop, behind the owner's picture.
  */
 export function OrdersToolbar({
   slug,
   view,
   views,
-  onViewChange,
-  query,
-  onQueryChange,
-  soundOn,
-  onSoundChange,
-  chats,
-}: OrdersToolbarProps) {
-  // The box keeps its own letters; the address follows after a short pause (T158).
-  const [text, setText] = useSearchText(query, onQueryChange);
+}: {
+  slug: string;
+  view: OrderView;
+  // The views this shop has (the Calendar only when it takes orders ahead).
+  views: readonly OrderView[];
+}) {
   const [timesOpen, setTimesOpen] = React.useState(false);
-
-  const search = (
-    <SearchField
-      value={text}
-      onChange={setText}
-      placeholder={ordersWords.toolbar.searchPlaceholder}
-      clearLabel={ordersWords.toolbar.clearSearch}
-      ariaLabel={ordersWords.toolbar.searchLabel}
-      className="w-full"
-    />
-  );
-
-  const SoundIcon = soundOn ? BellIcon : BellOffIcon;
-  const toggleSound = () => {
-    onSoundChange(!soundOn);
-    notify({
-      title: soundOn ? ordersWords.toolbar.soundTurnedOff : ordersWords.toolbar.soundTurnedOn,
-      tone: 'info',
-    });
-  };
+  const phone = useFormFactor() === 'phone';
+  const tabs = views.map((id) => {
+    const Icon = VIEW_ICON[id];
+    return {
+      id,
+      label: ordersWords.views[id],
+      icon: <Icon aria-hidden="true" />,
+      active: id === view,
+      link: (
+        <Link to="/orders" search={(prev: Record<string, unknown>) => ({ ...prev, view: id })} />
+      ),
+    };
+  });
 
   return (
-    // Phones (T190): Board, List and Calendar with their words on their own full-width row, then the
-    // search box and the tools; a laptop keeps one row.
-    <div className="flex flex-col gap-2 md:flex-row md:items-center" data-slot="orders-toolbar">
-      <ToggleGroup
-        value={[view]}
-        onValueChange={(value) => {
-          const next = views.find((v) => v === value[0]);
-          if (next) onViewChange(next);
-        }}
-        aria-label={ordersWords.views.label}
-        spacing={1}
-        className={cn(
-          'grid w-full rounded-xl border border-border/60 bg-muted/60 p-1 md:flex md:w-auto md:shrink-0',
-          views.length === 3 ? 'grid-cols-3' : 'grid-cols-2',
-        )}
-      >
-        {views.map((v) => {
-          const Icon = VIEW_ICON[v];
-          return (
-            <ToggleGroupItem
-              key={v}
-              value={v}
-              className="h-10 min-w-0 gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-xs md:h-7 md:aria-pressed:text-foreground"
-            >
-              <Icon aria-hidden="true" />
-              {ordersWords.views[v]}
-            </ToggleGroupItem>
-          );
-        })}
-      </ToggleGroup>
-
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 md:gap-2">
-        <div className="min-w-0 flex-1 md:max-w-sm">{search}</div>
-
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {chats ? <div className="md:hidden">{chats}</div> : null}
-
-          {/* Laptop and tablet: New order next to the tools; phones use the dock's + (T111). */}
-          <Button
-            className="hidden h-9 gap-1.5 font-semibold md:inline-flex"
-            aria-keyshortcuts={newOrderWords.shortcut}
-            nativeButton={false}
-            render={<Link to="/orders/new" />}
-          >
-            <PlusIcon aria-hidden="true" />
-            {newOrderWords.title}
-          </Button>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-pressed={soundOn}
-                  aria-label={soundOn ? ordersWords.toolbar.soundOn : ordersWords.toolbar.soundOff}
-                  onClick={toggleSound}
-                  className={cn(
-                    'relative hidden size-11 md:inline-flex md:size-9',
-                    !soundOn && 'text-muted-foreground',
-                  )}
-                >
-                  <SoundIcon />
-                  {!soundOn ? (
-                    <span className="absolute top-2 right-2 size-2 rounded-full bg-warning md:top-1.5 md:right-1.5" />
-                  ) : null}
-                </Button>
-              }
-            />
-            <TooltipContent>
-              {soundOn ? ordersWords.toolbar.soundOn : ordersWords.toolbar.soundOff}
-            </TooltipContent>
-          </Tooltip>
-
-          <BusyMenu slug={slug} />
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={ordersWords.toolbar.more}
-                  className="relative size-11 md:size-9"
-                >
-                  <MoreHorizontalIcon />
-                  {/* Phones keep the sound switch in this menu; the dot says it is off. */}
-                  {!soundOn ? (
-                    <span className="absolute top-2 right-2 size-2 rounded-full bg-warning md:hidden" />
-                  ) : null}
-                </Button>
-              }
-            />
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuCheckboxItem
-                checked={soundOn}
-                onCheckedChange={toggleSound}
-                className="md:hidden"
-              >
-                <SoundIcon />
-                {ordersWords.toolbar.orderSound}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuItem onClick={() => setTimesOpen(true)}>
-                <ClockIcon />
-                {ordersWords.toolbar.orderTimes}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
+    <>
+      <PageHead
+        title={words.screens.orders.title}
+        tabs={tabs}
+        tabsLabel={ordersWords.views.label}
+        fillTabs={phone}
+        actions={
+          phone ? undefined : (
+            <>
+              <SoundButton />
+              <BusyMenu slug={slug} onOrderTimes={() => setTimesOpen(true)} />
+            </>
+          )
+        }
+      />
       <BookingRulesSheet open={timesOpen} onOpenChange={setTimesOpen} slug={slug} />
-    </div>
+    </>
   );
 }

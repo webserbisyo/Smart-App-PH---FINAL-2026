@@ -58,3 +58,17 @@ export function periodOf(iso: string): 'morning' | 'afternoon' | 'evening' {
   if (hour < 17) return 'afternoon';
   return 'evening';
 }
+
+/** "Today, 10:30 AM", "Yesterday, 9:12 PM", "Tomorrow, 4 PM", else "Thu 24 Dec, 4:30 PM": any day (T192). */
+export function whenAnyDay(iso: string, today: string): string {
+  const day = manilaDate(iso);
+  const label =
+    day === today
+      ? ordersWords.when.today
+      : day === addDays(today, 1)
+        ? ordersWords.when.tomorrow
+        : day === addDays(today, -1)
+          ? ordersWords.when.yesterday
+          : formatManila(iso, 'date');
+  return `${label}, ${formatClock(iso)}`;
+}

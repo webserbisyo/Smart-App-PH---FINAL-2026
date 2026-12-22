@@ -12,7 +12,7 @@ import {
   ItemTitle,
 } from '@smartapp/ui/components/item';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import { cn } from 'cn';
 import { SETTINGS_GROUPS } from '../sections.js';
 import { useSettingsSections } from '../use-sections.js';
@@ -33,7 +33,7 @@ export function SettingsIndexScreen() {
 
   return (
     <div className="flex min-h-full flex-col pb-24">
-      <PageHeader title={settingsWords.title} />
+      <PageHead title={settingsWords.title} />
       <nav
         aria-label={settingsWords.sections}
         className="flex w-full max-w-3xl flex-col gap-6 px-4 pt-3 md:px-6 md:pt-6"

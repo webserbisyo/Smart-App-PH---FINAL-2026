@@ -38,7 +38,7 @@ For banner words over a photo (decision R42): `scrim` (a near-black fade, the sa
 
 ## Smart App PH brand (dashboard and login only, decision T35)
 
-`tokens.css` sets the same token names again under `:root[data-app='dashboard']` (and `.dark`), so every installed part takes the brand with no class changes; the storefront never matches it. Values (light): page `#F9FAFD`, cards white, side nav `#F1F3F9`, text ink `#0B1633`, muted text `#5C6372`, quiet fills `#EDF0F6`, borders `#E0E3EA`, control edges `#83899A` (3:1), primary logo blue `#0047FF` (dark `#6497FF`), `member` = mint `#2DE8B3` with ink text (stamps and rewards only), radius 12 px.
+`tokens.css` sets the same token names again under `:root[data-app='dashboard']` (and `.dark`), so every installed part takes the brand with no class changes; the storefront never matches it. Values (light): page `#F9FAFD`, cards white, side nav `#F1F3F9`, text ink `#0B1633`, muted text `#5C6372`, quiet fills `#EDF0F6`, borders `#E0E3EA`, control edges `#83899A` (3:1), primary logo blue `#0047FF` (dark: button `#2F62F5` with white text, words `#7EA6FF`, T192), `member` = mint `#2DE8B3` with ink text (stamps and rewards only), radius 12 px.
 
 **Surface layers (decision T97; dark one step deeper in T191).** Neutral black, grey, off-white and white layers instead of navy fills; the brand blue, mint and logo gradient stay as accents. Each surface sits on the layer below it; every step is at least 0.025 L apart (checked by the contrast test).
 
@@ -112,6 +112,10 @@ One colour per board stage, each with a solid (`stage-*`: dots, column bars, rin
 | Done              | `stage-done`      | `oklch(0.62 0.02 265)` / `0.95 0.008 265` / `0.45 0.03 260`  | `0.6 0.02 265` / `0.33 0.03 262` / `0.86 0.015 265` | `circle-check`                     |
 
 Every `*-text` on its `*-soft` and on `card` is at least 6:1 in both themes (`packages/ui/test/tokens-contrast.test.ts`). The classes live once in `apps/dashboard/src/app/orders/stage.ts`.
+
+### Blue and red ink (dark dashboard, decision T192)
+
+In the dark dashboard `primary` is a deep blue that carries white text (buttons, counts, the dock's +), too deep to read as words on a dark page. `text-primary` and `text-destructive` therefore take `--primary-ink` and `--destructive-ink` there by themselves (`--text-color-*` in `globals.css`); everywhere else they are the fill's own colour, and a shop's preview sets the ink to the shop colour. `primary-soft` is the quiet blue behind the open place in the menu and the open row in a list; words on it use `text-primary`.
 
 ### Order type colours (dashboard Orders, decision T191)
 

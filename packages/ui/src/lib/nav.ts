@@ -11,6 +11,10 @@ export interface NavItem {
   link: ReactElement;
   active: boolean;
   count?: number | undefined;
+  // Red for work that waits on the owner (Messages, T192); the brand blue otherwise.
+  countTone?: 'alert' | undefined;
+  // What the number means, for screen readers ("4 to check").
+  countText?: string | undefined;
   // The one link we want owners to notice (My App, T113): a slow moving border around it.
   featured?: boolean | undefined;
 }

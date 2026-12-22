@@ -93,7 +93,7 @@ export const MemberAccountSchema = z.object({
   // Prize claims (custom prizes), newest first: the code and QR the counter checks.
   claims: z.array(RewardClaimSchema),
   // The member's picture (T95), the same shape as the owner's; null until they pick one (the shop then
-  // shows defaultMemberFace).
+  // shows defaultMemberPicture, the first letter of their name).
   avatar: OwnerAvatarSchema.nullable().default(null),
   // The welcome stamp waits until this member turns on notifications on a phone (T141): true while the card
   // is On, gives a welcome stamp and this member has not had one.

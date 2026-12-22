@@ -42,7 +42,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
@@ -161,7 +161,7 @@ export function PrizeClaimsScreen() {
 
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHeader title={words.screens.members.title} tabs={tabs} />
+      <PageHead title={words.screens.members.title} tabs={tabs} />
       <main className="flex-1 px-4 pt-3 md:px-6 md:pt-4">
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />} className="mb-3">

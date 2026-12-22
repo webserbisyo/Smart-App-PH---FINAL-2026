@@ -5,8 +5,9 @@ import { Checkbox } from '@smartapp/ui/components/checkbox';
 import { CatalogPhoto } from '../catalog-photo.js';
 import { ItemStatusBadges, LabeledSwitch } from '../item-row.js';
 import { ItemMenu } from './item-menu.js';
-import { isItemSoldOut, type ItemActions } from './item-actions.js';
+import type { ItemActions } from './item-actions.js';
 import { cn } from 'cn';
+import { isItemSoldOut } from '@/app/catalog/sold-out';
 
 export interface ItemsGridProps {
   items: OwnerItem[];

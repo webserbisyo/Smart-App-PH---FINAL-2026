@@ -228,7 +228,7 @@ export class MembersService {
     return member ? this.accounts.account(member, await this.shops.stampCard()) : null;
   }
 
-  /** The member's picture (T95); null goes back to the Fun face the shop gives. */
+  /** The member's picture (T95); null goes back to their first letter. */
   async saveAvatar(
     slug: string,
     user: CallerUser | null,

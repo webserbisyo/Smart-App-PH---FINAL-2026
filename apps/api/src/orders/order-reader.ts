@@ -4,7 +4,7 @@ import {
   chatKey,
   ChatSummarySchema,
   chatLock,
-  defaultMemberFace,
+  defaultMemberPicture,
   formatPeso,
   isTransfer,
   lastLine,
@@ -245,7 +245,7 @@ export class OrderReader {
         : await tx
             .select({
               id: members.id,
-              email: members.email,
+              name: members.name,
               avatar: members.avatar,
               erasedAt: members.erasedAt,
             })
@@ -475,7 +475,7 @@ export class OrderReader {
         customerAvatar: live
           ? avatar?.success
             ? avatar.data
-            : defaultMemberFace(live.email ?? live.id)
+            : defaultMemberPicture(live.name)
           : null,
         lastStepAt: iso(row.lastStepAt),
         photos,
@@ -585,6 +585,8 @@ export class OrderReader {
       orderId: view.id,
       orderNo: view.receipt.orderNo,
       status: view.receipt.status,
+      type: view.receipt.type,
+      total: view.receipt.totals.total,
       customerName: view.receipt.customerName,
       customerPhone: view.row.customerPhone || null,
       isMember: view.isMember,

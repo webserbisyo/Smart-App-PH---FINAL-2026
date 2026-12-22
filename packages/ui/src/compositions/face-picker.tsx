@@ -10,6 +10,7 @@ import {
   faceWords,
   ownerAvatarFile,
   personInitials,
+  personLetter,
   type AvatarTheme,
   type FaceRecipe,
   type OwnerAvatar,
@@ -54,6 +55,7 @@ export function FacePicker({
   value,
   name,
   startStyle = 'soft',
+  oneLetter = false,
   onChange,
   className,
 }: {
@@ -61,6 +63,8 @@ export function FacePicker({
   name: string;
   // The style shown first when `value` is a photo.
   startStyle?: OwnerAvatarStyle | undefined;
+  // A member shows the first letter of their name (T192); an owner shows their initials.
+  oneLetter?: boolean | undefined;
   onChange: (avatar: OwnerAvatar) => void;
   className?: string | undefined;
 }) {
@@ -132,7 +136,9 @@ export function FacePicker({
       </Scroller>
 
       {style === 'initials' ? (
-        <p className="text-sm text-muted-foreground">{W.initialsLine(personInitials(name))}</p>
+        <p className="text-sm text-muted-foreground">
+          {oneLetter ? W.letterLine(personLetter(name)) : W.initialsLine(personInitials(name))}
+        </p>
       ) : recipe ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

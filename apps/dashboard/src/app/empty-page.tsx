@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@smartapp/ui/components/empty';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from './shell/page-bar.js';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 
 // Page header plus the installed Empty: every MVP A page until it gets real data.
@@ -17,7 +17,7 @@ export function EmptyPage({
 }) {
   return (
     <>
-      <PageHeader title={title} tabs={tabs} />
+      <PageHead title={title} tabs={tabs} />
       <div className="flex flex-1 flex-col p-4 md:p-6">
         <Empty className="border border-dashed border-border">
           <EmptyHeader>

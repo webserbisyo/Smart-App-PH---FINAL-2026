@@ -451,6 +451,14 @@ describe('ownerOrders mock adapter', () => {
     const chats = await store.ownerOrders.listChats({ slug });
     expect(chats.length).toBeGreaterThan(0);
     for (const chat of chats) expect(ChatSummarySchema.safeParse(chat).success).toBe(true);
+    // The Messages list draws the order type and the total of each chat (T192).
+    const board = await store.ownerOrders.listOrders({ slug, open: true });
+    for (const chat of chats) {
+      const order = board.find((o) => o.id === chat.orderId);
+      if (!order) continue;
+      expect(chat.type).toBe(order.type);
+      expect(chat.total).toBe(order.total);
+    }
     const firstDone = chats.findIndex((c) => c.waitingSince === null);
     if (firstDone >= 0) expect(chats.slice(firstDone).every((c) => !c.waitingSince)).toBe(true);
 

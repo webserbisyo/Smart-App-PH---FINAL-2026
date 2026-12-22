@@ -75,7 +75,7 @@ import { ShopLookTheme } from '@/app/shop-look';
 import { AdjustDialog } from './adjust-dialog.js';
 import { MemberAvatar } from './member-rows.js';
 import { daysSince, lastInLabel } from './when.js';
-import { originOf } from './use-counter-actions.js';
+import { originOf } from '@/app/members/use-counter-actions';
 
 const W = membersWords;
 

@@ -147,6 +147,8 @@ export const words = {
   nav: {
     home: 'Home',
     orders: 'Orders',
+    // Payment photos and order chats, their own page (T192: was the floating Chats button on Orders).
+    messages: 'Messages',
     catalog: (kind: ShopKind) => vocab(kind).catalog,
     members: 'Members',
     // The shop's own app, the main thing we sell (T113: was Editor).
@@ -162,6 +164,17 @@ export const words = {
     // Under Orders in the sidebar, for shops that take orders for later days (T85).
     calendar: 'Calendar',
     calendarCount: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'} for later days`,
+    // The numbers on Orders and Messages, for screen readers (T192).
+    ordersCount: (n: number) => `${n} open`,
+    messagesCount: (n: number) => `${n} to check`,
+    // The two small buttons at the foot of the laptop menu (T192).
+    viewShop: 'View shop',
+    share: 'Share',
+    find: 'Find',
+    findKey: '/',
+    findLabel: 'Find an order, member or item',
+    // The phone's page behind the owner's picture (T192).
+    yourShop: 'Your shop',
   },
   shell: {
     myShop: 'My shop',
@@ -2125,6 +2138,7 @@ export const ordersWords = {
     label: (type: OrderType) => (type === 'delivery' ? 'Delivery time' : 'Pickup time'),
     today: 'Today',
     tomorrow: 'Tomorrow',
+    yesterday: 'Yesterday',
     inDays: (n: number) => `In ${n} days`,
     change: 'Change',
     changeAria: 'Change the day or time',
@@ -2133,17 +2147,10 @@ export const ordersWords = {
     stillOpen: (day: string) => `Still open from ${day}. Move it, mark it done or cancel it.`,
   },
   toolbar: {
-    searchPlaceholder: 'Search name, phone, # or code',
-    searchLabel: 'Search orders',
-    openSearch: 'Search orders',
-    closeSearch: 'Close search',
-    clearSearch: 'Clear search',
     soundOn: 'Order sound is on. Tap to turn it off.',
     soundOff: 'Order sound is off. Tap to turn it on.',
     soundTurnedOn: 'Order sound on',
     soundTurnedOff: 'Order sound off',
-    orderSound: 'Order sound',
-    more: 'More',
     orderTimes: 'Order times',
   },
   // The floating Messenger button on Orders (T81): the Page inbox, with the open order copied to paste.
@@ -2184,8 +2191,6 @@ export const ordersWords = {
       approved: 'Approved',
       rejected: 'Not approved',
     },
-    checkHint: (amount: string, method: string) =>
-      `Check ${amount} in your own ${method} app before you approve.`,
     approve: (amount: string) => `Approve ${amount}`,
     approving: 'Approving…',
     approved: 'Payment approved',
@@ -2202,31 +2207,14 @@ export const ordersWords = {
     used: (n: number, max: number) => `${n} of ${max} photos used`,
     checkPayment: 'Check payment photo',
     openChat: 'Open chat',
-    // The Chats list behind the floating button (T87).
+    // The lines of a chat in the Messages list (T87, its own page since T192).
     list: {
-      title: 'Chats',
-      subtitle: 'Payment photos and your answers, newest first. Waiting ones on top.',
-      fab: 'Chats',
-      fabWaiting: (n: number) => `Chats, ${n} waiting`,
-      close: 'Close chats',
-      waiting: (minutes: number) =>
-        minutes < 60
-          ? `Waiting ${Math.max(1, minutes)} min`
-          : `Waiting ${Math.floor(minutes / 60)} h ${minutes % 60} min`,
-      unseen: (n: number) => `${n} new`,
-      orderNo: (no: string) => `Order ${no}`,
       lastPhoto: 'Sent a payment photo',
       lastYou: (text: string) => `You: ${text}`,
-      empty: 'No chats yet',
+      empty: 'No messages yet',
       emptyHint: 'When a customer sends a payment photo, it shows up here.',
-      error: 'Couldn’t load your chats.',
+      error: 'Couldn’t load your messages.',
       tryAgain: 'Try again',
-      messengerInbox: 'Messenger inbox',
-      messengerHint: 'Questions about orders come in on Messenger for now.',
-      // Inside a chat opened from this list (T112).
-      back: 'Back to chats',
-      next: 'Next waiting',
-      nextOpen: (name: string) => `Open the next waiting chat, ${name}`,
     },
   },
   typeCards: {
@@ -2627,6 +2615,9 @@ export const ordersWords = {
     // The Paid to filter from Home's money rows (T84).
     paidTo: (place: string) => `Paid to ${place}`,
     paidToClear: (place: string) => `Show all payments, not only ${place}`,
+    // Orders for one name or number, from a link (T192); Find does the searching now.
+    showing: (text: string) => `Showing “${text}”`,
+    showingClear: (text: string) => `Show all orders, not only “${text}”`,
     shareMyShop: 'Share my shop',
     errorBoard: 'Couldn’t load orders.',
     errorList: 'Couldn’t load these orders.',
@@ -2650,6 +2641,89 @@ export const ordersWords = {
 
 // Pushes and emails the API sends (launch phase 5, T117). Its own export, so no page carries these words.
 // Customers see the shop's name as the title; the owner's alerts never carry a customer's phone or address.
+// The Messages page (T192): payment photos to check and every order chat, with the order beside it.
+export const messagesWords = {
+  tabsLabel: 'Which messages',
+  toCheck: 'To check',
+  all: 'All',
+  earlier: 'Earlier',
+  listLabel: 'Messages',
+  clear: 'No photos to check',
+  clearHint: 'A new payment photo shows up here with the time it has waited.',
+  // How long a photo has waited: "8 min", "1 hr 10", "2 days".
+  waited: (minutes: number) => {
+    const m = Math.max(1, minutes);
+    if (m < 60) return `${m} min`;
+    if (m < 24 * 60) return `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60}` : ''}`;
+    const days = Math.floor(m / (24 * 60));
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
+  },
+  waitedLabel: (text: string) => `Waiting ${text}`,
+  pick: 'Pick a message',
+  pickHint: 'The photo, the order and your answer open here.',
+  notFound: 'This chat has moved',
+  notFoundHint: 'It may be an older order. Look for it in Orders.',
+  seeOrder: 'See order',
+  items: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
+  order: 'The order',
+  total: 'Total',
+  line: (qty: number, name: string) => `${qty} × ${name}`,
+  fullOrder: 'Open the full order',
+  findFirst: (amount: string, method: string) => `Find ${amount} in your own ${method} app first.`,
+  next: (name: string, left: number) => `After this: ${name}, ${left} left`,
+  messengerInbox: 'Open Messenger inbox',
+  // Our own chat with the shop about its plan.
+  team: 'Smart App PH',
+  teamLetter: 'S',
+};
+
+// Find (T192): one search for orders on any day, members and the menu, from every page.
+export const findWords = {
+  title: 'Find',
+  placeholder: 'Name, mobile, order or item',
+  label: 'Find an order, member or item',
+  clear: 'Clear',
+  close: 'Close',
+  orders: 'Orders, any day',
+  members: 'Members',
+  seeAllOrders: (n: number) => `See all ${n} orders`,
+  seeAllMembers: (n: number) => `See all ${n} members`,
+  hint: 'Orders from any day, members and your items, all from here.',
+  hintScan: 'You can also paste or scan a receipt QR.',
+  none: (q: string) => `Nothing found for “${q}”`,
+  noneHint: 'Try a first name, the last 4 digits of the mobile, or the order number.',
+  searching: 'Searching',
+  orderLine: (no: string, when: string, total: string) => `${no} · ${when} · ${total}`,
+  stamps: (have: number, goal: number) => `${have} of ${goal} stamps`,
+  stamp: 'Stamp',
+  stampFor: (name: string) => `Give ${name} a stamp`,
+  addOn: (price: string) => `Add-on · ${price}`,
+  available: 'Available',
+  soldOut: 'Sold out',
+  hidden: 'Hidden',
+  results: (n: number) => `${n} ${n === 1 ? 'result' : 'results'}`,
+  booked: 'Booked',
+  shownFor: (q: string) => `Showing “${q}”`,
+  stopShowing: (q: string) => `Stop showing only “${q}”`,
+};
+
+// Your shop (T192): the phone page behind the owner's picture, with what the dock has no room for.
+export const shopMenuWords = {
+  viewShop: 'View shop',
+  shareQr: 'Share QR',
+  items: (n: number, soldOut: number) =>
+    `${n} ${n === 1 ? 'item' : 'items'}${soldOut > 0 ? ` · ${soldOut} sold out` : ''}`,
+  appLine: 'Logo, colours and home page',
+  appDraft: 'Changes not live yet',
+  settingsLine: 'Hours, delivery, payments',
+  sound: 'Order sound',
+  soundLine: 'Rings for each new order',
+  dark: 'Dark mode',
+  darkLine: 'On this phone',
+  account: 'My account',
+  accountLine: 'Name, picture, email, password',
+};
+
 export const pushWords = {
   // The worker shows this when a push can't be read: an iPhone drops a subscription that shows nothing (X9).
   fallbackTitle: 'New update',

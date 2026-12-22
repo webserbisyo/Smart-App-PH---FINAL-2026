@@ -25,7 +25,6 @@ import {
   formatClock,
   formatManila,
   formatPeso,
-  planReminderOf,
   settingsWords,
   words,
   type BillingMessage,
@@ -59,6 +58,7 @@ import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
+import { dayText, reminderText } from './billing-preview.js';
 import { useImageUpload } from './image-upload-row.js';
 import { useOnlineStatus } from './use-online-status.js';
 
@@ -69,11 +69,6 @@ const GROUP_GAP_MS = 5 * 60_000;
 // Payment photos are kept at 1600 px on the longest side (T65), like the Pay form's screenshot.
 const PROOF_SIDE = 1600;
 const LOGO = '/brand/smartappph-mark-gradient.webp';
-
-/** A Manila day (YYYY-MM-DD) as "Fri 13 Nov". */
-export function dayText(date: string): string {
-  return formatManila(new Date(`${date}T12:00:00+08:00`), 'date');
-}
 
 // The phone's own copy of a photo it just sent, shown until the server's address comes back (T107).
 const localPhotos = new Map<string, string>();
@@ -935,46 +930,4 @@ export function BillingChat({
       <div className="shrink-0 border-t pt-3">{composer}</div>
     </div>
   );
-}
-
-/** The chat's newest line in a few words, for the phone's card (T107). */
-export function billingPreview(
-  m: BillingMessage | undefined,
-  payments: readonly PlanPayment[],
-): string {
-  if (!m) return W.emptyLine;
-  switch (m.kind) {
-    case 'photo':
-      return W.preview.photo;
-    case 'payment': {
-      const p = payments.find((x) => x.id === m.paymentId);
-      return p ? W.preview.payment(formatPeso(p.amount)) : W.preview.photo;
-    }
-    case 'approved': {
-      const p = payments.find((x) => x.id === m.paymentId);
-      return W.approved(p ? dayText(p.coversUntil) : '');
-    }
-    case 'rejected':
-      return W.rejected(m.reason ? W.reasons[m.reason] : '');
-    case 'extra_days':
-      return W.extraDays(m.days ?? 1);
-    case 'reminder':
-      return reminderText(m.text);
-    case 'not_yet':
-      return W.notYet(m.text ?? '');
-    case 'voided':
-      return W.voided(m.text ?? '');
-    case 'support':
-      return W.support;
-    case 'live':
-      return W.live;
-    case 'note':
-      return m.text ?? '';
-  }
-}
-
-/** A reminder line says which reminder went out and its day (T162, audit M3); older lines keep "due soon". */
-function reminderText(text: string | null | undefined): string {
-  const r = planReminderOf(text);
-  return r ? W.reminders[r.stage](r.end ? dayText(r.end) : '') : W.reminder;
 }

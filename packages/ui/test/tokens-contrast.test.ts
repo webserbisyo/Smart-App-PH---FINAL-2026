@@ -197,6 +197,24 @@ describe('Smart App PH brand tokens contrast (dashboard, decisions T35 and T97)'
     ['invert', 'invert-foreground'],
     ['focus', 'focus-foreground'],
   ];
+  // The dark dashboard's blue and red words (T192): text-primary and text-destructive use the ink.
+  const darkInk: readonly [string, string][] = [
+    ['background', 'primary-ink'],
+    ['card', 'primary-ink'],
+    ['popover', 'primary-ink'],
+    ['muted', 'primary-ink'],
+    ['primary-soft', 'primary-ink'],
+    ['card', 'destructive-ink'],
+    ['popover', 'destructive-ink'],
+  ];
+  for (const [bg, fg] of darkInk) {
+    it(`dark: ${bg} vs ${fg} >= 4.5:1`, () => {
+      expect(ratio(dark, bg, fg)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+  it('light: primary-soft vs primary >= 4.5:1', () => {
+    expect(ratio(light, 'primary-soft', 'primary')).toBeGreaterThanOrEqual(4.5);
+  });
   const edges: readonly [string, string][] = [
     ['card', 'input'],
     ['background', 'input'],

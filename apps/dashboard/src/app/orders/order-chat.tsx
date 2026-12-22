@@ -3,9 +3,6 @@ import { Link } from '@tanstack/react-router';
 import {
   CalendarClockIcon,
   CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClockIcon,
   IdCardIcon,
   ImageOffIcon,
   LinkIcon,
@@ -22,11 +19,12 @@ import {
   hasReference,
   isFinal,
   isTransfer,
+  manilaDate,
+  messagesWords,
   needsProofCheck,
   ordersWords,
   statusStage,
   words,
-  minutesUntil,
   type BoardOrder,
   type ChatSummary,
   type OrderMessage,
@@ -54,14 +52,15 @@ import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
-import { CUSTOMER_LOOK, CustomerKindChip, customerKind } from './customer-kind.js';
+import { whenAnyDay } from './calendar-days.js';
+import { CustomerKindChip, customerKind } from './customer-kind.js';
 import { orderNoLabel } from './order-ticket-label.js';
 import { stageLabel } from './stage.js';
 import { StageIcon } from './stage-icon.js';
 import { TimeChip } from './time-chip.js';
 import { useNow } from './use-now.js';
 import { useOnlineStatus } from '../use-online-status.js';
-import { CustomerAvatar, customerTitle } from './customer-avatar.js';
+import { CustomerAvatar, OrderMeta, customerTitle } from './customer-avatar.js';
 import { MessengerOrderButton } from './messenger-inbox.js';
 
 const W = ordersWords.chat;
@@ -88,60 +87,50 @@ export function chatWaits(order: BoardOrder): boolean {
 // ---------------------------------------------------------------- who is chatting
 
 /**
- * The Chat tab's header (T87, leaner in T93): who the owner is talking to, with the order in one line under
- * the name. A member wears the mint ring and links to their page; a guest stays grey. The phone, the steps
- * and the receipt stay on the Order tab, so the thread gets the height.
+ * Who the owner is talking to (T87, T192), the same on the Messages page and the order's Chat tab: the
+ * customer with the order type on the corner of their picture, the order in the type's colour under the
+ * name, and its time at the end. A member's chip links to their page.
  */
 export function ChatHeader({
   order,
   detail,
   close,
-  back,
+  hideTime = false,
+  className,
 }: {
   order: BoardOrder;
   detail: OwnerOrder | undefined;
-  close: React.ReactNode;
-  // "Back to chats" when the chat was opened from the Chats list (T112).
-  back?: React.ReactNode | undefined;
+  // A phone's message page says the day and time in the strip under the name.
+  hideTime?: boolean;
+  close?: React.ReactNode;
+  className?: string | undefined;
 }) {
   const now = useNow(30_000);
-  const kind = customerKind(order);
+  const today = manilaDate(now);
   const phone = detail?.customerPhone ?? null;
   return (
-    <div className={cn('flex items-center gap-3 border-b px-4 pt-1 pb-3 md:pt-3', back && 'pl-2')}>
-      {back}
-      <CustomerAvatar
-        order={order}
-        className={cn(order.isMember && 'ring-2 ring-member ring-offset-2 ring-offset-popover')}
-      />
+    <div className={cn('flex min-w-0 items-center gap-3', className)}>
+      <CustomerAvatar order={order} withType size="lg" />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-semibold">{customerTitle(order)}</span>
-          {order.isMember ? (
-            <CustomerKindChip kind={kind} />
-          ) : (
-            <span
-              className={cn(
-                'inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-xs font-semibold',
-                CUSTOMER_LOOK.guest.chip,
-              )}
-            >
-              {order.isFirstOrder ? W.firstOrder : W.guest}
-            </span>
-          )}
+          <span className="truncate font-bold">{customerTitle(order)}</span>
+          {order.isMember || order.isFirstOrder ? (
+            <CustomerKindChip kind={customerKind(order)} className="max-sm:hidden" />
+          ) : null}
         </p>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
-          <span className="min-w-0 truncate">
-            {[
-              orderNoLabel(order.orderNo),
-              ordersWords.types[order.type],
-              formatPeso(order.total),
-              words.shop.paymentMethod[order.paymentMethod],
-            ].join(' · ')}
-          </span>
-          <TimeChip order={order} now={now} />
-        </p>
+        <OrderMeta
+          order={order}
+          when={
+            hideTime
+              ? undefined
+              : manilaDate(order.dueAt) === today
+                ? formatClock(order.dueAt)
+                : whenAnyDay(order.dueAt, today)
+          }
+          className="block"
+        />
       </div>
+      <TimeChip order={order} now={now} className="shrink-0" />
       {order.isMember && phone ? (
         <Button
           variant="ghost"
@@ -150,7 +139,7 @@ export function ChatHeader({
           render={<Link to="/members" search={{ q: phone }} />}
           aria-label={W.memberPage}
           title={W.memberPage}
-          className="size-11 shrink-0 text-primary md:size-9"
+          className="size-11 shrink-0 text-primary max-sm:hidden md:size-9"
         >
           <IdCardIcon aria-hidden="true" />
         </Button>
@@ -161,13 +150,6 @@ export function ChatHeader({
 }
 
 // ---------------------------------------------------------------- moving between chats
-
-/** A chat opened from the Chats list (T112): the way back, and the next chat that waits for an answer. */
-export interface ChatNav {
-  onBack: () => void;
-  next: ChatSummary | null;
-  onNext: (orderId: string) => void;
-}
 
 /** The waiting chat to answer after this one: the one that has waited longest, never the open one. */
 export function nextWaitingChat(
@@ -180,53 +162,6 @@ export function nextWaitingChat(
     if (!best || (best.waitingSince !== null && chat.waitingSince < best.waitingSince)) best = chat;
   }
   return best;
-}
-
-export function BackToChatsButton({ onBack }: { onBack: () => void }) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      onClick={onBack}
-      aria-label={W.list.back}
-      title={W.list.back}
-      className="size-11 shrink-0 md:size-9"
-    >
-      <ChevronLeftIcon aria-hidden="true" />
-    </Button>
-  );
-}
-
-/** One row under the chat header: who waits next and for how long. A tap opens their chat. */
-export function NextWaitingChat({
-  next,
-  onNext,
-}: {
-  next: ChatSummary;
-  onNext: (orderId: string) => void;
-}) {
-  const now = useNow(30_000);
-  const waited = next.waitingSince ? -minutesUntil(next.waitingSince, now) : 0;
-  return (
-    <div className="border-b px-2 py-1">
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => onNext(next.orderId)}
-        aria-label={W.list.nextOpen(next.customerName)}
-        className="h-11 w-full justify-start gap-2 px-2 md:h-9"
-      >
-        <span className="shrink-0 text-xs font-semibold text-muted-foreground">{W.list.next}</span>
-        <span className="min-w-0 truncate font-semibold">{next.customerName}</span>
-        <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-soft-foreground tabular-nums">
-          <ClockIcon aria-hidden="true" className="size-3" />
-          {W.list.waiting(waited)}
-        </span>
-        <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-      </Button>
-    </div>
-  );
 }
 
 // ---------------------------------------------------------------- the thread
@@ -249,9 +184,9 @@ function ProofPhoto({
     <Attachment
       orientation="vertical"
       state={url.isError || broken ? 'error' : 'done'}
-      className="w-full max-w-44"
+      className="w-full max-w-60"
     >
-      <AttachmentMedia variant="image" className="aspect-auto h-56">
+      <AttachmentMedia variant="image" className="aspect-auto h-80">
         {src ? (
           <img
             src={src}
@@ -306,15 +241,8 @@ function CustomerPhoto({
           <StateIcon aria-hidden="true" className={cn('size-3.5', state.className)} />
           <span>{W.photoState[proof.status]}</span>
           <span aria-hidden="true">·</span>
-          <span>{formatClock(at)}</span>
+          <span>{at}</span>
         </MessageFooter>
-        {proof.status === 'pending' && chatWaits(order) ? (
-          // The reminder sits with the photo it is about (T93); the bar below keeps only the two buttons.
-          <p className="flex items-start gap-1.5 rounded-lg bg-warning-soft px-2.5 py-2 text-xs text-warning-soft-foreground">
-            <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            {W.checkHint(formatPeso(order.total), words.shop.paymentMethod[order.paymentMethod])}
-          </p>
-        ) : null}
       </MessageContent>
     </Message>
   );
@@ -344,9 +272,7 @@ function ShopLine({
             {text}
           </BubbleContent>
         </Bubble>
-        <MessageFooter className="tabular-nums">
-          {at ? `${W.you} · ${formatClock(at)}` : W.you}
-        </MessageFooter>
+        <MessageFooter className="tabular-nums">{at ? `${W.you} · ${at}` : W.you}</MessageFooter>
       </MessageContent>
     </Message>
   );
@@ -380,6 +306,7 @@ export function ChatThread({
   active: boolean;
 }) {
   const [zoom, setZoom] = React.useState<string | null>(null);
+  const today = manilaDate(useNow(60_000));
   const end = React.useRef<HTMLDivElement>(null);
   const markSeen = useMarkChatSeen(slug).mutate;
   const seenFor = React.useRef<string | null>(null);
@@ -392,14 +319,20 @@ export function ChatThread({
     markSeen({ orderId: order.id });
   }, [active, unseen, order.id, markSeen]);
 
-  // Open on the newest line, and follow new ones.
+  // Open on the newest line, and follow new ones. Inside a panel its own box scrolls; on a phone's message
+  // page (T192) the page does. A second look follows the bar below, which changes height after an answer.
   React.useEffect(() => {
     if (!active || count === 0) return;
-    const frame = requestAnimationFrame(() => {
-      const box = scrollBox(end.current);
+    const toEnd = () => {
+      const box = scrollBox(end.current) ?? document.scrollingElement;
       if (box) box.scrollTop = box.scrollHeight;
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    const frame = requestAnimationFrame(toEnd);
+    const later = window.setTimeout(toEnd, 300);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(later);
+    };
   }, [active, count]);
 
   if (!detail) {
@@ -416,7 +349,7 @@ export function ChatThread({
   const messages = [...detail.messages].sort((a, b) => a.at.localeCompare(b.at));
 
   const line = (m: OrderMessage) => {
-    const time = formatClock(m.at);
+    const time = whenAnyDay(m.at, today);
     if (m.proof) {
       return (
         <CustomerPhoto
@@ -424,7 +357,7 @@ export function ChatThread({
           slug={slug}
           order={order}
           proof={proofs.get(m.proof.id) ?? m.proof}
-          at={m.at}
+          at={time}
           onZoom={setZoom}
         />
       );
@@ -466,13 +399,13 @@ export function ChatThread({
         : m.text.startsWith(words.shop.thread.paymentRejected(''))
           ? 'rejected'
           : 'plain';
-    return <ShopLine key={m.id} text={m.text} at={m.at} tone={tone} />;
+    return <ShopLine key={m.id} text={m.text} at={time} tone={tone} />;
   };
 
   return (
     <div className="flex flex-col">
       <MessageGroup className="gap-4 px-4 py-4">
-        <Line icon={<ReceiptTextIcon />}>{W.placed(formatClock(order.placedAt))}</Line>
+        <Line icon={<ReceiptTextIcon />}>{W.placed(whenAnyDay(order.placedAt, today))}</Line>
         {isTransfer(order.paymentMethod) ? (
           <ShopLine
             text={W.payAsk(formatPeso(order.total), words.shop.paymentMethod[order.paymentMethod])}
@@ -553,11 +486,14 @@ export function ChatFooter({
             variant="outline"
             disabled={!online}
             onClick={() => setRejecting(true)}
-            className="h-12 text-destructive-text md:h-11"
+            className="h-12 border-transparent bg-destructive-soft font-semibold text-destructive-soft-foreground hover:bg-destructive-soft/80 md:h-11 dark:border-transparent dark:bg-destructive-soft"
           >
             {W.notApproved}
           </Button>
         </div>
+        <p className="text-center text-xs text-muted-foreground">
+          {messagesWords.findFirst(amount, words.shop.paymentMethod[order.paymentMethod])}
+        </p>
       </div>
     );
   }
