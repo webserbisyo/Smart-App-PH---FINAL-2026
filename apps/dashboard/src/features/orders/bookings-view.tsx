@@ -29,6 +29,7 @@ import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { dateFromKey, keyFromDate } from '@/app/day-key';
 import { CustomerLegend } from '@/app/orders/customer-kind';
+import { TypeLegend } from '@/app/orders/type-legend';
 import { PageError } from '@/app/page-state';
 import { DayView } from './calendar-day.js';
 import {
@@ -192,6 +193,7 @@ export default function BookingsView({
               {W.hintPhone}
             </p>
             <CalendarKey />
+            <TypeLegend />
             <CustomerLegend />
           </PopoverContent>
         </Popover>
@@ -244,6 +246,7 @@ export default function BookingsView({
             {view === 'day' ? W.hintDay : formFactor === 'tablet' ? W.hintTablet : W.hint}
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <TypeLegend />
             <CustomerLegend />
           </div>
         </div>
@@ -277,6 +280,7 @@ export default function BookingsView({
           now={now}
           onOpen={onOpen}
           onPickDay={go}
+          onWhatToMake={setWhatDay}
         />
       ) : isPhone ? (
         <WeekList

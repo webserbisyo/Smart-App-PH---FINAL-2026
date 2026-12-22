@@ -87,7 +87,7 @@
   --avatar-ink: oklch(0.2 0.06 262);
   --avatar-ink-on-dark: oklch(0.98 0 0);
 
-  /* Order stages (Orders v2, decision T56): one colour per board stage. Order type is never a colour.
+  /* Order stages (Orders v2, decision T56): one colour per board stage.
      The base is for dots and edges; text on the soft fill or a card uses -text (AA). */
   --stage-new: oklch(0.53 0.22 263);
   --stage-new-soft: oklch(0.955 0.03 264);
@@ -104,6 +104,22 @@
   --stage-done: oklch(0.62 0.02 265);
   --stage-done-soft: oklch(0.95 0.008 265);
   --stage-done-text: oklch(0.45 0.03 260);
+
+  /* Order types (T191): how an order goes out has one colour everywhere: Walk-in teal, Pickup pink,
+     Delivery violet, always with its icon and word. The base fills the small badge (with -foreground on
+     it), -soft is an icon tile, -text is the type line on a card. The stage colours above stay. */
+  --type-walk: oklch(0.722 0.11 216);
+  --type-walk-foreground: oklch(0.265 0.043 218);
+  --type-walk-soft: oklch(0.938 0.032 211);
+  --type-walk-text: oklch(0.46 0.085 218);
+  --type-pickup: oklch(0.702 0.161 359);
+  --type-pickup-foreground: oklch(0.2 0.07 1);
+  --type-pickup-soft: oklch(0.933 0.034 355);
+  --type-pickup-text: oklch(0.48 0.17 4);
+  --type-delivery: oklch(0.677 0.186 291);
+  --type-delivery-foreground: oklch(0.17 0.07 288);
+  --type-delivery-soft: oklch(0.924 0.041 296);
+  --type-delivery-text: oklch(0.473 0.212 287);
 
   /* How busy a day is on the Orders calendar (T159, was T95's 3 heat fills): one warm colour for the
      filled steps of a 3-step bar; the empty steps are muted and Full is destructive. */
@@ -299,6 +315,20 @@
   --stage-done-soft: oklch(0.28 0.03 262);
   --stage-done-text: oklch(0.86 0.015 265);
 
+  /* Order types, dark (T191). */
+  --type-walk: oklch(0.722 0.11 216);
+  --type-walk-foreground: oklch(0.265 0.043 218);
+  --type-walk-soft: oklch(0.32 0.045 216);
+  --type-walk-text: oklch(0.79 0.104 215);
+  --type-pickup: oklch(0.702 0.161 359);
+  --type-pickup-foreground: oklch(0.2 0.07 1);
+  --type-pickup-soft: oklch(0.31 0.062 352);
+  --type-pickup-text: oklch(0.775 0.125 358);
+  --type-delivery: oklch(0.677 0.186 291);
+  --type-delivery-foreground: oklch(0.17 0.07 288);
+  --type-delivery-soft: oklch(0.31 0.074 291);
+  --type-delivery-text: oklch(0.775 0.128 293);
+
   /* The same step colour, lifted to read on dark cards (T159). */
   --busy: oklch(0.764 0.151 62.4);
 
@@ -418,22 +448,23 @@
 }
 
 :root[data-app='dashboard'].dark {
-  --background: oklch(0.235 0.012 264.3);
+  /* One step deeper than T97 (T191, the approved boards), with the same layers: side nav, page, card. */
+  --background: oklch(0.192 0.009 264);
   --foreground: oklch(0.955 0.006 264.5);
-  --card: oklch(0.269 0.014 267);
+  --card: oklch(0.235 0.012 264);
   --card-foreground: oklch(0.955 0.006 264.5);
-  --popover: oklch(0.309 0.017 266.4);
+  --popover: oklch(0.262 0.014 264);
   --popover-foreground: oklch(0.955 0.006 264.5);
 
   --primary: oklch(0.689 0.163 263.1);
   --primary-foreground: oklch(0.172 0.049 265.9);
   --primary-hover: oklch(0.789 0.105 263.2);
 
-  --secondary: oklch(0.301 0.016 264.3);
+  --secondary: oklch(0.288 0.016 262);
   --secondary-foreground: oklch(0.955 0.006 264.5);
-  --muted: oklch(0.301 0.016 264.3);
+  --muted: oklch(0.288 0.016 262);
   --muted-foreground: oklch(0.721 0.017 262.7);
-  --accent: oklch(0.301 0.016 264.3);
+  --accent: oklch(0.288 0.016 262);
   --accent-foreground: oklch(0.955 0.006 264.5);
 
   --destructive: oklch(0.74 0.158 24.8);
@@ -447,8 +478,8 @@
   --focus: oklch(0.689 0.163 263.1);
   --focus-foreground: oklch(0.172 0.049 265.9);
 
-  --border: oklch(0.36 0.016 266.5);
-  --border-strong: oklch(0.48 0.018 265);
+  --border: oklch(0.318 0.015 264);
+  --border-strong: oklch(0.45 0.018 265);
   --input: oklch(0.575 0.02 264.4);
   --ring: oklch(0.689 0.163 263.1);
 
@@ -485,7 +516,7 @@
 
   --faint-foreground: oklch(0.639 0.021 265.9);
   --overlay: oklch(0 0 0 / 0.7);
-  --skeleton: oklch(0.301 0.016 264.3);
+  --skeleton: oklch(0.288 0.016 262);
 
   /* Stage tints sit one step above the card (T97), so a tinted chip never sinks into it. */
   --stage-new-soft: oklch(0.33 0.08 263);
@@ -494,7 +525,7 @@
   --stage-out-soft: oklch(0.33 0.08 295);
   --stage-done-soft: oklch(0.33 0.03 262);
 
-  --sidebar: oklch(0.204 0.013 264.2);
+  --sidebar: oklch(0.165 0.008 264);
   --sidebar-accent: var(--muted);
   --sidebar-accent-foreground: var(--foreground);
 

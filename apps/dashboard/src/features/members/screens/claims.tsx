@@ -267,7 +267,7 @@ function ClaimRow({
         onClick={() => void navigate({ to: '/members', search: { member: claim.customerId } })}
         aria-label={membersWords.openMember(claim.memberName)}
       >
-        <MemberAvatar name={claim.memberName} member />
+        <MemberAvatar name={claim.memberName} />
         <span className="min-w-0">
           <span className="block truncate font-semibold">{claim.memberName}</span>
           <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">

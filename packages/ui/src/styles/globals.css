@@ -116,6 +116,18 @@
   --color-stage-done: var(--stage-done);
   --color-stage-done-soft: var(--stage-done-soft);
   --color-stage-done-text: var(--stage-done-text);
+  --color-type-walk: var(--type-walk);
+  --color-type-walk-foreground: var(--type-walk-foreground);
+  --color-type-walk-soft: var(--type-walk-soft);
+  --color-type-walk-text: var(--type-walk-text);
+  --color-type-pickup: var(--type-pickup);
+  --color-type-pickup-foreground: var(--type-pickup-foreground);
+  --color-type-pickup-soft: var(--type-pickup-soft);
+  --color-type-pickup-text: var(--type-pickup-text);
+  --color-type-delivery: var(--type-delivery);
+  --color-type-delivery-foreground: var(--type-delivery-foreground);
+  --color-type-delivery-soft: var(--type-delivery-soft);
+  --color-type-delivery-text: var(--type-delivery-text);
   --color-busy: var(--busy);
 
   --color-shop-60: var(--shop-60);

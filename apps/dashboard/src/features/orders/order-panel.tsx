@@ -126,7 +126,9 @@ import {
 import { cn } from 'cn';
 import { cardAction, ItemPhotos, PaymentChip } from '@/app/orders/order-card';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
+import { CustomerAvatar, customerTitle } from '@/app/orders/customer-avatar';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
+import { TYPE_LOOK } from '@/app/orders/type-look';
 import { usePrintTicket } from '@/app/orders/print-ticket';
 import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
 import { StageIcon } from '@/app/orders/stage-icon';
@@ -153,7 +155,6 @@ import {
   scrollBox,
   type ChatNav,
 } from '@/app/orders/order-chat';
-import { CustomerFace } from '@/app/owner-avatar';
 
 const CANCEL_REASON_KEYS = [
   'sold_out',
@@ -300,11 +301,16 @@ export function OrderPanel({
   const open = orderId !== undefined;
   const detailQuery = useOrderDetail(slug, id);
   const detail = detailQuery.data && detailQuery.data.id === id ? detailQuery.data : undefined;
-  const fromDetail = React.useMemo(() => (detail ? boardShape(detail) : undefined), [detail]);
-  const base =
-    (seed && seed.id === id ? seed : undefined) ??
-    fromDetail ??
-    (placeholder && placeholder.id === id ? placeholder : undefined);
+  // The full order has no face or stamps; the tapped card does, so a done order keeps them too (T191).
+  const tapped = placeholder && placeholder.id === id ? placeholder : undefined;
+  const face = tapped?.customerAvatar ?? null;
+  const stamps = tapped?.memberStamps ?? null;
+  const fromDetail = React.useMemo(
+    () =>
+      detail ? { ...boardShape(detail), customerAvatar: face, memberStamps: stamps } : undefined,
+    [detail, face, stamps],
+  );
+  const base = (seed && seed.id === id ? seed : undefined) ?? fromDetail ?? tapped;
   // The card copy is optimistic (moves show at once); the full order fills in what the card lacks.
   const order: BoardOrder | undefined =
     base && fromDetail && base !== fromDetail
@@ -513,7 +519,12 @@ function PanelHeader({ order, onClose }: { order: BoardOrder; onClose: () => voi
         <p className="text-2xl font-bold tracking-tight tabular-nums">
           {orderNoLabel(order.orderNo)}
         </p>
-        <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
+        <span
+          className={cn(
+            'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold',
+            TYPE_LOOK[order.type].soft,
+          )}
+        >
           <TypeIcon className="size-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{ordersWords.types[order.type]}</span>
         </span>
@@ -1005,14 +1016,9 @@ function CustomerSection({
   return (
     <Section title={ordersWords.panel.customerSection}>
       <div className="flex items-center gap-3">
-        <CustomerFace
-          avatar={order.customerAvatar}
-          name={order.customerName}
-          size="lg"
-          initialsClassName="bg-secondary text-secondary-foreground"
-        />
+        <CustomerAvatar order={order} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{order.customerName}</p>
+          <p className="truncate font-semibold">{customerTitle(order)}</p>
           {detail?.customerPhone ? (
             <p className="text-sm text-muted-foreground tabular-nums">
               {formatPhPhone(detail.customerPhone)}
@@ -1023,10 +1029,10 @@ function CustomerSection({
         </div>
         {order.memberStamps ? (
           <Badge
-            variant="outline"
+            variant="secondary"
             size="xl"
             radius="full"
-            className="border-transparent bg-member-soft font-semibold text-member-soft-foreground tabular-nums"
+            className="bg-member-soft font-semibold text-member-soft-foreground tabular-nums"
             aria-label={ordersWords.ticket.memberAria(
               order.memberStamps.have,
               order.memberStamps.goal,

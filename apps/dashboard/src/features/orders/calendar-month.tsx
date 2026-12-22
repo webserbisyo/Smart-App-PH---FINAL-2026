@@ -18,15 +18,17 @@ import {
   weekdayOf,
   words,
   type BoardOrder,
-  type OrderType,
   type ShopKind,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { cn } from 'cn';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
+import { customerTitle } from '@/app/orders/customer-avatar';
 import { ItemPhotos } from '@/app/orders/order-card';
+import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
+import { TYPE_LOOK } from '@/app/orders/type-look';
 import {
   busyLevel,
   closedWords,
@@ -458,12 +460,6 @@ function MonthDayList({
   );
 }
 
-const TYPE_TONE: Readonly<Record<OrderType, string>> = {
-  pickup: 'bg-info-soft text-info-text',
-  delivery: 'bg-stage-out-soft text-stage-out-text',
-  walk_in: 'bg-success-soft text-success-text',
-};
-
 /** The pay or done state on the right of a timeline row (T190, the approved board). */
 function agendaState(order: BoardOrder, past: boolean): { word: string; tone: string } {
   const S = words.shop.paymentStatus;
@@ -508,7 +504,7 @@ function AgendaRow({
         <span
           className={cn(
             'flex size-8 items-center justify-center rounded-full',
-            TYPE_TONE[order.type],
+            TYPE_LOOK[order.type].soft,
           )}
         >
           <Icon className="size-4" />
@@ -520,11 +516,13 @@ function AgendaRow({
         data-slot="calendar-agenda-row"
         data-kind={kind}
         onClick={() => onOpen(order)}
-        aria-label={W.eventAria(`#${order.orderNo}`, order.customerName, time, type)}
+        aria-label={W.eventAria(orderNoLabel(order.orderNo), customerTitle(order), time, type)}
         className="-mt-0.5 flex min-w-0 flex-1 flex-col rounded-lg px-1.5 pt-0.5 pb-3 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span className="flex min-w-0 items-center justify-between gap-1.5">
-          <span className="truncate text-sm font-bold text-primary tabular-nums">
+          <span
+            className={cn('truncate text-sm font-bold tabular-nums', TYPE_LOOK[order.type].text)}
+          >
             {W.agendaType(time, type)}
           </span>
           <span
@@ -537,7 +535,7 @@ function AgendaRow({
           </span>
         </span>
         <span className="mt-0.5 flex min-w-0 items-baseline justify-between gap-1.5">
-          <span className="truncate text-base font-bold">{order.customerName}</span>
+          <span className="truncate text-base font-bold">{customerTitle(order)}</span>
           <span className="shrink-0 text-base font-extrabold tabular-nums">
             {formatPeso(order.total)}
           </span>

@@ -55,10 +55,11 @@ import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { GRID_I18N } from '@/app/grid-pager';
 import { CustomerChip, ItemPhotos, PaymentChip, orderNoLabel } from '@/app/orders/order-card';
-import { CustomerFace } from '@/app/owner-avatar';
 import { dateFromKey } from '@/app/day-key';
 import { AnimatePresence, FadeUp } from '@/app/orders/order-motion';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
+import { CustomerAvatar, OrderMeta, customerTitle } from '@/app/orders/customer-avatar';
+import { TYPE_LOOK } from '@/app/orders/type-look';
 import { StageChip } from '@/app/orders/stage-chip';
 import { StageIcon } from '@/app/orders/stage-icon';
 import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
@@ -256,7 +257,7 @@ function RowStatus({
 }) {
   const stale = isStillOpenPast(order, today);
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex flex-col items-end gap-1 md:flex-row md:items-center md:gap-1.5">
       <StatusChip status={listStatus(order, now)} kind={kind} />
       {stale ? (
         <span className="flex items-center gap-1 text-xs font-semibold text-destructive">
@@ -650,11 +651,14 @@ function PhoneRows({
   onOpen,
 }: Pick<RowsProps, 'orders' | 'kind' | 'now' | 'today' | 'onOpen'>) {
   return (
-    <div className="flex flex-col gap-2">
+    // One card with a line between orders (T191, the approved board): more of them fit on a phone.
+    <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-xs">
       <AnimatePresence initial={false}>
         {orders.map((order, index) => {
-          const TypeIcon = ORDER_TYPE_ICON[order.type];
           const count = order.lines.reduce((n, l) => n + l.qty, 0);
+          const status = listStatus(order, now);
+          // Finished rows step back, so what is left to do stands out (T191).
+          const over = status === 'done' || status === 'cancelled' || status === 'expired';
           return (
             <FadeUp key={order.id} index={index}>
               <button
@@ -662,44 +666,42 @@ function PhoneRows({
                 onClick={() => onOpen(order)}
                 aria-label={ordersWords.ticket.open(
                   orderNoLabel(order.orderNo),
-                  order.customerName,
+                  customerTitle(order),
                 )}
-                className="flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-3 text-left shadow-xs transition-colors duration-base hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted/60"
+                className={cn(
+                  'flex w-full items-start gap-3 px-3 py-3 text-left transition-colors duration-base hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset active:bg-muted/60',
+                  over && 'opacity-70',
+                )}
               >
-                <span className="flex items-center gap-2">
-                  <span className="font-bold tabular-nums">{orderNoLabel(order.orderNo)}</span>
-                  <TypeIcon
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {whenText(order, false, today)}
+                <CustomerAvatar order={order} size="lg" withType className="mt-0.5" />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="min-w-0 truncate text-sm font-bold">
+                      {customerTitle(order)}
+                    </span>
+                    <CustomerChip order={order} />
                   </span>
-                  <span className="ml-auto">
-                    <RowStatus order={order} kind={kind} now={now} today={today} />
+                  <OrderMeta
+                    order={order}
+                    when={
+                      isStillOpenPast(order, today)
+                        ? formatManila(order.dueAt, 'date')
+                        : formatClock(order.dueAt)
+                    }
+                  />
+                  <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+                    <ItemPhotos order={order} />
+                    <span className="text-xs whitespace-nowrap text-muted-foreground">
+                      {L.itemCount(count)}
+                    </span>
+                    {status === 'done' ? null : <PaymentChip order={order} now={now} />}
                   </span>
                 </span>
-                <span className="flex min-w-0 items-center gap-2">
-                  <CustomerFace
-                    avatar={order.customerAvatar}
-                    name={order.customerName}
-                    size="sm"
-                    initialsClassName="bg-secondary text-secondary-foreground"
-                  />
-                  <span className="min-w-0 truncate text-sm font-semibold">
-                    {order.customerName}
-                  </span>
-                  <CustomerChip order={order} />
-                </span>
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                  <ItemPhotos order={order} />
-                  <span className="text-xs whitespace-nowrap text-muted-foreground">
-                    {L.itemCount(count)}
-                  </span>
-                  <PaymentChip order={order} now={now} />
-                  <span className="ml-auto font-bold whitespace-nowrap tabular-nums">
+                <span className="flex shrink-0 flex-col items-end gap-1.5">
+                  <span className="text-base font-extrabold whitespace-nowrap tabular-nums">
                     {formatPeso(order.total)}
                   </span>
+                  <RowStatus order={order} kind={kind} now={now} today={today} />
                 </span>
               </button>
             </FadeUp>
@@ -760,6 +762,8 @@ function OrdersGrid({
   onOpen,
 }: RowsProps & { sort: Sort; onSort: (key: SortKey) => void }) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  // An order still open from an earlier day carries its date, so the column needs the room for it (T191).
+  const dated = multiDay || orders.some((o) => isStillOpenPast(o, today));
   const columns = React.useMemo<ColumnDef<DataGridFeatures, BoardOrder, unknown>[]>(
     () => [
       {
@@ -772,7 +776,10 @@ function OrdersGrid({
           return (
             <span className="flex items-center gap-1.5">
               <span className="font-bold tabular-nums">{orderNoLabel(row.original.orderNo)}</span>
-              <TypeIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <TypeIcon
+                className={cn('size-4', TYPE_LOOK[row.original.type].text)}
+                aria-hidden="true"
+              />
               <span className="sr-only">{ordersWords.types[row.original.type]}</span>
             </span>
           );
@@ -794,20 +801,15 @@ function OrdersGrid({
             {whenText(row.original, multiDay, today)}
           </span>
         ),
-        size: multiDay ? 170 : 96,
+        size: dated ? 170 : 96,
       },
       {
         accessorKey: 'customerName',
         header: L.cols.customer,
         cell: ({ row }) => (
           <span className="flex min-w-0 items-center gap-2">
-            <CustomerFace
-              avatar={row.original.customerAvatar}
-              name={row.original.customerName}
-              size="sm"
-              initialsClassName="bg-secondary text-secondary-foreground"
-            />
-            <span className="min-w-0 truncate font-medium">{row.original.customerName}</span>
+            <CustomerAvatar order={row.original} withType />
+            <span className="min-w-0 truncate font-semibold">{customerTitle(row.original)}</span>
             <CustomerChip order={row.original} />
           </span>
         ),
@@ -856,7 +858,7 @@ function OrdersGrid({
         size: 190,
       },
     ],
-    [kind, now, today, multiDay, sort, onSort],
+    [kind, now, today, multiDay, dated, sort, onSort],
   );
 
   const table = useTable({

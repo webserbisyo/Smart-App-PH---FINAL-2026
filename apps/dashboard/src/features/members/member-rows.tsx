@@ -74,22 +74,13 @@ export function RowStatus({ row }: { row: CustomerRow }) {
 
 export function MemberAvatar({
   name,
-  member,
   avatar = null,
 }: {
   name: string;
-  member: boolean;
-  // The member's face (T95); guests show their initials.
+  // The member's face (T95); everyone else, their letter (T191).
   avatar?: OwnerAvatar | null | undefined;
 }) {
-  return (
-    <CustomerFace
-      avatar={avatar}
-      name={name}
-      className="size-9"
-      initialsClassName={member ? 'bg-member-soft text-member-soft-foreground' : 'bg-muted'}
-    />
-  );
+  return <CustomerFace avatar={avatar} name={name} className="size-9" />;
 }
 
 interface RowsProps {
@@ -116,7 +107,7 @@ export function PhoneRows({ rows, now, onOpen }: RowsProps) {
                   'border-member/50 bg-member-soft/40',
               )}
             >
-              <MemberAvatar name={row.name} member={row.isMember} avatar={row.avatar} />
+              <MemberAvatar name={row.name} avatar={row.avatar} />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate font-semibold">{row.name}</span>
@@ -160,11 +151,7 @@ export function MembersGrid({ rows, now, onOpen }: RowsProps) {
         header: W.cols.member,
         cell: ({ row }) => (
           <span className="flex min-w-0 items-center gap-3">
-            <MemberAvatar
-              name={row.original.name}
-              member={row.original.isMember}
-              avatar={row.original.avatar}
-            />
+            <MemberAvatar name={row.original.name} avatar={row.original.avatar} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-medium">{row.original.name}</span>
               <span className="text-xs text-muted-foreground tabular-nums">

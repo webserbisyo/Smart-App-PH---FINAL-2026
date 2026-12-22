@@ -221,12 +221,7 @@ function MemberSearch({ onPick }: { onPick: (next: CustomerChoice) => void }) {
                 }
                 className="flex min-h-14 w-full pressable items-center gap-3 rounded-xl px-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <CustomerFace
-                  avatar={row.avatar}
-                  name={row.name}
-                  className="ring-2 ring-member"
-                  initialsClassName="bg-member-soft text-member-soft-foreground"
-                />
+                <CustomerFace avatar={row.avatar} name={row.name} className="ring-2 ring-member" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{row.name}</span>
                   <span className="block truncate text-sm text-muted-foreground tabular-nums">

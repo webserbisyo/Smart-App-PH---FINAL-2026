@@ -14,7 +14,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { MessengerIcon } from '@smartapp/ui/compositions/messenger-icon';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { cn } from 'cn';
-import { CUSTOMER_LOOK, customerKind } from '@/app/orders/customer-kind';
+import { CUSTOMER_LOOK } from '@/app/orders/customer-kind';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { useNow } from '@/app/orders/use-now';
 import { useCardDragging } from './drag-state.js';
@@ -41,8 +41,6 @@ function ChatRow({
   now: Date;
   onOpen: (orderId: string) => void;
 }) {
-  const kind = customerKind({ ...chat, hasReward: false });
-  const look = CUSTOMER_LOOK[kind];
   const waited = chat.waitingSince ? -minutesUntil(chat.waitingSince, now) : null;
   return (
     <li>
@@ -55,7 +53,6 @@ function ChatRow({
           avatar={chat.customerAvatar}
           name={chat.customerName}
           className={cn(chat.isMember && 'ring-2 ring-member ring-offset-2 ring-offset-popover')}
-          initialsClassName={look.avatar}
         />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">

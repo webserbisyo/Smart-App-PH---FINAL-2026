@@ -8,6 +8,7 @@ import { Scroller } from '@smartapp/ui/components/scroller';
 import { useScrollerRecheck } from '@smartapp/ui/hooks/use-scroller-recheck';
 import { cn } from 'cn';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
+import { TYPE_LOOK } from '@/app/orders/type-look';
 import { ORDER_FILTERS, type OrderFilter } from './search.js';
 
 export interface TypeTotals {
@@ -72,14 +73,13 @@ export function TypeCards({
             return (
               <ToggleGroupItem key={type} value={type} className={itemClass}>
                 <IconTile
-                  variant="soft"
+                  variant="solid"
                   size="sm"
                   aria-hidden="true"
-                  className="hidden sm:inline-flex"
+                  className={TYPE_LOOK[type].soft}
                 >
                   <Icon />
                 </IconTile>
-                <Icon aria-hidden="true" className="sm:hidden" />
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm leading-tight font-semibold">
                     {ordersWords.types[type]}
@@ -107,7 +107,7 @@ export function TypeCards({
                 variant="soft"
                 size="sm"
                 aria-hidden="true"
-                className="hidden bg-warning/20 sm:inline-flex"
+                className="hidden bg-warning/20 text-warning-text sm:inline-flex"
               >
                 <ShieldAlertIcon />
               </IconTile>
