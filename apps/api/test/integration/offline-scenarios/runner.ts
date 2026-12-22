@@ -72,6 +72,19 @@ export const RowSchema = z.object({
 });
 export type OrderRow = z.infer<typeof RowSchema>;
 
+/**
+ * The numbers these orders must have, oldest first: 1, 2, 3… with none skipped or used twice, starting
+ * again at 1 on each Manila day. Sales backdated by a few hours cross midnight when the run is early.
+ */
+export function numbersPerDay(rows: readonly OrderRow[]): number[] {
+  const last = new Map<string, number>();
+  return rows.map((row) => {
+    const next = (last.get(row.business_date) ?? 0) + 1;
+    last.set(row.business_date, next);
+    return next;
+  });
+}
+
 /** Timers that never fire by themselves: each step drives the sender with runOnce, so runs are repeatable. */
 const heldTimers: Timers = {
   setTimeout: (): TimerHandle => setTimeout(() => undefined, 0),
