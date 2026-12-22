@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { FlaskConicalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, FlaskConicalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   BANK_ACCOUNTS_MAX,
   PAYMENT_METHODS,
@@ -18,6 +18,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/co
 import { Input } from '@smartapp/ui/components/input';
 import { NativeSelect, NativeSelectOption } from '@smartapp/ui/components/native-select';
 import { PayMethodIcon } from '@smartapp/ui/compositions/pay-method-icon';
+import { cn } from 'cn';
 import { ImageUploadRow } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
 import { orderPhotoSrc } from '@/app/orders/order-photo';
@@ -26,6 +27,7 @@ import { useShop } from '@/app/shop';
 import { useSupport } from '@/app/support';
 import { SupportLockedNotice } from '@/app/support-locked';
 import { PaymentsPreview } from '../previews.js';
+import { complete, editable, missing, TRANSFERS, wayLine } from '../ways.js';
 import {
   SaveBar,
   SettingsCard,
@@ -37,7 +39,6 @@ import {
 } from '../settings-ui.js';
 
 const W = settingsWords.payments;
-const TRANSFERS: readonly PaymentMethod[] = ['gcash', 'maya', 'bank', 'qr_ph'];
 // GCash and Maya show their own marks on a white chip (T156); the rest keep Lucide icons.
 const BRANDED: readonly PaymentMethod[] = ['gcash', 'maya'];
 // The QR is kept sharp so it scans (T65).
@@ -60,25 +61,6 @@ function blankAccount(method: PaymentMethod): PaymentAccount {
   };
 }
 
-interface Missing {
-  bank: boolean;
-  name: boolean;
-  number: boolean;
-  qr: boolean;
-}
-
-/** What a transfer still needs before customers can use it. */
-function missing(account: PaymentAccount): Missing {
-  if (!TRANSFERS.includes(account.method))
-    return { bank: false, name: false, number: false, qr: false };
-  return {
-    bank: account.method === 'bank' && !account.bank,
-    name: !account.accountName?.trim(),
-    number: !account.accountNumber?.trim(),
-    qr: account.method === 'qr_ph' && !account.qr,
-  };
-}
-
 export function PaymentsSettingsScreen() {
   return <WithSettings>{(settings) => <PaymentsForm settings={settings} />}</WithSettings>;
 }
@@ -92,6 +74,8 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   const section = useSectionSave(settingsWords.sectionTitles.payments);
   // New QR photos show from this phone until the page reloads.
   const [previews, setPreviews] = React.useState<Record<string, string>>({});
+  // The way whose details are open (T194); one that still needs something is always open.
+  const [editing, setEditing] = React.useState<PaymentMethod | null>(null);
   // Turning a method off and on again keeps what was typed.
   const parked = React.useRef(new Map<PaymentMethod, PaymentAccount[]>());
 
@@ -99,18 +83,16 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   const methodsOn = new Set(accounts.map((a) => a.method));
   const onlyOne = methodsOn.size === 1;
   const anySample = accounts.some((a) => a.sample);
-  const valid =
-    accounts.length > 0 &&
-    accounts.every((a) => {
-      const m = missing(a);
-      return !m.bank && !m.name && !m.number && !m.qr;
-    });
+  const valid = accounts.length > 0 && accounts.every(complete);
 
   // Accounts stay grouped by method in the usual order; a method's accounts keep the order they were added.
   const ordered = (list: PaymentAccount[]) =>
     PAYMENT_METHODS.flatMap((m) => list.filter((a) => a.method === m));
 
-  const toggle = (method: PaymentMethod, on: boolean) =>
+  const toggle = (method: PaymentMethod, on: boolean) => {
+    // A way just turned on opens its details, unless they were typed before.
+    const kept = parked.current.get(method);
+    if (on && TRANSFERS.includes(method) && !kept?.every(complete)) setEditing(method);
     setDraft((d) => {
       if (on) {
         const back = parked.current.get(method) ?? [blankAccount(method)];
@@ -120,16 +102,22 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
       if (leaving.length > 0) parked.current.set(method, leaving);
       return { ...d, payments: d.payments.filter((a) => a.method !== method) };
     });
+  };
 
-  const update = (id: string, patch: Partial<PaymentAccount>) =>
+  const update = (id: string, method: PaymentMethod, patch: Partial<PaymentAccount>) => {
+    // Typing the last missing detail must not fold the form away under the owner's hands.
+    setEditing(method);
     setDraft((d) => ({
       ...d,
       // Editing a sample account makes it the owner's own.
       payments: d.payments.map((a) => (a.id === id ? { ...a, ...patch, sample: false } : a)),
     }));
+  };
 
-  const addBank = () =>
+  const addBank = () => {
+    setEditing('bank');
     setDraft((d) => ({ ...d, payments: ordered([...d.payments, blankAccount('bank')]) }));
+  };
   const removeAccount = (id: string) =>
     setDraft((d) => ({ ...d, payments: d.payments.filter((a) => a.id !== id) }));
 
@@ -157,6 +145,9 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
             const own = accounts.filter((a) => a.method === method);
             const on = own.length > 0;
             const last = on && onlyOne;
+            const locked = on && !own.every(complete);
+            const open = on && editable(method) && (editing === method || locked);
+            const name = words.shop.paymentMethod[method];
             return (
               <li key={method} className="flex flex-col gap-3 py-3">
                 <SwitchRow
@@ -168,57 +159,84 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
                     />
                   }
                   brandIcon={BRANDED.includes(method)}
-                  label={words.shop.paymentMethod[method]}
-                  help={last ? W.lastMethod : W.help[method]}
+                  label={name}
+                  help={last ? W.lastMethod : wayLine(method, own, draft.codMaxTotal)}
                   checked={on}
                   disabled={last}
                   onCheckedChange={(next) => toggle(method, next)}
+                  action={
+                    on && editable(method) && !locked ? (
+                      <Button
+                        variant="ghost"
+                        className="h-11 gap-1 px-2 font-semibold text-primary md:h-9"
+                        aria-expanded={open}
+                        aria-controls={`pay-${method}-details`}
+                        aria-label={W.editAria(name)}
+                        onClick={() => setEditing(open ? null : method)}
+                      >
+                        {W.edit}
+                        <ChevronDownIcon
+                          aria-hidden
+                          className={cn(
+                            'transition-transform duration-fast motion-reduce:transition-none',
+                            open && 'rotate-180',
+                          )}
+                        />
+                      </Button>
+                    ) : null
+                  }
                 />
-                {TRANSFERS.includes(method)
-                  ? own.map((account) => (
-                      <AccountFields
-                        key={account.id}
-                        account={account}
-                        qrSrc={
-                          account.qr
-                            ? (previews[account.qr] ?? orderPhotoSrc(account.qr, 400))
-                            : null
-                        }
-                        // A shop with more than one bank can remove any of them; the switch turns off the last.
-                        onRemove={own.length > 1 ? () => removeAccount(account.id) : undefined}
-                        onChange={(patch) => update(account.id, patch)}
-                        onPreview={(ref, preview) => setPreviews((p) => ({ ...p, [ref]: preview }))}
-                      />
-                    ))
-                  : null}
-                {method === 'bank' && on ? (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:ml-12">
-                    <Button
-                      variant="outline"
-                      className="h-11 gap-1.5 md:h-9"
-                      disabled={own.length >= BANK_ACCOUNTS_MAX}
-                      onClick={addBank}
-                    >
-                      <PlusIcon aria-hidden="true" />
-                      {W.addBank}
-                    </Button>
-                    <span className="text-xs text-muted-foreground">
-                      {W.bankLimit(BANK_ACCOUNTS_MAX)}
-                    </span>
+                {open ? (
+                  <div id={`pay-${method}-details`} className="flex flex-col gap-3 sm:pl-12">
+                    {TRANSFERS.includes(method)
+                      ? own.map((account) => (
+                          <AccountFields
+                            key={account.id}
+                            account={account}
+                            qrSrc={
+                              account.qr
+                                ? (previews[account.qr] ?? orderPhotoSrc(account.qr, 400))
+                                : null
+                            }
+                            // A shop with more than one bank can remove any of them; the switch turns off the last.
+                            onRemove={own.length > 1 ? () => removeAccount(account.id) : undefined}
+                            onChange={(patch) => update(account.id, method, patch)}
+                            onPreview={(ref, preview) =>
+                              setPreviews((p) => ({ ...p, [ref]: preview }))
+                            }
+                          />
+                        ))
+                      : null}
+                    {method === 'bank' ? (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <Button
+                          variant="outline"
+                          className="h-11 gap-1.5 md:h-9"
+                          disabled={own.length >= BANK_ACCOUNTS_MAX}
+                          onClick={addBank}
+                        >
+                          <PlusIcon aria-hidden="true" />
+                          {W.addBank}
+                        </Button>
+                        <span className="text-xs text-muted-foreground">
+                          {W.bankLimit(BANK_ACCOUNTS_MAX)}
+                        </span>
+                      </div>
+                    ) : null}
+                    {method === 'cod' ? (
+                      <Field className="sm:w-64">
+                        <FieldLabel htmlFor="cod-max">{W.codMax}</FieldLabel>
+                        <PesoInput
+                          id="cod-max"
+                          value={draft.codMaxTotal ?? 0}
+                          onChange={(value) =>
+                            setDraft((d) => ({ ...d, codMaxTotal: value > 0 ? value : null }))
+                          }
+                        />
+                        <FieldDescription>{W.codMaxHelp}</FieldDescription>
+                      </Field>
+                    ) : null}
                   </div>
-                ) : null}
-                {on && method === 'cod' ? (
-                  <Field className="sm:ml-12 sm:w-64">
-                    <FieldLabel htmlFor="cod-max">{W.codMax}</FieldLabel>
-                    <PesoInput
-                      id="cod-max"
-                      value={draft.codMaxTotal ?? 0}
-                      onChange={(value) =>
-                        setDraft((d) => ({ ...d, codMaxTotal: value > 0 ? value : null }))
-                      }
-                    />
-                    <FieldDescription>{W.codMaxHelp}</FieldDescription>
-                  </Field>
                 ) : null}
               </li>
             );
@@ -258,7 +276,7 @@ function AccountFields({
   const id = `pay-${account.id}`;
   const need = missing(account);
   return (
-    <div className="flex flex-col gap-4 rounded-lg bg-muted/40 p-3 sm:ml-12">
+    <div className="flex flex-col gap-4 rounded-lg bg-muted/40 p-3">
       {method === 'bank' ? (
         <div className="flex items-end gap-2">
           <Field className="min-w-0 flex-1" data-invalid={need.bank ? true : undefined}>

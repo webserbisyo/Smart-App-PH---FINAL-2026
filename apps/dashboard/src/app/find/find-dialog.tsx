@@ -280,8 +280,8 @@ function Results({
             return (
               <li key={item.id}>
                 <Link
-                  to="/catalog/$itemId"
-                  params={{ itemId: item.id }}
+                  to="/catalog"
+                  search={{ item: item.id }}
                   data-find-row
                   onClick={onDone}
                   className={ROW}

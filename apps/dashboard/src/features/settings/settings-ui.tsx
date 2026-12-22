@@ -1,6 +1,7 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { useBlocker } from '@tanstack/react-router';
-import { EyeIcon, WifiOffIcon } from 'lucide-react';
+import { CircleCheckIcon, EyeIcon, PencilLineIcon, WifiOffIcon } from 'lucide-react';
 import { errorWords, settingsWords, type ErrorCode, type OwnerSettings } from '@smartapp/core';
 import { ApiRequestError, errorCodeOf, useOwnerSettings } from '@smartapp/data';
 import { Frame, FrameHeader, FramePanel, FrameTitle } from '@smartapp/ui/components/reui/frame';
@@ -28,19 +29,22 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { PageHead } from '@/app/shell/page-bar';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
 import { useDockClearance } from '@/app/use-dock-clearance';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { SaveSlot } from './save-slot.js';
 import { sectionOf, type SettingsSectionId } from './sections.js';
 
 const W = settingsWords;
 
 /**
  * One settings section: the page name for screen readers, one line on what lives here, the offline
- * notice, the form, and on laptops a "Customers see" preview beside it (decision T64).
+ * notice, the form, and on laptops a "Customers see" preview beside it (decision T64). A laptop's pane
+ * already shows the section's name (T194).
  */
 export function SettingsPage({
   id,
@@ -53,12 +57,13 @@ export function SettingsPage({
 }) {
   const section = sectionOf(id);
   const online = useOnlineStatus();
+  const laptop = useFormFactor() === 'desktop';
   return (
     <div className="flex min-h-full flex-col pb-32 md:pb-24">
-      <PageHead title={section.label} />
+      {laptop ? null : <PageHead title={section.label} />}
       <main
         className={cn(
-          'flex w-full flex-1 flex-col gap-4 px-4 pt-3 md:px-6 md:pt-6',
+          'flex w-full flex-1 flex-col gap-4 px-4 pt-3 md:px-6',
           preview ? 'max-w-6xl' : 'max-w-3xl',
         )}
       >
@@ -69,11 +74,11 @@ export function SettingsPage({
           </Notice>
         ) : null}
         {preview ? (
-          <div className="flex flex-col gap-4 xl:grid xl:grid-cols-5 xl:items-start xl:gap-6">
-            <div className="flex min-w-0 flex-col gap-4 xl:col-span-3">{children}</div>
+          <div className="flex flex-col gap-4 xl:grid xl:grid-cols-8 xl:items-start xl:gap-5">
+            <div className="flex min-w-0 flex-col gap-4 xl:col-span-5">{children}</div>
             <aside
               aria-label={W.customersSee}
-              className="hidden xl:sticky xl:top-4 xl:col-span-2 xl:block"
+              className="hidden xl:sticky xl:top-4 xl:col-span-3 xl:block"
             >
               {/* ReUI Frame (T83): the preview reads as a screen of its own, apart from the settings. */}
               <Frame spacing="sm">
@@ -112,7 +117,7 @@ export function SettingsCard({
   return (
     <Card className={cn('gap-4', className)}>
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle className="text-base font-bold">{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
         {action ? <CardAction>{action}</CardAction> : null}
       </CardHeader>
@@ -131,6 +136,7 @@ export function SwitchRow({
   disabled,
   icon,
   brandIcon = false,
+  action,
 }: {
   id: string;
   label: string;
@@ -141,6 +147,8 @@ export function SwitchRow({
   icon?: React.ReactNode;
   // A brand mark (GCash, Maya: T156) sits on white in both themes, as the brands ask.
   brandIcon?: boolean | undefined;
+  // A button before the switch (Payments' Edit, T194).
+  action?: React.ReactNode;
 }) {
   return (
     <div className="flex min-h-11 items-center gap-3">
@@ -160,6 +168,7 @@ export function SwitchRow({
         <span className="text-sm font-medium text-foreground">{label}</span>
         {help ? <span className="text-xs text-muted-foreground">{help}</span> : null}
       </label>
+      {action}
       <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
     </div>
   );
@@ -167,7 +176,7 @@ export function SwitchRow({
 
 export function SettingsSkeleton() {
   return (
-    <div className="flex flex-col gap-4 px-4 pt-3 md:px-6 md:pt-6" aria-busy>
+    <div className="flex flex-col gap-4 px-4 pt-3 md:px-6" aria-busy>
       <Skeleton className="h-4 w-2/3 max-w-md" />
       <Skeleton className="h-48 w-full max-w-3xl rounded-xl" />
       <Skeleton className="h-36 w-full max-w-3xl rounded-xl" />
@@ -270,6 +279,7 @@ export function SaveBar({
   const dockClearance = useDockClearance();
   // The bar stays up while the check shows after a save.
   const open = dirty || status === 'success' || status === 'loading';
+  const slot = React.use(SaveSlot);
   const blocker = useBlocker({
     shouldBlockFn: () => dirty,
     enableBeforeUnload: () => dirty,
@@ -278,6 +288,7 @@ export function SaveBar({
 
   return (
     <>
+      {slot ? createPortal(<SaveState dirty={dirty} />, slot) : null}
       <ActionBar
         open={open}
         onOpenChange={() => undefined}
@@ -329,6 +340,21 @@ export function SaveBar({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/** Beside the section's name on a laptop (T194): what is on the page is saved, or it is not yet. */
+function SaveState({ dirty }: { dirty: boolean }) {
+  return (
+    <p
+      className={cn(
+        'flex items-center gap-1.5 text-sm font-semibold [&_svg]:size-4',
+        dirty ? 'text-warning-text' : 'text-success-text',
+      )}
+    >
+      {dirty ? <PencilLineIcon aria-hidden /> : <CircleCheckIcon aria-hidden />}
+      {dirty ? W.unsaved : W.saved}
+    </p>
   );
 }
 

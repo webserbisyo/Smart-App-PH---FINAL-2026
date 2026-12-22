@@ -5,6 +5,7 @@ import {
   manilaDate,
   manilaToDate,
   offlineWords,
+  ordersWords,
   settingsWords,
   storageLevel,
   todayHoursText,
@@ -117,10 +118,13 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
     case 'payments': {
       if (!settings) return null;
       const list = settings.payments.payments;
-      const names = list.map((p) => words.shop.paymentMethod[p.method]).join(', ');
+      // Each way once, in its short name: two banks are still Bank transfer.
+      const names = [...new Set(list.map((p) => ordersWords.ticket.methodShort[p.method]))].join(
+        ', ',
+      );
       const sample = list.some((p) => p.sample);
       return {
-        line: sample ? `${S.payments(names)} · ${S.sample}` : S.payments(names),
+        line: sample ? `${S.sample} · ${names}` : names,
         tone: sample ? 'warning' : 'ok',
       };
     }

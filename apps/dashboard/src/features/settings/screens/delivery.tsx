@@ -201,13 +201,13 @@ function DeliveryForm({ settings }: { settings: OwnerSettings }) {
 
       <SettingsCard title={W.zonesCard} description={W.zonesLine}>
         {draft.zones.length > 0 ? (
-          <ul className="flex flex-col gap-3">
+          <ul className="@container flex flex-col gap-3">
             {draft.zones.map((zone, index) => (
               <li
                 key={zone.id}
-                className="grid grid-cols-2 items-end gap-3 rounded-lg border border-border p-3 md:grid-cols-12"
+                className="grid grid-cols-12 items-end gap-3 rounded-lg border border-border p-3"
               >
-                <Field className="col-span-2 md:col-span-5">
+                <Field className="order-1 col-span-10 @lg:col-span-5">
                   <FieldLabel htmlFor={`zone-${zone.id}-name`}>{W.zoneName}</FieldLabel>
                   <Input
                     className="h-11 md:h-9"
@@ -225,7 +225,7 @@ function DeliveryForm({ settings }: { settings: OwnerSettings }) {
                     }
                   />
                 </Field>
-                <Field className="md:col-span-3">
+                <Field className="order-3 col-span-6 @lg:col-span-3">
                   <FieldLabel htmlFor={`zone-${zone.id}-fee`}>{W.fee}</FieldLabel>
                   <PesoInput
                     id={`zone-${zone.id}-fee`}
@@ -238,7 +238,7 @@ function DeliveryForm({ settings }: { settings: OwnerSettings }) {
                     }
                   />
                 </Field>
-                <Field className="md:col-span-3">
+                <Field className="order-3 col-span-6 @lg:col-span-3">
                   <FieldLabel htmlFor={`zone-${zone.id}-eta`}>{W.eta}</FieldLabel>
                   <Input
                     className="h-11 md:h-9"
@@ -258,7 +258,7 @@ function DeliveryForm({ settings }: { settings: OwnerSettings }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="col-span-2 size-11 justify-self-end text-muted-foreground md:col-span-1 md:size-9"
+                  className="order-2 col-span-2 size-11 justify-self-end text-muted-foreground md:size-9 @lg:order-last @lg:col-span-1"
                   aria-label={W.removeZone(zone.name)}
                   onClick={() =>
                     setDraft((d) => ({ ...d, zones: d.zones.filter((_, i) => i !== index) }))

@@ -27,7 +27,7 @@ import { useShellKeys } from './use-shell-keys.js';
 import { AppSidebar } from './app-sidebar.js';
 import { PageBarSlot } from './page-bar.js';
 import { PhoneTitleContext } from './phone-title.js';
-import { ShareShopContext } from './share-shop.js';
+import { ShareShopContext, type ShareTab } from './share-shop.js';
 import { ShareShopSheet } from './share-shop-sheet.js';
 import { SupportBanner } from './support-banner.js';
 import { TopBar } from './top-bar.js';
@@ -64,18 +64,26 @@ function Shell({ claims }: { claims: UserClaims }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const page = usePageMeta();
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareTab, setShareTab] = useState<ShareTab>('shop');
   // The tablet menu sheet is open only on the route it was opened from, so it
   // closes when the route changes.
   const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
   const menuOpen = menuOpenOn === pathname;
   const setMenuOpen = (open: boolean) => setMenuOpenOn(open ? pathname : null);
-  const share = useCallback(() => setShareOpen(true), []);
+  const share = useCallback((tab: ShareTab = 'shop') => {
+    setShareTab(tab);
+    setShareOpen(true);
+  }, []);
   const nav = useNavItems({ onShare: share });
   const sound = useShopChime(shop.slug);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [titleFilled, setTitleFilled] = useState(false);
-  const phoneTitle = useMemo(() => ({ slot: titleSlot, setFilled: setTitleFilled }), [titleSlot]);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  const phoneTitle = useMemo(
+    () => ({ slot: titleSlot, actions: actionsSlot, setFilled: setTitleFilled }),
+    [titleSlot, actionsSlot],
+  );
   const [findOpen, setFindOpen] = useState(false);
   // Kept once opened, so it closes with its motion and opens at once the next time.
   const [findReady, setFindReady] = useState(false);
@@ -139,6 +147,7 @@ function Shell({ claims }: { claims: UserClaims }) {
                       onFind={find}
                       slotRef={setSlot}
                       titleRef={setTitleSlot}
+                      actionsRef={setActionsSlot}
                       titleFilled={titleFilled}
                     />
                   )}
@@ -180,7 +189,12 @@ function Shell({ claims }: { claims: UserClaims }) {
               ) : null}
 
               <UpdateBar aboveDock={showDock} />
-              <ShareShopSheet slug={shop.slug} open={shareOpen} onOpenChange={setShareOpen} />
+              <ShareShopSheet
+                slug={shop.slug}
+                tab={shareTab}
+                open={shareOpen}
+                onOpenChange={setShareOpen}
+              />
               {findReady ? (
                 <Suspense fallback={null}>
                   <FindDialog open={findOpen} onOpenChange={setFindOpen} />

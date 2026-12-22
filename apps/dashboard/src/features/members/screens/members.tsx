@@ -4,11 +4,12 @@ import {
   CirclePauseIcon,
   CircleCheckIcon,
   CircleOffIcon,
-  ChevronDownIcon,
   FilterXIcon,
   PauseCircleIcon,
+  QrCodeIcon,
   SendIcon,
   StampIcon,
+  UsersIcon,
   WifiOffIcon,
   XIcon,
 } from 'lucide-react';
@@ -33,13 +34,7 @@ import {
   useStorefront,
 } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@smartapp/ui/components/collapsible';
 import { Badge } from '@smartapp/ui/components/reui/badge';
-import { Scroller } from '@smartapp/ui/components/scroller';
 import {
   Select,
   SelectContent,
@@ -48,43 +43,39 @@ import {
   SelectValue,
 } from '@smartapp/ui/components/select';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { notify } from '@smartapp/ui/compositions/notify';
+import type { Point } from '@smartapp/ui/compositions/celebrate';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
-import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { SearchField } from '@/app/search-field';
+import { useShareShop } from '@/app/shell/share-shop';
 import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/use-nav-items';
+import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useSearchText } from '@/app/use-search-text';
 import { MemberPanel } from '../member-panel.js';
-import { MembersGrid, PhoneRows } from '../member-rows.js';
-import { ActivityFeed, MemberSalesCard, TopSukiCard, WeekRing } from '../members-insights.js';
+import { MemberGroups, NotJoinedCard } from '../member-groups.js';
+import { MemberRows } from '../member-rows.js';
 import { MembersStart, MilestoneNotice } from '../members-start.js';
-import { MembersHello, MembersStats, type StatPick } from '../members-stats.js';
-import { NearList } from '../near-list.js';
 import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { useMembersSearch, useSetMembersSearch } from '../search.js';
 import { useMembersTabs } from '../tabs.js';
 import { useCounterActions } from '@/app/members/use-counter-actions';
 
 const W = membersWords;
-// Recharts loads only when the chart shows (T57).
-const ProgressChart = React.lazy(() => import('../progress-chart.js'));
 const PAGE = 30;
 // How long a scanned link must stay the same before it opens (T151).
 const SCAN_SETTLE_MS = 300;
-const CHIP =
-  'h-10 gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-10';
-
 /**
- * Members (decision T57): one list with group chips, the "1 or 2 stamps away" list, and the member panel
- * with the one-tap stamp. Group, search, sort and the open member live in the address.
+ * Members (T57, T194): the list first. The groups with their numbers, one list with the search, the sort and
+ * a stamp button on each row, and the member beside it on a wide laptop. The charts are on Insights. Group,
+ * search, sort and the open member live in the address.
  */
 export function MembersScreen() {
   const shop = useShop();
@@ -94,9 +85,8 @@ export function MembersScreen() {
   const online = useOnlineStatus();
   const now = useNow(30_000);
   const tabs = useMembersTabs();
-  const reducedMotion = useReducedMotion();
-  // Phone: Card progress and the sales cards fold away so the list starts near the top (T61).
-  const [insightsOpen, setInsightsOpen] = React.useState(false);
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const share = useShareShop();
 
   const filter: CustomerFilter = search.filter ?? 'all';
   const sort: MemberSort = search.sort ?? 'last_order';
@@ -159,25 +149,11 @@ export function MembersScreen() {
       .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
   };
 
-  const scrollTo = (id: string) =>
-    window.requestAnimationFrame(() =>
-      document
-        .getElementById(id)
-        ?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }),
-    );
-  const pickStat = (pick: StatPick) => {
-    if (pick === 'sales') {
-      setInsightsOpen(true);
-      scrollTo('member-sales');
-      return;
-    }
+  const pickGroup = (next: CustomerFilter) =>
     setSearch(
-      { filter: pick === 'all' ? undefined : pick, stamps: undefined, q: undefined },
+      { filter: next === 'all' ? undefined : next, stamps: undefined, q: undefined },
       { replace: true },
     );
-    if (isPhone) scrollTo('members-list');
-  };
-  const openId = (id: string) => setSearch({ member: id });
 
   const clearFilters = () =>
     setSearch({ filter: undefined, q: undefined, stamps: undefined }, { replace: true });
@@ -200,11 +176,198 @@ export function MembersScreen() {
       </Badge>
     );
 
+  // The first person stays open beside the list until the owner picks another (T194).
+  const listed = !(view && view.members === 0 && filter !== 'guests' && !q);
+  const docked = wide && listed && !overview.isError && !pages.isError;
+  const openId = search.member ?? (docked ? rows[0]?.id : undefined);
+
   let body: React.ReactNode;
   if (overview.isPending || pages.isPending) {
-    body = <ListSkeleton isPhone={isPhone} />;
-  } else if (overview.isError || pages.isError) {
+    body = <ListSkeleton />;
+  } else if (rows.length === 0) {
     body = (
+      <PageEmpty
+        icon={<FilterXIcon className="size-8 text-muted-foreground" />}
+        title={q ? W.states.noMatch(q) : W.states.groupEmpty}
+        description={q ? W.states.noMatchBody : W.states.groupEmptyBody}
+        action={
+          <Button variant="outline" className="h-11 md:h-9" onClick={clearFilters}>
+            {W.states.showEveryone}
+          </Button>
+        }
+      />
+    );
+  } else {
+    body = (
+      <>
+        <MemberRows
+          rows={rows}
+          now={now}
+          sort={sort}
+          activeId={docked ? openId : undefined}
+          onOpen={openRow}
+          actions={{
+            canStamp: online && status === 'on',
+            canUse: online && status !== 'off',
+            prize: card?.reward.kind === 'custom',
+            busyId: counter.busyId,
+            onStamp: (row, origin) => void counter.stamp(row, false, origin),
+            onRedeem: (row) => void counter.redeem(row, card?.reward.kind === 'custom'),
+          }}
+        />
+        <div className="flex flex-col items-center gap-2 border-t py-3">
+          {pages.hasNextPage ? (
+            <Button
+              variant="outline"
+              className="h-11 md:h-9"
+              disabled={pages.isFetchingNextPage}
+              onClick={() => void pages.fetchNextPage()}
+            >
+              {W.showMore}
+            </Button>
+          ) : null}
+          <p className="text-sm text-muted-foreground tabular-nums">{W.people(total)}</p>
+        </div>
+      </>
+    );
+  }
+
+  const searchField = (
+    <SearchField
+      value={qText}
+      onChange={setQText}
+      placeholder={W.search.placeholder}
+      clearLabel={W.search.clear}
+      ariaLabel={W.search.label}
+      className="min-w-0 flex-1 md:h-10"
+    />
+  );
+  const sortSelect = (
+    <Select
+      value={sort}
+      onValueChange={(value) => {
+        const next = MEMBER_SORTS.find((s) => s === value);
+        setSearch({ sort: next === 'last_order' ? undefined : next }, { replace: true });
+      }}
+    >
+      <SelectTrigger
+        aria-label={W.sort.label}
+        className={cn(
+          'shrink-0 font-semibold',
+          isPhone
+            ? '-ml-2 border-0 bg-transparent px-2 text-sm shadow-none dark:bg-transparent data-size-default:h-11'
+            : 'w-36 bg-card text-sm data-size-default:h-10',
+        )}
+      >
+        <SelectValue>
+          {(value: unknown) =>
+            (isPhone ? W.sorted : W.sort)[MEMBER_SORTS.find((s) => s === value) ?? 'last_order']
+          }
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {MEMBER_SORTS.map((s) => (
+          <SelectItem key={s} value={s} className="min-h-11 md:min-h-8">
+            {W.sort[s]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  // Laptops: every group in one menu; the four an owner acts on are the cards above. Phones swipe them.
+  const groupSelect = (
+    <Select
+      value={filter}
+      onValueChange={(value) => pickGroup(CUSTOMER_FILTERS.find((f) => f === value) ?? 'all')}
+    >
+      <SelectTrigger
+        aria-label={W.filtersLabel}
+        className="w-48 shrink-0 bg-card text-sm font-semibold data-size-default:h-10"
+      >
+        <SelectValue>
+          {(value: unknown) => W.filters[CUSTOMER_FILTERS.find((f) => f === value) ?? 'all']}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {CUSTOMER_FILTERS.map((f) => (
+          <SelectItem key={f} value={f} className="min-h-11 md:min-h-8">
+            {W.filters[f]}
+            {view ? (
+              <span className="ml-auto text-muted-foreground tabular-nums">
+                {f === 'all' ? view.members : (view.counts[f] ?? 0)}
+              </span>
+            ) : null}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  // The picked group's rule, News for it (T106), and the stamp count picked on Insights.
+  const groupLine =
+    filter === 'all' && stamps === null ? null : (
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-muted/40 px-3.5 py-2 text-sm text-muted-foreground">
+        <span className="min-w-0 flex-1">
+          {filter === 'almost' ? W.rules.almost(smallCard) : W.rules[filter]}
+        </span>
+        {stamps !== null ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-11 gap-1 rounded-full md:h-8"
+            onClick={() => setSearch({ stamps: undefined }, { replace: true })}
+          >
+            {W.stampsLabel(stamps, goal)}
+            <XIcon aria-hidden="true" />
+          </Button>
+        ) : null}
+        {filter !== 'all' && filter !== 'guests' && (view?.counts[filter] ?? 0) > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-11 gap-1 rounded-full md:h-8"
+            nativeButton={false}
+            render={<Link to="/members/news/new" search={{ audience: filter }} />}
+          >
+            <SendIcon aria-hidden="true" />
+            {newsWords.entry.membersSend(view?.counts[filter] ?? 0)}
+          </Button>
+        ) : null}
+      </div>
+    );
+
+  const list = (
+    <section
+      aria-label={words.screens.members.title}
+      className={cn(
+        'overflow-hidden rounded-2xl border bg-card shadow-xs',
+        docked && 'flex min-h-0 flex-col',
+      )}
+    >
+      {isPhone ? (
+        <div className="px-3.5">{sortSelect}</div>
+      ) : (
+        <div className="flex shrink-0 gap-2.5 p-3">
+          {searchField}
+          {groupSelect}
+          {sortSelect}
+        </div>
+      )}
+      {groupLine}
+      {docked ? (
+        <div className="flex min-h-0 flex-col border-t">
+          <ScrollHint>{body}</ScrollHint>
+        </div>
+      ) : (
+        <div className="border-t">{body}</div>
+      )}
+    </section>
+  );
+
+  // A first day, a card that is off, or a failed load takes the place of the list.
+  let instead: React.ReactNode = null;
+  if (overview.isError || pages.isError) {
+    instead = (
       <PageError
         title={W.states.errorTitle}
         message={errorWords(errorCodeOf(overview.error ?? pages.error))}
@@ -216,7 +379,7 @@ export function MembersScreen() {
       />
     );
   } else if (view && view.members === 0 && view.guests === 0 && status === 'off') {
-    body = (
+    instead = (
       <PageEmpty
         variant="box"
         icon={<StampIcon className="size-8 text-muted-foreground" />}
@@ -233,8 +396,8 @@ export function MembersScreen() {
         }
       />
     );
-  } else if (view && view.members === 0 && filter !== 'guests' && !q) {
-    body = (
+  } else if (!listed) {
+    instead = (
       <MembersStart
         cardOn={status === 'on'}
         welcome={(card?.rule.welcomeStamps ?? 1) > 0}
@@ -245,126 +408,59 @@ export function MembersScreen() {
         onTurnOn={turnOn}
       />
     );
-  } else if (rows.length === 0) {
-    body = (
-      <PageEmpty
-        icon={<FilterXIcon className="size-8 text-muted-foreground" />}
-        title={q ? W.states.noMatch(q) : W.states.groupEmpty}
-        description={q ? W.states.noMatchBody : W.states.groupEmptyBody}
-        action={
-          <Button variant="outline" className="h-11 md:h-9" onClick={clearFilters}>
-            {W.states.showEveryone}
-          </Button>
-        }
-      />
-    );
-  } else {
-    body = (
-      <div className="flex flex-col gap-2">
-        {isPhone ? (
-          <PhoneRows rows={rows} now={now} onOpen={openRow} />
-        ) : (
-          <MembersGrid rows={rows} now={now} onOpen={openRow} />
-        )}
-        <div className="flex flex-col items-center gap-2 py-2">
-          {pages.hasNextPage ? (
-            <Button
-              variant="outline"
-              className="h-11 md:h-9"
-              disabled={pages.isFetchingNextPage}
-              onClick={() => void pages.fetchNextPage()}
-            >
-              {W.showMore}
-            </Button>
-          ) : null}
-          <p className="text-sm text-muted-foreground tabular-nums">{W.people(total)}</p>
-        </div>
-      </div>
-    );
   }
 
-  const showNear = filter === 'all' && !q && stamps === null && status !== 'off';
-  const showChart = filter === 'all' && !q && status !== 'off' && (view?.members ?? 0) > 0;
-  const showInsights = filter === 'all' && !q && stamps === null && (view?.members ?? 0) > 0;
-  const chart = view ? (
-    <section
-      className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs"
-      aria-labelledby="progress-title"
+  const panel = {
+    card,
+    look: storefront.data?.storefront.look,
+    shopSlug: shop.slug,
+    now,
+    online,
+    onStamp: (m: { id: string; name: string }, origin: Point) =>
+      void counter.stamp(m, false, origin),
+    onRedeem: (m: { id: string }, prize: boolean) => void counter.redeem(m, prize),
+    onClose: () => setSearch({ member: undefined }, { replace: true }),
+  };
+  const turnOnButton = (
+    <Button
+      variant="outline"
+      className="h-11 w-full sm:w-auto md:h-8"
+      disabled={!online}
+      onClick={turnOn}
     >
-      <div>
-        <h2 id="progress-title" className="text-sm font-bold">
-          {W.chart.title}
-        </h2>
-        <p className="text-xs text-muted-foreground">{W.chart.hint}</p>
-      </div>
-      <React.Suspense fallback={<Skeleton className="h-40 w-full rounded-lg md:h-44" />}>
-        <ProgressChart
-          progress={view.progress}
-          goal={goal}
-          selected={stamps}
-          onPick={(next) => setSearch({ stamps: next ?? undefined }, { replace: true })}
-        />
-      </React.Suspense>
-    </section>
-  ) : null;
-
-  // Phones: the search sits right under the numbers, above the strip and the insights (T93).
-  const searchRow = (
-    <div id="members-list" className="flex scroll-mt-20 gap-2">
-      <SearchField
-        value={qText}
-        onChange={setQText}
-        placeholder={W.search.placeholder}
-        clearLabel={W.search.clear}
-        ariaLabel={W.search.label}
-        className="flex-1"
-      />
-      <Select
-        value={sort}
-        onValueChange={(value) => {
-          const next = MEMBER_SORTS.find((s) => s === value);
-          setSearch({ sort: next === 'last_order' ? undefined : next }, { replace: true });
-        }}
-      >
-        <SelectTrigger
-          aria-label={W.sort.label}
-          className="w-32 shrink-0 bg-card text-base md:w-40 md:text-sm data-size-default:h-11 md:data-size-default:h-9"
-        >
-          <SelectValue>
-            {(value: unknown) => W.sort[MEMBER_SORTS.find((s) => s === value) ?? 'last_order']}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {MEMBER_SORTS.map((s) => (
-            <SelectItem key={s} value={s} className="min-h-11 md:min-h-8">
-              {W.sort[s]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+      {W.states.turnOn}
+    </Button>
   );
 
   return (
-    <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHead title={words.screens.members.title} tabs={tabs} />
+    <div className={cn('flex flex-col', docked ? 'h-pane' : 'min-h-full pb-24 md:pb-8')}>
+      <PageHead
+        title={words.screens.members.title}
+        tabs={tabs}
+        actions={
+          isPhone ? undefined : (
+            <>
+              <span className="hidden xl:inline-flex">{statusChip}</span>
+              <Button
+                variant="outline"
+                className="h-11 gap-2 font-bold md:h-10"
+                onClick={() => share('join')}
+              >
+                <QrCodeIcon aria-hidden="true" />
+                {/* A tablet's top row has room for the icon only. */}
+                <span className="max-lg:sr-only">{W.shareJoin}</span>
+              </Button>
+            </>
+          )
+        }
+      />
 
-      <div className="flex flex-col gap-3 px-4 pt-3 md:px-6 md:pt-4">
-        <div className="flex items-start justify-between gap-3">
-          {view ? (
-            <MembersHello view={view} smallCard={smallCard} compact={isPhone} />
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-72 max-w-full" />
-            </div>
-          )}
-          <span className="shrink-0 pt-1">{statusChip}</span>
-        </div>
+      <main
+        className={cn('flex flex-1 flex-col gap-3 px-4 pt-3 md:px-6', docked && 'min-h-0 pb-4')}
+      >
         {view && view.members > 0 ? (
           <MilestoneNotice slug={shop.slug} members={view.members} joined={view.pulse.joined} />
         ) : null}
-
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
             {W.states.offline}
@@ -374,210 +470,80 @@ export function MembersScreen() {
           <Notice
             tone="warning"
             icon={<PauseCircleIcon className="size-4" />}
-            action={
-              <Button
-                variant="outline"
-                className="h-11 w-full sm:w-auto md:h-8"
-                disabled={!online}
-                onClick={turnOn}
-              >
-                {W.states.turnOn}
-              </Button>
-            }
+            action={turnOnButton}
           >
             {W.states.paused}
           </Notice>
         ) : status === 'off' && view && view.members > 0 ? (
-          <Notice
-            tone="info"
-            icon={<CircleOffIcon className="size-4" />}
-            action={
-              <Button
-                variant="outline"
-                className="h-11 w-full sm:w-auto md:h-8"
-                disabled={!online}
-                onClick={turnOn}
-              >
-                {W.states.turnOn}
-              </Button>
-            }
-          >
+          <Notice tone="info" icon={<CircleOffIcon className="size-4" />} action={turnOnButton}>
             {W.states.off}
           </Notice>
         ) : null}
 
-        {view && view.members > 0 ? (
-          <MembersStats
-            view={view}
-            filter={filter}
-            smallCard={smallCard}
-            onPick={pickStat}
-            row={isPhone}
-          />
-        ) : overview.isPending ? (
-          <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4" aria-hidden="true">
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className="h-24 rounded-xl md:h-28" />
-            ))}
-          </div>
-        ) : null}
-
-        {isPhone ? searchRow : null}
-
-        {overview.isPending && filter === 'all' && !q && stamps === null ? (
-          <InsightsSkeleton isPhone={isPhone} />
-        ) : null}
-
-        {showNear && view && isPhone ? (
-          <NearList
-            layout="strip"
-            rows={view.near}
-            smallCard={smallCard}
-            now={now}
-            shown={8}
-            canStamp={online && status === 'on'}
-            busyId={counter.busyId}
-            onStamp={(row, origin) => void counter.stamp(row, false, origin)}
-            onOpen={openRow}
-            onSeeAll={() => pickStat('almost')}
-          />
-        ) : null}
-
-        {(showNear || showChart) && view && !isPhone ? (
-          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-            {showNear ? (
-              <NearList
-                rows={view.near}
-                smallCard={smallCard}
-                now={now}
-                shown={4}
-                canStamp={online && status === 'on'}
-                busyId={counter.busyId}
-                onStamp={(row, origin) => void counter.stamp(row, false, origin)}
-                onOpen={openRow}
-                onSeeAll={() => setSearch({ filter: 'almost' }, { replace: true })}
-              />
-            ) : null}
-            {showChart ? chart : null}
-          </div>
-        ) : null}
-
-        {showInsights && view ? (
-          isPhone ? (
-            <Collapsible open={insightsOpen} onOpenChange={setInsightsOpen}>
-              <CollapsibleTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    className="h-11 w-full justify-between bg-card text-base"
-                  />
-                }
-              >
-                {insightsOpen ? W.insights.hide : W.insights.show}
-                <ChevronDownIcon
-                  aria-hidden="true"
-                  className={cn(
-                    'transition-transform duration-base motion-reduce:transition-none',
-                    insightsOpen && 'rotate-180',
-                  )}
+        {instead ?? (
+          <div className={cn('flex gap-4', docked && 'min-h-0 flex-1')}>
+            <div className={cn('flex min-w-0 flex-1 flex-col gap-3', docked && 'min-h-0')}>
+              {isPhone ? <div className="flex">{searchField}</div> : null}
+              {view ? (
+                <MemberGroups
+                  view={view}
+                  value={filter}
+                  smallCard={smallCard}
+                  onChange={pickGroup}
+                  phone={isPhone}
                 />
-              </CollapsibleTrigger>
-              <CollapsibleContent className="flex flex-col gap-3 pt-3">
-                {showChart ? chart : null}
-                <MemberSalesCard pulse={view.pulse} />
-                <WeekRing pulse={view.pulse} />
-                <TopSukiCard top={view.pulse.top} onOpen={openId} />
-                <ActivityFeed activity={view.pulse.activity} now={now} onOpen={openId} />
-              </CollapsibleContent>
-            </Collapsible>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 lg:items-start">
-              <MemberSalesCard pulse={view.pulse} />
-              <div className="flex flex-col gap-3">
-                <WeekRing pulse={view.pulse} />
-                <TopSukiCard top={view.pulse.top} onOpen={openId} />
-              </div>
-              <ActivityFeed activity={view.pulse.activity} now={now} onOpen={openId} />
+              ) : (
+                <div className="flex gap-2.5 overflow-hidden" aria-hidden="true">
+                  {Array.from({ length: 4 }, (_, i) => (
+                    <Skeleton key={i} className="h-16 min-w-36 flex-1 rounded-2xl" />
+                  ))}
+                </div>
+              )}
+              {list}
+              {view && filter !== 'guests' && !q ? (
+                <NotJoinedCard
+                  guests={view.guests}
+                  onSee={() => pickGroup('guests')}
+                  onShare={isPhone ? () => share('join') : undefined}
+                />
+              ) : null}
             </div>
-          )
-        ) : null}
-
-        {isPhone ? null : searchRow}
-
-        <div className="flex flex-col gap-1.5">
-          <Scroller orientation="horizontal" hideScrollbar className="-mx-4 px-4 md:mx-0 md:px-0">
-            <ToggleGroup
-              value={[filter]}
-              onValueChange={(next) => {
-                const picked = CUSTOMER_FILTERS.find((f) => f === next[0]);
-                setSearch(
-                  { filter: picked === 'all' || !picked ? undefined : picked, stamps: undefined },
-                  { replace: true },
-                );
-              }}
-              aria-label={W.filtersLabel}
-              spacing={1.5}
-              className="w-max"
-            >
-              {CUSTOMER_FILTERS.map((f) => (
-                <ToggleGroupItem key={f} value={f} className={CHIP}>
-                  {W.filters[f]}
-                  {view ? <span className="tabular-nums">{view.counts[f] ?? 0}</span> : null}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </Scroller>
-          <p
-            className={cn(
-              'flex flex-wrap items-center gap-2 text-xs text-muted-foreground',
-              // "Everyone who joined" says nothing new on a phone; the other groups keep their rule.
-              filter === 'all' && stamps === null && 'hidden md:flex',
-            )}
-          >
-            {filter === 'almost' ? W.rules.almost(smallCard) : W.rules[filter]}
-            {/* Push News (T106): a way in from the group the owner is looking at. */}
-            {filter !== 'all' && filter !== 'guests' && (view?.counts[filter] ?? 0) > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1 rounded-full"
-                nativeButton={false}
-                render={<Link to="/members/news/new" search={{ audience: filter }} />}
+            {docked ? (
+              <aside
+                aria-label={W.pick}
+                className="flex w-96 shrink-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-xs 2xl:w-104"
               >
-                <SendIcon aria-hidden="true" />
-                {newsWords.entry.membersSend(view?.counts[filter] ?? 0)}
-              </Button>
+                {openId ? (
+                  <MemberPanel
+                    {...panel}
+                    docked
+                    customerId={openId}
+                    seed={seed ?? rows.find((r) => r.id === openId)}
+                    busy={counter.busyId === openId}
+                  />
+                ) : pages.isPending ? null : (
+                  <div className="flex flex-1 items-center justify-center">
+                    <PageEmpty
+                      icon={<UsersIcon className="size-8 text-muted-foreground" />}
+                      title={W.pick}
+                      description={W.pickHint}
+                    />
+                  </div>
+                )}
+              </aside>
             ) : null}
-            {stamps !== null ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1 rounded-full"
-                onClick={() => setSearch({ stamps: undefined }, { replace: true })}
-              >
-                {W.stampsLabel(stamps, goal)}
-                <XIcon aria-hidden="true" />
-              </Button>
-            ) : null}
-          </p>
-        </div>
-      </div>
+          </div>
+        )}
+      </main>
 
-      <main className="flex-1 px-4 pt-3 md:px-6">{body}</main>
-
-      <MemberPanel
-        customerId={search.member}
-        seed={seed}
-        card={card}
-        look={storefront.data?.storefront.look}
-        shopSlug={shop.slug}
-        now={now}
-        online={online}
-        busy={counter.busyId !== null && counter.busyId === search.member}
-        onStamp={(m, origin) => void counter.stamp(m, false, origin)}
-        onRedeem={(m, prize) => void counter.redeem(m, prize)}
-        onClose={() => setSearch({ member: undefined }, { replace: true })}
-      />
+      {docked ? null : (
+        <MemberPanel
+          {...panel}
+          customerId={search.member}
+          seed={seed}
+          busy={counter.busyId !== null && counter.busyId === search.member}
+        />
+      )}
       <RecentStampDialog
         ask={counter.recent}
         now={now}
@@ -589,39 +555,18 @@ export function MembersScreen() {
   );
 }
 
-// Holds the place of the near list, card progress and the insights while the numbers load (T110), so the
-// search and the list below don't jump down when they arrive.
-function InsightsSkeleton({ isPhone }: { isPhone: boolean }) {
-  if (isPhone)
-    return (
-      <div className="flex flex-col gap-3" aria-hidden="true">
-        <Skeleton className="h-24 w-full rounded-xl" />
-        <Skeleton className="h-11 w-full rounded-lg" />
-      </div>
-    );
+function ListSkeleton() {
   return (
-    <div className="flex flex-col gap-3" aria-hidden="true">
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Skeleton className="h-80 rounded-xl" />
-        <Skeleton className="hidden h-64 rounded-xl lg:block" />
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        <Skeleton className="h-64 rounded-xl" />
-        <Skeleton className="h-64 rounded-xl" />
-        <Skeleton className="hidden h-64 rounded-xl lg:block" />
-      </div>
-    </div>
-  );
-}
-
-function ListSkeleton({ isPhone }: { isPhone: boolean }) {
-  return (
-    <div className="flex flex-col gap-2" aria-hidden="true">
-      {Array.from({ length: isPhone ? 5 : 8 }, (_, i) => (
-        <Skeleton
-          key={i}
-          className={isPhone ? 'h-20 w-full rounded-xl' : 'h-14 w-full rounded-xl'}
-        />
+    <div className="divide-y" aria-hidden="true">
+      {Array.from({ length: 7 }, (_, i) => (
+        <div key={i} className="flex h-19 items-center gap-3 px-3.5">
+          <Skeleton className="size-11 shrink-0 rounded-full" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="h-10 w-24 rounded-lg" />
+        </div>
       ))}
     </div>
   );

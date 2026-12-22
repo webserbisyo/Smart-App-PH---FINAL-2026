@@ -1,11 +1,20 @@
 import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { actionWords, catalogWords, errorWords, type OwnerItem } from '@smartapp/core';
-import { useBulkSetSoldOut, useRemoveItem, useSetItemStatus, errorCodeOf } from '@smartapp/data';
-import { Button } from '@smartapp/ui/components/button';
-import { Item, ItemContent, ItemDescription, ItemTitle } from '@smartapp/ui/components/item';
+import {
+  actionWords,
+  catalogWords,
+  errorWords,
+  type Availability,
+  type OwnerItem,
+} from '@smartapp/core';
+import {
+  useBulkSetSoldOut,
+  useRemoveItem,
+  useSaveItem,
+  useSetItemStatus,
+  errorCodeOf,
+} from '@smartapp/data';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
-import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,12 +25,15 @@ import {
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { draftOf } from '../draft-of.js';
 
 export interface ItemActions {
   edit: (item: OwnerItem) => void;
   duplicate: (item: OwnerItem) => void;
   setVisible: (item: OwnerItem, visible: boolean) => void;
-  setSoldOut: (item: OwnerItem, soldOut: boolean) => void;
+  /** One tap (T194): on, sold out for today (back at the next opening), or off until the owner says so. */
+  setAvailability: (item: OwnerItem, availability: Availability) => void;
+  setFeatured: (item: OwnerItem, featured: boolean) => void;
   archive: (item: OwnerItem) => void;
   remove: (item: OwnerItem) => void;
   restore: (item: OwnerItem) => void;
@@ -40,23 +52,37 @@ export function useItemActions(): { actions: ItemActions; dialogs: React.ReactNo
   const setStatus = useSetItemStatus();
   const setSoldOutMany = useBulkSetSoldOut();
   const removeItem = useRemoveItem();
-  const [soldOutTarget, setSoldOutTarget] = React.useState<OwnerItem | null>(null);
+  const saveItem = useSaveItem();
   const [deleteTarget, setDeleteTarget] = React.useState<OwnerItem | null>(null);
   const deleteAction = useAsyncAction();
 
   // "Today" comes back at the shop's next opening (the server reads its hours); the other stays off.
-  const markSoldOut = (item: OwnerItem, today: boolean) => {
+  const mark = (item: OwnerItem, availability: Availability) =>
     setSoldOutMany.mutate(
+      { items: item.variants.map((v) => ({ variantId: v.id, availability, soldOutUntil: null })) },
       {
-        items: item.variants.map((v) => ({
-          variantId: v.id,
-          availability: today ? ('sold_out_today' as const) : ('sold_out' as const),
-          soldOutUntil: null,
-        })),
+        onError: showError,
+        // Selling out is easy to tap by mistake, so the toast can undo it.
+        onSuccess: () => {
+          if (availability !== 'sold_out_today') return;
+          notify({
+            title: catalogWords.nowSoldOut(item.name),
+            tone: 'success',
+            action: {
+              label: catalogWords.undo,
+              onClick: () =>
+                setSoldOutMany.mutate({
+                  items: item.variants.map((v) => ({
+                    variantId: v.id,
+                    availability: v.availability,
+                    soldOutUntil: v.soldOutUntil,
+                  })),
+                }),
+            },
+          });
+        },
       },
-      { onError: showError },
     );
-  };
 
   const actions: ItemActions = {
     edit: (item) => {
@@ -86,22 +112,12 @@ export function useItemActions(): { actions: ItemActions; dialogs: React.ReactNo
         },
       );
     },
-    setSoldOut: (item, soldOut) => {
-      if (soldOut) {
-        setSoldOutTarget(item);
-        return;
-      }
-      setSoldOutMany.mutate(
-        {
-          items: item.variants.map((v) => ({
-            variantId: v.id,
-            availability: 'available' as const,
-            soldOutUntil: null,
-          })),
-        },
+    setAvailability: mark,
+    setFeatured: (item, featured) =>
+      saveItem.mutate(
+        { id: item.id, draft: { ...draftOf(item), featured } },
         { onError: showError },
-      );
-    },
+      ),
     archive: (item) => {
       const previous = item.status;
       setStatus.mutate(
@@ -157,96 +173,38 @@ export function useItemActions(): { actions: ItemActions; dialogs: React.ReactNo
   };
 
   const dialogs = (
-    <>
-      <ResponsiveDialog
-        open={soldOutTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setSoldOutTarget(null);
-        }}
-        title={catalogWords.soldOutTitle}
-        description={
-          soldOutTarget && soldOutTarget.variants.length > 1
-            ? `${catalogWords.soldOutDescription} ${catalogWords.soldOutAllHint}`
-            : catalogWords.soldOutDescription
-        }
-      >
-        <div className="space-y-2.5 pb-1">
-          {(
-            [
-              ['today', catalogWords.soldOutToday, catalogWords.soldOutTodayDesc],
-              [
-                'indefinite',
-                catalogWords.soldOutIndefinitely,
-                catalogWords.soldOutIndefinitelyDesc,
-              ],
-            ] as const
-          ).map(([choice, title, desc]) => (
-            <Item
-              key={choice}
-              variant="outline"
-              render={
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (soldOutTarget) {
-                      markSoldOut(soldOutTarget, choice === 'today');
-                    }
-                    setSoldOutTarget(null);
-                  }}
-                />
-              }
-              className="min-h-14 w-full rounded-xl border-border/80 bg-card p-3.5 text-left hover:border-primary/50 hover:bg-muted/40"
-            >
-              <ItemContent>
-                <ItemTitle className="font-semibold">{title}</ItemTitle>
-                <ItemDescription>{desc}</ItemDescription>
-              </ItemContent>
-            </Item>
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 w-full md:h-9"
-            onClick={() => setSoldOutTarget(null)}
+    <AlertDialog
+      open={deleteTarget !== null}
+      onOpenChange={(open) => {
+        if (!open) setDeleteTarget(null);
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {forever
+              ? catalogWords.deleteForeverTitle(deleteTarget?.name ?? '')
+              : catalogWords.deleteItemTitle(deleteTarget?.name ?? '')}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {forever ? catalogWords.deleteForeverDescription : catalogWords.deleteItemDescription}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="h-11 md:h-9">{catalogWords.cancel}</AlertDialogCancel>
+          <AsyncButton
+            variant="destructive"
+            className="h-11 font-semibold md:h-9"
+            status={deleteAction.status}
+            busyLabel={actionWords.deleting}
+            doneLabel={actionWords.deleted}
+            onClick={() => void handleDelete()}
           >
-            {catalogWords.cancel}
-          </Button>
-        </div>
-      </ResponsiveDialog>
-
-      <AlertDialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {forever
-                ? catalogWords.deleteForeverTitle(deleteTarget?.name ?? '')
-                : catalogWords.deleteItemTitle(deleteTarget?.name ?? '')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {forever ? catalogWords.deleteForeverDescription : catalogWords.deleteItemDescription}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="h-11 md:h-9">{catalogWords.cancel}</AlertDialogCancel>
-            <AsyncButton
-              variant="destructive"
-              className="h-11 font-semibold md:h-9"
-              status={deleteAction.status}
-              busyLabel={actionWords.deleting}
-              doneLabel={actionWords.deleted}
-              onClick={() => void handleDelete()}
-            >
-              {forever ? catalogWords.deleteForever : catalogWords.delete}
-            </AsyncButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+            {forever ? catalogWords.deleteForever : catalogWords.delete}
+          </AsyncButton>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 
   return { actions, dialogs };

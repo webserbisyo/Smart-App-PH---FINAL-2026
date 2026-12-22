@@ -123,6 +123,10 @@ const MembersScreen = lazyRouteComponent(
   () => import('../features/members/screens/members.js'),
   'MembersScreen',
 );
+const MembersInsightsScreen = lazyRouteComponent(
+  () => import('../features/members/screens/insights.js'),
+  'MembersInsightsScreen',
+);
 const NewsComposeScreen = lazyRouteComponent(
   () => import('../features/members/screens/news-compose.js'),
   'NewsComposeScreen',
@@ -504,6 +508,12 @@ const claimsRoute = shellPage(
   PrizeClaimsScreen,
   page(() => s.members.title),
 );
+// The numbers behind the stamp card (T194), off the People list.
+const membersInsightsRoute = shellPage(
+  '/members/insights',
+  MembersInsightsScreen,
+  page(() => s.members.title),
+);
 // Push News (T106): the News tab, writing news (full page, no dock) and one news with its results.
 const newsRoute = shellPage(
   '/members/news',
@@ -560,7 +570,10 @@ const settingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings',
   component: SettingsLayout,
-  staticData: fromYourShop(() => s.settings.title),
+  // A laptop draws Settings as two panes with their own title rows (T194).
+  staticData: {
+    page: { title: () => s.settings.title, phoneParent: yourShop, ownTop: true },
+  },
 });
 
 function settingsPage<TPath extends string>(path: TPath, component: RouteComponent, title: string) {
@@ -568,7 +581,7 @@ function settingsPage<TPath extends string>(path: TPath, component: RouteCompone
     getParentRoute: () => settingsRoute,
     path,
     component,
-    staticData: page(() => title, settings),
+    staticData: { page: { title: () => title, parent: settings, ownTop: true } },
   });
 }
 
@@ -694,6 +707,7 @@ const baseRoutes = [
     catalogNewRoute,
     catalogItemRoute,
     membersRoute,
+    membersInsightsRoute,
     stampCardRoute,
     claimsRoute,
     newsRoute,

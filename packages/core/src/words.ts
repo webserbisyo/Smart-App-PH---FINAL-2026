@@ -259,6 +259,7 @@ export const words = {
       privacy: 'Privacy',
       quickAdd: 'Add to basket',
       fromPrice: (price: string) => `from ${price}`,
+      priceRange: (from: string, to: string) => `${from} to ${to}`,
       carousel: {
         region: 'Banners',
         slideOf: (current: number, total: number) => `Banner ${current} of ${total}`,
@@ -1520,12 +1521,8 @@ export const catalogWords = {
   saved: 'Saved',
   undo: 'Undo',
   sampleBadge: 'Sample',
-  soldOutTitle: 'Mark as sold out',
-  soldOutDescription: 'Choose when this item will become available again.',
   soldOutToday: 'Back tomorrow',
-  soldOutTodayDesc: 'Turns back on automatically at your next opening',
   soldOutIndefinitely: 'Until I turn it on',
-  soldOutIndefinitelyDesc: 'Stays sold out until you turn it back on manually',
   selectVariantsSoldOut: 'Select which choices are sold out',
   markAvailable: 'Mark available',
   sectionPhotos: 'Photos',
@@ -1678,19 +1675,41 @@ export const catalogWords = {
   groupSheetDesc: 'Make choices like size or extras once, then use them on any item.',
   fluentIconLabel: (key: string, style: string) => `${key.replaceAll('_', ' ')} · ${style}`,
 
+  // The Menu list and the item beside it (T194).
+  available: 'Available',
+  soldOutTodayWord: 'Sold out today',
+  availableAria: (name: string) => `${name} is available`,
+  availableToday: 'Available today',
+  availableTodayHint: 'Turn it off when you run out',
+  backTomorrowHint: 'Back on by itself tomorrow',
+  backByHandHint: 'Off until you turn it on',
+  showInShop: 'Show in my shop',
+  showInShopHint: 'Hide it without deleting',
+  bestSellerHint: 'Goes first on your home page',
+  comesBack: 'When it comes back',
+  nowSoldOut: (name: string) => `${name} is sold out today`,
+  groupsLabel: (kind: ShopKind) => `${vocab(kind).catalog} groups`,
+  photosView: 'Photos',
+  listView: 'List',
+  editItem: 'Edit item',
+  closeItem: 'Close',
+  pricesTitle: 'Prices',
+  moreForList: 'More for this list',
+  reorderHint: 'Drag an item, or use the arrows. Customers see this order.',
+  pickItem: 'Pick an item',
+  pickItemHint: 'Its photo, prices and switches show here.',
+  priceRow: 'Price',
+  noDescription: 'No description yet.',
+  goesWith: 'Goes well with',
+  dailyLimitFact: 'Most a day',
+  shownFor: (q: string) => `Showing “${q}”`,
   // Items list (menu redesign 2026-11-02).
-  visibleSwitch: 'Visible',
-  soldOutSwitch: 'Sold out',
-  soldOutSwitchToday: 'Sold out today',
-  soldOutSwitchUntil: 'Sold out until you turn it on',
-  soldOutSwitchAria: (name: string) => `Sold out: ${name}`,
   hiddenBadge: 'Hidden',
   soldOutBadge: 'Sold out',
   select: 'Select',
   selectDone: 'Done',
   selectItemAria: (name: string) => `Select ${name}`,
   itemActionsAria: (name: string) => `More actions for ${name}`,
-  addOnGroupCount: (count: number) => `${count} ${count === 1 ? 'add-on group' : 'add-on groups'}`,
   versionCount: (count: number) => `${count} ${count === 1 ? 'version' : 'versions'}`,
   noFilterMatch: 'Nothing here right now. Pick another filter.',
   showAll: 'Show all',
@@ -1699,7 +1718,6 @@ export const catalogWords = {
   itemNotFound: 'This item is gone',
   itemNotFoundHint: 'It may have been deleted. Go back to see the rest.',
   backToList: (kind: ShopKind) => `Back to ${vocab(kind).catalog.toLowerCase()}`,
-  soldOutAllHint: 'Every size and version will show as sold out.',
 
   // Item editor.
   editorDraft: 'Not on your shop yet. Save to add it.',
@@ -1867,9 +1885,6 @@ export const catalogWords = {
   selectAll: 'Select all',
   selectNone: 'Clear',
   moveTo: 'Move to',
-  viewMenu: 'View',
-  viewAsList: 'List',
-  viewAsGrid: 'Grid',
   addNamed: (name: string) => `Add "${name}"`,
   itemHiddenTag: 'Hidden',
   editPrices: 'Edit prices',
@@ -3395,8 +3410,19 @@ export const newOrderWords = {
 } as const;
 
 export const membersWords = {
-  tabs: { members: 'Members', stampCard: 'Stamp card', prizes: 'Prizes', news: 'News' },
-  cardState: { on: 'Card on', paused: 'Card paused', off: 'Card off' },
+  tabs: {
+    members: 'People',
+    stampCard: 'Stamp card',
+    prizes: 'Prizes',
+    news: 'News',
+    insights: 'Insights',
+  },
+  cardState: {
+    on: 'Stamp card is on',
+    paused: 'Stamp card is paused',
+    off: 'Stamp card is off',
+  },
+  shareJoin: 'Share join QR',
   summary: {
     members: (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`,
     joined: (n: number) => `${n} joined in 30 days`,
@@ -3439,8 +3465,32 @@ export const membersWords = {
     open: (label: string) => `Show ${label.toLowerCase()}`,
     openSales: 'Show member sales',
   },
-  // Phone: Card progress and the sales cards fold behind one button (T61).
-  insights: { show: 'See card progress and sales', hide: 'Hide card progress and sales' },
+  // The groups above the list (T194): a number, a word and a short line; tap one to see only them.
+  groups: {
+    all: { label: () => 'Members', note: () => '' },
+    ready: {
+      label: (n: number) => (n === 1 ? 'Reward' : 'Rewards'),
+      note: () => 'Ready to claim',
+    },
+    almost: {
+      label: () => 'Close',
+      note: (smallCard: boolean) => (smallCard ? '1 more to go' : '1 or 2 to go'),
+    },
+    quiet: { label: () => 'Quiet', note: () => '30 days away' },
+    regulars: { label: (n: number) => (n === 1 ? 'Regular' : 'Regulars'), note: () => '' },
+    new: { label: () => 'New', note: () => '' },
+    guests: { label: (n: number) => (n === 1 ? 'Guest' : 'Guests'), note: () => '' },
+  },
+  // People who ordered and have no stamp card yet (T194).
+  notJoined: {
+    title: (n: number) =>
+      n === 1 ? '1 guest ordered but has not joined' : `${n} guests ordered but have not joined`,
+    body: 'Show your join QR at the counter.',
+    see: 'See guests',
+  },
+  insightsEmpty: 'Your numbers show here once your first member joins.',
+  pick: 'Pick a member',
+  pickHint: 'Their stamp card, notes and orders show here.',
   // Member sales, the week ring, Top suki and the feed (T63).
   sales: {
     title: 'Member sales',
@@ -3504,9 +3554,9 @@ export const membersWords = {
     copy: 'Copy link',
   },
   filters: {
-    all: 'All',
-    ready: 'Ready',
-    almost: 'Almost',
+    all: 'Everyone',
+    ready: 'Reward ready',
+    almost: 'Close to a reward',
     regulars: 'Regulars',
     quiet: 'Quiet',
     new: 'New',
@@ -3531,6 +3581,13 @@ export const membersWords = {
     spent: 'Top spend',
     name: 'Name',
   },
+  // The heading over the phone's list: how it is sorted.
+  sorted: {
+    last_order: 'Last in first',
+    stamps: 'Most stamps first',
+    spent: 'Top spend first',
+    name: 'A to Z',
+  },
   search: {
     placeholder: 'Name, mobile or code',
     label: 'Search members',
@@ -3553,11 +3610,11 @@ export const membersWords = {
     status: 'Status',
   },
   status: {
-    ready: 'Reward ready',
-    almost: 'Almost',
+    ready: 'Ready',
+    more: (n: number) => `${n} more`,
     quiet: 'Quiet',
     new: 'New',
-    prize: 'Prize to give',
+    prize: 'Prize',
     guest: 'Guest',
   },
   stamps: (have: number, goal: number) => `${have} of ${goal}`,
@@ -3595,8 +3652,9 @@ export const membersWords = {
   },
   panel: {
     close: 'Close',
-    since: (date: string) => `Member since ${date}`,
-    regularSince: (date: string) => `Regular since ${date}`,
+    since: 'Member since',
+    regularSince: 'Regular since',
+    email: 'Email',
     guest: 'Not a member yet',
     guestBody: 'Guests have no stamp card. Send them your join link so their next order counts.',
     copyJoin: 'Copy join link',
@@ -3605,7 +3663,11 @@ export const membersWords = {
     cardTitle: (have: number, goal: number) => `Stamp card · ${have} of ${goal}`,
     prizeLabel: 'Prize',
     readyLine: 'Reward ready',
-    addStamp: 'Add a stamp',
+    addStamp: 'Give a stamp',
+    call: (name: string) => `Call ${name}`,
+    more: 'More for this member',
+    // An open order this member has now (T194).
+    openOrder: (no: string, step: string) => `Order ${no} is open: ${step}`,
     useReward: 'Use reward',
     givePrize: 'Give prize',
     moreFor: (n: number, title: string) => `${n} more for the ${title}`,
@@ -3613,7 +3675,6 @@ export const membersWords = {
     pending: (n: number) => `${n} pending from open ${n === 1 ? 'order' : 'orders'}`,
     changesLeft: (n: number) => `${n} of 3 changes left today`,
     adjust: 'Fix stamps',
-    customerSees: 'What your customer sees',
     capReached: '3 changes today. Try again tomorrow.',
     stopped: 'New stamps are stopped. Turn the card on in Stamp card.',
     paused: 'Paused: no new stamps. A ready reward still works.',
@@ -3927,7 +3988,6 @@ export const settingsWords = {
       ]
         .filter(Boolean)
         .join(' · ') || 'No fees set yet',
-    payments: (names: string) => names,
     sample: 'Sample details',
     account: (name: string, theme: string) => `${name} · ${theme}`,
     notificationsOn: (n: number) =>
@@ -4132,6 +4192,11 @@ export const settingsWords = {
   payments: {
     methodsCard: 'Ways to pay',
     lastMethod: 'Keep at least one way to pay on.',
+    // The one line under a way to pay, and the button that opens its details (T194).
+    off: 'Off',
+    codUpTo: (peso: string) => `Orders up to ${peso}`,
+    edit: 'Edit',
+    editAria: (method: string) => `Edit ${method}`,
     accountName: 'Account name',
     // QR Ph: the account or mobile number behind the QR, so customers can also type it in.
     accountNumber: (method: string) =>
@@ -4155,7 +4220,8 @@ export const settingsWords = {
     sample: 'Sample details. Replace them before you go live.',
     codMax: 'Cash on delivery up to',
     codMaxHelp: 'Bigger orders pay first by transfer. Leave empty for no limit.',
-    transferNote: 'Customers send a screenshot. You check it on the Orders page.',
+    transferNote:
+      'Customers see only the ones that are on. You check transfer photos on the order.',
     help: {
       cash: 'Paid at the counter for walk-in and pickup',
       cod: 'Paid to your rider on delivery',
@@ -4608,13 +4674,8 @@ export const homeWords = {
     welcome:
       'Welcome to Smart App PH. Finish these steps and share your link to get your first order.',
     closed: (opens: string | null) => (opens ? `Closed today. Opens ${opens}.` : 'Closed today.'),
-    quiet: 'No orders yet today.',
-    sales: (sales: string, orders: number) =>
-      `${sales} so far today from ${orders} ${plural(orders, 'order', 'orders')}.`,
-    toCheck: (n: number) => `${n} ${plural(n, 'payment', 'payments')} to check.`,
-    late: (n: number) => `${n} ${plural(n, 'order is', 'orders are')} late.`,
     shareShop: 'Share shop',
-    viewShop: 'View shop',
+    now: (date: string, time: string) => `${date} · ${time}`,
   },
   pause: {
     busy: (time: string) => `Busy until ${time}: customers see a longer wait.`,
@@ -4644,12 +4705,27 @@ export const homeWords = {
   },
   needs: {
     title: 'Needs you',
-    hint: 'Worst first. Each one opens the right place.',
+    // What the button on each card says (T194).
+    action: {
+      to_check: 'Check',
+      late: 'Open',
+      old: 'Open',
+      unseen: 'Open',
+      waiting: 'Open',
+      prizes: 'See',
+      sold_out: 'See',
+      bookings: 'See',
+      plan: 'Pay',
+      alerts: 'Turn on',
+      storage: 'See',
+      news: 'Fix',
+    },
     showMore: (n: number) => `Show ${n} more`,
     showLess: 'Show less',
     rows: {
       to_check: (n: number) => `${n} ${plural(n, 'payment', 'payments')} to check`,
       late: (n: number) => `${n} ${plural(n, 'order is', 'orders are')} late`,
+      old: (n: number) => `${n} old ${plural(n, 'order', 'orders')} still open`,
       unseen: (n: number) => `${n} new ${plural(n, 'order', 'orders')} not opened`,
       waiting: (n: number) => `${n} ready and waiting`,
       prizes: (n: number) => `${n} ${plural(n, 'prize', 'prizes')} to give`,
@@ -4661,6 +4737,12 @@ export const homeWords = {
     },
     wasDue: (name: string, time: string) => `${name} · was due ${time}`,
     readyFor: (name: string, minutes: number) => `${name} · ready for ${spanText(minutes)}`,
+    checkMany: (total: string, minutes: number) => `${total} · oldest ${spanText(minutes)}`,
+    // Old orders: the days they are from, then the money still owed on them.
+    oldDays: (first: string, second: string | null, more: boolean) =>
+      more ? `Since ${first}` : second ? `${first} and ${second}` : first,
+    oldMoney: (days: string, owed: string | null) =>
+      owed ? `${days} · ${owed} to collect` : `${days} · all paid`,
     checkOne: (name: string, method: string, total: string) => `${name} · ${method} ${total}`,
     prizes: 'Members who claimed a prize',
     bookings: 'Items that need days of notice',
@@ -4702,9 +4784,22 @@ export const homeWords = {
   },
   money: {
     title: 'Sales',
+    titleToday: 'Sales today',
+    receivedOf: (total: string) => `received of ${total}`,
+    received: 'Received',
+    checkRow: 'To check',
+    collectRow: 'To collect',
+    ordersByHour: 'Orders by hour',
+    ordersByDay: 'Orders by day',
+    busiestAt: (when: string) => `Busiest at ${when}`,
+    busiestOn: (when: string) => `Busiest on ${when}`,
+    barsAria: (rows: string) => `Orders: ${rows}`,
+    barAria: (when: string, n: number) => `${when} ${n}`,
+    more: 'More about these sales',
+    less: 'Show less about sales',
+    dayRule: 'An order counts on the day it is due, the same as in Orders.',
     orders: (n: number) => `${n} ${plural(n, 'order', 'orders')}`,
     average: 'Average',
-    averageNone: 'after 3 orders',
     // Paid, To check, Not paid yet (T84): one thin bar and three chips.
     paid: 'Paid',
     toCheck: (n: number) => (n === 0 ? 'To check' : `${n} to check`),
@@ -4713,7 +4808,6 @@ export const homeWords = {
       `Paid ${paid}, to check ${toCheck}, not paid yet ${notPaid}`,
     // Where it is: one ring per place, the drawer first, then each account (T84).
     where: 'Where it is',
-    whereTap: 'Tap a row for its orders',
     whereTotals: 'Totals for these dates',
     ringAria: (place: string, percent: number, amount: string) =>
       `${place}: ${percent}% of sales, ${amount}`,
@@ -4770,14 +4864,13 @@ export const homeWords = {
     empty: 'Shows once there are orders.',
   },
   board: {
-    title: 'On the board',
-    open: (n: number) => (n === 0 ? 'Nothing open right now' : `${n} open · next up by due time`),
-    openOrders: 'Open Orders',
-    nextUp: 'Next up',
-    late: 'Late',
+    title: 'Now',
+    open: (n: number) =>
+      n === 0 ? 'Nothing open right now' : `${n} open ${plural(n, 'order', 'orders')}, by time`,
+    openBoard: 'Open the board',
+    openBoardShort: 'Board',
     doneToday: 'Done today',
     doneLine: (n: number, total: string) => `${n} · ${total}`,
-    items: (n: number) => `${n} ${plural(n, 'item', 'items')}`,
     stageAria: (label: string, n: number) => `${label}: ${n}`,
     empty: 'New orders show here as they come in.',
   },
@@ -4805,8 +4898,14 @@ export const homeWords = {
     },
   },
   members: {
-    title: 'Members today',
-    open: 'Open',
+    title: 'Members',
+    open: 'See all',
+    near: (n: number, smallCard: boolean) =>
+      smallCard
+        ? `${n} ${plural(n, 'is', 'are')} 1 stamp away`
+        : `${n} ${plural(n, 'is', 'are')} 1 or 2 stamps away`,
+    today: (stamps: number, joined: number, used: number) =>
+      `Today: ${stamps} ${plural(stamps, 'stamp', 'stamps')} given · ${joined} joined · ${used} ${plural(used, 'reward', 'rewards')} used`,
     share: (n: number) => `${n}% of today’s sales came from members`,
     plain: 'Stamps and rewards today',
     stamps: (n: number) => `${plural(n, 'stamp', 'stamps')} given`,
@@ -4817,8 +4916,9 @@ export const homeWords = {
     turnOn: 'Set up the stamp card',
   },
   coming: {
-    title: 'Upcoming',
-    hint: 'Booked orders for the next 7 days',
+    title: 'Booked',
+    hint: (n: number) => `${n} ${plural(n, 'order', 'orders')} in the next 7 days`,
+    calendar: 'Calendar',
     // The next booked orders under the bars (T113).
     listLabel: 'Next booked orders',
     tomorrowShort: 'Tomorrow',
@@ -6655,7 +6755,6 @@ export const newsWords = {
     menuTell: 'Tell customers',
     menuTellTitle: (item: string) => `Tell your customers about ${item}?`,
     homeWaiting: (title: string) => `News waiting: ${title}`,
-    homeWaitingAction: 'Fix',
     homeLast: 'Last news',
     homeLastLine: (opened: number, orders: number, sales: string) =>
       `${opened} opened · ${orders} ${orders === 1 ? 'order' : 'orders'} · ${sales}`,

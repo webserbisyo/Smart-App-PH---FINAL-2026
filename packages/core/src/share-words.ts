@@ -6,6 +6,10 @@ export const shareWords = {
   tabs: 'Which link to share',
   shopTab: 'Shop link',
   appTab: 'App link',
+  // The Join link (T194): straight to the stamp card's Join form.
+  joinTab: 'Join link',
+  joinHelp: 'Opens the Join page, so customers get your stamp card at the counter.',
+  joinQrLabel: 'QR code for your join link',
   shopHelp: 'Opens your shop so customers can order.',
   appHelp: 'Opens the steps to add your shop to their home screen and turn on notifications.',
   appQrLabel: 'QR code for your app link',

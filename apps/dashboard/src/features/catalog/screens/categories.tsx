@@ -42,7 +42,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { Notice } from '@/app/notice';
 import { PageEmpty, PageError } from '@/app/page-state';
 
-import { FloatingAddButton } from '../floating-add-button.js';
+import { PhoneAddButton } from '../phone-add-button.js';
 import { shopIconStyle } from '../icon-style.js';
 import { useCatalogTabs } from '../tabs.js';
 import { CategorySheet } from '../category-sheet.js';
@@ -168,7 +168,7 @@ export function CatalogCategoriesScreen() {
     <div className="flex min-h-full flex-col">
       <PageHead title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
 
-      <div className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-4 pb-40 md:p-6 md:pb-16">
+      <div className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-4 pb-24 md:p-6 md:pb-16">
         {/* Screen Reader Announcement */}
         <div aria-live="polite" className="sr-only">
           {announcement}
@@ -424,7 +424,7 @@ export function CatalogCategoriesScreen() {
       />
 
       {categories.length > 0 && !isReordering ? (
-        <FloatingAddButton label={catalogWords.addCategory} onClick={handleOpenAdd} />
+        <PhoneAddButton label={catalogWords.addCategory} onClick={handleOpenAdd} />
       ) : null}
     </div>
   );

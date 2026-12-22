@@ -51,7 +51,7 @@ import { Notice } from '@/app/notice';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { useOnlineStatus } from '@/app/use-online-status';
-import { MemberAvatar } from '../member-rows.js';
+import { MemberAvatar } from '@/app/members/member-avatar';
 import { useMembersTabs } from '../tabs.js';
 import { daysSince } from '../when.js';
 

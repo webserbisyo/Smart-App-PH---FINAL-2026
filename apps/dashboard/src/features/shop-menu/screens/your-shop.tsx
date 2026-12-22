@@ -155,7 +155,7 @@ export function YourShopScreen() {
             <ExternalLinkIcon aria-hidden="true" />
             {W.viewShop}
           </Button>
-          <Button variant="outline" onClick={share} className="h-11 gap-2 font-bold">
+          <Button variant="outline" onClick={() => share()} className="h-11 gap-2 font-bold">
             <QrCodeIcon aria-hidden="true" />
             {W.shareQr}
           </Button>

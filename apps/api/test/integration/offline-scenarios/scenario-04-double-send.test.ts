@@ -1,7 +1,7 @@
 // 10.2 timeline 4: two tabs of one phone send the same sale at the same moment (no Web Locks on an old
 // browser). The server makes one order and answers the second as a replay; both tabs end on "Sent · #1".
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { ago, HOUR, ScenarioWorld } from './runner.js';
+import { ago, HOUR, numbersPerDay, ScenarioWorld } from './runner.js';
 
 let world: ScenarioWorld;
 beforeAll(async () => {
@@ -29,7 +29,7 @@ it('two tabs sending the same 7 sales at once make 7 orders', async () => {
 
   const rows = await world.orders(shop.shopId);
   expect(rows).toHaveLength(7);
-  expect(rows.map((r) => r.order_no)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(rows.map((r) => r.order_no)).toEqual(numbersPerDay(rows));
   const all = await a.all();
   expect(all.every((s) => s.state === 'sent')).toBe(true);
   const byKey = new Map(rows.map((r) => [r.client_key, r]));

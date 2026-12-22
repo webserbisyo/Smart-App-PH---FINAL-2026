@@ -1,20 +1,6 @@
-import { catalogWords } from '@smartapp/core';
-import { useShop } from '@/app/shop';
-import { PageHead } from '@/app/shell/page-bar';
-import { useCatalogTabs } from '../tabs.js';
 import { ItemsList } from '../items-list.js';
 
-// The Add button lives in the list's toolbar (desktop) and floats above the dock (phone), so the
-// header holds only the tabs.
+/** Menu › Items. The page is the list itself: its tabs, groups, rows and the item beside them. */
 export function CatalogItemsScreen() {
-  const { kind } = useShop();
-
-  return (
-    <div className="flex min-h-full flex-col">
-      <PageHead title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
-      <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
-        <ItemsList />
-      </div>
-    </div>
-  );
+  return <ItemsList />;
 }

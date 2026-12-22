@@ -14,8 +14,8 @@ import {
 import {
   useHome,
   useOpenOrders,
-  useOrdersByDate,
   usePlan,
+  useScheduledOrders,
   useStorage,
   useStorefront,
 } from '@smartapp/data';
@@ -33,7 +33,7 @@ export interface HomeView {
   summary: HomeSummary | undefined;
   // The live board, the same orders the Orders page shows (pay windows that ran out left out).
   live: BoardOrder[];
-  // Today's orders, for Done today.
+  // Orders due today, for Done today.
   todays: BoardOrder[];
   needs: HomeNeed[];
   open: OpenState | null;
@@ -51,7 +51,8 @@ export function useHomeView(): HomeView {
   const today = manilaDate(now);
   const home = useHome();
   const board = useOpenOrders(shop.slug);
-  const todaysQuery = useOrdersByDate(shop.slug, today);
+  // Due today (T194), the same orders the List shows for today.
+  const todaysQuery = useScheduledOrders(shop.slug, today, today);
   const storefront = useStorefront(shop.slug);
   const plan = usePlan();
   const storage = useStorage();
@@ -92,7 +93,7 @@ export function useHomeView(): HomeView {
     today,
     summary,
     live,
-    todays: todaysQuery.data ?? [],
+    todays: todaysQuery.data?.orders ?? [],
     needs,
     open,
     storagePercent: used,

@@ -256,7 +256,8 @@ Codes: `news_week_limit`, `news_day_limit`, `news_quiet_hours`, `news_no_audienc
 Decisions T69 to T71. No method takes a slug; the shop comes from the login (T34). Every number is worked out on
 each read from orders, the stamp history and the menu (rules H1 to H14 in `packages/core/src/rules/owner-home.ts`);
 nothing is stored. The live board and the order rows of "Needs you" come from `listOrders` (open), so Home and
-Orders always show the same orders.
+Orders always show the same orders. An order counts on the day it is due, not the day it was placed (T194), so a
+booking paid today for Friday is Friday's sale, the same as in Orders.
 
 | Method          | HTTP                     | Input → Output                                                                                                     |
 | --------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |

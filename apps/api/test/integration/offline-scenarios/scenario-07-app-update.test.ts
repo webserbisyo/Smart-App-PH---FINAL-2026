@@ -1,7 +1,7 @@
 // 10.2 timeline 7: five sales queued, then the app is replaced by a new build while offline. The new code
 // opens the same phone database and sends the saved v1 records, each once, even after a lost answer.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { ago, HOUR, ScenarioWorld } from './runner.js';
+import { ago, HOUR, numbersPerDay, ScenarioWorld } from './runner.js';
 
 let world: ScenarioWorld;
 beforeAll(async () => {
@@ -43,7 +43,7 @@ it('a new build sends the 5 queued sales from the same database, once each', asy
 
   const rows = await world.orders(shop.shopId);
   expect(rows).toHaveLength(5);
-  expect(rows.map((r) => r.order_no)).toEqual([1, 2, 3, 4, 5]);
+  expect(rows.map((r) => r.order_no)).toEqual(numbersPerDay(rows));
   expect((await a.all()).every((s) => s.state === 'sent')).toBe(true);
   expect(await a.db.outbox.quarantine()).toHaveLength(0);
 });

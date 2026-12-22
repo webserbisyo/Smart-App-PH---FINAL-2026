@@ -44,7 +44,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
-import { FloatingAddButton } from '../floating-add-button.js';
+import { PhoneAddButton } from '../phone-add-button.js';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { Notice } from '@/app/notice';
@@ -133,7 +133,7 @@ export function CatalogAddOnsScreen() {
     <div className="flex min-h-full flex-col">
       <PageHead title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
 
-      <div className="mx-auto w-full max-w-6xl flex-1 space-y-4 p-4 pb-40 md:p-6 md:pb-16">
+      <div className="mx-auto w-full max-w-6xl flex-1 space-y-4 p-4 pb-24 md:p-6 md:pb-16">
         {optionGroups.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
@@ -355,7 +355,7 @@ export function CatalogAddOnsScreen() {
       </AlertDialog>
 
       {optionGroups.length > 0 ? (
-        <FloatingAddButton label={catalogWords.addAddOnGroup} onClick={handleOpenAdd} />
+        <PhoneAddButton label={catalogWords.addAddOnGroup} onClick={handleOpenAdd} />
       ) : null}
     </div>
   );

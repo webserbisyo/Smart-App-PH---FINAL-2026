@@ -17,7 +17,7 @@ import {
 } from '@smartapp/ui/components/circular-progress';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { cn } from 'cn';
-import { MemberAvatar } from './member-rows.js';
+import { MemberAvatar } from '@/app/members/member-avatar';
 import { daysSince, lastInLabel } from './when.js';
 
 const W = membersWords;

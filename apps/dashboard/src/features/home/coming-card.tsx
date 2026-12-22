@@ -29,7 +29,7 @@ export function hasBookings(days: readonly HomeBookingDay[]): boolean {
 }
 
 /**
- * Upcoming (T113, was Coming up): bookings for each of the next 7 days as bars, then the next booked
+ * Booked (T113, T194): bookings for each of the next 7 days as bars, then the next booked
  * orders with their photos and what is still owed. Each day and each order opens Orders.
  */
 export function ComingCard({
@@ -37,29 +37,33 @@ export function ComingCard({
   upcoming,
   upcomingCount,
   today,
+  shown,
   className,
 }: {
   days: readonly HomeBookingDay[];
   upcoming: readonly BoardOrder[];
   upcomingCount: number;
   today: string;
+  // How many of the next bookings to list under the bars.
+  shown: number;
   className?: string | undefined;
 }) {
+  const inWeek = days.reduce((n, d) => n + d.orders, 0);
   const top = Math.max(1, ...days.map((d) => d.orders));
   return (
     <HomeCard
       id="coming"
       title={W.title}
-      hint={W.hint}
+      hint={W.hint(inWeek)}
       className={className}
       action={
         <Button
           variant="link"
-          className="h-auto px-0 font-semibold"
+          className="-my-1 h-11 px-0 font-bold md:h-9"
           nativeButton={false}
-          render={<Link to="/orders" search={{ view: 'list', day: 'upcoming' }} />}
+          render={<Link to="/orders" search={{ view: 'calendar' }} />}
         >
-          {W.open}
+          {W.calendar}
         </Button>
       }
     >
@@ -102,7 +106,7 @@ export function ComingCard({
           );
         })}
       </ol>
-      <UpcomingList orders={upcoming} count={upcomingCount} today={today} />
+      <UpcomingList orders={upcoming.slice(0, shown)} count={upcomingCount} today={today} />
     </HomeCard>
   );
 }
@@ -172,7 +176,7 @@ function UpcomingList({
 }) {
   if (orders.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 border-t pt-3">
+    <div className="@container flex flex-col gap-1 border-t pt-3">
       <h3 className="sr-only">{W.listLabel}</h3>
       <ul className="flex flex-col divide-y">
         {orders.map((order) => {
@@ -189,7 +193,7 @@ function UpcomingList({
                 <PhotoStack
                   lines={order.lines}
                   label={ordersWords.ticket.photosAria(order.lines.length + order.moreLines)}
-                  className="shrink-0"
+                  className="shrink-0 @max-xs:hidden"
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-sm font-semibold">{order.customerName}</span>

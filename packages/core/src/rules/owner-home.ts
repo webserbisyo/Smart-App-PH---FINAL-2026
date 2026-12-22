@@ -183,6 +183,9 @@ export function homeNeeds(input: NeedsInput): HomeNeed[] {
     return out;
   };
   const toCheck = take(needsProofCheck);
+  // Still open from an earlier day (T194): one row of its own, so Late means late today.
+  const today = manilaDate(input.now);
+  const old = take((o) => manilaDate(o.dueAt) < today);
   const late = take((o) => ticketTime(o, input.now).kind === 'late');
   const unseen = take(
     (o) =>
@@ -198,6 +201,7 @@ export function homeNeeds(input: NeedsInput): HomeNeed[] {
   const rows: Record<HomeNeedKind, HomeNeed> = {
     to_check: orderNeed('to_check', toCheck),
     late: orderNeed('late', late),
+    old: orderNeed('old', old),
     unseen: orderNeed('unseen', unseen),
     waiting: orderNeed('waiting', waiting),
     prizes: { kind: 'prizes', count: input.prizesToGive, orderId: null, orderIds: [] },
@@ -220,9 +224,9 @@ export interface HomeSaleLine {
   lineTotal: number;
 }
 
-/** One counted order (H2), as Home reads it. */
+/** One counted order (H2), as Home reads it. It counts on the day it is due (T194), the same day the List shows it. */
 export interface HomeSale {
-  placedAt: string;
+  dueAt: string;
   total: number;
   type: OrderType;
   method: PaymentMethod;
@@ -295,13 +299,13 @@ function emptyDay(): DayBucket {
 export function bucketDays(sales: readonly HomeSale[]): Map<string, DayBucket> {
   const days = new Map<string, DayBucket>();
   for (const s of sales) {
-    const date = manilaDate(s.placedAt);
+    const date = manilaDate(s.dueAt);
     let day = days.get(date);
     if (!day) {
       day = emptyDay();
       days.set(date, day);
     }
-    const p = manilaParts(s.placedAt);
+    const p = manilaParts(s.dueAt);
     day.sales += s.total;
     day.orders += 1;
     const hour = day.hours[p.hour];
@@ -456,7 +460,7 @@ export function idleItemCount(
   const since = now.getTime() - IDLE_DAYS * 86_400_000;
   const sold = new Set<string>();
   for (const s of sales) {
-    if (new Date(s.placedAt).getTime() <= since) continue;
+    if (new Date(s.dueAt).getTime() <= since) continue;
     for (const l of s.lines) sold.add(l.itemId);
   }
   return items.filter(
@@ -509,12 +513,15 @@ export function buildHomeSummary(input: HomeSummaryInput): HomeSummary {
   const p = manilaParts(now);
   const minute = p.hour * 60 + p.minute;
   const days = bucketDays(input.sales);
-  const todaySales = input.sales.filter((s) => manilaDate(s.placedAt) === today);
+  const todaySales = input.sales.filter((s) => manilaDate(s.dueAt) === today);
   const salesSum = todaySales.reduce((n, s) => n + s.total, 0);
   const collected = todaySales.reduce((n, s) => (s.pay === 'paid' ? n + s.total : n), 0);
   const openToday = openHoursOf(input.storefront, today).length > 0;
   const weekStart = addDays(today, -(SPARK_DAYS - 1));
-  const week = input.sales.filter((s) => manilaDate(s.placedAt) >= weekStart);
+  const week = input.sales.filter((s) => {
+    const d = manilaDate(s.dueAt);
+    return d >= weekStart && d <= today;
+  });
   const joined = countByDate(input.joinedAt);
   const sparkDates = Array.from({ length: SPARK_DAYS }, (_, i) =>
     addDays(today, i - SPARK_DAYS + 1),
@@ -835,7 +842,7 @@ export function buildHomePeriod(input: HomePeriodInput): HomePeriodData {
   const today = manilaDate(input.now);
   const { from, to } = clampPeriod(input.dates, today);
   const inPeriod = input.sales.filter((s) => {
-    const d = manilaDate(s.placedAt);
+    const d = manilaDate(s.dueAt);
     return d >= from && d <= to;
   });
   const days = bucketDays(inPeriod);

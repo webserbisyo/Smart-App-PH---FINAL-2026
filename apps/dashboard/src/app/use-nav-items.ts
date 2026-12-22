@@ -106,7 +106,7 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       id: 'share-my-shop',
       label: words.nav.share,
       icon: createElement(FOOTER_ICONS.shareMyShop),
-      link: createElement('button', { type: 'button', onClick: onShare }),
+      link: createElement('button', { type: 'button', onClick: () => onShare() }),
       active: false,
     },
     newOrder: {

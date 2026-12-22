@@ -2,7 +2,7 @@
 // is empty, shop A's sales stay unsent, and forcing A's sale with B's login is Not found.
 import { toUpload } from '@smartapp/data/offline';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { ago, HOUR, ScenarioWorld } from './runner.js';
+import { ago, HOUR, numbersPerDay, ScenarioWorld } from './runner.js';
 
 let world: ScenarioWorld;
 beforeAll(async () => {
@@ -40,6 +40,7 @@ it("another shop's login sees none of A's sales and cannot send them; A sends th
   // A's owner is back: the three go out, once each.
   await a.drain();
   const rows = await world.orders(shopA.shopId);
-  expect(rows.map((r) => r.order_no)).toEqual([1, 2, 3]);
+  expect(rows).toHaveLength(3);
+  expect(rows.map((r) => r.order_no)).toEqual(numbersPerDay(rows));
   expect(await world.orders(shopB.shopId)).toHaveLength(0);
 });

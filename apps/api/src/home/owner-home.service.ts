@@ -48,7 +48,6 @@ const LineSchema = z.object({
 });
 
 const OrderSchema = z.object({
-  placed_at: z.string(),
   due_at: z.string(),
   pay_by: z.string().nullable(),
   total: z.number(),
@@ -74,7 +73,7 @@ const iso = (value: string) => new Date(value).toISOString();
 
 /**
  * The owner's Home (api.md "Home (owner)", T69 to T71, R16): the shop's last 60 days of orders are read in
- * one query on the business-date index and handed to the same rules in core the sample data uses, so the
+ * one query on the business-date and scheduled-time indexes and handed to the same rules in core the sample data uses, so the
  * two always agree. Nothing is stored (H14).
  */
 @Injectable()
@@ -147,13 +146,14 @@ export class OwnerHomeService {
     // lines by order id through the (order_id, sort) index. Joining lines to the picked orders in one
     // statement let a stale row estimate pick a nested loop over 10,000 x 10,000 rows and time out.
     const picked = await this.db.tx.execute(sql`
-      select o.id, o.placed_at, o.due_at, o.pay_by, o.total, o.type, o.status, o.payment_method,
+      select o.id, o.due_at, o.pay_by, o.total, o.type, o.status, o.payment_method,
         o.payment_status, o.payment_account_id, o.member_id is not null as member
       from public.orders o
       where o.tenant_id = ${this.db.shopId}
         and o.status not in ('cancelled', 'expired')
         and (o.business_date >= ${since}::date
-          or (o.status not in ('completed') and o.due_at > now()))`);
+          or (o.status not in ('completed') and o.due_at > now())
+          or o.scheduled_at >= ${`${since}T00:00:00+08:00`}::timestamptz)`);
     const orders = z
       .array(OrderSchema.omit({ lines: true }).extend({ id: z.string() }))
       .parse(picked.rows);
@@ -179,7 +179,10 @@ export class OwnerHomeService {
     }));
     const live = rows.filter((o) => countsAsSale(saleCheck(o), now));
     const sales = live
-      .filter((o) => manilaDate(o.placed_at) >= since && iso(o.placed_at) <= now.toISOString())
+      .filter((o) => {
+        const day = manilaDate(o.due_at);
+        return day >= since && day <= today;
+      })
       .map(saleOf);
     const notice = new Set(shop.catalog.items.filter((i) => i.noticeDays > 0).map((i) => i.id));
     const bookings = live
@@ -227,7 +230,7 @@ export class OwnerHomeService {
           where c.tenant_id = ${this.db.shopId} and c.status = 'given'
             and (c.given_at at time zone 'Asia/Manila')::date = ${today}::date)::int as given`);
     const c = counts.rows[0];
-    const todaySales = r.sales.filter((s) => manilaDate(s.placedAt) === today);
+    const todaySales = r.sales.filter((s) => manilaDate(s.dueAt) === today);
     const total = todaySales.reduce((n, s) => n + s.total, 0);
     const memberSales = todaySales.reduce((n, s) => (s.member ? n + s.total : n), 0);
     return {
@@ -314,7 +317,7 @@ function saleCheck(o: OrderRead) {
 
 function saleOf(o: OrderRead): HomeSale {
   return {
-    placedAt: iso(o.placed_at),
+    dueAt: iso(o.due_at),
     total: o.total,
     type: o.type,
     method: o.payment_method,
