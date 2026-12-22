@@ -422,8 +422,15 @@ describe('order rules', () => {
       type: 'pickup' as const,
       paymentStatus: 'unpaid' as const,
       paymentMethod: 'gcash' as const,
+      paidAmount: 0,
     };
     expect(canAdvance(order, 'preparing')).toEqual({ ok: false, code: 'not_paid' });
+    // Its downpayment is in (T195): it can be made, but not finished until the rest is paid.
+    expect(canAdvance({ ...order, paidAmount: 5000 }, 'ready')).toEqual({ ok: true });
+    expect(canAdvance({ ...order, paidAmount: 5000 }, 'completed')).toEqual({
+      ok: false,
+      code: 'not_paid',
+    });
     expect(canAdvance({ ...order, paymentMethod: 'cash' }, 'preparing')).toEqual({ ok: true });
     // Forward skips are allowed (decision T55); backwards and off-route steps are not.
     expect(canAdvance({ ...order, paymentStatus: 'paid' }, 'ready')).toEqual({ ok: true });

@@ -32,9 +32,10 @@ import {
   orderChangeWords,
   ordersWords,
   payCountdown,
+  splitOf,
   words,
 } from '@smartapp/core';
-import { errorCodeOf, useRecordGiveBack, useRecordPayment } from '@smartapp/data';
+import { errorCodeOf, useRecordGiveBack } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -57,6 +58,7 @@ import { usePrintTicket } from '@/app/orders/print-ticket';
 import { ProofCard } from '@/app/orders/proof-card';
 import { useNow } from '@/app/orders/use-now';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { RecordPayment } from './record-payment.js';
 
 const P = ordersWords.panel;
 const LINK = 'h-11 px-2 font-bold text-primary md:h-9';
@@ -110,13 +112,23 @@ function PayRow({ order }: { order: BoardOrder }) {
   const { due } = balanceOf(order);
   const part = !paid && order.paidAmount > 0 && due > 0;
   const title = paid ? P.paidWith(method, name) : isPayLater(method) ? P.collect(order.type) : name;
+  const split = splitOf(order);
   const line = paid
-    ? null
+    ? order.balanceMethod && order.balanceMethod !== method && order.downpayment !== null
+      ? P.paidSplit(
+          formatPeso(order.downpayment),
+          name,
+          formatPeso(order.total - order.downpayment),
+          words.shop.paymentMethod[order.balanceMethod],
+        )
+      : null
     : order.paymentStatus === 'refunded'
       ? words.shop.paymentStatus.refunded
       : part
         ? newOrderWords.money.paidOf(formatPeso(order.paidAmount), formatPeso(order.total))
-        : P.notPaid;
+        : split
+          ? P.downpaymentFirst(formatPeso(split.first))
+          : P.notPaid;
   return (
     <div className="flex items-center gap-3">
       <PayMethodBadge
@@ -157,19 +169,15 @@ export function PaymentSection({
   onOpenChat: (() => void) | undefined;
 }) {
   const online = useOnlineStatus();
-  const record = useRecordPayment(slug);
-  const recordAction = useAsyncAction();
+  const [recording, setRecording] = React.useState(false);
   const giveBack = useRecordGiveBack(slug);
   const giveBackAction = useAsyncAction();
   const proofs = detail?.proofs ?? [];
   const M = newOrderWords.money;
   // After an edit (T111): part paid means there is more to collect; paid over the total means change back.
-  const { due, back } = balanceOf({ total: order.total, paidAmount: order.paidAmount });
-  const partPaid = order.paidAmount > 0 && due > 0;
-  const canRecord =
-    !isFinal(order.status) &&
-    order.paymentStatus === 'unpaid' &&
-    (isPayLater(order.paymentMethod) || order.source === 'owner' || partPaid);
+  const { back } = balanceOf(order);
+  // Any open order, all of it or a part, any way (T195); a waiting photo is answered first.
+  const canRecord = !isFinal(order.status) && order.paymentStatus === 'unpaid';
   const waits = chatWaits(order);
   const waiting = proofs.filter((p) => p.status === 'pending').at(-1) ?? proofs.at(-1);
 
@@ -196,30 +204,18 @@ export function PaymentSection({
       ) : null}
 
       {canRecord ? (
-        <AsyncButton
-          variant="outline"
-          status={recordAction.status}
-          busyLabel={ordersWords.detail.recordingCash}
-          doneLabel={ordersWords.detail.cashRecorded}
-          disabled={!online}
-          onClick={() =>
-            recordAction
-              .run(async () => {
-                await record.mutateAsync({
-                  orderId: order.id,
-                  method: order.paymentMethod,
-                  amount: due,
-                });
-                notify({ title: ordersWords.detail.cashRecorded, tone: 'success' });
-              })
-              .catch(fail)
-          }
-          className="h-11 w-full font-semibold md:h-9"
-        >
-          {partPaid || !isPayLater(order.paymentMethod)
-            ? M.markRest(formatPeso(due))
-            : ordersWords.detail.recordCash}
-        </AsyncButton>
+        <>
+          <Button
+            variant="outline"
+            disabled={!online}
+            onClick={() => setRecording(true)}
+            className="h-11 w-full gap-1.5 font-semibold md:h-9"
+          >
+            <HandCoinsIcon aria-hidden="true" />
+            {ordersWords.detail.recordCash}
+          </Button>
+          <RecordPayment order={order} slug={slug} open={recording} onOpenChange={setRecording} />
+        </>
       ) : null}
 
       {back > 0 && order.status !== 'cancelled' ? (

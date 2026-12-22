@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { formatPeso, words, type OrderReceipt, type Storefront } from '@smartapp/core';
-import { slipState, slipTotals } from '@smartapp/core/rules/order-summary';
+import { paidWays, slipState, slipTotals, splitRows } from '@smartapp/core/rules/order-summary';
 import {
   ThermalReceiptCard,
   type ThermalReceiptItem,
@@ -60,11 +60,14 @@ export function ThermalSlip({ order, storefront, receiptUrl }: ThermalSlipProps)
         code={
           <div className="flex flex-col items-center gap-1.5">
             <p className="text-xs font-semibold">
-              {words.receipt.paidWith(
-                words.shop.paymentMethod[order.paymentMethod],
-                paymentChip(order).label,
-              )}
+              {words.receipt.paidWith(paidWays(order), paymentChip(order).label)}
             </p>
+            {/* Paid in parts (T195): the downpayment and what is left. */}
+            {splitRows(order).map((row) => (
+              <p key={row.label} className="text-xs tabular">
+                {words.receipt.paidWith(row.label, row.amount)}
+              </p>
+            ))}
             {order.scheduledAt && order.type !== 'walk_in' ? (
               <p className="text-xs font-semibold">
                 {words.location.summary(order.type, formatManilaDateTime(order.scheduledAt))}

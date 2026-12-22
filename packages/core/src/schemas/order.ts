@@ -144,6 +144,8 @@ export const QuoteSchema = TotalsSchema.extend({
   slots: z.array(IsoDateTimeSchema),
   openState: OpenStateSchema,
   readyEstimate: IsoDateTimeSchema.nullable(),
+  // What to send now on an order paid ahead (T195); null = the whole total, as usual.
+  downpayment: CentavosSchema.nullable().default(null),
   problems: z.array(QuoteProblemSchema),
 });
 export type Quote = z.infer<typeof QuoteSchema>;
@@ -202,6 +204,7 @@ export const PaymentInstructionsSchema = z.object({
   accountName: z.string().nullable(),
   accountNumber: z.string().nullable(),
   qr: MediaRefSchema.nullable(),
+  // What to send now: the downpayment when there is one, else what is left (T195).
   amount: CentavosSchema,
 });
 export type PaymentInstructions = z.infer<typeof PaymentInstructionsSchema>;
@@ -243,6 +246,11 @@ export const OrderReceiptSchema = z.object({
   messages: z.array(OrderMessageSchema),
   lines: z.array(ReceiptLineSchema).min(1),
   totals: TotalsSchema,
+  // T195: paid so far, the part asked ahead (null = the whole total at once) and how the rest was paid.
+  // Defaults keep older saved receipts readable.
+  paidAmount: CentavosSchema.default(0),
+  downpayment: CentavosSchema.nullable().default(null),
+  balanceMethod: PaymentMethodEnum.nullable().default(null),
   rewardTitle: z.string().nullable(),
   payment: PaymentInstructionsSchema.nullable(),
   rider: RiderSchema.nullable(),
@@ -279,5 +287,7 @@ export const OrderRowSchema = z.object({
   expiresAt: IsoDateTimeSchema.nullable(),
   // Stars the customer gave, once rated.
   ratingStars: z.number().int().min(1).max(5).nullable(),
+  // T195: money in so far; a downpayment counts, so the order no longer waits for a photo.
+  paidAmount: CentavosSchema.default(0),
 });
 export type OrderRow = z.infer<typeof OrderRowSchema>;

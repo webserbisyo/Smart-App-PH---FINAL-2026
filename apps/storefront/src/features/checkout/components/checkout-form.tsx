@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   errorWords,
   availabilityAt,
+  downpaymentFor,
   formatPeso,
   goesWellWith,
   lineIdentity,
@@ -408,10 +409,13 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   const deliveryFee = orderType === 'delivery' ? (quote?.deliveryFee ?? null) : null;
   const total = quote?.total ?? Math.max(0, subtotal - discount) + (deliveryFee ?? 0);
 
+  // The part to send now when the shop asks for a downpayment on booked orders (T195).
+  const downpayment = quote ? quote.downpayment : downpaymentFor(sf, scheduledAt, total);
+
   // Payment options
   const paymentOptions = useMemo(
-    () => resolvePaymentOptions(sf, orderType, total),
-    [sf, orderType, total],
+    () => resolvePaymentOptions(sf, orderType, total, scheduledAt),
+    [sf, orderType, total, scheduledAt],
   );
 
   // Effective payment: the picked account if still offered, else the picked method, else the first one.
@@ -762,6 +766,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
           setPaymentAccountId(option.accountId);
         }}
         totalCentavos={total}
+        downpaymentCentavos={downpayment}
+        orderType={orderType}
       />
 
       <CheckoutExtras
@@ -777,7 +783,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
         discountCentavos={discount}
         deliveryFeeCentavos={deliveryFee}
         totalCentavos={total}
-        isDelivery={orderType === 'delivery'}
+        downpaymentCentavos={downpayment}
+        orderType={orderType}
       />
 
       {/* A failed price check never passes for "no problems" (T129): it says so, with Try again. */}
@@ -841,8 +848,12 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       <div className="fixed inset-x-0 bottom-0 z-basket border-t glass pb-safe">
         <div className="mx-auto flex w-full max-w-160 items-center gap-4 px-4 py-3">
           <div className="flex shrink-0 flex-col">
-            <span className="text-xs text-muted-foreground">{words.checkout.totals.total}</span>
-            <span className="text-xl font-extrabold tabular">{formatPeso(total)}</span>
+            <span className="text-xs text-muted-foreground">
+              {downpayment === null ? words.checkout.totals.total : words.shop.downpayment.payNow}
+            </span>
+            <span className="text-xl font-extrabold tabular">
+              {formatPeso(downpayment ?? total)}
+            </span>
           </div>
           <Pending isPending={placeOrder.isPending} className="min-w-0 flex-1">
             <Button

@@ -9,7 +9,9 @@ import {
   words,
 } from '@smartapp/core';
 import {
+  paidWays,
   paymentStateWord,
+  splitRows,
   RECEIPT_PAPER,
   slipState,
   slipTotals,
@@ -87,6 +89,8 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
       ? words.location.summary(order.type, receiptDate(order.scheduledAt))
       : null;
   const slipMoney = slipTotals(order.totals);
+  // Paid in parts (T195): the downpayment and what is left, under the total.
+  const split = splitRows(order);
   const after = slipMoney.after
     ? {
         label:
@@ -147,7 +151,7 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
     24 + // the state box
     36 * 4 + // two dividers
     itemsHeight +
-    40 * (after ? 3 : 2) +
+    40 * ((after ? 3 : 2) + split.length) +
     16 +
     40 + // payment line
     (when ? 40 : 0) +
@@ -218,6 +222,7 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
         color: INK,
         paddingTop: 8,
       }),
+      ...split.map((row) => money(row.label, row.amount)),
     ),
     // The code block: payment, the time it is for, the receipt's QR and the pickup code.
     el(
@@ -226,10 +231,7 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
       el(
         'span',
         { fontSize: 28, fontWeight: 700 },
-        words.receipt.paidWith(
-          words.shop.paymentMethod[order.paymentMethod],
-          paymentStateWord(order),
-        ),
+        words.receipt.paidWith(paidWays(order), paymentStateWord(order)),
       ),
       when ? el('span', { fontSize: 28, fontWeight: 700, marginTop: 8 }, when) : null,
       qr

@@ -14,6 +14,9 @@ export interface PesoInputProps {
   placeholder?: string | undefined;
   // The phone keyboard's Enter key label, e.g. "next" inside the item editor.
   enterKeyHint?: 'next' | 'done' | undefined;
+  // The one amount a sheet is about (Record payment, T195): tall, with big figures.
+  big?: boolean | undefined;
+  invalid?: boolean | undefined;
 }
 
 /** "₱149" style text for an input: whole pesos stay whole, centavos keep two places. */
@@ -39,6 +42,8 @@ export function PesoInput({
   disabled,
   placeholder,
   enterKeyHint,
+  big = false,
+  invalid,
   'aria-label': ariaLabel,
 }: PesoInputProps) {
   const [text, setText] = React.useState(() => pesoText(value));
@@ -51,8 +56,10 @@ export function PesoInput({
   }
 
   return (
-    <InputGroup className={cn('h-11 bg-card md:h-9', className)}>
-      <InputGroupAddon>₱</InputGroupAddon>
+    <InputGroup className={cn(big ? 'h-16 rounded-2xl bg-card' : 'h-11 bg-card md:h-9', className)}>
+      <InputGroupAddon className={cn(big && 'pl-4 text-3xl font-extrabold text-foreground')}>
+        ₱
+      </InputGroupAddon>
       <InputGroupInput
         id={id}
         inputMode="decimal"
@@ -61,7 +68,8 @@ export function PesoInput({
         aria-label={ariaLabel}
         disabled={disabled}
         placeholder={placeholder ?? catalogWords.pricePlaceholder}
-        className="tabular"
+        aria-invalid={invalid ? true : undefined}
+        className={cn('tabular', big && 'text-3xl font-extrabold md:text-3xl')}
         value={text}
         onChange={(e) => {
           const next = e.target.value;

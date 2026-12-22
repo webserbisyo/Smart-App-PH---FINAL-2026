@@ -216,6 +216,7 @@ export const AQUALINIS_PACK: ShopPack = {
       },
     ],
     codMaxTotal: null,
+    downpayment: null,
     delivery: {
       distance: [],
       zones: [

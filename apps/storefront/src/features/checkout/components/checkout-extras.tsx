@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { formatPeso, words, type Item, type Storefront } from '@smartapp/core';
+import { formatPeso, words, type Item, type OrderType, type Storefront } from '@smartapp/core';
 import {
   Field,
   FieldContent,
@@ -37,7 +37,9 @@ interface CheckoutExtrasProps {
   discountCentavos: number;
   deliveryFeeCentavos: number | null;
   totalCentavos: number;
-  isDelivery: boolean;
+  /** The part to send now on an order booked ahead (T195), or null when all of it is. */
+  downpaymentCentavos: number | null;
+  orderType: OrderType;
 }
 
 /**
@@ -56,7 +58,8 @@ export function CheckoutExtras({
   discountCentavos,
   deliveryFeeCentavos,
   totalCentavos,
-  isDelivery,
+  downpaymentCentavos,
+  orderType,
 }: CheckoutExtrasProps) {
   const remainingChars = NOTE_MAX_CHARS - note.length;
 
@@ -151,7 +154,7 @@ export function CheckoutExtras({
             </div>
           ) : null}
 
-          {isDelivery ? (
+          {orderType === 'delivery' ? (
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{words.checkout.totals.deliveryFee}</dt>
               <dd className="font-medium tabular">
@@ -170,6 +173,21 @@ export function CheckoutExtras({
             <dt className="text-base font-bold">{words.checkout.totals.total}</dt>
             <dd className="text-xl font-extrabold tabular">{formatPeso(totalCentavos)}</dd>
           </div>
+
+          {downpaymentCentavos !== null ? (
+            <>
+              <div className="flex justify-between gap-3 font-semibold">
+                <dt>{words.shop.downpayment.payNow}</dt>
+                <dd className="tabular">{formatPeso(downpaymentCentavos)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{words.shop.downpayment.rest(orderType)}</dt>
+                <dd className="font-medium tabular">
+                  {formatPeso(totalCentavos - downpaymentCentavos)}
+                </dd>
+              </div>
+            </>
+          ) : null}
         </dl>
 
         <p className="text-center text-xs text-muted-foreground">

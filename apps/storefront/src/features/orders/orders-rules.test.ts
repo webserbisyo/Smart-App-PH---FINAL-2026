@@ -17,6 +17,7 @@ function row(over: Partial<OrderRow>): OrderRow {
     summary: '2 × Classic Smash',
     photos: [],
     paymentMethod: 'cash',
+    paidAmount: 0,
     expiresAt: null,
     ratingStars: null,
     ...over,

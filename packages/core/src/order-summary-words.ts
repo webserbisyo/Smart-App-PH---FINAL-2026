@@ -16,6 +16,8 @@ export const orderSummaryWords = {
   reward: (title: string) => `Reward: ${title}`,
   total: (amount: string) => `Total · ${amount}`,
   payment: (method: string, status: string) => `Payment: ${method} · ${status}`,
+  // T195: an order paid in two parts says both amounts.
+  part: (label: string, amount: string) => `${label} · ${amount}`,
   code: (code: string, type: string) =>
     type === 'delivery' ? `Code: ${code}` : `Pickup code: ${code}`,
   receipt: (url: string) => `Receipt: ${url}`,

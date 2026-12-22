@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ImageOffIcon, ShieldAlertIcon } from 'lucide-react';
 import {
+  amountDueNow,
   formatPeso,
   hasReference,
   ordersWords,
@@ -107,6 +108,9 @@ export function ProofCard({
   order: BoardOrder;
   proof: Proof | undefined;
 }) {
+  // What the photo should show: the downpayment on an order booked ahead (T195), else the total.
+  const asked = amountDueNow(order);
+  const rest = order.total - order.paidAmount - asked;
   return (
     <div data-slot="proof-card" className="flex gap-3.5 rounded-xl bg-muted p-3">
       {proof ? (
@@ -119,7 +123,13 @@ export function ProofCard({
           <ShieldAlertIcon aria-hidden="true" />
           {ordersWords.panel.toCheck}
         </Badge>
-        <p className="text-xl font-extrabold tabular-nums">{formatPeso(order.total)}</p>
+        <p className="text-xl font-extrabold tabular-nums">{formatPeso(asked)}</p>
+        {rest > 0 ? (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {ordersWords.panel.downpaymentOf(formatPeso(order.total))}
+            <span className="block">{ordersWords.panel.restLater(formatPeso(rest))}</span>
+          </p>
+        ) : null}
         {proof ? (
           hasReference(proof.referenceNo) ? (
             <p className="flex max-w-full items-center gap-1 text-sm">

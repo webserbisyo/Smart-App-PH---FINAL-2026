@@ -94,6 +94,7 @@ describe('resolveReceiptSteps', () => {
         events,
         paymentMethod: 'cod',
         paymentStatus: 'unpaid',
+        paidAmount: 0,
       },
       'food',
     );
@@ -121,6 +122,7 @@ describe('resolveReceiptSteps', () => {
         events: [],
         paymentMethod: 'cash',
         paymentStatus: 'unpaid',
+        paidAmount: 0,
       },
       'retail',
     );
@@ -141,6 +143,7 @@ describe('resolveReceiptSteps', () => {
       events: [],
       paymentMethod: 'gcash',
       paymentStatus: 'pending',
+      paidAmount: 0,
     } as const;
     const waiting = resolveReceiptSteps(order, 'food');
     expect(waiting.map((s) => [s.id, s.state])).toEqual([
@@ -154,9 +157,18 @@ describe('resolveReceiptSteps', () => {
     expect(waiting[1]?.label).toBe('Checking payment');
     expect(waiting[1]?.timestamp).toBe('Now');
     expect(waiting[3]?.timestamp).toBeNull();
-    const paid = resolveReceiptSteps({ ...order, paymentStatus: 'paid' }, 'food');
+    const paid = resolveReceiptSteps(
+      { ...order, paymentStatus: 'paid', paidAmount: 30000 },
+      'food',
+    );
     expect(paid.map((s) => s.state).slice(0, 3)).toEqual(['completed', 'completed', 'current']);
     expect(paid[1]?.label).toBe('Payment checked');
+    // The downpayment is in and the rest is collected later (T195): the payment step is done too.
+    const partPaid = resolveReceiptSteps(
+      { ...order, paymentStatus: 'unpaid', paidAmount: 15000 },
+      'food',
+    );
+    expect(partPaid.map((s) => s.state).slice(0, 3)).toEqual(['completed', 'completed', 'current']);
   });
 
   it('shows the ready estimate on the Ready step', () => {
@@ -168,6 +180,7 @@ describe('resolveReceiptSteps', () => {
       events: [{ status: 'preparing', at: '2026-10-25T04:05:00.000Z' }],
       paymentMethod: 'cash',
       paymentStatus: 'unpaid',
+      paidAmount: 0,
     } as const;
     const readyAt = readyAboutAt(order, 20);
     expect(readyAt).toBe('2026-10-25T04:25:00.000Z');
@@ -188,6 +201,7 @@ describe('resolveReceiptSteps', () => {
         events: [],
         paymentMethod: 'cash',
         paymentStatus: 'paid',
+        paidAmount: 30000,
       },
       'food',
     );

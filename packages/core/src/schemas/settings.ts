@@ -33,6 +33,7 @@ import {
   BookingRulesSchema,
   ClosureSchema,
   DeliverySettingsSchema,
+  DownpaymentSchema,
   OpeningRangeSchema,
   PaymentAccountsSchema,
   PaymentAccountSchema,
@@ -65,6 +66,7 @@ export type OrderingSettings = z.infer<typeof OrderingSettingsSchema>;
 export const PaymentSettingsSchema = z.object({
   payments: PaymentAccountsSchema,
   codMaxTotal: CentavosSchema.nullable(),
+  downpayment: DownpaymentSchema.nullable().default(null),
 });
 export type PaymentSettings = z.infer<typeof PaymentSettingsSchema>;
 
@@ -88,6 +90,7 @@ export const OwnerSettingsSchema = z.object({
   payments: z.object({
     payments: z.array(PaymentAccountSchema),
     codMaxTotal: CentavosSchema.nullable(),
+    downpayment: DownpaymentSchema.nullable().default(null),
   }),
   booked: BookedCountsSchema,
 });

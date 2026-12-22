@@ -1,23 +1,31 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import {
   formatPeso,
   isTransfer,
   paymentLabel,
   pesoAmountText,
   words,
+  type OrderType,
   type Storefront,
 } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Field, FieldLabel, FieldTitle } from '@smartapp/ui/components/field';
 import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
+import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
-import { AlertTriangleIcon } from 'lucide-react';
+import { AlertTriangleIcon, HandCoinsIcon } from 'lucide-react';
 import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import type { PaymentOption } from '../checkout-rules';
-import { PayQr } from '../../receipt/components/pay-qr';
 import { CheckoutStep } from './checkout-step';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
+
+// The QR shows only once a transfer is picked, so its code comes after checkout's first JavaScript (T195:
+// room for the downpayment rows).
+const PayQr = dynamic(() => import('../../receipt/components/pay-qr').then((m) => m.PayQr), {
+  loading: () => <Skeleton className="h-80 w-full rounded-2xl" />,
+});
 
 interface CheckoutPayProps {
   sf: Storefront;
@@ -26,6 +34,9 @@ interface CheckoutPayProps {
   selected: string | null;
   onSelect: (option: PaymentOption) => void;
   totalCentavos: number;
+  /** The part to send now on an order booked ahead (T195), or null when all of it is. */
+  downpaymentCentavos: number | null;
+  orderType: OrderType;
   error?: string | undefined;
 }
 
@@ -74,13 +85,22 @@ export function CheckoutPay({
   selected,
   onSelect,
   totalCentavos,
+  downpaymentCentavos,
+  orderType,
   error,
 }: CheckoutPayProps) {
   const selectedConfig = sf.payments.find((p) => p.id === selected);
+  const sendNow = downpaymentCentavos ?? totalCentavos;
   const isSelectedTransfer = selectedConfig ? isTransfer(selectedConfig.method) : false;
 
   return (
     <CheckoutStep step={3} id="checkout-pay" title={words.checkout.paySection}>
+      {downpaymentCentavos !== null ? (
+        <Alert variant="info">
+          <HandCoinsIcon aria-hidden="true" />
+          <AlertDescription>{words.shop.downpayment.note}</AlertDescription>
+        </Alert>
+      ) : null}
       <RadioGroup
         value={selected ?? ''}
         onValueChange={(val) => {
@@ -165,17 +185,27 @@ export function CheckoutPay({
           ) : null}
           <DetailRow
             label={words.checkout.amountToPay}
-            value={words.checkout.sendExactly(formatPeso(totalCentavos))}
-            copy={pesoAmountText(totalCentavos)}
+            value={words.checkout.sendExactly(formatPeso(sendNow))}
+            copy={pesoAmountText(sendNow)}
             strong
           />
+          {downpaymentCentavos !== null ? (
+            <p className="flex justify-between gap-3 px-3.5 py-1 text-sm">
+              <span className="text-muted-foreground">
+                {words.shop.downpayment.rest(orderType)}
+              </span>
+              <span className="font-semibold tabular">
+                {formatPeso(totalCentavos - downpaymentCentavos)}
+              </span>
+            </p>
+          ) : null}
 
           {selectedConfig.qr ? (
             <PayQr
               qr={selectedConfig.qr}
               method={paymentLabel(selectedConfig)}
               accountName={selectedConfig.accountName}
-              amount={formatPeso(totalCentavos)}
+              amount={formatPeso(sendNow)}
               shopName={sf.info.name}
               sample={selectedConfig.sample}
             />

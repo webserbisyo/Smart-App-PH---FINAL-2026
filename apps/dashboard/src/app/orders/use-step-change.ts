@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { BoardOrder, OrderStatus, ShopKind } from '@smartapp/core';
-import { balanceOf, canAdvance, errorWords, ordersWords } from '@smartapp/core';
+import { balanceOf, balanceWay, canAdvance, errorWords, ordersWords } from '@smartapp/core';
 import { errorCodeOf, useAdvanceOrder, useRecallOrder, useRecordPayment } from '@smartapp/data';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { orderNoLabel } from './order-ticket-label.js';
@@ -8,7 +8,7 @@ import { statusStageLabel } from './stage.js';
 
 type StepOrder = Pick<
   BoardOrder,
-  'id' | 'orderNo' | 'status' | 'type' | 'paymentStatus' | 'paymentMethod'
+  'id' | 'orderNo' | 'status' | 'type' | 'paymentStatus' | 'paymentMethod' | 'paidAmount'
 >;
 
 export interface UseStepChangeOptions {
@@ -100,7 +100,8 @@ export function useStepChange({ slug, kind }: UseStepChangeOptions) {
           if (order.paymentStatus !== 'paid') {
             await recordPayment.mutateAsync({
               orderId: order.id,
-              method: order.paymentMethod,
+              // The rest after a downpayment is cash on handover (T195).
+              method: order.paidAmount > 0 ? balanceWay(order) : order.paymentMethod,
               amount: balanceOf(order).due,
             });
           }

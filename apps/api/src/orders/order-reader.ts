@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  amountDueNow,
   BoardOrderSchema,
   chatKey,
   ChatSummarySchema,
@@ -423,6 +424,9 @@ export class OrderReader {
           deliveryFee: row.deliveryFee,
           total: row.total,
         },
+        paidAmount: row.paidAmount,
+        downpayment: row.downpayment,
+        balanceMethod: row.balanceMethod,
         rewardTitle: row.rewardTitle,
         payment: isTransfer(method)
           ? {
@@ -432,7 +436,8 @@ export class OrderReader {
               accountName: account?.accountName ?? null,
               accountNumber: account?.accountNumber ?? null,
               qr: account ? (qrOf.get(account.id) ?? null) : null,
-              amount: row.total,
+              // What to send now: the downpayment of an order paid ahead (T195), else the total.
+              amount: amountDueNow(row),
             }
           : null,
         rider: row.riderName
@@ -525,6 +530,8 @@ export class OrderReader {
       customerAvatar: view.customerAvatar,
       source: row.source === 'owner' ? 'owner' : 'storefront',
       paidAmount: row.paidAmount,
+      downpayment: row.downpayment,
+      balanceMethod: r.balanceMethod,
     });
   }
 
@@ -542,7 +549,6 @@ export class OrderReader {
       ownerNote: row.ownerNote,
       lastStepAt: view.lastStepAt,
       source: row.source === 'owner' ? 'owner' : 'storefront',
-      paidAmount: row.paidAmount,
       version: row.version,
       editedAt: iso(row.editedAt),
       memberId: view.isMember ? row.memberId : null,
@@ -622,6 +628,7 @@ export class OrderReader {
         })
         .slice(0, 3),
       paymentMethod: r.paymentMethod,
+      paidAmount: r.paidAmount,
       expiresAt: r.expiresAt,
       ratingStars: r.rating?.stars ?? null,
     });

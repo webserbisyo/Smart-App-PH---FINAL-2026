@@ -1143,6 +1143,8 @@ export const words = {
     paymentStatus: {
       unpaid: 'Unpaid',
       unpaidCod: 'Pay on delivery',
+      // Some of it is in, the rest is still to pay (T195).
+      part: 'Part paid',
       pending: 'To verify',
       paid: 'Paid',
       refunded: 'Refunded',
@@ -1174,6 +1176,20 @@ export const words = {
     minOrder: (amount: string) => `Minimum order for delivery is ${amount}`,
     payWithin: (time: string) => `Pay within ${time}`,
     sendExactly: (amount: string) => `Send exactly ${amount}`,
+    // T195: an order booked for later can be paid in two parts. Off unless the shop asks for it.
+    downpayment: {
+      title: 'Downpayment',
+      note: 'This shop asks for a downpayment on orders booked ahead.',
+      orderTotal: 'Order total',
+      payNow: 'Pay now',
+      paid: 'Paid',
+      rest: (type: OrderType) =>
+        type === 'delivery'
+          ? 'Pay on delivery'
+          : type === 'pickup'
+            ? 'Pay at pickup'
+            : 'Pay at the counter',
+    },
     stamps: {
       onlyPieces: (total: number) => `Only ${total} pieces`,
       left: (left: number) => `${left} left`,
@@ -2013,7 +2029,7 @@ export const ordersWords = {
     agendaDone: 'Done',
     agendaBooked: 'Booked',
     agendaNotPaid: 'Not paid',
-    agendaDeposit: (pesos: string) => `Deposit ${pesos}`,
+    agendaDeposit: (pesos: string) => `Part paid ${pesos}`,
     keyBarNote: 'Bar = how busy (orange), red = Full',
     keyStruck: 'Struck number = Closed',
     // T190: the month in one line beside its name on a laptop.
@@ -2486,8 +2502,15 @@ export const ordersWords = {
     collect: (type: OrderType) =>
       type === 'pickup' ? 'Cash on pickup' : type === 'delivery' ? 'Cash on delivery' : 'Cash',
     notPaid: 'Not paid yet',
+    // Paid in two parts, two ways (T195): "₱1,349 GCash, ₱1,348 Cash".
+    paidSplit: (first: string, firstWay: string, rest: string, restWay: string) =>
+      `${first} ${firstWay}, ${rest} ${restWay}`,
     waitingPhoto: 'Waiting for their payment photo',
     waitingPhotoLeft: (time: string) => `They have ${time} left to pay.`,
+    // T195: the photo is for the downpayment only, or the rest of the money is still to come.
+    downpaymentFirst: (amount: string) => `Not paid yet · ${amount} downpayment first`,
+    downpaymentOf: (total: string) => `Downpayment of ${total}`,
+    restLater: (amount: string) => `${amount} still to collect after this`,
     findFirst: (method: string) => `Find it in your own ${method} app first, then approve.`,
     receipt: 'Receipt',
     receiptTitle: (orderNo: string) => `Receipt ${orderNo}`,
@@ -2533,9 +2556,27 @@ export const ordersWords = {
     customerPhoto: (name: string) => `${name} sent a payment photo`,
     youApproved: 'You approved the payment',
     youRejected: (reason: string) => `Not approved: ${reason}`,
-    recordCash: 'Mark as paid',
+    recordCash: 'Record payment',
     recordingCash: 'Saving…',
-    cashRecorded: 'Marked as paid',
+    // The Record payment sheet (T195): all of it or a part, and how it was paid.
+    record: {
+      kindAria: 'Full or part payment',
+      full: 'Full payment',
+      part: 'Part payment',
+      howMuch: 'How much did they pay?',
+      half: 'Half',
+      quickAria: 'Quick amounts',
+      paidWith: 'Paid with',
+      cash: 'Cash',
+      total: 'Order total',
+      before: 'Paid before',
+      now: 'Paid now',
+      left: 'Still to collect',
+      save: (amount: string) => `Record ${amount}`,
+      saved: (amount: string) => `${amount} recorded`,
+      tooMuch: (left: string) => `Enter an amount above ₱0 and up to ${left}.`,
+      collect: (amount: string) => `Collect ${amount}`,
+    },
     payLater: (method: string) => `${method} · paid on handover`,
     payWindow: (time: string) => `Pay within ${time}`,
     proofPending: 'Waiting for your check',
@@ -2687,6 +2728,8 @@ export const ordersWords = {
       checking: 'PAYMENT PHOTO TO CHECK',
       notPaid: (method: string) => `NOT PAID YET · CHECK ${method.toUpperCase()}`,
       collect: (amount: string) => `NOT PAID · COLLECT ${amount}`,
+      // A downpayment or part of the money is in (T195).
+      part: (amount: string) => `PART PAID · COLLECT ${amount}`,
     },
     payment: (method: string, status: string) => `${method} · ${status}`,
     // Cash or cash on delivery not yet paid: what the counter or rider still collects.
@@ -3033,6 +3076,7 @@ export const exportWords = {
     'Proof file',
   ],
   proofStatus: { pending: 'Checking', approved: 'Approved', rejected: 'Not accepted' },
+  partPaid: (amount: string) => `Part paid (${amount})`,
   proofFile: (orderNo: number, n: number, ext: string) =>
     `proofs/order-${orderNo}${n > 1 ? `-${n}` : ''}.${ext}`,
   reward: (title: string) => `Reward: ${title}`,
@@ -3152,9 +3196,9 @@ export const newOrderWords = {
     struckHint: 'Struck-out times are full. Turn on Allow anyway to book one.',
     paidSoFar: 'Paid so far',
     notPaid: 'Not paid',
-    deposit: 'Deposit',
+    deposit: 'Downpayment',
     paidFull: 'Paid in full',
-    depositAmount: 'Deposit amount',
+    depositAmount: 'Downpayment amount',
     left: (amount: string, how: string) => `${amount} left to collect on ${how.toLowerCase()}.`,
     needCustomer: (how: string) =>
       how === 'Delivery' ? 'Add who receives it first.' : 'Add who picks it up first.',
@@ -3402,7 +3446,6 @@ export const newOrderWords = {
     collect: (amount: string) => `Collect ${amount} more`,
     giveBack: (amount: string) => `Give back ${amount}`,
     paidOf: (paid: string, total: string) => `${paid} of ${total} paid`,
-    markRest: (amount: string) => `Mark ${amount} as paid`,
     gaveBack: 'Mark as given back',
     gaveBackDone: 'Marked as given back',
   },
@@ -4220,6 +4263,24 @@ export const settingsWords = {
     sample: 'Sample details. Replace them before you go live.',
     codMax: 'Cash on delivery up to',
     codMaxHelp: 'Bigger orders pay first by transfer. Leave empty for no limit.',
+    // T195: part of the money ahead, for big orders booked for later (catering, cakes).
+    downpayment: {
+      title: 'Ask for a downpayment',
+      off: 'Off until you turn it on. Only for orders booked for later.',
+      on: 'Only for orders booked for later. You collect the rest at pickup or on delivery.',
+      needsTransfer: 'Turn on GCash, Maya, bank or QR Ph first, so customers can send it.',
+      howMuch: 'How much to ask for',
+      percent: (value: number) => `${value}%`,
+      other: 'Other',
+      kind: 'Ask for',
+      byPercent: 'Percent',
+      byAmount: 'Peso amount',
+      percentLabel: 'Percent of the total',
+      percentHelp: (min: number, max: number) => `From ${min}% to ${max}%.`,
+      amountLabel: 'Amount on every order',
+      amountHelp: 'An order smaller than this is paid in full.',
+      cashNote: 'Booked orders then show only the ways customers can send ahead, so no cash.',
+    },
     transferNote:
       'Customers see only the ones that are on. You check transfer photos on the order.',
     help: {
@@ -4233,6 +4294,7 @@ export const settingsWords = {
     pvTitle: 'How do you want to pay?',
     // The Payments preview (T156) shows a pickup order, like the checkout; tapping a way shows its details.
     pvHint: 'A pickup order. Tap a way to pay to see what customers see.',
+    pvBooked: 'An order booked for later. Tap a way to pay to see what customers see.',
     pvQrAlt: (method: string) => `${method} QR code`,
     pvNoQr: 'No QR yet. Customers type the number.',
   },

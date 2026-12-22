@@ -109,10 +109,16 @@ describe('O3 orders-board rules and grouping', () => {
       status: 'placed',
       paymentStatus: 'unpaid',
       paymentMethod: 'gcash',
+      paidAmount: 0,
     });
 
     expect(canAdvance(unpaidTransfer, 'preparing')).toEqual({ ok: false, code: 'not_paid' });
     expect(nextActions(unpaidTransfer)).toEqual([]);
+
+    // The downpayment is in (T195): the kitchen may start, and Done still waits for the rest.
+    const partPaid = { ...unpaidTransfer, paidAmount: 5000 };
+    expect(canAdvance(partPaid, 'preparing')).toEqual({ ok: true });
+    expect(canAdvance({ ...partPaid, status: 'ready' }, 'completed').ok).toBe(false);
 
     // Cash / COD orders can advance even if paymentStatus is unpaid
     const unpaidCash = mockOrder({

@@ -77,6 +77,7 @@ const BLANK_STOREFRONT: Storefront = {
     },
   ],
   codMaxTotal: null,
+  downpayment: null,
   delivery: { distance: [], zones: [], freeDeliveryFrom: null },
   stampCard: {
     status: 'off',
@@ -300,6 +301,7 @@ const STRESS_STOREFRONT: Storefront = {
     },
   ],
   codMaxTotal: peso(3000),
+  downpayment: null,
   delivery: {
     distance: [{ fromKm: 0, toKm: 5, fee: peso(99), etaText: '1 to 2 hours', minOrder: peso(500) }],
     zones: [

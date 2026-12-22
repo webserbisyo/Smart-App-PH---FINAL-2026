@@ -53,6 +53,7 @@ export * from './rules/delivery.js';
 export * from './rules/quote.js';
 export * from './rules/offline-sale.js';
 export * from './rules/order-rules.js';
+export * from './rules/downpayment.js';
 export * from './rules/order-chat.js';
 export * from './rules/order-timing.js';
 export * from './rules/pickup-code.js';

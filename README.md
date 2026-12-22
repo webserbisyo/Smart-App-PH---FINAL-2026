@@ -132,7 +132,8 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 
 #### Ordering
 
-- [ ] **B** Advance orders with a calendar, lead days and deposits
+- [x] **A** Downpayment on orders booked ahead: off, a percent or a fixed amount, set in Settings (T195)
+- [ ] **B** Recurring advance orders and occasion reminders
 - [ ] **B** Shipping by region for online sellers
 - [ ] **B** Delivery booking by API (Lalamove), map picker and road distance
 

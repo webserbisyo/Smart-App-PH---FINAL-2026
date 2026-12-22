@@ -56,6 +56,9 @@ const OrderSchema = z.object({
   payment_method: PaymentMethodEnum,
   payment_status: PaymentStatusEnum,
   payment_account_id: z.string().nullable(),
+  paid_amount: z.number(),
+  downpayment: z.number().nullable(),
+  balance_method: PaymentMethodEnum.nullable(),
   member: z.boolean(),
   lines: z.array(LineSchema),
 });
@@ -147,7 +150,8 @@ export class OwnerHomeService {
     // statement let a stale row estimate pick a nested loop over 10,000 x 10,000 rows and time out.
     const picked = await this.db.tx.execute(sql`
       select o.id, o.due_at, o.pay_by, o.total, o.type, o.status, o.payment_method,
-        o.payment_status, o.payment_account_id, o.member_id is not null as member
+        o.payment_status, o.payment_account_id, o.paid_amount, o.downpayment, o.balance_method,
+        o.member_id is not null as member
       from public.orders o
       where o.tenant_id = ${this.db.shopId}
         and o.status not in ('cancelled', 'expired')
@@ -323,6 +327,9 @@ function saleOf(o: OrderRead): HomeSale {
     method: o.payment_method,
     pay: homePayState(o.payment_status, o.payment_method),
     accountId: o.payment_account_id,
+    paidAmount: o.paid_amount,
+    downpayment: o.downpayment,
+    balanceMethod: o.balance_method,
     member: o.member,
     lines: o.lines,
   };

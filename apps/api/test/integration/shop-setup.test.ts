@@ -256,6 +256,38 @@ describe('shop setup (phase 3)', () => {
     expect(gcash?.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(saved.payments.codMaxTotal).toBe(50000);
 
+    expect(saved.payments.downpayment).toBeNull();
+
+    // Downpayment (T195): off until set, kept by a dashboard that doesn't send it, never outside its limits.
+    const downpayment = { kind: 'percent', value: 50 };
+    const same = { payments: saved.payments.payments, codMaxTotal: 50000 };
+    const paidAhead = OwnerSettingsSchema.parse(
+      (
+        await agent
+          .put('/owner/settings/payments')
+          .send({ ...same, downpayment })
+          .expect(200)
+      ).body,
+    );
+    expect(paidAhead.payments.downpayment).toEqual(downpayment);
+    const older = OwnerSettingsSchema.parse(
+      (await agent.put('/owner/settings/payments').send(same).expect(200)).body,
+    );
+    expect(older.payments.downpayment).toEqual(downpayment);
+    await agent
+      .put('/owner/settings/payments')
+      .send({ ...same, downpayment: { kind: 'percent', value: 100 } })
+      .expect(400);
+    const off = OwnerSettingsSchema.parse(
+      (
+        await agent
+          .put('/owner/settings/payments')
+          .send({ ...same, downpayment: null })
+          .expect(200)
+      ).body,
+    );
+    expect(off.payments.downpayment).toBeNull();
+
     // Editing keeps the account's id.
     const edited = OwnerSettingsSchema.parse(
       (

@@ -7,6 +7,7 @@ import {
   editBlock,
   formatPeso,
   intervalsForDate,
+  keptDownpayment,
   lineIdentity,
   manilaDate,
   methodsFor,
@@ -610,6 +611,8 @@ export class OwnerOrdersService {
         lastStepAt: placedAt,
         source: 'owner',
         paidAmount,
+        // The part taken now is this order's downpayment (T195): the rest is collected later.
+        downpayment: pay.kind === 'part' ? paidAmount : null,
       })
       .returning({ id: orders.id });
     if (!order) throw new ApiFailure('unknown', 500);
@@ -680,7 +683,8 @@ export class OwnerOrdersService {
     await this.book.writeLines(view.id, shop, q);
 
     const paid = view.row.paidAmount;
-    const keepMethod = view.receipt.paymentStatus === 'paid';
+    // Money that came in keeps the way it came (T195: a part paid counts too).
+    const keepMethod = view.receipt.paymentStatus === 'paid' || paid > 0;
     const method = keepMethod ? view.receipt.paymentMethod : body.paymentMethod;
     const account = shop.storefront.payments.find(
       (p) => p.id === body.paymentAccountId && p.method === method,
@@ -702,6 +706,7 @@ export class OwnerOrdersService {
         discount: q.discount,
         deliveryFee: q.deliveryFee,
         total: q.total,
+        downpayment: keptDownpayment(view.row.downpayment, q.total),
         note: emptyToNull(body.note)?.slice(0, 240) ?? null,
         paymentMethod: method,
         ...(keepMethod ? {} : { paymentAccountId: uuidOrNull(account?.id) }),

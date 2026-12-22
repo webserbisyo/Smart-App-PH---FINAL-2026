@@ -920,7 +920,7 @@ function Composer({
             </section>
           ) : null}
           {final === 'schedule' ? (
-            <PaidSoFar draft={draft} onChange={change} total={total} />
+            <PaidSoFar draft={draft} onChange={change} total={total} storefront={storefront} />
           ) : null}
           <MethodTiles draft={draft} onChange={change} storefront={storefront} />
         </>

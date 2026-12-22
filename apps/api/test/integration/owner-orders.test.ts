@@ -11,6 +11,7 @@ import {
   OrderReceiptSchema,
   OwnerOrderCreatedSchema,
   OwnerOrderSchema,
+  OwnerSettingsSchema,
   PaymentSchema,
   ScheduleSchema,
   type OrderPayload,
@@ -68,6 +69,27 @@ describe('owner Orders (phase 5)', () => {
     return PlacedSchema.parse(
       (await phone(app).post(`/s/${shop.slug}/orders`).send(payload(shop, over)).expect(200)).body,
     );
+  }
+
+  /** The customer's payment photo: room, the file, then the reference. Gives the stored path back. */
+  async function sendProof(shop: Shop, token: string, referenceNo: string): Promise<string> {
+    const room = z
+      .object({ uploadUrl: z.string(), path: z.string() })
+      .parse(
+        (await phone(app).post(`/s/${shop.slug}/o/${token}/proof-upload`).send({}).expect(200))
+          .body,
+      );
+    const sent = await fetch(room.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/webp' },
+      body: WEBP,
+    });
+    expect(sent.ok).toBe(true);
+    await phone(app)
+      .post(`/s/${shop.slug}/o/${token}/proof`)
+      .send({ method: 'gcash', referenceNo, path: room.path })
+      .expect(200);
+    return room.path;
   }
 
   function ownerPayload(shop: Shop, over: Partial<OwnerOrderPayload> = {}): OwnerOrderPayload {
@@ -259,29 +281,7 @@ describe('owner Orders (phase 5)', () => {
   it('checks a payment photo: No with a reason, then Yes', async () => {
     const shop = await liveShop(app, 'oo-pay', { gcash: true });
     const placed = await place(shop, { paymentMethod: 'gcash' });
-    const sendPhoto = async (referenceNo: string) => {
-      const room = z
-        .object({ uploadUrl: z.string(), path: z.string() })
-        .parse(
-          (
-            await phone(app)
-              .post(`/s/${shop.slug}/o/${placed.token}/proof-upload`)
-              .send({})
-              .expect(200)
-          ).body,
-        );
-      const sent = await fetch(room.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'image/webp' },
-        body: WEBP,
-      });
-      expect(sent.ok).toBe(true);
-      await phone(app)
-        .post(`/s/${shop.slug}/o/${placed.token}/proof`)
-        .send({ method: 'gcash', referenceNo, path: room.path })
-        .expect(200);
-      return room.path;
-    };
+    const sendPhoto = (referenceNo: string) => sendProof(shop, placed.token, referenceNo);
 
     // An unpaid transfer can't start.
     await shop.agent
@@ -342,6 +342,102 @@ describe('owner Orders (phase 5)', () => {
       (await shop.agent.post(`/owner/chats/${placed.orderId}/seen`).send({}).expect(200)).body,
     );
     expect(seen.unseen).toBe(0);
+  });
+
+  it('a downpayment: half ahead on a booked order, then the rest any way (T195)', async () => {
+    const shop = await liveShop(app, 'oo-down', { gcash: true });
+    const settings = OwnerSettingsSchema.parse(
+      (await shop.agent.get('/owner/settings').expect(200)).body,
+    );
+    await shop.agent
+      .put('/owner/settings/payments')
+      .send({ ...settings.payments, downpayment: { kind: 'percent', value: 50 } })
+      .expect(200);
+
+    // For today nothing changes: the whole total, cash welcome.
+    const today = await place(shop);
+    const todayReceipt = OrderReceiptSchema.parse(
+      (await phone(app).get(`/s/${shop.slug}/o/${today.token}`).expect(200)).body,
+    );
+    expect(todayReceipt.downpayment).toBeNull();
+
+    const schedule = ScheduleSchema.parse(
+      (
+        await phone(app)
+          .post(`/s/${shop.slug}/schedule`)
+          .send({ type: 'pickup', lines: [{ itemId: shop.itemId, qty: 1 }] })
+          .expect(200)
+      ).body,
+    );
+    const scheduledAt =
+      schedule.days.flatMap((d) => d.slots).find((slot) => slot.state === 'open')?.at ?? null;
+    expect(scheduledAt).not.toBeNull();
+
+    // A booked order is paid ahead, so cash is not a way to make it.
+    await phone(app)
+      .post(`/s/${shop.slug}/orders`)
+      .send(payload(shop, { scheduledAt }))
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('payment_unavailable'));
+
+    const booked = await place(shop, { scheduledAt, paymentMethod: 'gcash' });
+    const receipt = OrderReceiptSchema.parse(
+      (await phone(app).get(`/s/${shop.slug}/o/${booked.token}`).expect(200)).body,
+    );
+    expect(receipt).toMatchObject({ downpayment: 7500, paidAmount: 0, balanceMethod: null });
+    expect(receipt.payment?.amount).toBe(7500);
+
+    // The photo waits: it is answered first, then only the downpayment counts as paid.
+    await sendProof(shop, booked.token, '5553334444');
+    await shop.agent
+      .post(`/owner/orders/${booked.orderId}/payments`)
+      .send({ method: 'cash' })
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('invalid_transition'));
+    const approved = PaymentSchema.parse(
+      (
+        await shop.agent
+          .post(`/owner/payments/${booked.orderId}/review`)
+          .send({ approve: true })
+          .expect(200)
+      ).body,
+    );
+    expect(approved).toMatchObject({ status: 'unpaid', paidAmount: 7500 });
+
+    // No second photo, the shop collects the rest; the order can start but not finish.
+    await phone(app)
+      .post(`/s/${shop.slug}/o/${booked.token}/proof-upload`)
+      .send({})
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('order_not_payable'));
+    for (const toStatus of ['preparing', 'ready']) {
+      await shop.agent
+        .post(`/owner/orders/${booked.orderId}/advance`)
+        .send({ toStatus })
+        .expect(200);
+    }
+    await shop.agent
+      .post(`/owner/orders/${booked.orderId}/advance`)
+      .send({ toStatus: 'completed' })
+      .expect(409)
+      .expect((res) => expect(res.body.code).toBe('not_paid'));
+
+    // The rest in two goes: more than what is left is refused.
+    const pay = (body: object, status: number) =>
+      shop.agent.post(`/owner/orders/${booked.orderId}/payments`).send(body).expect(status);
+    await pay({ method: 'cash', amount: 7600 }, 422);
+    await pay({ method: 'cash', amount: 2500 }, 200);
+    const last = PaymentSchema.parse((await pay({ method: 'cash' }, 200)).body);
+    expect(last).toMatchObject({ status: 'paid', paidAmount: 15000 });
+    const done = OwnerOrderSchema.parse(
+      (await shop.agent.get(`/owner/orders/${booked.orderId}`).expect(200)).body,
+    );
+    expect(done).toMatchObject({
+      paymentMethod: 'gcash',
+      downpayment: 7500,
+      balanceMethod: 'cash',
+      paidAmount: 15000,
+    });
   });
 
   it('New order: a handed-over walk-in is done at once, and a retry gives the same order', async () => {

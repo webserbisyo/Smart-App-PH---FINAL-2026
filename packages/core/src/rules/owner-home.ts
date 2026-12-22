@@ -42,6 +42,7 @@ import {
   payWindowOver,
   statusStage,
 } from './order-rules.js';
+import { balanceWay } from './downpayment.js';
 import { ticketTime } from './order-timing.js';
 import { addDays, clockMinutes, manilaDate, manilaParts, weekdayOf } from './time.js';
 
@@ -96,7 +97,11 @@ export function salesTotal(
 export function needsProofCheck(
   order: Pick<SaleCheck, 'status' | 'paymentStatus' | 'paymentMethod'>,
 ): boolean {
-  return order.status === 'placed' && awaitsTransfer(order) && order.paymentStatus === 'pending';
+  return (
+    order.status === 'placed' &&
+    order.paymentStatus === 'pending' &&
+    isTransfer(order.paymentMethod)
+  );
 }
 
 /** The middle value; the mean of the two middle values for an even count. Null for none. */
@@ -135,6 +140,7 @@ export interface NeedOrder extends SaleCheck {
   startBy: string;
   lastStepAt: string;
   seenAt: string | null;
+  paidAmount: number;
 }
 
 export interface HomeNeed {
@@ -234,6 +240,10 @@ export interface HomeSale {
   pay: HomePayState;
   // The shop account it was paid to (T84); null for cash and COD.
   accountId: string | null;
+  // T195: money in so far, the part paid ahead (null = one payment) and how the rest was paid.
+  paidAmount: number;
+  downpayment: number | null;
+  balanceMethod: PaymentMethod | null;
   member: boolean;
   lines: readonly HomeSaleLine[];
 }
@@ -515,7 +525,7 @@ export function buildHomeSummary(input: HomeSummaryInput): HomeSummary {
   const days = bucketDays(input.sales);
   const todaySales = input.sales.filter((s) => manilaDate(s.dueAt) === today);
   const salesSum = todaySales.reduce((n, s) => n + s.total, 0);
-  const collected = todaySales.reduce((n, s) => (s.pay === 'paid' ? n + s.total : n), 0);
+  const collected = todaySales.reduce((n, s) => n + partOf(s).paid, 0);
   const openToday = openHoursOf(input.storefront, today).length > 0;
   const weekStart = addDays(today, -(SPARK_DAYS - 1));
   const week = input.sales.filter((s) => {
@@ -733,17 +743,58 @@ function emptySplit(): Split {
   };
 }
 
-function addSale(m: Split, s: HomeSale): void {
-  m.sales += s.total;
+interface MoneyPart {
+  sales: number;
+  paid: number;
+  toCheck: number;
+  notPaid: number;
+}
+
+/** One order's money: in, waiting for a check, and still to collect. A part payment counts as in (T195). */
+function partOf(s: HomeSale): MoneyPart {
+  const paid = s.pay === 'paid' ? s.total : Math.min(s.paidAmount, s.total);
+  const toCheck =
+    s.pay === 'to_check' ? Math.min(s.downpayment ?? s.total, Math.max(0, s.total - paid)) : 0;
+  return { sales: s.total, paid, toCheck, notPaid: s.total - paid - toCheck };
+}
+
+/** T195: a GCash downpayment and cash for the rest sit in two places, so an order can have two parts. */
+function partsOf(s: HomeSale): (MoneyPart & Pick<HomeSale, 'method' | 'accountId'>)[] {
+  const all = partOf(s);
+  if (s.downpayment === null || s.downpayment >= s.total)
+    return [{ ...all, method: s.method, accountId: s.accountId }];
+  const first = s.downpayment;
+  const rest = s.total - first;
+  const paidFirst = Math.min(all.paid, first);
+  const paidRest = all.paid - paidFirst;
+  return [
+    {
+      method: s.method,
+      accountId: s.accountId,
+      sales: first,
+      paid: paidFirst,
+      toCheck: all.toCheck,
+      notPaid: first - paidFirst - all.toCheck,
+    },
+    {
+      method: balanceWay(s),
+      accountId: null,
+      sales: rest,
+      paid: paidRest,
+      toCheck: 0,
+      notPaid: rest - paidRest,
+    },
+  ];
+}
+
+function addPart(m: Split, part: MoneyPart): void {
+  m.sales += part.sales;
   m.orders += 1;
-  if (s.pay === 'paid') m.paid += s.total;
-  else if (s.pay === 'to_check') {
-    m.toCheck += s.total;
-    m.toCheckOrders += 1;
-  } else {
-    m.notPaid += s.total;
-    m.notPaidOrders += 1;
-  }
+  m.paid += part.paid;
+  m.toCheck += part.toCheck;
+  if (part.toCheck > 0) m.toCheckOrders += 1;
+  m.notPaid += part.notPaid;
+  if (part.notPaid > 0) m.notPaidOrders += 1;
 }
 
 function placeKind(method: PaymentMethod): HomePlaceKind {
@@ -760,7 +811,7 @@ export function moneyOf(sales: readonly HomeSale[], accounts: readonly HomeAccou
   const drafts: PlaceDraft[] = [];
   if (
     accounts.some((a) => placeKind(a.method) === 'drawer') ||
-    sales.some((s) => placeKind(s.method) === 'drawer')
+    sales.some((s) => partsOf(s).some((part) => placeKind(part.method) === 'drawer'))
   )
     drafts.push({ key: 'drawer', kind: 'drawer', bank: null, ending: null });
   for (const a of accounts) {
@@ -780,24 +831,29 @@ export function moneyOf(sales: readonly HomeSale[], accounts: readonly HomeAccou
   const firstOf = new Map<PaymentMethod, string>();
   for (const a of accounts) if (!firstOf.has(a.method)) firstOf.set(a.method, a.id);
 
+  // An order with no account on record counts toward the first account for its method; one paid to an
+  // account the shop has since removed counts toward Other.
+  const placeOf = (s: Pick<HomeSale, 'method' | 'accountId'>): string | null =>
+    placeKind(s.method) === 'drawer'
+      ? 'drawer'
+      : s.accountId === null
+        ? (firstOf.get(s.method) ?? null)
+        : accounts.some((a) => a.id === s.accountId && a.method === s.method)
+          ? s.accountId
+          : null;
   for (const s of sales) {
-    addSale(total, s);
-    const kind = placeKind(s.method);
-    // An order with no account on record counts toward the first account for its method; one paid to an
-    // account the shop has since removed counts toward Other.
-    const key =
-      kind === 'drawer'
-        ? 'drawer'
-        : s.accountId === null
-          ? (firstOf.get(s.method) ?? null)
-          : accounts.some((a) => a.id === s.accountId && a.method === s.method)
-            ? s.accountId
-            : null;
-    const split = key === null ? undefined : splits.get(key);
-    if (split) addSale(split, s);
-    else {
-      other ??= emptySplit();
-      addSale(other, s);
+    const whole = partOf(s);
+    addPart(total, whole);
+    const parts = partsOf(s).map((part) => ({ part, key: placeOf(part) }));
+    // Both halves in one place are one order there, not two.
+    const same = parts.every((p) => p.key === parts[0]?.key);
+    for (const { part, key } of same ? [{ part: whole, key: parts[0]?.key ?? null }] : parts) {
+      const split = key === null ? undefined : splits.get(key);
+      if (split) addPart(split, part);
+      else {
+        other ??= emptySplit();
+        addPart(other, part);
+      }
     }
   }
 

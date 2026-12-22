@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { CalendarClockIcon, ZapIcon } from 'lucide-react';
 import {
+  downpaymentAmount,
   addDays,
   closedShopWords,
   formatClock,
@@ -396,10 +397,12 @@ export function PaidSoFar({
   draft,
   onChange,
   total,
+  storefront,
 }: {
   draft: Draft;
   onChange: (patch: Partial<Draft>) => void;
   total: number;
+  storefront: Pick<Storefront, 'downpayment'>;
 }) {
   const word = { unpaid: W.schedule.notPaid, part: W.schedule.deposit, paid: W.schedule.paidFull };
   const badPart = draft.paidKind === 'part' && draft.partAmount > 0 && !partValid(draft, total);
@@ -416,7 +419,14 @@ export function PaidSoFar({
         value={[draft.paidKind]}
         onValueChange={(next) => {
           const kind = PAID_SO_FAR.find((k) => k === next[0]);
-          if (kind) onChange({ paidKind: kind, handedOver: false });
+          if (!kind) return;
+          // The shop's own downpayment is filled in (T195); the owner can type another amount.
+          const ask = storefront.downpayment;
+          const partAmount =
+            kind === 'part' && draft.partAmount === 0 && ask && total > 0
+              ? downpaymentAmount(ask, total)
+              : draft.partAmount;
+          onChange({ paidKind: kind, handedOver: false, partAmount });
         }}
         aria-label={W.schedule.paidSoFar}
         spacing={2}

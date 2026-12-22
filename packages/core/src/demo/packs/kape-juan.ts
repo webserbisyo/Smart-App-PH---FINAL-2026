@@ -324,6 +324,7 @@ export const KAPE_JUAN_PACK: ShopPack = {
       },
     ],
     codMaxTotal: null,
+    downpayment: null,
     delivery: {
       distance: [
         { fromKm: 0, toKm: 2, fee: peso(39), etaText: '20 to 30 min', minOrder: 0 },

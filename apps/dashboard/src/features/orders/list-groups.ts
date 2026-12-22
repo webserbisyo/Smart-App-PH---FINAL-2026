@@ -3,6 +3,7 @@ import {
   balanceOf,
   canAdvance,
   isFinal,
+  isPartPaid,
   isPayLater,
   isStillOpenPast,
   manilaDate,
@@ -125,8 +126,9 @@ export function finishPlan(orders: readonly BoardOrder[]): {
   let due = 0;
   for (const order of orders) {
     const paid = canAdvance(order, 'completed').ok;
-    // A GCash or bank order waits for its own payment check; cash is paid on handover.
-    if (!paid && !isPayLater(order.paymentMethod)) {
+    // A GCash or bank order waits for its own payment check; cash is paid on handover, and so is the rest
+    // after a downpayment (T195).
+    if (!paid && !isPayLater(order.paymentMethod) && !isPartPaid(order)) {
       skipped.push(order);
       continue;
     }

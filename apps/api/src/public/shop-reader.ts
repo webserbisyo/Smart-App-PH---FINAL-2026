@@ -27,6 +27,7 @@ import {
   tenants,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
+import { downpaymentOf } from './downpayment-columns.js';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -256,6 +257,7 @@ export class ShopReader {
         ordersPerSlot: s.ordersPerSlot,
         payments,
         codMaxTotal: s.codMaxTotal,
+        downpayment: downpaymentOf(s),
         delivery: {
           distance: distance.map((r) => ({
             fromKm: r.fromM / 1000,

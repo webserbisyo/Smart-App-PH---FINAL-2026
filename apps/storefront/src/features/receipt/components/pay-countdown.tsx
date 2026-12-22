@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import {
   formatPeso,
   pesoAmountText,
@@ -20,7 +21,10 @@ import {
 import { cn } from '@smartapp/ui/lib/utils';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { formatCountdown } from '../receipt-rules';
-import { PayQr } from './pay-qr';
+
+// Only an order that still waits for a transfer shows the QR: the server draws it at once, and the code for
+// Save and the bigger view comes right after the page's first JavaScript (T195, like the rider card).
+const PayQr = dynamic(() => import('./pay-qr').then((m) => m.PayQr));
 
 export interface PayCountdownProps {
   readonly order: OrderReceipt;
@@ -108,13 +112,16 @@ function DetailRow({
 
 function PaymentDetails({
   payment,
-  total,
+  order,
   shopName,
 }: {
   payment: PaymentInstructions;
-  total: number;
+  order: OrderReceipt;
   shopName: string;
 }) {
+  // The whole total, or the downpayment of an order booked ahead (T195) with the rest named under it.
+  const { amount } = payment;
+  const rest = order.totals.total - amount;
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-semibold">{words.receipt.pay.method(paymentLabel(payment))}</h3>
@@ -132,18 +139,24 @@ function PaymentDetails({
         ) : null}
         <DetailRow
           label={words.receipt.pay.amount}
-          value={words.shop.sendExactly(formatPeso(total))}
-          copy={pesoAmountText(total)}
+          value={words.shop.sendExactly(formatPeso(amount))}
+          copy={pesoAmountText(amount)}
           copyLabel={words.receipt.pay.copyAmount}
           strong
         />
+        {rest > 0 ? (
+          <li className="flex justify-between gap-3 px-3.5 py-1 text-sm">
+            <span className="text-muted-foreground">{words.shop.downpayment.rest(order.type)}</span>
+            <span className="font-semibold tabular">{formatPeso(rest)}</span>
+          </li>
+        ) : null}
       </ul>
       {payment.qr ? (
         <PayQr
           qr={payment.qr}
           method={paymentLabel(payment)}
           accountName={payment.accountName}
-          amount={formatPeso(total)}
+          amount={formatPeso(amount)}
           shopName={shopName}
           sample={parseDemoRef(payment.qr) !== null}
         />
@@ -211,7 +224,7 @@ export function PayCountdown({ order, shopName }: PayCountdownProps) {
         {countdown?.shouldAnnounce ? W.within(countdown.formatted) : ''}
       </p>
       {!expired && order.payment ? (
-        <PaymentDetails payment={order.payment} total={order.totals.total} shopName={shopName} />
+        <PaymentDetails payment={order.payment} order={order} shopName={shopName} />
       ) : null}
     </div>
   );

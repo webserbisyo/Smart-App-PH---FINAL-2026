@@ -158,7 +158,7 @@ export function DemoOwnerPanel({ slug, order }: DemoOwnerPanelProps) {
                     ownerOrders.recordPayment({
                       slug,
                       orderId: id,
-                      method: order.paymentMethod,
+                      method: order.paidAmount > 0 ? 'cash' : order.paymentMethod,
                     }),
                   )
                 }
@@ -175,7 +175,9 @@ export function DemoOwnerPanel({ slug, order }: DemoOwnerPanelProps) {
                 size="sm"
                 variant="secondary"
                 className="h-7 w-full text-xs"
-                disabled={isPending || (!isPaid && order.type !== 'delivery')}
+                disabled={
+                  isPending || (!isPaid && order.paidAmount === 0 && order.type !== 'delivery')
+                }
                 onClick={() =>
                   runAction((id, ownerOrders) =>
                     ownerOrders.advanceOrder({ slug, orderId: id, toStatus: 'preparing' }),

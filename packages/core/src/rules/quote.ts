@@ -5,6 +5,7 @@ import type { OrderPayload, Quote, QuoteLine, QuoteProblem } from '../schemas/or
 import type { PaymentMethod } from '../schemas/enums.js';
 import type { PublicShop } from '../schemas/storefront.js';
 import { deliveryFee } from './delivery.js';
+import { asksDownpayment, downpaymentFor } from './downpayment.js';
 import {
   availabilityAt,
   openState,
@@ -14,6 +15,7 @@ import {
   variantAvailability,
 } from './hours.js';
 import { lineIdentity, unitPrice, validateLinePicks, variantLabel } from './options.js';
+import { isTransfer } from './order-rules.js';
 import { rewardState } from './stamps.js';
 
 export interface QuoteContext {
@@ -32,11 +34,20 @@ const problem = (
   km,
 });
 
-/** Methods an order type allows: cash at the counter for walk-in and pickup, COD for delivery only. */
-export function methodsFor(shop: PublicShop, type: OrderPayload['type']): PaymentMethod[] {
+/**
+ * Methods an order type allows: cash at the counter for walk-in and pickup, COD for delivery only. A booked
+ * order that is paid ahead (T195) takes only what can be sent now; the owner's own New order never is.
+ */
+export function methodsFor(
+  shop: PublicShop,
+  type: OrderPayload['type'],
+  scheduledAt: string | null = null,
+): PaymentMethod[] {
+  const ahead = asksDownpayment(shop.storefront, scheduledAt);
   const methods = shop.storefront.payments
     .map((p) => p.method)
-    .filter((m) => (m === 'cash' ? type !== 'delivery' : m === 'cod' ? type === 'delivery' : true));
+    .filter((m) => (m === 'cash' ? type !== 'delivery' : m === 'cod' ? type === 'delivery' : true))
+    .filter((m) => !ahead || isTransfer(m));
   // A shop can keep more than one bank account (T84); each method is listed once.
   return [...new Set(methods)];
 }
@@ -134,7 +145,12 @@ export function quote(
     sf.payments.some(
       (p) => p.id === payload.paymentAccountId && p.method === payload.paymentMethod,
     );
-  if (!methodsFor(shop, payload.type).includes(payload.paymentMethod) || !pickedAccount)
+  const methods = methodsFor(
+    shop,
+    payload.type,
+    payload.type === 'walk_in' ? null : payload.scheduledAt,
+  );
+  if (!methods.includes(payload.paymentMethod) || !pickedAccount)
     problems.push(problem('payment_unavailable'));
 
   let fee = 0;
@@ -197,6 +213,7 @@ export function quote(
     slots,
     openState: state,
     readyEstimate: payload.scheduledAt ?? readyEstimate(sf, now),
+    downpayment: payload.type === 'walk_in' ? null : downpaymentFor(sf, payload.scheduledAt, total),
     problems,
   };
 }

@@ -79,7 +79,12 @@ export function ProofUploader({ slug, order }: ProofUploaderProps) {
   const submitProof = useSubmitProof(slug, order.token);
   const W = words.receipt.proof;
 
-  if (order.paymentStatus === 'paid' || order.paymentStatus === 'refunded') {
+  // Paid, given back, or the downpayment is in and the shop collects the rest (T195): no more photos.
+  if (
+    order.paymentStatus === 'paid' ||
+    order.paymentStatus === 'refunded' ||
+    order.paidAmount > 0
+  ) {
     return null;
   }
 

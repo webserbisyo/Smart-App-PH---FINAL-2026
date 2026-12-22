@@ -188,7 +188,8 @@ export function OrderThread({ order }: OrderThreadProps) {
               <Bubble variant="muted">
                 <BubbleContent>
                   {C.payAsk(
-                    formatPeso(order.totals.total),
+                    // What was asked first: the downpayment of an order booked ahead (T195).
+                    formatPeso(order.downpayment ?? order.totals.total),
                     words.shop.paymentMethod[order.paymentMethod],
                   )}
                 </BubbleContent>

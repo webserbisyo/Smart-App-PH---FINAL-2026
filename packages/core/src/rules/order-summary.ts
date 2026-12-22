@@ -6,7 +6,9 @@ import { orderSummaryWords as W, slipStateWords as S } from '../order-summary-wo
 export { receiptChatWords, receiptContactWords, slipStateWords } from '../order-summary-words.js';
 import type { OrderReceipt, Totals } from '../schemas/order.js';
 import { words } from '../words.js';
+import { splitOf } from './downpayment.js';
 import { formatPeso } from './money.js';
+import { isPartPaid } from './order-rules.js';
 import { receiptDate } from './time.js';
 
 /**
@@ -49,6 +51,9 @@ export type OrderSummaryInput = Pick<
   | 'totals'
   | 'paymentMethod'
   | 'paymentStatus'
+  | 'paidAmount'
+  | 'downpayment'
+  | 'balanceMethod'
   | 'pickupCode'
   | 'rewardTitle'
   | 'note'
@@ -61,11 +66,18 @@ export function summaryOrderNo(orderNo: number): string {
 
 /** The payment state in words: an unpaid cash-on-delivery order reads "Pay on delivery". */
 export function paymentStateWord(
-  order: Pick<OrderReceipt, 'paymentMethod' | 'paymentStatus'>,
+  order: Pick<OrderReceipt, 'paymentMethod' | 'paymentStatus' | 'paidAmount'>,
 ): string {
+  if (isPartPaid(order)) return words.shop.paymentStatus.part;
   return order.paymentStatus === 'unpaid' && order.paymentMethod === 'cod'
     ? words.shop.paymentStatus.unpaidCod
     : words.shop.paymentStatus[order.paymentStatus];
+}
+
+/** How the order was paid: "GCash", or "GCash + Cash" when the rest came another way (T195). */
+export function paidWays(order: Pick<OrderReceipt, 'paymentMethod' | 'balanceMethod'>): string {
+  const ways = [order.paymentMethod, order.balanceMethod ?? order.paymentMethod];
+  return [...new Set(ways)].map((way) => words.shop.paymentMethod[way]).join(' + ');
 }
 
 export interface SlipState {
@@ -80,7 +92,7 @@ export interface SlipState {
  * first, otherwise the payment word the receipt already uses (Paid, Unpaid, To verify, Pay on delivery).
  */
 export function slipState(
-  order: Pick<OrderReceipt, 'status' | 'paymentMethod' | 'paymentStatus'> & {
+  order: Pick<OrderReceipt, 'status' | 'paymentMethod' | 'paymentStatus' | 'paidAmount'> & {
     readonly refund?: OrderReceipt['refund'] | undefined;
   },
 ): SlipState {
@@ -90,6 +102,19 @@ export function slipState(
   }
   if (order.status === 'expired') return { word: S.expired, void: true };
   return { word: paymentStateWord(order), void: false };
+}
+
+/** The two amounts of an order paid in parts, with their words, for the slip, the picture and the copy. */
+export function splitRows(
+  order: Pick<OrderReceipt, 'type' | 'paymentStatus' | 'paidAmount' | 'downpayment' | 'totals'>,
+): { label: string; amount: string }[] {
+  const split = splitOf({ ...order, total: order.totals.total });
+  if (!split) return [];
+  const D = words.shop.downpayment;
+  return [
+    { label: split.firstPaid ? D.paid : D.title, amount: formatPeso(split.first) },
+    { label: D.rest(order.type), amount: formatPeso(split.rest) },
+  ];
 }
 
 /** One receipt line's name with its version and add-ons: "Ube Milk Tea (Large) + Pearls, Cream". */
@@ -129,7 +154,8 @@ export function orderSummaryText(input: {
     t.discount > 0 ? W.discount(formatPeso(t.discount)) : null,
     order.rewardTitle ? W.reward(order.rewardTitle) : null,
     W.total(formatPeso(t.total)),
-    W.payment(words.shop.paymentMethod[order.paymentMethod], paymentStateWord(order)),
+    ...splitRows(order).map((row) => W.part(row.label, row.amount)),
+    W.payment(paidWays(order), paymentStateWord(order)),
   ];
 
   const blocks: (string | null)[][] = [

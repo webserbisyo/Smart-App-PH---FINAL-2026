@@ -1,8 +1,10 @@
 import type { BoardOrder, OwnerOrder } from '@smartapp/core';
 import {
+  balanceWay,
   formatClock,
   formatManila,
   formatPeso,
+  isPartPaid,
   manilaDate,
   ordersWords,
   words,
@@ -36,11 +38,18 @@ export function lineDetails(line: OwnerOrder['lines'][number]): string[] {
   return details;
 }
 
-type TicketPayment = Pick<OwnerOrder, 'paymentMethod' | 'paymentStatus' | 'paidAmount' | 'totals'>;
+type TicketPayment = Pick<
+  OwnerOrder,
+  'type' | 'paymentMethod' | 'balanceMethod' | 'paymentStatus' | 'paidAmount' | 'totals'
+>;
 
-/** What the counter or rider still collects: unpaid cash or cash on delivery, less any part paid; else 0. */
+/**
+ * What the counter or rider still collects: unpaid cash or cash on delivery, or the rest after a downpayment
+ * sent any way (T195); else 0.
+ */
 function owedInCash(order: TicketPayment): number {
-  const collects = order.paymentMethod === 'cash' || order.paymentMethod === 'cod';
+  const collects =
+    order.paymentMethod === 'cash' || order.paymentMethod === 'cod' || isPartPaid(order);
   const owed = order.totals.total - order.paidAmount;
   return order.paymentStatus === 'unpaid' && collects && owed > 0 ? owed : 0;
 }
@@ -51,15 +60,18 @@ function owedInCash(order: TicketPayment): number {
  * method and its status ("GCash · Paid").
  */
 export function ticketPaymentLine(order: TicketPayment): string {
-  const method = words.shop.paymentMethod[order.paymentMethod];
   const owed = owedInCash(order);
+  // What is left after a downpayment is collected in cash, whatever way the first part came.
+  const way = isPartPaid(order) ? balanceWay(order) : order.paymentMethod;
+  const method = words.shop.paymentMethod[way];
   if (owed > 0) return ordersWords.print.collect(method, formatPeso(owed));
   return ordersWords.print.payment(method, words.shop.paymentStatus[order.paymentStatus]);
 }
 
 /**
  * The state box under the order number (T170), so the kitchen sees at a glance what it must not miss:
- * CANCELLED or EXPIRED first, then PAID, PAYMENT PHOTO TO CHECK, NOT PAID · COLLECT ₱x for cash, or
+ * CANCELLED or EXPIRED first, then PAID, PAYMENT PHOTO TO CHECK, NOT PAID · COLLECT ₱x for cash, PART PAID ·
+ * COLLECT ₱x after a downpayment (T195), or
  * NOT PAID YET · CHECK GCASH for an online payment that has not come in.
  */
 export function ticketStateLine(order: TicketPayment & Pick<OwnerOrder, 'status'>): string {
@@ -77,7 +89,8 @@ export function ticketStateLine(order: TicketPayment & Pick<OwnerOrder, 'status'
       return S.checking;
     case 'unpaid': {
       const owed = owedInCash(order);
-      if (owed > 0) return S.collect(formatPeso(owed));
+      if (owed > 0)
+        return isPartPaid(order) ? S.part(formatPeso(owed)) : S.collect(formatPeso(owed));
       return S.notPaid(words.shop.paymentMethod[order.paymentMethod]);
     }
   }

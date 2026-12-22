@@ -77,6 +77,7 @@ const OrderRowSchema = z.object({
   total: z.number(),
   payment_method: PaymentMethodEnum,
   payment_status: PaymentStatusEnum,
+  paid_amount: z.number(),
   refund_amount: z.number().nullable(),
   note: z.string().nullable(),
   reward_title: z.string().nullable(),
@@ -106,6 +107,13 @@ export function manilaStamp(value: string | Date): string {
 }
 
 const peso = (centavos: number) => (centavos / 100).toFixed(2);
+
+/** The Paid column: Paid, Unpaid, or how much is in when an order was paid in parts (T195). */
+function paidWord(o: OrderRow): string {
+  return o.payment_status === 'unpaid' && o.paid_amount > 0
+    ? exportWords.partPaid(peso(o.paid_amount))
+    : words.shop.paymentStatus[o.payment_status];
+}
 
 export function extensionOf(mime: string | null): string {
   if (mime === 'image/jpeg') return 'jpg';
@@ -312,7 +320,7 @@ export class ExportsService {
             concat_ws(', ', nullif(o.house_no, ''), nullif(o.floor, ''), nullif(o.address_line, ''),
               nullif(o.landmark, '')) as address,
             o.subtotal, o.discount, o.delivery_fee, o.total, o.payment_method, o.payment_status,
-            o.refund_amount, o.note, o.reward_title, coalesce(i.items, '') as items
+            o.paid_amount, o.refund_amount, o.note, o.reward_title, coalesce(i.items, '') as items
           from public.orders o
           left join items i on i.order_id = o.id
           left join public.members m on m.tenant_id = o.tenant_id and m.id = o.member_id
@@ -356,7 +364,7 @@ export class ExportsService {
         peso(o.delivery_fee),
         peso(o.total),
         shop.paymentMethod[o.payment_method],
-        shop.paymentStatus[o.payment_status],
+        paidWord(o),
         o.refund_amount ? peso(o.refund_amount) : '',
         o.note ?? '',
       ]),
@@ -380,7 +388,7 @@ export class ExportsService {
           manilaStamp(o.placed_at),
           shop.paymentMethod[o.payment_method],
           peso(o.total),
-          shop.paymentStatus[o.payment_status],
+          paidWord(o),
         ];
         const sent = byOrder.get(o.id) ?? [];
         if (sent.length === 0) return [[...base, '', '', '', '', '']];
