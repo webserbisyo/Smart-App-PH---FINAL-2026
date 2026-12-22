@@ -372,6 +372,7 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
             <Textarea
               id="shop-address"
               rows={2}
+              maxLength={200}
               value={draft.address}
               autoComplete="street-address"
               onChange={(e) => set({ address: e.target.value })}

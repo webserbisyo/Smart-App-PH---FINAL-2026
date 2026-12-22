@@ -220,7 +220,7 @@ function ChatList({
 
   const row = (chat: ChatSummary) => (
     <MessageRow
-      key={chat.key}
+      key={chat.orderId}
       chat={chat}
       now={now}
       active={chat.orderId === openId}

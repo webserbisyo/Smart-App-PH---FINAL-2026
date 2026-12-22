@@ -300,7 +300,7 @@ export function PlansScreen() {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="sticky top-0 z-20 border-b bg-card pt-safe">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-1 px-3 py-2 sm:gap-2 sm:px-6">
           <a href="/" className="inline-flex min-h-11 shrink-0 items-center" aria-label={W.brand}>
             <BrandLockup name="Smart App PH" size="sm" />
           </a>
@@ -318,7 +318,7 @@ export function PlansScreen() {
           <span className="flex-1" />
           <a
             href="#samples"
-            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-member-soft px-4 text-sm font-bold text-member-soft-foreground ring-1 ring-member/30 transition-colors duration-base outline-none focus-visible:ring-2 focus-visible:ring-ring hover-hover:hover:bg-member/20"
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-member-soft px-3 text-sm font-bold text-member-soft-foreground ring-1 ring-member/30 transition-colors duration-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 hover-hover:hover:bg-member/20"
           >
             <StoreIcon aria-hidden="true" className="size-4" />
             <span className="sm:hidden">{W.nav.samplesShort}</span>

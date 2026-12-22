@@ -25,7 +25,7 @@ import { SlotTimeColumns, columnSlotsFromChips } from '@smartapp/ui/compositions
 import { cn } from 'cn';
 import { dayChipLabel, dayLong, whenLong } from '@/app/orders/calendar-days';
 import { PesoInput } from '@/app/peso-input';
-import { partValid, type Draft } from './draft.js';
+import { ADDRESS_MAX, partValid, type Draft } from './draft.js';
 
 const W = newOrderWords;
 const PRESSED = 'aria-pressed:bg-primary aria-pressed:text-primary-foreground';
@@ -327,7 +327,7 @@ export function DeliveryFields({
         <Input
           id="new-order-address"
           value={draft.addressLine}
-          maxLength={200}
+          maxLength={ADDRESS_MAX}
           autoComplete="off"
           placeholder={W.delivery.addressPlaceholder}
           onChange={(e) => onChange({ addressLine: e.target.value })}

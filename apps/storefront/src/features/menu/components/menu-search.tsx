@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { words } from '@smartapp/core';
 import { Field } from '@smartapp/ui/components/field';
 import {
@@ -33,6 +34,16 @@ export function MenuSearch({
   isPending,
   className,
 }: MenuSearchProps) {
+  // What is being typed (T199). The address follows a moment later and drops a space at the end, so the box
+  // keeps its own text until the two are the same: no letter is lost and two words can be typed.
+  const [typed, setTyped] = useState<string | null>(null);
+  if (typed !== null && typed === value) setTyped(null);
+  const text = typed ?? value;
+  const change = (next: string) => {
+    setTyped(next);
+    onChange(next);
+  };
+
   return (
     <Field className={className}>
       <InputGroup className="h-11 rounded-full bg-card shadow-xs">
@@ -47,8 +58,9 @@ export function MenuSearch({
           autoComplete="off"
           placeholder={placeholder}
           aria-label={placeholder}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
+          value={text}
+          onChange={(event) => change(event.target.value)}
+          onBlur={() => setTyped((now) => now?.trim() ?? null)}
           className="text-base [&::-webkit-search-cancel-button]:hidden"
         />
 
@@ -56,14 +68,14 @@ export function MenuSearch({
           <InputGroupAddon align="inline-end" className="pr-4">
             <Spinner className="size-4 text-muted-foreground" />
           </InputGroupAddon>
-        ) : value.length > 0 ? (
+        ) : text.length > 0 ? (
           <InputGroupAddon align="inline-end" className="pr-1.5">
             <InputGroupButton
               aria-label={words.storefrontShell.menu.clearSearch}
               size="icon-sm"
               variant="ghost"
               className="size-8 rounded-full"
-              onClick={() => onChange('')}
+              onClick={() => change('')}
             >
               <XIcon className="size-4" aria-hidden="true" />
             </InputGroupButton>

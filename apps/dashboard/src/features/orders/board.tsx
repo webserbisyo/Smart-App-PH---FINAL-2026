@@ -33,10 +33,10 @@ import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
 import { StageChip } from '@/app/orders/stage-chip';
 import { StageIcon } from '@/app/orders/stage-icon';
 import { refusedMoveWords } from '@/app/orders/use-step-change';
+import { groupByStage, type Columns } from './board-columns.js';
 import { PHONE_STAGES, type PhoneStage } from './search.js';
 
 export type BoardStage = Exclude<OrderStage, 'done'>;
-type Columns = Record<OrderStage, BoardOrder[]>;
 
 export interface BoardProps {
   orders: readonly BoardOrder[];
@@ -47,6 +47,8 @@ export interface BoardProps {
   disabled: boolean;
   fresh: ReadonlySet<string>;
   laterCount: number;
+  // Booked orders show in New too: the owner filtered for certain orders.
+  showBooked: boolean;
   done: { count: number; total: number };
   phoneStage: PhoneStage;
   onPhoneStageChange: (stage: PhoneStage) => void;
@@ -55,23 +57,6 @@ export interface BoardProps {
   onPayAndComplete: (order: BoardOrder) => Promise<void>;
   onShowLater: () => void;
   onShowDone: () => void;
-}
-
-const byDue = (a: BoardOrder, b: BoardOrder) =>
-  a.dueAt.localeCompare(b.dueAt) || a.orderNo - b.orderNo;
-
-/** Open orders by stage, oldest due first. Placed orders that start later sit off the board. */
-export function groupByStage(orders: readonly BoardOrder[], now: Date): Columns {
-  const cols: Columns = { new: [], preparing: [], ready: [], out: [], done: [] };
-  for (const order of orders) {
-    const col = boardColumn(order, now);
-    if (col && col !== 'scheduled') cols[col].push(order);
-  }
-  cols.new.sort(byDue);
-  cols.preparing.sort(byDue);
-  cols.ready.sort(byDue);
-  cols.out.sort(byDue);
-  return cols;
 }
 
 function columnTotal(orders: readonly BoardOrder[]): number {
@@ -97,6 +82,7 @@ function PhoneBoard({
   disabled,
   fresh,
   laterCount,
+  showBooked,
   phoneStage,
   onPhoneStageChange,
   onOpen,
@@ -104,7 +90,10 @@ function PhoneBoard({
   onPayAndComplete,
   onShowLater,
 }: BoardProps) {
-  const cols = React.useMemo(() => groupByStage(orders, now), [orders, now]);
+  const cols = React.useMemo(
+    () => groupByStage(orders, now, showBooked),
+    [orders, now, showBooked],
+  );
   const stages = PHONE_STAGES.filter((s) => s !== 'out' || delivers || cols.out.length > 0);
   const current = stages.includes(phoneStage) ? phoneStage : 'new';
   const list = cols[current];
@@ -207,6 +196,7 @@ function KanbanBoardView({
   disabled,
   fresh,
   laterCount,
+  showBooked,
   done,
   onOpen,
   onAdvance,
@@ -214,7 +204,10 @@ function KanbanBoardView({
   onShowLater,
   onShowDone,
 }: BoardProps) {
-  const grouped = React.useMemo(() => groupByStage(orders, now), [orders, now]);
+  const grouped = React.useMemo(
+    () => groupByStage(orders, now, showBooked),
+    [orders, now, showBooked],
+  );
   const [activeId, setActiveId] = React.useState<string | null>(null);
   // The owner's preview while a card is in hand, and right after a drop until the server's list catches
   // up (so the card doesn't jump back for a frame). Any fresh list from the server replaces it.
@@ -232,7 +225,9 @@ function KanbanBoardView({
   );
 
   const activeOrder = activeId ? orders.find((o) => o.id === activeId) : undefined;
-  const origin = activeOrder ? (boardColumn(activeOrder, now) ?? null) : null;
+  const activeColumn = activeOrder ? boardColumn(activeOrder, now) : null;
+  // A booked order shown by a filter sits in New.
+  const origin = activeColumn === 'scheduled' ? 'new' : activeColumn;
   const target = activeId
     ? (stages.find((s) => columns[s].some((o) => o.id === activeId)) ?? null)
     : null;

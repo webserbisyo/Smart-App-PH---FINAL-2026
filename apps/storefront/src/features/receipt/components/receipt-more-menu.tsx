@@ -58,7 +58,16 @@ export function ReceiptMoreMenu({
   // the server takes about a second to draw it, and Safari refuses a share that comes too long after the
   // tap. One copy per order state, so a payment or status change fetches a fresh one.
   const picture = useRef<{ key: string; blob: Promise<Blob | null> } | null>(null);
-  const pictureKey = `${order.token}:${order.status}:${order.paymentStatus}`;
+  // An edit by the shop (items, time) and a part payment change the slip too (T199).
+  const pictureKey = JSON.stringify([
+    order.token,
+    order.status,
+    order.paymentStatus,
+    order.paidAmount,
+    order.totals.total,
+    order.scheduledAt,
+    order.lines.map((line) => [line.name, line.qty]),
+  ]);
   const loadPicture = useCallback((): Promise<Blob | null> => {
     if (picture.current?.key === pictureKey) return picture.current.blob;
     const blob = fetch(`/${slug}/o/${order.token}/image`, { cache: 'no-store' })

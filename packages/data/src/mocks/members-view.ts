@@ -12,6 +12,7 @@ import {
   memberCodeMatches,
   memberSegments,
   MembersOverviewSchema,
+  ordersEarning,
   OwnerClaimSchema,
   PULSE_DAYS,
   recentCounterStamp,
@@ -40,6 +41,7 @@ import {
   memberFace,
   memberId,
   type MemberRecord,
+  type OrderRecord,
   type ShopState,
   type StoredClaim,
   type StoredLedgerEntry,
@@ -227,6 +229,17 @@ export function customerRow(s: ShopState, p: Person, now: Date): CustomerRow {
   });
 }
 
+/** The member's open orders that will earn a stamp under the card's limit (T199), as the API counts them. */
+export function stampOrders(s: ShopState, member: MemberRecord, now: Date): OrderRecord[] {
+  const open = s.orders
+    .filter(
+      (o) => o.memberEmail === member.email && o.stamp === 'pending' && !isFinal(o.receipt.status),
+    )
+    .map((order) => ({ order, dueAt: order.receipt.dueAt }));
+  const earnedAt = member.ledger.filter((e) => e.kind === 'earned').map((e) => e.at);
+  return ordersEarning(s.shop.storefront.stampCard.rule, open, earnedAt, now).map((o) => o.order);
+}
+
 export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
   const row = customerRow(s, p, now);
   const stats = statsOf(p);
@@ -235,11 +248,7 @@ export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
   const recentLines = p.orders
     .filter((o) => o.status === 'completed' && new Date(o.placedAt).getTime() >= since)
     .flatMap((o) => o.lines);
-  const pendingStamps = m
-    ? s.orders.filter(
-        (o) => o.memberEmail === m.email && o.stamp === 'pending' && !isFinal(o.receipt.status),
-      ).length
-    : 0;
+  const pendingStamps = m ? stampOrders(s, m, now).length : 0;
   return MemberDetailSchema.parse({
     ...row,
     email: p.email,

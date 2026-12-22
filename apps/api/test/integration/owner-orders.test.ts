@@ -612,6 +612,107 @@ describe('owner Orders (phase 5)', () => {
       .expect((res) => expect(res.body.code).toBe('order_changed'));
   });
 
+  it('Edit order keeps the delivery address and pin; the rider save keeps what it is not sent (T199)', async () => {
+    const shop = await liveShop(app, 'oo-address', { gcash: true });
+    const current = OwnerSettingsSchema.parse(
+      (await shop.agent.get('/owner/settings').expect(200)).body,
+    );
+    await shop.agent
+      .put('/owner/settings/ordering')
+      .send({ orderTypes: ['pickup', 'delivery'], rules: current.ordering.rules })
+      .expect(200);
+    const delivery = {
+      spot: { lat: 14.6, lng: 121.05 },
+      zoneId: null,
+      addressLine: '12 Mabini St, Quezon City',
+      houseNo: 'Unit 4',
+      floor: '2nd floor',
+      landmark: 'Blue gate',
+    };
+    const whole = 'Unit 4, 2nd floor, 12 Mabini St, Quezon City, Blue gate';
+    const body = ownerPayload(shop, {
+      type: 'delivery',
+      paymentMethod: 'gcash',
+      customer: { kind: 'guest', name: 'Ben', phone: '0917 555 1234' },
+      delivery,
+      deliveryFee: 5000,
+    });
+    const made = OwnerOrderCreatedSchema.parse(
+      (
+        await shop.agent
+          .post('/owner/orders')
+          .send({
+            payload: body,
+            pay: { kind: 'paid', amount: null },
+            handedOver: false,
+            clientKey: randomUUID(),
+          })
+          .expect(200)
+      ).body,
+    );
+    const before = OwnerOrderSchema.parse(
+      (await shop.agent.get(`/owner/orders/${made.orderId}`).expect(200)).body,
+    );
+    expect(before.deliveryAddress).toBe(whole);
+
+    const db = app.get(Db);
+    const pin = async () =>
+      (
+        await db.run({ userId: null, shopId: null, role: 'admin' }, () =>
+          db.tx.execute<{ lat: number; lng: number; house_no: string; landmark: string }>(
+            sql`select lat, lng, house_no, landmark from public.orders where id = ${made.orderId}::uuid`,
+          ),
+        )
+      ).rows[0];
+    const lines = [
+      { itemId: shop.itemId, variantId: shop.variantId, optionIds: [], qty: 2, note: '' },
+    ];
+    const put = (version: number, next: OwnerOrderPayload) =>
+      shop.agent.put(`/owner/orders/${made.orderId}`).send({ version, payload: next }).expect(200);
+
+    // No address sent: everything about it stays.
+    const kept = OwnerOrderSchema.parse((await put(1, { ...body, lines, delivery: null })).body);
+    expect(kept.deliveryAddress).toBe(whole);
+    expect(kept.totals.total).toBe(35000);
+    expect(kept.dueAt).toBe(before.dueAt);
+    expect(await pin()).toMatchObject({ lat: 14.6, lng: 121.05, house_no: 'Unit 4' });
+
+    // The whole line sent back with one more hint: the pin stays and the hint is added.
+    const hinted = OwnerOrderSchema.parse(
+      (
+        await put(2, {
+          ...body,
+          lines,
+          delivery: {
+            spot: null,
+            zoneId: null,
+            addressLine: whole,
+            houseNo: null,
+            floor: null,
+            landmark: 'Ring twice',
+          },
+        })
+      ).body,
+    );
+    expect(hinted.deliveryAddress).toBe(`${whole}, Ring twice`);
+    expect(await pin()).toMatchObject({ lat: 14.6, lng: 121.05, house_no: 'Unit 4' });
+
+    const save = (info: Record<string, string>) =>
+      shop.agent.patch(`/owner/orders/${made.orderId}/delivery`).send(info);
+    await save({ riderPhone: '0917 555 9999' }).expect(422);
+    await save({ riderName: 'Jun', riderPhone: '0917 555 9999' }).expect(200);
+    const linked = OwnerOrderSchema.parse(
+      (await save({ trackingUrl: 'https://example.com/track/1' }).expect(200)).body,
+    );
+    expect(linked.rider).toMatchObject({ name: 'Jun', phone: '0917 555 9999' });
+    expect(linked.trackingUrl).toBe('https://example.com/track/1');
+    const cleared = OwnerOrderSchema.parse(
+      (await save({ riderName: '', riderPhone: '', provider: '' }).expect(200)).body,
+    );
+    expect(cleared.rider).toBeNull();
+    expect(cleared.trackingUrl).toBe('https://example.com/track/1');
+  });
+
   it('changes the time of a booked pickup and words it for the customer', async () => {
     const shop = await liveShop(app, 'oo-move');
     const lines = [{ itemId: shop.itemId, qty: 1 }];

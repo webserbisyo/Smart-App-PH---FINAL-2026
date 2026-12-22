@@ -7,6 +7,7 @@ import {
   timelineSteps,
   vocab,
   words,
+  type LedgerEntry,
   type OrderEvent,
   type OrderStatus,
   type OrderType,
@@ -156,7 +157,8 @@ function stepLabel(id: ReceiptStepId, type: OrderType, kind: ShopKind, now: bool
 export interface ReadyEstimateOrder {
   readonly status: OrderStatus;
   readonly scheduledAt: string | null;
-  readonly placedAt: string;
+  // When the kitchen can start: the time it was placed, or the time the shop took a booking off (T199).
+  readonly startBy: string;
   readonly events: readonly OrderEvent[];
   readonly paymentMethod: PaymentMethod;
   readonly paymentStatus: PaymentStatus;
@@ -172,7 +174,7 @@ export function readyAboutAt(order: ReadyEstimateOrder, prepMinutes: number): st
   if (order.status !== 'placed' && order.status !== 'preparing') return null;
   if (order.scheduledAt) return null;
   if (awaitsTransfer(order)) return null;
-  const started = order.events.find((event) => event.status === 'preparing')?.at ?? order.placedAt;
+  const started = order.events.find((event) => event.status === 'preparing')?.at ?? order.startBy;
   const at = new Date(started).getTime() + prepMinutes * 60_000;
   return Number.isNaN(at) ? null : new Date(at).toISOString();
 }
@@ -227,4 +229,35 @@ export function resolveReceiptSteps(
       state,
     };
   });
+}
+
+/**
+ * A payment photo is with the shop, waiting for their check. `sentAfter` = how many photos the order had
+ * when this phone sent one, or null. Once that photo is on the order, only the order itself counts, so a
+ * photo the shop says no to can be sent again without closing the chat (T199).
+ */
+export function proofWaits(
+  paymentStatus: PaymentStatus,
+  proofs: number,
+  sentAfter: number | null,
+): boolean {
+  return paymentStatus === 'pending' || (sentAfter !== null && proofs <= sentAfter);
+}
+
+/**
+ * What a member's order does for their stamp card (T199), read from their own stamp history, so the receipt
+ * never says "earned" for an order that did not (under the minimum, or over the card's limit). Null = say
+ * nothing.
+ */
+export function receiptStamp(
+  orderNo: number,
+  completed: boolean,
+  history: readonly LedgerEntry[],
+  limitReached: boolean,
+): 'earned' | 'pending' | 'limit' | null {
+  const mine = history.filter((entry) => entry.orderNo === orderNo);
+  if (mine.some((entry) => entry.kind === 'earned')) return 'earned';
+  if (completed) return null;
+  if (mine.some((entry) => entry.kind === 'pending')) return 'pending';
+  return limitReached ? 'limit' : null;
 }

@@ -46,6 +46,7 @@ import { Badge } from '@smartapp/ui/components/badge';
 import { Button } from '@smartapp/ui/components/button';
 import { Input } from '@smartapp/ui/components/input';
 import { Label } from '@smartapp/ui/components/label';
+import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import { FieldError as InstalledFieldError } from '@smartapp/ui/components/field';
@@ -199,7 +200,7 @@ function ItemEditorForm({
   const navigate = useNavigate();
   const { kind } = useShop();
   const isOnline = useOnlineStatus();
-  const { data: categories = [] } = useOwnerCategories();
+  const { data: categories = [], isPending: categoriesLoading } = useOwnerCategories();
   const { data: optionGroups = [] } = useOwnerOptionGroups();
   const { data: allItems = [] } = useOwnerItems();
   const saveItem = useSaveItem();
@@ -530,6 +531,7 @@ function ItemEditorForm({
               <Label htmlFor="item-cat">{catalogWords.categoryLabel}</Label>
               <CategorySelect
                 categories={categories}
+                loading={categoriesLoading}
                 value={categoryId}
                 invalid={Boolean(fieldErrors.category)}
                 onChange={(id) => update({ categoryId: id })}
@@ -879,12 +881,14 @@ const NEW_CATEGORY = '__new__';
 
 function CategorySelect({
   categories,
+  loading,
   value,
   invalid,
   onChange,
   onNew,
 }: {
   categories: readonly Category[];
+  loading: boolean;
   value: string;
   invalid: boolean;
   onChange: (id: string) => void;
@@ -908,7 +912,10 @@ function CategorySelect({
         <SelectValue placeholder={catalogWords.categorySelect}>
           {(selected: unknown) => {
             const category = find(selected);
-            return category ? <CategoryOption category={category} /> : catalogWords.categorySelect;
+            if (category) return <CategoryOption category={category} />;
+            // The item has a category; its name is on the way, so never "Select category" (T199).
+            if (loading && selected) return <Skeleton className="h-4 w-28" />;
+            return catalogWords.categorySelect;
           }}
         </SelectValue>
       </SelectTrigger>

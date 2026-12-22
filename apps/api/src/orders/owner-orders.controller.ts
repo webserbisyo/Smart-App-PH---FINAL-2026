@@ -17,7 +17,9 @@ import {
   EditOrderInputSchema,
   IsoDateSchema,
   IsoDateTimeSchema,
+  ORDER_REASON_MAX,
   OrderStatusEnum,
+  OWNER_NOTE_MAX,
   OwnerOrderPayloadSchema,
   PauseModeEnum,
   PaymentMethodEnum,
@@ -90,10 +92,10 @@ const RescheduleInputSchema = z
   .strict();
 type RescheduleInput = z.infer<typeof RescheduleInputSchema>;
 
-const NoteInputSchema = z.object({ note: z.string().max(300).nullable() }).strict();
+const NoteInputSchema = z.object({ note: z.string().max(OWNER_NOTE_MAX).nullable() }).strict();
 type NoteInput = z.infer<typeof NoteInputSchema>;
 
-const CancelInputSchema = z.object({ reason: z.string().max(200) }).strict();
+const CancelInputSchema = z.object({ reason: z.string().max(ORDER_REASON_MAX) }).strict();
 type CancelInput = z.infer<typeof CancelInputSchema>;
 
 const DeliveryInputSchema = z

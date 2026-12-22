@@ -1,9 +1,8 @@
 'use client';
 
 import { lazy, Suspense } from 'react';
-import Link from 'next/link';
-import { artPath, words, type OrderReceipt, type Storefront } from '@smartapp/core';
-import { useBasket, useMyAccount } from '@smartapp/data';
+import { words, type OrderReceipt, type Storefront } from '@smartapp/core';
+import { useBasket } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { ClientOnly } from '@smartapp/ui/components/client-only';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -23,6 +22,7 @@ const ReceiptMoreMenu = lazy(() =>
 // code arrives, a tap on its server copy does nothing. Rating is the exception: it sits at the end of a
 // finished order, and its code is asked for as the page starts, long before anyone scrolls to it.
 const RatingCard = lazy(() => import('./rating-card').then((m) => ({ default: m.RatingCard })));
+const StampLine = lazy(() => import('./stamp-line').then((m) => ({ default: m.StampLine })));
 const NotifyCard = lazy(() => import('./notify-card').then((m) => ({ default: m.NotifyCard })));
 const InstallCard = lazy(() =>
   import('../../install/components/install-card').then((m) => ({ default: m.InstallCard })),
@@ -35,51 +35,6 @@ export interface ReceiptActionsProps {
   readonly order: OrderReceipt;
   readonly storefront: Storefront;
   readonly receiptUrl: string;
-}
-
-function StampLine({ slug, completed }: { slug: string; completed: boolean }) {
-  const account = useMyAccount(slug).data;
-  const W = words.receipt.stamps;
-
-  if (account) {
-    return (
-      <div className="flex items-center gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground">
-        <img
-          src={artPath('gift')}
-          alt=""
-          width={40}
-          height={40}
-          loading="lazy"
-          className="size-10 shrink-0 object-contain"
-        />
-        <p className="text-sm font-semibold">{completed ? W.earned : W.pending}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground">
-      <img
-        src={artPath('gift')}
-        alt=""
-        width={48}
-        height={48}
-        loading="lazy"
-        className="size-12 shrink-0 object-contain"
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-base font-semibold">{W.joinTitle}</p>
-        <p className="text-sm opacity-90">{W.joinText}</p>
-      </div>
-      <Button
-        nativeButton={false}
-        render={<Link href={`/${slug}/join`} />}
-        className="h-11 shrink-0 rounded-full bg-shop-10 px-5 text-shop-10-foreground hover:bg-shop-10-hover"
-      >
-        {W.join}
-      </Button>
-    </div>
-  );
 }
 
 export function ReceiptActions({ slug, order, storefront, receiptUrl }: ReceiptActionsProps) {
@@ -164,7 +119,14 @@ export function ReceiptActions({ slug, order, storefront, receiptUrl }: ReceiptA
 
       {stampsOn && !cancelled ? (
         <ClientOnly>
-          <StampLine slug={slug} completed={isCompleted} />
+          <Suspense fallback={<Skeleton className="h-18 w-full rounded-3xl" />}>
+            <StampLine
+              slug={slug}
+              order={order}
+              rule={storefront.stampCard.rule}
+              completed={isCompleted}
+            />
+          </Suspense>
         </ClientOnly>
       ) : null}
 

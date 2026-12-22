@@ -22,10 +22,18 @@ export function capReached(
   history: readonly LedgerEntry[],
   now: string | null,
 ): boolean {
-  if (rule.maxEarned === null || rule.period === null || !now) return false;
+  return rule.maxEarned !== null && earnedInPeriod(rule, history, now) >= rule.maxEarned;
+}
+
+/** Stamps earned in the card's current day, week or month; 0 without a limit or before the clock is known. */
+export function earnedInPeriod(
+  rule: Pick<StampRule, 'period'>,
+  history: readonly LedgerEntry[],
+  now: string | null,
+): number {
+  if (rule.period === null || !now) return 0;
   const since = periodStart(rule.period, now);
-  const earned = history.filter((e) => e.kind === 'earned' && e.at >= since).length;
-  return earned >= rule.maxEarned;
+  return history.filter((e) => e.kind === 'earned' && e.at >= since).length;
 }
 
 /** How many rewards the member has used: confetti fires once for each new round. */

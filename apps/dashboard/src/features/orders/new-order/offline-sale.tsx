@@ -554,7 +554,12 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
         <div className="pointer-events-auto flex w-full items-center gap-2 rounded-full border border-border bg-card p-1.5 elevation-md">
           {step === 'items' ? (
             <>
-              <span className="min-w-0 flex-1 truncate pl-3 text-sm font-semibold tabular-nums">
+              <span
+                className={cn(
+                  'min-w-0 flex-1 pl-3 text-sm font-semibold tabular-nums',
+                  hasItems ? 'truncate' : 'line-clamp-2 leading-tight',
+                )}
+              >
                 {hasItems ? N.basket.summary(count, formatPeso(total)) : N.basket.empty}
               </span>
               <Button

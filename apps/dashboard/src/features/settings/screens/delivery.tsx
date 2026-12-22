@@ -215,6 +215,7 @@ function DeliveryForm({ settings }: { settings: OwnerSettings }) {
                     value={zone.name}
                     maxLength={60}
                     aria-invalid={zone.name.trim() ? undefined : true}
+                    aria-describedby={zone.name.trim() ? undefined : `zone-${zone.id}-problem`}
                     onChange={(e) =>
                       setDraft((d) => ({
                         ...d,
@@ -245,6 +246,8 @@ function DeliveryForm({ settings }: { settings: OwnerSettings }) {
                     id={`zone-${zone.id}-eta`}
                     value={zone.etaText}
                     maxLength={40}
+                    aria-invalid={zone.etaText.trim() ? undefined : true}
+                    aria-describedby={zone.etaText.trim() ? undefined : `zone-${zone.id}-problem`}
                     onChange={(e) =>
                       setDraft((d) => ({
                         ...d,
@@ -266,6 +269,16 @@ function DeliveryForm({ settings }: { settings: OwnerSettings }) {
                 >
                   <Trash2Icon />
                 </Button>
+                {/* Why Save waits (T199): the same words as the distance rows above. */}
+                {zone.name.trim() && zone.etaText.trim() ? null : (
+                  <p
+                    id={`zone-${zone.id}-problem`}
+                    role="alert"
+                    className="order-4 col-span-full text-xs font-medium text-destructive-text @lg:order-last"
+                  >
+                    {zone.name.trim() ? W.etaRequired : W.zoneNameRequired}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

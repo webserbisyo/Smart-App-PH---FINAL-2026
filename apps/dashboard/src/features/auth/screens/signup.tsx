@@ -118,7 +118,7 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
       <div className="flex min-w-0 justify-center px-4 py-6 md:px-8 md:py-10 lg:px-12 lg:py-6">
         <div className="flex w-full max-w-md flex-col gap-5 lg:max-w-lg lg:gap-4">
           <div className="flex items-center justify-between gap-3">
-            <BrandLockup name={words.appName} size="sm" />
+            <BrandLockup name={words.appName} size="sm" className="shrink-0" />
             {/* Signed in without a shop: Log in would only bring them back here, so the link logs out. */}
             {signedInAs ? (
               <p className="min-w-0 text-right text-sm text-muted-foreground">
@@ -131,11 +131,11 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
                 </Link>
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="min-w-0 text-right text-sm text-muted-foreground">
                 {W.haveAccount}{' '}
                 <Link
                   to="/login"
-                  className="font-medium text-foreground underline underline-offset-4"
+                  className="font-medium whitespace-nowrap text-foreground underline underline-offset-4"
                 >
                   {W.logIn}
                 </Link>

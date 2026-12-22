@@ -410,7 +410,7 @@ export function BannersPanel({ content, update, shop, catalogName, showBanner }:
       ) : (
         <p className="text-sm text-muted-foreground">{W.full}</p>
       )}
-      {problem ? (
+      {problem && cropTarget === null ? (
         <p className="text-sm text-destructive" role="alert">
           {problem}
         </p>
@@ -462,6 +462,12 @@ export function BannersPanel({ content, update, shop, catalogName, showBanner }:
                 <CropperArea />
               </Cropper>
             </div>
+          ) : null}
+          {/* The upload's own problem (too big, storage full) shows here, over the picture being cut. */}
+          {problem ? (
+            <p className="text-sm text-destructive-text" role="alert">
+              {problem}
+            </p>
           ) : null}
           <DialogFooter>
             <Button variant="outline" className="h-11 md:h-9" onClick={closeCrop}>

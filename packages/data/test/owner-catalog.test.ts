@@ -152,6 +152,21 @@ describe('ownerCatalog mock adapter', () => {
     expect(created.name).toBe('Spiciness');
     expect(created.usedBy).toBe(0);
 
+    // Saved again, an option that sends its id keeps it: baskets and old orders point at it (T199).
+    const [mild, spicy] = created.options;
+    const again = await store.ownerCatalog.saveOptionGroup({
+      id: created.id,
+      name: created.name,
+      min: created.min,
+      max: created.max,
+      options: [
+        { id: mild!.id, name: 'Not spicy', priceDelta: 0, isDefault: true, soldOut: false },
+        { id: spicy!.id, name: 'Spicy', priceDelta: 1500, isDefault: false, soldOut: false },
+        { name: 'Extra spicy', priceDelta: 2000, isDefault: false, soldOut: false },
+      ],
+    });
+    expect(again.options.slice(0, 2).map((o) => o.id)).toEqual([mild!.id, spicy!.id]);
+
     // Remove group
     await store.ownerCatalog.removeOptionGroup({ id: created.id });
     const afterDelete = await store.ownerCatalog.listOptionGroups();

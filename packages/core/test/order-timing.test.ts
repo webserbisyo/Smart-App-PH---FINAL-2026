@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { editedDueTimes } from '../src/rules/order-edits.js';
 import { dueTimes, orderTiming } from '../src/rules/order-timing.js';
 import type { OrderStatus } from '../src/schemas/enums.js';
 
@@ -61,5 +62,43 @@ describe('orderTiming (age counts from startBy)', () => {
   it.each(['completed', 'cancelled', 'expired'] as const)('%s is done and calm', (status) => {
     const t = orderTiming(order(status), mnl('2026-10-26 18:00'));
     expect(t).toEqual({ phase: 'done', minutesToStart: 0, lateMinutes: 0, ageTone: 'calm' });
+  });
+});
+
+describe('editedDueTimes (T199)', () => {
+  const booked = {
+    scheduledAt: mnl('2026-10-28 15:00'),
+    dueAt: mnl('2026-10-28 15:00'),
+    startBy: mnl('2026-10-28 14:40'),
+  };
+  const now = new Date(mnl('2026-10-27 09:00'));
+
+  it('the same time keeps the due time, however it is written', () => {
+    const same = { was: booked, scheduledAt: '2026-10-28T15:00:00+08:00', prepMinutes: 45, now };
+    expect(editedDueTimes(same)).toEqual({ dueAt: booked.dueAt, startBy: booked.startBy });
+    const asap = {
+      scheduledAt: null,
+      dueAt: mnl('2026-10-26 12:20'),
+      startBy: mnl('2026-10-26 12:00'),
+    };
+    expect(editedDueTimes({ was: asap, scheduledAt: null, prepMinutes: 45, now })).toEqual({
+      dueAt: asap.dueAt,
+      startBy: asap.startBy,
+    });
+  });
+
+  it('a booking taken off counts from now, so it never starts out late', () => {
+    expect(editedDueTimes({ was: booked, scheduledAt: null, prepMinutes: 20, now })).toEqual({
+      dueAt: mnl('2026-10-27 09:20'),
+      startBy: mnl('2026-10-27 09:00'),
+    });
+  });
+
+  it('a new time is due then', () => {
+    const at = mnl('2026-10-29 10:00');
+    expect(editedDueTimes({ was: booked, scheduledAt: at, prepMinutes: 20, now })).toEqual({
+      dueAt: at,
+      startBy: mnl('2026-10-29 09:40'),
+    });
   });
 });

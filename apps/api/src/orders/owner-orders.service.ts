@@ -4,6 +4,8 @@ import {
   canReschedule,
   dayLoads,
   dueTimes,
+  deliveryInfoChange,
+  editedDueTimes,
   editBlock,
   formatPeso,
   intervalsForDate,
@@ -16,6 +18,7 @@ import {
   openState,
   OpenStateSchema,
   OrderStatusEnum,
+  OWNER_NOTE_MAX,
   orderChangeWords,
   ownerScheduleDays,
   paidStatusFor,
@@ -85,6 +88,8 @@ const MAX_ROWS = 2000;
 const ANY_DAY_ROWS = 200;
 const MAX_CHATS = 50;
 const PROOF_LINK_SECONDS = 300;
+// orders.landmark, as in DeliveryDetailsSchema.
+const LANDMARK_MAX = 120;
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -408,12 +413,15 @@ export class OwnerOrdersService {
     const view = await this.view(orderId);
     await this.db.tx
       .update(orders)
-      .set({ ownerNote: emptyToNull(note)?.slice(0, 300) ?? null })
+      .set({ ownerNote: emptyToNull(note)?.slice(0, OWNER_NOTE_MAX) ?? null })
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
     return this.steps.fresh(view.id);
   }
 
-  /** The rider the owner booked and the tracking link: each adds a line to the customer's chat. */
+  /**
+   * The rider the owner booked and the tracking link: a new one adds a line to the customer's chat. A field
+   * left out stays as it is; an empty one is taken off (T199).
+   */
   async saveDeliveryInfo(
     orderId: string,
     input: {
@@ -425,24 +433,28 @@ export class OwnerOrdersService {
   ): Promise<OrderView> {
     const view = await this.steps.locked(orderId);
     if (view.receipt.type !== 'delivery') throw new ApiFailure('invalid_transition', 409);
-    const riderName = emptyToNull(input.riderName);
-    const trackingUrl = emptyToNull(input.trackingUrl);
-    if (riderName) {
-      await this.db.tx
-        .update(orders)
-        .set({
-          riderName: riderName.slice(0, 60),
-          riderPhone: emptyToNull(input.riderPhone)?.slice(0, 20) ?? null,
-          riderProvider: emptyToNull(input.provider)?.slice(0, 40) ?? null,
-        })
-        .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
-      await this.message(view.id, 'rider', words.shop.thread.rider(riderName.slice(0, 60)));
+    const was = {
+      name: view.row.riderName,
+      phone: view.row.riderPhone,
+      provider: view.row.riderProvider,
+      trackingUrl: view.row.trackingUrl,
+    };
+    const next = deliveryInfoChange(was, input);
+    if (!next) throw new ApiFailure('invalid_input', 422);
+    await this.db.tx
+      .update(orders)
+      .set({
+        riderName: next.name,
+        riderPhone: next.phone,
+        riderProvider: next.provider,
+        trackingUrl: next.trackingUrl,
+      })
+      .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    // The customer hears of a new rider or link once; saving the same details again says nothing (T199).
+    if (next.name && next.name !== was.name) {
+      await this.message(view.id, 'rider', words.shop.thread.rider(next.name));
     }
-    if (trackingUrl) {
-      await this.db.tx
-        .update(orders)
-        .set({ trackingUrl })
-        .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    if (next.trackingUrl && next.trackingUrl !== was.trackingUrl) {
       await this.message(view.id, 'tracking', words.shop.thread.tracking);
     }
     return this.steps.fresh(view.id);
@@ -659,10 +671,11 @@ export class OwnerOrdersService {
     const q = await this.ownerQuote(shop, body, view);
     failOnQuote(q, 'slot_full');
     const who = await this.ownerCustomer(body);
-    const due = dueTimes({
-      placedAt: view.receipt.placedAt,
+    const due = editedDueTimes({
+      was: view.receipt,
       scheduledAt,
       prepMinutes: shop.storefront.prepMinutes,
+      now: new Date(),
     });
     await this.moveCounts(view, body.lines, due.dueAt, body.override);
 
@@ -698,7 +711,7 @@ export class OwnerOrdersService {
         customerName: who.name,
         customerPhone: who.phone,
         customerEmail: who.email,
-        ...this.deliveryColumns(body),
+        ...this.editedDelivery(view, body),
         scheduledAt,
         dueAt: due.dueAt,
         startBy: due.startBy,
@@ -788,6 +801,20 @@ export class OwnerOrdersService {
       via: 'app',
       text: text.slice(0, 300),
     });
+  }
+
+  /**
+   * An edited order's delivery columns (T199). The edit shows the whole address as one line, so the same
+   * line sent back keeps the pin, house and floor, with a landmark added after the one it had.
+   */
+  private editedDelivery(view: OrderView, body: OwnerOrderPayload) {
+    if (keepsAddress(view, body)) return {};
+    const d = body.type === 'delivery' ? body.delivery : null;
+    if (d && d.addressLine.trim() === view.receipt.deliveryAddress) {
+      const landmark = [view.row.landmark, emptyToNull(d.landmark)].filter(Boolean).join(', ');
+      if (landmark.length <= LANDMARK_MAX) return { landmark: landmark || null };
+    }
+    return this.deliveryColumns(body);
   }
 
   private deliveryColumns(body: OwnerOrderPayload) {
@@ -942,7 +969,9 @@ export class OwnerOrdersService {
 
     let fee = 0;
     if (body.type === 'delivery') {
-      if (!body.delivery || body.delivery.addressLine.trim() === '') problem('zone_required');
+      const kept = editing !== null && keepsAddress(editing, body);
+      if (!kept && (!body.delivery || body.delivery.addressLine.trim() === ''))
+        problem('zone_required');
       const zone = sf.delivery.zones.find((z) => z.id === body.delivery?.zoneId);
       fee = body.deliveryFee ?? zone?.fee ?? 0;
     }
@@ -962,4 +991,12 @@ export class OwnerOrdersService {
       problems,
     };
   }
+}
+
+/**
+ * An edited delivery that sends no address keeps the one it has (T199): the customer's pin, house, floor
+ * and landmark stay for the rider when only the items or the time changed.
+ */
+function keepsAddress(editing: OrderView, body: OwnerOrderPayload): boolean {
+  return body.type === 'delivery' && body.delivery === null && editing.receipt.type === 'delivery';
 }

@@ -101,6 +101,10 @@ export function scheduleDays(
     for (const [id, it] of Object.entries(items)) itemsMap.set(id, it);
   }
 
+  // An item's daily limit counts all its lines together: a small and a large cake are two cakes (T199).
+  const wanted = new Map<string, number>();
+  for (const line of lines) wanted.set(line.itemId, (wanted.get(line.itemId) ?? 0) + line.qty);
+
   const nowDate = toDate(now);
   const nowMs = nowDate.getTime();
   const today = manilaDate(now);
@@ -202,11 +206,11 @@ export function scheduleDays(
 
     // Check basket daily item limits for this day
     let dailyLimitExceeded = false;
-    for (const line of lines) {
-      const it = itemsMap.get(line.itemId);
+    for (const [itemId, qty] of wanted) {
+      const it = itemsMap.get(itemId);
       if (it?.dailyLimit !== null && it?.dailyLimit !== undefined) {
-        const currentBooked = bookings.itemCounts[date]?.[line.itemId] ?? 0;
-        if (currentBooked + line.qty > it.dailyLimit) {
+        const currentBooked = bookings.itemCounts[date]?.[itemId] ?? 0;
+        if (currentBooked + qty > it.dailyLimit) {
           dailyLimitExceeded = true;
           break;
         }

@@ -11,6 +11,8 @@ import {
   CustomerSessionSchema,
   dayLoads,
   dueTimes,
+  deliveryInfoChange,
+  editedDueTimes,
   earnsStamp,
   errorWords,
   formatClock,
@@ -154,6 +156,7 @@ import {
   overview,
   peopleOf,
   type Person,
+  stampOrders,
 } from './members-view';
 import { mulberry32, token as makeToken, type Rng } from './rng';
 import { getDeviceStorage } from '../device-storage';
@@ -599,9 +602,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   function accountFor(s: ShopState, member: MemberRecord): MemberAccount {
-    const pendingOrders = s.orders.filter(
-      (o) => o.memberEmail === member.email && o.stamp === 'pending' && !isFinal(o.receipt.status),
-    );
+    const pendingOrders = stampOrders(s, member, now());
     const balance = memberBalance(member);
     // An undone counter change and its undo line cancel out, so the member sees neither (T58).
     const history = [
@@ -1660,6 +1661,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     return [d.houseNo, d.floor, d.addressLine, d.landmark].filter(Boolean).join(', ');
   }
 
+  // An edited delivery that sends no address keeps the one it has (T199), like the API.
+  function keepsAddress(editing: OrderRecord, body: OwnerOrderPayload): boolean {
+    return (
+      body.type === 'delivery' && body.delivery === null && editing.receipt.type === 'delivery'
+    );
+  }
+
   // The customer on an owner-made order: the picked member, or a guest ("Walk-in" without a name).
   function ownerCustomer(
     s: ShopState,
@@ -1773,7 +1781,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
     let fee = 0;
     if (body.type === 'delivery') {
-      if (!body.delivery || body.delivery.addressLine.trim() === '') problem('zone_required');
+      const kept = editing !== null && keepsAddress(editing, body);
+      if (!kept && (!body.delivery || body.delivery.addressLine.trim() === ''))
+        problem('zone_required');
       const zone = sf.delivery.zones.find((z) => z.id === body.delivery?.zoneId);
       fee = body.deliveryFee ?? zone?.fee ?? 0;
     }
@@ -2226,17 +2236,19 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           deliveryFee: q.deliveryFee,
           total: q.total,
         };
+        const keptAddress = keepsAddress(order, body) ? r.deliveryAddress : deliveryText(body);
         r.type = body.type;
         r.customerName = who.name;
         r.note = body.note;
-        r.deliveryAddress = body.type === 'delivery' ? deliveryText(body) : null;
-        if (body.type === 'walk_in') r.scheduledAt = null;
-        else if (body.scheduledAt !== r.scheduledAt) r.scheduledAt = body.scheduledAt;
-        const times = dueTimes({
-          placedAt: r.placedAt,
-          scheduledAt: r.scheduledAt,
+        r.deliveryAddress = keptAddress;
+        const scheduledAt = body.type === 'walk_in' ? null : body.scheduledAt;
+        const times = editedDueTimes({
+          was: r,
+          scheduledAt,
           prepMinutes: s.shop.storefront.prepMinutes ?? 20,
+          now: now(),
         });
+        r.scheduledAt = scheduledAt;
         r.dueAt = times.dueAt;
         r.startBy = times.startBy;
         // Money already in keeps the way it was paid.
@@ -2456,26 +2468,32 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const r = order.receipt;
         if (r.type !== 'delivery') fail('invalid_transition', 409);
         const at = now().toISOString();
-        if (riderName) {
-          r.rider = {
-            name: riderName.trim(),
-            phone: riderPhone?.trim() || null,
-            provider: provider?.trim() || null,
-          };
+        const was = {
+          name: r.rider?.name ?? null,
+          phone: r.rider?.phone ?? null,
+          provider: r.rider?.provider ?? null,
+          trackingUrl: r.trackingUrl,
+        };
+        const next = deliveryInfoChange(was, { riderName, riderPhone, provider, trackingUrl });
+        if (!next) fail('invalid_input', 422);
+        r.rider = next.name
+          ? { name: next.name, phone: next.phone, provider: next.provider }
+          : null;
+        r.trackingUrl = next.trackingUrl === null ? null : z.url().parse(next.trackingUrl);
+        if (next.name && next.name !== was.name) {
           r.messages.push({
             id: `${order.id}-rider-${r.messages.length}`,
             kind: 'rider',
             at,
             status: null,
             proof: null,
-            text: words.shop.thread.rider(riderName.trim()),
+            text: words.shop.thread.rider(next.name),
             from: 'shop',
             via: 'app',
             seenAt: null,
           });
         }
-        if (trackingUrl) {
-          r.trackingUrl = z.url().parse(trackingUrl);
+        if (next.trackingUrl && next.trackingUrl !== was.trackingUrl) {
           r.messages.push({
             id: `${order.id}-track-${r.messages.length}`,
             kind: 'tracking',

@@ -302,14 +302,22 @@ let clockTimer: ReturnType<typeof setInterval> | null = null;
 
 const minuteNow = () => new Date(Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS).toISOString();
 
+function tickClock(): void {
+  const next = minuteNow();
+  if (next === clock) return;
+  clock = next;
+  for (const l of clockListeners) l();
+}
+
 function subscribeClock(listener: () => void): () => void {
+  // Nobody was watching the clock (a page without open hours), so it may be old: read the time again (T199).
+  if (clockListeners.size === 0) {
+    clock = minuteNow();
+    // A phone stops timers in the background; coming back to the app checks at once.
+    document.addEventListener('visibilitychange', tickClock);
+  }
   clockListeners.add(listener);
-  clockTimer ??= setInterval(() => {
-    const next = minuteNow();
-    if (next === clock) return;
-    clock = next;
-    for (const l of clockListeners) l();
-  }, 15_000);
+  clockTimer ??= setInterval(tickClock, 15_000);
   const unsubscribeScenario =
     process.env.NODE_ENV !== 'production' || process.env.SMARTAPP_PREVIEW === '1'
       ? subscribeMockScenario(listener)
@@ -320,6 +328,7 @@ function subscribeClock(listener: () => void): () => void {
     if (clockListeners.size === 0 && clockTimer) {
       clearInterval(clockTimer);
       clockTimer = null;
+      document.removeEventListener('visibilitychange', tickClock);
     }
   };
 }

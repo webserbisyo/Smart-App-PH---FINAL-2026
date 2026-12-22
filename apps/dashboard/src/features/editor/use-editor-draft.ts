@@ -119,6 +119,19 @@ export function useEditorDraft(
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [dirty]);
 
+  // Going to another page inside the dashboard saves the last change too (T199): the timer above would
+  // be dropped with the page. A draft newer than ours is never written over.
+  const stopped = React.useRef(false);
+  React.useEffect(() => {
+    stopped.current = phase === 'conflict';
+  }, [phase]);
+  React.useEffect(
+    () => () => {
+      if (!stopped.current) void persist().catch(() => null);
+    },
+    [persist],
+  );
+
   const changes = React.useMemo(
     () => editorChanges(server.published, content),
     [server.published, content],
@@ -138,10 +151,19 @@ export function useEditorDraft(
   );
 
   const publish = React.useCallback(async () => {
-    const saved = await persist();
-    await publishDraft({ baseVersion: saved.baseVersion });
-    takeServer(await refetch());
-    setPhase('idle');
+    let kept = false;
+    try {
+      const saved = await persist();
+      kept = true;
+      await publishDraft({ baseVersion: saved.baseVersion });
+      takeServer(await refetch());
+      setPhase('idle');
+    } catch (err: unknown) {
+      // Never left on "Saving": a newer draft asks, a draft not saved tries again by itself (T199).
+      const conflict = errorCodeOf(err) === 'draft_conflict';
+      setPhase(conflict ? 'conflict' : kept ? 'idle' : 'failed');
+      throw err;
+    }
   }, [persist, publishDraft, refetch, takeServer]);
 
   const discard = React.useCallback(async () => {

@@ -146,17 +146,24 @@ export function useChangeTime({
           title: W.successToast(no, whenShort(at, today)),
           tone: 'success',
           durationMs: 10_000,
-          action: {
-            label: W.undo,
-            // Back to the time the shop already accepted, even if that time has filled since.
-            onClick: () =>
-              void reschedule
-                .mutateAsync({ orderId: order.id, scheduledAt: before, override: true })
-                .then(() => notify({ title: W.undone(no, whenShort(before, today)), tone: 'info' }))
-                .catch((err: unknown) =>
-                  notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
-                ),
-          },
+          // A time that has passed can't be booked again, so moving a late order has no Undo (T199).
+          ...(new Date(before).getTime() > Date.now()
+            ? {
+                action: {
+                  label: W.undo,
+                  // Back to the time the shop already accepted, even if that time has filled since.
+                  onClick: () =>
+                    void reschedule
+                      .mutateAsync({ orderId: order.id, scheduledAt: before, override: true })
+                      .then(() =>
+                        notify({ title: W.undone(no, whenShort(before, today)), tone: 'info' }),
+                      )
+                      .catch((err: unknown) =>
+                        notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
+                      ),
+                },
+              }
+            : {}),
         });
         if (sendWord && (await copyText(text))) {
           notify({

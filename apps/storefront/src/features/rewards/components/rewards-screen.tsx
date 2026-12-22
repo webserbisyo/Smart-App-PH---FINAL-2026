@@ -43,13 +43,14 @@ import { capReached, rewardRound, ruleLine } from '../rewards-rules';
 import { LoginLink } from './login-link';
 import { RewardCard } from './reward-card';
 import { RewardsSkeleton } from './rewards-skeleton';
-import { SukiInvite } from './suki-invite';
 
 // History and Member QR are tabs behind the card, and the QR maker is big, so both load after the page
 // (decision R49).
 const StampHistory = lazy(() =>
   import('./rewards-parts').then((m) => ({ default: m.StampHistory })),
 );
+// Only a shop with no stamp card shows it (T199).
+const SukiInvite = lazy(() => import('./suki-invite').then((m) => ({ default: m.SukiInvite })));
 const MemberQr = lazy(() => import('./rewards-parts').then((m) => ({ default: m.MemberQr })));
 
 const W = words.rewards;
@@ -124,11 +125,13 @@ export function RewardsScreen() {
         <h1 id="rewards-title" className="text-2xl font-bold tracking-tight">
           {W.title}
         </h1>
-        <SukiInvite
-          slug={slug}
-          shopName={shop.storefront.info.name}
-          member={!hydrated || (account.isPending && online) ? undefined : member}
-        />
+        <Suspense fallback={<Skeleton className="h-96 w-full rounded-3xl" />}>
+          <SukiInvite
+            slug={slug}
+            shopName={shop.storefront.info.name}
+            member={!hydrated || (account.isPending && online) ? undefined : member}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -300,7 +303,7 @@ export function RewardsScreen() {
             {capReached(card.rule, member.history, now) ? (
               <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
                 <CalendarCheckIcon aria-hidden="true" className="size-4" />
-                {S.alreadyEarnedToday}
+                {S.capReached(card.rule)}
               </p>
             ) : null}
             <RewardCard slug={slug} kind={kind} card={card} state={state} account={member} />

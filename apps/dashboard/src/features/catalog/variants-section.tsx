@@ -887,6 +887,8 @@ function AddOption({
             tryAdd();
           }
         }}
+        // Typed but not added: leaving the box adds it, so Save never drops it (T199).
+        onBlur={tryAdd}
       />
       <Button
         type="button"

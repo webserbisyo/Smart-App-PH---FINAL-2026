@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardOrder } from '@smartapp/core';
 import { boardColumn, canAdvance, canRecall, nextActions, ordersWords } from '@smartapp/core';
+import { groupByStage } from '../src/features/orders/board-columns';
 
 function mockOrder(patch: Partial<BoardOrder> = {}): BoardOrder {
   const basePlaced = '2026-11-03T10:00:00.000Z';
@@ -63,6 +64,20 @@ describe('O3 orders-board rules and grouping', () => {
 
     const doneOrder = mockOrder({ status: 'completed' });
     expect(boardColumn(doneOrder, now)).toBe('done');
+  });
+
+  it('booked orders stay off the board, but a filter or search shows them in New (T199)', () => {
+    const now = new Date('2026-11-03T10:05:00.000Z');
+    const today = mockOrder({ id: 'today' });
+    const booked = mockOrder({
+      id: 'booked',
+      paymentStatus: 'pending',
+      dueAt: '2026-11-04T10:20:00.000Z',
+      startBy: '2026-11-04T10:00:00.000Z',
+    });
+    const ids = (list: readonly BoardOrder[]) => list.map((o) => o.id);
+    expect(ids(groupByStage([booked, today], now).new)).toEqual(['today']);
+    expect(ids(groupByStage([booked, today], now, true).new)).toEqual(['today', 'booked']);
   });
 
   it('filters orders by order type correctly', () => {
