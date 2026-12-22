@@ -294,7 +294,7 @@ function ListSkeleton() {
 function HomeSkeleton() {
   return (
     <div className="flex flex-col gap-3 md:gap-4" aria-busy="true" aria-hidden="true">
-      <div className="grid gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
         <Skeleton className="h-16 rounded-xl md:h-18" />
         <Skeleton className="h-16 rounded-xl md:h-18" />
         <Skeleton className="h-16 rounded-xl md:max-xl:hidden lg:h-18" />

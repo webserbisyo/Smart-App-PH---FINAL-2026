@@ -61,7 +61,7 @@ export function MembersInsightsScreen() {
             <Skeleton key={i} className="h-24 rounded-xl md:h-28" />
           ))}
         </div>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <Skeleton className="h-64 rounded-xl" />
           <Skeleton className="h-64 rounded-xl" />
         </div>
@@ -95,7 +95,7 @@ export function MembersInsightsScreen() {
       <>
         <MembersHello view={view} smallCard={smallCard} />
         <MembersStats view={view} filter="all" smallCard={smallCard} onPick={pick} />
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {status === 'off' ? null : (
             <section
               className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs"
@@ -121,7 +121,7 @@ export function MembersInsightsScreen() {
           )}
           <MemberSalesCard pulse={view.pulse} />
         </div>
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 lg:items-start">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 lg:items-start">
           {status === 'off' || view.near.length === 0 ? null : (
             <NearList
               rows={view.near}
