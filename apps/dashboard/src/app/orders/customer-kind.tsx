@@ -3,8 +3,8 @@ import { GiftIcon, SparklesIcon, StarIcon, UserIcon } from 'lucide-react';
 import { ordersWords, type BoardOrder } from '@smartapp/core';
 import { cn } from 'cn';
 
-// Who ordered, at a glance (T85): one colour per kind of customer on the Calendar, always with an icon and
-// a word beside it (rule 6: never colour alone). Members take mint, the loyalty colour; a member with a
+// Who ordered, at a glance (T85): a small chip per kind of customer on the Calendar and in chats, always an
+// icon and a word (rule 6: never colour alone). The cards themselves take the order type's colour (T191). Members take mint, the loyalty colour; a member with a
 // prize waiting keeps mint and adds a gift; a first order is blue; everyone else stays neutral.
 
 export const CUSTOMER_KINDS = ['prize', 'member', 'first', 'guest'] as const;
@@ -21,10 +21,6 @@ export function customerKind(
 
 export interface CustomerLook {
   icon: LucideIcon;
-  // The left edge of a calendar card.
-  bar: string;
-  // The initials circle.
-  avatar: string;
   // The small word chip.
   chip: string;
 }
@@ -32,32 +28,48 @@ export interface CustomerLook {
 export const CUSTOMER_LOOK: Readonly<Record<CustomerKind, CustomerLook>> = {
   prize: {
     icon: GiftIcon,
-    bar: 'border-l-member',
-    avatar: 'bg-member text-member-foreground',
     chip: 'bg-member-soft text-member-soft-foreground',
   },
   member: {
     icon: StarIcon,
-    bar: 'border-l-member',
-    avatar: 'bg-member-soft text-member-soft-foreground',
     chip: 'bg-member-soft text-member-soft-foreground',
   },
   first: {
     icon: SparklesIcon,
-    bar: 'border-l-info',
-    avatar: 'bg-info-soft text-info-soft-foreground',
     chip: 'bg-info-soft text-info-soft-foreground',
   },
   guest: {
     icon: UserIcon,
-    bar: 'border-l-border',
-    avatar: 'bg-muted text-muted-foreground',
     chip: 'bg-muted text-muted-foreground',
   },
 };
 
 export function customerLabel(kind: CustomerKind): string {
   return ordersWords.bookings.customer[kind];
+}
+
+/** The icon alone in its circle, for a card too narrow for the word; the card's own name says the word. */
+export function CustomerKindIcon({
+  kind,
+  className,
+}: {
+  kind: CustomerKind;
+  className?: string | undefined;
+}) {
+  const look = CUSTOMER_LOOK[kind];
+  const Icon = look.icon;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex size-5 shrink-0 items-center justify-center rounded-full',
+        look.chip,
+        className,
+      )}
+    >
+      <Icon className="size-3" />
+    </span>
+  );
 }
 
 /** The word chip: icon + word + colour ("Member", "Prize ready", "First order", "Guest"). */

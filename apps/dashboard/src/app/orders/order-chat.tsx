@@ -61,7 +61,7 @@ import { StageIcon } from './stage-icon.js';
 import { TimeChip } from './time-chip.js';
 import { useNow } from './use-now.js';
 import { useOnlineStatus } from '../use-online-status.js';
-import { CustomerAvatar } from './customer-avatar.js';
+import { CustomerAvatar, customerTitle } from './customer-avatar.js';
 import { MessengerOrderButton } from './messenger-inbox.js';
 
 const W = ordersWords.chat;
@@ -112,12 +112,11 @@ export function ChatHeader({
       {back}
       <CustomerAvatar
         order={order}
-        size="default"
         className={cn(order.isMember && 'ring-2 ring-member ring-offset-2 ring-offset-popover')}
       />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-semibold">{order.customerName}</span>
+          <span className="truncate font-semibold">{customerTitle(order)}</span>
           {order.isMember ? (
             <CustomerKindChip kind={kind} />
           ) : (
@@ -289,7 +288,7 @@ function CustomerPhoto({
   return (
     <Message>
       <MessageAvatar>
-        <CustomerAvatar order={order} />
+        <CustomerAvatar order={order} size="sm" />
       </MessageAvatar>
       <MessageContent>
         <ProofPhoto slug={slug} proof={proof} orderNo={order.orderNo} onZoom={onZoom} />

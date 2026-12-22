@@ -105,6 +105,13 @@ describe('Design Tokens Contrast', () => {
       { bg: `stage-${stage}-soft`, fg: `stage-${stage}-text` },
       { bg: 'card', fg: `stage-${stage}-text` },
     ]),
+    // Order types (T191): the badge icon on its fill, the type line on a card, its band and its soft tile.
+    ...['walk', 'pickup', 'delivery'].flatMap((type) => [
+      { bg: `type-${type}`, fg: `type-${type}-foreground` },
+      { bg: `type-${type}-soft`, fg: `type-${type}-text` },
+      { bg: 'card', fg: `type-${type}-text` },
+      { bg: 'muted', fg: `type-${type}-text` },
+    ]),
   ];
 
   describe('Light Mode Text Contrast (>= 4.5:1)', () => {

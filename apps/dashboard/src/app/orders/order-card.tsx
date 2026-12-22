@@ -19,12 +19,11 @@ import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-but
 import { cn } from 'cn';
 import { orderNoLabel } from './order-ticket-label.js';
 import { LinePhoto, PhotoStack } from './item-photo.js';
-import { ORDER_TYPE_ICON } from './order-type-icons.js';
 import { StageIcon } from './stage-icon.js';
 import { STAGE_LOOK } from './stage.js';
 import { stepLabels } from './step-labels.js';
 import { TimeChip } from './time-chip.js';
-import { CustomerFace } from '../owner-avatar.js';
+import { CustomerAvatar, OrderMeta, customerTitle } from './customer-avatar.js';
 
 export { orderNoLabel };
 
@@ -180,11 +179,11 @@ export function CustomerChip({
     const { have, goal } = order.memberStamps;
     return (
       <Badge
-        variant="outline"
+        variant="secondary"
         size="lg"
         radius="full"
         className={cn(
-          'shrink-0 border-transparent bg-member-soft font-semibold text-member-soft-foreground tabular-nums',
+          'shrink-0 bg-member-soft font-semibold text-member-soft-foreground tabular-nums',
           className,
         )}
         aria-label={ordersWords.ticket.memberAria(have, goal)}
@@ -232,7 +231,6 @@ function OrderCardView({
   fresh = false,
   className,
 }: OrderCardProps) {
-  const TypeIcon = ORDER_TYPE_ICON[order.type];
   const action = cardAction(order);
   const step = useAsyncAction();
   const visibleLines = order.lines.slice(0, LINE_CAP);
@@ -304,7 +302,7 @@ function OrderCardView({
       data-order-id={order.id}
       data-stage={stage}
       className={cn(
-        'group/order relative flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs transition-shadow duration-base hover:shadow-md',
+        'group/order @container relative flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs transition-shadow duration-base hover:shadow-md',
         fresh && cn('ring-2 ring-offset-2 ring-offset-background', STAGE_LOOK.new.ring),
         className,
       )}
@@ -313,59 +311,60 @@ function OrderCardView({
       <button
         type="button"
         onClick={() => onOpen(order)}
-        aria-label={ordersWords.ticket.open(no, order.customerName)}
+        aria-label={ordersWords.ticket.open(no, customerTitle(order))}
         className="absolute inset-0 z-0 rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       />
 
-      <div className="pointer-events-none relative z-10 flex flex-col gap-2.5 p-3">
-        {/* Number, type, time: the time chip drops under the number when the card is narrow. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {order.seenAt === null ? (
-            <span
-              className="size-2 shrink-0 rounded-full bg-primary"
-              role="img"
-              aria-label={ordersWords.ticket.newOrderAria}
-            />
-          ) : null}
-          <span className="text-base font-bold tabular-nums">{no}</span>
-          <span className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-muted-foreground">
-            <TypeIcon className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{ordersWords.types[order.type]}</span>
-          </span>
-          {locked ? (
-            <LockIcon
-              className="size-3.5 shrink-0 text-muted-foreground"
-              role="img"
-              aria-label={ordersWords.ticket.lockedAria}
-            />
-          ) : null}
-          <TimeChip order={order} now={now} className="ml-auto shrink-0" />
+      {/* Who and how (T191): the face with its type badge, the name, the type line and the time, on a
+          band of its own so the items below read as a second part. */}
+      <div className="pointer-events-none relative z-10 flex flex-col gap-2 border-b bg-muted px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <CustomerAvatar order={order} size="lg" withType className="size-11 md:size-10" />
+          <div className="flex min-w-0 flex-1 basis-28 flex-col gap-0.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 truncate text-sm font-bold">{customerTitle(order)}</span>
+              <CustomerChip order={order} className="hidden @2xs:inline-flex" />
+            </div>
+            <div className="flex min-w-0 items-center gap-1.5">
+              {order.seenAt === null ? (
+                <span
+                  className="size-2 shrink-0 rounded-full bg-primary"
+                  role="img"
+                  aria-label={ordersWords.ticket.newOrderAria}
+                />
+              ) : null}
+              <OrderMeta order={order} />
+              {locked ? (
+                <LockIcon
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  role="img"
+                  aria-label={ordersWords.ticket.lockedAria}
+                />
+              ) : null}
+            </div>
+          </div>
+          <TimeChip order={order} now={now} className="ml-auto hidden shrink-0 @2xs:inline-flex" />
         </div>
-
-        {/* Customer: the name wins; the member chip wraps under it on a narrow card. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <CustomerFace
-            avatar={order.customerAvatar}
-            name={order.customerName}
-            size="sm"
-            initialsClassName="bg-secondary text-secondary-foreground"
-          />
-          <span className="max-w-full min-w-0 flex-1 basis-24 truncate text-sm font-semibold">
-            {order.customerName}
-          </span>
+        {/* A narrow laptop column: the chips take a row of their own, so the name keeps its room. */}
+        <div className="flex flex-wrap items-center gap-1.5 empty:hidden @2xs:hidden">
+          <TimeChip order={order} now={now} />
           <CustomerChip order={order} />
         </div>
+      </div>
 
+      <div className="pointer-events-none relative z-10 flex flex-col gap-2.5 p-3">
         {/* Lines */}
-        <ul className="space-y-1.5 text-sm">
+        <ul className="space-y-2 text-sm">
           {visibleLines.map((line, index) => (
-            <li key={index} className="flex min-w-0 items-start gap-1.5">
-              <LinePhoto line={line} className="size-6" />
-              <span className="shrink-0 font-semibold tabular-nums">{line.qty}×</span>
+            <li key={index} className="flex min-w-0 items-center gap-2">
+              <LinePhoto line={line} className="size-9 rounded-lg after:rounded-lg md:size-7" />
+              <span className="shrink-0 font-bold text-muted-foreground tabular-nums">
+                {line.qty}×
+              </span>
               <span className="min-w-0">
-                <span className="line-clamp-1 font-medium break-words">{line.name}</span>
+                <span className="block truncate font-semibold">{line.name}</span>
                 {line.variantLabel || line.optionLabels.length > 0 ? (
-                  <span className="line-clamp-1 text-xs text-muted-foreground">
+                  <span className="block truncate text-xs text-muted-foreground">
                     {[line.variantLabel, ...line.optionLabels].filter(Boolean).join(' · ')}
                   </span>
                 ) : null}
@@ -373,7 +372,7 @@ function OrderCardView({
             </li>
           ))}
           {more > 0 ? (
-            <li className="pl-8 text-xs font-medium text-muted-foreground">
+            <li className="pl-11 text-xs font-medium text-muted-foreground md:pl-9">
               {ordersWords.ticket.moreLines(more)}
             </li>
           ) : null}
@@ -389,7 +388,7 @@ function OrderCardView({
         {/* Payment, total (each line shows its own photo above, so no stack here, T113) */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <PaymentChip order={order} now={now} />
-          <span className="ml-auto shrink-0 text-base font-bold whitespace-nowrap tabular-nums">
+          <span className="ml-auto shrink-0 text-lg font-extrabold whitespace-nowrap tabular-nums">
             {formatPeso(order.total)}
           </span>
         </div>

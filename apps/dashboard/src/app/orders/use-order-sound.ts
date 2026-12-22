@@ -31,7 +31,22 @@ function playChime() {
   }
 }
 
-export function useOrderSound(orders?: BoardOrder[]) {
+/** What is new against every order seen before; the first list (nothing seen yet) is never new. */
+export function orderArrivals(
+  seen: ReadonlySet<string> | null,
+  ids: readonly string[],
+): { seen: Set<string>; arrived: boolean } {
+  return {
+    seen: new Set([...(seen ?? []), ...ids]),
+    arrived: seen !== null && ids.some((id) => !seen.has(id)),
+  };
+}
+
+/**
+ * The new order chime (T191): give it every open order, never a searched or filtered list, and undefined
+ * until that list has loaded, so it rings for a new order and nothing else.
+ */
+export function useOrderSound(orders: readonly Pick<BoardOrder, 'id'>[] | undefined) {
   const [soundEnabled, setSoundEnabled] = React.useState<boolean>(() => {
     try {
       return window.localStorage.getItem(STORAGE_KEY) === 'true';
@@ -40,7 +55,8 @@ export function useOrderSound(orders?: BoardOrder[]) {
     }
   });
 
-  const previousIdsRef = React.useRef<Set<string> | null>(null);
+  // Every order seen on this visit; null until the first list arrives, which never chimes.
+  const seenIdsRef = React.useRef<Set<string> | null>(null);
 
   const enableSound = React.useCallback(() => {
     setSoundEnabled(true);
@@ -64,23 +80,12 @@ export function useOrderSound(orders?: BoardOrder[]) {
 
   React.useEffect(() => {
     if (!orders) return;
-    const currentIds = new Set(orders.map((o) => o.id));
-
-    if (previousIdsRef.current !== null) {
-      // Check if any order is new
-      let hasNew = false;
-      for (const id of currentIds) {
-        if (!previousIdsRef.current.has(id)) {
-          hasNew = true;
-          break;
-        }
-      }
-      if (hasNew && soundEnabled) {
-        playChime();
-      }
-    }
-
-    previousIdsRef.current = currentIds;
+    const next = orderArrivals(
+      seenIdsRef.current,
+      orders.map((o) => o.id),
+    );
+    seenIdsRef.current = next.seen;
+    if (next.arrived && soundEnabled) playChime();
   }, [orders, soundEnabled]);
 
   return {

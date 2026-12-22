@@ -1375,7 +1375,6 @@ export const actionWords = {
 
 // Hidden-content hints (T77): a list or panel that scrolls says so.
 export const scrollWords = {
-  moreBelow: 'More below',
   more: (n: number) => `+${n} more`,
   moreAria: (n: number) => `${n} more below. Scroll to see them.`,
 } as const;
@@ -2093,7 +2092,14 @@ export const ordersWords = {
     eventAria: (orderNo: string, name: string, when: string, who: string) =>
       `${orderNo}, ${name}, ${who}, ${when}`,
     // Who ordered, by colour plus a word (T85).
-    legend: 'Colour shows who ordered',
+    legend: 'Icons show who ordered',
+    // The colours on the calendar (T191): how each order goes out.
+    typeLegend: 'Colour shows how it goes out',
+    // Today's finished orders fold into one line on the Day view (T191).
+    doneHidden: (n: number) => `Earlier today: ${n} done, hidden`,
+    doneShown: (n: number) => `Earlier today: ${n} done`,
+    showDone: 'Show',
+    hideDone: 'Hide',
     customer: {
       member: 'Member',
       prize: 'Prize ready',
@@ -2350,6 +2356,13 @@ export const ordersWords = {
     memberStamps: (have: number, goal: number) => `${have}/${goal}`,
     memberAria: (have: number, goal: number) => `Member, ${have} of ${goal} stamps`,
     reward: 'Prize',
+    // Who ordered when nobody typed a name (T191), and the letter on their circle.
+    walkInGuest: 'Walk-in guest',
+    guest: 'Guest',
+    guestLetter: 'A',
+    // The line under the name, in the order type's colour: "Pickup · #025 · 10:30 AM".
+    meta: (type: string, orderNo: string, when?: string) =>
+      [type, orderNo, when].filter(Boolean).join(' · '),
     moreLines: (count: number) => `+${count} more`,
     newOrderAria: 'New order, not opened yet',
     orderNote: 'Order note',

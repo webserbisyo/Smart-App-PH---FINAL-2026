@@ -16,10 +16,10 @@ export function StageChip({ stage, kind, count, className }: StageChipProps) {
   const look = STAGE_LOOK[stage];
   return (
     <Badge
-      variant="outline"
+      variant="secondary"
       size="lg"
       radius="full"
-      className={cn('gap-1 border-transparent font-semibold', look.soft, look.text, className)}
+      className={cn('gap-1 font-semibold', look.soft, look.text, className)}
     >
       <StageIcon stage={stage} kind={kind} />
       {stageLabel(stage, kind)}

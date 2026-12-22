@@ -86,6 +86,10 @@ export function OrdersScreen() {
   const todays = useOrdersByDate(shop.slug, today);
   const storefront = useStorefront(shop.slug);
 
+  // Every open order, whatever is typed in the search (T191): the chime and the ring on a new card listen
+  // here, so searching never rings the bell. With an empty search it is the same request as above.
+  const everyOpen = useOpenOrders(shop.slug);
+
   // Unpaid orders whose pay window ran out leave the board right away (D10), before the server says so.
   const live = React.useMemo(
     () => (open.data ?? []).filter((o) => !payWindowOver(o, now)),
@@ -169,15 +173,21 @@ export function OrdersScreen() {
     return PHONE_STAGES.find((s) => cols[s].length > 0) ?? 'new';
   }, [search.stage, shown, now]);
 
-  const fresh = useFreshIds(
-    React.useMemo(() => live.map((o) => o.id), [live]),
-    open.isSuccess,
+  const arriving = React.useMemo(
+    () => (everyOpen.data ?? []).filter((o) => !payWindowOver(o, now)),
+    [everyOpen.data, now],
   );
-  const { soundEnabled, enableSound, disableSound } = useOrderSound(live);
+  const fresh = useFreshIds(
+    React.useMemo(() => arriving.map((o) => o.id), [arriving]),
+    everyOpen.isSuccess,
+  );
+  const { soundEnabled, enableSound, disableSound } = useOrderSound(
+    everyOpen.isSuccess ? arriving : undefined,
+  );
   const step = useStepChange({ slug: shop.slug, kind: shop.kind });
 
   // Tab title shows the open count: "(5) Orders · Kanto Smash Burgers".
-  const openCount = live.length;
+  const openCount = arriving.length;
   React.useEffect(() => {
     const prefix = openCount > 0 ? `(${openCount}) ` : '';
     document.title = `${prefix}${words.screens.orders.title} · ${shop.name}`;
