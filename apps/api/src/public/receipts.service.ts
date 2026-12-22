@@ -224,7 +224,7 @@ export class ReceiptsService {
   private checkPayable(view: OrderView): void {
     const r = view.receipt;
     const fresh = Date.now() - new Date(r.placedAt).getTime() <= PROOF_DAYS * 86_400_000;
-    if (r.status !== 'placed' || !awaitsTransfer(r)) {
+    if (r.status !== 'placed' || r.paymentStatus !== 'unpaid' || !awaitsTransfer(r)) {
       throw new ApiFailure('order_not_payable', 409);
     }
     if (!fresh) throw new ApiFailure('order_not_payable', 409);
