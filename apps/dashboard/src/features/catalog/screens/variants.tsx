@@ -23,7 +23,7 @@ import {
 } from '@smartapp/data';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import { Button } from '@smartapp/ui/components/button';
 import { Badge } from '@smartapp/ui/components/badge';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -132,7 +132,7 @@ export function CatalogVariantsScreen() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <PageHeader title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
+      <PageHead title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
 
       <div className="mx-auto w-full max-w-6xl flex-1 space-y-4 p-4 pb-40 md:p-6 md:pb-16">
         {variantTemplates.length > 0 ? (

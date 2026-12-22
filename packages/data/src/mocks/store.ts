@@ -1000,6 +1000,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       orderId: o.id,
       orderNo: o.receipt.orderNo,
       status: o.receipt.status,
+      type: board.type,
+      total: board.total,
       customerName: o.receipt.customerName,
       customerPhone: o.customerPhone || null,
       isMember: board.isMember,

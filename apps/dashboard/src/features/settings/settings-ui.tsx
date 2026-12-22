@@ -28,7 +28,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Switch } from '@smartapp/ui/components/switch';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
@@ -55,7 +55,7 @@ export function SettingsPage({
   const online = useOnlineStatus();
   return (
     <div className="flex min-h-full flex-col pb-32 md:pb-24">
-      <PageHeader title={section.label} />
+      <PageHead title={section.label} />
       <main
         className={cn(
           'flex w-full flex-1 flex-col gap-4 px-4 pt-3 md:px-6 md:pt-6',

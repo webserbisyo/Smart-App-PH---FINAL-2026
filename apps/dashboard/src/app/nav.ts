@@ -1,6 +1,7 @@
 import {
   ExternalLinkIcon,
   HouseIcon,
+  MessageCircleIcon,
   PackageIcon,
   QrCodeIcon,
   ReceiptTextIcon,
@@ -16,7 +17,7 @@ export const NAV_PLACEMENTS = ['dock', 'more'] as const;
 export type NavPlacement = (typeof NAV_PLACEMENTS)[number];
 
 export type NavWordKey =
-  'home' | 'orders' | 'catalog' | 'members' | 'editor' | 'insights' | 'settings';
+  'home' | 'orders' | 'messages' | 'catalog' | 'members' | 'editor' | 'insights' | 'settings';
 
 // The catalog icon depends on the shop kind, so it comes from vocab().catalogIcon.
 export const CATALOG_ICONS: Record<CatalogIcon, LucideIcon> = {
@@ -24,12 +25,21 @@ export const CATALOG_ICONS: Record<CatalogIcon, LucideIcon> = {
   package: PackageIcon,
 };
 
-// The one nav list. Sidebar, rail, dock and nav drawer all read it through useNavItems().
+// The one nav list. Sidebar, rail and dock read it through useNavItems(); `more` is what the phone keeps
+// on Your shop, behind the owner's picture (T192).
 export const NAV = [
   { id: 'home', path: '/', icon: HouseIcon, words: 'home', placement: 'dock' },
   { id: 'orders', path: '/orders', icon: ReceiptTextIcon, words: 'orders', placement: 'dock' },
-  { id: 'catalog', path: '/catalog', icon: 'catalog', words: 'catalog', placement: 'more' },
+  // Messages (T192): payment photos and order chats, once behind the floating button on Orders.
+  {
+    id: 'messages',
+    path: '/messages',
+    icon: MessageCircleIcon,
+    words: 'messages',
+    placement: 'dock',
+  },
   { id: 'members', path: '/members', icon: UsersIcon, words: 'members', placement: 'dock' },
+  { id: 'catalog', path: '/catalog', icon: 'catalog', words: 'catalog', placement: 'more' },
   // My App (T113): the shop's own app, our main feature, so it gets a rocket and a moving border.
   {
     id: 'editor',
@@ -60,7 +70,7 @@ export const NAV = [
 
 export type NavPath = (typeof NAV)[number]['path'];
 
-// Shop links at the foot of the sidebar and in the nav drawer.
+// Shop links at the foot of the sidebar and on Your shop.
 export const FOOTER_ICONS = {
   viewMyShop: ExternalLinkIcon,
   shareMyShop: QrCodeIcon,

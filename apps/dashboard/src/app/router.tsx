@@ -24,6 +24,7 @@ import { HomeSearchSchema } from '../features/home/search.js';
 // Insights is hidden for launch (decision T69); its screen stays for later.
 // import { InsightsScreen } from '../features/insights/screens/insights.js';
 import { InsightsSearchSchema } from '../features/insights/tabs.js';
+import { MessagesSearchSchema } from '../features/messages/search.js';
 import { NewsComposeSearchSchema } from '../features/members/news-search.js';
 import { MembersSearchSchema } from '../features/members/search.js';
 import { NewOrderSearchSchema, OrdersSearchSchema } from '../features/orders/search.js';
@@ -142,6 +143,14 @@ const OrdersScreen = lazyRouteComponent(
   () => import('../features/orders/screens/orders.js'),
   'OrdersScreen',
 );
+const MessagesScreen = lazyRouteComponent(
+  () => import('../features/messages/screens/messages.js'),
+  'MessagesScreen',
+);
+const YourShopScreen = lazyRouteComponent(
+  () => import('../features/shop-menu/screens/your-shop.js'),
+  'YourShopScreen',
+);
 const NewOrderScreen = lazyRouteComponent(
   () => import('../features/orders/new-order/screen.js'),
   'NewOrderScreen',
@@ -205,6 +214,10 @@ const page = (title: PageMeta['title'], parent?: PageMeta['parent'], hideDock?: 
 });
 const orders = { to: '/orders', title: () => s.orders.title } as const;
 const catalog = { to: '/catalog', title: s.catalog.title } as const;
+const messages = { to: '/messages', title: () => words.nav.messages } as const;
+// Phones reach Menu and Settings from Your shop, so Back goes there (T192); a laptop has them in its menu.
+const yourShop = { to: '/more', title: () => words.nav.yourShop } as const;
+const fromYourShop = (title: PageMeta['title']) => ({ page: { title, phoneParent: yourShop } });
 const members = { to: '/members', title: () => s.members.title } as const;
 const news = { to: '/members/news', title: () => newsWords.tab } as const;
 const settings = { to: '/settings', title: () => s.settings.title } as const;
@@ -411,27 +424,55 @@ const orderRoute = createRoute({
   staticData: page(() => s.orders.title, orders),
 });
 
+// Messages (T192): the page draws the list and the open chat itself, so its child only holds the address.
+const messagesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/messages',
+  validateSearch: MessagesSearchSchema,
+  component: MessagesScreen,
+  staticData: { page: { title: () => words.nav.messages, ownTop: true } },
+});
+const messageRoute = createRoute({
+  getParentRoute: () => messagesRoute,
+  path: '/$orderId',
+  staticData: {
+    page: {
+      title: () => words.nav.messages,
+      phoneParent: messages,
+      hideDock: true,
+      ownTop: true,
+    },
+  },
+});
+
+// Your shop (T192): what the owner's picture opens on a phone.
+const moreRoute = shellPage(
+  '/more',
+  YourShopScreen,
+  page(() => words.nav.yourShop, { to: '/', title: () => s.home.title }),
+);
+
 const catalogRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/catalog',
   validateSearch: CatalogSearchSchema,
   component: CatalogItemsScreen,
-  staticData: page(s.catalog.title),
+  staticData: fromYourShop(s.catalog.title),
 });
 const catalogCategoriesRoute = shellPage(
   '/catalog/categories',
   CatalogCategoriesScreen,
-  page(s.catalog.title),
+  fromYourShop(s.catalog.title),
 );
 const catalogAddOnsRoute = shellPage(
   '/catalog/add-ons',
   CatalogAddOnsScreen,
-  page(s.catalog.title),
+  fromYourShop(s.catalog.title),
 );
 const catalogVariantsRoute = shellPage(
   '/catalog/variants',
   CatalogVariantsScreen,
-  page(s.catalog.title),
+  fromYourShop(s.catalog.title),
 );
 const catalogNewRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -519,7 +560,7 @@ const settingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings',
   component: SettingsLayout,
-  staticData: page(() => s.settings.title),
+  staticData: fromYourShop(() => s.settings.title),
 });
 
 function settingsPage<TPath extends string>(path: TPath, component: RouteComponent, title: string) {
@@ -644,6 +685,8 @@ const baseRoutes = [
     newOrderRoute,
     editOrderRoute,
     orderRoute,
+    messagesRoute.addChildren([messageRoute]),
+    moreRoute,
     catalogRoute,
     catalogCategoriesRoute,
     catalogAddOnsRoute,

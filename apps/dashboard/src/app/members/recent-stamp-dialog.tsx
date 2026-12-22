@@ -9,8 +9,8 @@ import {
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
 import { Button } from '@smartapp/ui/components/button';
+import { agoLabel } from './ago.js';
 import type { RecentAsk } from './use-counter-actions.js';
-import { agoLabel } from './when.js';
 
 const W = membersWords.recent;
 

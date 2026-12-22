@@ -71,7 +71,7 @@ import { Textarea } from '@smartapp/ui/components/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { env } from '@/app/env';
 import { ImageUploadRow } from '@/app/image-upload-row';
@@ -137,7 +137,7 @@ export function StampCardScreen() {
 
   return (
     <div className="flex min-h-full flex-col pb-32 md:pb-24">
-      <PageHeader title={words.screens.members.title} tabs={tabs} />
+      <PageHead title={words.screens.members.title} tabs={tabs} />
       <main className="flex-1 px-4 pt-3 md:px-6 md:pt-4">
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />} className="mb-3">

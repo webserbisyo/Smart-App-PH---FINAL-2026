@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { CoffeeIcon, PauseCircleIcon, PlayCircleIcon } from 'lucide-react';
+import { ClockIcon, CoffeeIcon, PauseCircleIcon, PlayCircleIcon } from 'lucide-react';
 import type { OpenState, PauseMode } from '@smartapp/core';
 import {
   errorWords,
@@ -33,9 +33,20 @@ export interface BusyMenuProps {
   slug: string;
   openState?: OpenState | null;
   className?: string;
+  // The word beside the icon on phones too (Your shop, T192); the Orders row keeps the icon alone there.
+  showLabel?: boolean;
+  // Orders on tablets and laptops (T192): the order times open from here, so the row has two buttons.
+  onOrderTimes?: (() => void) | undefined;
 }
 
-export function BusyMenu({ slug, openState: given, className }: BusyMenuProps) {
+export function BusyMenu({
+  slug,
+  openState: given,
+  className,
+  showLabel = false,
+  onOrderTimes,
+}: BusyMenuProps) {
+  const label = showLabel ? undefined : 'sr-only md:not-sr-only';
   const setPause = useSetPause(slug);
   // Read from the shop when the page doesn't pass it, so the button shows Busy or Paused and offers Resume.
   const storefront = useStorefront(slug);
@@ -69,7 +80,7 @@ export function BusyMenu({ slug, openState: given, className }: BusyMenuProps) {
         )}
       >
         <PauseCircleIcon className="size-3.5 text-destructive" />
-        <span className="sr-only md:not-sr-only">{ordersWords.states.busyMenu.planPaused}</span>
+        <span className={label}>{ordersWords.states.busyMenu.planPaused}</span>
       </Button>
     );
 
@@ -93,12 +104,12 @@ export function BusyMenu({ slug, openState: given, className }: BusyMenuProps) {
             {isPaused ? (
               <>
                 <PauseCircleIcon className="size-3.5 text-destructive" />
-                <span className="sr-only md:not-sr-only">{ordersWords.states.busyMenu.paused}</span>
+                <span className={label}>{ordersWords.states.busyMenu.paused}</span>
               </>
             ) : isBusy && busyUntilText ? (
               <>
                 <CoffeeIcon className="size-3.5 text-warning-text" />
-                <span className="sr-only md:not-sr-only">
+                <span className={label}>
                   {ordersWords.states.busyMenu.busyUntil(busyUntilText)}
                 </span>
               </>
@@ -106,7 +117,7 @@ export function BusyMenu({ slug, openState: given, className }: BusyMenuProps) {
               <>
                 <CoffeeIcon className="size-3.5 text-muted-foreground" />
                 {/* Phones show the icon only, tinted when busy or paused (T93: the row must fit 360 px). */}
-                <span className="sr-only md:not-sr-only">{ordersWords.states.busyMenu.busy}</span>
+                <span className={label}>{ordersWords.states.busyMenu.busy}</span>
               </>
             )}
           </Button>
@@ -141,6 +152,16 @@ export function BusyMenu({ slug, openState: given, className }: BusyMenuProps) {
             </DropdownMenuItem>
           </>
         )}
+
+        {onOrderTimes ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onOrderTimes}>
+              <ClockIcon className="mr-2 size-3.5 text-muted-foreground" />
+              <span>{ordersWords.toolbar.orderTimes}</span>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

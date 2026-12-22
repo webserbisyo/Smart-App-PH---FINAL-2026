@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { EllipsisIcon } from 'lucide-react';
 import { Badge } from '@smartapp/ui/components/badge';
 import { useKeyboardOpen } from '../hooks/use-keyboard-open';
+import { cn } from 'cn';
 import { countLabel, useNavLink, type NavItem } from '../lib/nav';
 import { NavDrawer } from './nav-drawer';
 import { useRootMark } from '../hooks/use-root-mark';
@@ -11,34 +12,44 @@ export interface BottomDockProps {
   // Up to 5 items, or 4 when `more` is set (3 when `action` is set too).
   items: readonly NavItem[];
   more?: { label: string; items: readonly NavItem[] } | undefined;
-  // The page's one main action in the middle of the dock (T111: New order): a lifted round button
-  // with its word under it, after the first `actionAfter` items.
+  // The page's one main action in the middle of the dock (T111, T192: New order): a round button named
+  // for screen readers, after the first `actionAfter` items.
   action?: NavItem | undefined;
   actionAfter?: number | undefined;
 }
 
 // Shared by every slot and the More button.
 export const dockSlotClass =
-  'group/slot pressable relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-active:text-foreground';
+  'group/slot pressable relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-active:font-bold data-active:text-primary';
 
 function SlotContent({
   icon,
   label,
   count,
+  countTone,
+  countText,
 }: {
   icon: ReactNode;
   label: string;
   count?: number | undefined;
+  countTone?: 'alert' | undefined;
+  countText?: string | undefined;
 }) {
   return (
     <>
-      <span className="relative flex h-7 w-12 items-center justify-center rounded-full transition-colors group-data-active/slot:bg-accent group-data-active/slot:text-primary">
+      <span className="relative flex h-7 w-12 items-center justify-center">
         <span aria-hidden="true" className="flex *:size-5">
           {icon}
         </span>
         {count !== undefined && count > 0 ? (
-          <Badge className="absolute -top-1 -right-2 h-4 min-w-4 px-1 tabular">
-            {countLabel(count)}
+          <Badge
+            className={cn(
+              'absolute -top-1 right-0 h-4.5 min-w-4.5 px-1 font-bold tabular ring-2 ring-card',
+              countTone === 'alert' && 'bg-destructive text-destructive-foreground',
+            )}
+          >
+            <span aria-hidden={countText ? true : undefined}>{countLabel(count)}</span>
+            {countText ? <span className="sr-only">{countText}</span> : null}
           </Badge>
         ) : null}
       </span>
@@ -50,16 +61,16 @@ function SlotContent({
 function DockAction({ item }: { item: NavItem }) {
   return useNavLink(item, {
     className:
-      'group/action pressable relative flex h-14 min-w-0 flex-1 flex-col items-center justify-end gap-0.5 rounded-full text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      'group/action pressable relative flex h-14 min-w-0 flex-1 items-center justify-center rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring',
     children: (
       <>
         <span
           aria-hidden="true"
-          className="-mt-6 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground elevation-md ring-4 ring-background transition-transform duration-fast *:size-6 group-active/action:scale-95 motion-reduce:transition-none"
+          className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-fast *:size-6 group-active/action:scale-95 motion-reduce:transition-none"
         >
           {item.icon}
         </span>
-        <span className="max-w-full truncate leading-tight">{item.label}</span>
+        <span className="sr-only">{item.label}</span>
       </>
     ),
   });
@@ -68,7 +79,15 @@ function DockAction({ item }: { item: NavItem }) {
 function DockSlot({ item }: { item: NavItem }) {
   return useNavLink(item, {
     className: dockSlotClass,
-    children: <SlotContent icon={item.icon} label={item.label} count={item.count} />,
+    children: (
+      <SlotContent
+        icon={item.icon}
+        label={item.label}
+        count={item.count}
+        countTone={item.countTone}
+        countText={item.countText}
+      />
+    ),
   });
 }
 
@@ -87,7 +106,7 @@ export function BottomDock({ label, items, more, action, actionAfter = 2 }: Bott
         aria-label={label}
         data-slot="bottom-dock"
         data-keyboard={keyboardOpen ? 'open' : 'closed'}
-        className="fixed inset-x-4 dock-pill z-30 mx-auto flex items-center gap-1 rounded-full border border-border frost px-1 elevation-md keyboard-open:hidden"
+        className="fixed inset-x-3 dock-pill z-30 mx-auto flex items-center gap-1 rounded-3xl border glass border-border px-1.5 elevation-md keyboard-open:hidden"
       >
         {items.slice(0, action ? actionAfter : items.length).map((item) => (
           <DockSlot key={item.id} item={item} />

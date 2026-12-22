@@ -50,7 +50,7 @@ import {
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { cn } from 'cn';
@@ -68,10 +68,10 @@ import { ActivityFeed, MemberSalesCard, TopSukiCard, WeekRing } from '../members
 import { MembersStart, MilestoneNotice } from '../members-start.js';
 import { MembersHello, MembersStats, type StatPick } from '../members-stats.js';
 import { NearList } from '../near-list.js';
-import { RecentStampDialog } from '../recent-stamp-dialog.js';
+import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { useMembersSearch, useSetMembersSearch } from '../search.js';
 import { useMembersTabs } from '../tabs.js';
-import { useCounterActions } from '../use-counter-actions.js';
+import { useCounterActions } from '@/app/members/use-counter-actions';
 
 const W = membersWords;
 // Recharts loads only when the chart shows (T57).
@@ -347,7 +347,7 @@ export function MembersScreen() {
 
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHeader title={words.screens.members.title} tabs={tabs} />
+      <PageHead title={words.screens.members.title} tabs={tabs} />
 
       <div className="flex flex-col gap-3 px-4 pt-3 md:px-6 md:pt-4">
         <div className="flex items-start justify-between gap-3">

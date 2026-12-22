@@ -66,10 +66,10 @@ import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
 import { saveQr } from '@smartapp/ui/lib/save-qr';
 import { cn } from 'cn';
+import { billingPreview } from '@/app/billing-preview';
 import {
   BillingChat,
   BillingComposer,
-  billingPreview,
   rememberBillingPhoto,
   type OutboxLine,
   type SendPhotoInput,

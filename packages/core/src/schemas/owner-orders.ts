@@ -117,6 +117,9 @@ export const ChatSummarySchema = z.object({
   orderId: IdSchema,
   orderNo: z.number().int().min(1),
   status: OrderStatusEnum,
+  // The order's type and total for the Messages page (T192); null from an API that is a release behind.
+  type: OrderTypeEnum.nullable().default(null),
+  total: CentavosSchema.nullable().default(null),
   customerName: z.string().min(1),
   customerPhone: z.string().min(1).nullable(),
   isMember: z.boolean(),

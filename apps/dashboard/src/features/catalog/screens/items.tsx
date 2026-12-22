@@ -1,6 +1,6 @@
 import { catalogWords } from '@smartapp/core';
 import { useShop } from '@/app/shop';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
+import { PageHead } from '@/app/shell/page-bar';
 import { useCatalogTabs } from '../tabs.js';
 import { ItemsList } from '../items-list.js';
 
@@ -11,7 +11,7 @@ export function CatalogItemsScreen() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <PageHeader title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
+      <PageHead title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
       <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
         <ItemsList />
       </div>

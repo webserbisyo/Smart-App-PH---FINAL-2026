@@ -53,3 +53,15 @@ function subscribe(listener: () => void): () => void {
 export function useAppearance(): Appearance {
   return useSyncExternalStore(subscribe, read, () => 'light');
 }
+
+/** Whether the dashboard is dark right now, whichever way it was chosen (T192: the switch on Your shop). */
+export function useIsDark(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      const saved = read();
+      return saved === 'dark' || (saved === 'system' && darkQuery()?.matches === true);
+    },
+    () => false,
+  );
+}

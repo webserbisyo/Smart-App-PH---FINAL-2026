@@ -59,10 +59,16 @@ function NeedLink({
   need,
   ...props
 }: { need: HomeNeed } & Pick<React.ComponentProps<'a'>, 'className' | 'children'>) {
+  // A payment photo is checked in Messages, on its chat (T192).
+  if (need.kind === 'to_check') {
+    return need.orderId ? (
+      <Link {...props} to="/messages/$orderId" params={{ orderId: need.orderId }} />
+    ) : (
+      <Link {...props} to="/messages" />
+    );
+  }
   if (need.orderId) return <Link {...props} to="/orders" search={{ order: need.orderId }} />;
   switch (need.kind) {
-    case 'to_check':
-      return <Link {...props} to="/orders" search={{ filter: 'to_check' }} />;
     case 'late':
       return <Link {...props} to="/orders" />;
     case 'unseen':

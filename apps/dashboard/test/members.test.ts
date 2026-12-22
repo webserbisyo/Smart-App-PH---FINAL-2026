@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { membersWords } from '@smartapp/core';
 import { MembersSearchSchema } from '../src/features/members/search';
-import { agoLabel, daysSince, lastInLabel } from '../src/features/members/when';
+import { agoLabel } from '../src/app/members/ago';
+import { daysSince, lastInLabel } from '../src/features/members/when';
 
 // 2026-11-05 10:00 Manila.
 const now = new Date('2026-11-05T02:00:00Z');

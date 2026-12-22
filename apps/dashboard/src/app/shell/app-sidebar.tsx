@@ -1,7 +1,8 @@
-import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { openingWhen, openState, words } from '@smartapp/core';
-import { useStorefront, type UserClaims } from '@smartapp/data';
+import { SearchIcon } from 'lucide-react';
+import { words } from '@smartapp/core';
+import type { UserClaims } from '@smartapp/data';
+import { Button } from '@smartapp/ui/components/button';
 import {
   Sidebar,
   SidebarContent,
@@ -20,12 +21,12 @@ import {
 } from '@smartapp/ui/components/sidebar';
 import { BorderBeam } from '@smartapp/ui/components/border-beam';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
-import type { NavItem } from '@smartapp/ui/lib/nav';
+import { countLabel, type NavItem } from '@smartapp/ui/lib/nav';
 import { cn } from 'cn';
-import { useNow } from '../orders/use-now.js';
 import { useShop } from '../shop.js';
 import type { NavItems } from '../use-nav-items.js';
 import { AccountMenu } from './account-menu.js';
+import { ShopMark, ShopStatusLine } from './shop-status.js';
 import { useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 /**
@@ -56,10 +57,13 @@ function FeaturedBeam() {
 function SidebarLink({
   item,
   withTooltip,
+  iconOnly = false,
   sub,
 }: {
   item: NavItem;
   withTooltip: boolean;
+  // The closed rail shows icons only.
+  iconOnly?: boolean;
   sub?: NavItem | null | undefined;
 }) {
   return (
@@ -69,7 +73,7 @@ function SidebarLink({
         {...(withTooltip ? { tooltip: item.label } : {})}
         render={item.link}
         className={cn(
-          'pointer-coarse:h-11 tablet-rail:size-11! tablet-rail:p-3.5!',
+          'h-11 gap-3 px-3 text-base font-medium data-active:bg-primary-soft data-active:font-semibold data-active:text-primary tablet-rail:size-11! tablet-rail:p-3! *:[svg]:size-5!',
           item.featured && 'relative',
         )}
       >
@@ -78,7 +82,28 @@ function SidebarLink({
         <span>{item.label}</span>
       </SidebarMenuButton>
       {item.count !== undefined && item.count > 0 ? (
-        <SidebarMenuBadge>{item.count}</SidebarMenuBadge>
+        <>
+          <SidebarMenuBadge
+            className={cn(
+              'top-1/2! right-2 -translate-y-1/2 rounded-full px-1.5 font-semibold',
+              item.countTone === 'alert'
+                ? 'bg-destructive text-destructive-foreground peer-hover/menu-button:text-destructive-foreground peer-data-active/menu-button:text-destructive-foreground'
+                : 'bg-muted',
+              // With a sub-link under it, the number stays on the first row.
+              sub && 'top-3! translate-y-0',
+            )}
+          >
+            <span aria-hidden={item.countText ? true : undefined}>{countLabel(item.count)}</span>
+            {item.countText ? <span className="sr-only">{item.countText}</span> : null}
+          </SidebarMenuBadge>
+          {/* The closed rail hides numbers; work that waits still shows as a red dot. */}
+          {item.countTone === 'alert' && iconOnly ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 right-1 size-2 rounded-full bg-destructive"
+            />
+          ) : null}
+        </>
       ) : null}
       {sub ? (
         // A sub-link (Orders > Calendar, T85); the icon rail hides it.
@@ -105,30 +130,6 @@ function SidebarLink({
   );
 }
 
-/**
- * The word under the shop's name (T132, U1): the same rule customers see. "Open", "Busy", "Paused" or
- * "Closed · Opens 5 PM", never a fixed "Open".
- */
-function useShopStatus(slug: string): { text: string; tone: string } | null {
-  const storefront = useStorefront(slug);
-  const now = useNow(30_000);
-  const sf = storefront.data?.storefront;
-  return React.useMemo(() => {
-    if (!sf) return null;
-    const S = words.shop;
-    const state = openState(sf, now);
-    if (state.paused) return { text: S.pausedShort, tone: 'text-muted-foreground' };
-    if (state.state === 'busy') return { text: S.openStateShort.busy, tone: 'text-warning-text' };
-    if (state.state === 'open') return { text: S.openStateShort.open, tone: 'text-success-text' };
-    return {
-      text: state.nextOpening
-        ? S.closedOpens(openingWhen(state.nextOpening, now))
-        : S.closedNoOpening,
-      tone: 'text-muted-foreground',
-    };
-  }, [sf, now]);
-}
-
 // Started from the shadcn sidebar-07 block: shop header instead of the team
 // switcher, flat links instead of nav-main/nav-projects, account menu instead
 // of nav-user.
@@ -136,15 +137,16 @@ export function AppSidebar({
   claims,
   nav,
   variant,
+  onFind,
 }: {
   claims: UserClaims;
   nav: NavItems;
+  onFind: () => void;
   // 'rail': the collapsible sidebar (tablet and desktop). 'sheet': the same
   // content opened over the page from the tablet rail.
   variant: 'rail' | 'sheet';
 }) {
   const shop = useShop();
-  const status = useShopStatus(shop.slug);
   const withTooltip = variant === 'rail';
   // On the closed (icon) rail the New order label is left out, so the + sits in the middle of its button.
   const { state } = useSidebar();
@@ -167,18 +169,10 @@ export function AppSidebar({
               {...(withTooltip ? { tooltip: shop.name } : {})}
               render={<Link to="/" />}
             >
-              <img
-                src="/brand/smartappph-mark-gradient.webp"
-                alt=""
-                width={32}
-                height={32}
-                className="aspect-square size-8 shrink-0"
-              />
+              <ShopMark shop={shop} />
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{shop.name}</span>
-                {status ? (
-                  <span className={cn('truncate text-xs', status.tone)}>{status.text}</span>
-                ) : null}
+                <span className="truncate font-bold">{shop.name}</span>
+                <ShopStatusLine slug={shop.slug} className="text-xs font-semibold" />
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -186,17 +180,38 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup className="pb-0">
-          {/* New order (T111): the owner's one main action, on top of the places. */}
-          <SidebarMenu>
+          {/* New order (T111): the owner's one main action, on top of the places; Find under it (T192). */}
+          <SidebarMenu className="gap-2">
             <SidebarMenuItem>
               <SidebarMenuButton
                 isActive={nav.newOrder.active}
                 {...(withTooltip ? { tooltip: nav.newOrder.label } : {})}
                 render={nav.newOrder.link}
-                className="justify-center bg-primary font-semibold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground data-active:bg-primary data-active:text-primary-foreground pointer-coarse:h-11 tablet-rail:size-11! tablet-rail:p-3.5!"
+                className="h-11 justify-center bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground data-active:bg-primary data-active:font-bold data-active:text-primary-foreground tablet-rail:size-11! tablet-rail:p-3!"
               >
                 {nav.newOrder.icon}
                 {iconOnly ? null : <span>{nav.newOrder.label}</span>}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                variant="outline"
+                {...(withTooltip ? { tooltip: words.nav.findLabel } : {})}
+                render={
+                  <button type="button" aria-label={words.nav.findLabel} aria-keyshortcuts="/" />
+                }
+                onClick={onFind}
+                className="h-11 gap-3 px-3 text-base text-muted-foreground tablet-rail:size-11! tablet-rail:p-3!"
+              >
+                <SearchIcon />
+                {iconOnly ? null : (
+                  <>
+                    <span className="flex-1">{words.nav.find}</span>
+                    <kbd className="rounded-md border border-border px-1.5 font-sans text-xs text-muted-foreground pointer-coarse:hidden">
+                      {words.nav.findKey}
+                    </kbd>
+                  </>
+                )}
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -208,6 +223,7 @@ export function AppSidebar({
                 key={item.id}
                 item={item}
                 withTooltip={withTooltip}
+                iconOnly={iconOnly}
                 sub={item.id === 'orders' ? nav.ordersCalendar : null}
               />
             ))}
@@ -216,8 +232,27 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu className="gap-1">
-          <SidebarLink item={nav.viewMyShop} withTooltip={withTooltip} />
-          <SidebarLink item={nav.shareMyShop} withTooltip={withTooltip} />
+          {iconOnly ? (
+            <>
+              <SidebarLink item={nav.viewMyShop} withTooltip={withTooltip} />
+              <SidebarLink item={nav.shareMyShop} withTooltip={withTooltip} />
+            </>
+          ) : (
+            <SidebarMenuItem className="grid grid-cols-2 gap-2 pb-1">
+              {[nav.viewMyShop, nav.shareMyShop].map((item) => (
+                <Button
+                  key={item.id}
+                  variant="outline"
+                  nativeButton={item.id === nav.shareMyShop.id}
+                  render={item.link}
+                  className="h-10 gap-1.5 px-2 text-sm font-semibold pointer-coarse:h-11"
+                >
+                  {item.icon}
+                  {item.label}
+                </Button>
+              ))}
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <AccountMenu claims={claims} placement="sidebar" />
           </SidebarMenuItem>

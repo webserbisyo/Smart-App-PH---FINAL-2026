@@ -57,7 +57,7 @@ import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
-import { dayText } from '@/app/billing-thread';
+import { dayText } from '@/app/billing-preview';
 import { realPlatform } from '@/app/data';
 import { PesoInput } from '@/app/peso-input';
 import { saveSupport } from '@/app/support';

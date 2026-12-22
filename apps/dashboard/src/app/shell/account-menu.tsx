@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  ChevronsUpDownIcon,
+  EllipsisIcon,
   LayoutDashboardIcon,
   LogOutIcon,
   MonitorIcon,
@@ -106,7 +106,7 @@ export function AccountMenu({
         >
           {avatar}
           <UserLines claims={claims} role={role} />
-          <ChevronsUpDownIcon className="ml-auto size-4 shrink-0" aria-hidden="true" />
+          <EllipsisIcon className="ml-auto size-4 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
       ) : (
         <DropdownMenuTrigger

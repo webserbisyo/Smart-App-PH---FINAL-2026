@@ -585,6 +585,8 @@ export class OrderReader {
       orderId: view.id,
       orderNo: view.receipt.orderNo,
       status: view.receipt.status,
+      type: view.receipt.type,
+      total: view.receipt.totals.total,
       customerName: view.receipt.customerName,
       customerPhone: view.row.customerPhone || null,
       isMember: view.isMember,

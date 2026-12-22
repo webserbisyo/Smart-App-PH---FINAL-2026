@@ -27,7 +27,6 @@ import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { cn } from 'cn';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
-import { setCardDragging } from './drag-state.js';
 import { BusyBar, BusyLine } from './calendar-signals.js';
 import {
   busiestOf,
@@ -179,15 +178,12 @@ export function WeekBoard({
         onDragStart={(event) => {
           hold(grouped);
           setActiveId(String(event.active.id));
-          setCardDragging(true);
         }}
         onDragEnd={() => {
           setActiveId(null);
-          setCardDragging(false);
         }}
         onDragCancel={() => {
           setActiveId(null);
-          setCardDragging(false);
           setHeld(null);
         }}
       >

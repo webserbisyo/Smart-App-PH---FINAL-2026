@@ -17,6 +17,9 @@ const SPEC_ROUTES = [
   '/',
   '/orders',
   '/orders/$orderId',
+  '/messages',
+  '/messages/$orderId',
+  '/more',
   '/catalog',
   '/catalog/categories',
   '/catalog/add-ons',
@@ -58,10 +61,11 @@ describe('dashboard routes', () => {
     }
   });
 
-  it('puts Home, Orders and Members in the dock (New order sits between them) and the rest in More (T111)', () => {
+  it('puts Home, Orders, Messages and Members in the dock (New order sits in the middle) and the rest on Your shop (T192)', () => {
     expect(NAV.filter((item) => item.placement === 'dock').map((item) => item.id)).toEqual([
       'home',
       'orders',
+      'messages',
       'members',
     ]);
     expect(NAV.filter((item) => item.placement === 'more').map((item) => item.id)).toEqual([

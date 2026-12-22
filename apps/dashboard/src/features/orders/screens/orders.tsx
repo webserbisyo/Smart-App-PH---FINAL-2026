@@ -21,7 +21,6 @@ import {
 } from '@smartapp/core';
 import {
   errorCodeOf,
-  useChats,
   useOpenOrders,
   useOrdersByDate,
   useOrderSearch,
@@ -29,15 +28,12 @@ import {
 } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { copyText } from '@smartapp/ui/lib/copy-text';
 import { Notice } from '@/app/notice';
-import { nextWaitingChat, type ChatNav } from '@/app/orders/order-chat';
 import { useFreshIds } from '@/app/orders/order-motion';
 import { useNow } from '@/app/orders/use-now';
-import { useOrderSound } from '@/app/orders/use-order-sound';
 import { useStepChange } from '@/app/orders/use-step-change';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { paidTo, placeNameOf } from '@/app/pay-place';
@@ -46,7 +42,6 @@ import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { Board, groupByStage } from '../board.js';
 import { ListView } from '../list-view.js';
-import { ChatsButton, ChatsSheet } from '../chats-sheet.js';
 import { OrderPanel } from '../order-panel.js';
 import { OrdersToolbar } from '../orders-toolbar.js';
 import {
@@ -86,8 +81,8 @@ export function OrdersScreen() {
   const todays = useOrdersByDate(shop.slug, today);
   const storefront = useStorefront(shop.slug);
 
-  // Every open order, whatever is typed in the search (T191): the chime and the ring on a new card listen
-  // here, so searching never rings the bell. With an empty search it is the same request as above.
+  // Every open order, whatever the address filters by (T191), for the ring on a new card. The chime itself
+  // listens in the shell, on every page (T192).
   const everyOpen = useOpenOrders(shop.slug);
 
   // Unpaid orders whose pay window ran out leave the board right away (D10), before the server says so.
@@ -181,9 +176,6 @@ export function OrdersScreen() {
     React.useMemo(() => arriving.map((o) => o.id), [arriving]),
     everyOpen.isSuccess,
   );
-  const { soundEnabled, enableSound, disableSound } = useOrderSound(
-    everyOpen.isSuccess ? arriving : undefined,
-  );
   const step = useStepChange({ slug: shop.slug, kind: shop.kind });
 
   // Tab title shows the open count: "(5) Orders · Kanto Smash Burgers".
@@ -200,12 +192,9 @@ export function OrdersScreen() {
   const seed = live.find((o) => o.id === search.order);
   const placeholder = clicked && clicked.id === search.order ? clicked : undefined;
 
-  // A chat opened from the Chats list gets Back to chats and the next waiting chat (T112).
-  const [fromChats, setFromChats] = React.useState(false);
   const openOrder = React.useCallback(
     (order: BoardOrder) => {
       setClicked(order);
-      setFromChats(false);
       // From "photos to check", the order opens on its chat, where the check is (T87).
       setSearch({ order: order.id, tab: filter === 'to_check' ? 'chat' : undefined });
     },
@@ -222,25 +211,6 @@ export function OrdersScreen() {
     if (hit) setSearch({ q: undefined, order: hit.id, tab: undefined }, { replace: true });
   }, [scanned, scannedFind.data, scannedFind.isPlaceholderData, setSearch]);
 
-  // The Chats list opens an order on its Chat tab (T87).
-  const [chatsOpen, setChatsOpen] = React.useState(false);
-  const chats = useChats(shop.slug);
-  const openChat = (orderId: string) => {
-    setChatsOpen(false);
-    setFromChats(true);
-    setSearch({ order: orderId, tab: 'chat' });
-  };
-  const chatNav: ChatNav | null = fromChats
-    ? {
-        onBack: () => {
-          setFromChats(false);
-          setSearch({ order: undefined, tab: undefined }, { replace: true });
-          setChatsOpen(true);
-        },
-        next: nextWaitingChat(chats.data ?? [], search.order),
-        onNext: openChat,
-      }
-    : null;
   // An order dropped on a day where its time isn't open: its panel opens on Change time, on that day.
   const [timeRequest, setTimeRequest] = React.useState<{ orderId: string; day: string } | null>(
     null,
@@ -248,7 +218,6 @@ export function OrdersScreen() {
   const openChangeTime = React.useCallback(
     (order: BoardOrder, day: string) => {
       setClicked(order);
-      setFromChats(false);
       setTimeRequest({ orderId: order.id, day });
       setSearch({ order: order.id, tab: undefined });
     },
@@ -256,7 +225,6 @@ export function OrdersScreen() {
   );
   const closeOrder = React.useCallback(() => {
     setTimeRequest(null);
-    setFromChats(false);
     setSearch({ order: undefined, tab: undefined }, { replace: true });
   }, [setSearch]);
 
@@ -372,21 +340,9 @@ export function OrdersScreen() {
 
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHeader title={words.screens.orders.title} />
+      <OrdersToolbar slug={shop.slug} view={view} views={views} />
 
-      <div className="flex flex-col gap-3 px-4 pt-2 md:px-6 md:pt-4">
-        <OrdersToolbar
-          slug={shop.slug}
-          view={view}
-          views={views}
-          onViewChange={(next) => setSearch({ view: next })}
-          query={query}
-          onQueryChange={(q) => setSearch({ q: q || undefined }, { replace: true })}
-          soundOn={soundEnabled}
-          onSoundChange={(on) => (on ? enableSound() : disableSound())}
-          chats={<ChatsButton inline slug={shop.slug} onClick={() => setChatsOpen(true)} />}
-        />
-
+      <div className="flex flex-col gap-3 px-4 pt-3 md:px-6 md:pt-2">
         {!isOnline ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
             <span>{ordersWords.states.offlineNotice}</span>
@@ -408,17 +364,22 @@ export function OrdersScreen() {
           }
         />
 
-        {payName ? (
-          <div className="flex">
-            <Button
-              variant="secondary"
-              aria-label={ordersWords.states.paidToClear(payName)}
-              onClick={() => setSearch({ pay: undefined }, { replace: true })}
-              className="h-11 gap-1.5 rounded-full md:h-8"
-            >
-              {ordersWords.states.paidTo(payName)}
-              <XIcon aria-hidden="true" />
-            </Button>
+        {payName || query ? (
+          <div className="flex flex-wrap gap-2">
+            {query ? (
+              <ShownChip
+                label={ordersWords.states.showing(query)}
+                clearLabel={ordersWords.states.showingClear(query)}
+                onClear={() => setSearch({ q: undefined }, { replace: true })}
+              />
+            ) : null}
+            {payName ? (
+              <ShownChip
+                label={ordersWords.states.paidTo(payName)}
+                clearLabel={ordersWords.states.paidToClear(payName)}
+                onClear={() => setSearch({ pay: undefined }, { replace: true })}
+              />
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -465,14 +426,6 @@ export function OrdersScreen() {
         )}
       </main>
 
-      <ChatsButton slug={shop.slug} onClick={() => setChatsOpen(true)} />
-      <ChatsSheet
-        slug={shop.slug}
-        open={chatsOpen}
-        onOpenChange={setChatsOpen}
-        onOpenChat={openChat}
-      />
-
       <OrderPanel
         orderId={search.order}
         seed={seed}
@@ -486,9 +439,31 @@ export function OrdersScreen() {
           setSearch({ tab: next === 'chat' ? 'chat' : undefined }, { replace: true })
         }
         onClose={closeOrder}
-        chatNav={chatNav}
       />
     </div>
+  );
+}
+
+/** What the address narrows the page to, with a tap to show everything again. */
+function ShownChip({
+  label,
+  clearLabel,
+  onClear,
+}: {
+  label: string;
+  clearLabel: string;
+  onClear: () => void;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      aria-label={clearLabel}
+      onClick={onClear}
+      className="h-11 max-w-full gap-1.5 rounded-full md:h-8"
+    >
+      <span className="truncate">{label}</span>
+      <XIcon aria-hidden="true" />
+    </Button>
   );
 }
 
