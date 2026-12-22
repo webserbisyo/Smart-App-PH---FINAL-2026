@@ -10,7 +10,7 @@ import {
   CUSTOMER_FILTERS,
   CustomerPageSchema,
   CustomerRowSchema,
-  defaultMemberFace,
+  defaultMemberPicture,
   FoundMemberSchema,
   formatPhPhone,
   LedgerKindEnum,
@@ -721,7 +721,7 @@ export class OwnerMembersService {
     return CustomerRowSchema.parse({
       id: p.id,
       isMember: m !== null,
-      avatar: m ? (avatar?.success ? avatar.data : defaultMemberFace(m.email ?? m.id)) : null,
+      avatar: m ? (avatar?.success ? avatar.data : defaultMemberPicture(p.name)) : null,
       name: p.name,
       phone: p.phone ? formatPhPhone(p.phone) : '—',
       memberCode: m?.memberCode ?? null,

@@ -3,7 +3,7 @@
 import { lazy, Suspense } from 'react';
 import { GiftIcon, UserRoundIcon } from 'lucide-react';
 import { useMyAccount, useMyPicture } from '@smartapp/data';
-import { ownerAvatarFile, personInitials, words } from '@smartapp/core';
+import { ownerAvatarFile, personLetter, words } from '@smartapp/core';
 import { Avatar, AvatarFallback, AvatarImage } from '@smartapp/ui/components/avatar';
 import { Button } from '@smartapp/ui/components/button';
 import { AVATAR_BG, directPhotoSrc } from '@smartapp/ui/compositions/avatar-theme';
@@ -51,7 +51,7 @@ export function AccountButton() {
         <Avatar className={cn('size-9', look)}>
           {src ? <AvatarImage src={src} alt="" className="object-cover" /> : null}
           <AvatarFallback className={cn('text-sm font-semibold', look)}>
-            {personInitials(account.name)}
+            {personLetter(account.name)}
           </AvatarFallback>
         </Avatar>
       ) : (

@@ -401,7 +401,7 @@ describe('joining, stamps and prizes (phase 6)', () => {
       .expect(409)
       .expect((res) => expect(res.body.code).toBe('reward_all_claimed'));
 
-    // Picture: a face, then back to the shop's Fun face.
+    // Picture: a face, then back to their first letter.
     const face = await ana
       .put(`/s/${shop.slug}/me/avatar`)
       .send({ avatar: { kind: 'face', style: 'soft', face: 3, theme: 'sky' } })

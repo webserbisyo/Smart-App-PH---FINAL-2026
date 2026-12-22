@@ -59,8 +59,8 @@ export const MEMBER_NAMES = [
   'Yeng Morales',
 ] as const;
 
-// The faces the first ten demo members picked when they joined (T95). The rest skipped, so they show
-// their Fun face (defaultMemberFace).
+// The faces the first ten demo members picked (T95). The rest have
+// none, so they show their first letter (defaultMemberPicture).
 const DEMO_FACES: readonly OwnerAvatar[] = [
   { kind: 'face', style: 'people', face: 7, theme: 'blush' },
   { kind: 'face', style: 'people', face: 4, theme: 'sun' },

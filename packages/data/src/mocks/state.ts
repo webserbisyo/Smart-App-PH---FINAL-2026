@@ -29,7 +29,7 @@ import {
   type Rider,
   type OwnerOfflineInfo,
   type VariantTemplate,
-  defaultMemberFace,
+  defaultMemberPicture,
   dueTimes,
   pickupCode,
 } from '@smartapp/core';
@@ -113,13 +113,13 @@ export interface MemberRecord {
   byCustomer: boolean;
   // The owner's note for the counter ("less ice").
   note?: string | null | undefined;
-  // The face they picked (T95); null or missing shows defaultMemberFace.
+  // The face they picked (T95); null or missing shows defaultMemberPicture.
   avatar?: OwnerAvatar | null | undefined;
 }
 
-/** The member's face on the shop's side (T95): the one they picked, else their Fun face. */
+/** The member's face on the shop's side (T95): the one they picked, else their first letter. */
 export function memberFace(m: MemberRecord): OwnerAvatar {
-  return m.avatar ?? defaultMemberFace(m.email);
+  return m.avatar ?? defaultMemberPicture(m.name);
 }
 
 export interface ShopState {

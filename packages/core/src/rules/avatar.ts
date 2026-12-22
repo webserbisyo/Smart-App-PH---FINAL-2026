@@ -46,3 +46,11 @@ export function letterTheme(seed: string): AvatarTheme {
   }
   return LETTER_THEMES[hash % LETTER_THEMES.length] ?? 'sky';
 }
+
+/**
+ * The picture of a member who has not picked one (T192): the first letter of their name on its own colour,
+ * the same on their phone and on the shop's orders. Join no longer asks for a face or a photo.
+ */
+export function defaultMemberPicture(name: string): OwnerAvatar {
+  return { kind: 'initials', theme: letterTheme(name) };
+}

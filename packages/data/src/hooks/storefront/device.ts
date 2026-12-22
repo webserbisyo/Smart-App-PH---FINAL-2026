@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   avatarSvgSrc,
-  defaultMemberFace,
+  defaultMemberPicture,
   isFinal,
   lineIdentity,
   QTY_MAX,
@@ -365,17 +365,17 @@ export function useProofPreview(slug: string, path: string): string | null {
 // until they pick again; it is a file, not a face record, so it shows as it was.
 export type MyPicture = { kind: 'avatar'; avatar: OwnerAvatar } | { kind: 'file'; src: string };
 
-/** The member's picture: the one on their account, else one saved on this phone earlier, else their Fun face. */
+/** The member's picture: the one on their account, else one saved on this phone earlier, else their first letter. */
 export function useMyPicture(
   slug: string,
-  account: { email: string; avatar: OwnerAvatar | null } | null | undefined,
+  account: { name: string; avatar: OwnerAvatar | null } | null | undefined,
 ): MyPicture {
   const { value } = useDeviceEntry(getDeviceStorage().customerAvatar, slug);
   if (account?.avatar) return { kind: 'avatar', avatar: account.avatar };
   if (value?.kind === 'photo') return { kind: 'file', src: value.dataUrl };
   if (value?.kind === 'face') return { kind: 'file', src: value.path };
   if (value?.kind === 'made') return { kind: 'file', src: avatarSvgSrc(value.svg) };
-  return { kind: 'avatar', avatar: defaultMemberFace(account?.email ?? slug) };
+  return { kind: 'avatar', avatar: defaultMemberPicture(account?.name ?? '') };
 }
 
 /** Forgets a picture saved on this phone before pictures moved to the account (T95). */

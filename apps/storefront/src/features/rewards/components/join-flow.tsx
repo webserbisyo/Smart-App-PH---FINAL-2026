@@ -10,7 +10,6 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { GiftIcon, MailIcon, StampIcon } from 'lucide-react';
@@ -22,7 +21,6 @@ import {
   vocab,
   words,
   type MemberAccount,
-  type OwnerAvatar,
 } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -49,13 +47,6 @@ import { useShop } from '../../shell/components/shop-context';
 import { maskEmail } from '../rewards-rules';
 import { LoginLink } from './login-link';
 
-// The face row sits under the form's fields, so it loads after the first paint (decision R49); the
-// same height stands in until then.
-const JoinFace = dynamic(() => import('./join-face').then((m) => m.JoinFace), {
-  ssr: false,
-  loading: () => <div aria-hidden="true" className="h-48" />,
-});
-
 // The welcome stamp steps show only after the customer joins, so their code loads then (T141).
 const GetAppSteps = lazy(() =>
   import('../../install/components/get-app-steps').then((m) => ({ default: m.GetAppSteps })),
@@ -77,7 +68,7 @@ export function JoinFlow() {
 }
 
 /**
- * Join (T12): name, mobile and email, then the 6-digit email code (otp-resend), then the welcome stamp
+ * Join (T12): only name, mobile and email (T192: a picture is an optional edit in Account), then the 6-digit email code (otp-resend), then the welcome stamp
  * landing on the card. Already a member on this phone: straight to Rewards.
  */
 function JoinRound({ onSpent }: { onSpent: () => void }) {
@@ -110,8 +101,6 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [joined, setJoined] = useState<MemberAccount | null>(null);
-  // The face picked on the form (T95); null skips it.
-  const [face, setFace] = useState<OwnerAvatar | null>(null);
   useLayoutEffect(
     () => () => {
       if (step === 'done') onSpent();
@@ -175,7 +164,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
   // Joins with this phone's session; without one (or after Sign out) the email code comes first.
   function finish(signedOut: () => void) {
     join.mutate(
-      { name: name.trim(), phone, orderToken: tokens.at(-1), avatar: face ?? undefined },
+      { name: name.trim(), phone, orderToken: tokens.at(-1) },
       {
         // The welcome stamp waits for notifications (T141): the steps below bring it.
         onSuccess: (member) => {
@@ -409,7 +398,6 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
                   <FieldDescription id="join-email-hint">{W.emailHint}</FieldDescription>
                 )}
               </Field>
-              <JoinFace slug={slug} name={name.trim()} value={face} onChange={setFace} />
             </FieldGroup>
 
             {formError ? (

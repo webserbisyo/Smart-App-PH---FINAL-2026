@@ -1436,7 +1436,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           addresses: [],
           claims: [],
           byCustomer: true,
-          // Skipped: the shop shows their Fun face (T95).
+          // Join asks for no picture (T192): the shop shows their first letter.
           avatar: avatar ? OwnerAvatarSchema.parse(avatar) : null,
         };
         s.members.push(member);

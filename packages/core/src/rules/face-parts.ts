@@ -1,7 +1,6 @@
 // The pieces a face can change (T93): only the picker and the face drawing need these, so they live apart
 // from the recipe schema that orders and accounts carry.
-import type { AvatarTheme, OwnerAvatarStyle } from '../schemas/enums.js';
-import type { OwnerAvatar } from '../schemas/owner-avatar.js';
+import type { OwnerAvatarStyle } from '../schemas/enums.js';
 import { FACE_NONE, type FaceRecipe } from '../schemas/face-recipe.js';
 
 // The pieces the picker offers for each style, one row each, in this order. The rest of a face stays as
@@ -107,18 +106,3 @@ export function recipeFromPicks(
   for (const part of optionalParts) if (!(part in parts)) parts[part] = FACE_NONE;
   return { style, seed, parts };
 }
-
-function face(style: OwnerAvatarStyle, n: number, theme: AvatarTheme): OwnerAvatar {
-  return { kind: 'face', style, face: n, theme };
-}
-
-// The six faces the join form shows first: three men and three women of one style, side by side, so
-// nobody is asked who they are. "More faces" opens every style.
-export const JOIN_FACES: readonly OwnerAvatar[] = [
-  face('people', 2, 'sky'),
-  face('people', 1, 'blush'),
-  face('people', 4, 'sun'),
-  face('people', 7, 'mint'),
-  face('people', 9, 'lilac'),
-  face('people', 10, 'sand'),
-];

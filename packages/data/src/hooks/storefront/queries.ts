@@ -317,7 +317,7 @@ export function useClaimWelcomeStamp(slug: string) {
   });
 }
 
-/** Saves the member's picture on their account (T95); null goes back to the Fun face. */
+/** Saves the member's picture on their account (T95); null goes back to their first letter. */
 export function useSaveMyAvatar(slug: string) {
   const { storefront } = useShopAdapters();
   const client = useQueryClient();
