@@ -29,7 +29,7 @@ Make **two new projects**. Don't reuse the old `storefront` and `dashboard` proj
 5. **Environment Variables** (add each):
    - `NEXT_PUBLIC_APP_ENV` = `preview`
    - `NEXT_PUBLIC_DATA_SOURCE` = `mock`
-   - `ENABLE_EXPERIMENTAL_COREPACK` = `1` (so Vercel uses our pnpm 12.8.1 from `package.json`)
+   - `ENABLE_EXPERIMENTAL_COREPACK` = `1` (so Vercel uses our pnpm 12.10.0 from `package.json`)
 6. **Deploy**. Copy the address it gives you, for example `https://smartapp-demo-storefront.vercel.app`.
 7. Settings → **General → Node.js Version**: `24.x`. Redeploy if it was different.
 
