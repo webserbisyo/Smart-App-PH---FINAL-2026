@@ -6,6 +6,7 @@ import {
   PH_BANKS,
   paymentLabel,
   settingsWords,
+  takesTransfers,
   words,
   type OwnerSettings,
   type PaymentAccount,
@@ -26,6 +27,7 @@ import { PesoInput } from '@/app/peso-input';
 import { useShop } from '@/app/shop';
 import { useSupport } from '@/app/support';
 import { SupportLockedNotice } from '@/app/support-locked';
+import { DownpaymentCard, downpaymentReady } from '../downpayment-card.js';
 import { PaymentsPreview } from '../previews.js';
 import { complete, editable, missing, TRANSFERS, wayLine } from '../ways.js';
 import {
@@ -47,6 +49,8 @@ const QR_SIDE = 1000;
 const QR_MIN = 300;
 const U = settingsWords.upload;
 const SAMPLE_TOTAL = 34500;
+// A party order, booked for later: what a downpayment is for (T195).
+const SAMPLE_BOOKED = 269700;
 
 function blankAccount(method: PaymentMethod): PaymentAccount {
   return {
@@ -83,7 +87,10 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   const methodsOn = new Set(accounts.map((a) => a.method));
   const onlyOne = methodsOn.size === 1;
   const anySample = accounts.some((a) => a.sample);
-  const valid = accounts.length > 0 && accounts.every(complete);
+  const valid =
+    accounts.length > 0 && accounts.every(complete) && downpaymentReady(draft.downpayment);
+  const canSend = takesTransfers({ payments: accounts });
+  const paidAhead = canSend && downpaymentReady(draft.downpayment) ? draft.downpayment : null;
 
   // Accounts stay grouped by method in the usual order; a method's accounts keep the order they were added.
   const ordered = (list: PaymentAccount[]) =>
@@ -128,7 +135,8 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
         <PaymentsPreview
           slug={shop.slug}
           payments={accounts}
-          sampleTotal={SAMPLE_TOTAL}
+          sampleTotal={paidAhead ? SAMPLE_BOOKED : SAMPLE_TOTAL}
+          downpayment={paidAhead}
           qrSrc={(a) => (a.qr ? (previews[a.qr] ?? orderPhotoSrc(a.qr, 400)) : null)}
         />
       }
@@ -243,6 +251,13 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
           })}
         </ul>
       </SettingsCard>
+
+      <DownpaymentCard
+        rule={draft.downpayment}
+        onChange={(downpayment) => setDraft((d) => ({ ...d, downpayment }))}
+        canSend={canSend}
+        hasCash={methodsOn.has('cash') || methodsOn.has('cod')}
+      />
 
       <SaveBar
         dirty={dirty}

@@ -58,6 +58,7 @@ describe('normalisePhPhone', () => {
 describe('resolvePaymentOptions', () => {
   const sampleSf = {
     codMaxTotal: 300_000, // ₱3,000
+    downpayment: null,
     payments: [
       makePayment('cash'),
       makePayment('cod'),
@@ -66,6 +67,16 @@ describe('resolvePaymentOptions', () => {
       makePayment('bank', 'Kanto Smash Corp', '1234-5678-90'),
     ],
   };
+
+  it('shows only ways to send money when a booked order is paid ahead (T195)', () => {
+    const ahead = { ...sampleSf, downpayment: { kind: 'percent' as const, value: 50 } };
+    const at = '2026-12-26T04:00:00.000Z';
+    const methods = (type: 'pickup' | 'delivery', when: string | null) =>
+      resolvePaymentOptions(ahead, type, 100_000, when).map((o) => o.method);
+    expect(methods('pickup', at)).toEqual(['gcash', 'maya', 'bank']);
+    expect(methods('delivery', at)).toEqual(['gcash', 'maya', 'bank']);
+    expect(methods('pickup', null)).toContain('cash');
+  });
 
   it('filters cash for delivery, filters cod for pickup/walk-in', () => {
     const pickupOpts = resolvePaymentOptions(sampleSf, 'pickup', 100_000);
@@ -150,6 +161,7 @@ describe('checkPlaceOrderEligibility', () => {
       discount: 0,
       deliveryFee: 0,
       total: 30000,
+      downpayment: null,
       lines: [],
       distanceM: null,
       slots: [],

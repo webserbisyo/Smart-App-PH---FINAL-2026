@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import {
+  amountDueNow,
   balanceOf,
   formatClock,
   formatManila,
@@ -146,11 +147,11 @@ function detail(
         return W.checkOne(
           one.customerName,
           words.shop.paymentMethod[one.paymentMethod],
-          formatPeso(one.total),
+          formatPeso(amountDueNow(one)),
         );
       const oldest = Math.min(...list.map((o) => new Date(o.lastStepAt).getTime()));
       return W.checkMany(
-        formatPeso(list.reduce((sum, o) => sum + o.total, 0)),
+        formatPeso(list.reduce((sum, o) => sum + amountDueNow(o), 0)),
         Math.max(1, Math.floor((now.getTime() - oldest) / 60_000)),
       );
     }

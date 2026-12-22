@@ -313,6 +313,8 @@ export const LOLA_REMY_PACK: ShopPack = {
       },
     ],
     codMaxTotal: null,
+    // Cakes booked ahead: half now, the rest at pickup or delivery (T195).
+    downpayment: { kind: 'percent', value: 50 },
     delivery: {
       distance: [{ fromKm: 0, toKm: 3, fee: peso(40), etaText: '30 to 45 min', minOrder: 0 }],
       zones: [

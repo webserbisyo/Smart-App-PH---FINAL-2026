@@ -1,13 +1,17 @@
 import type { BoardOrder, OrderStatus, ShopKind } from '@smartapp/core';
 import {
   awaitsTransfer,
+  balanceOf,
   canAdvance,
+  formatPeso,
+  isPartPaid,
   isPayLater,
   needsProofCheck,
   nextStatus,
   ordersWords,
   statusStage,
 } from '@smartapp/core';
+import { HandCoinsIcon } from 'lucide-react';
 import { Button } from '@smartapp/ui/components/button';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { cn } from 'cn';
@@ -15,10 +19,14 @@ import { StageIcon } from './stage-icon.js';
 import { STAGE_LOOK } from './stage.js';
 import { stepLabels } from './step-labels.js';
 
-/** What an order's one button does: move a step, take the cash and finish, or open the payment check. */
+/**
+ * What an order's one button does: move a step, take the cash and finish, collect what is left of a part
+ * paid order (T195), or open the payment check.
+ */
 export type CardAction =
   | { kind: 'advance'; to: OrderStatus }
   | { kind: 'pay_and_complete' }
+  | { kind: 'collect'; due: number }
   | { kind: 'check_payment' }
   | { kind: 'none' };
 
@@ -28,6 +36,9 @@ export function cardAction(order: BoardOrder): CardAction {
   if (!next) return { kind: 'none' };
   const check = canAdvance(order, next);
   if (check.ok) return { kind: 'advance', to: next };
+  if (next === 'completed' && isPartPaid(order)) {
+    return { kind: 'collect', due: balanceOf(order).due };
+  }
   if (next === 'completed' && isPayLater(order.paymentMethod)) return { kind: 'pay_and_complete' };
   return { kind: 'none' };
 }
@@ -40,7 +51,7 @@ export interface StepHandlers {
 
 /**
  * The one button of an order on a Board card, a List row and Home (T193): the next step in its stage's
- * colour, or Check photo in amber while a payment photo waits (it opens the order, where the photo is).
+ * colour, or in amber what the money still needs: Check photo, or Collect ₱1,348 (both open the order).
  */
 export function OrderStepButton({
   order,
@@ -82,6 +93,24 @@ export function OrderStepButton({
           : icon
             ? ordersWords.buttons.checkPayment
             : ordersWords.buttons.seeOrder}
+      </Button>
+    );
+  }
+
+  // Opens the order on its Record payment sheet: the rest can come any way, so nothing is saved here.
+  if (action.kind === 'collect') {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => onOpen(order)}
+        className={cn(
+          'h-11 gap-1.5 border-warning/60 bg-transparent font-semibold text-warning-text tabular-nums hover:bg-warning-soft hover:text-warning-text dark:border-warning/60 dark:bg-transparent',
+          className,
+        )}
+      >
+        {icon ? <HandCoinsIcon aria-hidden="true" /> : null}
+        {ordersWords.detail.record.collect(formatPeso(action.due))}
       </Button>
     );
   }

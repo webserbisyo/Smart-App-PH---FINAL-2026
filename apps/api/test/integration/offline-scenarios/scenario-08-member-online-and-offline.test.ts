@@ -1,7 +1,7 @@
 // 10.2 timeline 8: the same member buys online and at the counter offline on the same day with a 1-a-day stamp
 // rule. Whichever reaches the server first takes the day's stamp; never two.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { ago, HOUR, ScenarioWorld } from './runner.js';
+import { HOUR, manilaAt, ScenarioWorld } from './runner.js';
 
 let world: ScenarioWorld;
 beforeAll(async () => {
@@ -14,7 +14,8 @@ afterAll(async () => {
 it('one stamp a day: the online order stamps, the later-sent offline sale does not', async () => {
   const shop = await world.shop('sc08');
   const memberId = await world.member(shop);
-  const start = ago(5 * HOUR);
+  // A fixed morning, so both sales share one Manila day whatever the hour of the run.
+  const start = manilaAt(-1, '09:30');
   const online = await world.phone(shop, start);
   const counter = await world.phone(shop, start);
   await online.arm('Front', start);

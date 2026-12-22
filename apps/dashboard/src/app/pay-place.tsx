@@ -48,10 +48,21 @@ export function placeTone(slot: number): PlaceTone {
  * order saved before accounts had ids counts toward the first account for its method, as on Home.
  */
 export function paidTo(
-  order: { paymentMethod: PaymentMethod; paymentAccountId?: string | null | undefined },
+  order: {
+    paymentMethod: PaymentMethod;
+    balanceMethod?: PaymentMethod | null | undefined;
+    paymentAccountId?: string | null | undefined;
+  },
   key: string,
   accounts: readonly { id: string; method: PaymentMethod }[],
 ): boolean {
+  // A downpayment and its rest can land in two places (T195): the order shows under both.
+  if (order.balanceMethod && order.balanceMethod !== order.paymentMethod) {
+    return (
+      paidTo({ ...order, balanceMethod: null }, key, accounts) ||
+      paidTo({ paymentMethod: order.balanceMethod }, key, accounts)
+    );
+  }
   if (order.paymentMethod === 'cash' || order.paymentMethod === 'cod') return key === 'drawer';
   if (order.paymentAccountId) return order.paymentAccountId === key;
   return paymentAccountFor(accounts, order.paymentMethod)?.id === key;

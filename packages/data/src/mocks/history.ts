@@ -22,7 +22,14 @@ import {
   methodsFor,
 } from '@smartapp/core';
 import { int, mulberry32, type Rng } from './rng';
-import type { ArchivedOrder, OrderRecord, ShopState } from './state';
+import { paidOf, type ArchivedOrder, type OrderRecord, type ShopState } from './state';
+
+// A past order, paid all at once.
+const paidAtOnce = (total: number) => ({
+  paidAmount: total,
+  downpayment: null,
+  balanceMethod: null,
+});
 
 /** A stable number for a text, so each shop and day gets its own generator. */
 function hashOf(text: string): number {
@@ -69,6 +76,9 @@ export function saleOfOrder(o: OrderRecord): HomeSale {
     method: r.paymentMethod,
     pay: homePayState(r.paymentStatus, r.paymentMethod),
     accountId: r.payment?.accountId ?? null,
+    paidAmount: paidOf(o),
+    downpayment: r.downpayment,
+    balanceMethod: r.balanceMethod,
     member: o.memberEmail !== null,
     lines: r.lines.map((l) => ({
       itemId: l.itemId,
@@ -139,6 +149,7 @@ function saleOfArchive(
     method,
     pay: 'paid',
     accountId: picker.account(rng, method),
+    ...paidAtOnce(a.total),
     member: a.customerEmail !== null && members.has(a.customerEmail),
     lines,
   };
@@ -192,9 +203,11 @@ function lightOrder(
   const fee = type === 'delivery' ? (shop.storefront.delivery.zones[0]?.fee ?? 0) : 0;
   const list = [...lines.values()];
   const method = picker.method(rng, type);
+  const total = list.reduce((n, l) => n + l.lineTotal, 0) + fee;
   return {
     dueAt: manilaToDate(date, clock).toISOString(),
-    total: list.reduce((n, l) => n + l.lineTotal, 0) + fee,
+    total,
+    ...paidAtOnce(total),
     type,
     method,
     pay: 'paid',

@@ -10,6 +10,7 @@ import {
   type ShopKind,
   type Storefront,
 } from '@smartapp/core';
+import { paidWays, splitRows } from '@smartapp/core/rules/order-summary';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import {
   Timeline,
@@ -277,11 +278,15 @@ export function ReceiptHeader({
               ) : null}
               <TicketRow icon={WalletIcon}>
                 <span className="tabular">
-                  {T.paidWith(
-                    words.shop.paymentMethod[order.paymentMethod],
-                    formatPeso(order.totals.total),
-                  )}
+                  {T.paidWith(paidWays(order), formatPeso(order.totals.total))}
                 </span>
+                {/* Paid in parts (T195): what is sent or paid first, and what is left for the shop. */}
+                {splitRows(order).map((row) => (
+                  <span key={row.label} className="flex justify-between gap-6 tabular">
+                    <span className="text-muted-foreground">{row.label}</span>
+                    <span className="font-medium">{row.amount}</span>
+                  </span>
+                ))}
               </TicketRow>
               {order.deliveryAddress ? (
                 <TicketRow icon={MapPinIcon}>

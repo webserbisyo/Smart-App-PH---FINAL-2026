@@ -15,11 +15,15 @@ export interface PaymentCardProps {
   readonly onWarmChat: () => void;
 }
 
-/** True while a transfer is unpaid or being checked: the pay card shows and the chat takes photos. */
+/**
+ * True while a transfer is unpaid or being checked: the pay card shows and the chat takes photos. Once a
+ * downpayment is in (T195), the shop collects the rest itself.
+ */
 export function paymentOpen(order: OrderReceipt): boolean {
   return (
     isTransfer(order.paymentMethod) &&
     !isOrderCancelled(order.status) &&
+    order.paidAmount === 0 &&
     (order.paymentStatus === 'unpaid' || order.paymentStatus === 'pending')
   );
 }

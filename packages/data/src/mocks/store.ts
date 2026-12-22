@@ -123,6 +123,10 @@ import {
   OrderSourceEnum,
   OwnerOrderPayloadSchema,
   paidStatusFor,
+  afterPayment,
+  amountDueNow,
+  awaitsTransfer,
+  keptDownpayment,
   type OwnerOrderPayload,
   type Quote,
   methodsFor,
@@ -166,6 +170,7 @@ import {
   addMinutes,
   buildOrder,
   paidOf,
+  savePaid,
   memberBalance,
   memberFace,
   memberId,
@@ -938,6 +943,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       customerAvatar: member ? memberFace(member) : null,
       source: o.source ?? 'storefront',
       paidAmount: paidOf(o),
+      downpayment: o.receipt.downpayment,
+      balanceMethod: o.receipt.balanceMethod,
     });
   }
 
@@ -1186,6 +1193,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           rewardTitle: redeemed > 0 ? card.reward.title : null,
           expiresAt:
             isTransfer(body.paymentMethod) && q.total > 0 ? addMinutes(iso, PAY_MINUTES) : null,
+          downpayment: q.downpayment,
           note: body.note,
           clientKey,
           isFirstOrder: !s.orders.some((o) => o.customerPhone === phone.e164),
@@ -1262,6 +1270,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
               paymentMethod: o.receipt.paymentMethod,
               expiresAt: o.receipt.expiresAt,
               ratingStars: o.receipt.rating?.stars ?? null,
+              paidAmount: paidOf(o),
             }),
           );
       }),
@@ -1280,7 +1289,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const s = requireShop(slug);
         const order = orderByToken(s, token);
         const r = order.receipt;
-        if (r.status !== 'placed' || r.paymentStatus !== 'unpaid' || !isTransfer(r.paymentMethod))
+        // Once a downpayment is in, the rest is collected by hand (T195).
+        if (r.status !== 'placed' || r.paymentStatus !== 'unpaid' || !awaitsTransfer(r))
           fail('order_not_payable', 409);
         if (order.proofs.length >= MAX_PROOFS) fail('too_many_proofs', 409);
         if (method !== r.paymentMethod && !isTransfer(method)) fail('payment_unavailable', 409);
@@ -1998,8 +2008,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const proof = [...order.proofs].reverse().find((p) => p.status === 'pending');
         const at = now().toISOString();
         if (approve) {
-          order.receipt.paymentStatus = 'paid';
-          order.paidAmount = order.receipt.totals.total;
+          // The photo pays the downpayment, or all of it (T195).
+          const r = order.receipt;
+          const money = { ...r, total: r.totals.total, paidAmount: paidOf(order) };
+          savePaid(order, afterPayment(money, amountDueNow(money), r.paymentMethod));
           if (proof) proof.status = 'approved';
           order.receipt.messages.push({
             id: `${order.id}-paid-${order.proofs.length}`,
@@ -2052,20 +2064,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const total = order.receipt.totals.total;
         const paid = paidOf(order);
         if (order.receipt.paymentStatus === 'paid' || paid >= total) fail('already_paid', 409);
-        // A customer's transfer is approved from its photo; the owner's own orders take any method, and so
-        // does the rest of an order that grew after an edit (T111).
-        const ownerMade = order.source === 'owner';
-        if (!ownerMade && paid === 0 && method !== 'cash' && method !== 'cod')
-          fail('payment_unavailable', 409);
+        // A photo that waits is answered first; without one, the owner records any way they saw it paid
+        // (T195), all of it or a part.
+        if (order.receipt.paymentStatus === 'pending') fail('invalid_transition', 409);
         const add = amount ?? total - paid;
         if (!Number.isInteger(add) || add <= 0 || paid + add > total) fail('invalid_input', 422);
-        order.paidAmount = paid + add;
-        order.receipt.paymentMethod = method;
-        order.receipt.paymentStatus = paidStatusFor(total, order.paidAmount);
-        if (order.receipt.paymentStatus === 'paid') {
-          order.receipt.expiresAt = null;
-          if (!ownerMade) order.receipt.payment = null;
-        }
+        savePaid(order, afterPayment({ ...order.receipt, total, paidAmount: paid }, add, method));
         persist();
         return payment(order);
       }),
@@ -2091,7 +2095,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           paidAmount: paidOf(order),
         });
         if (back <= 0) fail('invalid_input', 422);
-        order.paidAmount = order.receipt.totals.total;
+        savePaid(order, { ...order.receipt, paidAmount: order.receipt.totals.total });
         persist();
         return payment(order);
       }),
@@ -2172,7 +2176,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           seenAt: iso,
         });
         record.source = 'owner';
-        record.paidAmount = paidAmount;
+        savePaid(record, {
+          paidAmount,
+          paymentStatus: record.receipt.paymentStatus,
+          downpayment: pay.kind === 'part' ? paidAmount : null,
+        });
         record.version = 1;
         record.editedAt = null;
         if (who.member && redeemed > 0) {
@@ -2231,12 +2239,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         });
         r.dueAt = times.dueAt;
         r.startBy = times.startBy;
-        if (r.paymentMethod !== body.paymentMethod && r.paymentStatus !== 'paid') {
-          r.paymentMethod = body.paymentMethod;
-        }
-        if (r.payment) r.payment = { ...r.payment, amount: q.total };
-        if (r.paymentStatus !== 'refunded') r.paymentStatus = paidStatusFor(q.total, paid);
-        order.paidAmount = paid;
+        // Money already in keeps the way it was paid.
+        if (paid === 0) r.paymentMethod = body.paymentMethod;
+        savePaid(order, {
+          paidAmount: paid,
+          paymentStatus: r.paymentStatus === 'refunded' ? 'refunded' : paidStatusFor(q.total, paid),
+          downpayment: keptDownpayment(r.downpayment, q.total),
+        });
         order.customerPhone = who.phone;
         order.customerEmail = who.member?.email ?? null;
         if ((order.memberEmail ?? null) !== (who.member?.email ?? null)) {

@@ -4,7 +4,9 @@ import {
   addDays,
   canQuickAdd,
   defaultPicks,
+  downpaymentFor,
   intervalsForDate,
+  isFinal,
   isTransfer,
   manilaDate,
   manilaToDate,
@@ -21,9 +23,10 @@ import {
   type PaymentStatus,
   type Proof,
   type PublicShop,
+  type Storefront,
 } from '@smartapp/core';
 import { int, mulberry32, pick, token, type Rng } from './rng';
-import { addMinutes, buildOrder, type OrderRecord, type OrderSpec } from './state';
+import { addMinutes, buildOrder, savePaid, type OrderRecord, type OrderSpec } from './state';
 
 export const DEMO_RECEIPT_TOKENS = [
   'demo-placed-transfer',
@@ -1592,8 +1595,31 @@ export function generateOrders(shop: PublicShop, now: Date, rng: Rng): OrderReco
         o.receipt.totals.total >= 20_000,
     )
     .sort((a, b) => a.receipt.dueAt.localeCompare(b.receipt.dueAt))[0];
-  if (deposit) deposit.paidAmount = Math.floor(deposit.receipt.totals.total / 2 / 10_000) * 10_000;
+  if (deposit) {
+    const part = Math.floor(deposit.receipt.totals.total / 2 / 10_000) * 10_000;
+    savePaid(deposit, { paidAmount: part, paymentStatus: 'unpaid', downpayment: part });
+  }
+  askAhead(records, shop.storefront);
   return records;
+}
+
+/**
+ * A shop that asks for a downpayment (T195): its booked orders paid online were made with the part to send
+ * now, and one already paid has only that part in, so its rest is still to collect.
+ */
+function askAhead(records: readonly OrderRecord[], storefront: Storefront): void {
+  for (const o of records) {
+    const { scheduledAt, paymentMethod, paymentStatus, status, totals, payment } = o.receipt;
+    if (o.source === 'owner' || isFinal(status) || !isTransfer(paymentMethod)) continue;
+    const downpayment = downpaymentFor(storefront, scheduledAt, totals.total);
+    if (downpayment === null) continue;
+    if (paymentStatus === 'paid') {
+      savePaid(o, { paidAmount: downpayment, paymentStatus: 'unpaid', downpayment });
+    } else {
+      o.receipt.downpayment = downpayment;
+      if (payment) o.receipt.payment = { ...payment, amount: downpayment };
+    }
+  }
 }
 
 export type { OrderStatus, PaymentStatus };

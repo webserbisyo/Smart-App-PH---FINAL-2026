@@ -1557,11 +1557,17 @@ export const orders = pgTable(
     syncedAt: timestamp('synced_at', { withTimezone: true, mode: 'string' }),
     offlineFlags: text('offline_flags').array().default(['']).notNull(),
     payloadHash: text('payload_hash'),
+    downpayment: integer(),
+    balanceMethod: text('balance_method'),
   },
   (table) => [
     check(
       'orders_address_line_check',
       sql`(char_length(address_line) >= 1) AND (char_length(address_line) <= 160)`,
+    ),
+    check(
+      'orders_balance_method_check',
+      sql`balance_method = ANY (ARRAY['cash'::text, 'cod'::text, 'gcash'::text, 'maya'::text, 'bank'::text, 'qr_ph'::text])`,
     ),
     check(
       'orders_cancel_reason_check',
@@ -1607,6 +1613,7 @@ export const orders = pgTable(
     check('orders_device_seq_check', sql`device_seq >= 1`),
     check('orders_discount_check', sql`discount >= 0`),
     check('orders_distance_m_check', sql`distance_m >= 0`),
+    check('orders_downpayment_check', sql`downpayment > 0`),
     check('orders_floor_check', sql`char_length(floor) <= 40`),
     check('orders_house_no_check', sql`char_length(house_no) <= 40`),
     check('orders_landmark_check', sql`char_length(landmark) <= 120`),
@@ -2638,6 +2645,8 @@ export const shopSettings = pgTable(
       .notNull(),
     pushStampAdded: boolean('push_stamp_added').default(true).notNull(),
     pushRewardReady: boolean('push_reward_ready').default(true).notNull(),
+    downpaymentKind: text('downpayment_kind'),
+    downpaymentValue: integer('downpayment_value'),
   },
   (table) => [
     check(
@@ -2648,6 +2657,14 @@ export const shopSettings = pgTable(
     check('shop_settings_check1', sql`(pin_lat IS NULL) = (pin_lng IS NULL)`),
     check('shop_settings_cod_max_total_check', sql`cod_max_total >= 0`),
     check('shop_settings_days_ahead_check', sql`(days_ahead >= 1) AND (days_ahead <= 60)`),
+    check(
+      'shop_settings_downpayment_kind_check',
+      sql`downpayment_kind = ANY (ARRAY['percent'::text, 'amount'::text])`,
+    ),
+    check(
+      'shop_settings_downpayment_shape',
+      sql`((downpayment_kind IS NULL) AND (downpayment_value IS NULL)) OR ((downpayment_kind = 'percent'::text) AND (downpayment_value IS NOT NULL) AND ((downpayment_value >= 5) AND (downpayment_value <= 95))) OR ((downpayment_kind = 'amount'::text) AND (downpayment_value IS NOT NULL) AND (downpayment_value >= 100))`,
+    ),
     check('shop_settings_facebook_url_check', sql`char_length(facebook_url) <= 200`),
     check('shop_settings_free_delivery_from_check', sql`free_delivery_from >= 0`),
     check('shop_settings_google_review_url_check', sql`char_length(google_review_url) <= 300`),

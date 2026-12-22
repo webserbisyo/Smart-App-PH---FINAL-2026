@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  afterPayment,
+  amountDueNow,
   balanceOf,
   canAdvance,
   canCancel,
@@ -9,7 +11,6 @@ import {
   manilaDate,
   OrderStatusEnum,
   PAY_WINDOW_MINUTES,
-  paidStatusFor,
   pushWords,
   type OrderStatus,
   type Payment,
@@ -74,6 +75,7 @@ export class OrderSteps {
         type: r.type,
         paymentStatus: r.paymentStatus,
         paymentMethod: r.paymentMethod,
+        paidAmount: r.paidAmount,
       },
       to,
     );
@@ -176,7 +178,8 @@ export class OrderSteps {
   }
 
   /**
-   * The owner's answer to the waiting payment photo. Yes marks it paid; No needs a reason, sends the order
+   * The owner's answer to the waiting payment photo. Yes records what was asked: all of it, or the
+   * downpayment of an order paid ahead (T195), whose rest is collected later; No needs a reason, sends the order
    * back to unpaid and gives the customer a fresh 30 minutes. Answering also marks the chat seen (T87).
    */
   async reviewPayment(
@@ -216,7 +219,7 @@ export class OrderSteps {
       .update(orders)
       .set(
         approve
-          ? { paymentStatus: 'paid', paidAmount: view.row.total, payBy: null }
+          ? { ...this.paid(view, amountDueNow(view.row), view.receipt.paymentMethod), payBy: null }
           : {
               paymentStatus: 'unpaid',
               payBy: new Date(now.getTime() + PAY_WINDOW_MINUTES * 60_000).toISOString(),
@@ -232,8 +235,8 @@ export class OrderSteps {
   }
 
   /**
-   * Money taken by hand: cash or COD on a customer's order; any way on the owner's own order or for the rest
-   * after an edit (T111). `amount` is what was paid now; left out, all that is left.
+   * Money the owner took, any way, on any open or finished order (T111, T195). `amount` is what was paid now,
+   * a part or all of it; left out, all that is left. A photo waiting for an answer is answered first.
    */
   async recordPayment(
     orderId: string,
@@ -241,33 +244,45 @@ export class OrderSteps {
     amount: number | undefined,
   ): Promise<Payment> {
     const view = await this.locked(orderId);
-    const total = view.row.total;
-    const paid = view.row.paidAmount;
+    const { total, paidAmount: paid } = view.row;
     if (view.receipt.paymentStatus === 'paid' || paid >= total) {
       throw new ApiFailure('already_paid', 409);
     }
-    if (view.receipt.paymentStatus === 'refunded') throw new ApiFailure('invalid_transition', 409);
-    const ownerMade = view.row.source === 'owner';
-    if (!ownerMade && paid === 0 && method !== 'cash' && method !== 'cod') {
-      throw new ApiFailure('payment_unavailable', 409);
+    if (view.receipt.paymentStatus === 'refunded' || view.receipt.paymentStatus === 'pending') {
+      throw new ApiFailure('invalid_transition', 409);
     }
     const add = amount ?? total - paid;
     if (!Number.isInteger(add) || add <= 0 || paid + add > total) {
       throw new ApiFailure('invalid_input', 422);
     }
-    const paidAmount = paid + add;
-    const status = paidStatusFor(total, paidAmount);
+    // Money is in, so the pay-by time ends: the order can start and never expires.
     await this.db.tx
       .update(orders)
-      .set({
-        paidAmount,
-        paymentMethod: method,
-        paymentStatus: status,
-        // A pay-by time belongs to an unpaid transfer only.
-        ...(status === 'paid' || !isTransfer(method) ? { payBy: null } : {}),
-      })
+      .set({ ...this.paid(view, add, method), payBy: null })
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
     return this.reader.payment(await this.fresh(view.id));
+  }
+
+  /**
+   * The order's money columns after one more payment (core `afterPayment`). The account the customer chose
+   * stays while the first part came that way; money taken another way has no account.
+   */
+  private paid(view: OrderView, add: number, method: PaymentMethod) {
+    const after = afterPayment(
+      {
+        total: view.row.total,
+        paidAmount: view.row.paidAmount,
+        downpayment: view.row.downpayment,
+        paymentMethod: view.receipt.paymentMethod,
+        balanceMethod: view.receipt.balanceMethod,
+      },
+      add,
+      method,
+    );
+    return {
+      ...after,
+      ...(after.paymentMethod === view.receipt.paymentMethod ? {} : { paymentAccountId: null }),
+    };
   }
 
   /** The change was handed back after an edit made a paid order smaller (T111). */

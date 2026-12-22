@@ -1,5 +1,6 @@
 // Pure rules for the receipt screen (T10): countdown, Messenger text, timeline steps, formatting.
 import {
+  awaitsTransfer,
   isTransfer,
   messengerUrl,
   receiptDate,
@@ -130,6 +131,7 @@ export interface ReceiptStepOrder {
   readonly events: readonly OrderEvent[];
   readonly paymentMethod: PaymentMethod;
   readonly paymentStatus: PaymentStatus;
+  readonly paidAmount: number;
 }
 
 // The step happening now reads in the present tense ("Checking payment"); the others as a plain step.
@@ -158,6 +160,7 @@ export interface ReadyEstimateOrder {
   readonly events: readonly OrderEvent[];
   readonly paymentMethod: PaymentMethod;
   readonly paymentStatus: PaymentStatus;
+  readonly paidAmount: number;
 }
 
 /**
@@ -168,7 +171,7 @@ export interface ReadyEstimateOrder {
 export function readyAboutAt(order: ReadyEstimateOrder, prepMinutes: number): string | null {
   if (order.status !== 'placed' && order.status !== 'preparing') return null;
   if (order.scheduledAt) return null;
-  if (isTransfer(order.paymentMethod) && order.paymentStatus !== 'paid') return null;
+  if (awaitsTransfer(order)) return null;
   const started = order.events.find((event) => event.status === 'preparing')?.at ?? order.placedAt;
   const at = new Date(started).getTime() + prepMinutes * 60_000;
   return Number.isNaN(at) ? null : new Date(at).toISOString();
@@ -192,12 +195,13 @@ export function resolveReceiptSteps(
   const times = new Map<ReceiptStepId, string>();
   for (const event of order.events) times.set(event.status, event.at);
 
-  // A placed transfer waits on the payment step, then on the shop starting it.
+  // A placed transfer waits on the payment step (its downpayment is enough, T195), then on the shop
+  // starting it.
   const currentId: ReceiptStepId =
     transfer && order.status === 'placed'
-      ? order.paymentStatus === 'paid'
-        ? 'preparing'
-        : 'paid'
+      ? awaitsTransfer(order)
+        ? 'paid'
+        : 'preparing'
       : order.status;
   const currentIndex = ids.indexOf(currentId);
 

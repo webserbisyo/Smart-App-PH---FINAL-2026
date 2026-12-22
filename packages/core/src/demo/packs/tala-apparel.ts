@@ -310,6 +310,7 @@ export const TALA_APPAREL_PACK: ShopPack = {
       },
     ],
     codMaxTotal: null,
+    downpayment: null,
     delivery: {
       distance: [],
       zones: [

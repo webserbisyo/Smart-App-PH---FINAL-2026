@@ -71,6 +71,9 @@ export const BoardOrderSchema = z.object({
   // T111: who made it (the owner's New order or the storefront) and how much is paid so far.
   source: OrderSourceEnum.default('storefront'),
   paidAmount: CentavosSchema.default(0),
+  // T195: the part paid ahead (null = one payment) and how the rest was paid.
+  downpayment: CentavosSchema.nullable().default(null),
+  balanceMethod: PaymentMethodEnum.nullable().default(null),
 });
 export type BoardOrder = z.infer<typeof BoardOrderSchema>;
 
@@ -89,7 +92,6 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   // T111: who made it, what is paid so far (Collect more / Give back), the version every edit sends
   // back (`order_changed` when another phone saved first), and when the shop last changed it.
   source: OrderSourceEnum.default('storefront'),
-  paidAmount: CentavosSchema.default(0),
   version: z.number().int().min(1).default(1),
   editedAt: IsoDateTimeSchema.nullable().default(null),
   // The member on the order (for Edit order's customer step); null for guests.

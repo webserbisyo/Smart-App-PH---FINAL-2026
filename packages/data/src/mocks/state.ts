@@ -29,6 +29,7 @@ import {
   type Rider,
   type OwnerOfflineInfo,
   type VariantTemplate,
+  amountDueNow,
   defaultMemberPicture,
   dueTimes,
   pickupCode,
@@ -67,6 +68,26 @@ export function paidOf(o: Pick<OrderRecord, 'paidAmount' | 'receipt'>): number {
   if (o.paidAmount !== undefined) return o.paidAmount;
   const status = o.receipt.paymentStatus;
   return status === 'paid' || status === 'refunded' ? o.receipt.totals.total : 0;
+}
+
+/** Saves what a payment changed (T195), on the order and on the customer's receipt. */
+export function savePaid(
+  o: OrderRecord,
+  next: Pick<OrderReceipt, 'paidAmount' | 'paymentStatus' | 'downpayment'> &
+    Partial<Pick<OrderReceipt, 'paymentMethod' | 'balanceMethod'>>,
+): void {
+  const r = o.receipt;
+  o.paidAmount = next.paidAmount;
+  r.paidAmount = next.paidAmount;
+  r.paymentStatus = next.paymentStatus;
+  r.downpayment = next.downpayment;
+  if (next.paymentMethod) r.paymentMethod = next.paymentMethod;
+  if (next.balanceMethod !== undefined) r.balanceMethod = next.balanceMethod;
+  // A pay-by time and the shop's account belong to a transfer that still waits for money.
+  if (next.paidAmount > 0) r.expiresAt = null;
+  if (!isTransfer(r.paymentMethod)) r.payment = null;
+  else if (r.payment)
+    r.payment = { ...r.payment, amount: amountDueNow({ ...r, total: r.totals.total }) };
 }
 
 // A stamp history line as stored. The extra fields are the owner's (D4) and optional, so a plain line still fits.
@@ -213,6 +234,8 @@ export interface OrderSpec {
   proofs?: Proof[];
   rider?: Rider | null;
   trackingUrl?: string | null;
+  // T195: the part asked ahead; left out, the whole total at once.
+  downpayment?: number | null;
   refundReason?: string | null;
   cancelReason?: string | null;
   rating?: OrderReceipt['rating'];
@@ -366,6 +389,9 @@ export function buildOrder(shop: PublicShop, spec: OrderSpec): OrderRecord {
     messages: threadFor(spec, events),
     lines,
     totals: { subtotal, discount, deliveryFee, total },
+    paidAmount: spec.paymentStatus === 'paid' || spec.paymentStatus === 'refunded' ? total : 0,
+    downpayment: spec.downpayment ?? null,
+    balanceMethod: null,
     rewardTitle: spec.rewardTitle ?? null,
     payment: isTransfer(spec.paymentMethod)
       ? {
@@ -375,7 +401,7 @@ export function buildOrder(shop: PublicShop, spec: OrderSpec): OrderRecord {
           accountName: account?.accountName ?? null,
           accountNumber: account?.accountNumber ?? null,
           qr: account?.qr ?? null,
-          amount: total,
+          amount: spec.downpayment ?? total,
         }
       : null,
     rider: spec.rider ?? null,

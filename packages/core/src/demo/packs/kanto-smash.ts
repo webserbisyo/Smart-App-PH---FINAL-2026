@@ -384,6 +384,7 @@ export const KANTO_SMASH_PACK: ShopPack = {
       },
     ],
     codMaxTotal: peso(3000),
+    downpayment: null,
     delivery: {
       distance: [
         { fromKm: 0, toKm: 3, fee: peso(49), etaText: '30 to 45 min', minOrder: 0 },

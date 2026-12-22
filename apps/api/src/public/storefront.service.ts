@@ -230,6 +230,8 @@ export class StorefrontService {
         discount: q.discount,
         deliveryFee: q.deliveryFee,
         total: q.total,
+        // T195: saved now, so a later change in Settings never moves what this customer was asked.
+        downpayment: q.downpayment,
         rewardTitle: redeemed > 0 ? card.reward.title.slice(0, 60) : null,
         note: note === '' ? null : note,
         source: 'storefront',

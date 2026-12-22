@@ -60,11 +60,11 @@ export function paymentInMotion(order: {
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod;
+  paidAmount: number;
 }): boolean {
   if (isFinal(order.status)) return false;
   return (
-    order.paymentStatus === 'pending' ||
-    (order.paymentStatus === 'unpaid' && isTransfer(order.paymentMethod))
+    order.paymentStatus === 'pending' || (order.paymentStatus === 'unpaid' && awaitsTransfer(order))
   );
 }
 
@@ -97,6 +97,8 @@ export interface OrderStepInput {
   type: OrderType;
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod;
+  // Money in so far: a downpayment or part payment lets the order start (T195).
+  paidAmount: number;
 }
 
 /** The one next step forward, or null at the end. */
@@ -117,12 +119,13 @@ export type AdvanceCheck = { ok: true } | { ok: false; code: 'invalid_transition
 
 /**
  * Steps only move forward, to any later step for the type (T55: New to Done for a walk-in coffee is fine).
- * A transfer can't leave New until it is paid; nothing completes until it is paid.
+ * A transfer can't leave New until its money, or its downpayment (T195), is in; nothing completes until
+ * all of it is paid.
  */
 export function canAdvance(order: OrderStepInput, to: OrderStatus): AdvanceCheck {
   if (!laterSteps(order).includes(to)) return { ok: false, code: 'invalid_transition' };
   const paid = order.paymentStatus === 'paid';
-  if (!paid && !isPayLater(order.paymentMethod)) return { ok: false, code: 'not_paid' };
+  if (awaitsTransfer(order)) return { ok: false, code: 'not_paid' };
   if (to === 'completed' && !paid) return { ok: false, code: 'not_paid' };
   return { ok: true };
 }
@@ -138,9 +141,18 @@ export function moveTargets(order: OrderStepInput): OrderStatus[] {
   return laterSteps(order).filter((to) => canAdvance(order, to).ok);
 }
 
-/** An unpaid transfer: it waits for the customer's payment (or the owner's check) before it can start. */
-export function awaitsTransfer(order: Pick<OrderStepInput, 'paymentStatus' | 'paymentMethod'>) {
-  return order.paymentStatus !== 'paid' && isTransfer(order.paymentMethod);
+/** A transfer with no money in yet: it waits for the customer (or the owner's check) before it can start. */
+export function awaitsTransfer(
+  order: Pick<OrderStepInput, 'paymentStatus' | 'paymentMethod' | 'paidAmount'>,
+) {
+  return (
+    order.paymentStatus !== 'paid' && order.paidAmount === 0 && isTransfer(order.paymentMethod)
+  );
+}
+
+/** Some of the money is in and some is still to collect: a downpayment, a part payment, a bigger order. */
+export function isPartPaid(order: Pick<OrderStepInput, 'paymentStatus' | 'paidAmount'>): boolean {
+  return order.paymentStatus === 'unpaid' && order.paidAmount > 0;
 }
 
 /** A placed, unpaid transfer whose pay window has ended: it leaves the board before the server expires it. */

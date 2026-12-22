@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  amountDueNow,
+  awaitsTransfer,
   hasReference,
   isTransfer,
   OrderRatingSchema,
@@ -118,13 +120,18 @@ export class ReceiptsService {
       .set({ paymentStatus: 'pending' })
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
     // The owner checks it: a push to their devices (Q2) and, when they want it, an email.
-    await this.push.toOwner('owner_payment', pushOrderOf(view), `pay:${proof.id}`);
+    const due = amountDueNow(view.row);
+    await this.push.toOwner(
+      'owner_payment',
+      { ...pushOrderOf(view), total: due },
+      `pay:${proof.id}`,
+    );
     this.emails.ownerAlert(
       'payment_to_check',
       {
         orderId: view.id,
         orderNo: view.row.orderNo,
-        total: view.row.total,
+        total: due,
         shop: await this.shopName(),
       },
       `payment:${proof.id}`,
@@ -210,11 +217,14 @@ export class ReceiptsService {
     return view;
   }
 
-  /** A transfer still waiting for its money, in its first week, with room for one more photo. */
+  /**
+   * A transfer still waiting for its money, in its first week, with room for one more photo. Once a
+   * downpayment is in (T195) the shop collects the rest, so no more photos.
+   */
   private checkPayable(view: OrderView): void {
     const r = view.receipt;
     const fresh = Date.now() - new Date(r.placedAt).getTime() <= PROOF_DAYS * 86_400_000;
-    if (r.status !== 'placed' || r.paymentStatus !== 'unpaid' || !isTransfer(r.paymentMethod)) {
+    if (r.status !== 'placed' || r.paymentStatus !== 'unpaid' || !awaitsTransfer(r)) {
       throw new ApiFailure('order_not_payable', 409);
     }
     if (!fresh) throw new ApiFailure('order_not_payable', 409);

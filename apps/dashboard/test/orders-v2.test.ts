@@ -85,11 +85,15 @@ describe('Orders v2 rules (T54-T56)', () => {
       'ready',
     ]);
     // An unpaid transfer can't start at all.
-    expect(moveTargets(order({ paymentStatus: 'unpaid' }))).toEqual([]);
+    expect(moveTargets(order({ paymentStatus: 'unpaid', paidAmount: 0 }))).toEqual([]);
   });
 
   it('unpaid transfers wait, and leave the board when the pay window ends', () => {
-    const unpaid = order({ paymentStatus: 'unpaid', expiresAt: '2026-11-04T10:15:00.000Z' });
+    const unpaid = order({
+      paymentStatus: 'unpaid',
+      paidAmount: 0,
+      expiresAt: '2026-11-04T10:15:00.000Z',
+    });
     expect(awaitsTransfer(unpaid)).toBe(true);
     expect(awaitsTransfer(order({ paymentMethod: 'cash', paymentStatus: 'unpaid' }))).toBe(false);
     expect(payWindowOver(unpaid, '2026-11-04T10:14:59.000Z')).toBe(false);

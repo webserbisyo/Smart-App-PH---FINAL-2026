@@ -41,5 +41,7 @@ export function boardShape(o: OwnerOrder): BoardOrder {
     customerAvatar: null,
     source: o.source,
     paidAmount: o.paidAmount,
+    downpayment: o.downpayment,
+    balanceMethod: o.balanceMethod,
   };
 }

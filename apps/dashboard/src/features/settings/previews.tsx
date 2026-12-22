@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   closedTodayReason,
+  downpaymentAmount,
   formatPeso,
   imageSources,
   isTransfer,
@@ -22,6 +23,7 @@ import {
   words,
   type Closure,
   type OpeningRange,
+  type Downpayment,
   type PaymentAccount,
   type ShopFacts,
   type Storefront,
@@ -191,24 +193,36 @@ export function HoursPreview({
 /**
  * The checkout's "How do you want to pay?" for a pickup order (T156): the same icons, labels and
  * Recommended badge, and the picked way's details with its QR. Tap a way to see it; it starts on the
- * first transfer, so a QR just uploaded shows right away.
+ * first transfer, so a QR just uploaded shows right away. With a downpayment on (T195) it shows an order
+ * booked ahead: only ways to send money, the part to send now and the rest at pickup.
  */
 export function PaymentsPreview({
   slug,
   payments,
   sampleTotal,
+  downpayment,
   qrSrc,
 }: {
   slug: string;
   payments: readonly PaymentAccount[];
   sampleTotal: number;
+  // Asked for on orders booked ahead (T195): the preview becomes such an order.
+  downpayment: Downpayment | null;
   // The QR to show for an account: a photo just uploaded on this phone, or the saved one.
   qrSrc: (account: PaymentAccount) => string | null;
 }) {
   const W = settingsWords.payments;
   const C = words.checkout;
   // A pickup order: no cash on delivery; QR Ph only with its QR (checkout-rules, T107).
-  const shown = payments.filter((p) => p.method !== 'cod' && (p.method !== 'qr_ph' || p.qr));
+  const shown = payments.filter(
+    (p) =>
+      p.method !== 'cod' &&
+      (p.method !== 'qr_ph' || p.qr) &&
+      (downpayment === null || isTransfer(p.method)),
+  );
+  const sendNow = downpayment ? downpaymentAmount(downpayment, sampleTotal) : sampleTotal;
+  const later = sampleTotal - sendNow;
+  const D = words.shop.downpayment;
   const banks = shown.filter((p) => p.method === 'bank').length;
   const firstTransfer = shown.find((p) => isTransfer(p.method));
   const [picked, setPicked] = React.useState<string | null>(null);
@@ -220,7 +234,7 @@ export function PaymentsPreview({
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-col gap-0.5">
             <p className="text-base font-semibold text-foreground">{W.pvTitle}</p>
-            <p className="text-xs text-muted-foreground">{W.pvHint}</p>
+            <p className="text-xs text-muted-foreground">{downpayment ? W.pvBooked : W.pvHint}</p>
           </div>
           <ul className="flex flex-col gap-2">
             {shown.map((p) => (
@@ -258,11 +272,9 @@ export function PaymentsPreview({
               {current.accountNumber ? (
                 <PreviewRow label={C.accountNumber} value={current.accountNumber} />
               ) : null}
-              <PreviewRow
-                label={C.amountToPay}
-                value={C.sendExactly(formatPeso(sampleTotal))}
-                strong
-              />
+              {later > 0 ? <SplitRow label={D.orderTotal} amount={sampleTotal} /> : null}
+              <PreviewRow label={C.amountToPay} value={C.sendExactly(formatPeso(sendNow))} strong />
+              {later > 0 ? <SplitRow label={D.rest('pickup')} amount={later} strong /> : null}
               {qr ? (
                 <div className="flex justify-center rounded-2xl bg-paper p-3 ring-1 ring-foreground/8">
                   <img
@@ -287,6 +299,25 @@ export function PaymentsPreview({
         </CardContent>
       </Card>
     </Themed>
+  );
+}
+
+function SplitRow({
+  label,
+  amount,
+  strong = false,
+}: {
+  label: string;
+  amount: number;
+  strong?: boolean;
+}) {
+  return (
+    <p className="flex justify-between gap-3 px-3.5 py-1 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={cn('text-foreground tabular-nums', strong && 'font-semibold')}>
+        {formatPeso(amount)}
+      </span>
+    </p>
   );
 }
 

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Put } from '@nestjs/comm
 import {
   CentavosSchema,
   DeliverySettingsSchema,
+  DownpaymentSchema,
   HoursSettingsSchema,
   NotificationPrefsSchema,
   OrderingSettingsSchema,
@@ -15,7 +16,6 @@ import {
   type OrderingSettings,
   type OwnerProfile,
   type OwnerSettings,
-  type PaymentSettings,
   type SaveProfileInput,
   type ShopFacts,
 } from '@smartapp/core';
@@ -23,7 +23,7 @@ import { z } from 'zod';
 import type { CallerUser } from '../auth/caller.js';
 import { Can, CurrentUser, NotInHelp } from '../auth/decorators.js';
 import { AccountDeleteService } from './account-delete.service.js';
-import { SettingsService } from './settings.service.js';
+import { SettingsService, type SavePaymentsInput } from './settings.service.js';
 
 // The last order type and the last way to pay have their own codes (last_order_type, last_payment_method),
 // so an empty list passes the shape check here and the service answers it.
@@ -31,6 +31,8 @@ const OrderingInputSchema = OrderingSettingsSchema.extend({ orderTypes: z.array(
 const PaymentsInputSchema = z.object({
   payments: z.array(PaymentAccountSchema),
   codMaxTotal: CentavosSchema.nullable(),
+  // Left out by a dashboard opened before T195: what the shop has stays.
+  downpayment: DownpaymentSchema.nullable().optional(),
 });
 
 /** api.md "Settings (owner)": one read, one save per section (T64 to T68). */
@@ -80,7 +82,7 @@ export class SettingsController {
   // Where customers send money: only the owner changes it, never help mode (T132, audit S5).
   @NotInHelp()
   savePayments(
-    @Body({ schema: PaymentsInputSchema }) body: PaymentSettings,
+    @Body({ schema: PaymentsInputSchema }) body: SavePaymentsInput,
   ): Promise<OwnerSettings> {
     return this.settings.savePayments(body);
   }

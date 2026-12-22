@@ -436,7 +436,11 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         }),
       },
       delivery: sf.delivery,
-      payments: { payments: sf.payments, codMaxTotal: sf.codMaxTotal },
+      payments: {
+        payments: sf.payments,
+        codMaxTotal: sf.codMaxTotal,
+        downpayment: sf.downpayment,
+      },
       booked: bookedCounts(s),
     });
   }
@@ -941,6 +945,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
           fail('invalid_input', 400, Object.fromEntries(missing.map((p) => [p.id, ['missing']])));
         s.shop.storefront.payments = parsed.data.payments;
         s.shop.storefront.codMaxTotal = parsed.data.codMaxTotal;
+        s.shop.storefront.downpayment = parsed.data.downpayment;
         return settingsOf(s);
       });
     },

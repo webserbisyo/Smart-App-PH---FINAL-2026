@@ -31,7 +31,7 @@ Smart App PH gives each small Philippine shop, food or retail, its own installab
 ## 4. Scope
 
 - In MVP A: every page in `features.md`.
-- Not in MVP A (MVP B, `B-full.md`): POS, shifts, staff and roles, promos, dine-in QR, shipping, deposits, recurring orders, full reports, custom domains, online payment gateways, native app.
+- Not in MVP A (MVP B, `B-full.md`): POS, shifts, staff and roles, promos, dine-in QR, shipping, recurring orders, full reports, custom domains, online payment gateways, native app.
 - Limitations at launch: payments are checked by hand; order slips are not BIR official receipts; iPhone users add the app to the home screen themselves; delivery is booked by the owner in the rider's app; no stock counts (Sold out today and daily limits instead, N26).
 
 ## 5. Users and roles

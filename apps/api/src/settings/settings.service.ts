@@ -46,12 +46,18 @@ import {
   tenants,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
+import { downpaymentColumns, downpaymentOf } from '../public/downpayment-columns.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 
 // Orders still to come (Settings warns what stays booked when an order type goes off).
 const OPEN_STATUSES = ['placed', 'preparing', 'ready', 'out_for_delivery'];
 const TRANSFER_METHODS = ['gcash', 'maya', 'bank', 'qr_ph'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ways to pay, as saved. `downpayment` left out keeps what the shop has (T195). */
+export type SavePaymentsInput = Omit<PaymentSettings, 'downpayment'> & {
+  downpayment?: PaymentSettings['downpayment'] | undefined;
+};
 
 /** "09:00:00" from Postgres to our "09:00". */
 function clock(value: string): string {
@@ -205,7 +211,7 @@ export class SettingsService {
         zones: zones.map((z) => ({ id: z.id, name: z.name, fee: z.fee, etaText: z.etaText })),
         freeDeliveryFrom: s.freeDeliveryFrom,
       },
-      payments: { payments, codMaxTotal: s.codMaxTotal },
+      payments: { payments, codMaxTotal: s.codMaxTotal, downpayment: downpaymentOf(s) },
       booked: {
         pickup: booked.find((b) => b.type === 'pickup')?.n ?? 0,
         delivery: booked.find((b) => b.type === 'delivery')?.n ?? 0,
@@ -395,7 +401,7 @@ export class SettingsService {
    * owner removed is kept as removed, because old orders point at it. A new account gets a new id (a sample
    * id like "gcash-1" from the screen is new). The QR must be one of this shop's confirmed QR uploads.
    */
-  async savePayments(input: PaymentSettings): Promise<OwnerSettings> {
+  async savePayments(input: SavePaymentsInput): Promise<OwnerSettings> {
     const shopId = this.db.shopId;
     if (input.payments.length === 0) throw new ApiFailure('last_payment_method', 400);
     const parsed = PaymentAccountsSchema.safeParse(input.payments);
@@ -457,7 +463,11 @@ export class SettingsService {
     }
     await this.db.tx
       .update(shopSettings)
-      .set({ codMaxTotal: input.codMaxTotal, updatedAt: sql`now()` })
+      .set({
+        codMaxTotal: input.codMaxTotal,
+        ...(input.downpayment === undefined ? {} : downpaymentColumns(input.downpayment)),
+        updatedAt: sql`now()`,
+      })
       .where(eq(shopSettings.tenantId, shopId));
     // What customers see changed (hours, delivery, ways to pay...): the storefront reads it again (R8).
     await this.pages.shopChanged();

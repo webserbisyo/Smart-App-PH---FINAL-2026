@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   PROOFS_PER_ORDER,
+  amountDueNow,
   errorWords,
   formatClock,
   formatPeso,
@@ -408,7 +409,10 @@ export function ChatThread({
         <Line icon={<ReceiptTextIcon />}>{W.placed(whenAnyDay(order.placedAt, today))}</Line>
         {isTransfer(order.paymentMethod) ? (
           <ShopLine
-            text={W.payAsk(formatPeso(order.total), words.shop.paymentMethod[order.paymentMethod])}
+            text={W.payAsk(
+              formatPeso(order.downpayment ?? order.total),
+              words.shop.paymentMethod[order.paymentMethod],
+            )}
             at={null}
           />
         ) : null}
@@ -448,7 +452,8 @@ export function ChatFooter({
   const approve = useAsyncAction();
   const [rejecting, setRejecting] = React.useState(false);
   const [reason, setReason] = React.useState('');
-  const amount = formatPeso(order.total);
+  // The downpayment on an order booked ahead (T195), else the total.
+  const amount = formatPeso(amountDueNow(order));
   const used = detail?.proofs.length ?? 0;
   const fail = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
 

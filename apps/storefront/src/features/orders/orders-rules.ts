@@ -1,7 +1,7 @@
 // My orders (T11): which orders are active, the next step in words, and the rows kept on the phone.
 import {
+  awaitsTransfer,
   isFinal,
-  isTransfer,
   minutesUntil,
   vocab,
   words,
@@ -62,6 +62,7 @@ export function rowFromReceipt(receipt: OrderReceipt, items: readonly Item[]): O
       })
       .slice(0, 3),
     paymentMethod: receipt.paymentMethod,
+    paidAmount: receipt.paidAmount,
     expiresAt: receipt.expiresAt,
     ratingStars: receipt.rating?.stars ?? null,
   };
@@ -72,7 +73,7 @@ export function nextStep(row: OrderRow, kind: ShopKind, now: string | null): str
   const W = words.orders.next;
   switch (row.status) {
     case 'placed': {
-      if (isTransfer(row.paymentMethod) && row.paymentStatus === 'unpaid') {
+      if (awaitsTransfer(row) && row.paymentStatus === 'unpaid') {
         if (!row.expiresAt || !now) return W.uploadProof;
         return W.payWithin(Math.max(1, minutesUntil(row.expiresAt, now)));
       }

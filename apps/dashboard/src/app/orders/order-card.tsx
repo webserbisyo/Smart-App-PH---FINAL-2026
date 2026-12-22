@@ -32,9 +32,9 @@ const LINE_CAP = 3;
 /** The payment chip: method + state, icon + word + colour. */
 export type PaymentChipOrder = Pick<
   BoardOrder,
-  'status' | 'paymentStatus' | 'paymentMethod' | 'expiresAt'
+  'status' | 'paymentStatus' | 'paymentMethod' | 'expiresAt' | 'paidAmount'
 > &
-  Partial<Pick<BoardOrder, 'paidAmount' | 'total'>>;
+  Partial<Pick<BoardOrder, 'total'>>;
 
 // Long payment words shrink with an ellipsis instead of pushing out of a narrow card.
 const CHIP_FIT = 'max-w-full min-w-0';
@@ -43,8 +43,8 @@ export function PaymentChip({ order, now }: { order: PaymentChipOrder; now: Date
   const method = words.shop.paymentMethod[order.paymentMethod];
   // A part payment (a deposit, T111): what is still to collect, in yellow so it gets noticed (T113).
   const due =
-    order.paymentStatus === 'unpaid' && order.total !== undefined && (order.paidAmount ?? 0) > 0
-      ? balanceOf({ total: order.total, paidAmount: order.paidAmount ?? 0 }).due
+    order.paymentStatus === 'unpaid' && order.total !== undefined && order.paidAmount > 0
+      ? balanceOf({ total: order.total, paidAmount: order.paidAmount }).due
       : 0;
   if (order.paymentStatus === 'paid') {
     return (

@@ -7,6 +7,7 @@ import {
   CircleXIcon,
   PencilIcon,
   ExternalLinkIcon,
+  HandCoinsIcon,
   MoreHorizontalIcon,
   PrinterIcon,
   ImageDownIcon,
@@ -111,6 +112,7 @@ import {
   ChangeTimeHeader,
   useChangeTime,
 } from './change-time.js';
+import { RecordPayment } from './record-payment.js';
 import { WhenRow } from './when-row.js';
 import { CustomerSection, ItemsSection, PaymentSection, PayBy, Section } from './order-sections.js';
 import { ChatFooter, ChatHeader, ChatThread, chatWaits, scrollBox } from '@/app/orders/order-chat';
@@ -866,6 +868,7 @@ function PanelFooter({
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const [reasonKey, setReasonKey] = React.useState<CancelReasonKey>('sold_out');
   const [otherText, setOtherText] = React.useState('');
+  const [collecting, setCollecting] = React.useState(false);
   const action = cardAction(order);
   const targets = moveTargets(order);
   const w = ordersWords.detail;
@@ -901,6 +904,18 @@ function PanelFooter({
       >
         {ordersWords.buttons.paidAndDone}
       </AsyncButton>
+    );
+  }
+  if (action.kind === 'collect') {
+    main = (
+      <Button
+        disabled={!online}
+        onClick={() => setCollecting(true)}
+        className="h-12 flex-1 gap-2 text-base font-semibold tabular-nums md:h-11"
+      >
+        <HandCoinsIcon aria-hidden="true" />
+        {w.record.collect(formatPeso(action.due))}
+      </Button>
     );
   }
   const waits = chatWaits(order);
@@ -1033,6 +1048,7 @@ function PanelFooter({
       )}
 
       {printer.node}
+      <RecordPayment order={order} slug={slug} open={collecting} onOpenChange={setCollecting} />
 
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>

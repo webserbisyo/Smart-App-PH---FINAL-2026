@@ -241,6 +241,20 @@ export const PublicStampCardSchema = z.object({
 });
 export type PublicStampCard = z.infer<typeof PublicStampCardSchema>;
 
+// T195: how much of a booked order is paid ahead: a share of the total, or a fixed amount in centavos.
+export const DOWNPAYMENT_KINDS = ['percent', 'amount'] as const;
+export const DownpaymentKindEnum = z.enum(DOWNPAYMENT_KINDS);
+export type DownpaymentKind = z.infer<typeof DownpaymentKindEnum>;
+export const DOWNPAYMENT_PERCENT = { min: 5, max: 95 } as const;
+export const DownpaymentSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('percent'),
+    value: z.number().int().min(DOWNPAYMENT_PERCENT.min).max(DOWNPAYMENT_PERCENT.max),
+  }),
+  z.object({ kind: z.literal('amount'), value: CentavosSchema.min(100) }),
+]);
+export type Downpayment = z.infer<typeof DownpaymentSchema>;
+
 export const StorefrontSchema = z.object({
   slug: z.string().min(1).max(40),
   info: ShopInfoSchema,
@@ -257,6 +271,8 @@ export const StorefrontSchema = z.object({
   ordersPerSlot: z.number().int().min(1).max(50).nullable().default(null),
   payments: PaymentAccountsSchema,
   codMaxTotal: CentavosSchema.nullable(),
+  // Null = off (T195): every order is paid in full, as before.
+  downpayment: DownpaymentSchema.nullable().default(null),
   delivery: DeliverySettingsSchema,
   stampCard: PublicStampCardSchema,
   membersCount: z.number().int().min(0),

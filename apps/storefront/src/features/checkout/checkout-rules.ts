@@ -1,4 +1,5 @@
 import {
+  asksDownpayment,
   CustomerEmailSchema,
   closedShopWords,
   formatClock,
@@ -36,15 +37,20 @@ export interface PaymentOption {
  * - Order type: cash (walk-in, pickup), COD (delivery only), transfers (all).
  * - COD limit: over limit disables COD with alert message.
  * - Recommended badge: on the shop's first configured transfer method.
+ * - Downpayment (T195): an order booked for later at a shop that asks for one is paid ahead, so only
+ *   the ways to send money show.
  */
 export function resolvePaymentOptions(
-  sf: Pick<Storefront, 'payments' | 'codMaxTotal'>,
+  sf: Pick<Storefront, 'payments' | 'codMaxTotal' | 'downpayment'>,
   type: OrderType,
   totalCentavos: number,
+  scheduledAt: string | null = null,
 ): PaymentOption[] {
   let firstTransferSeen = false;
   // With two or more banks, each shows by its bank so the customer picks which (T84).
   const banks = sf.payments.filter((p) => p.method === 'bank').length;
+
+  const paidAhead = asksDownpayment(sf, scheduledAt);
 
   const results: PaymentOption[] = [];
 
@@ -53,6 +59,10 @@ export function resolvePaymentOptions(
     const isCod = method === 'cod';
     const isCash = method === 'cash';
     const transfer = isTransfer(method);
+
+    if (paidAhead && !transfer) {
+      continue;
+    }
 
     // Cash is only for walk-in and pickup
     if (isCash && type === 'delivery') {

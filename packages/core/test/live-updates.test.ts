@@ -9,10 +9,12 @@ import {
 
 describe('Live updates (T147)', () => {
   it('a payment is on the move while a transfer waits or a photo waits for the check', () => {
-    const open = { status: 'placed', paymentMethod: 'gcash' } as const;
+    const open = { status: 'placed', paymentMethod: 'gcash', paidAmount: 0 } as const;
     expect(paymentInMotion({ ...open, paymentStatus: 'unpaid' })).toBe(true);
     expect(paymentInMotion({ ...open, paymentStatus: 'pending' })).toBe(true);
     expect(paymentInMotion({ ...open, paymentStatus: 'paid' })).toBe(false);
+    // A downpayment is in (T195): the rest is collected by hand, so nothing is on the move.
+    expect(paymentInMotion({ ...open, paymentStatus: 'unpaid', paidAmount: 5000 })).toBe(false);
     // Cash waits for the counter, not a photo; a finished order never asks again.
     expect(paymentInMotion({ ...open, paymentMethod: 'cash', paymentStatus: 'unpaid' })).toBe(
       false,

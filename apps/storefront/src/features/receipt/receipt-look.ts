@@ -7,6 +7,7 @@ import {
   CircleCheckIcon,
   CircleXIcon,
   CookingPotIcon,
+  HandCoinsIcon,
   HourglassIcon,
   PackageOpenIcon,
   ReceiptTextIcon,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   formatPeso,
+  isPartPaid,
   isTransfer,
   vocab,
   words,
@@ -75,8 +77,11 @@ export function statusChip(status: OrderStatus): ReceiptChip {
 }
 
 export function paymentChip(
-  order: Pick<OrderReceipt, 'paymentMethod' | 'paymentStatus'>,
+  order: Pick<OrderReceipt, 'paymentMethod' | 'paymentStatus' | 'paidAmount'>,
 ): ReceiptChip {
+  // A downpayment is in (T195): blue, not the amber of an order nobody paid.
+  if (isPartPaid(order))
+    return { label: words.shop.paymentStatus.part, icon: HandCoinsIcon, tone: 'info-light' };
   const label =
     order.paymentStatus === 'unpaid' && order.paymentMethod === 'cod'
       ? words.shop.paymentStatus.unpaidCod
@@ -103,7 +108,7 @@ export function receiptHero(order: OrderReceipt, kind: ShopKind, justPlaced: boo
             hint: words.shop.thread.cancelled(order.cancelReason ?? words.receipt.cancelledByShop),
           };
     case 'placed': {
-      const unpaid = transfer && order.paymentStatus === 'unpaid';
+      const unpaid = transfer && order.paymentStatus === 'unpaid' && order.paidAmount === 0;
       if (justPlaced)
         return {
           art: 'placed',
