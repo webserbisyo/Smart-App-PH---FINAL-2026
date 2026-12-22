@@ -129,11 +129,19 @@ for (const size of SIZES) {
       await expect(page.getByTestId('offline-chip')).toContainText('5 not sent');
 
       // Log out waits (11A): the dialog says why and opens the list.
-      await page
-        .getByRole('button', { name: /^Account menu$|Owner · / })
-        .first()
-        .click();
-      await page.getByRole('menuitem', { name: 'Log out' }).click();
+      if (size.width < 768) {
+        // T192: on a phone the owner's picture opens Your shop, and Log out is its last row. New order
+        // has no picture, so go back to a page of the dock first.
+        await page.getByRole('button', { name: 'Back' }).click();
+        await page.getByRole('button', { name: 'Your shop' }).click();
+        await page.getByRole('button', { name: /^Log out/ }).click();
+      } else {
+        await page
+          .getByRole('button', { name: /^Account menu$|Owner · / })
+          .first()
+          .click();
+        await page.getByRole('menuitem', { name: 'Log out' }).click();
+      }
       await expect(page.getByRole('alertdialog')).toContainText('5 offline sales are not sent');
       await shot(page, 'e8-5-logout-guard');
       await page.getByRole('alertdialog').getByRole('button', { name: 'Send now' }).click();
