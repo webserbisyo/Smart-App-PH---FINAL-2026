@@ -61,7 +61,7 @@ export function ComingCard({
           variant="link"
           className="-my-1 h-11 px-0 font-bold md:h-9"
           nativeButton={false}
-          render={<Link to="/orders" search={{ view: 'calendar' }} />}
+          render={<Link to="/orders" search={{ view: 'bookings' }} />}
         >
           {W.calendar}
         </Button>

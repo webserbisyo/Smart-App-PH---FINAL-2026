@@ -12,6 +12,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import {
+  ORDER_REASON_MAX,
   PROOFS_PER_ORDER,
   amountDueNow,
   errorWords,
@@ -311,12 +312,14 @@ export function ChatThread({
   const end = React.useRef<HTMLDivElement>(null);
   const markSeen = useMarkChatSeen(slug).mutate;
   const seenFor = React.useRef<string | null>(null);
-  const unseen = detail?.messages.some((m) => m.from === 'customer' && m.seenAt === null) ?? false;
+  // The newest message the customer sent that nobody opened: one more while the chat is open counts too.
+  const unseen =
+    detail?.messages.filter((m) => m.from === 'customer' && m.seenAt === null).at(-1)?.id ?? null;
   const count = detail?.messages.length ?? 0;
 
   React.useEffect(() => {
-    if (!active || !unseen || seenFor.current === order.id) return;
-    seenFor.current = order.id;
+    if (!active || unseen === null || seenFor.current === unseen) return;
+    seenFor.current = unseen;
     markSeen({ orderId: order.id });
   }, [active, unseen, order.id, markSeen]);
 
@@ -539,7 +542,7 @@ export function ChatFooter({
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={2}
-          maxLength={300}
+          maxLength={ORDER_REASON_MAX}
           className="text-base md:text-sm"
           aria-label={W.reasonLabel}
         />

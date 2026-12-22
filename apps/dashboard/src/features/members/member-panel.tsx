@@ -128,7 +128,8 @@ export function MemberPanel(props: MemberPanelProps) {
   const header = <PanelHeader row={head} onClose={docked ? undefined : onClose} />;
   const footer = detail ? <PanelFooter key={detail.id} {...props} member={detail} /> : undefined;
   const body = detail ? (
-    <PanelBody {...props} member={detail} />
+    // Another member starts fresh: an open note or fix never carries over (T199).
+    <PanelBody key={detail.id} {...props} member={detail} />
   ) : query.isError ? (
     <div className="flex flex-col items-center gap-3 p-8 text-center">
       <p className="text-sm text-muted-foreground">

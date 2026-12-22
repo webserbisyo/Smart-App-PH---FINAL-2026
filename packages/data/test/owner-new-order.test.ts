@@ -142,6 +142,60 @@ describe('New order and Edit order (T111)', () => {
     ).toBe('order_changed');
   });
 
+  it('an edit that sends no address keeps it; a booking taken off is due from now (T199)', async () => {
+    const { store } = testStore(mnl('2026-10-26 12:00'));
+    const [one, two] = await simpleItems(store);
+    const payload: OwnerOrderPayload = {
+      ...walkIn([one]),
+      type: 'delivery',
+      paymentMethod: 'cod',
+      scheduledAt: mnl('2026-10-28 15:00'),
+      override: true,
+      delivery: {
+        spot: null,
+        zoneId: null,
+        addressLine: '12 Mabini St',
+        houseNo: 'Unit 4',
+        floor: null,
+        landmark: 'Blue gate',
+      },
+      deliveryFee: 5000,
+    };
+    const made = await store.ownerOrders.createOwnerOrder({
+      slug,
+      input: {
+        payload,
+        pay: { kind: 'unpaid', amount: null },
+        handedOver: false,
+        clientKey: 'delivery-key-0199',
+      },
+    });
+    const { orderId } = made;
+    const before = await store.ownerOrders.getOrderDetail({ slug, orderId });
+    expect(before.deliveryAddress).toBe('Unit 4, 12 Mabini St, Blue gate');
+
+    const kept = await store.ownerOrders.editOrder({
+      slug,
+      orderId,
+      input: {
+        version: before.version,
+        payload: { ...payload, lines: [one, two], delivery: null },
+      },
+    });
+    expect(kept.deliveryAddress).toBe(before.deliveryAddress);
+    expect(kept.dueAt).toBe(before.dueAt);
+
+    const asap = await store.ownerOrders.editOrder({
+      slug,
+      orderId,
+      input: {
+        version: kept.version,
+        payload: { ...payload, scheduledAt: null, delivery: null },
+      },
+    });
+    expect(asap.startBy).toBe(mnl('2026-10-26 12:00'));
+  });
+
   it('a smaller order after paying shows change to give back until it is marked given back', async () => {
     const { store } = testStore(mnl('2026-10-26 12:00'));
     const [one, two] = await simpleItems(store);

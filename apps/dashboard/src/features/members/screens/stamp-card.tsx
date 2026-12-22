@@ -655,7 +655,12 @@ function StatusSection({ status, online }: { status: StampCardStatus; online: bo
           durationMs: 10_000,
           action: {
             label: membersWords.toast.undo,
-            onClick: () => void setStatus.mutateAsync({ status: from }),
+            onClick: () =>
+              void setStatus
+                .mutateAsync({ status: from })
+                .catch((err: unknown) =>
+                  notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
+                ),
           },
         }),
       )

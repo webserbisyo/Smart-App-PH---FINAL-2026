@@ -26,7 +26,9 @@ import {
   isFinal,
   manilaDate,
   moveTargets,
+  ORDER_REASON_MAX,
   ordersWords,
+  OWNER_NOTE_MAX,
   statusStage,
   timelineSteps,
   words,
@@ -64,7 +66,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@smartapp/ui/components/dropdown-menu';
-import { Field, FieldLabel } from '@smartapp/ui/components/field';
+import { Field, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
 import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -636,6 +638,9 @@ function DeliverySection({
   const action = useAsyncAction();
   const [form, setForm] = React.useState({ name: '', phone: '', provider: '', url: '' });
   const w = ordersWords.detail;
+  // A phone number or delivery service belongs to a rider, so it needs the rider's name (T199).
+  const nameMissing =
+    form.name.trim() === '' && (form.phone.trim() !== '' || form.provider.trim() !== '');
 
   const startEdit = () => {
     setForm({
@@ -654,7 +659,7 @@ function DeliverySection({
         detail ? (
           <Button variant="ghost" onClick={startEdit} className="h-9 gap-1.5 text-primary">
             <TruckIcon aria-hidden="true" />
-            {detail.rider ? w.editRider : w.addRider}
+            {detail.rider || detail.trackingUrl ? w.editRider : w.addRider}
           </Button>
         ) : null
       }
@@ -670,18 +675,19 @@ function DeliverySection({
               <p className="text-muted-foreground">
                 {[detail.rider.provider, detail.rider.phone].filter(Boolean).join(' · ')}
               </p>
-              {detail.trackingUrl ? (
-                <a
-                  href={detail.trackingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                >
-                  {w.trackDelivery}
-                  <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                </a>
-              ) : null}
             </div>
+          ) : null}
+          {/* The link shows with or without a rider's name (T199). */}
+          {detail.trackingUrl ? (
+            <a
+              href={detail.trackingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline md:min-h-9"
+            >
+              {w.trackDelivery}
+              <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+            </a>
           ) : null}
         </>
       ) : loading ? (
@@ -698,15 +704,16 @@ function DeliverySection({
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!detail) return;
+            if (!detail || nameMissing) return;
             action
               .run(async () => {
+                // All four go every time: an emptied box takes that detail off (T199).
                 await save.mutateAsync({
                   orderId: detail.id,
-                  ...(form.name.trim() ? { riderName: form.name.trim() } : {}),
-                  ...(form.phone.trim() ? { riderPhone: form.phone.trim() } : {}),
-                  ...(form.provider.trim() ? { provider: form.provider.trim() } : {}),
-                  ...(form.url.trim() ? { trackingUrl: form.url.trim() } : {}),
+                  riderName: form.name.trim(),
+                  riderPhone: form.phone.trim(),
+                  provider: form.provider.trim(),
+                  trackingUrl: form.url.trim(),
                 });
                 notify({ title: w.deliverySaved, tone: 'success' });
                 setOpen(false);
@@ -718,22 +725,28 @@ function DeliverySection({
         >
           {(
             [
-              ['name', w.riderName, w.riderNamePlaceholder, 'text'],
-              ['phone', w.riderPhone, w.riderPhonePlaceholder, 'tel'],
-              ['provider', w.provider, w.providerPlaceholder, 'text'],
-              ['url', w.trackingUrl, w.trackingUrlPlaceholder, 'url'],
+              ['name', w.riderName, w.riderNamePlaceholder, 'text', 60],
+              ['phone', w.riderPhone, w.riderPhonePlaceholder, 'tel', 20],
+              ['provider', w.provider, w.providerPlaceholder, 'text', 40],
+              ['url', w.trackingUrl, w.trackingUrlPlaceholder, 'url', 500],
             ] as const
-          ).map(([key, label, placeholder, type]) => (
-            <Field key={key}>
+          ).map(([key, label, placeholder, type, max]) => (
+            <Field key={key} data-invalid={(key === 'name' && nameMissing) || undefined}>
               <FieldLabel htmlFor={`rider-${key}`}>{label}</FieldLabel>
               <Input
                 id={`rider-${key}`}
                 type={type}
                 value={form[key]}
                 placeholder={placeholder}
+                maxLength={max}
+                aria-invalid={(key === 'name' && nameMissing) || undefined}
+                aria-describedby={key === 'name' && nameMissing ? 'rider-name-error' : undefined}
                 onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))}
                 className="h-11 text-base md:h-9 md:text-sm"
               />
+              {key === 'name' && nameMissing ? (
+                <FieldError id="rider-name-error">{w.riderNameMissing}</FieldError>
+              ) : null}
             </Field>
           ))}
           <ResponsiveDialogFooter>
@@ -773,6 +786,7 @@ function NoteSection({ order, slug }: { order: BoardOrder; slug: string }) {
         onChange={(e) => setNote(e.target.value)}
         placeholder={w.ownerNotePlaceholder}
         aria-label={ordersWords.panel.noteSection}
+        maxLength={OWNER_NOTE_MAX}
         rows={2}
         className="text-base md:text-sm"
       />
@@ -1081,6 +1095,7 @@ function PanelFooter({
               onChange={(e) => setOtherText(e.target.value)}
               placeholder={w.cancelOtherPlaceholder}
               aria-label={w.cancelOther}
+              maxLength={ORDER_REASON_MAX}
               rows={2}
               className="text-base md:text-sm"
             />

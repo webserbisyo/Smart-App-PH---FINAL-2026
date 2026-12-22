@@ -376,12 +376,19 @@ function Composer({
     phones > 0 &&
     wordsOk &&
     whenProblem === null;
-  const canDraft = online && wordsOk && form.title.trim().length > 0;
+  // A draft keeps the whole words, so it needs both boxes and their limits too (T199).
+  const canDraft =
+    online &&
+    wordsOk &&
+    form.title.trim().length > 0 &&
+    form.body.trim().length > 0 &&
+    titleLen <= NEWS_TITLE_MAX &&
+    bodyLen <= NEWS_BODY_MAX;
 
   const input = (mode: 'draft' | 'now' | 'later') => ({
     id: editing?.id ?? null,
-    title: form.title.trim().slice(0, NEWS_TITLE_MAX),
-    body: form.body.trim().slice(0, NEWS_BODY_MAX),
+    title: form.title.trim(),
+    body: form.body.trim(),
     imageUrl: form.photo,
     link: form.link.kind === 'item' ? form.link : { kind: form.link.kind, itemId: null },
     audience: form.audience,

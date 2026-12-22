@@ -2,6 +2,9 @@
 
 import { SparklesIcon } from 'lucide-react';
 import type { PublicStampCard } from '@smartapp/core';
+import { useMyAccount, useNow } from '@smartapp/data';
+import { earnedInPeriod } from '../../rewards/rewards-rules';
+import { useShop } from '../../shell/components/shop-context';
 import { stampProgressDecision } from '../basket-rules';
 
 export interface BasketStampProgressProps {
@@ -10,7 +13,11 @@ export interface BasketStampProgressProps {
 }
 
 export function BasketStampProgress({ stampCard, subtotal }: BasketStampProgressProps) {
-  const decision = stampProgressDecision(stampCard, subtotal);
+  const { slug } = useShop();
+  const history = useMyAccount(slug).data?.history ?? [];
+  const now = useNow();
+  const earned = earnedInPeriod(stampCard.rule, history, now);
+  const decision = stampProgressDecision(stampCard, subtotal, earned);
   if (!decision) return null;
 
   return (

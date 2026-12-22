@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { OrderEvent } from '@smartapp/core';
+import type { LedgerEntry, OrderEvent } from '@smartapp/core';
 import {
   buildMessengerUrl,
   formatCountdown,
   formatManilaTime,
   formatOrderNumber,
   isOrderCancelled,
+  proofWaits,
   readyAboutAt,
+  receiptStamp,
   resolveReceiptSteps,
 } from './receipt-rules';
 
@@ -177,6 +179,7 @@ describe('resolveReceiptSteps', () => {
       status: 'preparing',
       scheduledAt: null,
       placedAt: '2026-10-25T04:00:00.000Z',
+      startBy: '2026-10-25T04:00:00.000Z',
       events: [{ status: 'preparing', at: '2026-10-25T04:05:00.000Z' }],
       paymentMethod: 'cash',
       paymentStatus: 'unpaid',
@@ -191,6 +194,13 @@ describe('resolveReceiptSteps', () => {
       readyAboutAt({ ...order, paymentMethod: 'gcash', paymentStatus: 'pending' }, 20),
     ).toBeNull();
     expect(readyAboutAt({ ...order, scheduledAt: '2026-10-25T08:00:00.000Z' }, 20)).toBeNull();
+    // A booking the shop changed to as soon as possible counts from then, not from the day it was placed.
+    expect(
+      readyAboutAt(
+        { ...order, status: 'placed', events: [], startBy: '2026-10-27T02:00:00.000Z' },
+        20,
+      ),
+    ).toBe('2026-10-27T02:20:00.000Z');
   });
 
   it('marks every step done once the order is completed', () => {
@@ -220,5 +230,38 @@ describe('formatManilaTime and isOrderCancelled', () => {
     expect(isOrderCancelled('expired')).toBe(true);
     expect(isOrderCancelled('completed')).toBe(false);
     expect(isOrderCancelled('placed')).toBe(false);
+  });
+});
+
+describe('proofWaits (T199)', () => {
+  it('waits from the moment the photo is sent, then follows the order', () => {
+    expect(proofWaits('unpaid', 0, null)).toBe(false);
+    // Just sent: the order on this phone has not caught up yet.
+    expect(proofWaits('unpaid', 0, 0)).toBe(true);
+    expect(proofWaits('pending', 1, 0)).toBe(true);
+    // The shop said no: the customer can send another photo without closing the chat.
+    expect(proofWaits('unpaid', 1, 0)).toBe(false);
+  });
+});
+
+describe('receiptStamp (T199)', () => {
+  const entry = (kind: LedgerEntry['kind'], orderNo: number): LedgerEntry => ({
+    kind,
+    delta: 1,
+    reasonCategory: null,
+    orderNo,
+    at: '2026-10-25T04:00:00.000Z',
+  });
+
+  it('says earned only when this order really earned one', () => {
+    expect(receiptStamp(12, true, [entry('earned', 12)], true)).toBe('earned');
+    expect(receiptStamp(12, true, [entry('earned', 11)], true)).toBeNull();
+    expect(receiptStamp(12, true, [], false)).toBeNull();
+  });
+
+  it('an open order: on its way, or the limit is reached', () => {
+    expect(receiptStamp(12, false, [entry('pending', 12)], false)).toBe('pending');
+    expect(receiptStamp(12, false, [entry('earned', 11)], true)).toBe('limit');
+    expect(receiptStamp(12, false, [], false)).toBeNull();
   });
 });

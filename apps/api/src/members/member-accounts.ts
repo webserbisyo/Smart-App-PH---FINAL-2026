@@ -6,6 +6,7 @@ import {
   ManualReasonEnum,
   MemberAccountSchema,
   memberQrUrl,
+  ordersEarning,
   OwnerAvatarSchema,
   RewardClaimSchema,
   ClaimStatusEnum,
@@ -108,11 +109,11 @@ export class MemberAccounts {
     const undone = new Set(entries.rows.flatMap((e) => (e.undoes_id ? [e.undoes_id] : [])));
     const balance = entries.rows.reduce((sum, e) => sum + Number(e.delta), 0);
 
-    const pending =
+    const open =
       card.status === 'on'
         ? (
-            await this.db.tx.execute<{ order_no: number; placed_at: string }>(sql`
-            select o.order_no, o.placed_at from public.orders o
+            await this.db.tx.execute<{ order_no: number; placed_at: string; due_at: string }>(sql`
+            select o.order_no, o.placed_at, o.due_at from public.orders o
             where o.tenant_id = ${shopId} and o.member_id = ${member.id}
               and o.status in (${sql.join(
                 OPEN.map((s) => sql`${s}`),
@@ -125,6 +126,18 @@ export class MemberAccounts {
             order by o.placed_at desc`)
           ).rows
         : [];
+
+    // Only the ones the card's limit still lets through ("1 a day"), so the card never promises more (T199).
+    const pending = ordersEarning(
+      card.rule,
+      open.map((o) => ({
+        orderNo: Number(o.order_no),
+        placedAt: iso(o.placed_at),
+        dueAt: iso(o.due_at),
+      })),
+      entries.rows.filter((e) => e.kind === 'earned').map((e) => iso(e.created_at)),
+      new Date(),
+    );
 
     const history = [
       ...entries.rows
@@ -140,8 +153,8 @@ export class MemberAccounts {
         kind: 'pending' as const,
         delta: 1,
         reasonCategory: null,
-        orderNo: Number(o.order_no),
-        at: iso(o.placed_at),
+        orderNo: o.orderNo,
+        at: o.placedAt,
       })),
     ].sort((a, b) => b.at.localeCompare(a.at));
 

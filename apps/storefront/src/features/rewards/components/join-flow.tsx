@@ -38,16 +38,19 @@ import { Input } from '@smartapp/ui/components/input';
 import { MaskInput } from '@smartapp/ui/components/mask-input';
 import { Pending } from '@smartapp/ui/components/pending';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
+import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { AsyncButton } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
-import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { useShop } from '../../shell/components/shop-context';
 import { maskEmail } from '../rewards-rules';
 import { LoginLink } from './login-link';
 
-// The welcome stamp steps show only after the customer joins, so their code loads then (T141).
+// The card and the welcome stamp steps show only after the customer joins, so their code loads then (T141).
+const StampCard = lazy(() =>
+  import('@smartapp/ui/compositions/stamp-card').then((m) => ({ default: m.StampCard })),
+);
 const GetAppSteps = lazy(() =>
   import('../../install/components/get-app-steps').then((m) => ({ default: m.GetAppSteps })),
 );
@@ -220,38 +223,40 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
         </h1>
         <p className="text-muted-foreground">{waiting ? W.doneWaiting : W.doneBody(stamps)}</p>
         {cardOn ? (
-          <StampCard
-            needed={card.rule.stampsNeeded}
-            stamped={Math.min(stamps, card.rule.stampsNeeded)}
-            pending={member.pendingStamps}
-            pressIndex={stamps > 0 ? stamps - 1 : undefined}
-            title={
-              waiting
-                ? W.waitingTitle
-                : words.rewards.toGo(
-                    Math.max(0, card.rule.stampsNeeded - stamps),
-                    card.reward.title,
-                  )
-            }
-            progressLabel={words.storefrontShell.home.stampCard.progress(
-              stamps,
-              card.rule.stampsNeeded,
-            )}
-            prize={{
-              title: card.reward.title,
-              photo: imageSources(card.reward.image),
-              label: words.storefrontShell.home.stampCard.prize,
-            }}
-            action={
-              <Button
-                nativeButton={false}
-                render={<Link href={`/${slug}/rewards`} />}
-                className="h-12 rounded-full text-base"
-              >
-                {W.seeCard}
-              </Button>
-            }
-          />
+          <Suspense fallback={<Skeleton className="h-56 w-full rounded-3xl" />}>
+            <StampCard
+              needed={card.rule.stampsNeeded}
+              stamped={Math.min(stamps, card.rule.stampsNeeded)}
+              pending={member.pendingStamps}
+              pressIndex={stamps > 0 ? stamps - 1 : undefined}
+              title={
+                waiting
+                  ? W.waitingTitle
+                  : words.rewards.toGo(
+                      Math.max(0, card.rule.stampsNeeded - stamps),
+                      card.reward.title,
+                    )
+              }
+              progressLabel={words.storefrontShell.home.stampCard.progress(
+                stamps,
+                card.rule.stampsNeeded,
+              )}
+              prize={{
+                title: card.reward.title,
+                photo: imageSources(card.reward.image),
+                label: words.storefrontShell.home.stampCard.prize,
+              }}
+              action={
+                <Button
+                  nativeButton={false}
+                  render={<Link href={`/${slug}/rewards`} />}
+                  className="h-12 rounded-full text-base"
+                >
+                  {W.seeCard}
+                </Button>
+              }
+            />
+          </Suspense>
         ) : (
           <Button
             nativeButton={false}

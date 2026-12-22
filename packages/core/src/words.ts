@@ -127,6 +127,16 @@ export function vocab(kind: ShopKind): ShopVocab {
   return kind === 'retail' ? RETAIL_VOCAB : FOOD_VOCAB;
 }
 
+/** The member already has every stamp the card gives in its day, week or month (T199). */
+function stampCapReached(rule: {
+  maxEarned: number | null;
+  period: 'day' | 'week' | 'month' | null;
+}): string {
+  const when =
+    rule.period === 'week' ? 'this week’s' : rule.period === 'month' ? 'this month’s' : 'today’s';
+  return `You already earned ${when} ${rule.maxEarned === 1 ? 'stamp' : 'stamps'}`;
+}
+
 export const words = {
   appName: 'Smart App PH',
   dashboard: 'dashboard',
@@ -589,7 +599,7 @@ export const words = {
     checkoutWithPrice: (total: string) => `Checkout · ${total}`,
     earnsStamp: 'This order earns 1 stamp',
     spendMoreToEarnStamp: (amount: string) => `Spend ${amount} more to earn a stamp`,
-    alreadyEarnedToday: 'You already earned today’s stamp',
+    capReached: stampCapReached,
     goesWellWith: 'Goes well with',
     priceChangedWithAmounts: (oldP: string, newP: string) =>
       `Price changed from ${oldP} to ${newP}`,
@@ -752,6 +762,7 @@ export const words = {
       pending: 'This order earns 1 stamp · Pending until completed',
       joinTitle: 'Join to earn stamps',
       joinText: 'Join with your email and this order counts toward your reward.',
+      joinTextNext: 'Join with your email to earn stamps on your next orders.',
       join: 'Join',
     },
     rating: {
@@ -952,6 +963,8 @@ export const words = {
     offline: 'You’re offline. Showing your last saved stamps.',
   },
   account: {
+    errorTitle: 'We couldn’t load your account',
+    tryAgain: 'Try again',
     metaTitle: (shop: string) => `Account · ${shop}`,
     title: 'Account',
     details: 'Your details',
@@ -1196,7 +1209,7 @@ export const words = {
       allClaimed: (total: number) => `All ${total} claimed. Your stamps are safe.`,
       paused: 'Stamps paused. Your stamps are safe.',
       pending: (orderNo: string) => `Pending · Order ${orderNo}`,
-      alreadyEarnedToday: 'You already earned today’s stamp.',
+      capReached: stampCapReached,
       freeItemSoldOut: 'Free item sold out today. It’s kept for next time.',
       ready: 'Your reward is ready',
       toGo: (left: number) => `${left} more ${left === 1 ? 'stamp' : 'stamps'} to your reward`,
@@ -2591,6 +2604,7 @@ export const ordersWords = {
     deliverySaved: 'Rider saved',
     riderName: 'Rider name',
     riderNamePlaceholder: 'Kuya Jun',
+    riderNameMissing: 'Enter the rider’s name too.',
     riderPhone: 'Rider phone',
     riderPhonePlaceholder: '0917 000 0000',
     provider: 'Delivery service',
@@ -3375,6 +3389,7 @@ export const newOrderWords = {
     fee: 'Delivery fee',
     feeHint: 'Picked from the area. Change it if your rider asks for more.',
     addressMissing: 'Enter the delivery address.',
+    addressLong: (max: number) => `Shorten the address to ${max} letters.`,
   },
   note: 'Note for the order (optional)',
   notePlaceholder: 'Card message, pickup person…',

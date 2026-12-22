@@ -525,6 +525,7 @@ function HowWhereForm({
                 </FieldLabel>
                 <Input
                   id="rider-address"
+                  maxLength={160}
                   value={addressLine}
                   onChange={(e) => {
                     setAddressLine(e.target.value);
@@ -553,6 +554,7 @@ function HowWhereForm({
                   </div>
                   <Input
                     id="rider-house-no"
+                    maxLength={40}
                     value={houseNo}
                     onChange={(e) => setHouseNo(e.target.value)}
                     placeholder={words.location.houseNoPlaceholder}
@@ -568,6 +570,7 @@ function HowWhereForm({
                   </div>
                   <Input
                     id="rider-floor"
+                    maxLength={40}
                     value={floor}
                     onChange={(e) => setFloor(e.target.value)}
                     placeholder={words.location.floorPlaceholder}
@@ -586,6 +589,7 @@ function HowWhereForm({
                 </div>
                 <Input
                   id="rider-landmark"
+                  maxLength={120}
                   value={landmark}
                   onChange={(e) => setLandmark(e.target.value)}
                   placeholder={words.location.landmarkPlaceholder}

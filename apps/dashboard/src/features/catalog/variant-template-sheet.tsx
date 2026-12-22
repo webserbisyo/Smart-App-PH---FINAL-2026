@@ -206,6 +206,7 @@ function VariantForm({
 
   const isDirty =
     name !== startName ||
+    newOption.trim() !== '' ||
     options.map((o) => `${o.id}:${o.name}`).join('|') !==
       startOptions.map((o) => `${o.id}:${o.name}`).join('|');
   React.useEffect(() => onDirty(isDirty), [isDirty, onDirty]);
@@ -236,36 +237,48 @@ function VariantForm({
     return null;
   };
 
-  const addOptions = (raw: string) => {
+  /** What is typed in the add box (commas split it): the options it adds, and the first problem, if any. */
+  const readTyped = (raw: string): { added: string[]; problem: string | null } => {
     const names = raw
       .split(',')
       .map((n) => n.trim())
       .filter(Boolean);
-    if (names.length === 0) return;
-    let next = options;
+    const taken = new Set(options.map((o) => o.name.trim().toLowerCase()));
+    const added: string[] = [];
+    let problem: string | null = null;
     for (const n of names) {
-      if (next.length >= VARIANT_LIMITS.values) {
-        setOptionError(catalogWords.variantMaxOptions);
+      if (options.length + added.length >= VARIANT_LIMITS.values) {
+        problem = catalogWords.variantMaxOptions;
         break;
       }
-      if (next.some((o) => o.name.trim().toLowerCase() === n.toLowerCase())) {
-        setOptionError(catalogWords.optionExists);
-        continue;
+      if (taken.has(n.toLowerCase())) problem = catalogWords.optionExists;
+      else if (n.length > VARIANT_LIMITS.valueLength) problem = catalogWords.optionTooLong;
+      else {
+        taken.add(n.toLowerCase());
+        added.push(n);
       }
-      if (n.length > VARIANT_LIMITS.valueLength) {
-        setOptionError(catalogWords.optionTooLong);
-        continue;
-      }
-      next = [...next, draftOption(n)];
     }
-    setOptions(next);
+    return { added, problem };
+  };
+
+  const addOptions = (raw: string) => {
+    if (!raw.trim()) return;
+    const { added, problem } = readTyped(raw);
+    if (problem) setOptionError(problem);
+    setOptions([...options, ...added.map((n) => draftOption(n))]);
     setNewOption('');
   };
+
+  // Words still in the add box count at Save (T199): "XL" typed without Add used to be dropped silently.
+  const typed = readTyped(newOption);
 
   const draft = (): VariantTemplateDraft => ({
     ...(template ? { id: template.id } : {}),
     name: name.trim(),
-    options: options.map((o) => ({ ...(o.id ? { id: o.id } : {}), name: o.name.trim() })),
+    options: [
+      ...options.map((o) => ({ ...(o.id ? { id: o.id } : {}), name: o.name.trim() })),
+      ...typed.added.map((n) => ({ name: n })),
+    ],
   });
 
   const validate = (): boolean => {
@@ -276,9 +289,10 @@ function VariantForm({
         ? catalogWords.optionTooLong
         : null;
     const firstOptionProblem =
-      options.length === 0
+      typed.problem ??
+      (options.length + typed.added.length === 0
         ? catalogWords.variantKeepOne
-        : (options.map((o) => optionProblem(o.name.trim(), o.key)).find(Boolean) ?? null);
+        : (options.map((o) => optionProblem(o.name.trim(), o.key)).find(Boolean) ?? null));
     setNameError(nameProblem);
     setOptionError(firstOptionProblem);
     return !nameProblem && !firstOptionProblem;

@@ -107,8 +107,24 @@ export function qtyOfItem(lines: readonly BasketLine[], itemId: string): number 
   return lines.filter((l) => l.itemId === itemId).reduce((sum, l) => sum + l.qty, 0);
 }
 
-function delivery(draft: Draft): DeliveryDetails | null {
+/** The longest address line an order keeps (DeliveryDetailsSchema). */
+export const ADDRESS_MAX = 160;
+
+/** Whether an edited delivery still has the address it was placed with (its area and landmark too). */
+export function addressKept(draft: Draft, placedAddress: string | null): boolean {
+  return (
+    draft.type === 'delivery' &&
+    placedAddress !== null &&
+    draft.addressLine.trim() === placedAddress.trim() &&
+    draft.landmark.trim() === ''
+  );
+}
+
+function delivery(draft: Draft, placedAddress: string | null): DeliveryDetails | null {
   if (draft.type !== 'delivery') return null;
+  // Null keeps the customer's own pin, house, floor and landmark (T199); the box shows them as one line,
+  // so sending that line back would lose them.
+  if (addressKept(draft, placedAddress)) return null;
   return {
     spot: null,
     zoneId: draft.zoneId,
@@ -119,8 +135,14 @@ function delivery(draft: Draft): DeliveryDetails | null {
   };
 }
 
-/** What the quote, New order and Edit order send. Null until there is at least one item. */
-export function payloadOf(draft: Draft): OwnerOrderPayload | null {
+/**
+ * What the quote, New order and Edit order send. Null until there is at least one item. Edit order passes
+ * the address the order has now, so an address nobody changed is kept as it is.
+ */
+export function payloadOf(
+  draft: Draft,
+  placedAddress: string | null = null,
+): OwnerOrderPayload | null {
   if (draft.lines.length === 0) return null;
   return {
     type: draft.type,
@@ -134,7 +156,7 @@ export function payloadOf(draft: Draft): OwnerOrderPayload | null {
             name: draft.customer.name.trim(),
             phone: draft.customer.phone.trim() || null,
           },
-    delivery: delivery(draft),
+    delivery: delivery(draft, placedAddress),
     deliveryFee: draft.type === 'delivery' ? draft.deliveryFee : null,
     paymentMethod: draft.paymentMethod,
     paymentAccountId: draft.paymentAccountId,

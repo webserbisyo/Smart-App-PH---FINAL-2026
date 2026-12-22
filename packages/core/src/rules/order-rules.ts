@@ -330,3 +330,7 @@ export function balanceOf(order: { total: number; paidAmount: number }): Balance
 export function paidStatusFor(total: number, paidAmount: number): PaymentStatus {
   return paidAmount >= total ? 'paid' : 'unpaid';
 }
+
+/** The longest words the owner writes on an order (the API cuts or refuses more). */
+export const OWNER_NOTE_MAX = 300;
+export const ORDER_REASON_MAX = 200;

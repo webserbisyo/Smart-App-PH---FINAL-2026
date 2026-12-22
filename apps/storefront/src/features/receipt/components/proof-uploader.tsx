@@ -35,6 +35,7 @@ import { Input } from '@smartapp/ui/components/input';
 import { Label } from '@smartapp/ui/components/label';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { AlertCircle, Camera, CheckCircle2, RotateCw, SendIcon, XIcon } from 'lucide-react';
+import { proofWaits } from '../receipt-rules';
 
 export interface ProofUploaderProps {
   readonly slug: string;
@@ -74,6 +75,8 @@ export function ProofUploader({ slug, order }: ProofUploaderProps) {
   const [note, setNote] = useState<string | null>(null);
   const [referenceNo, setReferenceNo] = useState('');
   const [picked, setPicked] = useState<PickedPhoto | null>(null);
+  // How many photos the order had when this one was sent.
+  const [proofsBefore, setProofsBefore] = useState(0);
 
   const refInputId = useId();
   const submitProof = useSubmitProof(slug, order.token);
@@ -125,6 +128,7 @@ export function ProofUploader({ slug, order }: ProofUploaderProps) {
         await send();
         setUploadProgress(100);
         setState('done');
+        setProofsBefore(proofs.length);
         setPicked(null);
         setReferenceNo('');
         return;
@@ -167,7 +171,11 @@ export function ProofUploader({ slug, order }: ProofUploaderProps) {
     else fileInputRef.current?.click();
   }
 
-  const sent = state === 'done' || order.paymentStatus === 'pending';
+  const sent = proofWaits(
+    order.paymentStatus,
+    proofs.length,
+    state === 'done' ? proofsBefore : null,
+  );
   const sizeLine = picked
     ? W.sizeSaved(
         formatFileSize(picked.fromSize),
@@ -281,6 +289,7 @@ export function ProofUploader({ slug, order }: ProofUploaderProps) {
               </Label>
               <Input
                 id={refInputId}
+                maxLength={40}
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder={W.referencePlaceholder}

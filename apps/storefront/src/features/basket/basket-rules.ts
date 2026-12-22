@@ -194,14 +194,15 @@ export interface StampProgressDecision {
   text: string;
 }
 
+/** `earned` = the stamps this member already earned in the card's day, week or month (0 for a guest). */
 export function stampProgressDecision(
   stampCard: PublicStampCard,
   subtotal: number,
-  earnedToday = 0,
+  earned = 0,
 ): StampProgressDecision | null {
   if (stampCard.status !== 'on') return null;
 
-  const check = earnsStamp(stampCard.rule, subtotal, earnedToday);
+  const check = earnsStamp(stampCard.rule, subtotal, earned);
   if (check.earns) {
     return {
       earns: true,
@@ -212,7 +213,7 @@ export function stampProgressDecision(
   if (check.reason === 'cap_reached') {
     return {
       earns: false,
-      text: words.basket.alreadyEarnedToday,
+      text: words.basket.capReached(stampCard.rule),
     };
   }
 

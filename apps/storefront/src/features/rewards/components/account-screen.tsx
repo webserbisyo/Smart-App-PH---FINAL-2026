@@ -8,6 +8,7 @@ import {
   GiftIcon,
   LogOutIcon,
   ReceiptTextIcon,
+  RotateCwIcon,
   ShieldCheckIcon,
   SmartphoneIcon,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import {
   useMyPicture,
   useSignOutCustomer,
 } from '@smartapp/data';
+import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { EmptyState } from '@smartapp/ui/compositions/empty-state';
@@ -66,6 +68,30 @@ export function AccountScreen() {
         <Skeleton className="h-8 w-32" />
         <Skeleton className="h-40 w-full rounded-3xl" />
         <Skeleton className="h-32 w-full rounded-3xl" />
+      </div>
+    );
+  }
+
+  // Not known yet is not signed out (T199): a member with a bad connection never sees Join.
+  if (!member && account.isError) {
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pt-2 pb-6">
+        <h1 id="account-title" className="text-2xl font-bold tracking-tight">
+          {W.title}
+        </h1>
+        <Alert variant="warning" id="account-error">
+          <RotateCwIcon aria-hidden="true" />
+          <AlertTitle>{W.errorTitle}</AlertTitle>
+          <AlertDescription>
+            <Button
+              variant="outline"
+              onClick={() => void account.refetch()}
+              className="h-11 rounded-full px-4"
+            >
+              {W.tryAgain}
+            </Button>
+          </AlertDescription>
+        </Alert>
       </div>
     );
   }

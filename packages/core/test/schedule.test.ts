@@ -166,6 +166,22 @@ describe('scheduleDays (decision T48)', () => {
     expect(two.days.find((d) => d.date === '2026-10-31')?.state).toBe('full');
   });
 
+  it('daily limit adds up two lines of the same item (T199)', () => {
+    if (!cake) throw new Error('missing demo cake');
+    const bookings = { slotCounts: {}, itemCounts: { '2026-10-31': { [cake.id]: 5 } } };
+    const split = scheduleDays(
+      lola.storefront,
+      [
+        { itemId: cake.id, qty: 1 },
+        { itemId: cake.id, qty: 1 },
+      ],
+      lola.catalog.items,
+      bookings,
+      mnl('2026-10-26 10:00'),
+    );
+    expect(split.days.find((d) => d.date === '2026-10-31')?.state).toBe('full');
+  });
+
   it('busy: no slot before the pause ends plus prep', () => {
     const sf = with_(kanto.storefront, {
       pause: { busyUntil: mnl('2026-10-26 12:00'), paused: false },

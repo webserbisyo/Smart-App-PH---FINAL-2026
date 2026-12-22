@@ -9,7 +9,7 @@ export function LoginLink({ slug, className }: { slug: string; className?: strin
       <span>{words.login.haveCard}</span>
       <Link
         href={`/${slug}/login`}
-        className="inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4"
+        className="inline-flex min-h-11 shrink-0 items-center px-1 font-semibold whitespace-nowrap underline underline-offset-4"
       >
         {words.login.link}
       </Link>

@@ -44,6 +44,13 @@ import {
   FieldLabel,
   FieldTitle,
 } from '@smartapp/ui/components/field';
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@smartapp/ui/components/reui/number-field';
 import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
 import {
   ResponsiveDialog,
@@ -127,6 +134,37 @@ export function AddOnSheet({ open, onOpenChange, group, onSaved, quiet = false }
         />
       ) : null}
     </ResponsiveDialog>
+  );
+}
+
+/** How many the customer may pick: minus and plus, or typed (the limits apply when the box is left). */
+function PicksField({
+  id,
+  min,
+  value,
+  onChange,
+}: {
+  id: string;
+  min: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <NumberField
+      id={id}
+      value={value}
+      min={min}
+      max={MAX_PICKS}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+    >
+      <NumberFieldGroup className="h-11 md:h-9">
+        <NumberFieldDecrement />
+        <NumberFieldInput inputMode="numeric" className="text-base tabular-nums md:text-sm" />
+        <NumberFieldIncrement />
+      </NumberFieldGroup>
+    </NumberField>
   );
 }
 
@@ -230,11 +268,14 @@ function AddOnForm({
       return;
     }
 
+    const savedIds = new Set((group?.options ?? []).map((opt) => opt.id));
     const draft = {
       name: trimmed,
       min: minPicks,
       max: rulePreset === 'pick_any' ? pickAnyMax(kept.length) : maxPicks,
+      // A saved option keeps its id (T199): baskets, Order again and orders being changed point at it.
       options: kept.map((opt) => ({
+        ...(opt.id && savedIds.has(opt.id) ? { id: opt.id } : {}),
         name: opt.name,
         priceDelta: opt.priceDelta,
         isDefault: opt.isDefault,
@@ -429,31 +470,11 @@ function AddOnForm({
           <div className="grid grid-cols-2 gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
             <div className="space-y-1.5">
               <Label htmlFor="min-picks">{catalogWords.groupAtLeast}</Label>
-              <Input
-                id="min-picks"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={maxPicks}
-                value={minPicks}
-                className="h-11 md:h-9"
-                onChange={(e) => setMinPicks(Math.max(0, parseInt(e.target.value, 10) || 0))}
-              />
+              <PicksField id="min-picks" min={0} value={minPicks} onChange={setMinPicks} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="max-picks">{catalogWords.groupAtMost}</Label>
-              <Input
-                id="max-picks"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={MAX_PICKS}
-                value={maxPicks}
-                className="h-11 md:h-9"
-                onChange={(e) =>
-                  setMaxPicks(Math.min(MAX_PICKS, Math.max(1, parseInt(e.target.value, 10) || 1)))
-                }
-              />
+              <PicksField id="max-picks" min={1} value={maxPicks} onChange={setMaxPicks} />
             </div>
           </div>
         ) : null}

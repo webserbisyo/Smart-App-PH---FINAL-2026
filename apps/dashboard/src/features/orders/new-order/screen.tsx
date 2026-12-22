@@ -85,7 +85,9 @@ import { ChargeFields } from './charge-fields.js';
 import { ChoicesSheet } from './choices-sheet.js';
 import { CustomerFields, RECENT_MEMBERS } from './customer-fields.js';
 import {
+  ADDRESS_MAX,
   addLine,
+  addressKept,
   draftFromOrder,
   emptyDraft,
   finalStepOf,
@@ -489,14 +491,15 @@ function Composer({
   const heading = React.useRef<HTMLHeadingElement>(null);
 
   const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const payload = payloadOf(draft);
+  const placedAddress = editing?.deliveryAddress ?? null;
+  const payload = payloadOf(draft, placedAddress);
   const quoted = useOwnerQuote(slug, payload, editing?.id);
   const quote = payload ? quoted.data : undefined;
   const schedule = useOwnerSchedule(slug, draft.lines, draft.type !== 'walk_in', editing?.id);
   const count = itemCount(draft.lines);
   const total = quote?.total ?? 0;
   const summary = quote ? W.basket.summary(count, formatPeso(total)) : W.basket.count(count);
-  const startPayload = JSON.stringify(payloadOf(initial));
+  const startPayload = JSON.stringify(payloadOf(initial, placedAddress));
   const dirty = editing
     ? JSON.stringify(payload) !== startPayload
     : draft.lines.length > 0 ||
@@ -545,11 +548,15 @@ function Composer({
       ? W.when.pickTime
       : draft.type === 'delivery' && draft.addressLine.trim() === ''
         ? W.delivery.addressMissing
-        : customerMissing
-          ? W.schedule.needCustomer(W.how[draft.type])
-          : !partValid(draft, total)
-            ? W.pay.partInvalid(formatPeso(total))
-            : null;
+        : draft.type === 'delivery' &&
+            draft.addressLine.trim().length > ADDRESS_MAX &&
+            !addressKept(draft, placedAddress)
+          ? W.delivery.addressLong(ADDRESS_MAX)
+          : customerMissing
+            ? W.schedule.needCustomer(W.how[draft.type])
+            : !partValid(draft, total)
+              ? W.pay.partInvalid(formatPeso(total))
+              : null;
   const blocked =
     !online ||
     planPaused ||
@@ -1106,7 +1113,13 @@ function Composer({
                   className="pl-1.5"
                 />
               ) : null}
-              <span className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold tabular-nums">
+              {/* The hint takes two lines on a small phone; it used to be cut (T199). */}
+              <span
+                className={cn(
+                  'min-w-0 flex-1 text-sm font-semibold tabular-nums',
+                  hasItems ? 'truncate pl-1' : 'line-clamp-2 pl-3 leading-tight',
+                )}
+              >
                 {hasItems ? summary : W.basket.empty}
               </span>
               <Button

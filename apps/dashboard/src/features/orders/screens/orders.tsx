@@ -42,7 +42,8 @@ import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/use-nav-items';
-import { Board, groupByStage } from '../board.js';
+import { groupByStage } from '../board-columns.js';
+import { Board } from '../board.js';
 import { matchesFilter } from '../list-groups.js';
 import { ListView } from '../list-view.js';
 import { OrderPanel, type PanelTab } from '../order-panel.js';
@@ -132,6 +133,8 @@ export function OrdersScreen() {
     [filter, matchesPay],
   );
   const shown = React.useMemo(() => live.filter(matchesShown), [live, matchesShown]);
+  // Looking for certain orders: the ones booked for later must show too, or the Board looks empty (T199).
+  const showBooked = filter === 'to_check' || query.trim() !== '' || pay !== undefined;
 
   // Matches the Board doesn't show: finished, cancelled or from earlier days (T126).
   const pastCount = React.useMemo(() => {
@@ -153,9 +156,11 @@ export function OrdersScreen() {
 
   const laterCount = React.useMemo(
     () =>
-      shown.filter((o) => boardColumn(o, now) === 'scheduled' && manilaDate(o.dueAt) === today)
-        .length,
-    [shown, now, today],
+      showBooked
+        ? 0
+        : shown.filter((o) => boardColumn(o, now) === 'scheduled' && manilaDate(o.dueAt) === today)
+            .length,
+    [shown, now, today, showBooked],
   );
 
   const done = React.useMemo(() => {
@@ -166,9 +171,9 @@ export function OrdersScreen() {
   // The phone list starts on the first stage with work in it, unless the owner picked one.
   const phoneStage = React.useMemo(() => {
     if (search.stage) return search.stage;
-    const cols = groupByStage(shown, now);
+    const cols = groupByStage(shown, now, showBooked);
     return PHONE_STAGES.find((s) => cols[s].length > 0) ?? 'new';
-  }, [search.stage, shown, now]);
+  }, [search.stage, shown, now, showBooked]);
 
   const arriving = React.useMemo(
     () => (everyOpen.data ?? []).filter((o) => !payWindowOver(o, now)),
@@ -327,6 +332,7 @@ export function OrdersScreen() {
           disabled={!isOnline}
           fresh={fresh}
           laterCount={laterCount}
+          showBooked={showBooked}
           done={done}
           phoneStage={phoneStage}
           onPhoneStageChange={(stage) => setSearch({ stage }, { replace: true })}

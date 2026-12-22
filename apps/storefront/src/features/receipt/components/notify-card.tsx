@@ -17,6 +17,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { Label } from '@smartapp/ui/components/label';
 import { Switch } from '@smartapp/ui/components/switch';
+import { notify } from '@smartapp/ui/compositions/notify';
 import { Bell, BellOff } from 'lucide-react';
 import { askPhone, currentPushEndpoint, enablePush, usePushState } from '../../install/push';
 import { NewsBox } from '../../news/news-box';
@@ -96,7 +97,11 @@ export function NotifyCard({ slug, token }: { slug: string; token: string }) {
     }
     const result = await enablePush(pushKey.data?.key ?? null).catch(() => null);
     setAsking(false);
-    if (!result?.ok) return;
+    if (!result?.ok) {
+      // Said out loud (T199): the switch used to slide back with no reason.
+      notify({ title: W.failed, tone: 'error' });
+      return;
+    }
     // One tap turns on order updates and shop news together, as on the welcome step and Account (T155,
     // T158); the Shop news box below still turns news off.
     subscribe.mutate(result.subscription, {

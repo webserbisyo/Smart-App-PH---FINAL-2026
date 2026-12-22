@@ -9,6 +9,7 @@ import {
   errorWords,
   isTransfer,
   manilaDate,
+  ORDER_REASON_MAX,
   OrderStatusEnum,
   PAY_WINDOW_MINUTES,
   pushWords,
@@ -26,8 +27,6 @@ import { PushOutbox, type PushOrder } from '../push/push-outbox.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { OrderBook, uuidOrNull } from './order-book.js';
 import { OrderReader, type OrderView } from './order-reader.js';
-
-const REASON_MAX = 200;
 
 /**
  * Every step an order takes after it is placed (phases-4-6 section 3): advance, recall, cancel, expire, and
@@ -125,7 +124,7 @@ export class OrderSteps {
   async cancel(orderId: string, reason: string): Promise<OrderView> {
     const view = await this.locked(orderId);
     if (!canCancel(view.receipt.status)) throw new ApiFailure('invalid_transition', 409);
-    const why = reason.trim().slice(0, REASON_MAX);
+    const why = reason.trim().slice(0, ORDER_REASON_MAX);
     if (!why) {
       throw new ApiFailure('invalid_input', 422, { reason: [errorWords('invalid_input')] });
     }
@@ -191,7 +190,7 @@ export class OrderSteps {
     if (view.receipt.paymentStatus !== 'pending') {
       throw new ApiFailure('payment_not_pending', 409);
     }
-    const reason = rejectReason?.trim().slice(0, REASON_MAX) ?? '';
+    const reason = rejectReason?.trim().slice(0, ORDER_REASON_MAX) ?? '';
     if (!approve && !reason) {
       throw new ApiFailure('invalid_input', 422, { rejectReason: [errorWords('invalid_input')] });
     }

@@ -219,6 +219,17 @@ test.describe('menu and item sheet (T07)', () => {
     expect(problems).toEqual([]);
   });
 
+  test('menu search takes two words, typed letter by letter (T199)', async ({ page }) => {
+    await page.goto(urlFor('prod', '/kanto-smash/menu'));
+    await settle(page);
+    const searchInput = page.getByRole('searchbox', { name: 'Search menu' });
+    // The space used to be dropped while typing: "classic smash" became "classicsmash".
+    await searchInput.pressSequentially('classic smash', { delay: 80 });
+    await expect(searchInput).toHaveValue('classic smash');
+    await expect(page).toHaveURL(/q=classic\+smash/);
+    await expect(page.getByRole('heading', { name: 'Classic Smash' })).toBeVisible();
+  });
+
   test('favourites filter toggle', async ({ page }) => {
     const problems = watch(page);
     await page.goto(urlFor('prod', '/kanto-smash/menu'));
