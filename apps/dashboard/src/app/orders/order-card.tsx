@@ -1,50 +1,33 @@
 import * as React from 'react';
-import { LockIcon, MessageSquareTextIcon, ShieldAlertIcon, WalletIcon } from 'lucide-react';
+import {
+  LockIcon,
+  MessageSquareTextIcon,
+  ShieldAlertIcon,
+  StampIcon,
+  WalletIcon,
+} from 'lucide-react';
 import type { BoardOrder, OrderStatus, ShopKind } from '@smartapp/core';
 import {
   awaitsTransfer,
   balanceOf,
-  canAdvance,
   formatPeso,
-  isPayLater,
-  nextStatus,
   ordersWords,
   payCountdown,
   statusStage,
   words,
 } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
-import { Button } from '@smartapp/ui/components/button';
-import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { cn } from 'cn';
 import { orderNoLabel } from './order-ticket-label.js';
 import { LinePhoto, PhotoStack } from './item-photo.js';
-import { StageIcon } from './stage-icon.js';
 import { STAGE_LOOK } from './stage.js';
-import { stepLabels } from './step-labels.js';
+import { OrderStepButton, cardAction } from './step-button.js';
 import { TimeChip } from './time-chip.js';
 import { CustomerAvatar, OrderMeta, customerTitle } from './customer-avatar.js';
 
 export { orderNoLabel };
 
 const LINE_CAP = 3;
-
-/** What the card's one button does: move a step, take the cash and finish, or open the payment check. */
-export type CardAction =
-  | { kind: 'advance'; to: OrderStatus }
-  | { kind: 'pay_and_complete' }
-  | { kind: 'check_payment' }
-  | { kind: 'none' };
-
-export function cardAction(order: BoardOrder): CardAction {
-  if (order.status === 'placed' && awaitsTransfer(order)) return { kind: 'check_payment' };
-  const next = nextStatus(order);
-  if (!next) return { kind: 'none' };
-  const check = canAdvance(order, next);
-  if (check.ok) return { kind: 'advance', to: next };
-  if (next === 'completed' && isPayLater(order.paymentMethod)) return { kind: 'pay_and_complete' };
-  return { kind: 'none' };
-}
 
 /** The payment chip: method + state, icon + word + colour. */
 export type PaymentChipOrder = Pick<
@@ -170,9 +153,12 @@ export function ItemPhotos({ order, size = 'sm' }: { order: BoardOrder; size?: '
 /** Member with stamps (mint) or First order (blue); nothing for a returning guest. */
 export function CustomerChip({
   order,
+  short = false,
   className,
 }: {
   order: Pick<BoardOrder, 'memberStamps' | 'isFirstOrder'>;
+  // A stamp instead of the word Member, where the name needs the room (List rows, T193).
+  short?: boolean;
   className?: string | undefined;
 }) {
   if (order.memberStamps) {
@@ -188,7 +174,8 @@ export function CustomerChip({
         )}
         aria-label={ordersWords.ticket.memberAria(have, goal)}
       >
-        {ordersWords.ticket.member} {ordersWords.ticket.memberStamps(have, goal)}
+        {short ? <StampIcon aria-hidden="true" /> : ordersWords.ticket.member}{' '}
+        {ordersWords.ticket.memberStamps(have, goal)}
       </Badge>
     );
   }
@@ -232,69 +219,11 @@ function OrderCardView({
   className,
 }: OrderCardProps) {
   const action = cardAction(order);
-  const step = useAsyncAction();
   const visibleLines = order.lines.slice(0, LINE_CAP);
   const more = order.lines.length - visibleLines.length + order.moreLines;
   const locked = action.kind === 'check_payment';
   const stage = statusStage(order.status) ?? 'new';
   const no = orderNoLabel(order.orderNo);
-
-  let button: React.ReactNode = null;
-  if (action.kind === 'check_payment') {
-    button = (
-      <Button
-        type="button"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => onOpen(order)}
-        className="h-11 w-full gap-1.5 font-semibold"
-      >
-        <LockIcon aria-hidden="true" />
-        {ordersWords.buttons.checkPayment}
-      </Button>
-    );
-  } else if (action.kind === 'advance') {
-    const to = action.to;
-    const toStage = statusStage(to) ?? 'done';
-    const look = STAGE_LOOK[toStage];
-    const labels = stepLabels(to, order.type, kind);
-    button = (
-      <AsyncButton
-        type="button"
-        variant="secondary"
-        status={step.status}
-        busyLabel={labels.busy}
-        doneLabel={labels.done}
-        disabled={disabled}
-        onClick={() => {
-          step.run(() => onAdvance(order, to)).catch(() => undefined);
-        }}
-        className={cn('h-11 w-full gap-1.5 font-semibold', look.button)}
-      >
-        <StageIcon stage={toStage} kind={kind} />
-        {labels.idle}
-      </AsyncButton>
-    );
-  } else if (action.kind === 'pay_and_complete') {
-    const look = STAGE_LOOK.done;
-    button = (
-      <AsyncButton
-        type="button"
-        variant="secondary"
-        status={step.status}
-        busyLabel={ordersWords.buttons.completing}
-        doneLabel={ordersWords.buttons.completed}
-        disabled={disabled}
-        onClick={() => {
-          step.run(() => onPayAndComplete(order)).catch(() => undefined);
-        }}
-        className={cn('h-11 w-full gap-1.5 font-semibold', look.button)}
-      >
-        <StageIcon stage="done" kind={kind} />
-        {ordersWords.buttons.paidAndDone}
-      </AsyncButton>
-    );
-  }
 
   return (
     <div
@@ -394,7 +323,19 @@ function OrderCardView({
         </div>
       </div>
 
-      {button ? <div className="relative z-10 px-3 pb-3">{button}</div> : null}
+      {action.kind === 'none' ? null : (
+        <div className="relative z-10 px-3 pb-3">
+          <OrderStepButton
+            order={order}
+            kind={kind}
+            disabled={disabled}
+            onOpen={onOpen}
+            onAdvance={onAdvance}
+            onPayAndComplete={onPayAndComplete}
+            className="w-full"
+          />
+        </div>
+      )}
     </div>
   );
 }

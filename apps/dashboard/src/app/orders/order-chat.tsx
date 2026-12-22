@@ -50,12 +50,12 @@ import { Textarea } from '@smartapp/ui/components/textarea';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
 import { whenAnyDay } from './calendar-days.js';
 import { CustomerKindChip, customerKind } from './customer-kind.js';
 import { orderNoLabel } from './order-ticket-label.js';
 import { stageLabel } from './stage.js';
+import { ProofZoom } from './proof-card.js';
 import { StageIcon } from './stage-icon.js';
 import { TimeChip } from './time-chip.js';
 import { useNow } from './use-now.js';
@@ -416,21 +416,7 @@ export function ChatThread({
       </MessageGroup>
       <div ref={end} />
 
-      <ResponsiveDialog
-        open={zoom !== null}
-        onOpenChange={(next) => {
-          if (!next) setZoom(null);
-        }}
-        title={W.photo}
-      >
-        {zoom ? (
-          <img
-            src={zoom}
-            alt={W.photoAlt(orderNoLabel(order.orderNo))}
-            className="mx-auto max-h-vh-70 w-auto rounded-xl border object-contain"
-          />
-        ) : null}
-      </ResponsiveDialog>
+      <ProofZoom src={zoom} orderNo={order.orderNo} onClose={() => setZoom(null)} />
     </div>
   );
 }
@@ -446,10 +432,16 @@ export function ChatFooter({
   order,
   detail,
   slug,
+  onOrder = false,
+  more,
 }: {
   order: BoardOrder;
   detail: OwnerOrder | undefined;
   slug: string;
+  // On the order itself (T193) the photo's card already says to find the money first.
+  onOrder?: boolean;
+  // The order's other actions, at the end of the row.
+  more?: React.ReactNode;
 }) {
   const online = useOnlineStatus();
   const review = useReviewPayment(slug);
@@ -462,7 +454,7 @@ export function ChatFooter({
 
   if (chatWaits(order) && !rejecting) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex w-full flex-col gap-2">
         <div className="flex gap-2">
           <AsyncButton
             status={approve.status}
@@ -490,10 +482,13 @@ export function ChatFooter({
           >
             {W.notApproved}
           </Button>
+          {more}
         </div>
-        <p className="text-center text-xs text-muted-foreground">
-          {messagesWords.findFirst(amount, words.shop.paymentMethod[order.paymentMethod])}
-        </p>
+        {onOrder ? null : (
+          <p className="text-center text-xs text-muted-foreground">
+            {messagesWords.findFirst(amount, words.shop.paymentMethod[order.paymentMethod])}
+          </p>
+        )}
       </div>
     );
   }
@@ -510,7 +505,7 @@ export function ChatFooter({
         .catch(fail);
     };
     return (
-      <div className="flex flex-col gap-2.5">
+      <div className="flex w-full flex-col gap-2.5">
         <div>
           <p className="text-sm font-semibold">{W.reasonsTitle}</p>
           <p className="text-xs text-muted-foreground">{W.reasonsHint}</p>

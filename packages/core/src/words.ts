@@ -2046,6 +2046,23 @@ export const ordersWords = {
     ],
     monthLabel: (month: string, year: number) => `${month} ${year}`,
     range: (from: string, to: string) => `${from} – ${to}`,
+    // The laptop week (T193): a row per day, a column per part of the day.
+    hintWeek: 'Drag an order to another day or time.',
+    parts: { morning: 'Morning', lunch: 'Lunch', afternoon: 'Afternoon', evening: 'Evening' },
+    partHours: (from: string, to: string) => `${from} to ${to}`,
+    morePart: (n: number, part: string) => `+${n} more in the ${part}`,
+    moreLunch: (n: number) => `+${n} more at lunch`,
+    dayLine: (open: number, done: number, total: string) =>
+      [open > 0 ? `${open} open` : '', done > 0 ? `${done} done` : '', total]
+        .filter(Boolean)
+        .join(' · '),
+    foldedDone: (day: string, n: number, total: string) =>
+      `${day} · ${n} ${n === 1 ? 'order' : 'orders'} done · ${total}`,
+    foldedOpen: (day: string, n: number, total: string) => `${day} · ${n} still open · ${total}`,
+    bookAria: (day: string, part: string) => `Book an order for ${day}, ${part}`,
+    cellAria: (day: string, part: string) => `${day}, ${part}`,
+    midnight: 'midnight',
+    pickPart: (part: string, day: string) => `Pick a time in the ${part} on ${day}.`,
     // The week board (T86): a column per day, cards stacked under their time.
     nowLine: (time: string) => `Now ${time}`,
     slotOf: (taken: number, limit: number) => `${taken} of ${limit}`,
@@ -2180,6 +2197,7 @@ export const ordersWords = {
     payAsk: (amount: string, method: string) =>
       `Please send exactly ${amount} by ${method}, then send a photo of your receipt here.`,
     photo: 'Payment photo',
+    seeChat: 'See the chat',
     photoAlt: (orderNo: string) => `Payment photo for order ${orderNo}`,
     photoLoading: 'Loading the photo…',
     photoMissing: 'The photo didn’t load. Check the reference number instead.',
@@ -2252,6 +2270,9 @@ export const ordersWords = {
     waiting: (minutes: number) => `Waiting ${spanText(minutes)}`,
     out: (minutes: number) => `Out ${spanText(minutes)}`,
     minutesBetween: (minutes: number) => `${minutes} min`,
+    // On the order page, beside the time itself (T193): "25 min left".
+    left: (minutes: number) => `${spanText(minutes)} left`,
+    waited: (minutes: number) => spanText(minutes),
   },
   schedule: {
     full: 'Full',
@@ -2360,6 +2381,16 @@ export const ordersWords = {
     photosAria: (count: number) => `${count} item ${count === 1 ? 'photo' : 'photos'}`,
     // Part paid (a deposit): what is still to collect (T113).
     balanceLeft: (amount: string) => `${amount} left to pay`,
+    // How an order is paid, in one short line under its total (T193): "GCash · To check".
+    pay: {
+      paid: (method: string) => `${method} · Paid`,
+      toCheck: (method: string) => `${method} · To check`,
+      part: (method: string) => `${method} · Part paid`,
+      notPaid: (method: string) => `${method} · Not paid`,
+      cash: (type: OrderType) =>
+        type === 'pickup' ? 'Cash on pickup' : type === 'delivery' ? 'COD' : 'Cash · Not paid yet',
+      refunded: 'Refunded',
+    },
     // Short payment names for a narrow chip (T113): "COD", not "Cash on delivery".
     methodShort: {
       cash: 'Cash',
@@ -2386,6 +2417,9 @@ export const ordersWords = {
     completed: 'Done',
     paidAndDone: 'Paid · Done',
     checkPayment: 'Check payment',
+    checkPhoto: 'Check photo',
+    // A List row whose payment photo has not come: nothing to check yet, so it only opens.
+    seeOrder: 'See order',
   },
   board: {
     laterToday: (count: number) => `+${count} later today`,
@@ -2429,6 +2463,25 @@ export const ordersWords = {
     total: 'Total',
     finished: (status: string) => status,
     cancelReason: (reason: string) => `Reason: ${reason}`,
+    // The order page by kind of order (T193).
+    atCounter: 'Waiting at the counter',
+    toCheck: 'To check',
+    paidWith: (method: PaymentMethod, name: string) =>
+      method === 'cash' || method === 'cod' ? 'Paid in cash' : `Paid by ${name}`,
+    collect: (type: OrderType) =>
+      type === 'pickup' ? 'Cash on pickup' : type === 'delivery' ? 'Cash on delivery' : 'Cash',
+    notPaid: 'Not paid yet',
+    waitingPhoto: 'Waiting for their payment photo',
+    waitingPhotoLeft: (time: string) => `They have ${time} left to pay.`,
+    findFirst: (method: string) => `Find it in your own ${method} app first, then approve.`,
+    receipt: 'Receipt',
+    receiptTitle: (orderNo: string) => `Receipt ${orderNo}`,
+    itemsCount: (n: number) => `${n}`,
+    addName: 'Add name or member',
+    noName: 'No name yet. Add a member and this order earns their stamp.',
+    chat: 'Chat',
+    backToOrder: 'Back to the order',
+    callAria: (phone: string) => `Call ${phone}`,
   },
   detail: {
     checkGcash: 'Check this reference in your own GCash or Maya app before you approve.',
@@ -2540,16 +2593,53 @@ export const ordersWords = {
       range: (from: string, to: string) => (from === to ? from : `${from} – ${to}`),
     },
     statusLabel: 'Status',
+    anyStatus: 'Any status',
+    // The status and sort menu beside the days (T193).
+    menuLabel: 'Status and sorting',
+    sortLabel: 'Sort by',
+    sorts: { time: 'Time', order: 'Order number', total: 'Biggest total' },
+    // The list's groups (T193), by the day each order is due.
+    dayOpen: (open: number, total: string) => (open > 0 ? `${open} open · ${total}` : 'All done'),
+    dayBooked: (n: number, total: string) => `${n} booked · ${total}`,
+    dayAll: (n: number, total: string) => `${n} ${n === 1 ? 'order' : 'orders'} · ${total}`,
+    dayEmpty: 'Nothing to make right now.',
+    showDone: (n: number) => `Show ${n} done`,
+    showFinished: (n: number) => `Show ${n} finished`,
+    hideDone: 'Hide done',
+    // Orders from earlier days nobody finished (T193): one card, not a row each.
+    old: {
+      title: (n: number, days: readonly string[]) =>
+        `${n} ${n === 1 ? 'order' : 'orders'} still open from ${
+          days.length > 2
+            ? `${days[0] ?? ''} to ${days.at(-1) ?? ''}`
+            : days.length === 2
+              ? `${days[0] ?? ''} and ${days[1] ?? ''}`
+              : (days[0] ?? '')
+        }`,
+      allPaid: (total: string) => `All paid · ${total}`,
+      toCollect: (due: string, total: string) => `${due} not marked paid yet · ${total}`,
+      look: 'Look',
+      show: 'Show',
+      hide: 'Hide',
+      markAll: 'Mark all done',
+      confirmTitle: (n: number) => `Mark ${n} ${n === 1 ? 'order' : 'orders'} done?`,
+      confirmPaid: 'These orders were handed over. Members get their stamps.',
+      confirmCollect: (due: string) => `This also marks ${due} as paid. Members get their stamps.`,
+      confirmSkip: (n: number) =>
+        `${n} ${n === 1 ? 'order' : 'orders'} still ${n === 1 ? 'waits' : 'wait'} for a payment check and ${n === 1 ? 'stays' : 'stay'} open.`,
+      noUndo: 'You can’t undo this.',
+      keep: 'Keep open',
+      saving: 'Finishing…',
+      saved: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'} done`,
+      some: (done: number, left: number) =>
+        `${done} done, ${left} could not finish. Open ${left === 1 ? 'it' : 'them'} to see why.`,
+    },
+    pick: 'Pick an order',
+    pickHint: 'It opens here, beside the list.',
     // A past order nobody finished (T95).
     stillOpen: 'Still open',
     stillOpenHint: 'From an earlier day. Move it, mark it done or cancel it.',
-    perPage: (n: number) => `${n} per page`,
-    perPageLabel: 'Rows per page',
-    range: (from: number, to: number, count: number) => `${from}–${to} of ${count}`,
-    previous: 'Previous page',
-    next: 'Next page',
     showMore: (n: number) => `Show ${n} more`,
-    sortBy: (column: string) => `Sort by ${column}`,
     all: 'All',
     cancelled: 'Cancelled',
     expired: 'Expired',
@@ -2558,16 +2648,6 @@ export const ordersWords = {
     showToday: 'Show today',
     // A search with no dates picked looks through every day (T126).
     allDays: 'All days',
-    cols: {
-      order: 'Order',
-      date: 'Date',
-      time: 'Time',
-      customer: 'Customer',
-      items: 'Items',
-      total: 'Total',
-      payment: 'Payment',
-      status: 'Status',
-    },
     itemCount: (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`,
     footer: (count: number, total: string) =>
       `${count} ${count === 1 ? 'order' : 'orders'} · ${total}`,

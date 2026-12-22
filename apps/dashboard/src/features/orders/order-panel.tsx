@@ -1,51 +1,29 @@
 import * as React from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import {
+  ArrowLeftIcon,
   CalendarClockIcon,
   ChevronDownIcon,
   CircleXIcon,
-  CloudOffIcon,
-  HandCoinsIcon,
   PencilIcon,
-  StoreIcon,
   ExternalLinkIcon,
-  ImageIcon,
-  MessageCircleIcon,
-  MessageSquareTextIcon,
   MoreHorizontalIcon,
-  PhoneIcon,
   PrinterIcon,
   ImageDownIcon,
-  TriangleAlertIcon,
   TruckIcon,
   XIcon,
 } from 'lucide-react';
-import type {
-  BoardOrder,
-  OrderStatus,
-  OwnerOfflineInfo,
-  OwnerOrder,
-  ShopKind,
-  Totals,
-} from '@smartapp/core';
-import { slipTotals } from '@smartapp/core/rules/order-summary';
+import type { BoardOrder, OrderStatus, OwnerOrder, ShopKind } from '@smartapp/core';
 import {
-  PROOFS_PER_ORDER,
-  balanceOf,
   canCancel,
   editBlock,
   newOrderWords,
-  offlineWords,
   canReschedule,
   errorWords,
   formatClock,
-  formatManila,
   formatPeso,
-  formatPhPhone,
   isFinal,
-  isStillOpenPast,
   manilaDate,
-  isPayLater,
   moveTargets,
   ordersWords,
   statusStage,
@@ -57,8 +35,6 @@ import {
   useCancelOrder,
   useMarkSeen,
   useOrderDetail,
-  useRecordGiveBack,
-  useRecordPayment,
   useSaveDeliveryInfo,
   useSaveOwnerNote,
 } from '@smartapp/data';
@@ -71,7 +47,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
-import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import {
   Collapsible,
@@ -100,7 +75,6 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
-import { Tabs, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import {
   Timeline,
@@ -112,29 +86,22 @@ import {
   TimelineSeparator,
 } from '@smartapp/ui/components/reui/timeline';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
-import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
-import {
-  ThermalReceiptCard,
-  type ThermalReceiptItem,
-} from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
-import { cardAction, ItemPhotos, PaymentChip } from '@/app/orders/order-card';
+import { cardAction } from '@/app/orders/step-button';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { boardShape } from '@/app/orders/board-shape';
-import { CustomerAvatar, customerTitle } from '@/app/orders/customer-avatar';
-import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
-import { TYPE_LOOK } from '@/app/orders/type-look';
+import { CustomerAvatar, OrderMeta, customerTitle } from '@/app/orders/customer-avatar';
 import { usePrintTicket } from '@/app/orders/print-ticket';
 import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
 import { StageIcon } from '@/app/orders/stage-icon';
 import { stepLabels } from '@/app/orders/step-labels';
-import { TimeChip } from '@/app/orders/time-chip';
 import { useNow } from '@/app/orders/use-now';
 import { useStepChange } from '@/app/orders/use-step-change';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -144,8 +111,8 @@ import {
   ChangeTimeHeader,
   useChangeTime,
 } from './change-time.js';
-import { WhenCard } from './when-card.js';
-import { MessengerOrderButton } from '@/app/orders/messenger-inbox';
+import { WhenRow } from './when-row.js';
+import { CustomerSection, ItemsSection, PaymentSection, PayBy, Section } from './order-sections.js';
 import { ChatFooter, ChatHeader, ChatThread, chatWaits, scrollBox } from '@/app/orders/order-chat';
 
 const CANCEL_REASON_KEYS = [
@@ -160,19 +127,6 @@ type CancelReasonKey = (typeof CANCEL_REASON_KEYS)[number];
 /** What the board and the full order must agree on: a difference means the panel is behind. */
 function liveKey(o: BoardOrder): string {
   return [o.status, o.paymentStatus, o.lastStepAt, o.paidAmount].join('|');
-}
-
-/** The one money row after Subtotal on the panel's slip: the delivery fee, else the discount (12-08). */
-function slipAfter(
-  totals: Totals,
-  w: { discount: string; deliveryFee: string },
-): { taxLabel: string; tax: string } | Record<string, never> {
-  const after = slipTotals(totals).after;
-  if (!after) return {};
-  return {
-    taxLabel: after.kind === 'deliveryFee' ? w.deliveryFee : w.discount,
-    tax: after.kind === 'deliveryFee' ? formatPeso(after.amount) : `−${formatPeso(-after.amount)}`,
-  };
 }
 
 export interface OrderPanelProps {
@@ -191,6 +145,10 @@ export interface OrderPanelProps {
   tab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
   onClose: () => void;
+  // Beside the List on a wide laptop (T193): drawn in place, with nothing to close.
+  docked?: boolean | undefined;
+  // On screen because it is next, not because the owner opened it: it does not count as seen.
+  auto?: boolean | undefined;
 }
 
 export type PanelTab = 'order' | 'chat';
@@ -208,14 +166,11 @@ function hasChat(order: BoardOrder): boolean {
   );
 }
 
-/** The pickup code is for collecting the order; once a walk-in is Done there is nothing left to collect. */
-function showsPickupCode(order: BoardOrder): boolean {
-  return !(order.type === 'walk_in' && order.status === 'completed');
-}
-
 /**
- * The order panel (D5): a right Sheet from 768 px, a bottom Drawer below. The header, steps and payment
- * state come from the card the owner tapped, so it opens instantly; the rest loads into its own sections.
+ * The order page (D5, T193): a right Sheet from 768 px, a bottom Drawer below, or docked beside the List on
+ * a wide laptop. The header, steps and payment come from the card the owner tapped, so it opens at once and
+ * the rest loads into its own sections. What it shows follows the kind of order: a sale paid at the counter
+ * has no chat, photo or pickup code; a payment photo shows on the order with Approve in the bottom bar.
  */
 export function OrderPanel({
   orderId,
@@ -228,6 +183,8 @@ export function OrderPanel({
   tab,
   onTabChange,
   onClose,
+  docked = false,
+  auto = false,
 }: OrderPanelProps) {
   // Keep the last order while the panel slides away.
   const [lastId, setLastId] = React.useState(orderId);
@@ -301,120 +258,107 @@ export function OrderPanel({
   const chatOn = order ? hasChat(order) : true;
   const chat = tab === 'chat' && !timeMode && chatOn;
 
-  return (
-    // The tabs wrap the whole panel (header, body and footer reach it through the portal); `contents`
-    // keeps the wrapper out of the page's layout.
-    <Tabs
-      value={tab}
-      onValueChange={(next) => onTabChange(next === 'chat' ? 'chat' : 'order')}
-      className="contents"
-    >
-      <ResponsiveSheet
-        open={open}
-        onOpenChange={(next) => {
-          if (next) return;
-          // The phone's back gesture (and Escape) steps back from Change time before closing.
-          if (timeMode) {
-            setMode('order');
-            return;
-          }
-          setMode('order');
-          onClose();
-        }}
-        title={title}
-        header={
-          timeMode ? (
-            <ChangeTimeHeader ct={ct} onBack={() => setMode('order')} />
-          ) : order && chat ? (
-            <>
-              <ChatHeader
-                order={order}
-                detail={detail}
-                close={<CloseButton onClose={onClose} />}
-                className="border-b px-4 pt-1 pb-3 md:pt-3"
-              />
-              <PanelTabs order={order} />
-            </>
-          ) : order ? (
-            <>
-              <PanelHeader order={order} onClose={onClose} />
-              {chatOn ? <PanelTabs order={order} /> : null}
-            </>
-          ) : (
-            <HeaderSkeleton onClose={onClose} />
-          )
-        }
-        footer={
-          timeMode ? (
-            <ChangeTimeFooter ct={ct} />
-          ) : order && !detailQuery.isError && chat ? (
-            <ChatFooter order={order} detail={detail} slug={slug} />
-          ) : order && !detailQuery.isError ? (
-            <PanelFooter
-              order={order}
-              slug={slug}
-              kind={kind}
-              onClose={onClose}
-              onChangeTime={openTime}
-              onOpenChat={() => onTabChange('chat')}
-            />
-          ) : undefined
-        }
+  const closeButton = docked ? null : <CloseButton onClose={onClose} />;
+  const header = timeMode ? (
+    <ChangeTimeHeader ct={ct} onBack={() => setMode('order')} />
+  ) : order && chat ? (
+    <div className="flex items-center gap-1 border-b bg-muted py-2 pr-2 pl-1 md:pr-3">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => onTabChange('order')}
+        aria-label={ordersWords.panel.backToOrder}
+        className="size-11 shrink-0"
       >
-        {timeMode ? (
-          <ChangeTimeBody ct={ct} />
-        ) : order && chat ? (
-          <ChatThread order={order} detail={detail} slug={slug} kind={kind} active={open && chat} />
-        ) : order ? (
-          <PanelBody
-            order={order}
-            detail={detail}
-            slug={slug}
-            kind={kind}
-            shopName={shopName}
-            loading={detailQuery.isLoading}
-            failed={detailQuery.isError}
-            onRetry={() => void detailQuery.refetch()}
-            onChangeTime={openTime}
-            onOpenChat={() => onTabChange('chat')}
-          />
-        ) : detailQuery.isError ? (
-          <div className="flex flex-col items-center gap-3 p-8 text-center">
-            <p className="text-sm text-muted-foreground">{ordersWords.panel.notFound}</p>
-            <Button variant="outline" onClick={onClose}>
-              {ordersWords.panel.close}
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-4 p-4">
-            <Skeleton className="h-16 w-full rounded-xl" />
-            <Skeleton className="h-40 w-full rounded-xl" />
-          </div>
-        )}
-      </ResponsiveSheet>
-    </Tabs>
-  );
-}
-
-/** Order | Chat under the header (T87): a red dot on Chat while a payment photo waits. */
-function PanelTabs({ order }: { order: BoardOrder }) {
-  const waits = chatWaits(order);
-  return (
-    <div className="border-b px-4 py-2">
-      <TabBar className="grid w-full grid-cols-2">
-        <TabBarItem value="order">{ordersWords.chat.orderTab}</TabBarItem>
-        <TabBarItem value="chat" className="gap-1.5">
-          <MessageCircleIcon aria-hidden="true" />
-          {ordersWords.chat.chatTab}
-          {waits ? (
-            <>
-              <span className="size-2 rounded-full bg-destructive" aria-hidden="true" />
-              <span className="sr-only">{ordersWords.chat.photoWaiting}</span>
-            </>
-          ) : null}
-        </TabBarItem>
-      </TabBar>
+        <ArrowLeftIcon aria-hidden="true" />
+      </Button>
+      <ChatHeader order={order} detail={detail} close={closeButton} className="flex-1" />
     </div>
+  ) : order ? (
+    <PanelHeader order={order} close={closeButton} />
+  ) : (
+    <HeaderSkeleton close={closeButton} />
+  );
+  const footer = timeMode ? (
+    <ChangeTimeFooter ct={ct} />
+  ) : order && !detailQuery.isError && chat ? (
+    <ChatFooter order={order} detail={detail} slug={slug} />
+  ) : order && !detailQuery.isError ? (
+    <PanelFooter
+      order={order}
+      detail={detail}
+      slug={slug}
+      kind={kind}
+      onClose={onClose}
+      onChangeTime={openTime}
+    />
+  ) : undefined;
+  const body = timeMode ? (
+    <ChangeTimeBody ct={ct} />
+  ) : order && chat ? (
+    <ChatThread order={order} detail={detail} slug={slug} kind={kind} active={open && chat} />
+  ) : order ? (
+    <PanelBody
+      key={order.id}
+      order={order}
+      detail={detail}
+      slug={slug}
+      kind={kind}
+      shopName={shopName}
+      loading={detailQuery.isLoading}
+      failed={detailQuery.isError}
+      quiet={auto}
+      onRetry={() => void detailQuery.refetch()}
+      onChangeTime={openTime}
+      onOpenChat={chatOn ? () => onTabChange('chat') : undefined}
+    />
+  ) : detailQuery.isError ? (
+    <div className="flex flex-col items-center gap-3 p-8 text-center">
+      <p className="text-sm text-muted-foreground">{ordersWords.panel.notFound}</p>
+      <Button variant="outline" onClick={onClose}>
+        {ordersWords.panel.close}
+      </Button>
+    </div>
+  ) : (
+    <div className="space-y-4 p-4">
+      <Skeleton className="h-16 w-full rounded-xl" />
+      <Skeleton className="h-40 w-full rounded-xl" />
+    </div>
+  );
+
+  if (docked) {
+    return (
+      <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
+        {header}
+        <ScrollHint>{body}</ScrollHint>
+        {footer ? <div className="shrink-0 border-t px-4 py-3">{footer}</div> : null}
+      </section>
+    );
+  }
+  return (
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={(next) => {
+        if (next) return;
+        // The phone's back gesture (and Escape) steps back from Change time or the chat before closing.
+        if (timeMode) {
+          setMode('order');
+          return;
+        }
+        if (chat) {
+          onTabChange('order');
+          return;
+        }
+        setMode('order');
+        onClose();
+      }}
+      title={title}
+      header={header}
+      footer={footer}
+    >
+      {body}
+    </ResponsiveSheet>
   );
 }
 
@@ -435,62 +379,38 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
-function HeaderSkeleton({ onClose }: { onClose: () => void }) {
+function HeaderSkeleton({ close }: { close: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 border-b px-4 pt-3 pb-4">
+    <div className="flex items-center gap-3 border-b bg-muted px-4 py-3">
+      <Skeleton className="size-11 rounded-full" />
       <div className="flex-1 space-y-2">
         <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-8 w-24" />
-        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-4 w-24" />
       </div>
-      <CloseButton onClose={onClose} />
+      {close}
     </div>
   );
 }
 
 /**
- * The Order tab's header (T93): number, type and total on one line, then the due time and the pickup code.
- * The stage and the placed time live in the steps right below, so they are not said twice.
+ * Who, what kind and how much (T93, T193), on a band of its own like the Board's cards. When it is due and
+ * how far along it is come right below, so nothing is said twice.
  */
-function PanelHeader({ order, onClose }: { order: BoardOrder; onClose: () => void }) {
-  const now = useNow(30_000);
-  const TypeIcon = ORDER_TYPE_ICON[order.type];
+function PanelHeader({ order, close }: { order: BoardOrder; close: React.ReactNode }) {
   return (
-    <div className="border-b px-4 pt-1 pb-3 md:pt-3">
-      <div className="flex items-center gap-2">
-        <p className="text-2xl font-bold tracking-tight tabular-nums">
-          {orderNoLabel(order.orderNo)}
-        </p>
-        <span
-          className={cn(
-            'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold',
-            TYPE_LOOK[order.type].soft,
-          )}
-        >
-          <TypeIcon className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">{ordersWords.types[order.type]}</span>
-        </span>
-        <p className="ml-auto text-2xl font-bold tabular-nums">{formatPeso(order.total)}</p>
-        <CloseButton onClose={onClose} />
+    <div
+      className={cn(
+        'flex items-center gap-3 border-b bg-muted py-2.5 pl-4',
+        close ? 'pr-1.5' : 'pr-4',
+      )}
+    >
+      <CustomerAvatar order={order} size="lg" withType className="size-11" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="truncate text-base font-bold">{customerTitle(order)}</p>
+        <OrderMeta order={order} className="text-sm" />
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-        <TimeChip order={order} now={now} />
-        {order.source === 'owner' ? (
-          <Badge variant="secondary" size="lg" radius="full" className="gap-1 font-semibold">
-            <StoreIcon aria-hidden="true" />
-            {newOrderWords.madeInShop}
-          </Badge>
-        ) : null}
-        {showsPickupCode(order) ? (
-          <span className="ml-auto inline-flex items-center gap-1.5">
-            <span className="text-xs">{ordersWords.panel.pickupCode(order.type)}</span>
-            <span className="font-mono text-base font-bold tracking-widest text-foreground">
-              {order.pickupCode}
-            </span>
-            <CopyButton value={order.pickupCode} iconOnly className="size-9" />
-          </span>
-        ) : null}
-      </div>
+      <p className="shrink-0 text-xl font-extrabold tabular-nums">{formatPeso(order.total)}</p>
+      {close}
     </div>
   );
 }
@@ -505,31 +425,11 @@ interface PanelBodyProps {
   shopName: string;
   loading: boolean;
   failed: boolean;
+  quiet: boolean;
   onRetry: () => void;
   onChangeTime: () => void;
-  onOpenChat: () => void;
-}
-
-function Section({
-  title,
-  action,
-  children,
-  className,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={cn('space-y-3 border-b px-4 py-4 last:border-b-0', className)}>
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
+  // Undefined for a sale made and paid at the counter: it has no chat.
+  onOpenChat: (() => void) | undefined;
 }
 
 function PanelBody({
@@ -540,6 +440,7 @@ function PanelBody({
   shopName,
   loading,
   failed,
+  quiet,
   onRetry,
   onChangeTime,
   onOpenChat,
@@ -547,11 +448,11 @@ function PanelBody({
   const markSeen = useMarkSeen(slug).mutate;
   const sentFor = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (order.seenAt === null && sentFor.current !== order.id) {
+    if (!quiet && order.seenAt === null && sentFor.current !== order.id) {
       sentFor.current = order.id;
       markSeen({ orderId: order.id });
     }
-  }, [order.id, order.seenAt, markSeen]);
+  }, [quiet, order.id, order.seenAt, markSeen]);
 
   // Back from the Chat tab, the order reads from the top again.
   const top = React.useRef<HTMLDivElement>(null);
@@ -564,23 +465,9 @@ function PanelBody({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const waits = chatWaits(order);
-  const payment = (
-    <PaymentSection
-      order={order}
-      detail={detail}
-      slug={slug}
-      loading={loading}
-      onOpenChat={onOpenChat}
-    />
-  );
-
   return (
     <div ref={top}>
-      {/* Booked orders, and any order from an earlier day still open (T95), show when they are due. */}
-      {order.scheduledAt || isStillOpenPast(order, manilaDate(new Date())) ? (
-        <WhenCard order={order} onChange={onChangeTime} />
-      ) : null}
+      <WhenRow order={order} onChange={onChangeTime} />
       <StepsSection order={order} detail={detail} kind={kind} />
       {failed ? (
         <div className="m-4 flex flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive-soft-foreground">
@@ -590,11 +477,21 @@ function PanelBody({
           </Button>
         </div>
       ) : null}
-      {/* Items come first; the payment goes above them only while a photo waits for the check (T93). */}
-      {waits ? payment : null}
-      <ItemsSection order={order} detail={detail} shopName={shopName} loading={loading} />
-      {waits ? null : payment}
-      <CustomerSection order={order} detail={detail} loading={loading} />
+      <PaymentSection
+        order={order}
+        detail={detail}
+        slug={slug}
+        loading={loading}
+        onOpenChat={onOpenChat}
+      />
+      <ItemsSection
+        order={order}
+        detail={detail}
+        slug={slug}
+        shopName={shopName}
+        loading={loading}
+      />
+      <CustomerSection order={order} detail={detail} loading={loading} onOpenChat={onOpenChat} />
       {order.type === 'delivery' ? (
         <DeliverySection detail={detail} slug={slug} loading={loading} />
       ) : null}
@@ -637,7 +534,7 @@ function StepsSection({
     return null;
   };
   return (
-    <section className="border-b px-4 py-4" aria-label={ordersWords.panel.steps}>
+    <section className="@container border-b px-4 pt-2 pb-3" aria-label={ordersWords.panel.steps}>
       <Stepper value={current + 1} indicators={{}} className="w-full">
         <StepperNav>
           {steps.map((step, index) => {
@@ -698,7 +595,13 @@ function StepsSection({
                             )
                           : null;
                       return mins !== null ? (
-                        <span className="absolute top-1.5 text-xs text-muted-foreground tabular-nums">
+                        <span
+                          className={cn(
+                            'absolute top-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums',
+                            // A delivery's 5 steps leave no room beside a list; the times below say it.
+                            steps.length > 4 && 'hidden @md:block',
+                          )}
+                        >
                           {ordersWords.time.minutesBetween(mins)}
                         </span>
                       ) : null;
@@ -714,309 +617,6 @@ function StepsSection({
         </StepperNav>
       </Stepper>
     </section>
-  );
-}
-
-/**
- * Payment on the Order tab (T87): how it is paid and where it stands. The photos and the checks live on
- * the Chat tab, the way the customer sees them; a photo waiting says so here with a way across.
- */
-function PaymentSection({
-  order,
-  detail,
-  slug,
-  loading,
-  onOpenChat,
-}: {
-  order: BoardOrder;
-  detail: OwnerOrder | undefined;
-  slug: string;
-  loading: boolean;
-  onOpenChat: () => void;
-}) {
-  const now = useNow(1_000);
-  const online = useOnlineStatus();
-  const record = useRecordPayment(slug);
-  const recordAction = useAsyncAction();
-  const giveBack = useRecordGiveBack(slug);
-  const giveBackAction = useAsyncAction();
-  const proofs = detail?.proofs ?? [];
-  const M = newOrderWords.money;
-  // After an edit (T111): part paid means there is more to collect; paid over the total means change back.
-  const { due, back } = balanceOf({ total: order.total, paidAmount: order.paidAmount });
-  const partPaid = order.paidAmount > 0 && due > 0;
-  const canRecord =
-    !isFinal(order.status) &&
-    order.paymentStatus === 'unpaid' &&
-    (isPayLater(order.paymentMethod) || order.source === 'owner' || partPaid);
-  const waits = chatWaits(order);
-  const C = ordersWords.chat;
-
-  const fail = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
-
-  return (
-    <Section
-      title={ordersWords.panel.paymentSection}
-      action={<PaymentChip order={order} now={now} />}
-    >
-      {loading && !detail ? <Skeleton className="h-12 w-full rounded-xl" /> : null}
-      {/* A waiting photo is said by the chip, and the footer's main button checks it (T93). */}
-      {!waits && proofs.length > 0 ? (
-        <div className="flex items-center gap-2 text-sm">
-          <ImageIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 flex-1 text-muted-foreground tabular-nums">
-            {C.used(proofs.length, PROOFS_PER_ORDER)}
-          </span>
-          <Button variant="outline" onClick={onOpenChat} className="h-11 gap-1.5 md:h-9">
-            <MessageCircleIcon aria-hidden="true" />
-            {C.openChat}
-          </Button>
-        </div>
-      ) : null}
-
-      {partPaid ? (
-        <p className="flex items-center justify-between gap-2 text-sm tabular-nums">
-          <span className="text-muted-foreground">
-            {M.paidOf(formatPeso(order.paidAmount), formatPeso(order.total))}
-          </span>
-          <span className="font-semibold text-warning-text">{M.collect(formatPeso(due))}</span>
-        </p>
-      ) : null}
-
-      {canRecord ? (
-        <AsyncButton
-          variant="outline"
-          status={recordAction.status}
-          busyLabel={ordersWords.detail.recordingCash}
-          doneLabel={ordersWords.detail.cashRecorded}
-          disabled={!online}
-          onClick={() =>
-            recordAction
-              .run(async () => {
-                await record.mutateAsync({
-                  orderId: order.id,
-                  method: order.paymentMethod,
-                  amount: due,
-                });
-                notify({ title: ordersWords.detail.cashRecorded, tone: 'success' });
-              })
-              .catch(fail)
-          }
-          className="h-11 w-full font-semibold md:h-9"
-        >
-          {partPaid || !isPayLater(order.paymentMethod)
-            ? M.markRest(formatPeso(due))
-            : ordersWords.detail.recordCash}
-        </AsyncButton>
-      ) : null}
-
-      {back > 0 && order.status !== 'cancelled' ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-          <p className="flex items-center gap-1.5 font-semibold tabular-nums">
-            <HandCoinsIcon className="size-4 shrink-0" aria-hidden="true" />
-            {M.giveBack(formatPeso(back))}
-          </p>
-          <AsyncButton
-            variant="outline"
-            status={giveBackAction.status}
-            busyLabel={ordersWords.detail.recordingCash}
-            doneLabel={M.gaveBackDone}
-            disabled={!online}
-            onClick={() =>
-              giveBackAction
-                .run(async () => {
-                  await giveBack.mutateAsync({ orderId: order.id });
-                  notify({ title: M.gaveBackDone, tone: 'success' });
-                })
-                .catch(fail)
-            }
-            className="h-11 w-full bg-card font-semibold md:h-9"
-          >
-            {M.gaveBack}
-          </AsyncButton>
-        </div>
-      ) : null}
-    </Section>
-  );
-}
-
-function ItemsSection({
-  order,
-  detail,
-  shopName,
-  loading,
-}: {
-  order: BoardOrder;
-  detail: OwnerOrder | undefined;
-  shopName: string;
-  loading: boolean;
-}) {
-  const w = ordersWords.panel;
-  const items: ThermalReceiptItem[] = detail
-    ? [
-        ...detail.lines.map((line, index) => ({
-          key: `${index}`,
-          name: `${line.qty}× ${[line.name, line.variantLabel, ...line.optionLabels].filter(Boolean).join(' · ')}`,
-          price: formatPeso(line.lineTotal),
-        })),
-        ...(slipTotals(detail.totals).discountRow > 0
-          ? [{ key: 'discount', name: w.discount, price: `−${formatPeso(detail.totals.discount)}` }]
-          : []),
-      ]
-    : [];
-  const notes = detail ? detail.lines.filter((l) => l.note.trim() !== '') : [];
-  const block = editBlock(order);
-  const E = newOrderWords.edit;
-  return (
-    <Section
-      title={w.itemsSection}
-      action={
-        <div className="flex items-center gap-2">
-          <ItemPhotos order={order} />
-          {block !== 'order_locked' ? (
-            <Button
-              variant="outline"
-              disabled={block !== null}
-              nativeButton={block !== null}
-              render={
-                block === null ? (
-                  <Link to="/orders/$orderId/edit" params={{ orderId: order.id }} />
-                ) : undefined
-              }
-              className="h-11 gap-1.5 font-semibold md:h-9"
-            >
-              <PencilIcon aria-hidden="true" />
-              {E.short}
-            </Button>
-          ) : null}
-        </div>
-      }
-    >
-      {block === 'proof_waiting' ? (
-        <p className="text-sm text-muted-foreground">{E.proofWaiting}</p>
-      ) : null}
-      {detail?.editedAt ? (
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <PencilIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          {E.editedAt(formatManila(detail.editedAt, 'time'))}
-        </p>
-      ) : null}
-      {detail?.offline ? <OfflineInfoNote info={detail.offline} /> : null}
-      {order.note ? (
-        <p className="flex items-start gap-1.5 rounded-lg bg-warning-soft px-2.5 py-2 text-sm text-warning-soft-foreground">
-          <MessageSquareTextIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span className="break-words">{order.note}</span>
-        </p>
-      ) : null}
-      {detail ? (
-        <div className="px-1 pt-2 pb-3 [&_[data-slot=thermal-receipt-card-divider]]:hidden [&_[data-slot=thermal-receipt-card-header]]:hidden">
-          <ThermalReceiptCard
-            storeName={shopName}
-            orderId={orderNoLabel(detail.orderNo)}
-            date={formatManila(detail.placedAt, 'datetime')}
-            items={items}
-            subtotalLabel={w.subtotal}
-            subtotal={formatPeso(slipTotals(detail.totals).subtotal)}
-            {...slipAfter(detail.totals, w)}
-            totalLabel={w.total}
-            total={formatPeso(detail.totals.total)}
-            code={false}
-          />
-        </div>
-      ) : loading ? (
-        <Skeleton className="h-56 w-full rounded-xl" />
-      ) : (
-        <ul className="space-y-1 text-sm">
-          {order.lines.map((line, index) => (
-            <li key={index}>
-              <span className="font-semibold tabular-nums">{line.qty}×</span> {line.name}
-            </li>
-          ))}
-        </ul>
-      )}
-      {notes.map((line, index) => (
-        <p key={index} className="flex items-start gap-1.5 text-xs text-warning-soft-foreground">
-          <MessageSquareTextIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            <strong>{line.name}:</strong> {line.note}
-          </span>
-        </p>
-      ))}
-    </Section>
-  );
-}
-
-function CustomerSection({
-  order,
-  detail,
-  loading,
-}: {
-  order: BoardOrder;
-  detail: OwnerOrder | undefined;
-  loading: boolean;
-}) {
-  return (
-    <Section title={ordersWords.panel.customerSection}>
-      <div className="flex items-center gap-3">
-        <CustomerAvatar order={order} size="lg" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{customerTitle(order)}</p>
-          {detail?.customerPhone ? (
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {formatPhPhone(detail.customerPhone)}
-            </p>
-          ) : loading && !detail ? (
-            <Skeleton className="mt-1 h-4 w-28" />
-          ) : null}
-        </div>
-        {order.memberStamps ? (
-          <Badge
-            variant="secondary"
-            size="xl"
-            radius="full"
-            className="bg-member-soft font-semibold text-member-soft-foreground tabular-nums"
-            aria-label={ordersWords.ticket.memberAria(
-              order.memberStamps.have,
-              order.memberStamps.goal,
-            )}
-          >
-            {ordersWords.ticket.member}{' '}
-            {ordersWords.ticket.memberStamps(order.memberStamps.have, order.memberStamps.goal)}
-          </Badge>
-        ) : order.isFirstOrder ? (
-          <Badge variant="info-light" size="xl" radius="full" className="font-semibold">
-            {ordersWords.ticket.firstOrder}
-          </Badge>
-        ) : null}
-      </div>
-      {detail ? (
-        <div className={cn('grid gap-2', detail.customerPhone ? 'grid-cols-3' : 'grid-cols-1')}>
-          {detail.customerPhone ? (
-            <>
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<a href={`tel:${detail.customerPhone}`} />}
-                className="h-11 gap-1.5 font-semibold md:h-9"
-              >
-                <PhoneIcon aria-hidden="true" />
-                {ordersWords.detail.callCustomer}
-              </Button>
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<a href={`sms:${detail.customerPhone}`} />}
-                className="h-11 gap-1.5 font-semibold md:h-9"
-              >
-                <MessageSquareTextIcon aria-hidden="true" />
-                {ordersWords.detail.openMessenger}
-              </Button>
-            </>
-          ) : null}
-          <MessengerOrderButton order={order} detail={detail} />
-        </div>
-      ) : null}
-    </Section>
   );
 }
 
@@ -1207,7 +807,7 @@ function ActivitySection({ detail }: { detail: OwnerOrder | undefined }) {
         render={
           <Button
             variant="ghost"
-            className="group/activity h-11 w-full justify-between px-0 text-xs font-bold tracking-wide text-muted-foreground uppercase hover:bg-transparent"
+            className="group/activity h-11 w-full justify-between px-0 text-sm font-bold hover:bg-transparent"
           >
             {ordersWords.panel.activitySection}
             <ChevronDownIcon className="transition-transform duration-base group-aria-expanded/activity:rotate-180" />
@@ -1245,18 +845,18 @@ function ActivitySection({ detail }: { detail: OwnerOrder | undefined }) {
 
 function PanelFooter({
   order,
+  detail,
   slug,
   kind,
   onClose,
   onChangeTime,
-  onOpenChat,
 }: {
   order: BoardOrder;
+  detail: OwnerOrder | undefined;
   slug: string;
   kind: ShopKind;
   onClose: () => void;
   onChangeTime: () => void;
-  onOpenChat: () => void;
 }) {
   const online = useOnlineStatus();
   const { advance, payAndComplete } = useStepChange({ slug, kind });
@@ -1303,13 +903,16 @@ function PanelFooter({
       </AsyncButton>
     );
   }
-  if (action.kind === 'check_payment') {
-    // Nothing can start before the payment is checked, and the check lives in the chat (T87).
+  const waits = chatWaits(order);
+  if (action.kind === 'check_payment' && !waits) {
+    // Nothing to check yet: the photo has not come, so the bar says what the order waits for.
     main = (
-      <Button onClick={onOpenChat} className="h-12 flex-1 gap-2 text-base font-semibold md:h-11">
-        <MessageCircleIcon aria-hidden="true" />
-        {ordersWords.chat.checkPayment}
-      </Button>
+      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+        <span className="block font-semibold text-foreground">
+          {ordersWords.panel.waitingPhoto}
+        </span>
+        <PayBy expiresAt={order.expiresAt} />
+      </p>
     );
   }
 
@@ -1328,85 +931,106 @@ function PanelFooter({
       .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
   };
 
-  return (
-    <div className="flex items-center gap-2">
-      {main ?? <span className="flex-1" />}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={ordersWords.panel.actions}
-              className="size-12 shrink-0 md:size-11"
-            >
-              <MoreHorizontalIcon />
-            </Button>
-          }
-        />
-        <DropdownMenuContent align="end" side="top" className="w-56">
-          {targets.length > 0 && !isFinal(order.status) ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger disabled={!online}>
-                {ordersWords.panel.moveTo}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                {targets.map((to) => {
-                  const stage = statusStage(to) ?? 'done';
-                  return (
-                    <DropdownMenuItem
-                      key={to}
-                      onClick={() => {
-                        advance(order, to).catch(() => undefined);
-                      }}
-                    >
-                      <StageIcon stage={stage} kind={kind} className={STAGE_LOOK[stage].text} />
-                      {stageLabel(stage, kind)}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ) : null}
-          {block !== 'order_locked' ? (
-            <DropdownMenuItem
-              disabled={block !== null || !online}
-              onClick={() =>
-                void navigate({ to: '/orders/$orderId/edit', params: { orderId: order.id } })
-              }
-            >
-              <PencilIcon />
-              {newOrderWords.edit.button}
-            </DropdownMenuItem>
-          ) : null}
-          {canReschedule(order) ? (
-            <DropdownMenuItem onClick={onChangeTime}>
-              <CalendarClockIcon />
-              {w.changeTime}
-            </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem onClick={() => printer.print(order.id, order.memberStamps)}>
-            <PrinterIcon />
-            {w.printTicket}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={printer.isPrinting}
-            onClick={() => printer.save(order.id, order.memberStamps)}
+  const more = (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={ordersWords.panel.actions}
+            className="size-12 shrink-0 md:size-11"
           >
-            <ImageDownIcon />
-            {w.saveTicket}
+            <MoreHorizontalIcon />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end" side="top" className="w-56">
+        {targets.length > 0 && !isFinal(order.status) ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger disabled={!online}>
+              {ordersWords.panel.moveTo}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {targets.map((to) => {
+                const stage = statusStage(to) ?? 'done';
+                return (
+                  <DropdownMenuItem
+                    key={to}
+                    onClick={() => {
+                      advance(order, to).catch(() => undefined);
+                    }}
+                  >
+                    <StageIcon stage={stage} kind={kind} className={STAGE_LOOK[stage].text} />
+                    {stageLabel(stage, kind)}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ) : null}
+        {block !== 'order_locked' ? (
+          <DropdownMenuItem
+            disabled={block !== null || !online}
+            onClick={() =>
+              void navigate({ to: '/orders/$orderId/edit', params: { orderId: order.id } })
+            }
+          >
+            <PencilIcon />
+            {newOrderWords.edit.button}
           </DropdownMenuItem>
-          {canCancel(order.status) ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={() => setCancelOpen(true)}>
-                <CircleXIcon />
-                {w.cancelOrder}
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        ) : null}
+        {canReschedule(order) ? (
+          <DropdownMenuItem onClick={onChangeTime}>
+            <CalendarClockIcon />
+            {w.changeTime}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem onClick={() => printer.print(order.id, order.memberStamps)}>
+          <PrinterIcon />
+          {w.printTicket}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={printer.isPrinting}
+          onClick={() => printer.save(order.id, order.memberStamps)}
+        >
+          <ImageDownIcon />
+          {w.saveTicket}
+        </DropdownMenuItem>
+        {canCancel(order.status) ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => setCancelOpen(true)}>
+              <CircleXIcon />
+              {w.cancelOrder}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  return (
+    <div className={cn('flex gap-2', waits ? 'items-start' : 'items-center')}>
+      {waits ? (
+        <ChatFooter order={order} detail={detail} slug={slug} onOrder more={more} />
+      ) : (
+        <>
+          {main ?? <span className="flex-1" />}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={w.printTicket}
+            title={w.printTicket}
+            onClick={() => printer.print(order.id, order.memberStamps)}
+            className="size-12 shrink-0 md:size-11"
+          >
+            <PrinterIcon aria-hidden="true" />
+          </Button>
+          {more}
+        </>
+      )}
 
       {printer.node}
 
@@ -1453,37 +1077,6 @@ function PanelFooter({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  );
-}
-
-/** A sale made on a phone with no internet (T180): its short number, when it was sold and sent, and flags. */
-function OfflineInfoNote({ info }: { info: OwnerOfflineInfo }) {
-  const O = offlineWords.order;
-  return (
-    <div
-      data-testid="offline-info"
-      className={cn(
-        'flex flex-col gap-1 rounded-lg px-2.5 py-2 text-sm',
-        info.flags.length > 0 ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-muted',
-      )}
-    >
-      <p className="flex items-center gap-1.5 font-semibold">
-        <CloudOffIcon className="size-4 shrink-0" aria-hidden="true" />
-        {O.title(info.label)}
-      </p>
-      {info.soldAt ? <p>{O.soldAt(formatManila(info.soldAt, 'datetime'))}</p> : null}
-      {info.sentAt ? <p>{O.sentAt(formatManila(info.sentAt, 'datetime'))}</p> : null}
-      {info.flags.length > 0 ? (
-        <ul className="mt-1 flex flex-col gap-1">
-          {info.flags.map((flag) => (
-            <li key={flag} className="flex items-start gap-1.5">
-              <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>{O.flags[flag]}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </div>
   );
 }
