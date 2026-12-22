@@ -76,6 +76,10 @@ export function BusyBar({
           className={cn(
             'h-1 rounded-full',
             step <= filled ? (full ? 'bg-destructive' : 'bg-busy') : 'bg-muted-foreground/20',
+            // White steps on the picked day, which is solid blue in the Day view (T198).
+            step <= filled
+              ? 'group-aria-pressed/chip:bg-primary-foreground'
+              : 'group-aria-pressed/chip:bg-primary-foreground/30',
           )}
         />
       ))}
@@ -113,7 +117,7 @@ export function StillOpenMark({
       data-slot="still-open"
       aria-hidden="true"
       className={cn(
-        'inline-flex h-4 shrink-0 items-center justify-center gap-0.5 rounded-full bg-warning-soft text-xs font-bold text-warning-soft-foreground tabular-nums ring-1 ring-warning/40',
+        'inline-flex h-4 shrink-0 items-center justify-center gap-0.5 rounded-full bg-destructive-soft text-xs font-bold text-destructive-soft-foreground tabular-nums ring-1 ring-destructive/40',
         showCount ? 'px-1' : 'w-4',
         className,
       )}

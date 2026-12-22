@@ -1,6 +1,6 @@
 import * as React from 'react';
 import {
-  LockIcon,
+  HourglassIcon,
   MessageSquareTextIcon,
   ShieldAlertIcon,
   StampIcon,
@@ -20,6 +20,7 @@ import { Badge } from '@smartapp/ui/components/reui/badge';
 import { cn } from 'cn';
 import { orderNoLabel } from './order-ticket-label.js';
 import { LinePhoto, PhotoStack } from './item-photo.js';
+import { payLine } from './pay-line.js';
 import { STAGE_LOOK } from './stage.js';
 import { OrderStepButton, cardAction } from './step-button.js';
 import { TimeChip } from './time-chip.js';
@@ -32,9 +33,8 @@ const LINE_CAP = 3;
 /** The payment chip: method + state, icon + word + colour. */
 export type PaymentChipOrder = Pick<
   BoardOrder,
-  'status' | 'paymentStatus' | 'paymentMethod' | 'expiresAt' | 'paidAmount'
-> &
-  Partial<Pick<BoardOrder, 'total'>>;
+  'type' | 'status' | 'paymentStatus' | 'paymentMethod' | 'expiresAt' | 'paidAmount' | 'total'
+>;
 
 // Long payment words shrink with an ellipsis instead of pushing out of a narrow card.
 const CHIP_FIT = 'max-w-full min-w-0';
@@ -46,13 +46,13 @@ export function PaymentChip({
 }: {
   order: PaymentChipOrder;
   now: Date;
-  // Phones: "To verify" without the way to pay, where the name needs the room (Day view, T196).
+  // Phones: "To check" without the way to pay, where the name needs the room (Day view, T196).
   short?: boolean;
 }) {
   const method = words.shop.paymentMethod[order.paymentMethod];
   // A part payment (a deposit, T111): what is still to collect, in yellow so it gets noticed (T113).
   const due =
-    order.paymentStatus === 'unpaid' && order.total !== undefined && order.paidAmount > 0
+    order.paymentStatus === 'unpaid' && order.paidAmount > 0
       ? balanceOf({ total: order.total, paidAmount: order.paidAmount }).due
       : 0;
   if (order.paymentStatus === 'paid') {
@@ -80,14 +80,19 @@ export function PaymentChip({
         <ShieldAlertIcon aria-hidden="true" />
         <span className="truncate">
           <span className={cn(short && 'hidden md:inline')}>{method} · </span>
-          {words.shop.paymentStatus.pending}
+          {ordersWords.panel.toCheck}
         </span>
       </Badge>
     );
   }
   if (order.paymentStatus === 'refunded') {
     return (
-      <Badge variant="outline" size="lg" radius="full" className="text-muted-foreground">
+      <Badge
+        variant="outline"
+        size="lg"
+        radius="full"
+        className="text-muted-foreground dark:bg-transparent"
+      >
         {words.shop.paymentStatus.refunded}
       </Badge>
     );
@@ -112,7 +117,7 @@ export function PaymentChip({
         variant="outline"
         size="lg"
         radius="full"
-        className={cn(CHIP_FIT, 'text-muted-foreground')}
+        className={cn(CHIP_FIT, 'text-muted-foreground dark:bg-transparent')}
       >
         <span className="truncate">
           {method} · {words.shop.paymentStatus.unpaid}
@@ -127,8 +132,12 @@ export function PaymentChip({
         variant="outline"
         size="lg"
         radius="full"
-        className={cn(CHIP_FIT, 'font-semibold text-muted-foreground tabular-nums')}
+        className={cn(
+          CHIP_FIT,
+          'font-semibold text-muted-foreground tabular-nums dark:bg-transparent',
+        )}
       >
+        <HourglassIcon aria-hidden="true" />
         <span className="truncate">
           {method} · {ordersWords.detail.payWindow(left.label)}
         </span>
@@ -140,11 +149,9 @@ export function PaymentChip({
       variant="outline"
       size="lg"
       radius="full"
-      className={cn(CHIP_FIT, 'text-muted-foreground')}
+      className={cn(CHIP_FIT, 'text-muted-foreground dark:bg-transparent')}
     >
-      <span className="truncate">
-        {ordersWords.detail.payLater(ordersWords.ticket.methodShort[order.paymentMethod])}
-      </span>
+      <span className="truncate">{payLine(order).text}</span>
     </Badge>
   );
 }
@@ -192,7 +199,7 @@ export function CustomerChip({
   if (order.isFirstOrder) {
     return (
       <Badge
-        variant="info-light"
+        variant="secondary"
         size="lg"
         radius="full"
         className={cn('shrink-0 font-semibold', className)}
@@ -231,7 +238,6 @@ function OrderCardView({
   const action = cardAction(order);
   const visibleLines = order.lines.slice(0, LINE_CAP);
   const more = order.lines.length - visibleLines.length + order.moreLines;
-  const locked = action.kind === 'check_payment';
   const stage = statusStage(order.status) ?? 'new';
   const no = orderNoLabel(order.orderNo);
 
@@ -273,13 +279,6 @@ function OrderCardView({
                 />
               ) : null}
               <OrderMeta order={order} />
-              {locked ? (
-                <LockIcon
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  role="img"
-                  aria-label={ordersWords.ticket.lockedAria}
-                />
-              ) : null}
             </div>
           </div>
           <TimeChip order={order} now={now} className="ml-auto hidden shrink-0 @2xs:inline-flex" />
@@ -318,7 +317,7 @@ function OrderCardView({
         </ul>
 
         {order.note ? (
-          <p className="flex items-start gap-1.5 rounded-lg bg-warning-soft px-2 py-1.5 text-xs text-warning-soft-foreground">
+          <p className="flex items-start gap-1.5 rounded-lg bg-muted px-2 py-1.5 text-xs text-foreground">
             <MessageSquareTextIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span className="line-clamp-2 break-words">{order.note}</span>
           </p>

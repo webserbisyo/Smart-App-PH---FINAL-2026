@@ -15,6 +15,7 @@ import {
   MB,
   OrderStatusEnum,
   OrderTypeEnum,
+  ownerPaymentWord,
   PaymentMethodEnum,
   PaymentStatusEnum,
   words,
@@ -112,7 +113,7 @@ const peso = (centavos: number) => (centavos / 100).toFixed(2);
 function paidWord(o: OrderRow): string {
   return o.payment_status === 'unpaid' && o.paid_amount > 0
     ? exportWords.partPaid(peso(o.paid_amount))
-    : words.shop.paymentStatus[o.payment_status];
+    : ownerPaymentWord(o.payment_status);
 }
 
 export function extensionOf(mime: string | null): string {

@@ -220,7 +220,7 @@ export function MonthView({
           />
           <MonthStat
             icon={CalendarClockIcon}
-            tone="bg-info-soft text-info-text"
+            tone="bg-muted text-foreground"
             label={W.monthBooked}
             value={String(totals.booked)}
           />
@@ -422,7 +422,7 @@ function MonthDayList({
         </div>
       </div>
       {open > 0 ? (
-        <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning-text">
+        <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-text">
           <ClockIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {W.openNote(open)}
         </p>
@@ -466,18 +466,17 @@ function agendaState(order: BoardOrder, past: boolean): { word: string; tone: st
   if (order.status === 'completed') return { word: W.agendaDone, tone: 'bg-muted text-foreground' };
   if (order.status === 'cancelled' || order.status === 'expired')
     return { word: words.shop.orderStatus[order.status], tone: 'bg-muted text-muted-foreground' };
-  if (past) return { word: W.stillOpen, tone: 'bg-warning-soft text-warning-text' };
+  if (past) return { word: W.stillOpen, tone: 'bg-destructive-soft text-destructive-text' };
   if (order.paymentStatus === 'paid')
     return { word: S.paid, tone: 'bg-success-soft text-success-text' };
   if (order.paymentStatus === 'pending')
-    return { word: S.pending, tone: 'bg-warning-soft text-warning-text' };
+    return { word: ordersWords.panel.toCheck, tone: 'bg-warning-soft text-warning-text' };
   if (order.paidAmount > 0)
     return {
       word: W.agendaDeposit(formatPeso(order.paidAmount)),
       tone: 'bg-warning-soft text-warning-text',
     };
-  if (order.scheduledAt !== null)
-    return { word: W.agendaBooked, tone: 'bg-info-soft text-info-text' };
+  if (order.scheduledAt !== null) return { word: W.agendaBooked, tone: 'bg-muted text-foreground' };
   return { word: W.agendaNotPaid, tone: 'bg-muted text-foreground' };
 }
 

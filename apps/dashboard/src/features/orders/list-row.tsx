@@ -149,7 +149,8 @@ export function OrderRow({
             onOpen={onOpen}
             onAdvance={onAdvance}
             onPayAndComplete={onPayAndComplete}
-            className="w-full px-2"
+            // On the picked row's blue, the button sits on the card colour so its words stay readable (T198).
+            className={cn('w-full px-2', active && 'bg-card')}
           />
         </span>
       ) : null}

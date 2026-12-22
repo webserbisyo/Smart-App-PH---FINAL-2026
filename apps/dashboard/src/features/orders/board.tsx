@@ -315,6 +315,8 @@ function KanbanBoardView({
                     className="opacity-100"
                     // The card holds its own buttons, so the drag wrapper is a group, not another button.
                     role="group"
+                    // Only dragging is off on a locked card: its buttons still work, so it is not disabled.
+                    aria-disabled={false}
                     aria-label={ordersWords.ticket.open(
                       orderNoLabel(order.orderNo),
                       order.customerName,

@@ -416,6 +416,20 @@ The brand guard (`tooling/brand-guard.test.ts`, decision T99) skips `packages/ui
 
 Kept (nothing is deleted without checking), listed so nobody installs a second copy: `animated-list` and `number-ticker` (T110), `badge-overflow`, `evilcharts/charts/recharts-pie-chart`, `evilcharts/charts/recharts-area-chart`, `reui/event-calendar/event-calendar-nav`, `reui/event-calendar/event-calendar-content`, and the data grid extras `data-grid-table-dnd`, `data-grid-table-virtual`, `data-grid-cell-selection`, `data-grid-column-filter` (came with the data grid, not shown anywhere yet).
 
+## Dashboard order parts (T191 to T198)
+
+Compositions shared by the Board, List, Calendar, Home, Messages and Find. All are on `/kit/dashboard`.
+
+| Part                          | Lives in                                            | Shows                                                          |
+| ----------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `OrderStepButton`             | `apps/dashboard/src/app/orders/step-button.tsx`     | the order's one button: blue next step, amber money, grey open |
+| `PaymentChip`                 | `apps/dashboard/src/app/orders/order-card.tsx`      | how it is paid, as a chip                                      |
+| `PayLine`                     | `apps/dashboard/src/app/orders/pay-line.tsx`        | the same as one line under a total                             |
+| `StageChip`, `OrderStateChip` | `apps/dashboard/src/app/orders/`                    | where the order is                                             |
+| `CustomerAvatar`, `OrderMeta` | `apps/dashboard/src/app/orders/customer-avatar.tsx` | the customer's face with the order type, and its line          |
+| `ProofCard`                   | `apps/dashboard/src/app/orders/proof-card.tsx`      | the payment photo with the amount to find                      |
+| `FindDialog`                  | `apps/dashboard/src/app/find/find-dialog.tsx`       | one search for orders, members and the menu                    |
+
 ## Blocks
 
 | Block        | Command                                                             | Lives in                                                                                                                                                    | Added |

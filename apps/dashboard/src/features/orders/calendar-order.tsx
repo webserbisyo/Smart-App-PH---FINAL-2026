@@ -99,7 +99,7 @@ export function WeekOrderCard({
         <span
           role="img"
           aria-label={W.toCheck}
-          className="size-2.5 shrink-0 rounded-full bg-busy"
+          className="size-2.5 shrink-0 rounded-full bg-warning"
         />
       ) : null}
       {done ? (
@@ -169,7 +169,7 @@ export function TimeLabel({
 
 function OrderNote({ note }: { note: string }) {
   return (
-    <span className="flex w-full items-start gap-1.5 rounded-lg bg-warning-soft px-2 py-1.5 text-xs text-warning-soft-foreground">
+    <span className="flex w-full items-start gap-1.5 rounded-lg bg-muted px-2 py-1.5 text-xs text-foreground">
       <MessageSquareTextIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span className="line-clamp-2 break-words">{note}</span>
     </span>
@@ -395,7 +395,7 @@ export function MakeList({ orders }: { orders: readonly BoardOrder[] }) {
           {notes.map((o) => (
             <p
               key={o.id}
-              className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground"
+              className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-foreground"
             >
               <MessageSquareTextIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 break-words">

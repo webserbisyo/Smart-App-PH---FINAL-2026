@@ -44,7 +44,7 @@ export function TimeChip({ order, now, beside = false, className }: TimeChipProp
         variant="outline"
         size="lg"
         radius="full"
-        className={cn(base, 'text-muted-foreground', className)}
+        className={cn(base, 'text-muted-foreground dark:bg-transparent', className)}
       >
         <HourglassIcon aria-hidden="true" />
         {t.kind === 'waiting'

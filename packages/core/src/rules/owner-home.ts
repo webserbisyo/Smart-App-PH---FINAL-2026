@@ -44,6 +44,7 @@ import {
 } from './order-rules.js';
 import { balanceWay } from './downpayment.js';
 import { ticketTime } from './order-timing.js';
+import { ordersWords, words } from '../words.js';
 import { addDays, clockMinutes, manilaDate, manilaParts, weekdayOf } from './time.js';
 
 // H4: the average order shows from 3 orders.
@@ -102,6 +103,11 @@ export function needsProofCheck(
     order.paymentStatus === 'pending' &&
     isTransfer(order.paymentMethod)
   );
+}
+
+/** The payment word the owner reads (T198): "To check" while a photo waits, else the words the customer sees. */
+export function ownerPaymentWord(status: PaymentStatus): string {
+  return status === 'pending' ? ordersWords.panel.toCheck : words.shop.paymentStatus[status];
 }
 
 /** The middle value; the mean of the two middle values for an even count. Null for none. */
@@ -174,6 +180,22 @@ function orderNeed(kind: HomeNeedKind, orders: readonly NeedOrder[]): HomeNeed {
     orderId: only ? only.id : null,
     orderIds: sorted.map((o) => o.id),
   };
+}
+
+/**
+ * An open order the owner should look at now (T198): a new one nobody opened yet, one that is late, or one
+ * still open from an earlier day. The red number on Orders counts these.
+ */
+export function needsOwnerNow(
+  order: SaleCheck & Pick<NeedOrder, 'dueAt' | 'lastStepAt' | 'seenAt'>,
+  now: string | Date,
+): boolean {
+  if (order.status === 'completed' || !countsAsSale(order, now)) return false;
+  return (
+    (order.status === 'placed' && order.seenAt === null) ||
+    manilaDate(order.dueAt) < manilaDate(now) ||
+    ticketTime(order, now).kind === 'late'
+  );
 }
 
 /** The rows of Needs you, worst first, rows at 0 left out (H8). An order shows in one row only. */

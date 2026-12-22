@@ -7,6 +7,7 @@ import {
   isPartPaid,
   manilaDate,
   ordersWords,
+  ownerPaymentWord,
   words,
 } from '@smartapp/core';
 
@@ -65,7 +66,7 @@ export function ticketPaymentLine(order: TicketPayment): string {
   const way = isPartPaid(order) ? balanceWay(order) : order.paymentMethod;
   const method = words.shop.paymentMethod[way];
   if (owed > 0) return ordersWords.print.collect(method, formatPeso(owed));
-  return ordersWords.print.payment(method, words.shop.paymentStatus[order.paymentStatus]);
+  return ordersWords.print.payment(method, ownerPaymentWord(order.paymentStatus));
 }
 
 /**
