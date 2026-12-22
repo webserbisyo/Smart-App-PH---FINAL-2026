@@ -38,7 +38,6 @@ import { ItemPhotos, PaymentChip } from '@/app/orders/order-card';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { StageChip } from '@/app/orders/stage-chip';
 import { CustomerAvatar, OrderMeta, customerTitle } from '@/app/orders/customer-avatar';
-import {} from '@/app/orders/type-look';
 
 const W = ordersWords.bookings;
 
@@ -265,22 +264,24 @@ export function DayOrderRow({ order, shopKind, now, onOpen, className }: OrderRo
           <span className="min-w-0 truncate text-sm font-bold">{customerTitle(order)}</span>
           {kind === 'guest' ? null : (
             <>
-              <CustomerKindIcon kind={kind} className="xl:hidden" />
+              <CustomerKindIcon kind={kind} className="hidden md:inline-flex xl:hidden" />
               <CustomerKindChip kind={kind} className="hidden xl:inline-flex" />
             </>
           )}
         </span>
         <OrderMeta order={order} />
       </span>
-      <span className="order-last flex w-full items-center gap-2 md:order-none md:w-auto">
+      <span className="order-last flex w-full flex-wrap items-center gap-2 md:order-none md:w-auto md:flex-nowrap">
         <ItemPhotos order={order} />
         <span className="text-xs whitespace-nowrap text-muted-foreground">
           {ordersWords.list.itemCount(items)}
         </span>
+        {/* On a phone the name keeps the first line to itself. */}
+        {kind === 'guest' ? null : <CustomerKindIcon kind={kind} className="md:hidden" />}
         <span className="ml-auto text-base font-extrabold tabular-nums md:hidden">{total}</span>
       </span>
       {needsProofCheck(order) ? (
-        <PaymentChip order={order} now={now} />
+        <PaymentChip order={order} now={now} short />
       ) : stage ? (
         <StageChip stage={stage} kind={shopKind} />
       ) : null}

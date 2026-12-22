@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { cn } from 'cn';
@@ -95,8 +95,18 @@ export function DayChips({
   trailing,
   className,
 }: DayChipsProps) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  // The picked day is never left half hidden past the edge. Only this row moves, never the page.
+  useEffect(() => {
+    const box = boxRef.current;
+    const picked = box?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect();
+    if (!box || !picked) return;
+    const view = box.getBoundingClientRect();
+    box.scrollBy({ left: picked.left + picked.width / 2 - (view.left + view.width / 2) });
+  }, [value]);
   return (
     <Scroller
+      ref={boxRef}
       orientation="horizontal"
       hideScrollbar
       className={cn('-mx-1 min-w-0 px-1', className)}
