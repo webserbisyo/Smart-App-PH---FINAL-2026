@@ -36,7 +36,7 @@ export const CUSTOMER_LOOK: Readonly<Record<CustomerKind, CustomerLook>> = {
   },
   first: {
     icon: SparklesIcon,
-    chip: 'bg-info-soft text-info-soft-foreground',
+    chip: 'bg-muted text-foreground',
   },
   guest: {
     icon: UserIcon,

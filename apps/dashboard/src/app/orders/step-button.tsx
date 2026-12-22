@@ -16,7 +16,6 @@ import { Button } from '@smartapp/ui/components/button';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { cn } from 'cn';
 import { StageIcon } from './stage-icon.js';
-import { STAGE_LOOK } from './stage.js';
 import { stepLabels } from './step-labels.js';
 
 /**
@@ -50,8 +49,9 @@ export interface StepHandlers {
 }
 
 /**
- * The one button of an order on a Board card, a List row and Home (T193): the next step in its stage's
- * colour, or in amber what the money still needs: Check photo, or Collect ₱1,348 (both open the order).
+ * The one button of an order on a Board card, a List row and Home (T193), in two colours only (T198): blue
+ * moves the order along, amber is money that needs the owner: Check photo, or Collect ₱1,348 (both open the
+ * order). A plain grey See order while the customer has not paid yet.
  */
 export function OrderStepButton({
   order,
@@ -88,11 +88,7 @@ export function OrderStepButton({
           className,
         )}
       >
-        {photo
-          ? ordersWords.buttons.checkPhoto
-          : icon
-            ? ordersWords.buttons.checkPayment
-            : ordersWords.buttons.seeOrder}
+        {photo ? ordersWords.buttons.checkPhoto : ordersWords.buttons.seeOrder}
       </Button>
     );
   }
@@ -140,7 +136,10 @@ export function OrderStepButton({
           )
           .catch(() => undefined);
       }}
-      className={cn('h-11 gap-1.5 font-semibold', STAGE_LOOK[stage].button, className)}
+      className={cn(
+        'h-11 gap-1.5 border border-primary/40 bg-primary/15 font-semibold text-primary hover:bg-primary/25',
+        className,
+      )}
     >
       {icon ? <StageIcon stage={stage} kind={kind} /> : null}
       {labels.idle}

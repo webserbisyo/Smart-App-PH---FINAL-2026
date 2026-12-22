@@ -77,7 +77,7 @@ export function OrderLines({
                   <p className="text-sm break-words text-muted-foreground">{extras.join(' · ')}</p>
                 ) : null}
                 {line.note ? (
-                  <p className="text-sm break-words text-warning-soft-foreground">{line.note}</p>
+                  <p className="text-sm break-words text-foreground">{line.note}</p>
                 ) : null}
                 {flagged ? (
                   <p className="mt-1 flex items-start gap-1.5 text-sm text-destructive">

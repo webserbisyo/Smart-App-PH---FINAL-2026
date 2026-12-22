@@ -165,7 +165,7 @@ export const words = {
     calendar: 'Calendar',
     calendarCount: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'} for later days`,
     // The numbers on Orders and Messages, for screen readers (T192).
-    ordersCount: (n: number) => `${n} open`,
+    ordersCount: (n: number) => `${n} new or late`,
     messagesCount: (n: number) => `${n} to check`,
     // The two small buttons at the foot of the laptop menu (T192).
     viewShop: 'View shop',
@@ -2408,7 +2408,6 @@ export const ordersWords = {
     orderNote: 'Order note',
     open: (orderNo: string, name: string) => `Open order ${orderNo} for ${name}`,
     locked: 'Starts once the payment is checked',
-    lockedAria: 'Locked until paid',
     photosAria: (count: number) => `${count} item ${count === 1 ? 'photo' : 'photos'}`,
     // Part paid (a deposit): what is still to collect (T113).
     balanceLeft: (amount: string) => `${amount} left to pay`,
@@ -2446,8 +2445,7 @@ export const ordersWords = {
     delivered: 'Delivered',
     completing: 'Finishing…',
     completed: 'Done',
-    paidAndDone: 'Paid · Done',
-    checkPayment: 'Check payment',
+    paidAndDone: 'Cash received',
     checkPhoto: 'Check photo',
     // A List row whose payment photo has not come: nothing to check yet, so it only opens.
     seeOrder: 'See order',
@@ -2577,8 +2575,7 @@ export const ordersWords = {
       tooMuch: (left: string) => `Enter an amount above ₱0 and up to ${left}.`,
       collect: (amount: string) => `Collect ${amount}`,
     },
-    payLater: (method: string) => `${method} · paid on handover`,
-    payWindow: (time: string) => `Pay within ${time}`,
+    payWindow: (time: string) => `Not paid yet · ${time}`,
     proofPending: 'Waiting for your check',
     proofApproved: 'Approved',
     proofRejected: 'Rejected',

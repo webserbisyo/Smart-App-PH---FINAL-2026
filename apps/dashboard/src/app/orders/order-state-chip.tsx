@@ -24,7 +24,12 @@ export function OrderStateChip({
   const column = boardColumn(order, now);
   if (column === 'scheduled')
     return (
-      <Badge variant="info-light" size="lg" radius="full" className="gap-1 font-semibold">
+      <Badge
+        variant="outline"
+        size="lg"
+        radius="full"
+        className="gap-1 font-semibold text-muted-foreground dark:bg-transparent"
+      >
         <CalendarClockIcon aria-hidden="true" />
         {findWords.booked}
       </Badge>
@@ -36,7 +41,7 @@ export function OrderStateChip({
         variant="outline"
         size="lg"
         radius="full"
-        className="gap-1 font-semibold text-muted-foreground"
+        className="gap-1 font-semibold text-muted-foreground dark:bg-transparent"
       >
         <TimerOffIcon aria-hidden="true" />
         {L.expired}

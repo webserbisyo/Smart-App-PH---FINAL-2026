@@ -14,7 +14,9 @@ import {
   idleItemCount,
   manilaToDate,
   median,
+  needsOwnerNow,
   needsProofCheck,
+  ownerPaymentWord,
   paceVerdict,
   periodDates,
   periodOf,
@@ -51,6 +53,47 @@ const base = {
   paymentMethod: 'cash',
   expiresAt: null,
 } as const;
+
+describe('orders that need the owner now (T198)', () => {
+  const now = at('2026-11-06', '12:00');
+  const opened = {
+    ...base,
+    status: 'preparing',
+    seenAt: at('2026-11-06', '11:00'),
+    dueAt: at('2026-11-06', '12:30'),
+    lastStepAt: at('2026-11-06', '11:05'),
+  } as const;
+  it('counts unopened, late and still open orders only', () => {
+    expect(needsOwnerNow(opened, now)).toBe(false);
+    expect(needsOwnerNow({ ...opened, status: 'placed', seenAt: null }, now)).toBe(true);
+    // Started from the board without opening it: somebody is on it.
+    expect(needsOwnerNow({ ...opened, seenAt: null }, now)).toBe(false);
+    expect(needsOwnerNow({ ...opened, dueAt: at('2026-11-06', '11:30') }, now)).toBe(true);
+    expect(
+      needsOwnerNow({ ...opened, status: 'ready', dueAt: at('2026-11-05', '11:30') }, now),
+    ).toBe(true);
+  });
+  it('leaves out finished, cancelled and expired ones', () => {
+    const unseen = { ...opened, status: 'placed', seenAt: null } as const;
+    expect(needsOwnerNow({ ...unseen, status: 'completed' }, now)).toBe(false);
+    expect(needsOwnerNow({ ...unseen, status: 'cancelled' }, now)).toBe(false);
+    expect(
+      needsOwnerNow(
+        {
+          ...unseen,
+          status: 'placed',
+          paymentMethod: 'gcash',
+          expiresAt: at('2026-11-06', '11:59'),
+        },
+        now,
+      ),
+    ).toBe(false);
+  });
+  it('words a waiting photo To check for the owner', () => {
+    expect(ownerPaymentWord('pending')).toBe('To check');
+    expect(ownerPaymentWord('paid')).toBe('Paid');
+  });
+});
 
 describe('sales rule (H2)', () => {
   const now = at('2026-11-06', '12:00');

@@ -220,6 +220,8 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Dashboard redesign part 4: Home by what needs you, Members list first with Insights, Menu rows with one switch and the item beside, Settings with one line per section (T194, 2026-12-23)
 - [x] Dashboard redesign part 5: Downpayment on booked orders (Settings, checkout, receipt), Record payment sheet for all or a part (T195, 2026-12-23)
 - [x] Phone Day view: the customer's name keeps its room beside a payment to check, the picked day scrolls into view (T196, 2026-12-23)
+- [x] Closed side menu: icons in the middle of the highlight (T197, 2026-12-23)
+- [x] One meaning per colour on Orders, Calendar, Home and Messages; red Orders number for new and late orders only (T198, 2026-12-23)
 - [x] Receipt and ticket fixes: faster Save image, cancelled and expired stamp, paid state line, shop logo on the picture, App QR with the shop icon, Save ticket picture, honest printer words (T170, 2026-12-15)
 - [x] Speed and smoothness Batch A: no blur behind dialogs and sheets, chat fade in the item window, solid heart and photo chips, beams go around once, no banner zoom, faster tap and Add (T171, 2026-12-16)
 - [x] Menu choices: optional Choose 1 clears on a second tap, tidy rows, required add-ons sold out = Sold out, sold-out add-on on an edited line, stock at the booked time (T172, 2026-12-16)

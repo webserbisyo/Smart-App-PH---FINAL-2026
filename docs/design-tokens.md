@@ -90,26 +90,40 @@ Prices stay in the text colour, never the brand colour. Status and member colour
 | Payment | Tone      | Words                             |
 | ------- | --------- | --------------------------------- |
 | Unpaid  | `muted`   | "Unpaid" (COD: "Pay on delivery") |
-| Pending | `warning` | "To verify"                       |
+| Pending | `warning` | "To verify" (owner: "To check")   |
 | Paid    | `success` | "Paid"                            |
 
 The mapping lives once in `packages/core` (`STATUS_TONE`) and is used by every badge.
 
 ### Busy days (Orders calendar, decisions T95, T159)
 
-One warm colour, `busy`, fills the steps of a 3-step bar under each day on the Orders calendar (T159): 1 step Quiet, 2 Steady, 3 Busy, empty steps `muted`. Length carries the level, so it reads the same in light and dark and needs no shade-telling. Full turns the whole bar `destructive` with its word and icon; Closed uses the `bg-stripes` utility. Never the brand blue, which stays for today (blue circle on the date) and the picked day (blue outline). Replaces T95's `heat-1..3` fills.
+One colour, `busy` (sky since T198, so amber keeps one meaning), fills the steps of a 3-step bar under each day on the Orders calendar (T159): 1 step Quiet, 2 Steady, 3 Busy, empty steps `muted`. Length carries the level, so it reads the same in light and dark and needs no shade-telling. Full turns the whole bar `destructive` with its word and icon; Closed uses the `bg-stripes` utility. Never the brand blue, which stays for today (blue circle on the date) and the picked day (blue outline). Replaces T95's `heat-1..3` fills.
+
+### One meaning per colour (dashboard Orders, Calendar, Home, Messages, decision T198)
+
+| Colour | Means                                                         | Never used for            |
+| ------ | ------------------------------------------------------------- | ------------------------- |
+| Blue   | New; any button that moves the order along                    | a note, a first order     |
+| Sky    | Preparing or Packing; how busy a day is                       | a button                  |
+| Green  | Ready, Paid                                                   | a button                  |
+| Violet | Out (and the Delivery type)                                   | a button                  |
+| Amber  | Money that needs the owner (to check, to collect), almost due | Preparing, notes, booked  |
+| Red    | Late, still open, full, cancelled; numbers that need you now  | something that can wait   |
+| Grey   | Nothing to do yet: not paid yet, COD, booked, notes, done     | something that is waiting |
+
+A step button is blue or amber, or a plain outline "See order" (`apps/dashboard/src/app/orders/step-button.tsx`). See them together on `/kit/dashboard`.
 
 ### Stage colours (dashboard Orders, decision T56)
 
 One colour per board stage, each with a solid (`stage-*`: dots, column bars, rings), a soft background (`stage-*-soft`) and a text colour (`stage-*-text`). The storefront keeps the status tones above. A stage always shows as icon + word + colour.
 
-| Stage             | Token             | Light (solid / soft / text)                                  | Dark (solid / soft / text)                          | Icon                               |
-| ----------------- | ----------------- | ------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------- |
-| New               | `stage-new`       | `oklch(0.53 0.22 263)` / `0.955 0.03 264` / `0.44 0.2 263`   | `0.69 0.16 263` / `0.33 0.08 263` / `0.85 0.09 263` | `bell-ring`                        |
-| Preparing/Packing | `stage-preparing` | `oklch(0.68 0.15 65)` / `0.96 0.045 78` / `0.47 0.11 60`     | `0.8 0.15 75` / `0.33 0.06 70` / `0.88 0.11 75`     | `chef-hat` (retail `package-open`) |
-| Ready             | `stage-ready`     | `oklch(0.62 0.15 150)` / `0.955 0.045 150` / `0.44 0.11 150` | `0.74 0.16 150` / `0.33 0.06 150` / `0.87 0.11 150` | `package-check`                    |
-| Out               | `stage-out`       | `oklch(0.56 0.2 295)` / `0.955 0.035 300` / `0.45 0.19 295`  | `0.7 0.16 295` / `0.33 0.08 295` / `0.86 0.09 295`  | `bike`                             |
-| Done              | `stage-done`      | `oklch(0.62 0.02 265)` / `0.95 0.008 265` / `0.45 0.03 260`  | `0.6 0.02 265` / `0.33 0.03 262` / `0.86 0.015 265` | `circle-check`                     |
+| Stage             | Token             | Light (solid / soft / text)                                  | Dark (solid / soft / text)                            | Icon                               |
+| ----------------- | ----------------- | ------------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------- |
+| New               | `stage-new`       | `oklch(0.53 0.22 263)` / `0.955 0.03 264` / `0.44 0.2 263`   | `0.69 0.16 263` / `0.33 0.08 263` / `0.85 0.09 263`   | `bell-ring`                        |
+| Preparing/Packing | `stage-preparing` | `oklch(0.6 0.12 235)` / `0.95 0.035 230` / `0.44 0.09 238`   | `0.76 0.12 230` / `0.33 0.055 232` / `0.87 0.075 225` | `chef-hat` (retail `package-open`) |
+| Ready             | `stage-ready`     | `oklch(0.62 0.15 150)` / `0.955 0.045 150` / `0.44 0.11 150` | `0.74 0.16 150` / `0.33 0.06 150` / `0.87 0.11 150`   | `package-check`                    |
+| Out               | `stage-out`       | `oklch(0.56 0.2 295)` / `0.955 0.035 300` / `0.45 0.19 295`  | `0.7 0.16 295` / `0.33 0.08 295` / `0.86 0.09 295`    | `bike`                             |
+| Done              | `stage-done`      | `oklch(0.62 0.02 265)` / `0.95 0.008 265` / `0.45 0.03 260`  | `0.6 0.02 265` / `0.33 0.03 262` / `0.86 0.015 265`   | `circle-check`                     |
 
 Every `*-text` on its `*-soft` and on `card` is at least 6:1 in both themes (`packages/ui/test/tokens-contrast.test.ts`). The classes live once in `apps/dashboard/src/app/orders/stage.ts`.
 

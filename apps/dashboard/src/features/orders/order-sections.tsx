@@ -430,7 +430,7 @@ export function ItemsSection({
       ) : null}
       {detail?.offline ? <OfflineInfoNote info={detail.offline} /> : null}
       {order.note ? (
-        <p className="flex items-start gap-1.5 rounded-lg bg-warning-soft px-2.5 py-2 text-sm text-warning-soft-foreground">
+        <p className="flex items-start gap-1.5 rounded-lg bg-muted px-2.5 py-2 text-sm text-foreground">
           <MessageSquareTextIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{order.note}</span>
         </p>
@@ -449,7 +449,7 @@ export function ItemsSection({
                 </span>
               ) : null}
               {line.note ? (
-                <span className="mt-0.5 flex items-start gap-1 text-xs text-warning-text">
+                <span className="mt-0.5 flex items-start gap-1 text-xs text-foreground">
                   <MessageSquareTextIcon className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 break-words">{line.note}</span>
                 </span>

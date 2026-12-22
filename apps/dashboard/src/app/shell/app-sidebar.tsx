@@ -73,7 +73,7 @@ function SidebarLink({
         {...(withTooltip ? { tooltip: item.label } : {})}
         render={item.link}
         className={cn(
-          'h-11 gap-3 px-3 text-base font-medium data-active:bg-primary-soft data-active:font-semibold data-active:text-primary group-data-[collapsible=icon]:p-1.5! tablet-rail:size-11! tablet-rail:p-3! *:[svg]:size-5!',
+          'h-11 gap-3 px-3 text-base font-medium data-active:bg-primary-soft data-active:font-semibold data-active:text-primary sidebar-collapsed:p-1.5! tablet-rail:size-11! tablet-rail:p-3! *:[svg]:size-5!',
           item.featured && 'relative',
         )}
       >

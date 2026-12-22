@@ -151,7 +151,12 @@ function MoneyChip({ order }: { order: BoardOrder }) {
   }
   if (awaitsTransfer(order)) {
     return (
-      <Badge variant="warning-light" size="sm" radius="full" className="gap-1 font-semibold">
+      <Badge
+        variant="outline"
+        size="sm"
+        radius="full"
+        className="gap-1 font-semibold text-muted-foreground"
+      >
         <HourglassIcon aria-hidden="true" />
         {W.notPaid(method)}
       </Badge>

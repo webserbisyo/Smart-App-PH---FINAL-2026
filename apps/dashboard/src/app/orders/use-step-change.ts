@@ -77,7 +77,7 @@ export function useStepChange({ slug, kind }: UseStepChangeOptions) {
     [advanceMutation, recallMutation, kind],
   );
 
-  // Cash and COD are paid on handover: the card's "Paid · Done" records the payment, then finishes.
+  // Cash and COD are paid on handover: the card's "Cash received" records the payment, then finishes.
   const payAndComplete = useCallback(
     async (order: StepOrder): Promise<void> => {
       try {

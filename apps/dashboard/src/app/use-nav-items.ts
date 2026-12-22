@@ -1,10 +1,11 @@
 import { createElement } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { CalendarDaysIcon, PlusIcon, StoreIcon, UserIcon } from 'lucide-react';
-import { manilaDate, needsProofCheck, vocab, words } from '@smartapp/core';
+import { manilaDate, needsOwnerNow, needsProofCheck, vocab, words } from '@smartapp/core';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 import { useOpenOrders, useStorefront } from '@smartapp/data';
 import { calendarLink } from './orders/calendar-link.js';
+import { useNow } from './orders/use-now.js';
 import { CATALOG_ICONS, FOOTER_ICONS, NAV, type NavPath } from './nav.js';
 import { useShop } from './shop.js';
 
@@ -46,12 +47,14 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
   const shop = useShop();
   const shopVocab = vocab(shop.kind);
   const { data: openOrders } = useOpenOrders(shop.slug);
-  const openCount = openOrders?.length ?? 0;
+  const now = useNow(60_000);
+  // The red number on Orders: not opened yet, or late (T198). Everything else can wait for its turn.
+  const needsNow = (openOrders ?? []).filter((o) => needsOwnerNow(o, now)).length;
   // Payment photos waiting for the owner's check: the red number on Messages (T192).
   const toCheck = (openOrders ?? []).filter(needsProofCheck).length;
   const { data: storefront } = useStorefront(shop.slug);
   const takesLater = (storefront?.storefront.daysAhead ?? 1) > 1;
-  const today = manilaDate(new Date());
+  const today = manilaDate(now);
   const laterCount = (openOrders ?? []).filter(
     (o) => o.scheduledAt !== null && manilaDate(o.dueAt) > today,
   ).length;
@@ -59,7 +62,7 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
   const all = NAV.map((def): NavItem & { placement: string } => {
     const icon = def.icon === 'catalog' ? CATALOG_ICONS[shopVocab.catalogIcon] : def.icon;
     const label = def.words === 'catalog' ? words.nav.catalog(shop.kind) : words.nav[def.words];
-    const n = def.id === 'orders' ? openCount : def.id === 'messages' ? toCheck : 0;
+    const n = def.id === 'orders' ? needsNow : def.id === 'messages' ? toCheck : 0;
     const count = n > 0 ? n : undefined;
     return {
       id: def.id,
@@ -69,7 +72,7 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       active: isActivePath(pathname, def.path),
       placement: def.placement,
       count,
-      countTone: def.id === 'messages' ? 'alert' : undefined,
+      countTone: 'alert',
       countText:
         count === undefined
           ? undefined
