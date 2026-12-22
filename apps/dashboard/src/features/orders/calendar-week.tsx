@@ -1,16 +1,23 @@
 import * as React from 'react';
-import { ChevronDownIcon, ChevronRightIcon, ClipboardListIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  PlusIcon,
+} from 'lucide-react';
 import {
   canReschedule,
   formatClock,
+  formatPeso,
+  isFinal,
   manilaDate,
   ordersWords,
-  scrollWords,
+  salesTotal,
   type BoardOrder,
   type ShopKind,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
-import { Hitbox } from '@smartapp/ui/components/hitbox';
 import {
   Kanban,
   KanbanBoard,
@@ -22,8 +29,6 @@ import {
   type KanbanCommitMeta,
 } from '@smartapp/ui/components/reui/kanban';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { useHiddenBelow } from '@smartapp/ui/hooks/use-hidden-below';
-import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { cn } from 'cn';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
@@ -51,10 +56,21 @@ import {
   WeekOrderCard,
   WhatToMakeButton,
 } from './calendar-order.js';
+import {
+  PART_ENDS,
+  dayParts,
+  hourWord,
+  opensIn,
+  partOf,
+  type DayPart,
+  type PartHours,
+} from './week-parts.js';
 
 const W = ordersWords.bookings;
+// Cards in a cell before "+N more".
+const CELL_MAX = 4;
 
-type Columns = Record<string, BoardOrder[]>;
+type Cells = Record<string, BoardOrder[]>;
 
 export interface WeekProps {
   slug: string;
@@ -66,32 +82,47 @@ export interface WeekProps {
   today: string;
   now: Date;
   online: boolean;
-  // The day "Go to date" landed on: its column is marked.
+  // The day "Go to date" landed on: its row is marked.
   picked?: string | undefined;
   onOpen: (order: BoardOrder) => void;
   onOpenDay: (date: string) => void;
   // The time is not open on the day an order was dropped on: pick one there.
   onChangeTime: (order: BoardOrder, date: string) => void;
   onWhatToMake: (date: string) => void;
+  onSchedule: (date: string) => void;
 }
 
-function toColumns(days: readonly string[], facts: DayFacts): Columns {
-  const out: Columns = {};
-  for (const d of days) out[d] = facts.byDay.get(d) ?? [];
+const cellId = (day: string, part: DayPart): string => `${day}|${part}`;
+const cellOf = (o: BoardOrder): string => cellId(manilaDate(o.dueAt), partOf(clockOf(o.dueAt)));
+
+function toCells(days: readonly string[], parts: readonly PartHours[], facts: DayFacts): Cells {
+  const out: Cells = {};
+  for (const day of days) {
+    for (const { part } of parts) out[cellId(day, part)] = [];
+    for (const o of facts.byDay.get(day) ?? []) (out[cellOf(o)] ??= []).push(o);
+  }
   return out;
 }
 
-function sorted(value: Columns): Columns {
-  const out: Columns = {};
-  for (const [day, list] of Object.entries(value)) out[day] = [...list].sort(byTime);
+function sorted(value: Cells): Cells {
+  const out: Cells = {};
+  for (const [cell, list] of Object.entries(value)) out[cell] = [...list].sort(byTime);
   return out;
+}
+
+/** "10 open · 3 done · ₱10,819" today and before; "7 orders · ₱8,165" for days still to come. */
+function dayLine(rules: ScheduleRules, facts: DayFacts, day: string, today: string): string {
+  const list = facts.byDay.get(day) ?? [];
+  const done = list.filter((o) => isFinal(o.status)).length;
+  if (list.length === 0 || day > today || done === 0) return daySummary(rules, facts, day);
+  return W.dayLine(list.length - done, done, formatPeso(salesTotal(list, new Date())));
 }
 
 /**
- * The week board (T86): one column per day and each order a full-width card under its time, so two
- * orders close together stack instead of squeezing. Built on the installed ReUI Kanban, the same one the
- * Board uses. Drag a card to another day and it keeps its time; if that time isn't open there, Change
- * time opens on that day. A closed day refuses the drop and says why.
+ * The week on a laptop (T193, the approved board; replaces T86's column per day): a row per day and a
+ * column per part of the day, so names have room and a lunch rush reads at a glance. Built on the installed
+ * ReUI Kanban, the same one the Board uses. Drag a card to another day and it keeps its time; to another
+ * part of the day, Change time opens on that day. A closed day refuses the drop and says why.
  */
 export function WeekBoard({
   slug,
@@ -106,15 +137,20 @@ export function WeekBoard({
   onOpenDay,
   onChangeTime,
   onWhatToMake,
+  onSchedule,
 }: WeekProps) {
   const move = useMoveOrder(slug, today);
-  const grouped = React.useMemo(() => toColumns(days, facts), [days, facts]);
+  const parts = React.useMemo(() => dayParts(days, rules, facts), [days, rules, facts]);
+  const grouped = React.useMemo(() => toCells(days, parts, facts), [days, parts, facts]);
   const busiest = busiestOf(facts, days);
   const [activeId, setActiveId] = React.useState<string | null>(null);
   // The owner's preview while a card is in hand, and after a drop until the server's list catches up.
-  const [held, setHeld] = React.useState<{ cols: Columns; base: Columns } | null>(null);
-  const columns = held && (activeId !== null || held.base === grouped) ? held.cols : grouped;
-  const hold = (cols: Columns) => setHeld({ cols, base: grouped });
+  const [held, setHeld] = React.useState<{ cells: Cells; base: Cells } | null>(null);
+  const cells = held && (activeId !== null || held.base === grouped) ? held.cells : grouped;
+  const hold = (next: Cells) => setHeld({ cells: next, base: grouped });
+  // Cells showing every order, and yesterday when Show was tapped.
+  const [unfolded, setUnfolded] = React.useState<ReadonlySet<string>>(() => new Set());
+  const unfold = (key: string) => setUnfolded((prev) => new Set(prev).add(key));
 
   const find = (id: string) => {
     for (const list of Object.values(grouped)) {
@@ -124,17 +160,20 @@ export function WeekBoard({
     return undefined;
   };
   const activeOrder = activeId ? find(activeId) : undefined;
-  const origin = activeOrder ? manilaDate(activeOrder.dueAt) : null;
+  const origin = activeOrder ? cellOf(activeOrder) : null;
   const target = activeId
-    ? (days.find((d) => (columns[d] ?? []).some((o) => o.id === activeId)) ?? null)
+    ? (Object.keys(cells).find((c) => (cells[c] ?? []).some((o) => o.id === activeId)) ?? null)
     : null;
 
-  const handleCommit = (next: Columns, meta: KanbanCommitMeta<BoardOrder>) => {
+  const handleCommit = (next: Cells, meta: KanbanCommitMeta<BoardOrder>) => {
     const restore = () => setHeld(null);
     if (meta.kind !== 'item') return restore();
     const order = find(String(meta.event.active.id));
-    const to = meta.overContainer;
-    if (!order || to === manilaDate(order.dueAt)) return restore();
+    const cell = meta.overContainer;
+    if (!order || cell === cellOf(order)) return restore();
+    const [to = ''] = cell.split('|');
+    const part = parts.find((p) => cellId(to, p.part) === cell)?.part;
+    if (!part) return restore();
     const no = orderNoLabel(order.orderNo);
     // Past days are read only (T95).
     if (to < today) {
@@ -147,8 +186,18 @@ export function WeekBoard({
       notify({ title: W.closedDrop(closedWords(rules, to), no), tone: 'error' });
       return;
     }
-    // The same time on the new day, when it is one of the shop's booking times, open, and has room.
     const clock = clockOf(order.scheduledAt ?? order.dueAt);
+    // Another part of the day needs a time in it: Change time opens on that day (T193).
+    if (part !== partOf(clock)) {
+      restore();
+      notify({
+        title: W.pickPart(W.parts[part].toLowerCase(), dayChipLabel(to, today)),
+        tone: 'info',
+      });
+      onChangeTime(order, to);
+      return;
+    }
+    // The same time on the new day, when it is one of the shop's booking times, open, and has room.
     const at = momentOn(to, clock);
     if (
       clock % rules.slotMinutes !== 0 ||
@@ -168,9 +217,9 @@ export function WeekBoard({
   };
 
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+    <div className="@container overflow-x-auto rounded-2xl border bg-card text-card-foreground shadow-xs">
       <Kanban
-        value={columns}
+        value={cells}
         onValueChange={(value) => hold(sorted(value))}
         onValueCommit={handleCommit}
         restoreOnCancel
@@ -187,33 +236,98 @@ export function WeekBoard({
           setHeld(null);
         }}
       >
-        <KanbanBoard className="flex min-w-max gap-2 lg:min-w-0">
-          {days.map((day) => (
-            <DayColumn
-              key={day}
-              day={day}
-              busiest={busiest}
-              orders={columns[day] ?? []}
-              facts={facts}
-              rules={rules}
-              today={today}
-              now={now}
-              picked={picked === day}
-              dropping={activeOrder !== undefined && target === day && day !== origin}
-              dimmed={activeOrder !== undefined && day !== origin && isClosedDay(rules, day)}
-              canDrag={online}
-              onOpen={onOpen}
-              onOpenDay={onOpenDay}
-              onWhatToMake={onWhatToMake}
-            />
-          ))}
-        </KanbanBoard>
+        <div className="min-w-4xl">
+          <div className="flex h-10 items-center border-b text-sm">
+            <span className="w-42 shrink-0" />
+            {parts.map((p) => (
+              <p key={p.part} className="flex min-w-0 flex-1 items-baseline gap-1 truncate px-3">
+                <span className="font-bold">{W.parts[p.part]}</span>
+                {p.from === null || p.to === null ? null : (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {W.partHours(hourWord(p.from), hourWord(p.to))}
+                  </span>
+                )}
+              </p>
+            ))}
+          </div>
+          <KanbanBoard className="flex flex-col gap-0 divide-y">
+            {days.map((day) => {
+              // Yesterday sits on top as one line, so what is left from it is not lost (T193).
+              if (day < today && days.includes(today) && !unfolded.has(day)) {
+                return (
+                  <FoldedDay
+                    key={day}
+                    day={day}
+                    today={today}
+                    orders={facts.byDay.get(day) ?? []}
+                    onShow={() => unfold(day)}
+                  />
+                );
+              }
+              const closed = isClosedDay(rules, day);
+              const count = (facts.byDay.get(day) ?? []).length;
+              return (
+                <section
+                  key={day}
+                  data-slot="calendar-day-row"
+                  data-day={day}
+                  aria-label={dayLong(day)}
+                  className={cn(
+                    'flex transition-opacity duration-base',
+                    day < today && 'bg-muted/30',
+                    picked === day && 'bg-primary-soft/50',
+                    activeOrder && closed && 'opacity-40',
+                  )}
+                >
+                  <DayCell
+                    day={day}
+                    today={today}
+                    count={count}
+                    summary={dayLine(rules, facts, day, today)}
+                    busy={dayBusy(rules, facts, day, busiest)}
+                    onOpenDay={onOpenDay}
+                    onWhatToMake={onWhatToMake}
+                  />
+                  {parts.map(({ part }) => {
+                    const id = cellId(day, part);
+                    return (
+                      <Cell
+                        key={id}
+                        id={id}
+                        day={day}
+                        part={part}
+                        orders={cells[id] ?? []}
+                        now={now}
+                        // The Now mark sits in today's part that is running.
+                        nowHere={day === today && partOf(clockOf(now)) === part}
+                        // Book from an empty cell: today or later, a part that is open and not over.
+                        bookable={
+                          !closed &&
+                          (day > today || (day === today && clockOf(now) < PART_ENDS[part])) &&
+                          opensIn(rules, day, part)
+                        }
+                        closedWord={closed && count === 0 && part === parts[0]?.part}
+                        open={unfolded.has(id)}
+                        onOpenCell={() => unfold(id)}
+                        dropping={target === id && origin !== id}
+                        canDrag={online}
+                        activeId={activeId}
+                        onOpen={onOpen}
+                        onSchedule={onSchedule}
+                      />
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </KanbanBoard>
+        </div>
         <KanbanOverlay>
           {({ value }) => {
             const order = find(String(value));
             if (!order) return null;
             return (
-              <div className="w-44 rotate-2 cursor-grabbing">
+              <div className="w-56 rotate-2 cursor-grabbing">
                 <WeekOrderCard order={order} dragging />
               </div>
             );
@@ -224,170 +338,204 @@ export function WeekBoard({
   );
 }
 
-function DayColumn({
+/** One line for a day that is over: "Tue 22 · 4 orders done · ₱2,263", or how many are still open. */
+function FoldedDay({
   day,
-  busiest,
-  orders,
-  facts,
-  rules,
   today,
-  now,
-  picked,
-  dropping,
-  dimmed,
-  canDrag,
-  onOpen,
+  orders,
+  onShow,
+}: {
+  day: string;
+  today: string;
+  orders: readonly BoardOrder[];
+  onShow: () => void;
+}) {
+  const left = orders.filter((o) => !isFinal(o.status)).length;
+  const label = dayChipLabel(day, today);
+  const total = formatPeso(salesTotal(orders, new Date()));
+  return (
+    <div className="flex min-h-11 items-center gap-2.5 px-3 text-sm md:min-h-10">
+      {left > 0 ? (
+        <span className="size-2.5 shrink-0 rounded-full bg-destructive" aria-hidden="true" />
+      ) : (
+        <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-success-text" />
+      )}
+      <span className="min-w-0 truncate text-muted-foreground tabular-nums">
+        {left > 0 ? W.foldedOpen(label, left, total) : W.foldedDone(label, orders.length, total)}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onShow}
+        className="h-11 px-2 font-bold text-primary md:h-8"
+      >
+        {ordersWords.list.old.show}
+      </Button>
+    </div>
+  );
+}
+
+function DayCell({
+  day,
+  today,
+  count,
+  summary,
+  busy,
   onOpenDay,
   onWhatToMake,
 }: {
   day: string;
-  // The busiest day on screen, for the busy bar when the shop sets no limit (T159).
-  busiest: number;
-  orders: readonly BoardOrder[];
-  facts: DayFacts;
-  rules: ScheduleRules;
   today: string;
-  now: Date;
-  picked: boolean;
-  dropping: boolean;
-  dimmed: boolean;
-  canDrag: boolean;
-  onOpen: (order: BoardOrder) => void;
+  count: number;
+  summary: string;
+  busy: ReturnType<typeof dayBusy>;
   onOpenDay: (date: string) => void;
   onWhatToMake: (date: string) => void;
 }) {
-  const closed = isClosedDay(rules, day);
-  const isToday = day === today;
-  const past = day < today;
-  const groups = timeGroups(orders, rules, facts);
-  const nowMinutes = clockOf(now);
-  // The Now line sits above the first time still ahead, or under the last one.
-  const ahead = groups.findIndex((g) => g.minutes >= nowMinutes);
-  const nowAt = isToday ? (ahead === -1 ? groups.length : ahead) : -1;
-  const [contentRef, hidden] = useHiddenBelow<HTMLDivElement>();
-  const reduced = useReducedMotion();
+  const chip = dayChipLabel(day, today);
   const long = dayLong(day);
+  // "Today" and "Tomorrow" still say which day that is.
+  const near = day >= today && chip !== long.split(' ').slice(0, 2).join(' ');
   return (
-    <KanbanColumn
-      value={day}
-      data-day={day}
-      data-closed={closed ? '' : undefined}
-      className={cn(
-        'flex w-44 shrink-0 flex-col rounded-2xl border border-transparent bg-muted/50 transition duration-base lg:w-auto lg:min-w-0 lg:flex-1',
-        closed && 'bg-muted/25',
-        past && 'bg-muted/30',
-        picked && 'border-primary/40',
-        dropping && 'border-dashed border-primary bg-primary/5',
-        dimmed && 'opacity-40',
-      )}
-    >
-      <div className="relative px-1.5 pt-1.5 pb-1">
-        <button
-          type="button"
-          onClick={() => onOpenDay(day)}
-          aria-label={`${W.openDay(long)}, ${daySummary(rules, facts, day)}`}
-          className="flex min-h-11 w-full min-w-0 flex-col justify-center rounded-lg px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <span
-            className={cn(
-              'w-full truncate text-sm font-bold',
-              orders.length > 0 && 'pr-7',
-              isToday && 'text-primary',
-            )}
-          >
-            {dayChipLabel(day, today)}
-          </span>
-          <span className="w-full truncate text-xs text-muted-foreground tabular-nums">
-            {daySummary(rules, facts, day)}
-          </span>
-          {orders.length > 0 ? (
-            <BusyBar {...dayBusy(rules, facts, day, busiest)} className="mt-1 w-12" />
-          ) : null}
-        </button>
-        {orders.length > 0 ? (
-          <span className="absolute top-1.5 right-1.5">
-            <Hitbox
-              size="sm"
-              radius="full"
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${W.whatToMake}, ${long}`}
-                  onClick={() => onWhatToMake(day)}
-                  className="rounded-full"
-                >
-                  <ClipboardListIcon aria-hidden="true" />
-                </Button>
-              }
-            />
-          </span>
-        ) : null}
-      </div>
-      <KanbanColumnContent
-        ref={contentRef}
-        value={day}
-        data-more={hidden > 0 ? '' : undefined}
-        className="scrollbar-fine flex min-h-40 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-2 data-more:mask-b-from-85% md:max-h-vh-70"
+    <div className="flex w-42 shrink-0 flex-col items-start gap-1 p-1.5">
+      <button
+        type="button"
+        onClick={() => onOpenDay(day)}
+        aria-label={`${W.openDay(long)}, ${summary}`}
+        className="flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        {nowAt === 0 ? <NowLine now={now} className="px-0.5" /> : null}
-        {orders.length === 0 ? (
-          <p className="rounded-xl border border-dashed px-2 py-6 text-center text-xs text-muted-foreground">
-            {closed ? W.closed : past ? W.noOrders : W.noOrdersYet}
-          </p>
-        ) : null}
-        {groups.map((group, index) => (
-          <React.Fragment key={group.minutes}>
-            {index > 0 && index === nowAt ? <NowLine now={now} className="px-0.5" /> : null}
-            <TimeLabel
-              label={group.label}
-              count={group.count}
-              full={group.full}
-              className={cn('px-0.5', index > 0 && 'mt-1.5')}
-            />
-            {group.orders.map((order) => {
-              const fixed = !canReschedule(order);
-              return (
-                <KanbanItem
-                  key={order.id}
-                  value={order.id}
-                  disabled={!canDrag || fixed}
-                  // A card that can't move stays readable; only dragging is off.
-                  className="opacity-100"
-                  // The card is its own button, so the drag wrapper is a group, not another button.
-                  role="group"
-                  aria-label={ordersWords.ticket.open(
-                    orderNoLabel(order.orderNo),
-                    order.customerName,
-                  )}
-                >
-                  <KanbanItemHandle cursor={canDrag && !fixed}>
-                    <WeekOrderCard order={order} onOpen={onOpen} />
-                  </KanbanItemHandle>
-                </KanbanItem>
-              );
-            })}
-          </React.Fragment>
-        ))}
-        {nowAt > 0 && nowAt === groups.length ? <NowLine now={now} className="px-0.5" /> : null}
-      </KanbanColumnContent>
-      {hidden > 0 ? (
+        <span className="flex w-full min-w-0 items-baseline gap-1.5 text-sm">
+          <span className={cn('font-bold', day === today && 'text-primary')}>{chip}</span>
+          {near ? (
+            <span className="truncate text-muted-foreground">
+              {long.split(' ').slice(0, 2).join(' ')}
+            </span>
+          ) : null}
+        </span>
+        <span className="w-full text-xs text-muted-foreground tabular-nums">{summary}</span>
+        {count > 0 ? <BusyBar {...busy} className="mt-1 w-14" /> : null}
+      </button>
+      {count > 0 && day >= today ? (
         <Button
           type="button"
           variant="ghost"
-          aria-label={scrollWords.moreAria(hidden)}
-          className="mx-1.5 mb-1.5 h-11 gap-1 rounded-xl text-xs font-semibold text-muted-foreground md:h-8"
-          onClick={() => {
-            const el = contentRef.current;
-            if (!el) return;
-            el.scrollBy({ top: el.clientHeight * 0.7, behavior: reduced ? 'auto' : 'smooth' });
-          }}
+          aria-label={`${W.whatToMake}, ${long}`}
+          onClick={() => onWhatToMake(day)}
+          className="h-11 gap-1.5 px-1.5 font-semibold text-primary md:h-8"
         >
-          {scrollWords.more(hidden)}
-          <ChevronDownIcon aria-hidden="true" />
+          <ClipboardListIcon aria-hidden="true" />
+          {W.whatToMake}
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+function Cell({
+  id,
+  day,
+  part,
+  orders,
+  now,
+  nowHere,
+  bookable,
+  closedWord,
+  open,
+  onOpenCell,
+  dropping,
+  canDrag,
+  activeId,
+  onOpen,
+  onSchedule,
+}: {
+  id: string;
+  day: string;
+  part: DayPart;
+  orders: readonly BoardOrder[];
+  now: Date;
+  nowHere: boolean;
+  bookable: boolean;
+  closedWord: boolean;
+  open: boolean;
+  onOpenCell: () => void;
+  dropping: boolean;
+  canDrag: boolean;
+  activeId: string | null;
+  onOpen: (order: BoardOrder) => void;
+  onSchedule: (date: string) => void;
+}) {
+  const long = dayLong(day);
+  const word = W.parts[part];
+  // The card in hand always shows in the cell it is over, also past the fourth place.
+  const shown = open ? orders : orders.filter((o, i) => i < CELL_MAX || o.id === activeId);
+  const more = orders.length - shown.length;
+  const minutes = clockOf(now);
+  // Above the first order still ahead, or under the last one.
+  const ahead = shown.findIndex((o) => clockOf(o.dueAt) >= minutes);
+  const nowAt = nowHere ? (ahead === -1 ? shown.length : ahead) : -1;
+  return (
+    <KanbanColumn
+      value={id}
+      data-cell={id}
+      aria-label={W.cellAria(long, word)}
+      className={cn(
+        'flex min-w-0 flex-1 flex-col border-l border-transparent border-l-border transition-colors duration-base',
+        dropping && 'bg-primary-soft',
+      )}
+    >
+      <KanbanColumnContent value={id} className="flex min-h-14 flex-1 flex-col gap-1.5 p-2">
+        {shown.map((order, index) => {
+          const fixed = !canReschedule(order);
+          return (
+            <React.Fragment key={order.id}>
+              {index === nowAt ? <NowLine now={now} className="px-1" /> : null}
+              <KanbanItem
+                value={order.id}
+                disabled={!canDrag || fixed}
+                // A card that can't move stays readable; only dragging is off.
+                className="opacity-100"
+                // The card is its own button, so the drag wrapper is a group, not another button.
+                role="group"
+                aria-label={ordersWords.ticket.open(
+                  orderNoLabel(order.orderNo),
+                  order.customerName,
+                )}
+              >
+                <KanbanItemHandle cursor={canDrag && !fixed}>
+                  <WeekOrderCard order={order} onOpen={onOpen} />
+                </KanbanItemHandle>
+              </KanbanItem>
+            </React.Fragment>
+          );
+        })}
+        {nowAt === shown.length ? <NowLine now={now} className="px-1" /> : null}
+        {more > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onOpenCell}
+            className="h-11 gap-1 text-sm font-semibold text-primary md:h-9"
+          >
+            {part === 'lunch' ? W.moreLunch(more) : W.morePart(more, word.toLowerCase())}
+            <ChevronDownIcon aria-hidden="true" />
+          </Button>
+        ) : null}
+        {closedWord ? (
+          <p className="flex flex-1 items-center px-1 text-sm text-muted-foreground">{W.closed}</p>
+        ) : null}
+        {orders.length === 0 && bookable ? (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={W.bookAria(long, word.toLowerCase())}
+            title={W.bookAria(long, word.toLowerCase())}
+            onClick={() => onSchedule(day)}
+            className="h-auto min-h-10 w-full flex-1 text-muted-foreground/60 hover:text-primary"
+          >
+            <PlusIcon aria-hidden="true" />
+          </Button>
+        ) : null}
+      </KanbanColumnContent>
     </KanbanColumn>
   );
 }
@@ -408,7 +556,7 @@ export function WeekList({
   onOpen,
   onOpenDay,
   onWhatToMake,
-}: Omit<WeekProps, 'slug' | 'online' | 'onChangeTime' | 'picked'>) {
+}: Omit<WeekProps, 'slug' | 'online' | 'onChangeTime' | 'picked' | 'onSchedule'>) {
   const busiest = busiestOf(facts, days);
   return (
     <div className="flex flex-col gap-4">

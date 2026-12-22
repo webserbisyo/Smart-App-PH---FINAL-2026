@@ -1,16 +1,17 @@
 import * as React from 'react';
 import {
   BanIcon,
+  CheckIcon,
   ClipboardListIcon,
   CopyIcon,
   MessageSquareTextIcon,
-  ShieldAlertIcon,
 } from 'lucide-react';
 import {
   formatClock,
   formatPeso,
   isStillOpenPast,
   manilaDate,
+  manilaParts,
   needsProofCheck,
   ordersWords,
   statusStage,
@@ -35,16 +36,21 @@ import {
 import { LinePhoto } from '@/app/orders/item-photo';
 import { ItemPhotos, PaymentChip } from '@/app/orders/order-card';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
-import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
 import { StageChip } from '@/app/orders/stage-chip';
 import { CustomerAvatar, OrderMeta, customerTitle } from '@/app/orders/customer-avatar';
-import { TYPE_LOOK } from '@/app/orders/type-look';
+import {} from '@/app/orders/type-look';
 
 const W = ordersWords.bookings;
 
+/** "11:30" beside a card whose column already says the part of the day. */
+function shortClock(at: string): string {
+  const { hour, minute } = manilaParts(at);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
+}
+
 /**
- * One order on the week board (T86, T191): always the column's full width, so a busy time stacks cards
- * instead of squeezing them. The colour says how it goes out; the small icon by the name, who ordered.
+ * One order on the laptop week (T86, T193, the approved board): the face with its type badge, the name, a
+ * mark when it needs something (a photo to check, still open from an earlier day) or is done, and the time.
  */
 export function WeekOrderCard({
   order,
@@ -58,15 +64,14 @@ export function WeekOrderCard({
   className?: string | undefined;
 }) {
   const kind = customerKind(order);
-  const TypeIcon = ORDER_TYPE_ICON[order.type];
-  const type = TYPE_LOOK[order.type];
-  const toCheck = needsProofCheck(order);
+  const done = statusStage(order.status) === 'done';
   const no = orderNoLabel(order.orderNo);
   return (
     <button
       type="button"
       data-slot="calendar-order"
       onClick={onOpen ? () => onOpen(order) : undefined}
+      title={`${no} · ${formatPeso(order.total)}`}
       aria-label={W.eventAria(
         no,
         customerTitle(order),
@@ -74,49 +79,42 @@ export function WeekOrderCard({
         `${ordersWords.types[order.type]}, ${customerLabel(kind)}`,
       )}
       className={cn(
-        'flex w-full min-w-0 flex-col gap-1 rounded-lg border bg-card px-2 py-1.5 text-left text-xs text-card-foreground shadow-xs transition-shadow duration-base hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border bg-card px-2 py-1 text-left text-card-foreground transition-shadow duration-base hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-10',
+        done && 'opacity-65',
         dragging && 'shadow-lg ring-2 ring-primary',
         className,
       )}
     >
-      <span className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-          {customerTitle(order)}
-        </span>
-        {isStillOpenPast(order, manilaDate(new Date())) ? (
-          <span
-            role="img"
-            aria-label={W.stillOpen}
-            className="size-2.5 shrink-0 rounded-full bg-destructive"
-          />
-        ) : null}
-        {toCheck ? (
-          <ShieldAlertIcon
-            className="size-3.5 shrink-0 text-warning-text"
-            role="img"
-            aria-label={W.toCheck}
-          />
-        ) : null}
-        {kind === 'guest' ? null : <CustomerKindIcon kind={kind} />}
+      <CustomerAvatar order={order} withType className="size-7.5" />
+      <span className="min-w-0 flex-1 truncate pl-0.5 text-sm font-semibold">
+        {customerTitle(order)}
       </span>
-      <span className="flex min-w-0 items-center gap-1">
+      {isStillOpenPast(order, manilaDate(new Date())) ? (
         <span
-          className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', type.soft)}
-        >
-          <TypeIcon aria-hidden="true" className="size-3" />
-        </span>
-        {/* The word gives way on a laptop's narrow columns; the icon and the card's name keep it said. */}
+          role="img"
+          aria-label={W.stillOpen}
+          className="size-2.5 shrink-0 rounded-full bg-destructive"
+        />
+      ) : null}
+      {needsProofCheck(order) ? (
         <span
-          className={cn(
-            'min-w-0 flex-1 truncate font-semibold lg:sr-only 2xl:not-sr-only 2xl:flex-1',
-            type.text,
-          )}
-        >
-          {ordersWords.types[order.type]}
-        </span>
-        <span className="ml-auto shrink-0 font-semibold tabular-nums">
-          {formatPeso(order.total)}
-        </span>
+          role="img"
+          aria-label={W.toCheck}
+          className="size-2.5 shrink-0 rounded-full bg-busy"
+        />
+      ) : null}
+      {done ? (
+        <CheckIcon
+          role="img"
+          aria-label={W.agendaDone}
+          className="size-4 shrink-0 text-success-text"
+        />
+      ) : kind === 'guest' ? null : (
+        // On a narrow laptop the name needs the room.
+        <CustomerKindIcon kind={kind} className="hidden @5xl:inline-flex" />
+      )}
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        {shortClock(order.dueAt)}
       </span>
     </button>
   );

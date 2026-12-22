@@ -31,37 +31,33 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { copyText } from '@smartapp/ui/lib/copy-text';
+import { cn } from 'cn';
 import { Notice } from '@/app/notice';
 import { useFreshIds } from '@/app/orders/order-motion';
 import { useNow } from '@/app/orders/use-now';
 import { useStepChange } from '@/app/orders/use-step-change';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { paidTo, placeNameOf } from '@/app/pay-place';
+import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { Board, groupByStage } from '../board.js';
+import { matchesFilter } from '../list-groups.js';
 import { ListView } from '../list-view.js';
-import { OrderPanel } from '../order-panel.js';
+import { OrderPanel, type PanelTab } from '../order-panel.js';
 import { OrdersToolbar } from '../orders-toolbar.js';
 import {
   ORDER_VIEWS,
   PHONE_STAGES,
   useOrdersSearch,
   useSetOrdersSearch,
-  type OrderFilter,
   type OrderView,
 } from '../search.js';
 import { TypeCards, type TypeTotals } from '../type-cards.js';
 
 // The Event Calendar (and date-fns) loads only when Bookings opens.
 const BookingsView = React.lazy(() => import('../bookings-view.js'));
-
-function matchesFilter(order: BoardOrder, filter: OrderFilter | undefined): boolean {
-  if (!filter) return true;
-  if (filter === 'to_check') return needsProofCheck(order);
-  return order.type === filter;
-}
 
 /**
  * Orders v2 (decision T54): one page with a Board (live stages) and a List (any day), type cards on top
@@ -73,6 +69,8 @@ export function OrdersScreen() {
   const setSearch = useSetOrdersSearch();
   const query = search.q ?? '';
   const isPhone = useFormFactor() === 'phone';
+  // Room for the List and an order side by side (T193).
+  const wide = useMediaQuery('(min-width: 1280px)');
   const isOnline = useOnlineStatus();
   const now = useNow(30_000);
   const today = manilaDate(now);
@@ -125,9 +123,13 @@ export function OrdersScreen() {
   const accounts = React.useMemo(() => sf?.payments ?? [], [sf]);
   const payName = search.pay ? placeNameOf(search.pay, accounts) : null;
   const pay = payName ? search.pay : undefined;
+  const matchesPay = React.useCallback(
+    (o: BoardOrder) => !pay || paidTo(o, pay, accounts),
+    [pay, accounts],
+  );
   const matchesShown = React.useCallback(
-    (o: BoardOrder) => matchesFilter(o, filter) && (!pay || paidTo(o, pay, accounts)),
-    [filter, pay, accounts],
+    (o: BoardOrder) => matchesFilter(o, filter) && matchesPay(o),
+    [filter, matchesPay],
   );
   const shown = React.useMemo(() => live.filter(matchesShown), [live, matchesShown]);
 
@@ -195,10 +197,10 @@ export function OrdersScreen() {
   const openOrder = React.useCallback(
     (order: BoardOrder) => {
       setClicked(order);
-      // From "photos to check", the order opens on its chat, where the check is (T87).
-      setSearch({ order: order.id, tab: filter === 'to_check' ? 'chat' : undefined });
+      // The payment photo is on the order itself (T193), so every order opens on the same page.
+      setSearch({ order: order.id, tab: undefined });
     },
-    [setSearch, filter],
+    [setSearch],
   );
   // A receipt QR pasted into search or typed by a handheld scanner opens that order (T151). Any day, so a
   // receipt from yesterday is found too; nothing opens when the link matches no order of this shop.
@@ -338,31 +340,49 @@ export function OrdersScreen() {
     );
   }
 
+  const tab: PanelTab = search.tab ?? 'order';
+  const panel = {
+    slug: shop.slug,
+    kind: shop.kind,
+    shopName: shop.name,
+    timeRequest,
+    tab,
+    onTabChange: (next: PanelTab) =>
+      setSearch({ tab: next === 'chat' ? 'chat' : undefined }, { replace: true }),
+    onClose: closeOrder,
+  };
+  // The List on a wide laptop keeps an order open beside it (T193), so the page itself stays put and the
+  // two sides scroll on their own.
+  const docked = view === 'list' && wide;
+
   return (
-    <div className="flex min-h-full flex-col pb-24 md:pb-8">
+    <div className={cn('flex flex-col', docked ? 'h-pane' : 'min-h-full pb-24 md:pb-8')}>
       <OrdersToolbar slug={shop.slug} view={view} views={views} />
 
-      <div className="flex flex-col gap-3 px-4 pt-3 md:px-6 md:pt-2">
+      <div className="flex flex-col gap-3 px-4 pt-3 empty:hidden md:px-6 md:pt-2">
         {!isOnline ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
             <span>{ordersWords.states.offlineNotice}</span>
           </Notice>
         ) : null}
 
-        <TypeCards
-          types={types}
-          totals={totals}
-          toCheck={toCheck}
-          value={filter}
-          onChange={(next) => setSearch({ filter: next }, { replace: true })}
-          onShowBooked={() =>
-            setSearch(
-              takesBookings
-                ? { view: 'bookings', order: undefined }
-                : { view: 'list', day: 'upcoming', from: undefined, to: undefined },
-            )
-          }
-        />
+        {/* The List and the laptop Calendar have the type filter in their own bar (T193). */}
+        {view === 'list' || (view === 'bookings' && !isPhone) ? null : (
+          <TypeCards
+            types={types}
+            totals={totals}
+            toCheck={toCheck}
+            value={filter}
+            onChange={(next) => setSearch({ filter: next }, { replace: true })}
+            onShowBooked={() =>
+              setSearch(
+                takesBookings
+                  ? { view: 'bookings', order: undefined }
+                  : { view: 'list', day: 'upcoming', from: undefined, to: undefined },
+              )
+            }
+          />
+        )}
 
         {payName || query ? (
           <div className="flex flex-wrap gap-2">
@@ -384,7 +404,12 @@ export function OrdersScreen() {
         ) : null}
       </div>
 
-      <main className="flex-1 px-4 pt-3 md:px-6 md:pt-4">
+      <main
+        className={cn(
+          'flex-1 px-4 pt-3 md:px-6 md:pt-4',
+          docked && 'flex min-h-0 flex-col md:pt-3 md:pb-4',
+        )}
+      >
         {view === 'bookings' && sf ? (
           <React.Suspense fallback={<Skeleton className="h-160 w-full rounded-xl md:h-176" />}>
             <BookingsView
@@ -394,7 +419,10 @@ export function OrdersScreen() {
               kind={shop.kind}
               rules={sf}
               online={isOnline}
-              matches={matchesShown}
+              types={types}
+              filter={search.filter}
+              onFilterChange={(next) => setSearch({ filter: next }, { replace: true })}
+              matches={matchesPay}
               view={search.cal}
               date={search.calDay}
               onNavigate={(place, options) =>
@@ -416,30 +444,39 @@ export function OrdersScreen() {
             kind={shop.kind}
             now={now}
             query={query}
-            filter={filter}
-            matches={matchesShown}
+            types={types}
+            filter={search.filter}
+            onFilterChange={(next) => setSearch({ filter: next }, { replace: true })}
+            matches={matchesPay}
+            online={isOnline}
+            onFinish={step.finishAll}
             onOpen={openOrder}
+            onAdvance={step.advance}
+            onPayAndComplete={step.payAndComplete}
             onClearFilters={hasFilters ? clearFilters : undefined}
+            dock={
+              docked
+                ? (shown) => (
+                    <OrderPanel
+                      {...panel}
+                      docked
+                      auto={shown.auto}
+                      orderId={shown.id}
+                      seed={live.find((o) => o.id === shown.id)}
+                      placeholder={shown.order}
+                    />
+                  )
+                : null
+            }
           />
         ) : (
           boardBody
         )}
       </main>
 
-      <OrderPanel
-        orderId={search.order}
-        seed={seed}
-        placeholder={placeholder}
-        slug={shop.slug}
-        kind={shop.kind}
-        shopName={shop.name}
-        timeRequest={timeRequest}
-        tab={search.tab ?? 'order'}
-        onTabChange={(next) =>
-          setSearch({ tab: next === 'chat' ? 'chat' : undefined }, { replace: true })
-        }
-        onClose={closeOrder}
-      />
+      {docked ? null : (
+        <OrderPanel {...panel} orderId={search.order} seed={seed} placeholder={placeholder} />
+      )}
     </div>
   );
 }

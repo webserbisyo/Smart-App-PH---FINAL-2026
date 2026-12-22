@@ -14,8 +14,11 @@ import {
   addDays,
   errorWords,
   formatPeso,
+  manilaDate,
+  needsProofCheck,
   ordersWords,
   type BoardOrder,
+  type OrderType,
   type ShopKind,
 } from '@smartapp/core';
 import { errorCodeOf, useScheduledOrders } from '@smartapp/data';
@@ -48,7 +51,9 @@ import { MonthView, monthTotals } from './calendar-month.js';
 import { WhatToMakeDialog } from './calendar-order.js';
 import { CalendarKey } from './calendar-signals.js';
 import { WeekBoard, WeekList } from './calendar-week.js';
-import { CALENDAR_VIEWS, type CalendarMode } from './search.js';
+import { countTypes, matchesFilter } from './list-groups.js';
+import { CALENDAR_VIEWS, type CalendarMode, type OrderFilter } from './search.js';
+import { TypePills } from './type-cards.js';
 
 const W = ordersWords.bookings;
 const VIEW_ICON = { week: CalendarRangeIcon, day: SquareIcon, month: CalendarDaysIcon } as const;
@@ -70,6 +75,9 @@ export default function BookingsView({
   now,
   rules,
   online,
+  types,
+  filter,
+  onFilterChange,
   matches,
   view: viewParam,
   date: dateParam,
@@ -83,6 +91,10 @@ export default function BookingsView({
   now: Date;
   rules: ScheduleRules;
   online: boolean;
+  types: readonly OrderType[];
+  filter: OrderFilter | undefined;
+  onFilterChange: (filter: OrderFilter | undefined) => void;
+  // Everything the address narrows the page to, except the type filter (its pills count the rest).
   matches: (o: BoardOrder) => boolean;
   // Where the calendar is, from the address; undefined opens on this screen's own view, on today.
   view: CalendarMode | undefined;
@@ -101,12 +113,16 @@ export default function BookingsView({
   const query = useScheduledOrders(slug, firstDay, lastDay);
   // Every order counts on its day (T95); Booked only shows the ones customers booked ahead.
   const [bookedOnly, setBookedOnly] = React.useState(false);
-  const orders = React.useMemo(
+  const every = React.useMemo(
     () =>
       (query.data?.orders ?? []).filter(
         (o) => matches(o) && (!bookedOnly || o.scheduledAt !== null),
       ),
     [query.data, matches, bookedOnly],
+  );
+  const orders = React.useMemo(
+    () => every.filter((o) => matchesFilter(o, filter)),
+    [every, filter],
   );
   const facts = React.useMemo(
     () => dayFacts(orders, rules.slotMinutes),
@@ -119,6 +135,10 @@ export default function BookingsView({
   const start = weekStartOf(date, today);
   // The React Compiler keeps one list per page of days, so a dropped card stays put until the server answers.
   const days = weekDays(start, lastDay);
+  // This week on a laptop starts with yesterday as one line (T193), so what is left from it is not lost.
+  const yesterday = addDays(today, -1);
+  const weekRows =
+    start === today && (facts.byDay.get(yesterday) ?? []).length > 0 ? [yesterday, ...days] : days;
 
   if (query.isPending) return <Skeleton className="h-160 w-full rounded-xl md:h-176" />;
   if (query.isError) {
@@ -169,37 +189,60 @@ export default function BookingsView({
       </span>
     </Toggle>
   );
-  const tools = (
+  const hint = isPhone
+    ? W.hintPhone
+    : view === 'week'
+      ? formFactor === 'tablet'
+        ? W.hintTablet
+        : W.hintWeek
+      : view === 'day'
+        ? W.hintDay
+        : W.hintMonth;
+  const howToRead = (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size={isPhone ? 'icon' : 'default'}
+            aria-label={W.tips}
+            className={cn(
+              'shrink-0 text-muted-foreground',
+              isPhone ? 'size-11' : 'h-11 gap-1.5 px-2 font-semibold md:h-9',
+            )}
+          />
+        }
+      >
+        <InfoIcon aria-hidden="true" />
+        {isPhone ? null : W.tips}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 gap-3 p-3">
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <MoveIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {hint}
+        </p>
+        <CalendarKey />
+        <TypeLegend />
+        <CustomerLegend />
+      </PopoverContent>
+    </Popover>
+  );
+  const tools = isPhone ? (
     <>
       {bookedToggle}
-      {isPhone && view !== 'month' ? (
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={W.tips}
-                className="size-11 shrink-0 text-muted-foreground"
-              />
-            }
-          >
-            <InfoIcon aria-hidden="true" />
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 gap-3 p-3">
-            <p className="flex items-start gap-2 text-sm text-muted-foreground">
-              <MoveIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {W.hintPhone}
-            </p>
-            <CalendarKey />
-            <TypeLegend />
-            <CustomerLegend />
-          </PopoverContent>
-        </Popover>
-      ) : null}
+      {view === 'month' ? null : howToRead}
     </>
-  );
+  ) : undefined;
+  // What the pills count: the orders of the days on screen.
+  const inView = every.filter((o) => {
+    const day = manilaDate(o.dueAt);
+    return view === 'day'
+      ? day === date
+      : view === 'month'
+        ? monthKey(day) === monthKey(date)
+        : weekRows.includes(day);
+  });
   const totals = view === 'month' ? monthTotals(date, facts, firstDay, lastDay) : null;
   const schedule = (day: string) => void navigate({ to: '/orders/new', search: { day } });
 
@@ -221,9 +264,11 @@ export default function BookingsView({
       onPickDate={go}
       trailing={tools}
       summary={
-        totals && !isPhone
-          ? W.monthLine(totals.orders, totals.booked, formatPeso(totals.pesos))
-          : undefined
+        isPhone
+          ? undefined
+          : totals
+            ? W.monthLine(totals.orders, totals.booked, formatPeso(totals.pesos))
+            : hint
       }
     />
   );
@@ -239,16 +284,19 @@ export default function BookingsView({
         </div>
       )}
 
-      {isPhone || view === 'month' ? null : (
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <MoveIcon aria-hidden="true" className="size-4 shrink-0" />
-            {view === 'day' ? W.hintDay : formFactor === 'tablet' ? W.hintTablet : W.hint}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <TypeLegend />
-            <CustomerLegend />
-          </div>
+      {/* One row for what shows (T193): how it goes out, booked or all, and what the marks mean. */}
+      {isPhone ? null : (
+        <div className="flex min-w-0 items-center gap-3">
+          <TypePills
+            types={types}
+            counts={countTypes(inView)}
+            toCheck={inView.filter(needsProofCheck).length}
+            value={filter}
+            onChange={onFilterChange}
+          />
+          <span className="flex-1" />
+          {bookedToggle}
+          {howToRead}
         </div>
       )}
 
@@ -298,7 +346,7 @@ export default function BookingsView({
         <WeekBoard
           slug={slug}
           kind={kind}
-          days={days}
+          days={weekRows}
           facts={facts}
           rules={rules}
           today={today}
@@ -309,6 +357,7 @@ export default function BookingsView({
           onOpenDay={openDay}
           onChangeTime={onChangeTime}
           onWhatToMake={setWhatDay}
+          onSchedule={schedule}
         />
       )}
 
@@ -364,7 +413,7 @@ function CalendarBar({
   onPickDate: (date: string) => void;
   // All orders (and on a phone, How to read for Week and Day).
   trailing?: React.ReactNode;
-  // Laptop Month (T190): the month's orders, booked and sales in one line beside its name.
+  // Laptop: the month's orders, booked and sales beside its name (T190), or the view's hint.
   summary?: string | undefined;
 }) {
   const [pickerOpen, setPickerOpen] = React.useState(false);

@@ -59,6 +59,7 @@ export function PeriodPicker<Id extends string>({
   latest,
   maxDays,
   align = 'end',
+  triggerClassName,
   onPick,
   onRange,
 }: {
@@ -74,6 +75,8 @@ export function PeriodPicker<Id extends string>({
   latest: string;
   maxDays: number;
   align?: 'start' | 'end';
+  // The trigger's size where it stands beside taller controls (the List's filter pills, T193).
+  triggerClassName?: string | undefined;
   onPick: (id: Id) => void;
   onRange: (dates: PeriodDates) => void;
 }) {
@@ -174,12 +177,12 @@ export function PeriodPicker<Id extends string>({
   const triggerProps = {
     type: 'button' as const,
     variant: 'outline' as const,
-    className: 'h-11 max-w-full gap-2 bg-card px-3 font-semibold md:h-9',
+    className: cn('h-11 max-w-full gap-2 bg-card px-3 font-semibold md:h-9', triggerClassName),
     'aria-label': `${words.label}: ${label}`,
     children: (
       <>
         <CalendarIcon aria-hidden="true" className="text-muted-foreground" />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 flex-1 truncate text-start">{label}</span>
         <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
       </>
     ),

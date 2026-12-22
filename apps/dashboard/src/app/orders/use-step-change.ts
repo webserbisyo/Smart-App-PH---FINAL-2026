@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { BoardOrder, OrderStatus, ShopKind } from '@smartapp/core';
-import { canAdvance, errorWords, ordersWords } from '@smartapp/core';
+import { balanceOf, canAdvance, errorWords, ordersWords } from '@smartapp/core';
 import { errorCodeOf, useAdvanceOrder, useRecallOrder, useRecordPayment } from '@smartapp/data';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { orderNoLabel } from './order-ticket-label.js';
@@ -91,5 +91,35 @@ export function useStepChange({ slug, kind }: UseStepChangeOptions) {
     [recordPayment, advance],
   );
 
-  return { advance, payAndComplete, isAdvancing: advanceMutation.isPending };
+  // "Mark all done" (T193): one after the other and one toast at the end, so 20 orders don't stack 20.
+  const finishAll = useCallback(
+    async (orders: readonly BoardOrder[]): Promise<void> => {
+      let done = 0;
+      for (const order of orders) {
+        try {
+          if (order.paymentStatus !== 'paid') {
+            await recordPayment.mutateAsync({
+              orderId: order.id,
+              method: order.paymentMethod,
+              amount: balanceOf(order).due,
+            });
+          }
+          await advanceMutation.mutateAsync({ orderId: order.id, toStatus: 'completed' });
+          done += 1;
+        } catch {
+          // This one stays open and is counted below; the others still finish.
+        }
+      }
+      const left = orders.length - done;
+      const W = ordersWords.list.old;
+      notify(
+        left === 0
+          ? { title: W.saved(done), tone: 'success' }
+          : { title: W.some(done, left), tone: 'error' },
+      );
+    },
+    [recordPayment, advanceMutation],
+  );
+
+  return { advance, payAndComplete, finishAll, isAdvancing: advanceMutation.isPending };
 }
