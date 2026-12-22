@@ -4041,6 +4041,7 @@ export const settingsWords = {
       due: (tier: string, date: string) => `${tier} · due ${date}`,
       overdue: (date: string) => `Unpaid · shop pauses ${date}`,
       paused: 'Unpaid · shop paused',
+      checking: 'Checking your payment',
     },
     storage: (used: string, limit: string) => `${used} of ${limit}`,
   },

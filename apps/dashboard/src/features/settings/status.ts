@@ -55,6 +55,8 @@ const LEVEL_TONE: Record<StorageLevel, StatusTone> = {
 const tierOf = (plan: Plan) => settingsWords.plan.tier[plan.name];
 
 export function planStatusLine(plan: Plan): SectionStatus {
+  // A payment we are still checking says so, like the Plan page's own badge (T195).
+  if (plan.pending) return { line: S.plan.checking, tone: 'warning' };
   switch (plan.status) {
     case 'trial':
       return {
