@@ -217,6 +217,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Dashboard redesign part 1: order type colours, letter circles, new order cards, Day timeline, bell fix, no "More below" (T191, 2026-12-23)
 - [x] Dashboard redesign part 2: new menu and phone dock, Messages page, one Find, one top row (T192, 2026-12-23)
 - [x] Dashboard redesign part 3: List by due day with the order beside it, payment photo and Approve on the order page, laptop Week by part of the day (T193, 2026-12-23)
+- [x] Dashboard redesign part 4: Home by what needs you, Members list first with Insights, Menu rows with one switch and the item beside, Settings with one line per section (T194, 2026-12-23)
 - [x] Receipt and ticket fixes: faster Save image, cancelled and expired stamp, paid state line, shop logo on the picture, App QR with the shop icon, Save ticket picture, honest printer words (T170, 2026-12-15)
 - [x] Speed and smoothness Batch A: no blur behind dialogs and sheets, chat fade in the item window, solid heart and photo chips, beams go around once, no banner zoom, faster tap and Add (T171, 2026-12-16)
 - [x] Menu choices: optional Choose 1 clears on a second tap, tidy rows, required add-ons sold out = Sold out, sold-out add-on on an edited line, stock at the booked time (T172, 2026-12-16)

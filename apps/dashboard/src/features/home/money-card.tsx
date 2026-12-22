@@ -1,17 +1,12 @@
 import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import {
-  ChevronRightIcon,
-  CircleCheckIcon,
-  CircleDashedIcon,
-  ShieldAlertIcon,
-  WalletIcon,
-} from 'lucide-react';
+import { ChevronRightIcon, WalletIcon } from 'lucide-react';
 import {
   formatPeso,
   homeWords,
   sharePercent,
   type HomeMoney,
+  type HomePeriodData,
   type HomePlace,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
@@ -32,6 +27,7 @@ import { cn } from 'cn';
 import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { PLACE_ICON, placeName, placeTone, type PlaceTone } from '@/app/pay-place';
 import { HomeCard } from '@/app/home/home-card';
+import { OrderBars } from './order-bars.js';
 
 const W = homeWords.money;
 // Recharts loads only when Home shows (T57).
@@ -80,7 +76,7 @@ function StatusBar({ money }: { money: HomeMoney }) {
         formatPeso(money.toCheck),
         formatPeso(money.notPaid),
       )}
-      className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
+      className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
     >
       {parts.map((p) => (
         <span
@@ -93,73 +89,60 @@ function StatusBar({ money }: { money: HomeMoney }) {
   );
 }
 
-function StatusCell({
-  icon,
+function StatusRow({
+  dot,
   label,
   value,
-  tone,
   to,
 }: {
-  icon: React.ReactNode;
+  dot: string;
   label: string;
   value: number;
-  tone: string;
-  // Only To check opens Orders.
+  // To check opens the photos in Messages.
   to?: boolean;
 }) {
-  const body = (
+  const row = (
     <>
-      <span
-        className={cn('flex min-w-0 items-center gap-1 text-xs leading-tight font-semibold', tone)}
-      >
-        {icon}
-        <span className="min-w-0">{label}</span>
-        {to ? <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+      <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full', dot)} />
+      <span className="flex min-w-0 flex-1 items-center gap-1 font-semibold text-muted-foreground">
+        <span className="truncate">{label}</span>
+        {to ? <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
       </span>
-      <PesoTicker centavos={value} className="text-sm font-bold sm:text-base" />
+      <PesoTicker centavos={value} className="font-bold" />
     </>
   );
-  const cell = 'flex min-h-11 min-w-0 flex-col justify-center gap-0.5 rounded-lg px-2 py-1';
+  const line = 'flex items-center gap-2.5 text-sm';
   if (to)
     return (
-      <Link
-        to="/messages"
-        className={cn(
-          cell,
-          'bg-warning-soft/60 transition-colors hover:bg-warning-soft focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-        )}
-      >
-        {body}
-      </Link>
+      <li>
+        <Link
+          to="/messages"
+          className={cn(
+            line,
+            '-mx-2 min-h-11 rounded-lg px-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-8',
+          )}
+        >
+          {row}
+        </Link>
+      </li>
     );
-  return <div className={cell}>{body}</div>;
+  return <li className={cn(line, 'min-h-8')}>{row}</li>;
 }
 
 function Status({ money }: { money: HomeMoney }) {
   return (
     <div className="flex flex-col gap-2">
       <StatusBar money={money} />
-      <div className="grid grid-cols-3 gap-1.5">
-        <StatusCell
-          icon={<CircleCheckIcon aria-hidden="true" className="size-3.5 shrink-0" />}
-          label={W.paid}
-          value={money.paid}
-          tone="text-success-text"
-        />
-        <StatusCell
-          icon={<ShieldAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />}
-          label={W.toCheck(money.toCheckOrders)}
+      <ul className="flex flex-col">
+        <StatusRow dot="bg-success" label={W.received} value={money.paid} />
+        <StatusRow
+          dot="bg-warning"
+          label={W.checkRow}
           value={money.toCheck}
-          tone="text-warning-text"
           to={money.toCheckOrders > 0}
         />
-        <StatusCell
-          icon={<CircleDashedIcon aria-hidden="true" className="size-3.5 shrink-0" />}
-          label={W.notPaid(money.notPaidOrders)}
-          value={money.notPaid}
-          tone="text-muted-foreground"
-        />
-      </div>
+        <StatusRow dot="bg-muted-foreground/40" label={W.collectRow} value={money.notPaid} />
+      </ul>
     </div>
   );
 }
@@ -277,9 +260,12 @@ function PlaceRow({
   place,
   live,
   day,
+  compact = false,
 }: {
   place: HomePlace;
   live: boolean;
+  // On the Sales card: the name, how many orders and the total; the rest is in the details.
+  compact?: boolean;
   // The one day the card shows ("today" or a date), so the row can open that day's orders; null for a range.
   day: string | null;
 }) {
@@ -310,7 +296,7 @@ function PlaceRow({
       <ItemContent className="min-w-0 gap-0.5">
         <ItemTitle className="w-full min-w-0 font-semibold">
           <span className="truncate">{name}</span>
-          {place.ending ? (
+          {compact ? null : place.ending ? (
             <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
               {W.ending(place.ending)}
             </span>
@@ -320,11 +306,17 @@ function PlaceRow({
             </span>
           ) : null}
         </ItemTitle>
-        <ItemDescription className="line-clamp-2 text-xs">{state}</ItemDescription>
+        <ItemDescription className="line-clamp-2 text-xs">
+          {compact ? W.orders(place.orders) : state}
+        </ItemDescription>
       </ItemContent>
       <ItemActions className="flex-col items-end gap-0">
         <PesoTicker centavos={place.sales} className="text-sm font-bold" />
-        <span className="text-xs text-muted-foreground tabular-nums">{W.orders(place.orders)}</span>
+        {compact ? null : (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {W.orders(place.orders)}
+          </span>
+        )}
       </ItemActions>
       {linked ? (
         <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -359,23 +351,47 @@ function PlaceRow({
   );
 }
 
-function Where({ money, live, day }: { money: HomeMoney; live: boolean; day: string | null }) {
+/** A shop that only takes cash sees where GCash, Maya or a bank would show. */
+function OnlyCash() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted/50 p-3">
+      <WalletIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 text-xs text-muted-foreground">{W.onlyCash}</p>
+      <Button
+        variant="outline"
+        className="h-11 md:h-8"
+        nativeButton={false}
+        render={<Link to="/settings/payments" />}
+      >
+        {W.addPayments}
+      </Button>
+    </div>
+  );
+}
+
+/** Where the money is (T84), in the sales details (T194): a ring and a row per place, empty ones too. */
+export function WhereCard({
+  money,
+  live,
+  day,
+  periodText,
+  className,
+}: {
+  money: HomeMoney;
+  live: boolean;
+  day: string | null;
+  periodText: string;
+  className?: string | undefined;
+}) {
   const places = money.places;
-  const empty = money.orders === 0;
-  // A shop that only takes cash sees where GCash, Maya or a bank would show.
-  const onlyCash = places.length > 0 && places.every((p) => p.kind === 'drawer');
   const isPhone = useFormFactor() === 'phone';
   return (
-    <section aria-labelledby="sales-where" className="flex flex-col gap-3 border-t pt-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 id="sales-where" className="text-sm font-bold">
-          {W.where}
-        </h3>
-        {day !== null && !empty ? (
-          <span className="text-xs text-muted-foreground">{W.whereTap}</span>
-        ) : null}
-      </div>
-      {places.length > 0 && !empty ? (
+    <HomeCard id="where" title={W.where} hint={periodText} className={className}>
+      {money.orders === 0 ? (
+        <p className="flex min-h-40 flex-1 items-center justify-center text-center text-sm text-muted-foreground">
+          {W.empty}
+        </p>
+      ) : (
         <>
           {/* Phones: one thin bar over the rows; the rings repeated the rows (T93). */}
           {isPhone ? (
@@ -383,48 +399,30 @@ function Where({ money, live, day }: { money: HomeMoney; live: boolean; day: str
           ) : (
             <Rings places={places} sales={money.sales} />
           )}
+          <ul className="flex flex-col gap-1">
+            {places.map((p) => (
+              <PlaceRow key={p.key} place={p} live={live} day={day} />
+            ))}
+          </ul>
         </>
-      ) : null}
-      {empty ? (
-        <p className="text-center text-sm text-muted-foreground">{W.empty}</p>
-      ) : (
-        <ul className="grid gap-1 lg:grid-cols-2 lg:gap-x-3">
-          {places.map((p) => (
-            <PlaceRow key={p.key} place={p} live={live} day={day} />
-          ))}
-        </ul>
       )}
-      {onlyCash ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted/50 p-3">
-          <WalletIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">{W.onlyCash}</p>
-          <Button
-            variant="outline"
-            className="h-11 md:h-8"
-            nativeButton={false}
-            render={<Link to="/settings/payments" />}
-          >
-            {W.addPayments}
-          </Button>
-        </div>
-      ) : null}
-    </section>
+    </HomeCard>
   );
 }
 
 /**
- * Sales for the picked period (T83, T84): the total, then one bar for what is paid, to check and not paid
- * yet, then where the money is: the drawer and each account as a ring with its row. No comparisons.
+ * Sales for the picked period (T83, T194): what came in out of what is due, one bar for received, to check
+ * and to collect, a row per place that took money, then the orders by hour. No comparisons.
  */
 export function MoneyCard({
-  money,
+  data,
   periodText,
   live,
   day,
   action,
   className,
 }: {
-  money: HomeMoney;
+  data: HomePeriodData;
   periodText: string;
   // The period picker, top right.
   action: React.ReactNode;
@@ -434,37 +432,55 @@ export function MoneyCard({
   day: string | null;
   className?: string | undefined;
 }) {
+  const { money } = data;
+  const used = money.places.filter((p) => p.orders > 0);
+  const onlyCash = money.places.length > 0 && money.places.every((p) => p.kind === 'drawer');
   return (
     <HomeCard
       id="sales-total"
-      title={W.title}
-      hint={<span className="sr-only">{periodText}</span>}
+      title={live ? W.titleToday : W.title}
+      hint={
+        <>
+          <span className="sr-only">{periodText}: </span>
+          {W.orders(money.orders)}
+          {money.average === null ? null : (
+            <>
+              {' · '}
+              {W.average.toLowerCase()} {formatPeso(money.average)}
+            </>
+          )}
+        </>
+      }
       action={action}
       className={className}
     >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+      <p className="flex flex-wrap items-baseline gap-x-2.5">
         <PesoTicker
-          centavos={money.sales}
+          centavos={money.paid}
           count
           className={cn(
-            'text-4xl font-extrabold tracking-tight md:text-5xl',
+            'text-4xl font-extrabold tracking-tight',
             money.orders === 0 && 'text-muted-foreground',
           )}
         />
-        <p className="flex flex-wrap items-center gap-x-3 pb-1 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">{W.orders(money.orders)}</span>
-          <span>
-            {W.average}{' '}
-            {money.average === null ? (
-              <span className="font-semibold text-foreground">{W.averageNone}</span>
-            ) : (
-              <PesoTicker centavos={money.average} className="font-semibold text-foreground" />
-            )}
+        {money.orders > 0 ? (
+          <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+            {W.receivedOf(formatPeso(money.sales))}
           </span>
-        </p>
-      </div>
+        ) : null}
+      </p>
       {money.orders > 0 ? <Status money={money} /> : null}
-      <Where money={money} live={live} day={day} />
+      {used.length > 0 ? (
+        <div className="border-t pt-2">
+          <ul className="-mx-2 flex flex-col">
+            {used.map((p) => (
+              <PlaceRow key={p.key} place={p} live={live} day={day} compact />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {onlyCash ? <OnlyCash /> : null}
+      <OrderBars data={data} />
     </HomeCard>
   );
 }
@@ -473,23 +489,19 @@ export function MoneyCard({
 export function MoneyCardSkeleton() {
   return (
     <>
-      <Skeleton className="h-10 w-48 md:h-12" />
-      <Skeleton className="h-2 w-full rounded-full" />
-      <div className="grid grid-cols-3 gap-1.5">
+      <Skeleton className="h-10 w-48" />
+      <Skeleton className="h-2.5 w-full rounded-full" />
+      <div className="flex flex-col gap-2">
         {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className="h-11 rounded-lg" />
+          <Skeleton key={i} className="h-6 rounded-md" />
         ))}
       </div>
-      <div className="flex justify-center gap-6 border-t pt-3">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="size-18 rounded-full sm:size-20" />
+      <div className="flex flex-col gap-2 border-t pt-3">
+        {Array.from({ length: 2 }, (_, i) => (
+          <Skeleton key={i} className="h-12 rounded-lg" />
         ))}
       </div>
-      <div className="grid gap-1 lg:grid-cols-2 lg:gap-x-3">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-14 rounded-lg" />
-        ))}
-      </div>
+      <Skeleton className="mt-auto h-24 rounded-lg" />
     </>
   );
 }

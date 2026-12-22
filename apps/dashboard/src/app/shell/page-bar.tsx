@@ -45,9 +45,17 @@ export function PageTabs({
   fill?: boolean;
 }) {
   const active = tabs.find((tab) => tab.active)?.id ?? null;
+  const bar = React.useRef<HTMLDivElement>(null);
+  // Five tabs run past a phone's edge: keep the open one in view.
+  React.useEffect(() => {
+    bar.current
+      ?.querySelector('[aria-current=page]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
   return (
     <Tabs value={active} className={cn('min-w-0', fill ? 'w-full' : 'md:shrink-0')}>
       <TabBar
+        ref={bar}
         aria-label={label}
         className={cn(
           'scrollbar-none w-full justify-start overflow-x-auto rounded-xl border border-border/60 bg-muted/60 p-1',

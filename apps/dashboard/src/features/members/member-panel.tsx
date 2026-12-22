@@ -1,11 +1,16 @@
 import * as React from 'react';
+import { Link } from '@tanstack/react-router';
 import {
   ClockIcon,
+  EllipsisIcon,
   GiftIcon,
   HandHeartIcon,
   MinusIcon,
   PauseCircleIcon,
+  PencilLineIcon,
+  PhoneIcon,
   PlusIcon,
+  ReceiptTextIcon,
   RotateCcwIcon,
   SparklesIcon,
   StampIcon,
@@ -45,6 +50,13 @@ import {
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
 import { Button } from '@smartapp/ui/components/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@smartapp/ui/components/dropdown-menu';
 import { Field, FieldLabel } from '@smartapp/ui/components/field';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import {
@@ -64,6 +76,7 @@ import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-but
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import type { Point } from '@smartapp/ui/compositions/celebrate';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { cn } from 'cn';
@@ -73,11 +86,13 @@ import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { ShopLookTheme } from '@/app/shop-look';
 import { AdjustDialog } from './adjust-dialog.js';
-import { MemberAvatar } from './member-rows.js';
+import { MemberAvatar } from '@/app/members/member-avatar';
 import { daysSince, lastInLabel } from './when.js';
 import { originOf } from '@/app/members/use-counter-actions';
 
 const W = membersWords;
+// Orders still moving: the counter sees one when this member is waiting for it (T194).
+const OPEN: ReadonlySet<string> = new Set(['placed', 'preparing', 'ready', 'out_for_delivery']);
 
 export interface MemberPanelProps {
   customerId: string | undefined;
@@ -89,14 +104,19 @@ export interface MemberPanelProps {
   now: Date;
   online: boolean;
   busy: boolean;
+  // Beside the list on a wide laptop (T194) instead of over the page.
+  docked?: boolean | undefined;
   onStamp: (member: { id: string; name: string }, origin: Point) => void;
   onRedeem: (member: { id: string }, prize: boolean) => void;
   onClose: () => void;
 }
 
-/** The member panel (T57): a side sheet from 768 px, a bottom drawer on phones, `?member=` in the address. */
+/**
+ * The member's page (T57, T194): docked beside the list on a wide laptop, a side sheet from 768 px, a bottom
+ * drawer on phones, `?member=` in the address. Give a stamp, Call and the rest stay at the bottom.
+ */
 export function MemberPanel(props: MemberPanelProps) {
-  const { customerId, seed, onClose } = props;
+  const { customerId, seed, onClose, docked = false } = props;
   // Keep the last member while the panel slides away.
   const [lastId, setLastId] = React.useState(customerId);
   if (customerId && customerId !== lastId) setLastId(customerId);
@@ -105,6 +125,42 @@ export function MemberPanel(props: MemberPanelProps) {
   const detail = query.data && query.data.id === id ? query.data : undefined;
   const head: CustomerRow | undefined = detail ?? (seed && seed.id === id ? seed : undefined);
 
+  const header = <PanelHeader row={head} onClose={docked ? undefined : onClose} />;
+  const footer = detail ? <PanelFooter key={detail.id} {...props} member={detail} /> : undefined;
+  const body = detail ? (
+    <PanelBody {...props} member={detail} />
+  ) : query.isError ? (
+    <div className="flex flex-col items-center gap-3 p-8 text-center">
+      <p className="text-sm text-muted-foreground">
+        {errorCodeOf(query.error) === 'not_found'
+          ? W.panel.notFound
+          : errorWords(errorCodeOf(query.error))}
+      </p>
+      <Button variant="outline" onClick={() => void query.refetch()}>
+        {W.states.tryAgain}
+      </Button>
+    </div>
+  ) : (
+    <div className="space-y-4 p-4" aria-hidden="true">
+      <Skeleton className="h-64 w-full rounded-2xl" />
+      <div className="grid grid-cols-3 gap-2">
+        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-16 rounded-xl" />
+      </div>
+      <Skeleton className="h-24 w-full rounded-xl" />
+    </div>
+  );
+
+  if (docked) {
+    return (
+      <section aria-label={head?.name ?? W.pick} className="flex min-h-0 flex-1 flex-col">
+        {header}
+        <ScrollHint>{body}</ScrollHint>
+        {footer ? <div className="shrink-0 border-t px-4 py-3">{footer}</div> : null}
+      </section>
+    );
+  }
   return (
     <ResponsiveSheet
       open={customerId !== undefined}
@@ -112,32 +168,10 @@ export function MemberPanel(props: MemberPanelProps) {
         if (!next) onClose();
       }}
       title={head?.name ?? W.panel.close}
-      header={<PanelHeader row={head} detail={detail} onClose={onClose} />}
+      header={header}
+      footer={footer}
     >
-      {detail ? (
-        <PanelBody {...props} member={detail} />
-      ) : query.isError ? (
-        <div className="flex flex-col items-center gap-3 p-8 text-center">
-          <p className="text-sm text-muted-foreground">
-            {errorCodeOf(query.error) === 'not_found'
-              ? W.panel.notFound
-              : errorWords(errorCodeOf(query.error))}
-          </p>
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            {W.states.tryAgain}
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-4 p-4" aria-hidden="true">
-          <Skeleton className="h-64 w-full rounded-2xl" />
-          <div className="grid grid-cols-3 gap-2">
-            <Skeleton className="h-16 rounded-xl" />
-            <Skeleton className="h-16 rounded-xl" />
-            <Skeleton className="h-16 rounded-xl" />
-          </div>
-          <Skeleton className="h-24 w-full rounded-xl" />
-        </div>
-      )}
+      {body}
     </ResponsiveSheet>
   );
 }
@@ -146,45 +180,34 @@ export function MemberPanel(props: MemberPanelProps) {
 
 function PanelHeader({
   row,
-  detail,
   onClose,
 }: {
   row: CustomerRow | undefined;
-  detail: MemberDetail | undefined;
-  onClose: () => void;
+  // Undefined when docked: the page beside the list has nothing to close.
+  onClose: (() => void) | undefined;
 }) {
-  const since = row?.joinedAt ? formatManila(row.joinedAt, 'date') : null;
-  const regular = row?.segments.includes('regulars') ?? false;
   return (
-    <div className="flex items-start gap-3 border-b px-4 pt-3 pb-3">
+    <div className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-3">
       {row ? (
-        <MemberAvatar name={row.name} avatar={row.avatar} />
+        <MemberAvatar name={row.name} avatar={row.avatar} className="size-13" />
       ) : (
-        <Skeleton className="size-9 rounded-full" />
+        <Skeleton className="size-13 rounded-full" />
       )}
       <div className="min-w-0 flex-1">
         {row ? (
           <>
             <h2 className="truncate text-lg leading-tight font-bold">{row.name}</h2>
-            {since ? (
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {regular ? W.panel.regularSince(since) : W.panel.since(since)}
-              </p>
-            ) : null}
-            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+              <span className="tabular-nums">{row.phone}</span>
               {row.memberCode ? (
-                <span className="inline-flex items-center gap-0.5">
+                <span className="inline-flex items-center">
                   <span className="font-mono text-xs font-semibold tracking-wide text-foreground">
                     {row.memberCode}
                   </span>
                   <CopyButton value={row.memberCode} iconOnly variant="ghost" className="size-8" />
                 </span>
               ) : null}
-              <span className="tabular-nums">{row.phone}</span>
             </p>
-            {detail?.email ? (
-              <p className="truncate text-xs text-muted-foreground">{detail.email}</p>
-            ) : null}
           </>
         ) : (
           <div className="space-y-2">
@@ -193,16 +216,129 @@ function PanelHeader({
           </div>
         )}
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onClose}
-        aria-label={W.panel.close}
-        className="size-11 shrink-0 md:size-9"
-      >
-        <XIcon />
-      </Button>
+      {onClose ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label={W.panel.close}
+          className="size-11 shrink-0 md:size-9"
+        >
+          <XIcon />
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- footer
+
+/** What the counter does for this member, always in reach: stamp or reward, call, and the rest. */
+function PanelFooter({
+  member,
+  card,
+  shopSlug,
+  online,
+  busy,
+  onStamp,
+  onRedeem,
+  onClose,
+}: MemberPanelProps & { member: MemberDetail }) {
+  const [adjustOpen, setAdjustOpen] = React.useState(false);
+  const [removeOpen, setRemoveOpen] = React.useState(false);
+  const status = card?.status ?? 'on';
+  const custom = card?.reward.kind === 'custom';
+  const ready = status !== 'off' && member.balance >= member.goal;
+  const canChange = online && member.changesLeftToday > 0;
+  const call = (
+    <Button
+      variant="outline"
+      size="icon"
+      nativeButton={false}
+      className="size-12 shrink-0"
+      render={
+        <a href={`tel:${member.phone.replace(/\s/g, '')}`} aria-label={W.panel.call(member.name)} />
+      }
+    >
+      <PhoneIcon aria-hidden="true" />
+    </Button>
+  );
+  if (!member.isMember) {
+    return (
+      <div className="flex gap-2">
+        <CopyButton
+          value={`${storefrontUrl(shopSlug)}/join`}
+          label={W.panel.copyJoin}
+          className="h-12 flex-1 font-bold"
+        />
+        {call}
+      </div>
+    );
+  }
+  return (
+    <div className="flex gap-2">
+      {ready ? (
+        <Button
+          className="h-12 min-w-0 flex-1 gap-2 bg-member text-base font-bold text-member-foreground hover:bg-member-hover"
+          disabled={!online || busy}
+          onClick={() => onRedeem(member, custom)}
+        >
+          {busy ? <Spinner /> : <GiftIcon aria-hidden="true" />}
+          {custom ? W.panel.givePrize : W.panel.useReward}
+        </Button>
+      ) : (
+        <Button
+          className="h-12 min-w-0 flex-1 gap-2 bg-member text-base font-bold text-member-foreground hover:bg-member-hover"
+          disabled={status !== 'on' || !canChange || busy}
+          onClick={(event) => onStamp(member, originOf(event.currentTarget))}
+        >
+          {busy ? <Spinner /> : <StampIcon aria-hidden="true" />}
+          {W.panel.addStamp}
+        </Button>
+      )}
+      {call}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={W.panel.more}
+              className="size-12 shrink-0"
+            />
+          }
+        >
+          <EllipsisIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-9"
+            disabled={!canChange}
+            onClick={() => setAdjustOpen(true)}
+          >
+            <PencilLineIcon aria-hidden="true" />
+            {W.panel.adjust}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-11 md:min-h-9"
+            disabled={!online}
+            onClick={() => setRemoveOpen(true)}
+          >
+            <Trash2Icon aria-hidden="true" />
+            {W.panel.remove}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AdjustDialog member={member} open={adjustOpen} onOpenChange={setAdjustOpen} />
+      <RemoveMember
+        member={member}
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
+        onRemoved={onClose}
+      />
     </div>
   );
 }
@@ -213,29 +349,31 @@ function PanelBody({
   member,
   card,
   look,
-  shopSlug,
   now,
   online,
-  busy,
-  onStamp,
-  onRedeem,
-  onClose,
 }: MemberPanelProps & { member: MemberDetail }) {
-  const [adjustOpen, setAdjustOpen] = React.useState(false);
   const pressIndex = useJustStamped(member.balance, member.goal);
+  const open = member.orders.find((o) => OPEN.has(o.status));
+  const openNotice = open ? (
+    <Notice tone="brand" icon={<ReceiptTextIcon className="size-4" />}>
+      <Link
+        to="/orders"
+        search={{ order: open.id }}
+        className="font-semibold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        {W.panel.openOrder(orderNoLabel(open.orderNo), words.shop.orderStatus[open.status])}
+      </Link>
+    </Notice>
+  ) : null;
 
   if (!member.isMember) {
     return (
       <div className="flex flex-col gap-4 p-4">
+        {openNotice}
         <Notice tone="info" icon={<UserPlusIcon className="size-4" />}>
           <p className="font-semibold">{W.panel.guest}</p>
           <p className="text-sm">{W.panel.guestBody}</p>
         </Notice>
-        <CopyButton
-          value={`${storefrontUrl(shopSlug)}/join`}
-          label={W.panel.copyJoin}
-          className="h-11 self-start md:h-9"
-        />
         <Numbers member={member} now={now} />
         <OrdersList member={member} />
       </div>
@@ -244,36 +382,9 @@ function PanelBody({
 
   const goal = member.goal;
   const status = card?.status ?? 'on';
-  const custom = card?.reward.kind === 'custom';
   const ready = status !== 'off' && member.balance >= goal;
   const pendingClaim = member.claims.find((c) => c.status === 'pending');
-  const canChange = online && member.changesLeftToday > 0;
   const left = Math.max(0, goal - member.balance);
-
-  let action: React.ReactNode;
-  if (ready) {
-    action = (
-      <Button
-        className="h-12 gap-2 text-base"
-        disabled={!online || busy}
-        onClick={() => onRedeem(member, custom)}
-      >
-        {busy ? <Spinner /> : <GiftIcon aria-hidden="true" />}
-        {custom ? W.panel.givePrize : W.panel.useReward}
-      </Button>
-    );
-  } else {
-    action = (
-      <Button
-        className="h-12 gap-2 text-base"
-        disabled={status !== 'on' || !canChange || busy}
-        onClick={(event) => onStamp(member, originOf(event.currentTarget))}
-      >
-        {busy ? <Spinner /> : <StampIcon aria-hidden="true" />}
-        {W.panel.addStamp}
-      </Button>
-    );
-  }
 
   const stampCard = (
     <StampCard
@@ -294,14 +405,15 @@ function PanelBody({
       }}
       ready={ready}
       readyLine={W.panel.readyLine}
-      action={action}
       pressIndex={pressIndex}
       assetOrigin={env.VITE_STOREFRONT_URL}
     />
   );
+  const since = member.joinedAt ? formatManila(member.joinedAt, 'date') : null;
 
   return (
     <div className="flex flex-col gap-4 p-4">
+      {openNotice}
       {pendingClaim ? (
         <PrizeToGive
           claimId={pendingClaim.id}
@@ -313,28 +425,13 @@ function PanelBody({
       ) : null}
 
       {/* The card in the shop's colours, as the customer sees it on their phone (T77 part 7). */}
-      <p className="-mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {W.panel.customerSees}
-      </p>
-      <ShopLookTheme look={look}>{stampCard}</ShopLookTheme>
-
-      <div className="-mt-1 flex flex-col items-center gap-1 text-center text-sm text-muted-foreground">
-        {member.pendingStamps > 0 ? <p>{W.panel.pending(member.pendingStamps)}</p> : null}
-        <p className="flex flex-wrap items-center justify-center gap-x-1.5">
-          <span className="tabular-nums">
-            {member.changesLeftToday === 0
-              ? W.panel.capReached
-              : W.panel.changesLeft(member.changesLeftToday)}
-          </span>
-          <span aria-hidden="true">·</span>
-          <Button
-            variant="link"
-            className="h-11 px-0 md:h-auto"
-            disabled={!canChange}
-            onClick={() => setAdjustOpen(true)}
-          >
-            {W.panel.adjust}
-          </Button>
+      <div className="flex flex-col gap-2">
+        <ShopLookTheme look={look}>{stampCard}</ShopLookTheme>
+        <p className="text-center text-xs text-muted-foreground tabular-nums">
+          {member.pendingStamps > 0 ? `${W.panel.pending(member.pendingStamps)} · ` : ''}
+          {member.changesLeftToday === 0
+            ? W.panel.capReached
+            : W.panel.changesLeft(member.changesLeftToday)}
         </p>
       </div>
 
@@ -348,7 +445,7 @@ function PanelBody({
         </Notice>
       ) : null}
 
-      <Numbers member={member} now={now} />
+      <Numbers member={member} now={now} since={since} />
       <NoteForCounter member={member} />
 
       <Tabs defaultValue="history" className="gap-3">
@@ -367,9 +464,6 @@ function PanelBody({
           <OrdersList member={member} />
         </TabsContent>
       </Tabs>
-
-      <RemoveMember member={member} online={online} onRemoved={onClose} />
-      <AdjustDialog member={member} open={adjustOpen} onOpenChange={setAdjustOpen} />
     </div>
   );
 }
@@ -377,60 +471,50 @@ function PanelBody({
 /** Remove a member on request (S6): wipes their contacts, keeps their orders in the shop's sales. */
 function RemoveMember({
   member,
-  online,
+  open,
+  onOpenChange,
   onRemoved,
 }: {
   member: MemberDetail;
-  online: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onRemoved: () => void;
 }) {
   const remove = useRemoveMember();
   const action = useAsyncAction();
-  const [open, setOpen] = React.useState(false);
   return (
-    <>
-      <Button
-        variant="ghost"
-        className="h-11 gap-2 self-start text-destructive-text md:h-9"
-        disabled={!online}
-        onClick={() => setOpen(true)}
-      >
-        <Trash2Icon className="size-4" aria-hidden="true" />
-        {W.panel.remove}
-      </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{W.panel.removeTitle(member.name)}</AlertDialogTitle>
-            <AlertDialogDescription>{W.panel.removeBody}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{W.panel.removeKeep}</AlertDialogCancel>
-            <AsyncButton
-              status={action.status}
-              busyLabel={W.panel.removing}
-              doneLabel={W.panel.removed}
-              variant="destructive"
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{W.panel.removeTitle(member.name)}</AlertDialogTitle>
+          <AlertDialogDescription>{W.panel.removeBody}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{W.panel.removeKeep}</AlertDialogCancel>
+          <AsyncButton
+            status={action.status}
+            busyLabel={W.panel.removing}
+            doneLabel={W.panel.removed}
+            variant="destructive"
 
-              onClick={() => {
-                action
-                  .run(() => remove.mutateAsync({ customerId: member.id }))
-                  .then(() => {
-                    setOpen(false);
-                    notify({ title: W.panel.removed, tone: 'success' });
-                    onRemoved();
-                  })
-                  .catch((err: unknown) =>
-                    notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
-                  );
-              }}
-            >
-              {W.panel.removeConfirm}
-            </AsyncButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+            onClick={() => {
+              action
+                .run(() => remove.mutateAsync({ customerId: member.id }))
+                .then(() => {
+                  onOpenChange(false);
+                  notify({ title: W.panel.removed, tone: 'success' });
+                  onRemoved();
+                })
+                .catch((err: unknown) =>
+                  notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
+                );
+            }}
+          >
+            {W.panel.removeConfirm}
+          </AsyncButton>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -491,7 +575,15 @@ function PrizeToGive({
   );
 }
 
-function Numbers({ member, now }: { member: MemberDetail; now: Date }) {
+function Numbers({
+  member,
+  now,
+  since = null,
+}: {
+  member: MemberDetail;
+  now: Date;
+  since?: string | null | undefined;
+}) {
   const tiles = [
     { value: String(member.visits), label: W.panel.visits(member.visits) },
     { value: formatPeso(member.spent), label: W.panel.spent },
@@ -520,6 +612,20 @@ function Numbers({ member, now }: { member: MemberDetail; now: Date }) {
             {member.visits > 0 ? formatPeso(member.averageOrder) : W.panel.nothingYet}
           </dd>
         </div>
+        {since ? (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="shrink-0 text-muted-foreground">
+              {member.segments.includes('regulars') ? W.panel.regularSince : W.panel.since}
+            </dt>
+            <dd className="text-right font-semibold tabular-nums">{since}</dd>
+          </div>
+        ) : null}
+        {member.email ? (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="shrink-0 text-muted-foreground">{W.panel.email}</dt>
+            <dd className="truncate text-right font-semibold">{member.email}</dd>
+          </div>
+        ) : null}
       </dl>
     </div>
   );

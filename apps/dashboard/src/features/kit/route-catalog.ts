@@ -46,6 +46,7 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
     note: 'Kanto Smash item',
   },
   { path: '/members', open: '/members', label: 'Members', scan: true },
+  { path: '/members/insights', open: '/members/insights', label: 'Members insights', scan: true },
   { path: '/members/stamp-card', open: '/members/stamp-card', label: 'Stamp card', scan: true },
   { path: '/members/claims', open: '/members/claims', label: 'Claims', scan: true },
   {

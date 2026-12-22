@@ -45,6 +45,17 @@ export function itemPriceLabel(item: Pick<Item, 'variants'>): string {
   return varied ? words.storefrontShell.home.fromPrice(formatPeso(min)) : formatPeso(min);
 }
 
+/** The item's prices for its owner: one price, or the lowest to the highest (T194). */
+export function itemPriceRange(item: Pick<Item, 'variants'>): string {
+  const prices = item.variants.map((v) => v.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  if (!Number.isFinite(min)) return '';
+  return min === max
+    ? formatPeso(min)
+    : words.storefrontShell.home.priceRange(formatPeso(min), formatPeso(max));
+}
+
 /** True when a required add-on group has fewer choices left than the customer must pick. */
 export function addOnsSoldOut(
   item: Pick<Item, 'optionGroupIds'>,

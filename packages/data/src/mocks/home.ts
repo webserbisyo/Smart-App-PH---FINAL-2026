@@ -132,7 +132,9 @@ export function createHomeMock(deps: HomeMockDeps): {
     const noOrders = sc.empty || sc.ordersMode === 'empty';
     const live = noOrders ? [] : s.orders.filter((o) => countsAsSale(o.receipt, now));
     const todaySales = live
-      .filter((o) => o.businessDate === today && o.receipt.placedAt <= now.toISOString())
+      .filter(
+        (o) => manilaDate(o.receipt.dueAt) === today && o.receipt.placedAt <= now.toISOString(),
+      )
       .map(saleOfOrder);
     const past = sc.empty ? [] : history(s, shop, now);
     const notice = new Set(shop.catalog.items.filter((i) => i.noticeDays > 0).map((i) => i.id));
@@ -177,7 +179,7 @@ export function createHomeMock(deps: HomeMockDeps): {
               payments: sf.payments.length,
               stampCardOn: sf.stampCard.status !== 'off',
               alertDevices,
-              anyOrder: r.sales.length > 0,
+              anyOrder: r.sales.length > 0 || r.bookings.length > 0,
             }),
           }),
           upcoming: r.upcoming.slice(0, UPCOMING_MAX),

@@ -28,9 +28,9 @@ import {
 
 const at = (date: string, clock: string): string => manilaToDate(date, clock).toISOString();
 
-function sale(placedAt: string, total: number, patch: Partial<HomeSale> = {}): HomeSale {
+function sale(dueAt: string, total: number, patch: Partial<HomeSale> = {}): HomeSale {
   return {
-    placedAt,
+    dueAt,
     total,
     type: 'pickup',
     method: 'gcash',
@@ -232,6 +232,7 @@ describe('needs you (H8)', () => {
         order('check', { paymentMethod: 'gcash', paymentStatus: 'pending' }),
         order('late', { status: 'preparing', dueAt: at('2026-11-06', '11:40') }),
         order('late-unseen', { dueAt: at('2026-11-06', '11:55') }),
+        order('yesterday', { status: 'preparing', dueAt: at('2026-11-05', '18:00') }),
         order('unseen'),
         order('ready', {
           status: 'ready',
@@ -251,6 +252,8 @@ describe('needs you (H8)', () => {
     expect(needs.map((n) => [n.kind, n.count])).toEqual([
       ['to_check', 1],
       ['late', 2],
+      // From an earlier day: its own row, so Late means late today (T194).
+      ['old', 1],
       ['unseen', 1],
       ['waiting', 1],
       ['prizes', 2],

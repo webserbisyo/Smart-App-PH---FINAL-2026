@@ -35,6 +35,7 @@ import {
   dataGridFeatures,
   type ColumnDef,
 } from '@smartapp/ui/components/reui/data-grid/index';
+import { BigSwitch } from '@smartapp/ui/compositions/big-switch';
 import { EmojiPicker } from '@smartapp/ui/components/reui/emoji-picker';
 import { KitSection } from './kit-section.js';
 
@@ -62,9 +63,25 @@ const DEMO_TAGS = [
 
 export function CatalogPrimitiveSections() {
   const [items, setItems] = React.useState<DemoSortItem[]>(DEMO_ITEMS);
+  const [available, setAvailable] = React.useState(true);
 
   return (
     <>
+      <KitSection
+        title="Big switch"
+        library="shadcn (Base UI) Switch"
+        path="packages/ui/src/compositions/big-switch.tsx"
+        usedIn="Menu rows, photos and the item panel: Available today, Show in my shop, Best seller"
+      >
+        <div className="flex max-w-sm items-center gap-3 rounded-xl border border-border bg-card px-3 py-2">
+          <span className="flex-1 text-sm font-semibold">Classic Smash is available</span>
+          <BigSwitch
+            checked={available}
+            onCheckedChange={setAvailable}
+            aria-label="Classic Smash is available"
+          />
+        </div>
+      </KitSection>
       <KitSection
         title="Stat"
         library="DiceUI"

@@ -63,7 +63,7 @@ function sellable(shop: PublicShop): Item[] {
 export function saleOfOrder(o: OrderRecord): HomeSale {
   const r = o.receipt;
   return {
-    placedAt: r.placedAt,
+    dueAt: r.dueAt,
     total: r.totals.total,
     type: r.type,
     method: r.paymentMethod,
@@ -133,7 +133,7 @@ function saleOfArchive(
   }
   const method = picker.method(rng, type);
   return {
-    placedAt: a.placedAt,
+    dueAt: a.placedAt,
     total: a.total,
     type,
     method,
@@ -193,7 +193,7 @@ function lightOrder(
   const list = [...lines.values()];
   const method = picker.method(rng, type);
   return {
-    placedAt: manilaToDate(date, clock).toISOString(),
+    dueAt: manilaToDate(date, clock).toISOString(),
     total: list.reduce((n, l) => n + l.lineTotal, 0) + fee,
     type,
     method,
@@ -219,7 +219,7 @@ export function pastSales(s: ShopState, shop: PublicShop, seed: number, now: Dat
   const out: HomeSale[] = [];
   const perDay = new Map<string, number>();
   const keep = (sale: HomeSale): void => {
-    const date = manilaDate(sale.placedAt);
+    const date = manilaDate(sale.dueAt);
     if (date >= today || date < first) return;
     out.push(sale);
     perDay.set(date, (perDay.get(date) ?? 0) + 1);
@@ -229,7 +229,7 @@ export function pastSales(s: ShopState, shop: PublicShop, seed: number, now: Dat
     if (!countsAsSale(o.receipt, now)) continue;
     const sale = saleOfOrder(o);
     baskets.push([...sale.lines]);
-    if (o.businessDate < today) keep(sale);
+    keep(sale);
   }
   for (const a of s.archive ?? []) {
     if (a.status === 'completed') keep(saleOfArchive(a, picker, byName, members));

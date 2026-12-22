@@ -3,6 +3,7 @@ import { SHOP_PACKS } from '../src/demo/packs/index.js';
 import {
   addOnsSoldOut,
   itemPriceLabel,
+  itemPriceRange,
   itemSoldOutLabel,
   menuSections,
   searchMenu,
@@ -30,6 +31,24 @@ describe('menu sections', () => {
         section.items.every((i) => i.status === 'active' && i.categoryId === section.category.id),
       ).toBe(true);
     }
+  });
+});
+
+describe('price for the owner (T194)', () => {
+  const at = (...prices: number[]) => ({
+    variants: prices.map((price, i) => ({ ...firstVariant, id: `v${i}`, price })),
+  });
+
+  it('shows one price, or the lowest to the highest', () => {
+    expect(itemPriceRange(at(19900))).toBe(formatPeso(19900));
+    expect(itemPriceRange(at(26900, 14900, 20900))).toBe(
+      `${formatPeso(14900)} to ${formatPeso(26900)}`,
+    );
+    expect(itemPriceRange(at(14900, 14900))).toBe(formatPeso(14900));
+  });
+
+  it('says nothing for an item with no price yet', () => {
+    expect(itemPriceRange({ variants: [] })).toBe('');
   });
 });
 

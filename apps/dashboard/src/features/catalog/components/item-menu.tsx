@@ -23,11 +23,20 @@ import type { ItemActions } from './item-actions.js';
 export interface ItemMenuProps {
   item: OwnerItem;
   actions: ItemActions;
+  // Beside an Edit item button the menu leaves Edit out.
+  withEdit?: boolean | undefined;
+  variant?: 'ghost' | 'outline' | undefined;
   className?: string | undefined;
 }
 
 // The one "more" menu for an item, with words, on every view (list row, grid card, table).
-export function ItemMenu({ item, actions, className }: ItemMenuProps) {
+export function ItemMenu({
+  item,
+  actions,
+  withEdit = true,
+  variant = 'ghost',
+  className,
+}: ItemMenuProps) {
   const isHidden = item.status === 'hidden';
   // The menu opens in a portal, but React still bubbles its clicks to the row or card around it, which
   // would open the editor; stop them here.
@@ -38,7 +47,7 @@ export function ItemMenu({ item, actions, className }: ItemMenuProps) {
           render={
             <Button
               type="button"
-              variant="ghost"
+              variant={variant}
               size="icon"
               className={cn(
                 'size-11 text-muted-foreground hover:text-foreground md:size-9',
@@ -77,7 +86,7 @@ export function ItemMenu({ item, actions, className }: ItemMenuProps) {
               ) : null}
             </>
           ) : (
-            <ActiveItemMenu item={item} actions={actions} isHidden={isHidden} />
+            <ActiveItemMenu item={item} actions={actions} isHidden={isHidden} withEdit={withEdit} />
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -89,33 +98,44 @@ function ActiveItemMenu({
   item,
   actions,
   isHidden,
+  withEdit,
 }: {
   item: OwnerItem;
   actions: ItemActions;
   isHidden: boolean;
+  withEdit: boolean;
 }) {
   return (
     <>
-      <DropdownMenuItem onClick={() => actions.edit(item)}>
-        <PencilIcon className="size-4" />
-        {catalogWords.edit}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => actions.duplicate(item)}>
+      {withEdit ? (
+        <DropdownMenuItem className="min-h-11 md:min-h-8" onClick={() => actions.edit(item)}>
+          <PencilIcon className="size-4" />
+          {catalogWords.edit}
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuItem className="min-h-11 md:min-h-8" onClick={() => actions.duplicate(item)}>
         <CopyIcon className="size-4" />
         {catalogWords.duplicate}
       </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => actions.setVisible(item, isHidden)}>
+      <DropdownMenuItem
+        className="min-h-11 md:min-h-8"
+        onClick={() => actions.setVisible(item, isHidden)}
+      >
         {isHidden ? <EyeIcon className="size-4" /> : <EyeOffIcon className="size-4" />}
         {isHidden ? catalogWords.show : catalogWords.hide}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       {item.hasOrders ? (
-        <DropdownMenuItem onClick={() => actions.archive(item)}>
+        <DropdownMenuItem className="min-h-11 md:min-h-8" onClick={() => actions.archive(item)}>
           <ArchiveIcon className="size-4" />
           {catalogWords.archive}
         </DropdownMenuItem>
       ) : (
-        <DropdownMenuItem variant="destructive" onClick={() => actions.remove(item)}>
+        <DropdownMenuItem
+          variant="destructive"
+          className="min-h-11 md:min-h-8"
+          onClick={() => actions.remove(item)}
+        >
           <Trash2Icon className="size-4" />
           {catalogWords.delete}
         </DropdownMenuItem>

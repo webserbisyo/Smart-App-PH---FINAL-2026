@@ -518,6 +518,8 @@ export type SetupStep = z.infer<typeof SetupStepEnum>;
 export const HOME_NEED_KINDS = [
   'to_check',
   'late',
+  // Orders from an earlier day nobody finished (T194).
+  'old',
   'unseen',
   'waiting',
   'prizes',

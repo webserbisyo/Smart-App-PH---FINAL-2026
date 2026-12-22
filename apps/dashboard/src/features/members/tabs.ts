@@ -9,10 +9,12 @@ const MEMBERS_TABS: readonly PathTab[] = [
   { id: 'claims', label: membersWords.tabs.prizes, to: '/members/claims' },
   // Push News (T106): the fourth tab.
   { id: 'news', label: membersWords.tabs.news, to: '/members/news' },
+  // Card progress, member sales, the week and Top suki (T194): numbers to read, not work to do.
+  { id: 'insights', label: membersWords.tabs.insights, to: '/members/insights' },
 ];
 
 /**
- * Members, Stamp card, Prizes and News. Prizes shows how many wait at the counter, and only shows for a custom
+ * People, Stamp card, Prizes, News and Insights. Prizes shows how many wait at the counter, and only shows for a custom
  * prize card (or while claims still wait after the prize changed).
  */
 export function useMembersTabs(): NavItem[] {

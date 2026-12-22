@@ -13,6 +13,7 @@ import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { useQrPoster } from '../qr-poster.js';
 import { storefrontAppUrl, storefrontUrl } from '../shop-link.js';
+import type { ShareTab } from './share-shop.js';
 
 /** The file name of a saved QR: the link's own name, e.g. kanto-smash-webserbisyo-com-app-qr.png. */
 function qrFileName(url: string): string {
@@ -125,17 +126,21 @@ function LinkPanel({
 }
 
 /**
- * Share my shop: Dialog on tablet and desktop, Drawer on phone. Two links (T161): the Shop link opens the
- * shop to order; the App link opens Get the app, the steps to add the shop to a phone. Each has its QR first
+ * Share my shop: Dialog on tablet and desktop, Drawer on phone. Three links: the Shop link opens the shop to
+ * order; the App link opens Get the app, the steps to add the shop to a phone (T161); the Join link opens the
+ * stamp card's Join page (T194). Each has its QR first
  * (T147), the code alone, black on paper white so any phone reads it, with Save QR and Print QR, then the
  * link and Copy link.
  */
 export function ShareShopSheet({
   slug,
+  tab,
   open,
   onOpenChange,
 }: {
   slug: string;
+  // The link it opens on: Members opens it on the Join link.
+  tab: ShareTab;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -146,10 +151,11 @@ export function ShareShopSheet({
       title={words.nav.shareMyShop}
       description={shareWords.description}
     >
-      <Tabs defaultValue="shop" className="gap-4">
-        <TabBar aria-label={shareWords.tabs} className="grid w-full grid-cols-2">
+      <Tabs key={tab} defaultValue={tab} className="gap-4">
+        <TabBar aria-label={shareWords.tabs} className="grid w-full grid-cols-3">
           <TabBarItem value="shop">{shareWords.shopTab}</TabBarItem>
           <TabBarItem value="app">{shareWords.appTab}</TabBarItem>
+          <TabBarItem value="join">{shareWords.joinTab}</TabBarItem>
         </TabBar>
         <TabsContent value="shop">
           <LinkPanel
@@ -166,6 +172,14 @@ export function ShareShopSheet({
             help={shareWords.appHelp}
             qrLabel={shareWords.appQrLabel}
             icon={appIconUrl(slug)}
+          />
+        </TabsContent>
+        <TabsContent value="join">
+          <LinkPanel
+            url={`${storefrontUrl(slug)}/join`}
+            name={shareWords.joinTab}
+            help={shareWords.joinHelp}
+            qrLabel={shareWords.joinQrLabel}
           />
         </TabsContent>
       </Tabs>

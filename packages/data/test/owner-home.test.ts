@@ -42,10 +42,10 @@ describe('ownerHome mock adapter', () => {
     }
   });
 
-  it("today's sales match the Orders list footer for today (H2)", async () => {
+  it("today's sales match the orders due today, as the List shows them (H2, T194)", async () => {
     const { store } = shopStore('kanto-smash');
     const home = await store.ownerHome.getHome();
-    const list = await store.ownerOrders.listOrders({
+    const { orders: list } = await store.ownerOrders.listScheduled({
       slug: 'kanto-smash',
       from: '2026-11-06',
       to: '2026-11-06',

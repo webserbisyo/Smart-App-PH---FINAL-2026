@@ -26,6 +26,7 @@ export function TopBar({
   onFind,
   slotRef,
   titleRef,
+  actionsRef,
   titleFilled = false,
   admin = false,
 }: {
@@ -36,6 +37,7 @@ export function TopBar({
   onFind?: (() => void) | undefined;
   slotRef?: React.Ref<HTMLDivElement> | undefined;
   titleRef?: React.Ref<HTMLDivElement> | undefined;
+  actionsRef?: React.Ref<HTMLDivElement> | undefined;
   titleFilled?: boolean | undefined;
   // Super Admin's own pages (T88): the account menu has no owner Account link, and no Find.
   admin?: boolean | undefined;
@@ -72,29 +74,32 @@ export function TopBar({
         ) : (
           <>
             <OfflineChip />
+            {/* Find is on every main page: the dock's, and the ones under Your shop (Menu, Settings). */}
+            {!page.parent || page.parent.to === '/more' ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-11"
+                aria-label={words.nav.findLabel}
+                onClick={onFind}
+              >
+                <SearchIcon className="size-5" />
+              </Button>
+            ) : null}
             {page.parent ? null : (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-11"
-                  aria-label={words.nav.findLabel}
-                  onClick={onFind}
-                >
-                  <SearchIcon className="size-5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-11 rounded-full"
-                  aria-label={words.nav.yourShop}
-                  nativeButton={false}
-                  render={<Link to="/more" preload="intent" />}
-                >
-                  <MyAvatar fallbackName={claims.fullName ?? claims.email} className="size-9" />
-                </Button>
-              </>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-11 rounded-full"
+                aria-label={words.nav.yourShop}
+                nativeButton={false}
+                render={<Link to="/more" preload="intent" />}
+              >
+                <MyAvatar fallbackName={claims.fullName ?? claims.email} className="size-9" />
+              </Button>
             )}
+            {/* The page's own button (PhoneActions, T194). */}
+            <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
           </>
         )}
       </header>

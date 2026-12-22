@@ -217,30 +217,43 @@ function DayRow({
   const last = ranges[ranges.length - 1]?.range;
 
   return (
-    <li className="flex flex-col gap-2 py-3 @lg:flex-row @lg:items-start @lg:gap-4">
-      <div className="flex min-h-11 items-center gap-3 @lg:w-40 @lg:shrink-0">
+    <li className="flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5 @lg:flex-nowrap">
+      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3 @lg:w-30 @lg:flex-none">
         <Switch
           id={`day-${day}`}
           checked={open}
           onCheckedChange={toggle}
           aria-label={W.open(name)}
         />
-        <label htmlFor={`day-${day}`} className="flex items-center gap-2 text-sm font-medium">
-          {name}
-          {isToday ? (
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-              {W.today}
-            </span>
-          ) : null}
+        <label htmlFor={`day-${day}`} className="flex flex-col text-sm leading-tight font-semibold">
+          <span className={cn(isToday && 'text-primary')}>{name}</span>
+          {isToday ? <span className="text-xs font-medium text-primary">{W.today}</span> : null}
         </label>
       </div>
+      {/* One button for both: beside the day's name on a phone, a plus after the times on a laptop (T194). */}
+      {open && ranges.length < MAX_RANGES_PER_DAY && last ? (
+        <Button
+          variant="ghost"
+          className="h-11 px-2 text-primary @lg:order-last @lg:my-1 @lg:size-9 @lg:px-0"
+          aria-label={W.addRangeAria(name)}
+          onClick={() =>
+            onChange([
+              ...hours,
+              { day, open: last.close === '24:00' ? '23:00' : last.close, close: '24:00' },
+            ])
+          }
+        >
+          <PlusIcon />
+          <span className="@lg:hidden">{W.addRange}</span>
+        </Button>
+      ) : null}
       {open ? (
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex w-full min-w-0 flex-col gap-2 @lg:w-auto @lg:flex-1">
           {ranges.map(({ range, index }, i) => {
             const problem = problems.get(index);
             return (
               <div key={index} className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-h-11 flex-wrap items-center gap-2">
                   <TimeField
                     label={W.opens(name)}
                     value={range.open}
@@ -275,23 +288,6 @@ function DayRow({
               </div>
             );
           })}
-          {ranges.length < MAX_RANGES_PER_DAY && last ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-11 self-start px-2 text-primary md:h-8"
-              aria-label={W.addRangeAria(name)}
-              onClick={() =>
-                onChange([
-                  ...hours,
-                  { day, open: last.close === '24:00' ? '23:00' : last.close, close: '24:00' },
-                ])
-              }
-            >
-              <PlusIcon />
-              {W.addRange}
-            </Button>
-          ) : null}
         </div>
       ) : (
         <p className="flex min-h-11 items-center text-sm text-muted-foreground @lg:flex-1">
@@ -343,7 +339,7 @@ function TimeField({
       locale="en-PH"
       minuteStep={5}
       invalid={invalid}
-      className="w-36"
+      className="w-34"
     >
       <TimePickerLabel className="sr-only">{label}</TimePickerLabel>
       <TimePickerInputGroup className={cn('h-9', invalid && 'border-destructive')}>
@@ -473,8 +469,8 @@ function ClosuresCard({
             {CD.severalDays}
           </ToggleGroupItem>
         </ToggleGroup>
-        <div className="flex flex-col gap-3 @lg:flex-row @lg:items-end">
-          <Field className="min-w-0 @lg:w-64" data-invalid={problem ? true : undefined}>
+        <div className="flex flex-col gap-3 @xl:flex-row @xl:items-end">
+          <Field className="min-w-0 @xl:w-64" data-invalid={problem ? true : undefined}>
             <FieldLabel htmlFor="closure-date">{length === 'one' ? W.date : CD.days}</FieldLabel>
             <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
               <PopoverTrigger
