@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fileMatches, groupFilesByDay, ofArchivedItem, type StoredFile } from '../src/index.js';
+import {
+  fileMatches,
+  groupFilesByDay,
+  ofArchivedItem,
+  reusablePhotos,
+  type StoredFile,
+} from '../src/index.js';
 
 const file = (over: Partial<StoredFile>): StoredFile => ({
   id: 'f',
@@ -62,6 +68,25 @@ describe('the photo library (T202)', () => {
       ['yesterday', 'b'],
       ['this_month', 'c'],
       ['2026-11', 'de'],
+    ]);
+  });
+});
+
+describe('My photos (T205)', () => {
+  it('offers the menu and the look once each, never a payment photo, a QR, a face or one already here', () => {
+    const files = [
+      file({ id: '1', ref: 'a' }),
+      file({ id: '2', ref: 'a' }),
+      file({ id: '3', ref: 'b', usedBy: { kind: 'banner', id: 'x', label: '1' } }),
+      file({ id: '4', ref: 'c' }),
+      file({ id: '5', ref: 'q', usedBy: { kind: 'qr', id: 'x', label: 'GCash' } }),
+      file({ id: '6', ref: 'm', usedBy: { kind: 'member', id: 'x', label: 'Ana' } }),
+      file({ id: '7', ref: null, usedBy: { kind: 'order', id: 'x', label: '#041' } }),
+      file({ id: '8', ref: 'u', usedBy: null, folder: 'unused' }),
+    ];
+    expect(reusablePhotos(files, ['c']).map((p) => [p.file.id, p.group])).toEqual([
+      ['1', 'menu'],
+      ['3', 'look'],
     ]);
   });
 });

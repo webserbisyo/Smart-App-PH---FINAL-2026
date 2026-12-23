@@ -13,7 +13,8 @@ import {
 import { cn } from 'cn';
 import { GRID_ALL_ROWS } from '@/app/grid-pager';
 import { FilePicture } from './file-picture.js';
-import { fileLine, fileTitle } from './file-text.js';
+import { fileTitle } from '@/app/stored-file-title';
+import { fileLine } from './file-text.js';
 
 const W = settingsWords.storage.library;
 

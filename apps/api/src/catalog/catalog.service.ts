@@ -22,6 +22,7 @@ import {
   type SaveVariantTemplateResult,
   type SortOrderInput,
   type Variant,
+  type MediaKind,
 } from '@smartapp/core';
 import { and, count, eq, gte, inArray, notInArray, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
@@ -49,6 +50,9 @@ import {
 import { MediaService } from '../media/media.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { CatalogReader, isUuid } from './catalog-reader.js';
+
+// An item can show any picture the shop already has (T205), never a payment photo or a member's face.
+const ITEM_PHOTO_KINDS: readonly MediaKind[] = ['item', 'category', 'logo', 'banner', 'news_photo'];
 
 /** One field's problem, worded on the screen from the code (rule 7). */
 function fieldError(field: string, problem = 'invalid'): ApiFailure {
@@ -488,7 +492,7 @@ export class CatalogService {
     }
     const photoIds: string[] = [];
     for (const [i, ref] of draft.photos.entries()) {
-      const file = await this.media.fileOf(ref, ['item']);
+      const file = await this.media.fileOf(ref, ITEM_PHOTO_KINDS);
       if (!file) throw fieldError(`photos.${i}`);
       photoIds.push(file.id);
     }
@@ -496,7 +500,7 @@ export class CatalogService {
     for (const [a, axis] of draft.axes.entries()) {
       for (const [v, value] of axis.values.entries()) {
         if (!value.photo) continue;
-        const file = await this.media.fileOf(value.photo, ['item']);
+        const file = await this.media.fileOf(value.photo, ITEM_PHOTO_KINDS);
         if (!file) throw fieldError(`axes.${a}.values.${v}.photo`);
         valuePhotoIds.set(`${a}:${value.name}`, file.id);
       }

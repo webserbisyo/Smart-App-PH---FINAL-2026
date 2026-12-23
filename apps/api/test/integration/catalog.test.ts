@@ -648,6 +648,39 @@ describe('menu (phase 4)', () => {
     expect(after?.photos).toEqual([]);
   });
 
+  it('two items can share a photo, and an item can show one from the look (T205)', async () => {
+    const { agent } = await ownerWithShop(app, 'menu-shared-photo');
+    const cat = await category(agent, 'Shared');
+    const photo = await upload(agent, 'item');
+    const banner = await upload(agent, 'banner');
+    const first = await saveNew(agent, { ...simpleDraft(cat, 'First'), photos: [photo.ref] });
+    const second = await saveNew(agent, {
+      ...simpleDraft(cat, 'Second'),
+      photos: [photo.ref, banner.ref],
+    });
+    expect(second.photos).toEqual([photo.ref, banner.ref]);
+    // One of them archived: the photo stays, because the other still shows it.
+    await agent.patch(`/owner/items/${first.id}/status`).send({ status: 'archived' }).expect(200);
+    const offer = async () =>
+      CleanupPreviewSchema.parse(
+        (await agent.get('/owner/storage/cleanup?kind=archived_photos').expect(200)).body,
+      );
+    expect((await offer()).files).toBe(0);
+    await agent
+      .post('/owner/storage/files/delete')
+      .send({ ids: [photo.id] })
+      .expect(409);
+    // Both archived: both photos may go, the banner upload too.
+    await agent.patch(`/owner/items/${second.id}/status`).send({ status: 'archived' }).expect(200);
+    expect((await offer()).files).toBe(2);
+    // A payment QR is never an item's photo.
+    const qr = await upload(agent, 'qr');
+    await agent
+      .post('/owner/items')
+      .send({ ...simpleDraft(cat, 'Third'), photos: [qr.ref] })
+      .expect(400);
+  });
+
   it('reads a 200-item menu quickly (one pass per table, never one query per item)', async () => {
     const { agent, shopId } = await ownerWithShop(app, 'menu-big');
     const cat = await category(agent, 'Everything');

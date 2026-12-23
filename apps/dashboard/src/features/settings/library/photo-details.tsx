@@ -21,7 +21,8 @@ import { Dialog, DialogContent, DialogTitle } from '@smartapp/ui/components/dial
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { cn } from 'cn';
 import { FilePicture } from './file-picture.js';
-import { fileLine, fileTitle, fileWhy } from './file-text.js';
+import { fileTitle } from '@/app/stored-file-title';
+import { fileLine, fileWhy } from './file-text.js';
 import { FileStatus } from './photo-list.js';
 import { WhereLink } from './where-link.js';
 

@@ -4,7 +4,8 @@ import { formatStorage, settingsWords, type StoredFile } from '@smartapp/core';
 import { Checkbox } from '@smartapp/ui/components/checkbox';
 import { cn } from 'cn';
 import { FilePicture } from './file-picture.js';
-import { fileLine, fileTitle } from './file-text.js';
+import { fileTitle } from '@/app/stored-file-title';
+import { fileLine } from './file-text.js';
 
 const W = settingsWords.storage.library;
 

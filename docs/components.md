@@ -442,6 +442,7 @@ Shared by Stamp card, News, New order and Menu. All are on `/kit/dashboard`.
 | `CategoryChips` | `apps/dashboard/src/app/catalog/category-chips.tsx` | All and each category with its icon, in one row that swipes                                                         |
 | `CategoryMark`  | `apps/dashboard/src/app/catalog/category-mark.tsx`  | a category's own icon, emoji or photo beside its name                                                               |
 | `ChoiceChips`   | `apps/dashboard/src/app/choice-chips.tsx`           | one answer out of a few, as chips or as one bar; also Hours, Ordering, Order times and Downpayment (T204)           |
+| `PhotoPicker`   | `apps/dashboard/src/app/photo-picker.tsx`           | My photos (T205): one photo the shop already has, inside a File Upload                                              |
 
 `ImageUploadRow` has a `cover` look (T200): the photo at full width with its buttons on it.
 

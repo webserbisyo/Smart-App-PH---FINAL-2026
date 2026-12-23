@@ -2,30 +2,6 @@ import { formatPeso, ofArchivedItem, settingsWords, type StoredFile } from '@sma
 
 const W = settingsWords.storage.library;
 
-/** A photo's name: its order, its item, or what it is on the shop. */
-export function fileTitle(file: StoredFile): string {
-  const use = file.usedBy;
-  if (!use) return file.folder === 'unused' ? W.titles.unused : file.name;
-  switch (use.kind) {
-    case 'order':
-      return W.order(use.label);
-    case 'logo':
-      return W.titles.logo;
-    case 'banner':
-      return W.titles.banner(use.label);
-    case 'qr':
-      return W.titles.qr(use.label);
-    case 'avatar':
-      return W.titles.avatar;
-    case 'item':
-    case 'category':
-    case 'news':
-    case 'prize':
-    case 'member':
-      return use.label;
-  }
-}
-
 /** The quiet second line: who paid and how much, the item's category, or where the photo shows. */
 export function fileLine(file: StoredFile): string {
   if (file.amount !== null) return W.paid(formatPeso(file.amount), file.about);
