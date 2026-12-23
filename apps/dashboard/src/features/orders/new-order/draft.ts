@@ -148,20 +148,24 @@ export function payloadOf(
     type: draft.type,
     scheduledAt: draft.type === 'walk_in' || !draft.later ? null : draft.scheduledAt,
     lines: draft.lines,
+    // Member tapped but nobody picked yet counts as a guest, so the price keeps showing (T212).
     customer:
-      draft.customer.kind === 'member'
-        ? { kind: 'member', memberId: draft.customer.memberId }
-        : {
+      draft.customer.kind === 'guest'
+        ? {
             kind: 'guest',
             name: draft.customer.name.trim(),
             phone: draft.customer.phone.trim() || null,
-          },
+          }
+        : draft.customer.memberId === ''
+          ? { kind: 'guest', name: '', phone: null }
+          : { kind: 'member', memberId: draft.customer.memberId },
     delivery: delivery(draft, placedAddress),
     deliveryFee: draft.type === 'delivery' ? draft.deliveryFee : null,
     paymentMethod: draft.paymentMethod,
     paymentAccountId: draft.paymentAccountId,
     note: draft.note.trim() || null,
-    useReward: draft.customer.kind === 'member' && draft.useReward,
+    useReward:
+      draft.customer.kind === 'member' && draft.customer.memberId !== '' && draft.useReward,
     override: draft.override,
   };
 }
@@ -186,11 +190,17 @@ export function finalStepOf(type: OrderType, editing: boolean): FinalStep {
   return type === 'walk_in' ? 'charge' : 'schedule';
 }
 
+/** Member is tapped but nobody is picked from the list yet. */
+export function memberUnpicked(draft: Pick<Draft, 'customer'>): boolean {
+  return draft.customer.kind === 'member' && draft.customer.memberId === '';
+}
+
 /** Pickup and delivery need to know who it is for: a member, or a guest with a name. */
 export function needsCustomer(draft: Pick<Draft, 'type' | 'customer'>): boolean {
-  return (
-    draft.type !== 'walk_in' && draft.customer.kind === 'guest' && draft.customer.name.trim() === ''
-  );
+  if (draft.type === 'walk_in') return false;
+  return draft.customer.kind === 'guest'
+    ? draft.customer.name.trim() === ''
+    : memberUnpicked(draft);
 }
 
 /**

@@ -186,6 +186,7 @@ export function AppSidebar({
           <SidebarMenu className="gap-2">
             <SidebarMenuItem>
               <SidebarMenuButton
+                aria-label={nav.newOrder.label}
                 isActive={nav.newOrder.active}
                 {...(withTooltip ? { tooltip: nav.newOrder.label } : {})}
                 render={nav.newOrder.link}
