@@ -234,6 +234,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Three dashboard looks (Creamy white, Smart App, Black) and System, one-step switch, scrollbars that hide (T211, 2026-12-23)
 - [x] Search and link previews: menu in the HTML for crawlers, canonical shop addresses, sitemap and robots per address, structured data, share pictures, landing page at the root (T213, 2026-12-23)
 - [x] New order keeps its price when Member is tapped and nobody is picked; the iPad menu's New order button has a name (T212, 2026-12-23)
+- [x] Home: an announcement leaves on its Until day (T210, 2026-12-23)
 - [x] Receipt and ticket fixes: faster Save image, cancelled and expired stamp, paid state line, shop logo on the picture, App QR with the shop icon, Save ticket picture, honest printer words (T170, 2026-12-15)
 - [x] Speed and smoothness Batch A: no blur behind dialogs and sheets, chat fade in the item window, solid heart and photo chips, beams go around once, no banner zoom, faster tap and Add (T171, 2026-12-16)
 - [x] Menu choices: optional Choose 1 clears on a second tap, tidy rows, required add-ons sold out = Sold out, sold-out add-on on an edited line, stock at the booked time (T172, 2026-12-16)
