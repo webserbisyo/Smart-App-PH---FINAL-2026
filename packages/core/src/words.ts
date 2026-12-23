@@ -4683,6 +4683,7 @@ export const settingsWords = {
     },
     historyCard: 'Your payments',
     noHistory: 'No payments yet.',
+    historyChecking: 'Your payment shows here once we confirm it.',
     columns: {
       date: 'Date',
       paidFor: 'Paid for',

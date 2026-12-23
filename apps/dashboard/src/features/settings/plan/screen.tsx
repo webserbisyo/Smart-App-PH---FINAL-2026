@@ -130,6 +130,7 @@ function PlanView({ plan }: { plan: Plan }) {
       <PaymentsList
         // The one we are checking is already on the plan's card.
         payments={plan.history.filter((p) => p.status !== 'pending')}
+        checking={Boolean(plan.pending)}
         phone={phone}
       />
       {phone || beside ? null : chat}

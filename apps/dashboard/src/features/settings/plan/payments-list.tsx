@@ -66,9 +66,12 @@ function paidFor(p: PlanPayment): string {
 /** Every payment for the plan (T203): a table on a tablet or laptop, rows on a phone. */
 export function PaymentsList({
   payments,
+  checking,
   phone,
 }: {
   payments: readonly PlanPayment[];
+  /** A payment is with us now: it stands on the plan's card, not here yet. */
+  checking: boolean;
   phone: boolean;
 }) {
   return (
@@ -77,7 +80,9 @@ export function PaymentsList({
         <CardTitle className="text-base font-bold">{W.historyCard}</CardTitle>
       </CardHeader>
       {payments.length === 0 ? (
-        <CardContent className="pb-3 text-sm text-muted-foreground">{W.noHistory}</CardContent>
+        <CardContent className="pb-3 text-sm text-muted-foreground md:px-5">
+          {checking ? W.historyChecking : W.noHistory}
+        </CardContent>
       ) : phone ? (
         <PaymentRows payments={payments} />
       ) : (
