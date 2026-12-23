@@ -213,6 +213,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Supabase's ports sit in the range Linux hands out to outgoing connections, so one could already be taken
+      # when the stack starts ("address already in use"). This keeps them free.
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Start Supabase Stack
         run: pnpm exec supabase db start
 
@@ -250,6 +255,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Supabase's ports sit in the range Linux hands out to outgoing connections, so one could already be taken
+      # when the stack starts ("address already in use"). This keeps them free.
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
 
       - name: Start Supabase (database, Auth, Storage, Mailpit)
         run: pnpm exec supabase start -x studio,realtime,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor
