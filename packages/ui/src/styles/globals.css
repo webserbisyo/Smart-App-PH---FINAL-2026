@@ -1133,29 +1133,6 @@
   }
 }
 
-/* Clip-path reveal from a point (View Transitions). startReveal() in lib/reveal-clip sets --reveal-x/y and
-   falls back to an instant change when document.startViewTransition is missing. */
-@keyframes reveal-clip {
-  from {
-    clip-path: circle(0 at var(--reveal-x, 50%) var(--reveal-y, 50%));
-  }
-  to {
-    clip-path: circle(150% at var(--reveal-x, 50%) var(--reveal-y, 50%));
-  }
-}
-
-@utility reveal-clip {
-  view-transition-name: reveal;
-}
-
-::view-transition-old(reveal) {
-  animation: none;
-}
-
-::view-transition-new(reveal) {
-  animation: reveal-clip var(--duration-slow) var(--ease-standard) both;
-}
-
 /* Home banners (decisions R41, R42). The carousel sets --banner-delay with cssVars() and data-paused
    while its timer is stopped (hover, a drag, the Pause button), which freezes the timer pill. The slow
    zoom on the photo is gone (T171): it redrew the whole banner on every frame. No motion at all under
@@ -1348,9 +1325,47 @@
   color-scheme: light;
 }
 
+/* A look switch changes the whole page in one step (T211): app/appearance.ts sets the mark for that moment,
+   so no button or border fades late in the old colours. */
+[data-switching-look] *,
+[data-switching-look] *::before,
+[data-switching-look] *::after {
+  transition: none !important;
+}
+
+/* Quiet scrollbars in the dashboard (T211): with a mouse or trackpad the bar of a list shows only while it
+   scrolls or right after you point at it (lib/quiet-scrollbars marks it). Its place stays free, so nothing
+   shifts. Touch screens keep their own bars. */
+@media (pointer: fine) {
+  :root[data-app='dashboard'],
+  :root[data-app='dashboard'] * {
+    scrollbar-color: transparent transparent;
+  }
+  :root[data-app='dashboard'][data-scrollbar],
+  :root[data-app='dashboard'] [data-scrollbar] {
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+  /* Installed scroll areas draw their own bar; Base UI marks it while it scrolls or is pointed at. */
+  :root[data-app='dashboard']
+    :is([data-slot='scroll-area-scrollbar'], [data-slot='data-grid-scrollbar']) {
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-standard);
+    &:is([data-hovering], [data-scrolling]) {
+      opacity: 1;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  @media (pointer: fine) {
+    :root[data-app='dashboard'],
+    :root[data-app='dashboard'] * {
+      scrollbar-width: thin;
+    }
   }
 
   /* Titles wear the shop's heading font (decision T79); the dashboard's is the same as its body font. A

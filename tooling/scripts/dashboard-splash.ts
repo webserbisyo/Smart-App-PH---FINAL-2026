@@ -15,8 +15,9 @@ const MARK = path.join(ROOT, 'docs/brand/smartappph-mark-gradient.webp');
 const OUTPUT = path.join(ROOT, 'apps/dashboard/public/splash');
 const MARK_CSS_PX = 96;
 
-// The dashboard's page colours (packages/ui/src/styles/tokens.css, --background), in hex for the pictures.
-const THEMES = { light: '#f9fafd', dark: '#1b1e24' } as const;
+// The dashboard's page colours (packages/ui/src/styles/tokens.css, --background), in hex for the pictures:
+// Creamy white and Smart App (T211). iOS picks by the phone's setting, so Black opens on the dark one.
+const THEMES = { light: '#f9f7f2', dark: '#121418' } as const;
 
 interface Screen {
   width: number;

@@ -47,7 +47,6 @@ import { HeartToggle } from '@smartapp/ui/compositions/heart-toggle';
 import { ProductCard, ProductCardSkeleton } from '@smartapp/ui/compositions/product-card';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
-import { startReveal } from '@smartapp/ui/lib/reveal-clip';
 import { AddToCartButton } from '@smartapp/ui/vendor/opensource-ui/add-to-cart';
 import { LikeButton } from '@smartapp/ui/vendor/opensource-ui/like-toggle';
 import { ThermalReceiptCard } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
@@ -227,7 +226,6 @@ function PaletteSwatches({
 function MotionDemos() {
   const [stampKey, setStampKey] = useState(0);
   const [checkKey, setCheckKey] = useState(0);
-  const [revealed, setRevealed] = useState(false);
   const reducedMotion = useReducedMotion();
   return (
     <div className="space-y-4">
@@ -263,21 +261,6 @@ function MotionDemos() {
           </svg>
           <Button variant="outline" onClick={() => setCheckKey((k) => k + 1)}>
             draw-check
-          </Button>
-        </div>
-        <div className="flex items-center gap-3">
-          <span
-            className={`flex h-12 w-28 items-center justify-center rounded-lg text-sm font-semibold reveal-clip ${revealed ? 'bg-shop-10 text-shop-10-foreground' : 'bg-muted text-muted-foreground'}`}
-          >
-            {revealed ? 'Ready' : 'Waiting'}
-          </span>
-          <Button
-            variant="outline"
-            onClick={(event) =>
-              startReveal({ x: event.clientX, y: event.clientY }, () => setRevealed((r) => !r))
-            }
-          >
-            reveal-clip
           </Button>
         </div>
       </div>
@@ -1118,7 +1101,7 @@ export function StorefrontSections() {
           <KitSection
             title="Motion utilities"
             library="globals.css"
-            path="packages/ui/src/styles/globals.css · lib/reveal-clip.ts · hooks/use-reduced-motion.ts"
+            path="packages/ui/src/styles/globals.css · hooks/use-reduced-motion.ts"
             usedIn="kit"
           >
             <MotionDemos />

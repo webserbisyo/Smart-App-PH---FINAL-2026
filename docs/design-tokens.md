@@ -38,19 +38,26 @@ For banner words over a photo (decision R42): `scrim` (a near-black fade, the sa
 
 ## Smart App PH brand (dashboard and login only, decision T35)
 
-`tokens.css` sets the same token names again under `:root[data-app='dashboard']` (and `.dark`), so every installed part takes the brand with no class changes; the storefront never matches it. Values (light): page `#F9FAFD`, cards white, side nav `#F1F3F9`, text ink `#0B1633`, muted text `#5C6372`, quiet fills `#EDF0F6`, borders `#E0E3EA`, control edges `#83899A` (3:1), primary logo blue `#0047FF` (dark: button `#2F62F5` with white text, words `#7EA6FF`, T192), `member` = mint `#2DE8B3` with ink text (stamps and rewards only), radius 12 px.
+`tokens.css` sets the same token names again under `:root[data-app='dashboard']`, so every installed part takes the brand with no class changes; the storefront never matches it. The owner picks one of **three looks** or System (decision T211), saved on the device:
 
-**Surface layers (decision T97; dark one step deeper in T191).** Neutral black, grey, off-white and white layers instead of navy fills; the brand blue, mint and logo gradient stay as accents. Each surface sits on the layer below it; every step is at least 0.025 L apart (checked by the contrast test).
+- **Creamy white** (saved as `light`, the default): warm side nav and page, white cards, warm near-black text. Buttons are `#1557F5`, a little softer than the logo's `#0047FF`.
+- **Smart App** (saved as `dark`, class `.dark`): near-black with a touch of blue. Button `#2F62F5` with white text, words `#7EA6FF` (T192).
+- **Black** (class `.dark` plus `data-appearance="black"` on `<html>`): the warm black of the Stays app. It changes surfaces, words and edges only; buttons, status and order colours are Smart App's.
+- **System**: Creamy white or Smart App with the device.
 
-| Layer         | Token        | Light     | Dark      |
-| ------------- | ------------ | --------- | --------- |
-| Side nav      | `sidebar`    | `#F1F3F9` | `#0C0E12` |
-| Page          | `background` | `#F9FAFD` | `#12151A` |
-| Card, panel   | `card`       | `#FFFFFF` | `#1B1E24` |
-| Menu, popover | `popover`    | `#FFFFFF` | `#212529` |
-| Quiet fill    | `muted`      | `#EDF0F6` | `#272B32` |
+`member` = mint `#2DE8B3` with ink text (stamps and rewards only), radius 12 px. A token set for Creamy white must also be set for Smart App: the `:root[data-app]` block beats the shared `.dark` block. Any element with `data-appearance` and the `light` or `dark` class wears that look by itself (the picker's previews, `/kit/tokens`).
 
-Dark text is off-white (`oklch(0.955 0.006 264.5)`), never pure white; nothing is pure black. Soft status and stage tints in dark sit at L 0.33, one step above the card. Live on `/kit/tokens`. The dashboard also gets motion 120 / 180 / 260 ms and navy-tinted `--elevation-*` (nearly flat in dark). Utilities: `brand-gradient` (logo gradient, static, never behind text or on controls) and `frost` (top bar and dock: page colour at 82 %, 12 px blur, solid fallback). Logo files: `docs/brand/` (masters: gradient mark, flat blue mark, stacked lockup), `apps/dashboard/public/brand/` (web). Tab and app icons in `apps/dashboard/public/`: `favicon.ico` (16 and 32 flat blue, 48 gradient), `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (ready for the PWA manifest). UX rules: `docs/ux.md` section 7.
+**Surface layers (decisions T97, T211).** Each surface sits on the layer below it; brand blue, mint and the logo gradient stay as accents. In the dark looks every step is at least 0.025 L apart, in Creamy white 0.02 (checked by the contrast test).
+
+| Layer         | Token        | Creamy white | Smart App | Black     |
+| ------------- | ------------ | ------------ | --------- | --------- |
+| Side nav      | `sidebar`    | `#EFEAE1`    | `#0B0D10` | `#151513` |
+| Page          | `background` | `#F9F7F2`    | `#121418` | `#1D1C1A` |
+| Card, panel   | `card`       | `#FFFFFF`    | `#1D2026` | `#272624` |
+| Menu, popover | `popover`    | `#FFFFFF`    | `#23272E` | `#2E2D2A` |
+| Quiet fill    | `muted`      | `#F2EEE6`    | `#2A2E36` | `#34332F` |
+
+Dark text is off-white, never pure white; nothing is pure black. Soft status and stage tints in dark sit at L 0.33, one step above the card. Live on `/kit/tokens`. The dashboard also gets motion 120 / 180 / 260 ms and warm `--elevation-*` (nearly flat in the dark looks). Utilities: `brand-gradient` (logo gradient, static, never behind text or on controls) and `frost` (top bar and dock: page colour at 82 %, 12 px blur, solid fallback). Logo files: `docs/brand/` (masters: gradient mark, flat blue mark, stacked lockup), `apps/dashboard/public/brand/` (web). Tab and app icons in `apps/dashboard/public/`: `favicon.ico` (16 and 32 flat blue, 48 gradient), `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (ready for the PWA manifest). UX rules: `docs/ux.md` section 7.
 
 ## Shop brand (storefront only)
 
@@ -157,16 +164,17 @@ Eight backgrounds behind the owner's face or initials, the same in light and dar
 - Type scale: 12, 14, 16, 18, 22, 28 px (in rem, so the phone's text size setting scales the app). Weights 400 and 600; 700 only for prices and order numbers.
 - Space: 4 px grid. Page gutter 16 px on phone, 24 px on desktop. Card padding 16 px phone, 20 px desktop.
 - Radius: shadcn default scale with `--radius: 0.625rem` in `:root` and mapped in `@theme inline` (`--radius-sm: calc(var(--radius) * 0.6)`, `--radius-md: calc(var(--radius) * 0.8)`, `--radius-lg: var(--radius)`, `--radius-xl: calc(var(--radius) * 1.4)`); chips and pills fully round.
-- Elevation: `--elevation-xs..xl` with utilities `elevation-xs..xl` (compose with `ring-*`); navy-tinted in the dashboard. In dark mode a lighter surface plus a 1 px edge instead of a darker shadow.
+- Elevation: `--elevation-xs..xl` with utilities `elevation-xs..xl` (compose with `ring-*`); warm in the dashboard. In the dark looks a lighter surface plus a 1 px edge instead of a darker shadow.
 - Extra motion tokens: `--ease-enter` (things appearing), `--ease-exit` (leaving), `--duration-celebrate` 500 ms (stamp filled, reward unlocked), utilities `ease-enter`, `ease-exit`, `duration-celebrate`; `tracking-display` (-0.01em) for headings and numbers 24 px and up.
 - Layers (z-index, lowest first): content, sticky bars, basket bar, dock, sheet and dialog, toast.
 - Shell sizes (in `tokens.css`): top bar 56 px phone / 64 px desktop; dock `--dock-height` 4rem (64 px), `--dock-offset` 0.75rem (12 px) above the safe area, 1rem from each side, max `--dock-max-width` 27.5rem (440 px); header: the top bar uses `--shell-header-height` 4rem (64 px) and `--shell-header-height-collapsed` 3rem (48 px, sidebar-07's `h-16` / `h-12`) through `h-shell-header` and `sidebar-collapsed:h-shell-header-collapsed`; on the touch tablet rail the collapsed height is the rail width. The sidebar header needs no height class: its `p-2` plus the `size="lg"` button is already 64 px expanded, 48 px collapsed (60 px on the touch rail). The top bar is `box-content` so its 1 px border sits below the shared height and the logo, trigger and breadcrumb share one centre line; rail: on desktop shadcn's default 3rem (48 px: a 32 px icon button plus 8 px padding each side, so icons and avatars sit on one centre line); on the tablet touch rail `--rail-width` 3.75rem (60 px: a 44 px target plus the same padding); sidebar `--shell-sidebar-width` 15.5rem (248 px). The installed sidebar sets its own `--sidebar-width` and `--sidebar-width-icon` inline, so the dashboard shell passes `--sidebar-width: var(--shell-sidebar-width)` to `SidebarProvider` through `cssVars()`, plus `--sidebar-width-icon: var(--rail-width)` on tablet only.
 - Motion: fast 120 ms (buttons), base 200 ms (page enter), slow 300 ms (sheets); exits 0.75 of the entrance; ease `cubic-bezier(0.2, 0, 0, 1)`. Page enter fades and rises 8 px; list stagger 40 ms on the first 6 items only; press scales to 0.98. Nothing over 400 ms. Under `prefers-reduced-motion`: opacity only, no confetti. Confetti only when a reward is ready, once.
-- Light and dark for the dashboard; storefront light only.
+- Three looks and System for the dashboard; storefront light only.
+- `--scrollbar`: the bar that shows only while a dashboard list moves (`packages/ui/src/lib/quiet-scrollbars.ts`).
 - Motion tokens (`tokens.css`): `--duration-fast` 120 ms, `--duration-base` 200 ms, `--duration-slow` 300 ms, `--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`, `--ease-spring` `cubic-bezier(0.34, 1.56, 0.64, 1)` (a small overshoot: Like Toggle heart, stamp press), `--ease-glide` `cubic-bezier(0.32, 0.72, 0, 1)` (a soft settle, no overshoot: the dock's sliding pill); utilities `duration-fast`, `duration-base`, `duration-slow`, `ease-standard`, `ease-spring`. `animate-spin-slow` (3 s turn) drives the open-shop status ring; `heart-shadow` and `heart-glow` give an icon a soft drop shadow or a brand glow; `cart-bump` pops the cart button when an item is added; `dock-indicator` is the storefront dock's sliding pill (moved by transform from `--dock-index` and `--dock-tabs`) and `dock-pop` pops the active dock icon. `glass` is the frosted surface of the storefront top bar (once scrolled) and dock (decision R6): card colour at 72 %, blur, soft edge, solid card where blur is missing. Reduced motion stops them all (globals.css).
 - Layer tokens: `--z-sticky` 10, `--z-basket` 20, `--z-dock` 30, `--z-sheet` 50, `--z-toast` 60, `--z-confetti` 70, `--z-splash` 80; utilities `z-sticky`, `z-basket`, `z-dock`, `z-sheet`, `z-toast`, `z-confetti`, `z-splash`.
 - Reduced motion: one rule in `globals.css` sets every animation and transition to near zero and `scroll-behavior: auto`, so library parts with built-in animation calm down without editing their files.
-- Motion utilities (off under reduced motion): `press-stamp` (scale 1.3 → 0.95 → 1 with a -8° turn, 300 ms), `draw-check` (on an SVG path with `pathLength="1"`, 400 ms), `reveal-clip` (View Transitions clip-path circle from a point; call `startReveal(point, update)` from `@smartapp/ui/lib/reveal-clip`, which changes at once when `document.startViewTransition` is missing).
+- Motion utilities (off under reduced motion): `press-stamp` (scale 1.3 → 0.95 → 1 with a -8° turn, 300 ms), `draw-check` (on an SVG path with `pathLength="1"`, 400 ms).
 - Brand marks (T156): `brand-chip` (white in both themes) and `brand-chip-edge` (a faint ring) for the white surface GCash and Maya sit on (`bg-brand-chip ring-1 ring-brand-chip-edge`).
 - Receipt paper: `paper` / `paper-foreground` (`bg-paper`, `text-paper-foreground`) and `receipt-edge-top` / `receipt-edge-bottom` (torn edges). Key and pill shadows for the vendored Opensource UI parts: `shadow-key-raised`, `shadow-key-sunken`, `shadow-key-done`, `shadow-pill`, `shadow-pill-pressed`; `like-particle` (kit only).
 
@@ -176,4 +184,4 @@ Named variants instead of brackets: `keyboard-open:` (`data-keyboard="open"`), `
 
 ## Contrast test
 
-A Vitest in `packages/ui` reads `tokens.css` and checks every pair in light and dark: text 4.5:1; borders, focus rings and chart marks 3:1. It also runs `shopPalette()` on the 5 demo brand colours and the presets.
+A Vitest in `packages/ui` reads `tokens.css` and checks every pair in light and dark, and in the dashboard's three looks: text 4.5:1; borders, focus rings and chart marks 3:1. It also runs `shopPalette()` on the 5 demo brand colours and the presets.

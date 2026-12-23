@@ -471,8 +471,9 @@ export const PLAN_MONTH_CHOICES = [1, 3, 6] as const;
 export const PlanMonthsSchema = z.union([z.literal(1), z.literal(3), z.literal(6)]);
 export type PlanMonths = z.infer<typeof PlanMonthsSchema>;
 
-// The dashboard's look, kept on the device (decision T64).
-export const APPEARANCES = ['system', 'light', 'dark'] as const;
+// The dashboard's look, kept on the device (decisions T64, T211), in the order the pickers show them. `light`
+// is Creamy white and `dark` is Smart App on screen: the saved values stay, so nobody has to pick again.
+export const APPEARANCES = ['light', 'dark', 'black', 'system'] as const;
 export const AppearanceEnum = z.enum(APPEARANCES);
 export type Appearance = z.infer<typeof AppearanceEnum>;
 

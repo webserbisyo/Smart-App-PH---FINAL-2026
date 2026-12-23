@@ -26,7 +26,7 @@ import {
 } from '@smartapp/ui/components/item';
 import { Switch } from '@smartapp/ui/components/switch';
 import { isItemSoldOut } from '@/app/catalog/sold-out';
-import { setAppearance, useIsDark } from '@/app/appearance';
+import { LookPicker } from '@/app/look-picker';
 import { useInstallGuide } from '@/app/install';
 import { CATALOG_ICONS } from '@/app/nav';
 import { logoutBlocked } from '@/app/offline/unsent-count';
@@ -116,14 +116,13 @@ function SwitchRow({
 
 /**
  * Your shop (T192): the phone page behind the owner's picture. What the dock has no room for (the menu, My
- * App, Settings), the shop's link and QR, Busy, the order sound and dark mode, each one tap away.
+ * App, Settings), the shop's link and QR, Busy, the order sound and the look, each one tap away.
  */
 export function YourShopScreen() {
   const shop = useShop();
   const navigate = useNavigate();
   const share = useShareShop();
   const sound = useToggleSound();
-  const dark = useIsDark();
   const installGuide = useInstallGuide();
   const { claims } = useRouteContext({ from: '/shell' });
   const ownerName = useOwnerProfile().data?.name ?? claims.fullName ?? claims.email;
@@ -193,13 +192,14 @@ export function YourShopScreen() {
           checked={sound.on}
           onChange={sound.toggle}
         />
-        <SwitchRow
-          icon={<MoonIcon />}
-          title={W.dark}
-          line={W.darkLine}
-          checked={dark}
-          onChange={(on) => setAppearance(on ? 'dark' : 'light')}
-        />
+        <div className="flex flex-col gap-1 pb-3.5">
+          <Item className={ROW}>
+            <RowBody icon={<MoonIcon />} title={W.look} line={W.lookLine} end={<></>} />
+          </Item>
+          <div className="px-3.5">
+            <LookPicker />
+          </div>
+        </div>
         {installGuide === 'installed' ? null : (
           <LinkRow
             link={<Link to="/settings/app" />}

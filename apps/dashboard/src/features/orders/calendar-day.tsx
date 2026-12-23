@@ -123,7 +123,7 @@ export function DayView({
             <OrderCount
               count={count}
               words
-              className="group-aria-pressed/chip:bg-primary-foreground/20 group-aria-pressed/chip:text-current group-aria-pressed/chip:*:text-current"
+              className="group-aria-pressed/chip:bg-transparent group-aria-pressed/chip:text-current group-aria-pressed/chip:*:text-current"
             />
             <BusyBar level={level} full={full} className="w-full" />
           </span>

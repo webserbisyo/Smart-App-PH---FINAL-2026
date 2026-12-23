@@ -10,12 +10,13 @@ import {
 } from '@smartapp/ui/components/card';
 import { Separator } from '@smartapp/ui/components/separator';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
+import { LookSamples } from '../look-samples.js';
 import { KitFrame } from '../kit-frame.js';
 
-// Kit page 4 of 5, Tokens (decisions T97, T98): the dashboard's colour tokens in the current mode. Use the
-// switch at the top for the other mode. Values live in packages/ui/src/styles/tokens.css.
+// Kit page 4 of 5, Tokens (decisions T97, T98): the dashboard's three looks side by side (T211), then
+// every colour token in the look picked at the top. Values live in packages/ui/src/styles/tokens.css.
 
-// The four surface layers, darkest to lightest in dark mode (T97): each sits on the one before it.
+// The four surface layers, each a step lighter (T97): each sits on the one before it.
 const LAYERS = [
   {
     name: 'sidebar',
@@ -64,12 +65,16 @@ export default function KitTokensPage() {
 
   return (
     <KitFrame current="/kit/tokens">
+      <LookSamples />
+
+      <Separator />
+
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="text-xl font-semibold">Surface layers</h2>
           <p className="text-sm text-muted-foreground">
-            Neutral layers, each a step lighter than the one under it in dark mode. Brand blue is
-            the accent only; mint is for members and stamps.
+            Each layer is a step lighter than the one under it, in every look. Brand blue is the
+            accent only; mint is for members and stamps.
           </p>
         </div>
         <div className="rounded-xl bg-sidebar p-3 text-sidebar-foreground">

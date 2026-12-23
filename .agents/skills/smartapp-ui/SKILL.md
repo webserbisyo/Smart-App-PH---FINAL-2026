@@ -7,20 +7,20 @@ description: Smart App PH brand and component rules for any UI work in this repo
 
 Every screen should look like one product, in light and dark, on a 360 px phone and a 1280 px desktop, for a food shop and a retail shop. That only works if every colour, size and component comes from one shared system instead of being decided again on each page. This skill says where that system lives; the documents it links are the source of truth, so read them instead of guessing.
 
-| What                               | Where                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Colour, type, radius, motion       | `packages/ui/src/styles/tokens.css` (values), `docs/design-tokens.md` (meaning)                        |
-| Tailwind names for the tokens      | `packages/ui/src/styles/globals.css` (`@theme inline`, the one stylesheet)                             |
-| Installed components, compositions | `docs/components.md` (Use for / Don't, edits log)                                                      |
-| Screen rules                       | `docs/ux.md` (responsive plan, states, accessibility, section 7 brand rules)                           |
-| Decisions behind it                | `docs/decisions.md`: T35 brand, T36 stamp card, T56 stage colours, T64 dark mode, T97 layered surfaces |
-| Live examples                      | `/kit` in the dashboard: Base, Dashboard, Storefront, Tokens, Routes (T98)                             |
-| Words on screen                    | the `smartapp-ui-writing` skill and `packages/core/src/words.ts`                                       |
-| Checking your work                 | the `smartapp-ui-check` skill                                                                          |
+| What                               | Where                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Colour, type, radius, motion       | `packages/ui/src/styles/tokens.css` (values), `docs/design-tokens.md` (meaning)                           |
+| Tailwind names for the tokens      | `packages/ui/src/styles/globals.css` (`@theme inline`, the one stylesheet)                                |
+| Installed components, compositions | `docs/components.md` (Use for / Don't, edits log)                                                         |
+| Screen rules                       | `docs/ux.md` (responsive plan, states, accessibility, section 7 brand rules)                              |
+| Decisions behind it                | `docs/decisions.md`: T35 brand, T36 stamp card, T56 stage colours, T97 layered surfaces, T211 three looks |
+| Live examples                      | `/kit` in the dashboard: Base, Dashboard, Storefront, Tokens, Routes (T98)                                |
+| Words on screen                    | the `smartapp-ui-writing` skill and `packages/core/src/words.ts`                                          |
+| Checking your work                 | the `smartapp-ui-check` skill                                                                             |
 
 ## The two looks
 
-- **Dashboard look** (owner dashboard, admin, sign-in): brand blue `primary` (#0047FF), mint `member` for stamps and rewards only, neutral layered surfaces (T97), Plus Jakarta Sans. Light, Dark and System (T64). Tokens sit under `:root[data-app='dashboard']`, so installed parts take the brand with no extra classes.
+- **Dashboard look** (owner dashboard, admin, sign-in): brand blue `primary` (#0047FF), mint `member` for stamps and rewards only, neutral layered surfaces (T97), Plus Jakarta Sans. Three looks, Creamy white, Smart App (dark) and Black, plus System (T211). Tokens sit under `:root[data-app='dashboard']`, so installed parts take the brand with no extra classes.
 - **Shop look** (storefront): each owner's one colour through `ShopTheme` and the `shop-60 / shop-30 / shop-10` tokens, light or dark shop surface. `shopPalette()` in core keeps every pair readable, so never reject or hand-adjust an owner's colour in a page. The dashboard's light/dark switch never reaches the storefront.
 
 Work out which look your screen uses before writing anything: the token names differ (`bg-primary` against `bg-shop-10`).
@@ -29,13 +29,13 @@ Work out which look your screen uses before writing anything: the token names di
 
 Depth comes from stepping through neutral layers, not from navy fills or heavy shadows (T97):
 
-| Layer                     | Token           | Light                            | Dark               |
-| ------------------------- | --------------- | -------------------------------- | ------------------ |
-| Side nav (base)           | `bg-sidebar`    | light grey #F1F3F9               | darkest #14171D    |
-| Page                      | `bg-background` | off-white #F9FAFD                | #1B1E24            |
-| Card, panel               | `bg-card`       | white (brightest)                | #23262D            |
-| Menu, popover, sheet      | `bg-popover`    | white, with `shadow-md` + border | #2C3039 (lightest) |
-| Quiet fill (chips, hover) | `bg-muted`      | #EDF0F6                          | #2A2E36            |
+| Layer                     | Class           | Creamy white                     | Smart App | Black   |
+| ------------------------- | --------------- | -------------------------------- | --------- | ------- |
+| Side nav (base)           | `bg-sidebar`    | #EFEAE1                          | #0B0D10   | #151513 |
+| Page                      | `bg-background` | #F9F7F2                          | #121418   | #1D1C1A |
+| Card, panel               | `bg-card`       | white (brightest)                | #1D2026   | #272624 |
+| Menu, popover, sheet      | `bg-popover`    | white, with `shadow-md` + border | #23272E   | #2E2D2A |
+| Quiet fill (chips, hover) | `bg-muted`      | #F2EEE6                          | #2A2E36   | #34332F |
 
 Put each surface on the layer below it in this table. Never put a surface on the same colour as what is behind it (a `bg-card` box inside a `bg-card` panel): it disappears in one mode. When two surfaces must share a colour, separate them with `border-border` or use `bg-muted` for the inner one. Dark text is off-white `foreground`, never pure white; no pure black anywhere.
 
@@ -54,7 +54,7 @@ Installed components are written for every app on the internet, so some arrive w
 1. Check `docs/components.md` first; it may be installed under another name.
 2. Install from the repo root with the pinned CLI: `pnpm exec shadcn add <name>` (registries `@reui`, `@diceui`, `@magicui`). If it fails, stop and report; never copy a component by hand.
 3. Don't rewrite the installed file (AGENTS rule 1). Map its look through our tokens or wrap it. If it ships raw colours (`bg-yellow-950`, `text-white`), list it under "Installed parts that ship raw colours" in `docs/components.md` and override at the use site with tokens.
-4. Add a row to `docs/components.md` and a section on the right kit page (Base for shared parts, Dashboard or Storefront for app parts), and look at it in light and dark.
+4. Add a row to `docs/components.md` and a section on the right kit page (Base for shared parts, Dashboard or Storefront for app parts), and look at it in all three looks.
 
 ## Colour: tokens, not values
 
@@ -90,4 +90,4 @@ Avoid unless the screen has a real reason: ALL-CAPS labels, a small label above 
 
 ## Before you say it is done
 
-Follow `smartapp-ui-check`: `pnpm check` passes (includes the brand guard), you looked at the screen in light and dark at 360 px and 1280 px with a food and a retail shop, and the CI UI scan is green.
+Follow `smartapp-ui-check`: `pnpm check` passes (includes the brand guard), you looked at the screen in all three dashboard looks at 360 px and 1280 px with a food and a retail shop, and the CI UI scan is green.

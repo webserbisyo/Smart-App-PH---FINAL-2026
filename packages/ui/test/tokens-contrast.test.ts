@@ -55,6 +55,18 @@ function parseOklch(str: string): [number, number, number] {
   return [parseFloat(match[1]), parseFloat(match[2]), parseFloat(match[3])];
 }
 
+// The dashboard's own values for one look (T211); each block starts with its :root selector.
+function dashboardBlock(css: string, look: 'light' | 'dark' | 'black'): string {
+  const selector = {
+    light: ":root[data-app='dashboard'],",
+    dark: ":root[data-app='dashboard'].dark,",
+    black: ":root[data-app='dashboard'].dark[data-appearance='black'],",
+  }[look];
+  const start = css.indexOf(selector);
+  if (start === -1) throw new Error(`Block ${selector} not found`);
+  return css.slice(css.indexOf('{', start), css.indexOf('}', start));
+}
+
 interface TextPair {
   bg: string;
   fg: string;
@@ -142,15 +154,10 @@ describe('Design Tokens Contrast', () => {
   });
 });
 
-describe('Smart App PH brand tokens contrast (dashboard, decisions T35 and T97)', () => {
+describe('Smart App PH brand tokens contrast (dashboard, decisions T35, T97 and T211)', () => {
   const currentDir = import.meta.dirname ?? __dirname;
   const css = readFileSync(resolve(currentDir, '../src/styles/tokens.css'), 'utf-8');
 
-  function block(selector: string): string {
-    const start = css.indexOf(`${selector} {`);
-    if (start === -1) throw new Error(`Block ${selector} not found`);
-    return css.slice(start, css.indexOf('}', start));
-  }
   function ratio(scope: string, bg: string, fg: string): number {
     const read = (token: string): [number, number, number] => {
       const match = scope.match(new RegExp(`--${token}:\\s*([^;]+);`));
@@ -163,8 +170,12 @@ describe('Smart App PH brand tokens contrast (dashboard, decisions T35 and T97)'
     );
   }
 
-  const light = block(":root[data-app='dashboard']");
-  const dark = block(":root[data-app='dashboard'].dark");
+  // The first value found wins, so each scope is written in the browser's own order: Black, then Smart App,
+  // then what Creamy white sets on :root (it beats the shared .dark set, T211), then the shared set.
+  const [sharedLight = '', sharedDark = ''] = css.split('\n.dark {');
+  const light = dashboardBlock(css, 'light') + sharedLight;
+  const dark = dashboardBlock(css, 'dark') + dashboardBlock(css, 'light') + sharedDark;
+  const black = dashboardBlock(css, 'black') + dark;
   const text: readonly [string, string][] = [
     ['primary', 'primary-foreground'],
     ['primary-hover', 'primary-foreground'],
@@ -197,6 +208,20 @@ describe('Smart App PH brand tokens contrast (dashboard, decisions T35 and T97)'
     ['destructive-soft', 'destructive-soft-foreground'],
     ['invert', 'invert-foreground'],
     ['focus', 'focus-foreground'],
+    ['card', 'faint-foreground'],
+    ['sidebar-accent', 'muted-foreground'],
+    ['background', 'warning-text'],
+    ['muted', 'destructive-text'],
+    ...['new', 'preparing', 'ready', 'out', 'done'].flatMap((stage): [string, string][] => [
+      [`stage-${stage}-soft`, `stage-${stage}-text`],
+      ['card', `stage-${stage}-text`],
+      ['background', `stage-${stage}-text`],
+    ]),
+    ...['walk', 'pickup', 'delivery'].flatMap((type): [string, string][] => [
+      [`type-${type}-soft`, `type-${type}-text`],
+      ['card', `type-${type}-text`],
+      ['muted', `type-${type}-text`],
+    ]),
   ];
   // The dark dashboard's blue and red words (T192): text-primary and text-destructive use the ink.
   const darkInk: readonly [string, string][] = [
@@ -208,12 +233,17 @@ describe('Smart App PH brand tokens contrast (dashboard, decisions T35 and T97)'
     ['card', 'destructive-ink'],
     ['popover', 'destructive-ink'],
   ];
-  for (const [bg, fg] of darkInk) {
-    it(`dark: ${bg} vs ${fg} >= 4.5:1`, () => {
-      expect(ratio(dark, bg, fg)).toBeGreaterThanOrEqual(4.5);
-    });
+  for (const [name, scope] of [
+    ['Smart App', dark],
+    ['Black', black],
+  ] as const) {
+    for (const [bg, fg] of darkInk) {
+      it(`${name}: ${bg} vs ${fg} >= 4.5:1`, () => {
+        expect(ratio(scope, bg, fg)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
   }
-  it('light: primary-soft vs primary >= 4.5:1', () => {
+  it('Creamy white: primary-soft vs primary >= 4.5:1', () => {
     expect(ratio(light, 'primary-soft', 'primary')).toBeGreaterThanOrEqual(4.5);
   });
   const edges: readonly [string, string][] = [
@@ -224,8 +254,9 @@ describe('Smart App PH brand tokens contrast (dashboard, decisions T35 and T97)'
     ['background', 'ring'],
   ];
   for (const [name, scope] of [
-    ['light', light],
-    ['dark', dark],
+    ['Creamy white', light],
+    ['Smart App', dark],
+    ['Black', black],
   ] as const) {
     for (const [bg, fg] of text) {
       it(`${name}: ${bg} vs ${fg} >= 4.5:1`, () => {
@@ -247,19 +278,32 @@ describe('Smart App PH brand tokens contrast (dashboard, decisions T35 and T97)'
     if (!match || !match[1]) throw new Error(`Token --${token} not found`);
     return parseOklch(match[1])[0];
   }
-  it('light: sidebar, page and card step up in lightness', () => {
+  it('Creamy white: sidebar, page and card step up in lightness', () => {
     const order = ['sidebar', 'background', 'card'].map((t) => lightness(light, t));
     for (let i = 1; i < order.length; i += 1) {
       expect(order[i] ?? 0).toBeGreaterThan(order[i - 1] ?? 1);
     }
   });
-  it('dark: sidebar, page, card and popover step up in lightness, none pure black', () => {
-    const order = ['sidebar', 'background', 'card', 'popover'].map((t) => lightness(dark, t));
-    expect(order[0] ?? 0).toBeGreaterThan(0.15);
-    for (let i = 1; i < order.length; i += 1) {
-      expect((order[i] ?? 0) - (order[i - 1] ?? 1)).toBeGreaterThanOrEqual(0.025);
-    }
+  it('Creamy white: the page and the side nav are at least 0.02 apart from what sits on them', () => {
+    expect(lightness(light, 'card') - lightness(light, 'background')).toBeGreaterThanOrEqual(0.02);
+    expect(lightness(light, 'background') - lightness(light, 'sidebar')).toBeGreaterThanOrEqual(
+      0.02,
+    );
   });
+  for (const [name, scope] of [
+    ['Smart App', dark],
+    ['Black', black],
+  ] as const) {
+    it(`${name}: sidebar, page, card, popover and quiet fill step up in lightness, none pure black`, () => {
+      const order = ['sidebar', 'background', 'card', 'popover', 'muted'].map((t) =>
+        lightness(scope, t),
+      );
+      expect(order[0] ?? 0).toBeGreaterThan(0.15);
+      for (let i = 1; i < order.length; i += 1) {
+        expect((order[i] ?? 0) - (order[i - 1] ?? 1)).toBeGreaterThanOrEqual(0.025);
+      }
+    });
+  }
 });
 
 describe('Shop palette contrast (5 demo brands and the presets)', () => {
@@ -373,15 +417,14 @@ describe('Chart colours on cards (>= 3:1, decision T84)', () => {
     if (!match || !match[1]) throw new Error(`Token --${token} not found`);
     return parseOklch(match[1]);
   };
-  const dashboard = (selector: string): string => {
-    const start = css.indexOf(`${selector} {`);
-    return start === -1 ? '' : css.slice(start, css.indexOf('}', start));
-  };
+  const cream = dashboardBlock(css, 'light');
+  const smart = dashboardBlock(css, 'dark') + cream + dark;
   const cards: readonly [string, string, string][] = [
     ['light', light, light],
     ['dark', dark, dark],
-    ['dashboard light', light, dashboard(":root[data-app='dashboard']") || light],
-    ['dashboard dark', dark, dashboard(":root[data-app='dashboard'].dark") || dark],
+    ['Creamy white', cream + light, cream],
+    ['Smart App', smart, smart],
+    ['Black', dashboardBlock(css, 'black') + smart, dashboardBlock(css, 'black')],
   ];
   for (const [name, charts, cardScope] of cards) {
     for (let n = 1; n <= 6; n += 1) {
