@@ -192,7 +192,7 @@ const PaymentsSettingsScreen = lazyRouteComponent(
   'PaymentsSettingsScreen',
 );
 const PlanSettingsScreen = lazyRouteComponent(
-  () => import('../features/settings/screens/plan.js'),
+  () => import('../features/settings/plan/screen.js'),
   'PlanSettingsScreen',
 );
 const SettingsIndexScreen = lazyRouteComponent(

@@ -4488,10 +4488,9 @@ export const settingsWords = {
     deviceTurnedOff: 'Alerts turned off',
   },
   plan: {
-    yourPlan: 'Your plan',
     // The plan names (T136); every shop is on Starter until Pro and Business are built.
     tier: { starter: 'Starter', pro: 'Pro', business: 'Business' },
-    perMonth: (price: string) => `${price} / month`,
+    perMonth: (price: string) => `${price} a month`,
     state: {
       trial: 'Free trial',
       active: 'Active',
@@ -4501,16 +4500,50 @@ export const settingsWords = {
     },
     // T162: the chip while a payment waits for our check.
     checking: 'Checking',
-    trialUntil: 'Free until',
-    paidUntil: 'Paid until',
-    dueOn: 'Due on',
-    graceUntil: 'Shop pauses on',
-    storage: 'Storage',
-    storageValue: (used: string, limit: string) => `${used} of ${limit}`,
     pay: 'Pay now',
-    payAhead: 'Pay ahead',
-    pendingLine: (amount: string, ref: string | null) =>
-      `We got your ${amount} payment${ref ? ` (ref ${ref})` : ''}. We check it within 1 working day.`,
+    // T203: how much time is left, in the plan's own card.
+    left: (days: number) =>
+      days === 0 ? 'Last day today' : `${countOf(days, 'day', 'days')} left`,
+    trialLeft: (days: number) =>
+      days === 0 ? 'Your free trial ends today' : `${countOf(days, 'free day', 'free days')} left`,
+    pausesIn: (days: number) =>
+      days === 0
+        ? 'Your shop pauses tonight'
+        : `Your shop pauses in ${countOf(days, 'day', 'days')}`,
+    pausedTitle: 'Your shop is paused',
+    lines: {
+      trial: (date: string) => `Free until ${date}`,
+      active: (date: string) => `Paid until ${date}`,
+      due: (date: string) => `Paid until ${date}. Pay to keep your shop open.`,
+      overdue: (date: string) => `Customers can order until ${date}. Pay to keep it open.`,
+      paused: "Customers see your shop but can't order. Pay to open it again.",
+    },
+    // T203: the three steps while we check a payment.
+    checkSteps: 'Your payment',
+    sent: (amount: string) => `You sent ${amount}`,
+    sentLine: (when: string, method: string, ref: string | null) =>
+      `${when} by ${method}${ref ? `, ref ${ref}` : ''}`,
+    weCheck: 'We check it',
+    weCheckOpen: 'Within 1 working day. Your shop stays open.',
+    weCheckPaused: 'Within 1 working day. Your shop opens again after.',
+    thenPaid: (date: string) => `Paid until ${date}`,
+    thenPaidLine: 'You get a message here.',
+    // T203: paying, on the page itself.
+    aheadTitle: 'Pay ahead',
+    aheadLine: 'No bill next month. Pick how long.',
+    trialPayLine: 'You keep your free days. Pick how long.',
+    payPlan: 'Pay your plan',
+    howLong: 'How long',
+    until: (date: string) => `until ${date}`,
+    payAmount: (amount: string) => `Pay ${amount}`,
+    paysUntil: (date: string) => `Your plan is paid until ${date}`,
+    sendMoney: 'Send the money',
+    sendExactly: 'Send exactly',
+    showPaid: 'Show us you paid',
+    addProof: 'Add the screenshot',
+    messageUs: 'Message us',
+    closePay: 'Close, back to messages',
+    chatLine: 'Billing help, usually the same day',
     dueNotice: (date: string) => `Your plan is due on ${date}. Pay by GCash or Maya to keep going.`,
     overdueNotice: (date: string) =>
       `Your plan is unpaid. Your shop keeps taking orders until ${date}, then pauses until you pay.`,
@@ -4520,9 +4553,6 @@ export const settingsWords = {
     // T140: a payment waits for our check. Open (or held open) while we check; paused stays until approved.
     checkingNotice: "We're checking your payment. Your shop keeps taking orders while we check.",
     checkingPausedNotice: "We're checking your payment. Your shop opens again once it's approved.",
-    // T162 (audit S1): after the pending line on Plan, what happens to the shop meanwhile.
-    pendingShopOpen: 'Your shop keeps taking orders while we check.',
-    pendingShopPaused: "Your shop opens again once it's approved.",
     // T162 (audit M4): the newest payment was not approved, at the top of Plan and Home.
     rejectedNotice: (amount: string, reason: string) =>
       `We couldn't approve your ${amount} payment: ${reason}. Send a new one so your shop keeps taking orders.`,
@@ -4531,7 +4561,7 @@ export const settingsWords = {
     alreadyWaiting:
       "We already have a payment from you waiting for our check. We'll answer within 1 working day.",
     seePlan: 'See plan',
-    includedCard: (tier: string) => `What's in ${tier}`,
+    seeIncluded: (tier: string) => `See what is in ${tier}`,
     // What each plan includes (T162). Pro and Business are not sold yet, so they list nothing here.
     included: {
       starter: [
@@ -4545,10 +4575,16 @@ export const settingsWords = {
       pro: [],
       business: [],
     },
-    historyCard: 'Payments',
+    historyCard: 'Your payments',
     noHistory: 'No payments yet.',
-    historyRow: (tier: string, months: number) =>
-      `${tier} · ${months} ${months === 1 ? 'month' : 'months'}`,
+    columns: {
+      date: 'Date',
+      paidFor: 'Paid for',
+      paidWith: 'Paid with',
+      reference: 'Reference',
+      amount: 'Amount',
+      status: 'Status',
+    },
     paymentStatus: {
       pending: 'Checking',
       approved: 'Paid',
@@ -4556,28 +4592,17 @@ export const settingsWords = {
       voided: 'Taken back',
     },
     receipt: (no: string) => `Receipt ${no}`,
-    covers: (date: string) => `until ${date}`,
-    payTitle: (amount: string, tier: string) => `Pay ${amount} for ${tier}`,
-    months: 'How many months',
     monthsOption: (n: number) => `${n} ${n === 1 ? 'month' : 'months'}`,
     method: 'Paid with',
-    sendTo: (amount: string, method: string) => `Send exactly ${amount} by ${method} to`,
     copyNumber: 'Copy',
-    numberCopied: 'Number copied',
-    numberNotSet: 'Number not set yet. Ask us in Messages below.',
-    // T156: under the founder's QR on the Pay form.
-    qrSteps: (method: string) =>
-      `Or pay by QR: save it, then open ${method} and tap Upload QR. Type the amount above.`,
+    numberNotSet: 'Number not set yet. Message us and we send it.',
     reference: 'Reference number',
-    referenceHelp: 'The 13-digit number on your receipt. We check it in our GCash or Maya.',
+    referencePlaceholder: '13-digit reference number',
     referenceBad: 'Type the reference number from your receipt (at least 6 characters).',
-    proof: 'Screenshot of your receipt',
     proofRequired: 'Add the screenshot of your receipt.',
     submit: 'Send payment',
     submitting: 'Sending',
     submitted: "Payment sent. We'll check it within 1 working day.",
-    cancel: 'Cancel',
-    coversUntil: (date: string) => `Pays your plan until ${date}`,
     errorTitle: "Couldn't load your plan",
   },
   storage: {
@@ -5860,7 +5885,6 @@ export const goLiveWords = {
 // The Billing chat (T88), on the owner's Plan page and in Super Admin.
 export const billingWords = {
   title: 'Messages',
-  ownerHint: 'Your payments and our answers. Write here if something is wrong.',
   adminHint: 'Payments from this shop and your answers. The owner sees the same chat.',
   empty: 'No messages yet.',
   paymentSent: (amount: string, months: number) =>
@@ -5938,7 +5962,6 @@ export const billingWords = {
   notSent: 'Not sent. Tap to try again.',
   newest: 'Newest',
   newCount: (n: number) => `${n} new`,
-  openChat: 'Open messages',
   closeChat: 'Close messages',
   preview: {
     photo: 'Photo',
