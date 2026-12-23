@@ -8,14 +8,17 @@ import {
   MonitorDownIcon,
   MonitorIcon,
   MoonIcon,
+  MoonStarIcon,
   SettingsIcon,
   SmartphoneIcon,
   SunIcon,
   UserIcon,
   WifiIcon,
   WifiOffIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import {
+  APPEARANCES,
   AppearanceEnum,
   adminWords,
   ownerAppWords,
@@ -46,9 +49,13 @@ import { logoutBlocked } from '../offline/unsent-count.js';
 import { useOnlineStatus } from '../use-online-status.js';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 
-// Light, Dark, System in the order the Stays menu shows them; the check marks the saved one (T64).
-const MENU_APPEARANCES = ['light', 'dark', 'system'] as const satisfies readonly Appearance[];
-const APPEARANCE_ICON = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as const;
+// The four looks (T64, T211); the check marks the saved one.
+const APPEARANCE_ICON = {
+  light: SunIcon,
+  dark: MoonIcon,
+  black: MoonStarIcon,
+  system: MonitorIcon,
+} as const satisfies Record<Appearance, LucideIcon>;
 
 function userInitials(claims: UserClaims): string {
   const source = claims.fullName ?? claims.email;
@@ -162,7 +169,7 @@ export function AccountMenu({
               if (parsed.success) setAppearance(parsed.data);
             }}
           >
-            {MENU_APPEARANCES.map((mode) => {
+            {APPEARANCES.map((mode) => {
               const Icon = APPEARANCE_ICON[mode];
               return (
                 <DropdownMenuRadioItem key={mode} value={mode} className="min-h-10">

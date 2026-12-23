@@ -1,20 +1,10 @@
 import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { KeyRoundIcon, LogOutIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import {
-  KeyRoundIcon,
-  LogOutIcon,
-  MonitorIcon,
-  MoonIcon,
-  PencilIcon,
-  SunIcon,
-  Trash2Icon,
-} from 'lucide-react';
-import {
-  APPEARANCES,
   errorWords,
   settingsWords,
   supportWords,
-  type Appearance,
   type OwnerProfile,
   type SendCodeResult,
 } from '@smartapp/core';
@@ -40,7 +30,6 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
@@ -48,8 +37,7 @@ import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
-import { revealPage } from '@smartapp/ui/lib/reveal-clip';
-import { setAppearance, useAppearance } from '@/app/appearance';
+import { LookPicker } from '@/app/look-picker';
 import { OwnerAvatarView } from '@/app/owner-avatar';
 import { PageError } from '@/app/page-state';
 import { useShop } from '@/app/shop';
@@ -66,11 +54,6 @@ import {
 } from '../settings-ui.js';
 
 const W = settingsWords.account;
-const APPEARANCE_ICON: Record<Appearance, React.ReactNode> = {
-  light: <SunIcon />,
-  dark: <MoonIcon />,
-  system: <MonitorIcon />,
-};
 
 export function AccountSettingsScreen() {
   const profile = useOwnerProfile();
@@ -95,8 +78,6 @@ function AccountForm({ profile }: { profile: OwnerProfile }) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [passwordOpen, setPasswordOpen] = React.useState(false);
   const helping = useSupport() !== null;
-  const appearance = useAppearance();
-  const tapPoint = React.useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
   const nameProblem = draft.trim() ? undefined : W.nameRequired;
 
   return (
@@ -150,26 +131,7 @@ function AccountForm({ profile }: { profile: OwnerProfile }) {
       </SettingsCard>
 
       <SettingsCard title={W.appearanceCard} description={W.appearanceLine}>
-        <ToggleGroup
-          aria-label={W.appearanceCard}
-          value={[appearance]}
-          onPointerDown={(event) => {
-            tapPoint.current = { x: event.clientX, y: event.clientY };
-          }}
-          onValueChange={(value) => {
-            const next = APPEARANCES.find((a) => a === value[0]);
-            // The new look grows from where you tapped (View Transitions; at once under reduced motion).
-            if (next) void revealPage(tapPoint.current, () => setAppearance(next));
-          }}
-          className="grid w-full grid-cols-3"
-        >
-          {APPEARANCES.map((a) => (
-            <ToggleGroupItem key={a} value={a} className="h-11 gap-2 md:h-9">
-              {APPEARANCE_ICON[a]}
-              {W.appearance[a]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <LookPicker />
       </SettingsCard>
 
       <SettingsCard
