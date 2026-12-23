@@ -14,8 +14,8 @@ import {
   splashMedia,
   splashSizeName,
 } from '@/features/install/install-rules';
+import { shopShareMeta } from '@/features/seo/shop-meta';
 import {
-  demoBrandFiles,
   shopIconUrls,
   shopIconVersion,
   splashIconUrl,
@@ -39,7 +39,6 @@ export async function generateMetadata({ params }: ShopLayoutProps): Promise<Met
   const shop = await getShop(slug);
   if (!shop) return {};
   const { name, tagline } = shop.storefront.info;
-  const files = demoBrandFiles(slug);
   // The installed app's name: the owner's app name, else the shop name (T94).
   const appName = appNameOf(name, shop.storefront.look.opening);
   // Tagged with what the picture shows, so each one is kept for a year and a new look gets new addresses (T123).
@@ -66,9 +65,13 @@ export async function generateMetadata({ params }: ShopLayoutProps): Promise<Met
     },
     // Every shop gets a PNG home screen icon (T121): the demo files, else drawn from its logo or initials.
     icons: { icon: icons.icon192, apple: icons.apple },
-    ...(files
-      ? { openGraph: { title: name, description: tagline ?? name, images: [files.og] } }
-      : {}),
+    // Every shop's link preview has a picture (T213): a demo shop's og.jpg, else one drawn from its look.
+    ...shopShareMeta(slug, shop, {
+      title: name,
+      description: tagline ?? name,
+      path: '/',
+      canonical: false,
+    }),
     // iPhone uses the launch pictures only with Apple's own tag (T122); Next 16 writes just the standard
     // `mobile-web-app-capable` for `appleWebApp.capable`, so without this the app opened white.
     other: { 'apple-mobile-web-app-capable': 'yes' },

@@ -15,7 +15,8 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 // Unknown paths are dynamic by nature: marking it lets the layout's metadata read params. Inside a known
 // shop the frame has already streamed, so the page draws the shop's Not found itself; throwing notFound()
 // there made the browser redraw that part and report React error #419 (the frame is server-drawn since
-// decision R50). An unknown shop still throws: nothing has been drawn yet, so it answers 404.
+// decision R50). An unknown shop still throws, but the page has started streaming by then, so the status
+// stays 200 with a noindex tag; Google leaves such pages out like a 404 (checked T213).
 async function Unknown({ params }: UnknownPageProps) {
   await connection();
   const { shop } = await params;

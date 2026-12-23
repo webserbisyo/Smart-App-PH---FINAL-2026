@@ -1,10 +1,10 @@
 'use client';
 
 import { quickAddLine, words, type Item } from '@smartapp/core';
-import { useBasket, useNow } from '@smartapp/data';
+import { useBasket } from '@smartapp/data';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useShop } from '../shell/components/shop-context';
-import { useStockAt } from '../basket/use-stock-at';
+import { useStockAtTap } from '../basket/use-stock-at';
 import { useAddedToast } from './use-added-toast';
 
 /**
@@ -15,10 +15,10 @@ import { useAddedToast } from './use-added-toast';
 export function useQuickAdd(): (item: Item, options?: { inBasket?: boolean }) => boolean {
   const { slug, shop } = useShop();
   const basket = useBasket(slug);
-  const stockAt = useStockAt(slug, useNow());
+  const stockAt = useStockAtTap(slug);
   const addedToast = useAddedToast();
   return (item, options) => {
-    const line = quickAddLine(item, shop.catalog.optionGroups, stockAt);
+    const line = quickAddLine(item, shop.catalog.optionGroups, stockAt());
     if (!line) return false;
     basket.add(line);
     // In the basket there is no View basket: it is already open.

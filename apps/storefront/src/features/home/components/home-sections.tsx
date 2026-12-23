@@ -13,11 +13,12 @@ import { HomeInfoCard } from './home-info-card';
 import { HomeStampCard } from './home-stamp-card';
 import { SearchPill } from './search-pill';
 import { ShopFooter } from './shop-footer';
+import { UntilGate } from './until-gate';
 
 export interface HomeSectionsProps {
   storefront: Storefront;
   catalog: Catalog;
-  // The time the sections are worked out for (the build's reference time, or now in the preview).
+  // The time the sections are worked out for (when the page was made, or now in the preview).
   referenceTime: string | Date;
   // The Editor's preview puts each part in a frame the owner can tap (decision T72). Home leaves it off.
   wrap?: ((section: EditorSection, node: ReactNode) => ReactNode) | undefined;
@@ -65,7 +66,12 @@ export function HomeSections({
         : null}
 
       {visibility.announcement && storefront.look.announcement
-        ? wrap('announcement', <AnnouncementStrip announcement={storefront.look.announcement} />)
+        ? wrap(
+            'announcement',
+            <UntilGate endsAt={storefront.look.announcement.endsAt}>
+              <AnnouncementStrip announcement={storefront.look.announcement} />
+            </UntilGate>,
+          )
         : null}
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start">

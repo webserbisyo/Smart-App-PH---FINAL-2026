@@ -99,6 +99,39 @@ export function shopIconVersion(
   );
 }
 
+// The shop's link preview picture (T213), drawn by the icon route at Facebook's 1200 × 630.
+export const SHARE_PICTURE_NAME = 'share.png';
+export const SHARE_PICTURE_SIZE = { width: 1200, height: 630 } as const;
+// Bump when the share picture's drawing changes, so Facebook and Messenger fetch it again.
+const SHARE_DRAWING = 's1';
+
+/**
+ * A shop's link preview picture: a demo shop's ready-made og.jpg, else the drawn one, tagged with what it
+ * shows (logo, colours, name, tagline) like the icons, so a new look gets a new address.
+ */
+export function sharePictureUrl(
+  slug: string,
+  look: Parameters<typeof shopIconVersion>[1],
+  name: string,
+  tagline: string | null,
+  logo: string | null,
+): string {
+  const demo = demoBrandFiles(slug);
+  if (demo) return demo.og;
+  return `/${slug}/icon/${SHARE_PICTURE_NAME}?v=${sharePictureTag(slug, look, name, tagline, logo)}`;
+}
+
+/** The tag on a drawn share picture's address: changes with everything the picture shows. */
+export function sharePictureTag(
+  slug: string,
+  look: Parameters<typeof shopIconVersion>[1],
+  name: string,
+  tagline: string | null,
+  logo: string | null,
+): string {
+  return splashVersion(SHARE_DRAWING, shopIconVersion(slug, look, name, logo), name, tagline ?? '');
+}
+
 /** A shop's icon files: the demo files, or the drawn ones (tagged with `shopIconVersion` when given). */
 export function shopIconUrls(slug: string, tag?: string) {
   const demo = demoBrandFiles(slug);

@@ -6,6 +6,7 @@ import {
   type OpeningLogoSize,
   type ShopLook,
 } from '@smartapp/core';
+import { preload } from 'react-dom';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
 import { cn } from '@smartapp/ui/lib/utils';
@@ -48,6 +49,11 @@ export interface SplashScreenProps {
   id?: string | undefined;
   /** The Editor's preview: hold on the splash, or play the opening into the page. */
   play?: 'hold' | 'open' | undefined;
+  /**
+   * The installed app's splash, hidden in a browser tab: its logo is fetched only where it shows (AppSplash
+   * preloads it for the installed app alone, T213).
+   */
+  installedOnly?: boolean | undefined;
 }
 
 /**
@@ -63,6 +69,7 @@ export function SplashScreen({
   className,
   id,
   play,
+  installedOnly,
 }: SplashScreenProps) {
   const { opening } = look;
   const colours = openingColours(look);
@@ -93,8 +100,10 @@ export function SplashScreen({
               alt=""
               width={px}
               height={px}
-              // The first thing the opening screen needs (T121): fetched before the page's other pictures.
-              fetchPriority="high"
+              // The first thing the opening screen needs (T121): fetched before the page's other pictures. In a
+              // browser tab the installed app's splash is hidden, so there it waits (T213: it used to be the
+              // first picture every visitor downloaded, ahead of the menu's).
+              {...(installedOnly ? { loading: 'lazy' } : { fetchPriority: 'high' })}
               className={cn('splash-logo', LOGO_CLASS[opening.logoSize])}
             />
           ) : null}
@@ -135,9 +144,13 @@ export function AppSplash({
   icon: string | null;
   look: ShopLook;
 }) {
+  // Early and first only in the installed app, the one place the splash shows (T121, T213).
+  if (icon)
+    preload(icon, { as: 'image', fetchPriority: 'high', media: '(display-mode: standalone)' });
   return (
     <SplashScreen
       id={SPLASH_ID}
+      installedOnly
       name={name}
       tagline={tagline}
       icon={icon}

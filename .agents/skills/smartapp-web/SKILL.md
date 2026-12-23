@@ -78,8 +78,10 @@ AGENTS.md, `docs/api.md` and `docs/ux.md` win over this skill.
 
 ## 7. Share and search
 
-- Each shop page sets its title, description and Open Graph image (Next `generateMetadata`), because shop links are shared on Facebook and Messenger.
-- One canonical URL per shop page (`shop.webserbisyo.com/<slug>`); system pages and receipts are `noindex`.
+- Each shop page sets its title, description and Open Graph image (Next `generateMetadata`, helpers in `features/seo/`), because shop links are shared on Facebook, Messenger and Viber. A real shop's picture is drawn at `/<slug>/icon/share.png` (T213).
+- One canonical URL per shop page, the shop's own address `<slug>.webserbisyo.com` (T105, T213); platform pages on `shop.webserbisyo.com`. Sample and test shops, system pages and receipts are `noindex`; any address that is not live (staging, vercel.app) sends `X-Robots-Tag: noindex` from `proxy.ts`.
+- Crawlers must get the menu in the HTML: never read the clock (`new Date()`, `Date.now()`) in a component while a shop page renders on the server (inside a `'use cache'` function it is fine: it is the time the page was made), or the prerender stops and the rest of the page is drawn only in the browser (T213). Read it in an effect or a tap handler (`useStockAtTap`).
+- Structured data comes from `@smartapp/core/seo.js` (the shop's schema type from `vocab()`, never a shop-kind compare); no ratings or reviews of the shop by itself. `robots.txt` and `sitemap.xml` are route handlers that answer per address.
 
 ## 8. Browser security basics
 

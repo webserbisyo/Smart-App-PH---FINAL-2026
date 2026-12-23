@@ -26,3 +26,7 @@ export const DashboardUrlSchema = z.url().default(DASHBOARD_URL_LIVE);
 // sample shops to it. A sample-data build (preview, development) opens its own.
 export const SAMPLES_URL_LIVE = 'https://demo.webserbisyo.com';
 export const SamplesUrlSchema = z.url().optional();
+// The storefront's own address for its share pictures (T213): the live platform site unless a build sets
+// another (staging, so its link previews load from itself). Canonical links always name the live address.
+export const SITE_URL_LIVE = 'https://shop.webserbisyo.com';
+export const SiteUrlSchema = z.url().default(SITE_URL_LIVE);

@@ -1,10 +1,15 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DEMO_SHOP_SLUGS } from '@smartapp/core';
+import { DEMO_SHOP_SLUGS, vocab } from '@smartapp/core';
+import { seoWords, shopJsonLd } from '@smartapp/core/seo.js';
 import { getShop } from '@/server/shop-read';
 import { AspectRatio } from '@smartapp/ui/components/aspect-ratio';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { HomeSections } from '@/features/home/components/home-sections';
+import { JsonLd } from '@/features/seo/json-ld';
+import { shopShareMeta } from '@/features/seo/shop-meta';
+import { LIVE_SITE_URL, shopUrl } from '@/features/seo/site';
 
 interface ShopPageProps {
   params: Promise<{ shop: string }>;
@@ -14,20 +19,50 @@ export function generateStaticParams() {
   return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
 }
 
+// Search and link previews (T213): "Kanto Smash · Order online", a description from the tagline, the
+// canonical link to the shop's own address.
+export async function generateMetadata({ params }: ShopPageProps): Promise<Metadata> {
+  const { shop: slug } = await params;
+  const shop = await getShop(slug);
+  if (!shop) return {};
+  const { name, tagline, kind } = shop.storefront.info;
+  const title = seoWords.shopTitle(name);
+  const description = seoWords.shopDescription(name, tagline, vocab(kind).catalog);
+  return {
+    title,
+    description,
+    ...shopShareMeta(slug, shop, { title, description, path: '/' }),
+  };
+}
+
 // Home: the sections live in HomeSections, shared with the Editor's preview (decision T72).
 async function CachedShopHome({ slug }: { slug: string }) {
   'use cache';
   const shop = await getShop(slug);
   if (!shop) notFound();
 
-  // Static build reference time; client parts (chips, info card) follow the live clock via useNow().
-  const referenceTime = '2026-10-25T12:00:00+08:00';
+  // When this page was made. Client parts (chips, info card, the announcement's last day) follow the
+  // live clock via useNow().
+  const referenceTime = new Date();
   return (
-    <HomeSections
-      storefront={shop.storefront}
-      catalog={shop.catalog}
-      referenceTime={referenceTime}
-    />
+    <>
+      {/* The page's one heading for search and screen readers (T213); the top bar shows the name. */}
+      <h1 className="sr-only">{shop.storefront.info.name}</h1>
+      <JsonLd
+        data={shopJsonLd({
+          storefront: shop.storefront,
+          catalog: shop.catalog,
+          url: shopUrl(slug, '/'),
+          catalogUrl: shopUrl(slug, '/menu'),
+          origin: LIVE_SITE_URL,
+        })}
+      />
+      <HomeSections
+        storefront={shop.storefront}
+        catalog={shop.catalog}
+        referenceTime={referenceTime}
+      />
+    </>
   );
 }
 
