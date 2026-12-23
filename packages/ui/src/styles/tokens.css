@@ -153,6 +153,8 @@
 
   --dock-height: 4rem;
   --dock-offset: 0.75rem;
+  /* How far a dock's main button stands out over the bar (the dashboard's New order, T201). */
+  --dock-lift: 0rem;
   --dock-max-width: 27.5rem;
   /* Desktop toasts sit just under the storefront top bar. */
   --toast-top: 5rem;
@@ -357,6 +359,9 @@
    sidebar grey, off-white page, white cards; dark steps up sidebar, page, card, popover, never pure
    black. Same token names as above, so no component changes. */
 :root[data-app='dashboard'] {
+  --dock-height: 4.5rem;
+  --dock-lift: 1.25rem;
+
   --radius: 0.75rem;
 
   /* Motion: snappier popovers and sheets (120 / 180 / 260 ms). */

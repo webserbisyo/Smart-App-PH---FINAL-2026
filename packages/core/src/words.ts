@@ -2845,8 +2845,32 @@ export const findWords = {
   members: 'Members',
   seeAllOrders: (n: number) => `See all ${n} orders`,
   seeAllMembers: (n: number) => `See all ${n} members`,
-  hint: 'Orders from any day, members and your items, all from here.',
   hintScan: 'You can also paste or scan a receipt QR.',
+  // Before typing (T201): quick jobs, the next open orders, what was opened last, and shortcuts.
+  start: {
+    quick: 'Quick jobs',
+    newOrder: 'New order',
+    stamp: 'Give a stamp',
+    photos: 'Check photos',
+    soldOut: 'Mark sold out',
+    open: 'Open orders',
+    recent: 'You opened these',
+    goTo: 'Go to',
+    hours: 'Hours',
+    delivery: 'Delivery fees',
+    payments: 'Payments',
+    storage: 'Photos',
+    plan: 'Plan',
+    share: 'Share my shop',
+    member: (have: number, goal: number) => `Member, ${have} of ${goal} stamps`,
+    ordered: 'Ordered before, not a member yet',
+    stampsAria: (have: number, goal: number) => `${have} of ${goal} stamps`,
+    stampsShort: (have: number, goal: number) => `${have} of ${goal}`,
+    enter: 'Enter',
+    enterDoes: 'opens it',
+    esc: 'Esc',
+    escDoes: 'closes',
+  },
   none: (q: string) => `Nothing found for “${q}”`,
   noneHint: 'Try a first name, the last 4 digits of the mobile, or the order number.',
   searching: 'Searching',
@@ -3178,6 +3202,12 @@ export const itemPickerWords = {
 
 export const newOrderWords = {
   title: 'New order',
+  // No internet (T201): the sign in the top bar, and the note by the greyed Charge button.
+  offline: {
+    sign: 'Offline. See what this means',
+    title: 'You’re offline',
+    note: 'You can place this order when the internet is back. Your cart stays.',
+  },
   editTitle: (orderNo: string) => `Edit order ${orderNo}`,
   shortcut: 'N',
   // Items, Cart, then Charge for a walk-in or Schedule for pickup and delivery (T185). Edit order ends on Save.
@@ -4063,7 +4093,7 @@ export const avatarMakerWords = {
 export const settingsWords = {
   title: 'Settings',
   sections: 'Settings sections',
-  groups: { shop: 'Your shop', you: 'You', plan: 'Plan' },
+  groups: { shop: 'Your shop', you: 'You', plan: 'Smart App' },
   elsewhere: 'The look of your shop, the stamp card and Busy live in Editor, Members and Orders.',
   unsaved: 'Unsaved changes',
   unsavedShort: 'Unsaved',
@@ -4089,6 +4119,7 @@ export const settingsWords = {
     hoursOpen: (line: string) => line,
     ordering: (types: string, minutes: number) => `${types} · ready in ${minutes} min`,
     deliveryOff: 'Off',
+    app: 'Laptop and phone',
     delivery: (rows: number, zones: number, freeFrom: string | null) =>
       [
         rows > 0 ? `${rows} distance ${rows === 1 ? 'row' : 'rows'}` : null,
@@ -4121,6 +4152,7 @@ export const settingsWords = {
     notifications: 'Notifications',
     plan: 'Plan',
     storage: 'Storage and data',
+    app: 'Get the app',
   },
   lines: {
     shop: 'The facts customers use to find and reach you. Your look and words are in the Editor.',
@@ -4134,6 +4166,7 @@ export const settingsWords = {
       'Alerts on this device and the emails we send you. The order sound is the bell on the Orders page.',
     plan: 'Your Smart App PH plan. You pay Smart App PH by GCash or Maya.',
     storage: 'Your 500 MB, what uses it, and how to save a copy.',
+    app: 'Put Smart App on your laptop and phone, so it opens in one tap and new orders ring.',
   },
   shop: {
     nameCard: 'Name and link',

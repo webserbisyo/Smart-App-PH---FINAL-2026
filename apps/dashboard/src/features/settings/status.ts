@@ -146,6 +146,8 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
     }
     case 'devices':
       return { line: offlineWords.devices.sectionLine, tone: 'ok' };
+    case 'app':
+      return { line: S.app, tone: 'ok' };
     case 'plan':
       return plan ? planStatusLine(plan) : null;
     case 'storage':

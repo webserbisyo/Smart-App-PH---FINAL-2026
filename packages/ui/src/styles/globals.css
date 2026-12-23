@@ -358,7 +358,10 @@
    Unlayered, so it outranks the toast viewport's own bottom spacing. */
 @media (max-width: 1023px) {
   :root[data-mark-dock] [data-slot='toast-viewport'] {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-offset) * 2);
+    bottom: calc(
+      env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-lift) +
+        var(--dock-offset) * 2
+    );
   }
 }
 
@@ -616,13 +619,17 @@
 
 @utility pb-dock {
   padding-bottom: calc(
-    env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-offset) * 2
+    env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-lift) + var(--dock-offset) *
+      2
   );
 }
 
 /* Floating bars (save pill, add button) that sit just above the dashboard's phone dock. */
 @utility above-dock {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-offset) * 2);
+  bottom: calc(
+    env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-lift) + var(--dock-offset) *
+      2
+  );
 }
 
 /* Sticky top under the storefront top bar: the phone's safe area plus a spacing step. */
@@ -1489,6 +1496,9 @@
 }
 @media (max-width: 1023px) {
   :root[data-mark-dock] [data-slot='preview-pill'] {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-offset) * 2);
+    bottom: calc(
+      env(safe-area-inset-bottom, 0px) + var(--dock-height) + var(--dock-lift) +
+        var(--dock-offset) * 2
+    );
   }
 }

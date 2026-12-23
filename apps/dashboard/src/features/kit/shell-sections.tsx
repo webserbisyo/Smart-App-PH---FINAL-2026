@@ -376,7 +376,7 @@ export function ShellKitSections() {
         title="Bottom dock"
         library="composition"
         path="packages/ui/src/compositions/bottom-dock.tsx"
-        usedIn="dashboard shell (phone) with the + New order action (T111), kit"
+        usedIn="dashboard shell (phone) with the lifted + New order action (T111, T201), kit"
       >
         <div
           id="kit-nav"

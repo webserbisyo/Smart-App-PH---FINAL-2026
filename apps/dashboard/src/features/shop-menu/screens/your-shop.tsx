@@ -202,7 +202,7 @@ export function YourShopScreen() {
         />
         {installGuide === 'installed' ? null : (
           <LinkRow
-            link={<Link to="/settings/notifications" />}
+            link={<Link to="/settings/app" />}
             icon={<SmartphoneIcon />}
             title={ownerAppWords.menu}
           />

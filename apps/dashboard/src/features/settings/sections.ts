@@ -4,6 +4,7 @@ import {
   CreditCardIcon,
   GemIcon,
   HardDriveIcon,
+  MonitorDownIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
   StoreIcon,
@@ -16,7 +17,7 @@ import { offlineWords, settingsWords } from '@smartapp/core';
 const t = settingsWords.sectionTitles;
 const l = settingsWords.lines;
 
-// The settings sections in three groups (decision T64): Your shop, You, Plan. Laptops show them as
+// The settings sections in three groups (decision T64): Your shop, You, Smart App. Laptops show them as
 // the left sub-menu; phones as the grouped list on /settings with one status line each.
 export const SETTINGS_SECTIONS = [
   { id: 'shop', group: 'shop', to: '/settings/shop', label: t.shop, line: l.shop, icon: StoreIcon },
@@ -85,6 +86,15 @@ export const SETTINGS_SECTIONS = [
     label: t.storage,
     line: l.storage,
     icon: HardDriveIcon,
+  },
+  // T201: Smart App on the laptop and the phone, once a line inside Notifications.
+  {
+    id: 'app',
+    group: 'plan',
+    to: '/settings/app',
+    label: t.app,
+    line: l.app,
+    icon: MonitorDownIcon,
   },
 ] as const satisfies readonly {
   id: string;

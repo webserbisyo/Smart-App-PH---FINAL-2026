@@ -20,7 +20,6 @@ import {
   manilaDate,
   newOrderWords,
   normalisePhPhone,
-  ordersWords,
   words,
   type BasketLine,
   type Item,
@@ -934,6 +933,13 @@ function Composer({
       )}
     </div>
   );
+  // Offline (T201): the small sign sits in the top bar; here, beside the greyed button, what happens next.
+  const offlineNote =
+    !online && hasItems && shown !== 'items' ? (
+      <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
+        {W.offline.note}
+      </Notice>
+    ) : null;
   const problemList =
     quoteProblems.length > 0 || (tried && shown === 'final' && finalProblem) ? (
       <ul className="flex flex-col gap-1 text-sm text-destructive">
@@ -991,12 +997,6 @@ function Composer({
           className="mb-4"
         />
       )}
-
-      {!online ? (
-        <Notice tone="warning" icon={<WifiOffIcon />} className="mb-4">
-          {ordersWords.states.offlineDisabled}
-        </Notice>
-      ) : null}
 
       {start?.restored && onStartOver ? (
         <Notice
@@ -1067,6 +1067,7 @@ function Composer({
             <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
               {totals()}
               {problemList}
+              {offlineNote}
               {primaryButton('h-11 w-full text-base font-semibold')}
               {editing && !dirty ? (
                 <p className="text-center text-sm text-muted-foreground">{W.edit.noChanges}</p>
@@ -1078,12 +1079,14 @@ function Composer({
             {cartStep}
             {totals('pt-1')}
             {problemList}
+            {offlineNote}
           </div>
         ) : step === 'final' ? (
           <div className="flex flex-col gap-6">
             {finalFields}
             {totals('pt-1')}
             {problemList}
+            {offlineNote}
           </div>
         ) : null}
       </div>

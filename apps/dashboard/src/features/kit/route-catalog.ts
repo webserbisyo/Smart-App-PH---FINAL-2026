@@ -82,6 +82,7 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
     note: 'Selling without internet: off on sample data unless ?mock=offline-sales',
   },
   { path: '/settings/storage', open: '/settings/storage', label: 'Storage', scan: true },
+  { path: '/settings/app', open: '/settings/app', label: 'Get the app', scan: true },
   { path: '/editor', open: '/editor', label: 'App editor', scan: true },
 ];
 

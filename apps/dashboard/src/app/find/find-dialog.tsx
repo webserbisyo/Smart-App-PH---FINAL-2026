@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { ChevronRightIcon, SearchIcon, StampIcon } from 'lucide-react';
+import { ArrowLeftIcon, ChevronRightIcon, SearchIcon, StampIcon } from 'lucide-react';
 import {
   findWords,
   formatPeso,
@@ -34,33 +34,13 @@ import { CustomerFace } from '../owner-avatar.js';
 import { useShop } from '../shop.js';
 import { useDebouncedValue } from '../use-search-text.js';
 import { useOnlineStatus } from '../use-online-status.js';
+import { Group, ROW, RowText } from './find-parts.js';
+import { FindKeys, FindStart } from './find-start.js';
 
 const W = findWords;
 const MAX_ORDERS = 5;
 const MAX_MEMBERS = 4;
 const MAX_ITEMS = 5;
-
-// One look for every result row: a 60 px target, the picture, two lines and what can be done at the end.
-const ROW =
-  'flex min-h-15 w-full min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left outline-none transition-colors duration-fast hover-hover:hover:bg-muted focus-visible:bg-accent';
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="py-1">
-      <h3 className="px-4 pt-2 pb-1 text-xs font-bold text-muted-foreground">{title}</h3>
-      <ul>{children}</ul>
-    </section>
-  );
-}
-
-function RowText({ title, line }: { title: React.ReactNode; line: React.ReactNode }) {
-  return (
-    <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-bold">{title}</span>
-      <span className="block truncate text-xs text-muted-foreground tabular-nums">{line}</span>
-    </span>
-  );
-}
 
 function matchesWords(name: string, q: string): boolean {
   const text = name.toLowerCase();
@@ -75,9 +55,10 @@ function onResultKeys(event: React.KeyboardEvent<HTMLDivElement>): void {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return;
   const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-find-row]')];
   const here = rows.findIndex((row) => row === document.activeElement);
-  const inBox = event.target instanceof HTMLInputElement;
+  const box = event.target instanceof HTMLInputElement ? event.target : null;
   if (event.key === 'Enter') {
-    if (!inBox || !rows[0]) return;
+    // An empty box has nothing to open yet; the quick jobs under it wait for an arrow or a tap.
+    if (!box || !rows[0] || box.value.trim() === '') return;
     event.preventDefault();
     rows[0].click();
     return;
@@ -368,7 +349,16 @@ export default function FindDialog({
       >
         <RootMark mark="sheet" />
         <DialogTitle className="sr-only">{W.title}</DialogTitle>
-        <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2 md:pr-2">
+        <div className="flex shrink-0 items-center gap-1 border-b py-2 pr-4 pl-1 md:gap-2 md:pr-2 md:pl-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={close}
+            aria-label={W.close}
+            className="size-11 shrink-0 md:hidden"
+          >
+            <ArrowLeftIcon aria-hidden="true" />
+          </Button>
           <InputGroup className="h-12 rounded-xl md:border-0 md:bg-transparent md:shadow-none md:ring-0! dark:md:bg-transparent">
             <InputGroupAddon>
               <SearchIcon />
@@ -388,21 +378,15 @@ export default function FindDialog({
           <Button
             variant="ghost"
             onClick={close}
-            className="h-11 shrink-0 px-3 font-bold text-primary md:h-9"
+            className="hidden h-9 shrink-0 px-3 font-bold text-primary md:inline-flex"
           >
             {W.close}
           </Button>
         </div>
         <div className="scrollbar-fine min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe">
-          {q === '' ? (
-            <div className="px-6 py-10 text-center text-sm text-muted-foreground">
-              <p>{W.hint}</p>
-              <p className="mt-1">{W.hintScan}</p>
-            </div>
-          ) : (
-            <Results q={q} onDone={close} />
-          )}
+          {q === '' ? <FindStart onDone={close} /> : <Results q={q} onDone={close} />}
         </div>
+        <FindKeys />
       </DialogContent>
     </Dialog>
   );

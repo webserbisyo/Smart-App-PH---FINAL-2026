@@ -18,6 +18,7 @@ import { CategoryChips } from '@/app/catalog/category-chips';
 import { ALL_CATEGORIES } from '@/app/catalog/picker-items';
 import { PageEmpty } from '@/app/page-state';
 import { SearchField } from '@/app/search-field';
+import { PageBar } from '@/app/shell/page-bar';
 import { env } from '@/app/env';
 
 const W = newOrderWords.items;
@@ -50,13 +51,18 @@ export function ItemGrid({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <SearchField
-        value={query}
-        onChange={setQuery}
-        placeholder={W.searchPlaceholder}
-        clearLabel={W.clearSearch}
-        ariaLabel={W.search}
-      />
+      {/* Beside the page's title on a laptop (T201), so the photos start at the top. */}
+      <PageBar phoneClassName="">
+        <div className="w-full md:ml-auto md:w-72">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={W.searchPlaceholder}
+            clearLabel={W.clearSearch}
+            ariaLabel={W.search}
+          />
+        </div>
+      </PageBar>
       {!searching && sections.length > 1 ? (
         <CategoryChips
           look="solid"

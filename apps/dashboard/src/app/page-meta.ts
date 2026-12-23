@@ -16,6 +16,8 @@ export interface PageMeta {
   hideDock?: boolean | undefined;
   // Laptops only (T192): a page of side by side panes that draws its own title row, from top to bottom.
   ownTop?: boolean | undefined;
+  // Nothing on this page works offline (New order): the top bar says so with the small Offline sign (T201).
+  offlineSign?: boolean | undefined;
 }
 
 declare module '@tanstack/react-router' {
@@ -30,6 +32,7 @@ export function usePageMeta(): {
   parent: { to: ParentPath; title: string } | undefined;
   hideDock: boolean;
   ownTop: boolean;
+  offlineSign: boolean;
 } {
   const { kind } = useShop();
   const matches = useMatches();
@@ -41,5 +44,6 @@ export function usePageMeta(): {
     parent: parent ? { to: parent.to, title: parent.title(kind) } : undefined,
     hideDock: page?.hideDock === true,
     ownTop: formFactor === 'desktop' && page?.ownTop === true,
+    offlineSign: page?.offlineSign === true,
   };
 }

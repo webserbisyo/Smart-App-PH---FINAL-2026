@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetTitle } from '@smartapp/ui/components/sheet';
 import { SidebarInset, SidebarProvider } from '@smartapp/ui/components/sidebar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
+import { useRememberOpened } from '../find/recent.js';
 import { OfflineProvider } from '../offline/offline-context.js';
 import { OrderSoundContext } from '../orders/order-sound.js';
 import { useNow } from '../orders/use-now.js';
@@ -91,10 +92,14 @@ function Shell({ claims }: { claims: UserClaims }) {
     setFindReady(true);
     setFindOpen(true);
   }, []);
+  useRememberOpened(shop.slug);
   useShellKeys({ onFind: find });
   // Offline selling keeps the page usable with no connection, so Find's code is fetched while online.
   useEffect(() => {
-    const timer = window.setTimeout(() => void import('../find/find-dialog.js'), 4000);
+    const timer = window.setTimeout(
+      () => void import('../find/find-dialog.js').catch(() => undefined),
+      4000,
+    );
     return () => window.clearTimeout(timer);
   }, []);
   usePageTitle(page.title);

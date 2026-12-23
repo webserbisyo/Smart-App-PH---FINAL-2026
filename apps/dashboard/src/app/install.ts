@@ -33,6 +33,14 @@ export function isPhoneDevice(): boolean {
   return isIosDevice() || /Android/.test(navigator.userAgent);
 }
 
+/** Which computer browser this is (T201): Chrome and Edge install, Safari adds to the Dock, others can't. */
+export type ComputerBrowser = 'chrome' | 'safari' | 'other';
+export function computerBrowser(): ComputerBrowser {
+  const ua = navigator.userAgent;
+  if (/Chrome\/|Chromium\//.test(ua)) return 'chrome';
+  return /Safari\//.test(ua) ? 'safari' : 'other';
+}
+
 /** Opened from the Home Screen (iPhone, Android or an installed computer app). */
 export function isStandalone(): boolean {
   return (

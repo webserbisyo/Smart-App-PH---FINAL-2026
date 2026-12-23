@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { homeWords, settingsWords, type BoardOrder, type PaymentAccount } from '@smartapp/core';
 import { helloLine } from '../src/features/home/home-hello';
 import { oldLine } from '../src/features/home/needs-card';
-import { nextUp } from '../src/features/home/now-card';
+import { nextUp } from '../src/app/orders/next-up';
 import { CatalogSearchSchema } from '../src/features/catalog/tabs';
 import { complete, wayLine } from '../src/features/settings/ways';
 

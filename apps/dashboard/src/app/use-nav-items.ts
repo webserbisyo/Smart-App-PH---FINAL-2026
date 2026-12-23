@@ -1,7 +1,14 @@
 import { createElement } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { CalendarDaysIcon, PlusIcon, StoreIcon, UserIcon } from 'lucide-react';
-import { manilaDate, needsOwnerNow, needsProofCheck, vocab, words } from '@smartapp/core';
+import { CalendarDaysIcon, MonitorDownIcon, PlusIcon, StoreIcon, UserIcon } from 'lucide-react';
+import {
+  manilaDate,
+  needsOwnerNow,
+  needsProofCheck,
+  ownerAppWords,
+  vocab,
+  words,
+} from '@smartapp/core';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 import { useOpenOrders, useStorefront } from '@smartapp/data';
 import { calendarLink } from './orders/calendar-link.js';
@@ -18,7 +25,7 @@ import { storefrontUrl } from './shop-link.js';
 
 export { storefrontUrl };
 
-function navLink(to: NavPath | '/settings/account' | '/orders/new' | '/more') {
+function navLink(to: NavPath | '/settings/app' | '/settings/account' | '/orders/new' | '/more') {
   return createElement(Link, { to, preload: 'intent' });
 }
 
@@ -32,6 +39,8 @@ export interface NavItems {
   viewMyShop: NavItem;
   shareMyShop: NavItem;
   account: NavItem;
+  // Get the app (T201): the closed laptop menu's shortcut to Settings › Get the app.
+  getApp: NavItem;
   // New order (T111): the dock's centre button and the sidebar's top button.
   newOrder: NavItem;
   // Under Orders in the sidebar, for shops that take orders for later days (T85).
@@ -118,6 +127,13 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       icon: createElement(PlusIcon),
       link: navLink('/orders/new'),
       active: isActivePath(pathname, '/orders/new'),
+    },
+    getApp: {
+      id: 'get-app',
+      label: ownerAppWords.menu,
+      icon: createElement(MonitorDownIcon),
+      link: navLink('/settings/app'),
+      active: isActivePath(pathname, '/settings/app'),
     },
     account: {
       id: 'account',
