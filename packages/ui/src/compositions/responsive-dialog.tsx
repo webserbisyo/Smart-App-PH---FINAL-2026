@@ -1,4 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
+import { cn } from 'cn';
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,11 @@ export interface ResponsiveDialogProps {
   children: ReactNode;
   // The body scrolls inside the sheet, so the corners stay round; end it with ResponsiveDialogFooter.
   scroll?: boolean | undefined;
+  // With `scroll`: the content runs edge to edge under no title bar (a photo on top, T206). The title is only
+  // read out, and the content brings its own close button.
+  bleed?: boolean | undefined;
+  // With `scroll`, on phones: the sheet covers the screen, for a very short one (the Editor's preview, T206).
+  full?: boolean | undefined;
 }
 
 /**
@@ -57,6 +63,8 @@ export function ResponsiveDialog({
   description,
   children,
   scroll = false,
+  bleed = false,
+  full = false,
 }: ResponsiveDialogProps) {
   const formFactor = useFormFactor();
 
@@ -65,17 +73,28 @@ export function ResponsiveDialog({
     const body = (
       <div
         onSubmit={keepSubmitInside}
-        className="scrollbar-fine min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6 has-data-[slot=responsive-dialog-footer]:pb-0 sm:px-6"
+        className={cn(
+          'scrollbar-fine min-h-0 flex-1 overflow-y-auto overscroll-contain',
+          !bleed && 'px-4 pt-4 pb-6 has-data-[slot=responsive-dialog-footer]:pb-0 sm:px-6',
+        )}
       >
         {children}
       </div>
     );
     if (formFactor === 'phone') {
       return (
-        <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-          <DrawerContent className="max-h-vh-92 overflow-hidden pb-safe">
+        <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle={!full}>
+          <DrawerContent
+            className={cn(
+              'overflow-hidden pb-safe',
+              full ? 'h-dvh max-h-dvh rounded-none' : 'max-h-vh-92',
+              // The drag handle sits on the photo instead of above it.
+              bleed &&
+                '*:data-[slot=drawer-swipe-handle]:absolute *:data-[slot=drawer-swipe-handle]:inset-x-0 *:data-[slot=drawer-swipe-handle]:z-20 *:data-[slot=drawer-swipe-handle]:after:bg-on-scrim/80',
+            )}
+          >
             <RootMark mark="sheet" />
-            <DrawerHeader className="pb-3">
+            <DrawerHeader className={cn(bleed ? 'sr-only' : 'pb-3')}>
               <DrawerTitle>{title}</DrawerTitle>
               {description ? <DrawerDescription>{description}</DrawerDescription> : null}
             </DrawerHeader>
@@ -86,8 +105,11 @@ export function ResponsiveDialog({
     }
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="flex max-h-vh-85 flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg">
-          <DialogHeader className="shrink-0 border-b px-6 pt-5 pb-4">
+        <DialogContent
+          showCloseButton={!bleed}
+          className="flex max-h-vh-85 flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg"
+        >
+          <DialogHeader className={cn(bleed ? 'sr-only' : 'shrink-0 border-b px-6 pt-5 pb-4')}>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
           </DialogHeader>

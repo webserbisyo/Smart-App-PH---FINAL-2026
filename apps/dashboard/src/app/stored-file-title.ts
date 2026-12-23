@@ -13,6 +13,8 @@ export function fileTitle(file: StoredFile): string {
       return W.titles.logo;
     case 'banner':
       return W.titles.banner(use.label);
+    case 'cover':
+      return W.titles.cover;
     case 'qr':
       return W.titles.qr(use.label);
     case 'avatar':

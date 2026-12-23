@@ -28,12 +28,15 @@ export function TimeField({
   value,
   isClose = false,
   invalid,
+  wide = false,
   onChange,
 }: {
   label: string;
   value: string;
   isClose?: boolean;
   invalid: boolean;
+  /** Fills its column, for two side by side in a narrow panel (T208). */
+  wide?: boolean;
   onChange: (clock: string) => void;
 }) {
   const coarse = useCoarsePointer();
@@ -45,7 +48,7 @@ export function TimeField({
         aria-label={label}
         aria-invalid={invalid || undefined}
         value={toPicker(value)}
-        className="h-11 w-36"
+        className={cn('h-11', wide ? 'w-full' : 'w-36')}
         onChange={(e) => {
           if (e.target.value) onChange(fromPicker(e.target.value, isClose));
         }}
@@ -60,10 +63,10 @@ export function TimeField({
       locale="en-PH"
       minuteStep={5}
       invalid={invalid}
-      className="w-34"
+      className={wide ? 'w-full' : 'w-34'}
     >
       <TimePickerLabel className="sr-only">{label}</TimePickerLabel>
-      <TimePickerInputGroup className={cn('h-9', invalid && 'border-destructive')}>
+      <TimePickerInputGroup className={cn(wide ? 'h-11' : 'h-9', invalid && 'border-destructive')}>
         <TimePickerInput segment="hour" />
         <TimePickerSeparator />
         <TimePickerInput segment="minute" />

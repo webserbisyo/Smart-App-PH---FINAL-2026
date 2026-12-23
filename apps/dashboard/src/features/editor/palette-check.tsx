@@ -8,7 +8,11 @@ import {
   shopPalette,
   type ShopLook,
 } from '@smartapp/core';
-import { cssVars } from '@smartapp/ui/lib/css-vars';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@smartapp/ui/components/collapsible';
 import { cn } from 'cn';
 
 const W = editorWords.brand;
@@ -21,7 +25,7 @@ function keptExact(brandHex: string, shop10: string): boolean {
   return Math.abs(brand.l - used.l) < 0.01;
 }
 
-/** The 60 · 30 · 10 the customers will see, and the three readability checks (rule E7). */
+/** Whether customers can read the colours (rule E7): one line, and each check with its ratio behind Details. */
 export function PaletteCheck({ look }: { look: ShopLook }) {
   const p = shopPalette(look.brandColor, look.surface, look.pageColor, look.cardColor);
   // Links sit on cards and on the page; the harder of the two is the one that counts.
@@ -41,65 +45,65 @@ export function PaletteCheck({ look }: { look: ShopLook }) {
   if (p.shop10Foreground === PALETTE_BLACK) note = W.exactBlack;
   else if (keptExact(look.brandColor, p.shop10)) note = W.exactWhite;
 
+  const allOk = checks.every((check) => check.ok);
+
   return (
-    <section className="flex flex-col gap-3" aria-label={W.palette}>
-      <h3 className="text-sm font-medium">{W.palette}</h3>
-      <div
-        className="flex h-14 overflow-hidden rounded-xl border border-border"
-        style={cssVars({ '--p60': p.shop60, '--p30': p.shop30, '--p10': p.shop10 })}
-        aria-hidden
-      >
-        <div className="flex-6 bg-(--p60)" />
-        <div className="flex-3 border-x border-border bg-(--p30)" />
-        <div className="flex-1 bg-(--p10)" />
-      </div>
-      <ul
-        className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
-        style={cssVars({ '--p60': p.shop60, '--p30': p.shop30, '--p10': p.shop10 })}
-        aria-hidden
-      >
-        <li className="flex items-center gap-1.5">
-          <span className="size-3 rounded-full border border-border bg-(--p60)" />
-          {W.page60}
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-3 rounded-full border border-border bg-(--p30)" />
-          {W.cards30}
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-3 rounded-full border border-border bg-(--p10)" />
-          {W.brand10}
-        </li>
-      </ul>
-      <ul className="flex flex-col gap-1.5">
-        {checks.map((check) => (
-          <li key={check.label} className="flex items-center gap-2 text-sm">
-            {check.ok ? (
-              <CheckCircle2Icon className="size-4 shrink-0 text-success" aria-hidden />
-            ) : (
-              <TriangleAlertIcon className="size-4 shrink-0 text-warning-text" aria-hidden />
+    <Collapsible className="flex w-full flex-col gap-3">
+      <CollapsibleTrigger
+        render={
+          <button
+            type="button"
+            className={cn(
+              'group flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-left text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              allOk ? 'bg-success-soft text-success-text' : 'bg-warning-soft text-warning-text',
             )}
-            <span className="min-w-0 flex-1">{check.label}</span>
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {W.ratio(check.ratio)}
-            </span>
-            <span
-              className={cn(
-                'text-xs font-medium',
-                check.ok ? 'text-success-text' : 'text-warning-text',
-              )}
-            >
-              {check.ok ? (check.shape ? W.seen : W.passes) : check.shape ? W.hardToSee : W.hard}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="flex gap-2 text-xs text-muted-foreground">
-        <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        <span>
-          {note} {W.statusFixed}
+          />
+        }
+      >
+        {allOk ? (
+          <CheckCircle2Icon className="size-4.5 shrink-0" aria-hidden />
+        ) : (
+          <TriangleAlertIcon className="size-4.5 shrink-0" aria-hidden />
+        )}
+        <span className="min-w-0 flex-1">{allOk ? W.allReadable : W.someHard}</span>
+        <span className="underline underline-offset-2 group-data-panel-open:hidden">
+          {W.details}
         </span>
-      </p>
-    </section>
+        <span className="hidden underline underline-offset-2 group-data-panel-open:inline">
+          {W.hideDetails}
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex max-h-vh-40 flex-col gap-3 overflow-y-auto">
+        <ul className="flex flex-col gap-1.5">
+          {checks.map((check) => (
+            <li key={check.label} className="flex items-center gap-2 text-sm">
+              {check.ok ? (
+                <CheckCircle2Icon className="size-4 shrink-0 text-success" aria-hidden />
+              ) : (
+                <TriangleAlertIcon className="size-4 shrink-0 text-warning-text" aria-hidden />
+              )}
+              <span className="min-w-0 flex-1">{check.label}</span>
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                {W.ratio(check.ratio)}
+              </span>
+              <span
+                className={cn(
+                  'text-xs font-medium',
+                  check.ok ? 'text-success-text' : 'text-warning-text',
+                )}
+              >
+                {check.ok ? (check.shape ? W.seen : W.passes) : check.shape ? W.hardToSee : W.hard}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="flex gap-2 text-xs text-muted-foreground">
+          <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            {note} {W.statusFixed}
+          </span>
+        </p>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

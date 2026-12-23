@@ -407,6 +407,8 @@ export const FILE_USES = [
   'item',
   'logo',
   'banner',
+  // The Shop info cover (T206).
+  'cover',
   'category',
   'qr',
   'avatar',

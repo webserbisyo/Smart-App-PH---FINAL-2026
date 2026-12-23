@@ -14,8 +14,8 @@ import { Button } from '@smartapp/ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { ResponsiveDialogFooter } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
-import { TimeField } from './time-field.js';
-import { WEEK, clockText, dayName } from './week.js';
+import { TimeField } from '@/app/hours/time-field';
+import { WEEK, clockText, dayName } from '@/app/hours/week';
 
 const W = settingsWords.hours;
 const MAX_TIMES = 4;

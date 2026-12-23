@@ -98,7 +98,7 @@ function DockUnlessItem() {
 
 /** The storefront app frame around every shop page (T04; one column at every width, decision R1). */
 export function ShopShell({ children }: { children: ReactNode }) {
-  const { slug } = useShop();
+  const { slug, previewBare } = useShop();
   const onCheckout = useOnCheckout();
   const { ref: pageRef, store: pullStore } = usePullToRefresh(
     useRefreshShop(slug),
@@ -108,7 +108,7 @@ export function ShopShell({ children }: { children: ReactNode }) {
   return (
     <div data-page-surface className="flex min-h-dvh flex-col bg-shop-60 text-foreground">
       <SkipNav>{words.shell.skipToContent}</SkipNav>
-      <TopBar />
+      {previewBare ? null : <TopBar />}
       <PullRing store={pullStore} />
       {/* The page is its own layer (isolate, T126): nothing in it can climb over the sticky top bar. */}
       <main
@@ -119,7 +119,7 @@ export function ShopShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
-      {onCheckout ? null : (
+      {onCheckout || previewBare ? null : (
         <Suspense fallback={<PhoneDock />}>
           <DockUnlessItem />
         </Suspense>

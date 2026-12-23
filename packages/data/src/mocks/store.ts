@@ -840,6 +840,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     if (sc.empty) {
       shop.catalog = { categories: [], items: [], optionGroups: [] };
       shop.storefront.look.banners = [];
+      shop.storefront.look.cover = null;
       shop.storefront.look.announcement = null;
     }
     if (sc.closed) shop.storefront.closures.push({ date: manilaDate(now()), reason: null });
@@ -2606,6 +2607,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         s.shop.storefront.info.tagline = null;
         s.shop.storefront.info.about = null;
         s.shop.storefront.look.banners = [];
+        s.shop.storefront.look.cover = null;
         s.shop.storefront.look.announcement = null;
         s.shop.storefront.stampCard.status = 'off';
         return publicShop(s);

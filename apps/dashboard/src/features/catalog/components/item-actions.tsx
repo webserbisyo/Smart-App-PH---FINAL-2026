@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { draftOf } from '../draft-of.js';
+import { draftOf } from '@/app/catalog/draft-of';
 
 export interface ItemActions {
   edit: (item: OwnerItem) => void;

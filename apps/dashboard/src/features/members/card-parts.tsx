@@ -3,7 +3,7 @@ import { HandCoinsIcon } from 'lucide-react';
 import { formatPeso, membersWords, type RewardKind } from '@smartapp/core';
 import { Label } from '@smartapp/ui/components/label';
 import { BigSwitch } from '@smartapp/ui/compositions/big-switch';
-import type { CardCost } from './card-cost.js';
+import type { CardCost } from '@/app/stamp-card/card-cost';
 
 const W = membersWords.card;
 

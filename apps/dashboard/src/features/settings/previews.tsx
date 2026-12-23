@@ -114,7 +114,7 @@ export function ShopPreview({ facts, slug }: { facts: ShopFacts; slug: string })
             </div>
             {/* The tiles are the storefront's own links; here they open nothing. */}
             <div inert>
-              <ContactTiles contact={c} facebook />
+              <ContactTiles contact={c} />
             </div>
             {about ? (
               <div className="flex flex-col gap-1.5">

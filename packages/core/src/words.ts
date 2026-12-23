@@ -28,7 +28,8 @@ export interface ShopVocab {
   // The first icons the category form offers, and the emoji sections it opens on.
   iconSuggestions: readonly IconKey[];
   emojiCategories: readonly string[];
-  // The full-screen order wall for the grill or the packing table (O5).
+  // A line in the shop's own words, for trying a font on it (T207).
+  sampleLine: string;
 }
 
 const FOOD_VOCAB: ShopVocab = {
@@ -61,6 +62,7 @@ const FOOD_VOCAB: ShopVocab = {
     'bestseller',
   ],
   emojiCategories: ['recent', 'food', 'nature', 'objects', 'symbols', 'activities'],
+  sampleLine: 'Served hot. ₱149',
 };
 
 const RETAIL_VOCAB: ShopVocab = {
@@ -93,6 +95,7 @@ const RETAIL_VOCAB: ShopVocab = {
     'bestseller',
   ],
   emojiCategories: ['recent', 'objects', 'people', 'symbols', 'nature', 'activities'],
+  sampleLine: 'New this week. ₱149',
 };
 
 // The variants a new shop starts with (decision T46); owners can rename, edit or delete them.
@@ -335,8 +338,23 @@ export const words = {
       copyAddress: 'Copy address',
       dayRun: (first: string, last: string) => `${first} to ${last}`,
       dayPair: (first: string, last: string) => `${first}, ${last}`,
-      more: 'See all shop info',
-      todayHours: (hours: string) => `Today ${hours}`,
+      more: 'Hours, address and more',
+      todayHours: (hours: string) => `Today, ${hours}`,
+      close: 'Close shop info',
+      share: 'Share',
+      shareText: (shop: string) => `Order from ${shop}`,
+      linkCopied: 'Shop link copied',
+      // "Pickup and delivery", "Pickup", "Delivery", or nothing.
+      orderTypes: {
+        join: (pickup: boolean, delivery: boolean) =>
+          pickup && delivery
+            ? 'Pickup and delivery'
+            : pickup
+              ? 'Pickup'
+              : delivery
+                ? 'Delivery'
+                : '',
+      },
     },
     menu: {
       searchPlaceholder: (catalog: string) => `Search ${catalog.toLowerCase()}`,
@@ -4747,6 +4765,7 @@ export const settingsWords = {
       titles: {
         logo: 'Your logo',
         banner: (n: string) => `Banner ${n}`,
+        cover: 'Cover photo',
         qr: (method: string) => `${method} QR`,
         avatar: 'Your picture',
         unused: 'Not used',
@@ -4755,6 +4774,7 @@ export const settingsWords = {
         item: 'Menu',
         logo: 'Shop look',
         banner: 'Shop home',
+        cover: 'Shop info',
         category: 'Category icon',
         qr: 'Payments',
         avatar: 'Your account',
@@ -4793,6 +4813,7 @@ export const settingsWords = {
         item: 'Open item',
         logo: 'Open My App',
         banner: 'Open My App',
+        cover: 'Open My App',
         category: 'Open categories',
         qr: 'Open Payments',
         avatar: 'Open Account',
@@ -5278,7 +5299,9 @@ export const homeWords = {
 
 // The Editor (decisions N7, N8, N13, T72 to T75): the owner changes the shop page on a live preview.
 const EDITOR_SECTION_NAMES = {
-  brand: 'Logo and colours',
+  brand: 'Logo and name',
+  colours: 'Colours',
+  fonts: 'Fonts',
   opening: 'Opening screen',
   banners: 'Banners',
   announcement: 'Announcement',
@@ -5286,9 +5309,12 @@ const EDITOR_SECTION_NAMES = {
   categories: 'Categories',
   bestSellers: 'Best sellers',
   favourites: 'Favourites',
-  info: 'Hours and contact',
-  about: 'About',
   membersCount: 'Members count',
+  info: 'Shop info card',
+  cover: 'Cover photo',
+  about: 'About',
+  hours: 'Hours',
+  contact: 'Contact and address',
 } as const;
 
 const SECTION_SWITCH_NAMES = {
@@ -5299,8 +5325,9 @@ const SECTION_SWITCH_NAMES = {
   categories: 'Categories',
   bestSellers: 'Best sellers',
   about: 'About',
-  hours: 'Hours',
-  contact: 'Contact',
+  // The Shop info card on Home is both switches together (T206).
+  hours: 'Shop info card',
+  contact: 'Shop info card',
   membersCount: 'Members count',
 } as const;
 
@@ -5318,8 +5345,9 @@ export const editorPreviewWords = {
   bannerDescription: 'Add one line',
   bannerTitleAria: (n: number) => `Banner ${n} title`,
   bannerDescriptionAria: (n: number) => `Banner ${n} line`,
-  // Example content in the empty parts (T166): a note at the bottom of the preview while it shows.
-  examplesNote: 'Examples fill your empty parts. Customers never see them.',
+  // A small tag on every part that shows example content (T166, T207): only the owner sees it.
+  example: 'Example',
+  exampleItems: 'Example items. Customers never see them.',
 } as const;
 
 export const editorWords = {
@@ -5343,8 +5371,9 @@ export const editorWords = {
   },
   status: {
     saving: 'Saving…',
-    live: 'Live · no changes',
-    draft: (n: number) => `Draft saved · ${n} ${plural(n, 'change', 'changes')} not live yet`,
+    live: 'Live',
+    draft: (n: number) => `${n} ${plural(n, 'change', 'changes')} not live yet`,
+    draftShort: (n: number) => `${n} ${plural(n, 'change', 'changes')} not live`,
     offline: 'Offline · changes kept on this device',
     failed: 'Not saved yet · we’ll try again',
     conflict: 'Changed on another device',
@@ -5359,6 +5388,7 @@ export const editorWords = {
     more: 'More',
     publish: 'Publish',
     publishCount: (n: number) => `Publish ${n} ${plural(n, 'change', 'changes')}`,
+    publishShort: (n: number) => `Publish ${n}`,
     viewLive: 'View live shop',
     copyLink: 'Copy shop link',
     linkCopied: 'Shop link copied',
@@ -5367,49 +5397,84 @@ export const editorWords = {
   },
   list: {
     title: 'Your shop page',
-    groups: { look: 'Look', top: 'Top of your page', home: 'Home', info: 'Shop info' },
+    groups: { style: 'Style', home: 'Home page', info: 'Shop info' },
     show: (part: string) => `Show ${part}`,
-    tipTitle: 'Tap any part of your shop',
-    tipBody:
-      'in the preview to change it. Changes save by themselves; customers see them after you press Publish.',
-    hideTip: 'Hide tip',
     // Example content in the preview (T166).
     examples: 'Show examples',
-    examplesHint: 'Sample banners and products fill your empty parts. Only you see them.',
+    examplesHint: 'Samples fill your empty parts. Only you see them.',
     samplesLink: 'See a finished sample shop',
-    pickTitle: 'Pick a part of your shop',
-    pickBody:
-      'Tap a part in the preview or in this list. The blue outline shows what you’re editing.',
-    pickColours: (catalog: string) =>
-      `Colours change every page: Home, ${catalog}, the basket, checkout and the receipt.`,
+  },
+  // Which way a part goes live (T207): the look waits for Publish, the shop's own facts do not.
+  tag: {
+    publish: 'Waits for Publish',
+    live: 'Goes live when you save',
+    now: 'Goes live right away',
+  },
+  // The panel before a part is picked (T207).
+  start: {
+    title: 'Your shop page',
+    ready: (done: number, all: number) => `${done} of ${all} parts ready`,
+    add: 'Add',
+    addAria: (part: string) => `Add ${part}`,
+    styleTitle: 'Logo, colours, fonts',
+    allSet: 'All set',
+    everything: 'Everything is ready',
+    more: (n: number) => `${n} more to add in the list`,
+    parts: {
+      logo: { title: 'Logo', line: 'On top of every page and on the app icon' },
+      cover: { title: 'Cover photo', line: 'Shown on top of your Shop info' },
+      phone: { title: 'Mobile number', line: 'So customers can call you' },
+      banners: { title: 'Banner', line: 'The big photo customers see first' },
+      hours: { title: 'Hours', line: 'So customers know when to order' },
+      chat: { title: 'Messenger or Facebook', line: 'So customers can message you' },
+      address: { title: 'Address', line: 'So customers can find you' },
+      about: { title: 'About', line: 'A few words about your shop' },
+      bestSellers: { title: 'Best sellers', line: 'What new customers should try' },
+    },
+    todayTitle: 'Change today',
+    today: {
+      hours: 'Hours, or close today',
+      announcement: 'Post an announcement',
+      banners: 'Change a banner',
+      bestSellers: 'Pick best sellers',
+    },
+    tapTitle: 'Tap any part of the shop to change it.',
+    tapBody: 'Looks wait for Publish. Hours, contact and prizes go live when you save.',
+  },
+  // A part that saves by itself was changed and not saved (T208).
+  unsaved: {
+    title: 'Save your changes?',
+    body: (part: string) => `You changed ${part} and didn’t save it yet.`,
+    save: 'Save',
+    drop: 'Don’t save',
+    keep: 'Keep editing',
+    fix: 'One of the boxes needs a fix before it can be saved.',
+  },
+  save: {
+    saving: 'Saving…',
+    saved: 'Saved',
+    live: (part: string) => `${part} saved`,
+    offline: 'You’re offline. Save when you’re back online.',
+    loadError: 'Couldn’t load this part.',
+    tryAgain: 'Try again',
   },
   partStatus: {
-    brand: (colour: string, page: string) => `${colour} buttons · ${page.toLowerCase()} page`,
-    noLogo: 'no logo yet',
-    opening: (background: string, motion: string) =>
-      `${background} colour · ${motion.toLowerCase()}`,
-    banners: (n: number, seconds: number) =>
-      n === 0 ? 'None yet · your logo panel shows' : `${n} of 3 · ${seconds} s each`,
-    off: 'Off',
-    announcementOn: (until: string | null) => (until ? `On until ${until}` : 'On, no end date'),
-    announcementEmpty: 'No message yet',
-    rewardsOff: 'Stamp card is off in Members',
-    rewards: (needed: number, reward: string) => `${needed} stamps = ${reward}`,
-    brandNoLogo: (colour: string, page: string) =>
-      `${colour} buttons · ${page.toLowerCase()} page · no logo yet`,
-    categories: (n: number, catalog: string) => `${n} from ${catalog}`,
-    bestSellers: (n: number) => `${n} marked Best seller`,
-    favourites: 'Only for customers who saved items',
-    info: 'From Settings',
-    about: (chars: number) => (chars === 0 ? 'No text yet' : `${chars} characters`),
-    membersCount: (n: number) => `${n} ${plural(n, 'member', 'members')}`,
+    // Beside the name in the list: a quiet value, or an amber word when something is missing.
+    colours: (colour: string, page: string) => `${colour}, ${page.toLowerCase()}`,
+    opening: (background: string, motion: string) => `${background}, ${motion.toLowerCase()}`,
+    empty: 'Empty',
+    add: 'Add',
+    cardOff: 'Card is off',
+    closedToday: 'Closed today',
   },
   phone: {
     sections: 'Sections',
     style: 'Style',
     pages: 'Pages',
     close: 'Close',
-    backToList: 'All parts',
+    backToList: 'All sections',
+    done: 'Done',
+    tapHint: 'Tap any part to change it',
     handle: 'Panel height',
     handleHint: 'Drag up or down. Swipe right to go back.',
   },
@@ -5429,13 +5494,15 @@ export const editorWords = {
   },
   brand: {
     name: 'Shop name',
-    nameIn: 'Change in Settings',
+    nameSave: 'Save',
+    nameHelp: 'Also on receipts, chats and posters. Goes live when you save.',
+    nameSaved: 'Shop name saved',
+    nameRequired: 'Your shop needs a name.',
     tagline: 'Tagline',
     taglinePlaceholder: 'One line about your shop',
     taglineHelp:
       'Shows on your logo panel when there are no banners, and when someone shares your link.',
     logo: 'Logo',
-    logoHelp: 'Square, at least 256 px',
     noLogo: 'No logo yet, so customers see your initials on your brand colour.',
     onPage: 'On your page',
     fromLogo: 'Colours from your logo',
@@ -5455,14 +5522,13 @@ export const editorWords = {
     seeThrough: 'See-through background',
     fillsSquare: 'Fills its square',
     places: 'Where customers see it',
-    placeHeader: 'Top of your shop',
     placeIcon: 'App icon',
     placeSplash: 'Opening screen',
     placeShare: 'Shared link',
     iconNote:
       'A phone that already added your app keeps its old icon. On iPhone, it changes only after the app is removed and added again. Android updates it within a day or two.',
     fonts: 'Fonts',
-    fontsNote: 'One font for titles and one for the rest, on every page of your shop.',
+    fontsNote: 'One font for titles, one for the rest. Tap to try it on your shop.',
     fontOn: (name: string) => `${name} fonts on`,
     fontPairs: {
       malinaw: { name: 'Malinaw', goodFor: 'Any shop' },
@@ -5475,9 +5541,8 @@ export const editorWords = {
       modern: { name: 'Modern', goodFor: 'Gadgets, water, retail' },
     },
     styles: 'Pick a style',
-    stylesNote: 'Made from your logo on this device',
+    stylesNote: 'Made from your logo',
     stylesNoLogo: 'Made from your brand colour. Add your logo for styles that match it.',
-    styleGroups: { light: 'Light', dark: 'Dark', bold: 'Bold' },
     styleNames: {
       white: 'Clean white',
       tint: 'Soft tint',
@@ -5489,7 +5554,8 @@ export const editorWords = {
       bold: (colour: string) => `Big ${colour.toLowerCase()}`,
     },
     best: 'Best match',
-    useStyle: (name: string) => `Use the ${name} style`,
+    bestShort: 'Best',
+    styleAria: (name: string) => `Use the ${name} style`,
     styleOn: (name: string) => `${name} is on`,
     moreLike: 'More like this',
     tweaks: { lighter: 'Lighter', deeper: 'Deeper', warmer: 'Warmer', cooler: 'Cooler' },
@@ -5498,13 +5564,19 @@ export const editorWords = {
       buttonsLighter: 'Buttons are a touch lighter so they stand out.',
       logoRing: 'Your logo gets a thin ring so it shows on the page.',
     },
-    fineTune: 'Fine-tune',
-    fineTuneHelp: 'Any colour works. Words, prices and button labels adjust to stay readable.',
-    pageRow: 'Page · 60',
+    // One colour at a time (T207): the row shows the colour in use now, Change opens the choices.
+    oneColour: 'Change one colour',
+    oneColourHelp: 'Any colour works. Words and prices adjust to stay readable.',
+    change: 'Change',
+    changeAria: (part: string) => `Change ${part} colour`,
+    doneAria: (part: string) => `Done with ${part} colour`,
+    done: 'Done',
+    pageRow: 'Page',
     pageRowHelp: 'The background',
-    cardRow: 'Cards and bars · 30',
-    cardRowHelp: 'Stamp card, items, the bottom bar',
-    brandRow: 'Buttons · 10',
+    cardRow: 'Cards',
+    cardRowHelp: 'Stamp card, items, bottom bar',
+    brandRow: 'Buttons',
+    now: 'Now',
     pageSwatches: {
       white: 'White',
       offWhite: 'Off-white',
@@ -5527,7 +5599,7 @@ export const editorWords = {
     pageColour: 'Page colour',
     cardColour: 'Card colour',
     brandColour: 'Button colour',
-    brandHelp: 'Buttons, the active tab and the cart',
+    brandHelp: 'Order now, Join free, the cart',
     anyColour: 'Any colour',
     swatch: (colour: string, hex: string) => `${colour} ${hex}`,
     tapLogo: 'Tap your logo to pick a colour',
@@ -5535,10 +5607,13 @@ export const editorWords = {
     loupeHint: 'Drag over your logo, then let go to use that colour.',
     loupeAria: 'Your logo. Drag to pick a colour.',
     picked: (hex: string) => `Picked ${hex}`,
-    palette: 'Your 60 · 30 · 10',
-    page60: 'Page · 60',
-    cards30: 'Cards · 30',
-    brand10: 'Brand · 10',
+    palette: 'Colour check',
+    everyPage: (catalog: string) =>
+      `Your colours are on every page: Home, ${catalog}, the basket, checkout and the receipt.`,
+    allReadable: 'Everything is easy to read',
+    someHard: 'Some words are hard to read',
+    details: 'Details',
+    hideDetails: 'Hide',
     checks: {
       buttons: 'Words on buttons',
       links: 'Prices and links',
@@ -5562,17 +5637,25 @@ export const editorWords = {
     eyedropper: 'Pick a colour from the screen',
   },
   banners: {
-    intro:
-      'Up to 3 photos at the top of your shop. The first one loads first, so put your best photo there.',
     banner: (n: number) => `Banner ${n}`,
     photoOnly: 'Photo only',
     add: 'Add a banner',
     full: '3 of 3 banners. Delete one to add another.',
     replace: 'Replace photo',
-    remove: 'Delete',
+    describe: 'Describe',
+    goesTo: {
+      none: 'No button',
+      item: 'Goes to an item',
+      category: 'Goes to a category',
+      rewards: 'Goes to Rewards',
+    },
+    dragAria: (n: number) => `Drag banner ${n} to change the order`,
+    removeAria: (n: number) => `Delete banner ${n}`,
     removed: 'Banner deleted',
     moveUp: (n: number) => `Move banner ${n} up`,
     moveDown: (n: number) => `Move banner ${n} down`,
+    up: 'Move up',
+    down: 'Move down',
     open: (n: number) => `Edit banner ${n}`,
     crop: 'Crop to 16:9',
     cropTitle: 'Crop your banner',
@@ -5589,8 +5672,6 @@ export const editorWords = {
     buttonTo: 'Button goes to',
     noButton: 'No button',
     linkKinds: { item: 'An item', category: 'A category', rewards: 'Rewards' },
-    whichItem: 'Which item',
-    whichCategory: 'Which category',
     seconds: 'Each banner shows for',
     secondsN: (n: number) => `${n} s`,
     motion:
@@ -5601,44 +5682,51 @@ export const editorWords = {
   announcement: {
     text: 'Message',
     placeholder: 'Closed on Nov 30. Back on Dec 1!',
+    needsText: 'Write a message first. Then pick how it looks and when it hides.',
+    // Starters the owner taps and then edits (T207), so nothing on the page looks posted when it is not.
+    ideasLabel: 'Start with',
+    ideas: {
+      closed: {
+        label: 'Closed on a day',
+        text: (date: string) => `Closed on ${date}. See you after!`,
+        tone: 'warning',
+      },
+      delivery: {
+        label: 'Free delivery',
+        text: () => 'Free delivery today for orders of ₱500 or more.',
+        tone: 'success',
+      },
+      item: { label: 'New item', text: () => 'New today: ', tone: 'info' },
+      soldOut: { label: 'Sold out today', text: () => 'Sold out today: ', tone: 'warning' },
+    },
+    hides: { tonight: 'Tonight', tomorrow: 'Tomorrow', pick: 'Pick a day', never: 'Never' },
+    pickDay: 'Hide after this day',
     tone: 'Look',
     tones: { info: 'Info', warning: 'Warning', success: 'Good news' },
-    ends: 'Hide after',
+    ends: 'Hide it',
     noEnd: 'No end date',
-    endsHelp: 'It hides itself at the end of this day.',
+    endsHelp: (date: string) => `It hides itself at the end of ${date}.`,
     add: 'Write a message',
     remove: 'Remove message',
   },
   opening: {
-    intro:
-      'What customers see for a moment while your installed app opens, before your page shows.',
     background: 'Colour',
     backgrounds: { page: 'Page', brand: 'Brand', custom: 'Your own' },
-    backgroundHelp: {
-      page: 'Opens straight into your page with no change of colour. Best for most shops.',
-      brand: 'A bold start in your button colour.',
-      custom: 'Any colour you like. Words turn black or white so they read.',
-    },
     customColour: 'Opening colour',
     motion: 'Logo motion',
     motions: { fade: 'Fade', pop: 'Pop', rise: 'Rise', pulse: 'Pulse', none: 'None' },
     loader: 'While it loads',
     loaders: { dots: 'Dots', bar: 'Bar', ring: 'Ring', none: 'None' },
-    loaderHelp: 'Shows near the bottom just after your logo moves, and leaves with it.',
     logoSize: 'Logo size',
     logoSizes: { small: 'Small', medium: 'Medium', large: 'Large' },
     appName: 'App name',
-    appNameHelp:
-      'On the opening screen and under the icon on the phone. Receipts, chats and Messenger keep your shop name from Settings.',
     appNameFits: (label: string) => `Under the icon: ${label}`,
     appNameCut: (label: string) =>
       `Under the icon it shows as "${label}". Keep it to 12 letters to fit.`,
     useShopName: 'Use shop name',
     showName: 'Show the name',
-    showNameHelp: 'Under your logo. Shops with no logo always show the name.',
     showTagline: 'Show your tagline',
-    showTaglineHelp: 'Your one line from Logo and colours, under the name.',
-    noTagline: 'Add a tagline in Logo and colours first.',
+    noTagline: 'Add a tagline in Logo and name first.',
     watch: 'Watch it open',
     watchAria: 'Play the whole opening into your page',
     phoneOnly:
@@ -5650,55 +5738,160 @@ export const editorWords = {
     placeholder: 'Who you are, what you sell, what makes you different.',
     help: 'Customers read it in Shop info.',
   },
+  cover: {
+    move: 'Drag to move',
+    moveAria: 'Which part of the photo shows. Use the up and down keys.',
+    upload: 'Upload photo',
+    mine: 'My photos',
+    reuse: 'Or use a photo you have',
+    pickAria: (name: string) => `Use ${name}`,
+    remove: 'Remove cover',
+    note: 'Shows on your Shop info and on the card in Home. With no cover, your first banner shows. With no banner, your shop colour shows.',
+    notePhone: 'Drag the photo above to move it. With no cover, your first banner shows.',
+    fallbackBanner: 'Your first banner shows for now.',
+    fallbackColour: 'Your shop colour shows for now.',
+  },
+  info: {
+    intro: 'Tap what you want to change.',
+    coverNone: 'Your banner shows for now',
+    coverColour: 'Your shop colour shows for now',
+    coverSet: 'Your own photo',
+    noPhone: 'No mobile number yet',
+    contactLine: (phone: string) => phone,
+    hours: (text: string) => `Today, ${text}`,
+    letters: (n: number) => (n === 0 ? 'No text yet' : `${n} ${plural(n, 'letter', 'letters')}`),
+    open: 'Open the full Shop info',
+  },
+  hours: {
+    close: 'Close today',
+    open: 'Open today',
+    closeSub: 'Back to normal tomorrow',
+    closedNow: 'Closed today',
+    closedToast: 'Closed for today',
+    openedToast: 'Open again today',
+    undo: 'Undo',
+    openNow: (time: string) => `Open now, until ${time}`,
+    set: 'Set hours',
+    setHelp: 'Pick days, then the time.',
+    settings: 'Holidays in Settings',
+    closeDays: 'Closed on these days',
+    save: 'Save hours',
+    dayOpen: (day: string) => `${day} open`,
+    pickDay: (day: string, hours: string) => `Change ${day}, ${hours}`,
+  },
+  contact: {
+    phonePlaceholder: 'Add your number',
+    showAddress: 'Show my address',
+    showAddressHelp: 'Off shows only your area',
+    pin: 'Map pin in Settings',
+    save: 'Save contact',
+  },
+  card: {
+    prize: 'The prize',
+    change: 'Change',
+    pick: 'Pick a prize',
+    worth: (size: string | null, price: string) =>
+      size ? `${size} · worth ${price}` : `Worth ${price}`,
+    discount: 'Off their order',
+    custom: 'Your own prize',
+    stamps: 'Stamps to win it',
+    cost: 'What this card costs you',
+    orders: (n: number, min: string | null) =>
+      min
+        ? `${n} ${plural(n, 'order', 'orders')} at ${min} or more`
+        : `${n} ${plural(n, 'order', 'orders')} of any amount`,
+    give: 'You give',
+    before: 'Before it saves, you see how many members this changes.',
+    ready: (n: number) => `${n} ${plural(n, 'member wins', 'members win')} right away.`,
+    lose: (n: number) =>
+      `${n} ${plural(n, 'member', 'members')} with a prize ready will need more stamps.`,
+    noChange: 'No member wins or loses a prize with this change.',
+    earn: 'How they earn, in Members',
+    save: 'Save card',
+    off: 'Your stamp card is off, so customers don’t see this part.',
+    turnOn: 'Turn it on',
+    turnedOn: 'Stamp card is on',
+  },
+  categories: {
+    intro: (catalog: string) => `Drag to change the order on Home and ${catalog}.`,
+    items: (n: number) => `${n} ${plural(n, 'item', 'items')}`,
+    up: (name: string) => `Move ${name} up`,
+    down: (name: string) => `Move ${name} down`,
+    drag: (name: string) => `Drag ${name}`,
+    add: 'Add a category',
+    link: (catalog: string) => `Names and icons in ${catalog}`,
+    none: 'No categories yet.',
+  },
+  best: {
+    search: (catalog: string) => `Search your ${catalog.toLowerCase()}`,
+    clear: 'Clear search',
+    all: 'All',
+    chips: 'Categories',
+    picked: (n: number) => `${n} picked`,
+    save: 'Save best sellers',
+    noMatch: 'No item with that name.',
+    none: (catalog: string) => `Add items in ${catalog} first.`,
+    link: (catalog: string) => `Open ${catalog}`,
+    partly: 'Some items didn’t save. Try again.',
+  },
   owned: {
-    rewards: 'Your stamp card is set in Members.',
-    rewardsOff: 'Your stamp card is off, so this part is hidden. Turn it on in Members first.',
-    rewardsLink: 'Change in Members',
-    categories: (catalog: string) => `Your categories come from ${catalog}.`,
-    bestSellers: (catalog: string) => `Mark items as Best seller in ${catalog}.`,
-    catalogLink: (catalog: string) => `Change in ${catalog}`,
-    favourites: 'Shows the items a customer saved with a heart. Nothing to set here.',
-    info: 'Hours, phone, Messenger and address come from Settings.',
-    infoLink: 'Change in Settings',
+    membersLink: 'See your members',
+    favourites:
+      'Shows the items a customer saved with a heart. Each customer sees their own, so there is nothing to set here.',
     membersCount: 'Shows how many members your shop has, to invite others to join.',
     membersCountMin: (min: number, n: number) =>
       `Shows on your page from ${min} members. You have ${n} now.`,
   },
   publish: {
     title: (n: number) => `Publish ${n} ${plural(n, 'change', 'changes')}?`,
-    body: 'Customers see them the next time they open your shop. The installed app updates in the background.',
-    keep: 'Keep editing',
-    confirm: 'Publish',
+    body: 'Customers see them the next time they open your shop.',
+    see: 'See it first',
+    confirm: 'Publish now',
+    undo: 'Undo',
+    undoAria: (change: string) => `Undo ${change}`,
+    fromTo: (from: string, to: string) => `From ${from} to ${to}`,
+    newText: (text: string) => `Now: ${text}`,
+    removed: 'Removed',
+    empty: 'nothing',
     busy: 'Publishing…',
     published: 'Published',
     done: 'Your shop is updated',
     nothing: 'Nothing to publish yet.',
   },
+  // One row per change in the Publish list (T207): its name, then what it was and what it becomes.
   changes: {
-    logo: { added: 'Logo added', removed: 'Logo removed', changed: 'New logo' },
-    tagline: 'Tagline changed',
-    about: 'About changed',
-    brandColor: (colour: string, hex: string) => `Brand colour: ${colour} ${hex.toUpperCase()}`,
-    surface: (from: keyof typeof SURFACE_NAMES, to: keyof typeof SURFACE_NAMES) =>
-      `Page: ${SURFACE_NAMES[from]} → ${SURFACE_NAMES[to]}`,
-    pageColor: (hex: string | null) =>
-      hex ? `Page colour: ${hex.toUpperCase()}` : 'Page colour: plain',
-    cardColor: (hex: string | null) =>
-      hex ? `Card colour: ${hex.toUpperCase()}` : 'Card colour: follows the page',
-    logoShape: (shape: 'circle' | 'rounded') =>
-      shape === 'circle' ? 'Logo shape: circle' : 'Logo shape: rounded square',
-    fontPair: (name: string) => `Fonts: ${name}`,
-    opening: 'Opening screen changed',
-    banners: (from: number, to: number) =>
-      from === to ? 'Banners changed' : `Banners: ${from} → ${to}`,
-    bannerSeconds: (n: number) => `Each banner shows ${n} seconds`,
-    announcement: {
-      added: 'Announcement added',
-      removed: 'Announcement removed',
-      changed: 'Announcement changed',
+    logo: 'Logo',
+    tagline: 'Tagline',
+    about: 'About',
+    brandColor: 'Button colour',
+    surface: 'Light or dark page',
+    pageColor: 'Page colour',
+    cardColor: 'Card colour',
+    logoShape: 'Logo shape',
+    fontPair: 'Fonts',
+    opening: 'Opening screen',
+    openingDetail: 'New look when your app opens',
+    banners: 'Banners',
+    bannerSeconds: 'Time per banner',
+    cover: 'Cover photo',
+    coverMoved: 'Moved in its frame',
+    announcement: 'Announcement',
+    newPhoto: 'New photo',
+    plain: 'plain',
+    followsPage: 'same as the page',
+    bannerField: {
+      title: (n: number) => `Banner ${n} title`,
+      description: (n: number) => `Banner ${n} line`,
+      ref: (n: number) => `Banner ${n} photo`,
+      link: (n: number) => `Banner ${n} button`,
+      alt: (n: number) => `Banner ${n} description`,
     },
-    section: (section: keyof typeof SECTION_SWITCH_NAMES, on: boolean) =>
-      `${SECTION_SWITCH_NAMES[section]}: ${on ? 'shown' : 'hidden'}`,
+    bannerButton: 'Opens another place',
+    bannersMixed: 'Photos, words or order changed',
+    announcementLook: 'New look or hide day',
+    section: (section: keyof typeof SECTION_SWITCH_NAMES) => SECTION_SWITCH_NAMES[section],
+    shown: 'Shown on your page',
+    hidden: 'Hidden from your page',
   },
   discard: {
     title: 'Discard your draft?',

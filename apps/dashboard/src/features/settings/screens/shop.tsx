@@ -16,9 +16,7 @@ import {
   messengerHandle,
   normalisePhPhone,
   settingsWords,
-  type LatLng,
   type OwnerSettings,
-  type ShopFacts,
 } from '@smartapp/core';
 import { useSaveShopFacts } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -32,6 +30,7 @@ import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { cn } from 'cn';
 import { useShop } from '@/app/shop';
 import { ShopMark } from '@/app/shell/shop-status';
+import { shopDraftOf, shopFactsOf, shopProblems, type ShopDraft } from '@/app/shop-facts';
 import { useShareShop } from '@/app/shell/share-shop';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { PinField } from '../pin-field.js';
@@ -50,56 +49,6 @@ import { shortLink } from '../use-status.js';
 
 const W = settingsWords.shop;
 
-interface ShopDraft {
-  name: string;
-  phone: string;
-  messenger: string;
-  facebook: string;
-  review: string;
-  address: string;
-  showAddress: boolean;
-  pin: LatLng | null;
-  pickupNote: string;
-}
-
-function draftOf(settings: OwnerSettings): ShopDraft {
-  const c = settings.shop.contact;
-  return {
-    name: settings.shop.name,
-    phone: c.phone ? formatPhPhone(c.phone) : '',
-    messenger: c.messengerUsername ?? '',
-    facebook: c.facebookUrl ?? '',
-    review: c.googleReviewUrl ?? '',
-    address: c.address ?? '',
-    showAddress: c.showAddress,
-    pin: c.pin,
-    pickupNote: c.pickupNote ?? '',
-  };
-}
-
-const orNull = (text: string): string | null => (text.trim() ? text.trim() : null);
-
-// What is saved (T156): the tidy form when the box reads well, what was typed otherwise (Save is off then).
-const tidy = (result: { ok: true; value: string } | { ok: false } | null, text: string) =>
-  result === null ? null : result.ok ? result.value : text.trim();
-
-function factsOf(d: ShopDraft): ShopFacts {
-  const phone = normalisePhPhone(d.phone);
-  return {
-    name: d.name.trim(),
-    contact: {
-      phone: d.phone.trim() && phone.ok ? phone.e164 : null,
-      messengerUsername: tidy(messengerHandle(d.messenger), d.messenger),
-      facebookUrl: tidy(facebookPageUrl(d.facebook), d.facebook),
-      googleReviewUrl: tidy(googleReviewUrl(d.review), d.review),
-      address: orNull(d.address),
-      showAddress: d.showAddress,
-      pin: d.pin,
-      pickupNote: orNull(d.pickupNote),
-    },
-  };
-}
-
 type RowId =
   'name' | 'phone' | 'messenger' | 'facebook' | 'review' | 'address' | 'pin' | 'pickup-note';
 
@@ -109,7 +58,7 @@ export function ShopSettingsScreen() {
 
 function ShopForm({ settings }: { settings: OwnerSettings }) {
   const shop = useShop();
-  const saved = React.useMemo(() => draftOf(settings), [settings]);
+  const saved = React.useMemo(() => shopDraftOf(settings.shop), [settings]);
   const { draft, setDraft, dirty, reset } = useDraft(saved);
   const saveShop = useSaveShopFacts();
   const section = useSectionSave(settingsWords.sectionTitles.shop);
@@ -120,13 +69,7 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
   const [editing, setEditing] = React.useState<RowId | null>(null);
   const flip = (row: RowId) => setEditing((now) => (now === row ? null : row));
 
-  const problems = {
-    name: draft.name.trim() ? undefined : W.nameRequired,
-    phone: draft.phone.trim() && !normalisePhPhone(draft.phone).ok ? W.phoneBad : undefined,
-    messenger: messengerHandle(draft.messenger)?.ok === false ? W.messengerBad : undefined,
-    facebook: facebookPageUrl(draft.facebook)?.ok === false ? W.facebookBad : undefined,
-    review: googleReviewUrl(draft.review)?.ok === false ? W.reviewBad : undefined,
-  };
+  const problems = shopProblems(draft);
   const chat = messengerHandle(draft.messenger);
   const page = facebookPageUrl(draft.facebook);
   const pageHandle = page?.ok ? messengerHandle(page.value) : null;
@@ -144,12 +87,12 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
   const nameOpen = editing === 'name' || problems.name !== undefined;
   const messengerUrl = chat?.ok ? `https://m.me/${encodeURIComponent(chat.value)}` : null;
   const review = googleReviewUrl(draft.review);
-  const save = () => void section.save(() => saveShop.mutateAsync(factsOf(draft)));
+  const save = () => void section.save(() => saveShop.mutateAsync(shopFactsOf(draft)));
 
   return (
     <SettingsPage
       id="shop"
-      preview={<ShopPreview facts={factsOf(draft)} slug={shop.slug} />}
+      preview={<ShopPreview facts={shopFactsOf(draft)} slug={shop.slug} />}
       aside={<PostersCard slug={shop.slug} name={settings.shop.name} />}
     >
       <form

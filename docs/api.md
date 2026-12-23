@@ -293,8 +293,7 @@ Blueprint B with the full Insights page.
 
 `StorefrontContent` (core `schemas/editor.ts`) is the logo, tagline, About text and the whole look (colours, banners,
 announcement, section switches). The look's colours are `brandColor`, `pageColor` and `cardColor` (hex; `cardColor` null
-follows the page), `surface` worked out from the page colour, and `logoShape` (`circle` or `rounded`) (T76). Name and contact stay in Settings (T64), the Best seller switch in Menu (T44), the
-stamp card in Members. Codes: `draft_conflict`.
+follows the page), `surface` worked out from the page colour, `logoShape` (`circle` or `rounded`) (T76) and `cover` (`{ ref, y }`, `y` 0 to 100, or null) (T206). The name, contact, hours, stamp card, category order and best sellers are not in the draft: My App saves them through their own routes, live at once (T208). Codes: `draft_conflict`.
 
 On the API (phase 3) every save bumps `baseVersion`; Publish copies the draft to what customers see and Discard copies it back, both in one transaction. The pictures a draft or the live look uses are kept in `storefront_media`, so Storage locks them. The preview token is signed by NestJS (HMAC, 30 minutes, one shop).
 
@@ -308,8 +307,10 @@ the shared Zod schemas (`EditorToPreviewSchema`, `PreviewToEditorSchema`, tagged
 | Editor → preview | `select` | `section: EditorSection \| null` (outline)  |
 | Editor → preview | `hover`  | `section: EditorSection \| null`            |
 | Editor → preview | `banner` | `index: 0..2` (show that banner)            |
+| Editor → preview | `live`   | `live: EditorLive` (an open panel's values) |
 | Preview → Editor | `ready`  | (send the draft now)                        |
 | Preview → Editor | `select` | `section: EditorSection` (the owner tapped) |
+| Preview → Editor | `cover`  | `y: 0..100` (the cover was dragged)         |
 
 The preview is `noindex`, `no-store`, never kept by the service worker, framed only by the dashboard
 (`frame-ancestors`), and every tap only picks a part: it never takes orders.

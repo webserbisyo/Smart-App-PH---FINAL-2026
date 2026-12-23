@@ -40,7 +40,7 @@ import { ImageUploadRow } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
 import { PesoInput } from '@/app/peso-input';
 import { useShop } from '@/app/shop';
-import { freeItemReward } from './card-cost.js';
+import { freeItemReward } from '@/app/stamp-card/card-cost';
 import { StepCard, SwitchLine } from './card-parts.js';
 
 const W = membersWords.card;

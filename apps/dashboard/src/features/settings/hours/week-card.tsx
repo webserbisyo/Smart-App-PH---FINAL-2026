@@ -13,7 +13,7 @@ import { Switch } from '@smartapp/ui/components/switch';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
 import { cn } from 'cn';
 import { RowsCard } from '../settings-row.js';
-import { WEEK, clockText, dayName, timesText } from './week.js';
+import { WEEK, clockText, dayName, timesText } from '@/app/hours/week';
 
 const W = settingsWords.hours;
 

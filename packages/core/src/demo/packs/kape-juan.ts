@@ -274,6 +274,7 @@ export const KAPE_JUAN_PACK: ShopPack = {
         },
       ],
       bannerSeconds: 5,
+      cover: { ref: 'demo:kape-juan/banners/banner-3', y: 50 },
       announcement: {
         text: 'Closed on 1 Nov for All Saints’ Day. Order ahead for pickup on 2 Nov.',
         tone: 'warning',

@@ -76,6 +76,7 @@ const REUSE_GROUP: Partial<Record<FileUse, ReuseGroup>> = {
   prize: 'menu',
   logo: 'look',
   banner: 'look',
+  cover: 'look',
   news: 'look',
 };
 export const REUSE_GROUPS = ['menu', 'look'] as const;

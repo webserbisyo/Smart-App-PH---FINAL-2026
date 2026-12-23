@@ -251,6 +251,7 @@ export const LOLA_REMY_PACK: ShopPack = {
         { ref: 'demo:lola-remy/banners/banner-3', alt: 'Ube macapuno cake' },
       ],
       bannerSeconds: 5,
+      cover: { ref: 'demo:lola-remy/banners/banner-1', y: 50 },
       announcement: {
         text: 'Fresh pandesal at 5 AM and 3 PM. Order the night before and pick up hot.',
         tone: 'info',

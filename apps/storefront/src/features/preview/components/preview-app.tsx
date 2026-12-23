@@ -1,9 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import dynamic from 'next/dynamic';
 import {
   applyContent,
+  applyLive,
   BANNER_TEXT_MAX,
   EditorSectionEnum,
   editorPreviewWords,
@@ -12,7 +21,9 @@ import {
   vocab,
   type Banner,
   type BannerTextField,
+  type EditorLive,
   type EditorSection,
+  PreviewPageEnum,
   type PreviewPage,
   type PublicShop,
   type StorefrontContent,
@@ -20,17 +31,18 @@ import {
 } from '@smartapp/core';
 import { StorefrontDataProvider } from '@smartapp/data';
 import { shopAdapters } from '@/features/shell/shop-adapters';
-import { useNow } from '@smartapp/data';
+import { useFavourites, useNow } from '@smartapp/data';
 import type { DataSource } from '@smartapp/data/env';
 import { withExamples } from '@smartapp/core/demo/examples.js';
 import { AppToaster } from '@smartapp/ui/compositions/app-toaster';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { SparklesIcon } from 'lucide-react';
+import type { ExamplePart } from '@smartapp/core/demo/examples.js';
 import type { BannerTextSlots } from '../../home/components/home-banners';
 import { HomeSections } from '../../home/components/home-sections';
 import { SplashScreen } from '../../install/components/app-splash';
-import { ShopProvider, useShop } from '../../shell/components/shop-context';
+import { ShopProvider, useShop, type PartWrap } from '../../shell/components/shop-context';
 import { ShopShell } from '../../shell/components/shop-shell';
 import { editorChannel, readEditorMessage, tellEditor } from '../preview-messages';
 import { InlineText } from './inline-text';
@@ -62,7 +74,18 @@ const AccountScreen = dynamic(
 );
 
 // The top bar is part of the shop frame, not a Home section, so its outline is set on the element itself.
-const BRAND_OUTLINE = ['outline-2', '-outline-offset-2', 'outline-info'] as const;
+const BRAND_OUTLINE = ['outline-3', '-outline-offset-3', 'outline-info'] as const;
+
+// Under this height the Editor's phone sheet is open, and the part being edited needs all the room.
+const BARE_BELOW = '(max-height: 30rem)';
+
+// Which parts of the page an example fills.
+const EXAMPLE_SECTIONS: Readonly<Record<ExamplePart, readonly EditorSection[]>> = {
+  banners: ['banners'],
+  announcement: ['announcement'],
+  catalog: ['categories', 'bestSellers'],
+  stampCard: ['rewards'],
+};
 
 function sectionOf(target: Element): EditorSection | null {
   const part = target.closest('[data-editor-section]');
@@ -86,11 +109,16 @@ function pageOfLink(target: Element, slug: string): PreviewPage | null {
 type Tap = { kind: 'section'; section: EditorSection } | { kind: 'page'; page: PreviewPage };
 
 /**
- * What a tap in the preview does: on Home a part picks that part; a link opens its page; the account button
- * opens Account; the rest of the top bar (logo and name) picks the shop's look.
+ * What a tap in the preview does: a way into another page opens it (See all shop info); on Home a part picks
+ * that part; a link opens its page; the account button opens Account; the rest of the top bar (logo and name)
+ * picks the shop's logo and name.
  */
 function tapOf(target: EventTarget | null, page: PreviewPage, slug: string): Tap | null {
   if (!(target instanceof Element)) return null;
+  const opens = PreviewPageEnum.safeParse(
+    target.closest('[data-preview-page]')?.getAttribute('data-preview-page'),
+  );
+  if (opens.success) return { kind: 'page', page: opens.data };
   const section = page === 'home' || page === 'about' ? sectionOf(target) : null;
   if (section) return { kind: 'section', section };
   const linked = pageOfLink(target, slug);
@@ -138,32 +166,30 @@ function OpeningPreview({ shop, run }: { shop: PublicShop; run: number }) {
   );
 }
 
+function subscribeShort(onChange: () => void) {
+  const media = window.matchMedia(BARE_BELOW);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function HomeWithParts({
   shop,
-  selected,
-  hovered,
+  wrap,
   show,
   bannerText,
+  exampleFavourites,
 }: {
   shop: PublicShop;
-  selected: EditorSection | null;
-  hovered: EditorSection | null;
+  wrap: PartWrap;
+  exampleFavourites: boolean;
   show: { index: number; at: number } | undefined;
   bannerText: BannerTextSlots | undefined;
 }) {
   const now = useNow();
-  // About lives in the Shop info sheet, so the info card stands for it on Home.
-  const outlined = selected === 'about' ? 'info' : selected;
-  const pointed = hovered === 'about' ? 'info' : hovered;
-  const wrap = (section: EditorSection, node: ReactNode) => (
-    <PreviewPart section={section} selected={outlined === section} hovered={pointed === section}>
-      {node}
-    </PreviewPart>
-  );
   return (
     <HomeSections
       storefront={shop.storefront}
@@ -172,6 +198,7 @@ function HomeWithParts({
       wrap={wrap}
       show={show}
       bannerText={bannerText}
+      exampleFavourites={exampleFavourites}
     />
   );
 }
@@ -231,6 +258,8 @@ export function PreviewApp({
   source: DataSource;
 }) {
   const [content, setContent] = useState<StorefrontContent | null>(null);
+  // What the owner has in a part that goes live on its own Save (T208).
+  const [live, setLive] = useState<EditorLive>({});
   const [selected, setSelected] = useState<EditorSection | null>(null);
   const [hovered, setHovered] = useState<EditorSection | null>(null);
   const [show, setShow] = useState<{ index: number; at: number } | undefined>(undefined);
@@ -247,10 +276,13 @@ export function PreviewApp({
 
   const drafted = useMemo<PublicShop>(
     () =>
-      content
-        ? { ...initialShop, storefront: applyContent(initialShop.storefront, content) }
-        : initialShop,
-    [content, initialShop],
+      applyLive(
+        content
+          ? { ...initialShop, storefront: applyContent(initialShop.storefront, content) }
+          : initialShop,
+        live,
+      ),
+    [content, initialShop, live],
   );
   const filled = useMemo<WithExamples>(
     () => (examplesOn ? withExamples(drafted) : { shop: drafted, parts: [] }),
@@ -287,6 +319,9 @@ export function PreviewApp({
         case 'opening':
           setOpeningRun(message.run);
           break;
+        case 'live':
+          setLive(message.live);
+          break;
         case 'examples':
           setExamplesOn(message.on);
           break;
@@ -311,10 +346,16 @@ export function PreviewApp({
   // A tap picks a part or opens a page instead of following a link, a sheet or the basket. Inside the Shop
   // info sheet buttons still work (Close, Copy), but links never leave the preview.
   useEffect(() => {
+    const pick = (section: EditorSection) => {
+      setSelected(section);
+      tellEditor({ channel: editorChannel, type: 'select', section }, dashboardOrigin);
+    };
     const onClick = (event: MouseEvent) => {
       const target = event.target;
       if (target instanceof Element && target.closest('[role="dialog"]')) {
         if (target.closest('a[href]')) event.preventDefault();
+        const part = sectionOf(target);
+        if (part) pick(part);
         return;
       }
       event.preventDefault();
@@ -325,8 +366,7 @@ export function PreviewApp({
         openPage(tap.page);
         return;
       }
-      setSelected(tap.section);
-      tellEditor({ channel: editorChannel, type: 'select', section: tap.section }, dashboardOrigin);
+      pick(tap.section);
     };
     // Menus open on press, before the click: the account menu never opens here, its tap opens Account.
     const onPress = (event: Event) => {
@@ -379,14 +419,61 @@ export function PreviewApp({
       for (const name of BRAND_OUTLINE) header.classList.toggle(name, selected === 'brand');
     }
     const target = scrollTo.current;
-    scrollTo.current = null;
-    if (!target || target === 'brand' || page !== 'home') return;
-    const key = target === 'about' ? 'info' : target;
-    document.querySelector(`[data-editor-section="${key}"]`)?.scrollIntoView({
-      block: 'center',
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
-  }, [selected, shop, scrollTick, page]);
+    if (!target || (page !== 'home' && page !== 'about')) return;
+    // The Shop info sheet loads when it first opens, so its parts can come a moment later.
+    let tries = 0;
+    let timer: number | undefined;
+    const look = () => {
+      const part = document.querySelector(`[data-editor-section="${target}"]`);
+      if (part) {
+        scrollTo.current = null;
+        // A part taller than what shows starts at its top, not in its middle.
+        const tall = part.getBoundingClientRect().height > window.innerHeight * 0.8;
+        part.scrollIntoView({
+          block: tall ? 'start' : 'center',
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        });
+        return;
+      }
+      tries += 1;
+      if (tries < 15) timer = window.setTimeout(look, 100);
+    };
+    look();
+    return () => window.clearTimeout(timer);
+  }, [selected, scrollTick, page]);
+
+  const examples = useMemo(
+    () => new Set<EditorSection>(filled.parts.flatMap((part) => EXAMPLE_SECTIONS[part])),
+    [filled.parts],
+  );
+  const hearts = useFavourites(slug);
+  const exampleFavourites = examplesOn && hearts.ids.length === 0;
+  // The owner's own cover can be dragged while it is being edited (T206); a banner standing in for it can't.
+  const coverY = look.cover?.y ?? null;
+  const sendCover = useCallback(
+    (y: number) => tellEditor({ channel: editorChannel, type: 'cover', y }, dashboardOrigin),
+    [dashboardOrigin],
+  );
+  const wrap = useCallback<PartWrap>(
+    (section, node) => (
+      <PreviewPart
+        section={section}
+        selected={selected === section}
+        hovered={hovered === section}
+        example={examples.has(section) || (section === 'favourites' && exampleFavourites)}
+        cover={section === 'cover' && selected === 'cover' ? coverY : null}
+        onCover={sendCover}
+      >
+        {node}
+      </PreviewPart>
+    ),
+    [selected, hovered, examples, exampleFavourites, coverY, sendCover],
+  );
+  const short = useSyncExternalStore(
+    subscribeShort,
+    () => window.matchMedia(BARE_BELOW).matches,
+    () => false,
+  );
 
   return (
     <ShopTheme
@@ -404,7 +491,13 @@ export function PreviewApp({
         initialShop={shop}
       >
         <AppToaster>
-          <ShopProvider initialShop={shop} preview previewPage={page}>
+          <ShopProvider
+            initialShop={shop}
+            preview
+            previewPage={page}
+            previewBare={short && selected !== 'brand'}
+            wrapPart={wrap}
+          >
             <InfoSheetSync open={page === 'about'} onClosed={backHome} />
             {selected === 'opening' ? <OpeningPreview shop={shop} run={openingRun} /> : null}
             <ShopShell>
@@ -414,21 +507,21 @@ export function PreviewApp({
                 home={
                   <HomeWithParts
                     shop={shop}
-                    selected={selected}
-                    hovered={hovered}
+                    wrap={wrap}
+                    exampleFavourites={exampleFavourites}
                     show={show}
                     bannerText={bannerText}
                   />
                 }
               />
             </ShopShell>
-            {filled.parts.length > 0 && (page === 'home' || page === 'menu') ? (
+            {page === 'menu' && filled.parts.includes('catalog') ? (
               <p
                 role="note"
                 className="pointer-events-none fixed inset-x-4 bottom-28 z-40 mx-auto flex max-w-sm items-center justify-center gap-1.5 rounded-full bg-foreground/85 px-3 py-1.5 text-center text-xs font-medium text-background shadow-md"
               >
                 <SparklesIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                {W.examplesNote}
+                {W.exampleItems}
               </p>
             ) : null}
           </ShopProvider>

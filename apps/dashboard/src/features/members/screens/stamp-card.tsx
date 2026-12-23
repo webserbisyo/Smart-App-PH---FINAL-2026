@@ -51,7 +51,7 @@ import { ShopLookTheme } from '@/app/shop-look';
 import { useDockClearance } from '@/app/use-dock-clearance';
 import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
-import { cardCost, prizeWorth } from '../card-cost.js';
+import { cardCost, prizeWorth } from '@/app/stamp-card/card-cost';
 import { CostCard, StepCard, SwitchLine } from '../card-parts.js';
 import { PrizeStep, prizeProblems } from '../card-prize.js';
 import { useMembersTabs } from '../tabs.js';

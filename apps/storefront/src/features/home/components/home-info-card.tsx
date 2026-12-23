@@ -1,22 +1,20 @@
 'use client';
 
-import { Clock3Icon } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { manilaDate, todayHoursText, words } from '@smartapp/core';
 import { useNow } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import {
-  CONTACT_TILE_CLASS,
-  ContactTile,
-  ContactTiles,
-} from '@smartapp/ui/compositions/contact-tiles';
+import { ContactTiles } from '@smartapp/ui/compositions/contact-tiles';
 import { OpenState } from '../../shell/components/open-state';
 import { useShop } from '../../shell/components/shop-context';
+import { ShareTile } from '../../shop-info/components/share-tile';
+import { ShopHead } from '../../shop-info/components/shop-head';
 
 const W = words.storefrontShell.info;
 
-// Home's info card: open or closed now, today's hours, Call, Message, Directions and Hours tiles, and
-// the way into the Shop info sheet, which has the whole week (decision R26).
+// Home's info card (R26, T206): the shop's cover and logo, open or closed now, today's hours, Call, Message,
+// Directions, Facebook and Share, and the way into the Shop info sheet, which has the whole week.
 export function HomeInfoCard() {
   const { shop, setInfoOpen } = useShop();
   const now = useNow();
@@ -25,37 +23,39 @@ export function HomeInfoCard() {
   return (
     <section
       aria-labelledby="home-info-title"
-      className="flex flex-col gap-4 rounded-2xl border bg-card p-4"
+      className="overflow-hidden rounded-2xl border bg-card"
     >
-      <div className="flex flex-col gap-2">
-        <h2 id="home-info-title" className="text-base font-semibold">
-          {W.title}
-        </h2>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <ShopHead storefront={sf} size="card" />
+      <div className="flex flex-col gap-3 px-4 pt-2 pb-4">
+        <div className="flex min-h-7 items-center justify-end pl-20">
           <OpenState />
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <h2 id="home-info-title" className="font-heading text-lg leading-snug font-semibold">
+            {sf.info.name}
+          </h2>
           {now ? (
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Clock3Icon aria-hidden="true" className="size-4" />
+            <p className="text-sm text-muted-foreground">
               {W.todayHours(todayHoursText(sf, manilaDate(now)))}
             </p>
           ) : (
             <Skeleton className="h-5 w-32" />
           )}
         </div>
-      </div>
-      <ContactTiles contact={sf.info.contact}>
-        <button
-          type="button"
+        <ContactTiles contact={sf.info.contact}>
+          <ShareTile />
+        </ContactTiles>
+        <Button
+          variant="secondary"
           aria-haspopup="dialog"
-          className={CONTACT_TILE_CLASS}
+          data-preview-page="about"
+          className="h-11 font-semibold"
           onClick={() => setInfoOpen(true)}
         >
-          <ContactTile icon={<Clock3Icon />} label={W.hours} />
-        </button>
-      </ContactTiles>
-      <Button variant="outline" className="h-11" onClick={() => setInfoOpen(true)}>
-        {W.more}
-      </Button>
+          {W.more}
+          <ChevronRightIcon aria-hidden="true" />
+        </Button>
+      </div>
     </section>
   );
 }

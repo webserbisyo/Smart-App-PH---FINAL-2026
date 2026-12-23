@@ -94,7 +94,7 @@ export function ShopImage({
         role="img"
         aria-label={alt}
         className={cn(
-          'flex items-center justify-center overflow-hidden rounded-lg bg-shop-10-soft text-shop-10',
+          'flex items-center justify-center overflow-hidden rounded-lg bg-shop-10-soft text-shop-10-soft-foreground',
           className,
         )}
       >

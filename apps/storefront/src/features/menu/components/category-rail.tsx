@@ -77,7 +77,10 @@ export function CategoryRail({ sections, spy, onJump, picks }: CategoryRailProps
             >
               <Icon
                 aria-hidden="true"
-                className={cn('size-5 text-shop-10-text', pick.pressed && 'fill-current')}
+                className={cn(
+                  'size-5',
+                  pick.pressed ? 'fill-current text-shop-10-soft-foreground' : 'text-shop-10-text',
+                )}
               />
               {pick.label}
               {pick.count !== undefined ? (

@@ -55,7 +55,7 @@ import {
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { draftOf } from './draft-of.js';
+import { draftOf } from '@/app/catalog/draft-of';
 import { ItemPanel } from './item-panel.js';
 import { ReorderRow } from './item-row.js';
 import { MenuPills, type MenuGroup } from './menu-pills.js';

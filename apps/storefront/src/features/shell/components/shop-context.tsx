@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import type { PreviewPage, PublicShop } from '@smartapp/core';
+import type { EditorSection, PreviewPage, PublicShop } from '@smartapp/core';
 import { useStorefront } from '@smartapp/data';
 
 interface ShopContextValue {
@@ -16,7 +16,14 @@ interface ShopContextValue {
   preview: boolean;
   // The page the Editor's preview shows (T78), so the dock lights the right tab.
   previewPage: PreviewPage | null;
+  // The Editor's frame around a part of the Shop info sheet, so it can be tapped (T206). Elsewhere: no frame.
+  wrapPart: PartWrap;
+  // The Editor's sheet covers most of a phone: the preview then drops the top bar and the dock.
+  previewBare: boolean;
 }
+
+export type PartWrap = (section: EditorSection, node: ReactNode) => ReactNode;
+const noFrame: PartWrap = (_section, node) => node;
 
 const ShopContext = createContext<ShopContextValue | null>(null);
 
@@ -28,11 +35,15 @@ export function ShopProvider({
   initialShop,
   preview = false,
   previewPage = null,
+  previewBare = false,
+  wrapPart = noFrame,
   children,
 }: {
   initialShop: PublicShop;
   preview?: boolean | undefined;
   previewPage?: PreviewPage | null | undefined;
+  previewBare?: boolean | undefined;
+  wrapPart?: PartWrap | undefined;
   children: ReactNode;
 }) {
   const slug = initialShop.storefront.slug;
@@ -42,7 +53,18 @@ export function ShopProvider({
   const [infoOpen, setInfoOpen] = useState(false);
   return (
     <ShopContext
-      value={{ slug, shop, basketOpen, setBasketOpen, infoOpen, setInfoOpen, preview, previewPage }}
+      value={{
+        slug,
+        shop,
+        basketOpen,
+        setBasketOpen,
+        infoOpen,
+        setInfoOpen,
+        preview,
+        previewPage,
+        previewBare,
+        wrapPart,
+      }}
     >
       {children}
     </ShopContext>

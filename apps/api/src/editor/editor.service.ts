@@ -7,6 +7,7 @@ import {
   StorefrontContentSchema,
   StorefrontDraftStateSchema,
   type ContentVersion,
+  type MediaKind,
   type PreviewToken,
   type PublishStorefrontInput,
   type SaveStorefrontDraftInput,
@@ -27,13 +28,25 @@ function isoOrNull(value: string | null): string | null {
   return value ? new Date(value).toISOString() : null;
 }
 
-/** Every picture the content points at: the logo and the banners. */
-function picturesOf(content: StorefrontContent): { field: string; ref: string }[] {
-  const out: { field: string; ref: string }[] = [];
-  if (content.logo) out.push({ field: 'logo', ref: content.logo });
+/** Every picture the content points at: the logo, the banners and the cover. */
+const LOOK_KINDS: readonly MediaKind[] = ['logo', 'banner'];
+// The cover may also be a photo the shop already has: an item's, a prize's or a news post's (T206).
+const COVER_KINDS: readonly MediaKind[] = [...LOOK_KINDS, 'item', 'category', 'news_photo'];
+
+interface LookPicture {
+  field: string;
+  ref: string;
+  kinds: readonly MediaKind[];
+}
+
+function picturesOf(content: StorefrontContent): LookPicture[] {
+  const out: LookPicture[] = [];
+  if (content.logo) out.push({ field: 'logo', ref: content.logo, kinds: LOOK_KINDS });
   content.look.banners.forEach((banner, i) =>
-    out.push({ field: `look.banners.${i}.ref`, ref: banner.ref }),
+    out.push({ field: `look.banners.${i}.ref`, ref: banner.ref, kinds: LOOK_KINDS }),
   );
+  if (content.look.cover)
+    out.push({ field: 'look.cover.ref', ref: content.look.cover.ref, kinds: COVER_KINDS });
   return out;
 }
 
@@ -169,9 +182,9 @@ export class EditorService {
   /** Sample pictures are fine; anything else must be a confirmed logo or banner upload of this shop. */
   private async checkPictures(content: StorefrontContent): Promise<void> {
     const bad: Record<string, string[]> = {};
-    for (const { field, ref } of picturesOf(content)) {
+    for (const { field, ref, kinds } of picturesOf(content)) {
       if (parseDemoRef(ref)) continue;
-      if (isLocalPicture(ref) || !(await this.media.fileOf(ref, ['logo', 'banner']))) {
+      if (isLocalPicture(ref) || !(await this.media.fileOf(ref, kinds))) {
         bad[field] = ['invalid'];
       }
     }
@@ -184,8 +197,8 @@ export class EditorService {
     const state = await this.getDraft();
     const ids = new Set<string>();
     for (const content of [state.draft, state.published]) {
-      for (const { ref } of picturesOf(content)) {
-        const file = parseDemoRef(ref) ? null : await this.media.fileOf(ref, ['logo', 'banner']);
+      for (const { ref, kinds } of picturesOf(content)) {
+        const file = parseDemoRef(ref) ? null : await this.media.fileOf(ref, kinds);
         if (file) ids.add(file.id);
       }
     }

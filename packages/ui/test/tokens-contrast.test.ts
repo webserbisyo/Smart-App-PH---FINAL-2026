@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,6 +8,7 @@ import {
   PALETTE_BLACK,
   shopPalette,
 } from '@smartapp/core';
+import { shopThemeVars } from '../src/compositions/shop-theme';
 
 // OKLCH to sRGB conversion for WCAG contrast ratio calculation
 function oklchToRgb(l: number, c: number, h: number): [number, number, number] {
@@ -278,6 +279,69 @@ describe('Shop palette contrast (5 demo brands and the presets)', () => {
       }
     });
   }
+});
+
+// Words in the shop's colour (T206): the button's own shade was used as words and failed on 21 of 50 looks.
+// Now words take the readable shade and Today is a solid badge, for every brand on every kind of page.
+describe('Shop words on every look (10 colours, 5 looks, T206)', () => {
+  const colours = [
+    '#D7372F',
+    '#E4572E',
+    '#C08A1E',
+    '#FFF3A3',
+    '#1F9D55',
+    '#0F766E',
+    '#0B78C1',
+    '#2456D3',
+    '#B83280',
+    '#111827',
+  ];
+  const looks: readonly [string, 'light' | 'dark', string | null, string | null][] = [
+    ['white', 'light', null, null],
+    ['dark', 'dark', null, null],
+    ['cream page', 'light', '#FFF4E5', null],
+    ['navy page', 'dark', '#1E2A5A', null],
+    ['white cards on a dark page', 'dark', '#2A1512', '#FFFFFF'],
+  ];
+  for (const [name, surface, page, card] of looks) {
+    for (const hex of colours) {
+      it(`${hex} on ${name}: words, links, chips and the Today badge pass 4.5:1`, () => {
+        const palette = shopPalette(hex, surface, page, card);
+        const pairs: readonly [string, string, string][] = [
+          ['words on a card', palette.shop30, palette.shop10Text],
+          ['links on the page', palette.shop60, palette.page.link],
+          ['words on a soft chip', palette.shop10Soft, palette.shop10SoftForeground],
+          ['the Today badge', palette.shop10, palette.shop10Foreground],
+          ['the row behind Today', palette.shop10Soft, palette.foreground],
+        ];
+        for (const [what, bg, fg] of pairs) {
+          expect(paletteContrast(bg, fg), what).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+    }
+  }
+
+  it('gives text-primary the readable shade, not the button shade', () => {
+    const palette = shopPalette('#D7372F', 'dark');
+    expect(shopThemeVars(palette)['--primary-ink']).toBe(palette.shop10Text);
+  });
+
+  it('keeps the button shade and the light app tint out of words and chips', () => {
+    const roots = ['../../../apps/storefront/src', '../src/compositions'].map((dir) =>
+      resolve(import.meta.dirname, dir),
+    );
+    const wrong = roots.flatMap((root) =>
+      readdirSync(root, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.tsx'))
+        .filter((entry) =>
+          /\btext-shop-10(?![-\w])|\b(?:bg|text)-primary-light\b/.test(
+            readFileSync(resolve(entry.parentPath, entry.name), 'utf-8'),
+          ),
+        )
+        .map((entry) => entry.name),
+    );
+    expect(wrong).toEqual([]);
+  });
 });
 
 // tokens.css owns every colour token. A CLI install once appended raw-palette copies of them to

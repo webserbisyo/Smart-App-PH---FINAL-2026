@@ -558,6 +558,7 @@
   --foreground: var(--page-foreground);
   --muted-foreground: var(--page-muted-foreground);
   --shop-10-text: var(--page-link);
+  --primary-ink: var(--page-link);
   color: var(--page-foreground);
 }
 [data-surface-mix='mixed']
@@ -575,5 +576,6 @@
   --foreground: var(--card-foreground);
   --muted-foreground: var(--card-muted-foreground);
   --shop-10-text: var(--card-link);
+  --primary-ink: var(--card-link);
   color: var(--card-foreground);
 }

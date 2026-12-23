@@ -312,6 +312,7 @@ export const KANTO_SMASH_PACK: ShopPack = {
         },
       ],
       bannerSeconds: 5,
+      cover: { ref: 'demo:kanto-smash/banners/banner-2', y: 50 },
       // The hours already say this; the slot stays for real shop news (decision R13).
       announcement: null,
       sections: ALL_SECTIONS_ON,

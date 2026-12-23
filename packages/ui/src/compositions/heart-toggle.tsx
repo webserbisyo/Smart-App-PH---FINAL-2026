@@ -68,7 +68,7 @@ export function HeartToggle({
                 className={cn(
                   'relative size-4.5 transition-all duration-slow ease-spring motion-reduce:transition-none',
                   pressed
-                    ? 'scale-110 fill-shop-10 text-shop-10 heart-glow'
+                    ? 'scale-110 fill-shop-10-text text-shop-10-text heart-glow'
                     : 'scale-100 fill-transparent text-foreground heart-shadow',
                 )}
               />

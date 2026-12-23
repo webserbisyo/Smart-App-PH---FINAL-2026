@@ -257,6 +257,7 @@ export const TALA_APPAREL_PACK: ShopPack = {
         },
       ],
       bannerSeconds: 6,
+      cover: { ref: 'demo:tala-apparel/banners/banner-1', y: 50 },
       announcement: null,
       sections: { ...ALL_SECTIONS_ON, membersCount: false },
       opening: { ...DEFAULT_OPENING, showName: false, loader: 'bar' },

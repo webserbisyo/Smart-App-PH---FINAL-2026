@@ -305,6 +305,8 @@ export class SamplesService {
       look: {
         ...current.look,
         banners: current.look.banners.filter((b) => !parseDemoRef(b.ref)),
+        cover:
+          current.look.cover && parseDemoRef(current.look.cover.ref) ? null : current.look.cover,
         announcement: null,
       },
     }));
