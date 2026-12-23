@@ -212,6 +212,8 @@ export interface ImageUploadRowProps {
   qrCheck?: boolean | undefined;
   // T156: send somewhere else than the shop's storage (Super Admin's Setup QR).
   uploader?: ((blob: Blob) => Promise<SentUpload>) | undefined;
+  // T200: the photo across the whole width with its buttons on it (a news photo), not a small square.
+  cover?: boolean | undefined;
 }
 
 const FRAME_BOX: Record<ImageFrame, string> = {
@@ -251,6 +253,7 @@ export function ImageUploadRow({
   frame,
   qrCheck,
   uploader,
+  cover = false,
 }: ImageUploadRowProps) {
   const { upload, busy, problem } = useImageUpload(kind, maxSide, uploader);
   const [last, setLast] = React.useState<UploadedImage | null>(null);
@@ -323,6 +326,74 @@ export function ImageUploadRow({
   const boxShape = frame?.shape ?? (shape === 'circle' ? 'circle' : 'square');
   const hint = frame ? U.shape(frame.shape, frame.minSide) : null;
 
+  const busyLine =
+    qr.step === 'checking'
+      ? U.qrChecking
+      : busy === 'shrinking'
+        ? U.shrinking
+        : busy === 'uploading'
+          ? U.uploading
+          : null;
+  const plain = cover && src ? 'outline' : 'ghost';
+  const chip =
+    cover && src
+      ? 'border-border bg-card font-semibold text-foreground shadow-sm hover:bg-muted disabled:text-muted-foreground disabled:opacity-100 dark:border-border dark:bg-card dark:hover:bg-muted'
+      : null;
+  const tools = (
+    <>
+      <FileUploadTrigger
+        render={
+          <Button id={id} type="button" variant="outline" className={cn('h-11 md:h-9', chip)} />
+        }
+      >
+        <ImageUpIcon />
+        {src ? (replaceLabel ?? U.replace) : (pickLabel ?? U.pick)}
+      </FileUploadTrigger>
+      {crop && (src || picked) ? (
+        <Button
+          type="button"
+          variant={plain}
+          className={cn('h-11 md:h-9', chip)}
+          disabled={locked}
+          onClick={() => {
+            if (!picked && src) setPicked(src);
+            setCropOpen(true);
+          }}
+        >
+          <CropIcon />
+          {U.cropAgain}
+        </Button>
+      ) : null}
+      {last ? (
+        <Button
+          type="button"
+          variant={plain}
+          className={cn('h-11 md:h-9', chip)}
+          onClick={() => setCompareOpen(true)}
+        >
+          <SplitIcon />
+          {U.compare}
+        </Button>
+      ) : null}
+      {src && onRemove ? (
+        <Button
+          type="button"
+          variant={plain}
+          className={cn('h-11 md:h-9', !chip && 'text-muted-foreground', chip)}
+          onClick={() => {
+            setLast(null);
+            setPicked(null);
+            setQr({ step: 'idle' });
+            onRemove();
+          }}
+        >
+          <Trash2Icon />
+          {U.remove}
+        </Button>
+      ) : null}
+    </>
+  );
+
   return (
     <FileUpload
       accept={UPLOAD_ACCEPT}
@@ -352,114 +423,73 @@ export function ImageUploadRow({
           void onFiles([file]);
         }}
       >
-        <div className="flex items-center gap-3">
-          <div
-            className={cn(
-              'flex shrink-0 items-center justify-center overflow-hidden border border-border bg-muted text-muted-foreground',
-              src ? 'size-16' : FRAME_BOX[boxShape],
-              !src && frame ? 'border-dashed' : null,
-              shape === 'circle' || boxShape === 'circle'
-                ? 'rounded-full'
-                : shape === 'rounded'
-                  ? 'rounded-xl'
-                  : 'rounded-lg',
-              kind === 'qr' && src ? 'bg-paper' : null,
-            )}
-          >
-            {busy || qr.step === 'checking' ? (
-              <Spinner className="size-5" />
-            ) : src ? (
-              <img
-                src={src}
-                alt=""
-                className={cn('size-full', kind === 'qr' ? 'object-contain' : 'object-cover')}
-              />
-            ) : kind === 'qr' ? (
-              <QrCodeIcon className="size-6" aria-hidden />
-            ) : (
-              <ImageIcon className="size-6" aria-hidden />
-            )}
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <label htmlFor={id} className="text-sm font-medium text-foreground">
-              {label}
-            </label>
-            {qr.step === 'checking' ? (
-              <span className="text-xs text-muted-foreground" aria-live="polite">
-                {U.qrChecking}
-              </span>
-            ) : busy ? (
-              <span className="text-xs text-muted-foreground" aria-live="polite">
-                {busy === 'shrinking' ? U.shrinking : U.uploading}
-              </span>
-            ) : last ? (
-              <>
-                <ShrinkLine image={last.image} />
-                {qr.step === 'ok' ? (
-                  <span className="flex items-center gap-1.5 text-xs font-medium text-success-text">
-                    <CircleCheckIcon className="size-3.5 shrink-0" aria-hidden />
-                    {qr.qrPh ? U.qrPhOk : U.qrOk}
+        {cover ? (
+          <CoverPhoto src={src} label={label} hint={hint} help={help} id={id} busy={busyLine}>
+            {tools}
+          </CoverPhoto>
+        ) : (
+          <>
+            <div className="flex items-center gap-3">
+              <div
+                className={cn(
+                  'flex shrink-0 items-center justify-center overflow-hidden border border-border bg-muted text-muted-foreground',
+                  src ? 'size-16' : FRAME_BOX[boxShape],
+                  !src && frame ? 'border-dashed' : null,
+                  shape === 'circle' || boxShape === 'circle'
+                    ? 'rounded-full'
+                    : shape === 'rounded'
+                      ? 'rounded-xl'
+                      : 'rounded-lg',
+                  kind === 'qr' && src ? 'bg-paper' : null,
+                )}
+              >
+                {busy || qr.step === 'checking' ? (
+                  <Spinner className="size-5" />
+                ) : src ? (
+                  <img
+                    src={src}
+                    alt=""
+                    className={cn('size-full', kind === 'qr' ? 'object-contain' : 'object-cover')}
+                  />
+                ) : kind === 'qr' ? (
+                  <QrCodeIcon className="size-6" aria-hidden />
+                ) : (
+                  <ImageIcon className="size-6" aria-hidden />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <label htmlFor={id} className="text-sm font-medium text-foreground">
+                  {label}
+                </label>
+                {qr.step === 'checking' ? (
+                  <span className="text-xs text-muted-foreground" aria-live="polite">
+                    {U.qrChecking}
                   </span>
-                ) : null}
-              </>
-            ) : (
-              <>
-                {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
-                {help ? <span className="text-xs text-muted-foreground">{help}</span> : null}
-              </>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <FileUploadTrigger
-            render={<Button id={id} type="button" variant="outline" className="h-11 md:h-9" />}
-          >
-            <ImageUpIcon />
-            {src ? (replaceLabel ?? U.replace) : (pickLabel ?? U.pick)}
-          </FileUploadTrigger>
-          {crop && (src || picked) ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-11 md:h-9"
-              disabled={locked}
-              onClick={() => {
-                if (!picked && src) setPicked(src);
-                setCropOpen(true);
-              }}
-            >
-              <CropIcon />
-              {U.cropAgain}
-            </Button>
-          ) : null}
-          {last ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-11 md:h-9"
-              onClick={() => setCompareOpen(true)}
-            >
-              <SplitIcon />
-              {U.compare}
-            </Button>
-          ) : null}
-          {src && onRemove ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-11 text-muted-foreground md:h-9"
-              onClick={() => {
-                setLast(null);
-                setPicked(null);
-                setQr({ step: 'idle' });
-                onRemove();
-              }}
-            >
-              <Trash2Icon />
-              {U.remove}
-            </Button>
-          ) : null}
-        </div>
+                ) : busy ? (
+                  <span className="text-xs text-muted-foreground" aria-live="polite">
+                    {busy === 'shrinking' ? U.shrinking : U.uploading}
+                  </span>
+                ) : last ? (
+                  <>
+                    <ShrinkLine image={last.image} />
+                    {qr.step === 'ok' ? (
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-success-text">
+                        <CircleCheckIcon className="size-3.5 shrink-0" aria-hidden />
+                        {qr.qrPh ? U.qrPhOk : U.qrOk}
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+                    {help ? <span className="text-xs text-muted-foreground">{help}</span> : null}
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">{tools}</div>
+          </>
+        )}
         <p className="hidden text-xs text-muted-foreground md:block">{U.paste}</p>
       </div>
       {qr.step === 'none' ? (
@@ -511,5 +541,66 @@ export function ImageUploadRow({
         />
       ) : null}
     </FileUpload>
+  );
+}
+
+/** The photo across the row with its buttons on it (T200), or a dashed box in the same place. */
+function CoverPhoto({
+  id,
+  src,
+  label,
+  hint,
+  help,
+  busy,
+  children,
+}: {
+  id: string;
+  src: string | null;
+  label: string;
+  // The shape the photo should be, inside the empty box.
+  hint: string | null;
+  help: string | undefined;
+  busy: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-medium text-foreground">
+        {label}
+      </label>
+      <div
+        className={cn(
+          'relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl bg-muted text-muted-foreground',
+          src ? 'h-40' : 'border border-dashed border-border-strong px-4 py-5',
+        )}
+      >
+        {src ? (
+          <img src={src} alt="" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <>
+            <ImageIcon className="size-7" aria-hidden />
+            {hint ? <span className="text-center text-xs">{hint}</span> : null}
+          </>
+        )}
+        {busy ? (
+          <span
+            className="z-10 flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm"
+            aria-live="polite"
+          >
+            <Spinner className="size-4" />
+            {busy}
+          </span>
+        ) : null}
+        <div
+          className={cn(
+            'flex flex-wrap gap-2',
+            src ? 'absolute inset-x-2 bottom-2 z-10 justify-end' : 'justify-center',
+          )}
+        >
+          {children}
+        </div>
+      </div>
+      {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   GripVerticalIcon,
   PlusIcon,
   ChevronRightIcon,
+  PencilIcon,
   ChevronUpIcon,
   ChevronDownIcon,
   WifiOffIcon,
@@ -25,23 +26,19 @@ import {
 } from '@smartapp/data';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
-import { env } from '@/app/env';
+import { CategoryMark } from '@/app/catalog/category-mark';
+import { isItemSoldOut } from '@/app/catalog/sold-out';
+import { ChoiceChips } from '@/app/choice-chips';
 import { PageHead } from '@/app/shell/page-bar';
 import { Button } from '@smartapp/ui/components/button';
-import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Sortable, SortableItem, SortableItemHandle } from '@smartapp/ui/components/reui/sortable';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@smartapp/ui/components/select';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { Notice } from '@/app/notice';
 import { PageEmpty, PageError } from '@/app/page-state';
 
+import { CatalogPhoto } from '../catalog-photo.js';
 import { PhoneAddButton } from '../phone-add-button.js';
 import { shopIconStyle } from '../icon-style.js';
 import { useCatalogTabs } from '../tabs.js';
@@ -51,6 +48,7 @@ import { cn } from 'cn';
 export function CatalogCategoriesScreen() {
   const { kind } = useShop();
   const isOnline = useOnlineStatus();
+  const isPhone = useFormFactor() === 'phone';
 
   const {
     data: categories = [],
@@ -114,15 +112,19 @@ export function CatalogCategoriesScreen() {
     return () => window.clearTimeout(timer);
   }, [highlightId]);
 
-  // Item counts per category
-  const itemCounts = React.useMemo(() => {
-    const counts = new Map<string, number>();
+  // What each category holds: how many, how many are sold out, and the first few photos.
+  const contents = React.useMemo(() => {
+    const map = new Map<string, { count: number; soldOut: number; photos: string[] }>();
     for (const item of items) {
-      if (item.status !== 'archived') {
-        counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
-      }
+      if (item.status === 'archived') continue;
+      const entry = map.get(item.categoryId) ?? { count: 0, soldOut: 0, photos: [] };
+      entry.count += 1;
+      if (isItemSoldOut(item)) entry.soldOut += 1;
+      const photo = item.photos[0];
+      if (photo && entry.photos.length < 4) entry.photos.push(photo);
+      map.set(item.categoryId, entry);
     }
-    return counts;
+    return map;
   }, [items]);
 
   function handleOpenAdd() {
@@ -166,9 +168,24 @@ export function CatalogCategoriesScreen() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <PageHead title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
+      <PageHead
+        title={catalogWords.title(kind)}
+        tabs={useCatalogTabs()}
+        actions={
+          isPhone ? undefined : (
+            <Button
+              type="button"
+              className="h-11 gap-1.5 font-bold md:h-10"
+              onClick={handleOpenAdd}
+            >
+              <PlusIcon className="size-4" />
+              {catalogWords.addCategory}
+            </Button>
+          )
+        }
+      />
 
-      <div className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-4 pb-24 md:p-6 md:pb-16">
+      <div className="mx-auto w-full max-w-4xl flex-1 space-y-4 p-4 pb-24 md:p-6 md:pb-16">
         {/* Screen Reader Announcement */}
         <div aria-live="polite" className="sr-only">
           {announcement}
@@ -191,50 +208,27 @@ export function CatalogCategoriesScreen() {
                   {isReordering ? catalogWords.doneReordering : catalogWords.reorder}
                 </Button>
               ) : null}
-              <Button
-                type="button"
-                className="hidden h-9 gap-1.5 font-semibold md:inline-flex"
-                onClick={handleOpenAdd}
-              >
-                <PlusIcon className="size-4" />
-                {catalogWords.addCategory}
-              </Button>
             </div>
             {!isReordering ? (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card p-3">
+              <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
+                  <h2 id="icon-style" className="text-sm font-bold">
                     {catalogWords.iconStyleLabel}
-                  </p>
+                  </h2>
                   <p className="text-sm text-muted-foreground">{catalogWords.iconStyleHelp}</p>
                 </div>
-                <Select
+                <ChoiceChips
+                  look="segments"
+                  label={catalogWords.iconStyleLabel}
+                  labelledBy="icon-style"
+                  choices={CATEGORY_ICON_STYLES.map((style) => ({
+                    value: style,
+                    label: styleLabel[style],
+                  }))}
                   value={iconStyle}
-                  onValueChange={(value) => {
-                    const next = CATEGORY_ICON_STYLES.find((st) => st === value);
-                    if (next && next !== iconStyle) void handleStyleChange(next, iconStyle);
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label={catalogWords.iconStyleLabel}
-                    className="w-28 shrink-0 bg-card data-size-default:h-11 md:data-size-default:h-9"
-                  >
-                    <SelectValue>
-                      {(value: unknown) =>
-                        CATEGORY_ICON_STYLES.find((st) => st === value)
-                          ? styleLabel[iconStyle]
-                          : null
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CATEGORY_ICON_STYLES.map((st) => (
-                      <SelectItem key={st} value={st} className="min-h-11 md:min-h-8">
-                        {styleLabel[st]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onChange={(next) => void handleStyleChange(next, iconStyle)}
+                  className="sm:w-64"
+                />
               </div>
             ) : null}
           </div>
@@ -294,125 +288,36 @@ export function CatalogCategoriesScreen() {
               </Button>
             }
           />
-        ) : isReordering ? (
-          <Sortable value={categories} getItemValue={(cat) => cat.id} onValueChange={handleReorder}>
-            <div className="space-y-2.5">
-              {categories.map((cat, index) => {
-                const count = itemCounts.get(cat.id) ?? 0;
-
-                return (
-                  <SortableItem key={cat.id} value={cat.id}>
-                    <div className="flex items-center justify-between rounded-xl border border-border/80 bg-card p-3 shadow-xs transition-shadow hover:shadow-sm">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <SortableItemHandle
-                          className="flex size-11 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/50 hover:text-foreground active:cursor-grabbing md:size-9"
-                          aria-label={catalogWords.reorder}
-                        >
-                          <GripVerticalIcon className="size-5" />
-                        </SortableItemHandle>
-
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/30 p-1.5">
-                          <CategoryIcon
-                            icon={cat.icon}
-                            size={24}
-                            assetOrigin={env.VITE_STOREFRONT_URL}
-                            className="pointer-events-none size-6 object-contain"
-                            textClassName="text-xl leading-none"
-                          />
-                        </div>
-
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {cat.name}
-                          </p>
-                          <p className="text-sm text-muted-foreground tabular">
-                            {catalogWords.itemCount(count)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-11 text-muted-foreground hover:text-foreground md:size-9"
-                          disabled={index === 0}
-                          aria-label={catalogWords.moveUp}
-                          onClick={() => handleMove(cat, -1)}
-                        >
-                          <ChevronUpIcon className="size-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-11 text-muted-foreground hover:text-foreground md:size-9"
-                          disabled={index === categories.length - 1}
-                          aria-label={catalogWords.moveDown}
-                          onClick={() => handleMove(cat, 1)}
-                        >
-                          <ChevronDownIcon className="size-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </SortableItem>
-                );
-              })}
-            </div>
-          </Sortable>
         ) : (
-          <div className="space-y-2.5">
-            {categories.map((cat) => {
-              const count = itemCounts.get(cat.id) ?? 0;
-
-              return (
-                <div
-                  key={cat.id}
-                  id={`category-${cat.id}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleOpenEdit(cat)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleOpenEdit(cat);
-                    }
-                  }}
-                  className={cn(
-                    'group flex items-center justify-between rounded-xl border border-border/80 bg-card p-3 shadow-xs',
-                    'cursor-pointer text-left transition-all duration-180 select-none hover:border-primary/40 hover:shadow-sm',
-                    highlightId === cat.id && 'border-primary ring-2 ring-primary/30',
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-muted/40 p-1.5 transition-transform group-hover:scale-105">
-                      <CategoryIcon
-                        icon={cat.icon}
-                        size={24}
-                        assetOrigin={env.VITE_STOREFRONT_URL}
-                        className="pointer-events-none size-6 object-contain"
-                        textClassName="text-xl leading-none"
-                      />
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
-                        {cat.name}
-                      </p>
-                      <p className="text-sm text-muted-foreground tabular">
-                        {catalogWords.itemCount(count)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <ChevronRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <>
+            {/* One list (T200): a laptop always has the drag handles; Reorder adds the arrows, and the handles on a phone. */}
+            <Sortable
+              value={categories}
+              getItemValue={(cat) => cat.id}
+              onValueChange={handleReorder}
+              role="list"
+              aria-label={catalogWords.tabCategories}
+              className="divide-y overflow-hidden rounded-2xl border bg-card shadow-xs"
+            >
+              {categories.map((cat, index) => (
+                <SortableItem key={cat.id} value={cat.id} role="listitem" tabIndex={-1}>
+                  <CategoryRow
+                    category={cat}
+                    {...(contents.get(cat.id) ?? EMPTY_CATEGORY)}
+                    highlighted={highlightId === cat.id}
+                    onEdit={() => handleOpenEdit(cat)}
+                    reordering={isReordering}
+                    first={index === 0}
+                    last={index === categories.length - 1}
+                    onMove={(direction) => handleMove(cat, direction)}
+                  />
+                </SortableItem>
+              ))}
+            </Sortable>
+            <p className={cn('text-sm text-muted-foreground', !isReordering && 'max-md:hidden')}>
+              {catalogWords.dragHint}
+            </p>
+          </>
         )}
       </div>
 
@@ -426,6 +331,118 @@ export function CatalogCategoriesScreen() {
       {categories.length > 0 && !isReordering ? (
         <PhoneAddButton label={catalogWords.addCategory} onClick={handleOpenAdd} />
       ) : null}
+    </div>
+  );
+}
+
+const EMPTY_CATEGORY = { count: 0, soldOut: 0, photos: [] };
+
+function CategoryRow({
+  category,
+  count,
+  soldOut,
+  photos,
+  highlighted,
+  onEdit,
+  reordering,
+  first,
+  last,
+  onMove,
+}: {
+  category: Category;
+  count: number;
+  soldOut: number;
+  photos: readonly string[];
+  highlighted: boolean;
+  onEdit: () => void;
+  reordering: boolean;
+  first: boolean;
+  last: boolean;
+  onMove: (direction: -1 | 1) => void;
+}) {
+  return (
+    <div
+      id={`category-${category.id}`}
+      className={cn(
+        'relative flex min-h-20 items-center gap-3 bg-card p-3 transition-colors duration-base md:gap-4 md:px-4',
+        reordering ? '' : 'hover:bg-muted/40',
+        highlighted && 'bg-primary-soft',
+      )}
+    >
+      {/* The whole row opens the category; the handle and the arrows sit on top of it. */}
+      {reordering ? null : (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={catalogWords.editCategoryAria(category.name)}
+          className="absolute inset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+        />
+      )}
+      <SortableItemHandle
+        role="button"
+        tabIndex={0}
+        aria-label={catalogWords.reorderAria(category.name)}
+        className={cn(
+          'relative flex size-11 shrink-0 touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-9',
+          !reordering && 'max-md:hidden',
+        )}
+      >
+        <GripVerticalIcon className="size-5" />
+      </SortableItemHandle>
+      <span className="pointer-events-none relative flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted">
+        <CategoryMark icon={category.icon} size="lg" />
+      </span>
+      <span className="pointer-events-none relative min-w-0 flex-1">
+        <span className="block truncate text-base font-bold">{category.name}</span>
+        <span className="block text-sm text-muted-foreground tabular-nums">
+          {catalogWords.categoryItems(catalogWords.itemCount(count), soldOut)}
+        </span>
+      </span>
+      {reordering ? (
+        <span className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11 text-muted-foreground hover:text-foreground md:size-9"
+            disabled={first}
+            aria-label={catalogWords.moveUp}
+            onClick={() => onMove(-1)}
+          >
+            <ChevronUpIcon className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11 text-muted-foreground hover:text-foreground md:size-9"
+            disabled={last}
+            aria-label={catalogWords.moveDown}
+            onClick={() => onMove(1)}
+          >
+            <ChevronDownIcon className="size-4" />
+          </Button>
+        </span>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none relative flex shrink-0 items-center gap-1.5"
+        >
+          {photos.map((photo, i) => (
+            <CatalogPhoto
+              key={`${i}-${photo}`}
+              photoRef={photo}
+              alt=""
+              className={cn('size-11 rounded-lg', i > 1 ? 'max-lg:hidden' : 'max-sm:hidden')}
+            />
+          ))}
+          <span className="ml-2.5 hidden h-10 items-center gap-1.5 rounded-lg border bg-background px-3.5 text-sm font-semibold md:flex">
+            <PencilIcon className="size-4" />
+            {catalogWords.edit}
+          </span>
+          <ChevronRightIcon className="size-4 text-muted-foreground md:hidden" />
+        </span>
+      )}
     </div>
   );
 }

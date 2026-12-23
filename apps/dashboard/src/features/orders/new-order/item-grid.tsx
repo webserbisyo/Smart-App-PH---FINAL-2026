@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BanIcon, LayoutGridIcon, PlusIcon, SearchXIcon } from 'lucide-react';
+import { BanIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import {
   imageSources,
   itemPriceLabel,
@@ -12,17 +12,15 @@ import {
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Badge } from '@smartapp/ui/components/reui/badge';
-import { Scroller } from '@smartapp/ui/components/scroller';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
-import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
 import { ShopImage } from '@smartapp/ui/compositions/shop-image';
 import { cn } from 'cn';
+import { CategoryChips } from '@/app/catalog/category-chips';
+import { ALL_CATEGORIES } from '@/app/catalog/picker-items';
 import { PageEmpty } from '@/app/page-state';
 import { SearchField } from '@/app/search-field';
 import { env } from '@/app/env';
 
 const W = newOrderWords.items;
-const ALL = 'all';
 
 /**
  * Step 1 of New order (T111, T113): search, category chips with their icons and the shop's items as
@@ -41,12 +39,12 @@ export function ItemGrid({
   onPick: (item: Item) => void;
 }) {
   const [query, setQuery] = React.useState('');
-  const [category, setCategory] = React.useState<string>(ALL);
+  const [category, setCategory] = React.useState<string>(ALL_CATEGORIES);
   const sections = React.useMemo(() => menuSections(catalog), [catalog]);
   const searching = query.trim() !== '';
   const items = searching
     ? searchMenu(catalog, query)
-    : category === ALL
+    : category === ALL_CATEGORIES
       ? sections.flatMap((s) => s.items)
       : (sections.find((s) => s.category.id === category)?.items ?? []);
 
@@ -60,44 +58,14 @@ export function ItemGrid({
         ariaLabel={W.search}
       />
       {!searching && sections.length > 1 ? (
-        <Scroller orientation="horizontal" hideScrollbar className="-mx-1 min-w-0 px-1">
-          <ToggleGroup
-            value={[category]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked) setCategory(picked);
-            }}
-            aria-label={W.categories}
-            spacing={2}
-            className="flex w-max"
-          >
-            <ToggleGroupItem
-              value={ALL}
-              variant="outline"
-              className="h-11 gap-1.5 rounded-full pr-4 pl-3 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground md:h-9"
-            >
-              <LayoutGridIcon aria-hidden="true" />
-              {W.all}
-            </ToggleGroupItem>
-            {sections.map(({ category: c }) => (
-              <ToggleGroupItem
-                key={c.id}
-                value={c.id}
-                variant="outline"
-                className="h-11 gap-1.5 rounded-full pr-4 pl-2 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground md:h-9"
-              >
-                <CategoryIcon
-                  icon={c.icon}
-                  size={20}
-                  assetOrigin={env.VITE_STOREFRONT_URL}
-                  className="size-5 object-contain"
-                  textClassName="text-base leading-none"
-                />
-                {c.name}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </Scroller>
+        <CategoryChips
+          look="solid"
+          label={W.categories}
+          allLabel={W.all}
+          categories={sections}
+          value={category}
+          onChange={setCategory}
+        />
       ) : null}
 
       {items.length === 0 ? (

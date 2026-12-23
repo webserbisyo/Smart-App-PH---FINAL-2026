@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { SearchIcon, XIcon } from 'lucide-react';
 import {
   InputGroup,
@@ -16,6 +17,8 @@ export interface SearchFieldProps {
   // The visible label lives elsewhere: this names the field for screen readers.
   ariaLabel?: string | undefined;
   className?: string | undefined;
+  // For a dialog that puts the cursor here when it opens.
+  inputRef?: React.Ref<HTMLInputElement> | undefined;
 }
 
 /**
@@ -30,6 +33,7 @@ export function SearchField({
   clearLabel,
   ariaLabel,
   className,
+  inputRef,
 }: SearchFieldProps) {
   return (
     <InputGroup className={cn('h-11 rounded-xl bg-card md:h-9', className)}>
@@ -37,6 +41,7 @@ export function SearchField({
         <SearchIcon />
       </InputGroupAddon>
       <InputGroupInput
+        ref={inputRef}
         id={id}
         value={value}
         autoComplete="off"

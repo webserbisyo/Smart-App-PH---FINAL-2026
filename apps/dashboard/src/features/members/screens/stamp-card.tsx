@@ -1,32 +1,19 @@
 import * as React from 'react';
-import {
-  CircleCheckIcon,
-  CircleOffIcon,
-  ImageIcon,
-  CirclePauseIcon,
-  InfoIcon,
-  WifiOffIcon,
-} from 'lucide-react';
+import { InfoIcon, SparklesIcon, WifiOffIcon } from 'lucide-react';
 import {
   errorWords,
   formatPeso,
   imageSources,
-  imageUrl,
   membersWords,
-  REWARD_KINDS,
-  STAMP_CARD_STATUSES,
   STAMP_PERIODS,
   StampCardSettingsSchema,
-  variantLabel,
-  vocab,
   words,
   type OwnerItem,
   type Reward,
-  type RewardKind,
+  type ShopLook,
   type StampCardSettings,
   type StampCardStatus,
   type StampRule,
-  type ShopLook,
 } from '@smartapp/core';
 import {
   ApiRequestError,
@@ -40,17 +27,7 @@ import {
 } from '@smartapp/data';
 import { ActionBar, ActionBarSelection } from '@smartapp/ui/components/action-bar';
 import { Button } from '@smartapp/ui/components/button';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldTitle,
-} from '@smartapp/ui/components/field';
-import { Input } from '@smartapp/ui/components/input';
-import { Label } from '@smartapp/ui/components/label';
-import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
+import { Field, FieldDescription, FieldLabel, FieldTitle } from '@smartapp/ui/components/field';
 import {
   NumberField,
   NumberFieldDecrement,
@@ -58,40 +35,36 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from '@smartapp/ui/components/reui/number-field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@smartapp/ui/components/select';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { Switch } from '@smartapp/ui/components/switch';
-import { Textarea } from '@smartapp/ui/components/textarea';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHead } from '@/app/shell/page-bar';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { ChoiceChips } from '@/app/choice-chips';
 import { env } from '@/app/env';
-import { ImageUploadRow } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
 import { PesoInput } from '@/app/peso-input';
-import { ShopLookTheme } from '@/app/shop-look';
+import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
+import { ShopLookTheme } from '@/app/shop-look';
 import { useDockClearance } from '@/app/use-dock-clearance';
+import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { cardCost, prizeWorth } from '../card-cost.js';
+import { CostCard, StepCard, SwitchLine } from '../card-parts.js';
+import { PrizeStep, prizeProblems } from '../card-prize.js';
 import { useMembersTabs } from '../tabs.js';
 
 const W = membersWords.card;
 const GOAL_MIN = 4;
 const GOAL_MAX = 20;
-const PIECES_MAX = 9999;
-const STATUS_ICON = { on: CircleCheckIcon, paused: CirclePauseIcon, off: CircleOffIcon } as const;
-const SECTION = 'flex flex-col gap-4 rounded-xl border bg-card p-4 md:p-5';
-const CHIP =
-  'h-11 flex-1 gap-1.5 rounded-lg border border-border bg-card text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-9';
+const GOAL_PICKS = [6, 8, 10, 12] as const;
+// Centavos; 0 = any order.
+const MIN_PICKS = [0, 10_000, 15_000, 25_000, 50_000] as const;
+const STATUSES = ['on', 'paused', 'off'] as const satisfies readonly StampCardStatus[];
+const OTHER = 'other';
+const NO_CAP = 'none';
 
 interface Draft {
   rule: StampRule;
@@ -99,8 +72,9 @@ interface Draft {
 }
 
 /**
- * The Stamp card tab (T60): On, Paused or Off saved at once with Undo; how to earn, the goal and the
- * reward saved together after the owner sees what the change does to members (M9).
+ * The Stamp card tab (T60, T200): On, Paused or Off saved at once with Undo; what they win, how many
+ * stamps and how they earn one saved together, with the card, its cost and what a change does to members
+ * (M9) beside the steps.
  */
 export function StampCardScreen() {
   const tabs = useMembersTabs();
@@ -109,7 +83,10 @@ export function StampCardScreen() {
   const storefront = useStorefront(shop.slug);
   const items = useOwnerItems();
   const online = useOnlineStatus();
+  // Beside the tabs when the top bar has room; under them otherwise.
+  const roomy = useMediaQuery('(min-width: 1280px)');
   const card = cardQuery.data;
+  const status = card ? <StatusSwitch status={card.status} online={online} /> : null;
 
   let body: React.ReactNode;
   if (cardQuery.isPending) body = <EditorSkeleton />;
@@ -129,97 +106,71 @@ export function StampCardScreen() {
         key={JSON.stringify({ rule: card.rule, reward: card.reward })}
         card={card}
         items={items.data ?? []}
+        itemsReady={!items.isPending}
         look={storefront.data?.storefront.look}
-        catalog={vocab(shop.kind).catalog}
         online={online}
       />
     );
 
   return (
     <div className="flex min-h-full flex-col pb-32 md:pb-24">
-      <PageHead title={words.screens.members.title} tabs={tabs} />
-      <main className="flex-1 px-4 pt-3 md:px-6 md:pt-4">
+      <PageHead
+        title={words.screens.members.title}
+        tabs={tabs}
+        actions={
+          roomy && status ? (
+            <>
+              <span className="text-sm font-semibold" aria-hidden="true">
+                {membersWords.tabs.stampCard}
+              </span>
+              {status}
+            </>
+          ) : undefined
+        }
+      />
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-3 md:px-6 md:pt-4">
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />} className="mb-3">
             {membersWords.states.offline}
           </Notice>
         ) : null}
+        {roomy ? null : <div className="mb-3 empty:hidden">{status}</div>}
         {body}
       </main>
     </div>
   );
 }
 
-// A custom prize photo is kept square, like a menu photo (T107).
-const PRIZE_SIDE = 1080;
-
-/** What the photo row shows: the photo just picked, or the saved one. */
-function prizePhotoSrc(ref: string | null): string | null {
-  if (!ref) return null;
-  if (/^(blob:|data:|https?:\/\/)/.test(ref)) return ref;
-  return imageUrl(ref, 256, env.VITE_STOREFRONT_URL);
-}
-
-function heldOf(reward: Reward): number {
-  return reward.kind === 'custom' && reward.quantityTotal !== null && reward.quantityLeft !== null
-    ? reward.quantityTotal - reward.quantityLeft
-    : 0;
-}
-
-function freeItemReward(item: OwnerItem, variantId: string | null, base: Reward): Reward {
-  const variant = item.variants.find((v) => v.id === variantId) ?? item.variants[0];
-  const label = variant && item.variants.length > 1 ? variantLabel(variant) : null;
-  return {
-    ...base,
-    kind: 'free_item',
-    amount: null,
-    itemId: item.id,
-    variantId: variant?.id ?? null,
-    title: W.freeItemTitle(item.name, label),
-    image: item.photos[0] ?? null,
-    quantityTotal: null,
-    quantityLeft: null,
-    onePerCustomer: false,
-  };
-}
-
 function StampCardEditor({
   card,
   items,
+  itemsReady,
   look,
-  catalog,
   online,
 }: {
   card: StampCardSettings;
   items: OwnerItem[];
+  itemsReady: boolean;
   look: ShopLook | undefined;
-  catalog: string;
   online: boolean;
 }) {
   const saved: Draft = { rule: card.rule, reward: card.reward };
   const [draft, setDraft] = React.useState<Draft>(saved);
   const [serverErrors, setServerErrors] = React.useState<Record<string, string[]>>({});
+  // Discard starts the steps over, so an open "Other amount" closes too.
+  const [round, setRound] = React.useState(0);
   const save = useSaveStampCard();
   const action = useAsyncAction();
   const dockClearance = useDockClearance();
+  const desktop = useFormFactor() === 'desktop';
 
   const { rule, reward } = draft;
-  const held = heldOf(card.reward);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  const activeItems = items.filter((i) => i.status === 'active');
   const pickedItem = items.find((i) => i.id === reward.itemId);
 
-  const problems = {
-    amount: reward.kind === 'discount' && !(reward.amount && reward.amount > 0),
-    item: reward.kind === 'free_item' && !pickedItem,
-    title: reward.kind === 'custom' && reward.title.trim() === '',
-  };
   const next = { status: card.status, ...draft };
   const valid =
-    !problems.amount &&
-    !problems.item &&
-    !problems.title &&
-    StampCardSettingsSchema.safeParse(next).success;
+    !prizeProblems(reward, pickedItem).any && StampCardSettingsSchema.safeParse(next).success;
 
   const checking = React.useDeferredValue(dirty && valid ? next : null);
   const impact = useStampCardPreview(checking).data;
@@ -229,35 +180,6 @@ function StampCardEditor({
     setDraft((d) => ({ ...d, rule: { ...d.rule, ...patch } }));
   const setReward = (patch: Partial<Reward>) =>
     setDraft((d) => ({ ...d, reward: { ...d.reward, ...patch } }));
-
-  const pickKind = (kind: RewardKind) => {
-    if (kind === reward.kind) return;
-    // Going back to the saved kind brings the saved reward back.
-    if (kind === card.reward.kind) return setDraft((d) => ({ ...d, reward: card.reward }));
-    const base: Reward = {
-      ...reward,
-      kind,
-      amount: null,
-      itemId: null,
-      variantId: null,
-      description: null,
-      image: null,
-      quantityTotal: null,
-      quantityLeft: null,
-      onePerCustomer: false,
-    };
-    if (kind === 'discount') {
-      const amount = 10000;
-      return setReward({ ...base, amount, title: W.discountTitle(formatPeso(amount)) });
-    }
-    if (kind === 'free_item') {
-      const first = activeItems[0];
-      return setReward(
-        first ? freeItemReward(first, null, base) : { ...base, title: W.itemPlaceholder },
-      );
-    }
-    setReward({ ...base, title: '' });
-  };
 
   const onSave = async () => {
     setServerErrors({});
@@ -271,18 +193,13 @@ function StampCardEditor({
     }
   };
 
-  const capValue = rule.period ?? 'none';
-  const capLabel = (value: unknown): string => {
-    const period = STAMP_PERIODS.find((p) => p === value);
-    return period ? W.capOption(rule.maxEarned ?? 1, period) : W.capNone;
-  };
-  const piecesError = serverErrors.quantityTotal?.[0];
+  const cost = (
+    <CostCard cost={cardCost(rule, prizeWorth(reward, pickedItem))} kind={reward.kind} />
+  );
 
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-6">
-      <StatusSection status={card.status} online={online} />
-
-      <aside className="flex flex-col gap-3 lg:sticky lg:top-4 lg:col-span-2 lg:col-start-4 lg:row-span-3 lg:row-start-1">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-5 xl:grid-cols-3">
+      <aside className="flex flex-col gap-3 lg:sticky lg:top-4 lg:order-last lg:col-span-2 xl:col-span-1">
         <Preview draft={draft} look={look} status={card.status} />
         {impact &&
         (impact.readyNow > 0 ||
@@ -298,59 +215,22 @@ function StampCardEditor({
             </ul>
           </Notice>
         ) : null}
+        {desktop ? cost : null}
       </aside>
 
-      <section className={`${SECTION} lg:col-span-3 lg:col-start-1`} aria-labelledby="earn-title">
-        <h2 id="earn-title" className="text-base font-bold">
-          {W.earnTitle}
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="card-min">{W.minOrder}</FieldLabel>
-            <PesoInput
-              id="card-min"
-              value={rule.minOrderTotal}
-              placeholder={W.minOrderAny}
-              onChange={(minOrderTotal) => setRule({ minOrderTotal })}
-            />
-            <FieldDescription>{W.minOrderHint}</FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="card-cap">{W.cap}</FieldLabel>
-            <Select
-              value={capValue}
-              onValueChange={(value) => {
-                const period = STAMP_PERIODS.find((p) => p === value) ?? null;
-                setRule(
-                  period
-                    ? { period, maxEarned: rule.maxEarned ?? 1 }
-                    : { period: null, maxEarned: null },
-                );
-              }}
-            >
-              <SelectTrigger
-                id="card-cap"
-                className="w-full bg-card text-base md:text-sm data-size-default:h-11 md:data-size-default:h-9"
-              >
-                <SelectValue>{capLabel}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {STAMP_PERIODS.map((p) => (
-                  <SelectItem key={p} value={p} className="min-h-11 md:min-h-8">
-                    {W.capOption(rule.maxEarned ?? 1, p)}
-                  </SelectItem>
-                ))}
-                <SelectItem value="none" className="min-h-11 md:min-h-8">
-                  {W.capNone}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <FieldDescription>{W.capHint}</FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="card-goal">{W.goal}</FieldLabel>
+      <div key={round} className="flex min-w-0 flex-col gap-4 lg:col-span-3 xl:col-span-2">
+        <PrizeStep
+          saved={card.reward}
+          reward={reward}
+          items={items}
+          itemsReady={itemsReady}
+          online={online}
+          serverErrors={serverErrors}
+          onChange={setReward}
+        />
+        <StepCard step={2} title={W.goal} help={W.goalHint}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <NumberField
-              id="card-goal"
               value={rule.stampsNeeded}
               min={GOAL_MIN}
               max={GOAL_MAX}
@@ -358,251 +238,34 @@ function StampCardEditor({
                 if (value === null || Number.isNaN(value)) return;
                 setRule({ stampsNeeded: Math.min(GOAL_MAX, Math.max(GOAL_MIN, value)) });
               }}
-              className="w-40"
+              className="w-44"
             >
-              <NumberFieldGroup className="h-11 md:h-9">
-                <NumberFieldDecrement className="h-full" />
-                <NumberFieldInput className="text-base font-semibold tabular-nums" />
-                <NumberFieldIncrement className="h-full" />
+              <NumberFieldGroup className="h-12">
+                <NumberFieldDecrement className="h-full w-12" />
+                <NumberFieldInput
+                  aria-label={W.goal}
+                  className="text-2xl font-extrabold tabular-nums md:text-2xl"
+                />
+                <NumberFieldIncrement className="h-full w-12" />
               </NumberFieldGroup>
             </NumberField>
-            <FieldDescription>{W.goalHint}</FieldDescription>
-          </Field>
-          <SwitchRow
-            id="card-welcome"
-            label={W.welcome}
-            help={W.welcomeHint}
-            checked={rule.welcomeStamps === 1}
-            onCheckedChange={(on) => setRule({ welcomeStamps: on ? 1 : 0 })}
-          />
-        </div>
-      </section>
-
-      <section className={`${SECTION} lg:col-span-3 lg:col-start-1`} aria-labelledby="reward-title">
-        <h2 id="reward-title" className="text-base font-bold">
-          {W.rewardTitle}
-        </h2>
-        {/* Radio cards, the kit c-radio-group-7 pattern, like the add-on Rule cards. */}
-        <RadioGroup
-          value={reward.kind}
-          onValueChange={(value) => {
-            const kind = REWARD_KINDS.find((k) => k === value);
-            if (kind) pickKind(kind);
-          }}
-          aria-label={W.rewardLabel}
-          className="grid w-full gap-2 sm:grid-cols-3"
-        >
-          {REWARD_KINDS.map((kind) => {
-            const [title, desc] = W.kind[kind];
-            const id = `reward-${kind}`;
-            return (
-              <FieldLabel key={kind} htmlFor={id}>
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <FieldTitle>{title}</FieldTitle>
-                    <FieldDescription>{desc}</FieldDescription>
-                  </FieldContent>
-                  <RadioGroupItem value={kind} id={id} />
-                </Field>
-              </FieldLabel>
-            );
-          })}
-        </RadioGroup>
-
-        {reward.kind === 'discount' ? (
-          <Field data-invalid={problems.amount || undefined} className="sm:max-w-60">
-            <FieldLabel htmlFor="reward-amount">{W.amount}</FieldLabel>
-            <PesoInput
-              id="reward-amount"
-              value={reward.amount ?? 0}
-              onChange={(amount) =>
-                setReward({ amount, title: W.discountTitle(formatPeso(amount)) })
-              }
-            />
-            {problems.amount ? <FieldError>{W.amountNeeded}</FieldError> : null}
-          </Field>
-        ) : null}
-
-        {reward.kind === 'free_item' ? (
-          activeItems.length === 0 ? (
-            <Notice tone="warning" icon={<InfoIcon className="size-4" />}>
-              {W.noItems(catalog)}
-            </Notice>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={problems.item || undefined}>
-                <FieldLabel htmlFor="reward-item">{W.item(catalog)}</FieldLabel>
-                <Select
-                  value={reward.itemId}
-                  onValueChange={(value) => {
-                    const item = activeItems.find((i) => i.id === value);
-                    if (item) setReward(freeItemReward(item, null, reward));
-                  }}
-                >
-                  <SelectTrigger
-                    id="reward-item"
-                    className="w-full bg-card text-base md:text-sm data-size-default:h-11 md:data-size-default:h-9"
-                  >
-                    <SelectValue placeholder={W.itemPlaceholder}>
-                      {(value: unknown) =>
-                        items.find((i) => i.id === value)?.name ?? W.itemPlaceholder
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {activeItems.map((item) => (
-                      <SelectItem key={item.id} value={item.id} className="min-h-11 md:min-h-8">
-                        {item.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {problems.item ? <FieldError>{W.itemNeeded}</FieldError> : null}
-              </Field>
-              {pickedItem && pickedItem.variants.length > 1 ? (
-                <Field>
-                  <FieldLabel htmlFor="reward-variant">{W.variant}</FieldLabel>
-                  <Select
-                    value={reward.variantId}
-                    onValueChange={(value) => {
-                      if (typeof value === 'string')
-                        setReward(freeItemReward(pickedItem, value, reward));
-                    }}
-                  >
-                    <SelectTrigger
-                      id="reward-variant"
-                      className="w-full bg-card text-base md:text-sm data-size-default:h-11 md:data-size-default:h-9"
-                    >
-                      <SelectValue>
-                        {(value: unknown) => {
-                          const v = pickedItem.variants.find((x) => x.id === value);
-                          return v ? variantLabel(v) : '';
-                        }}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {pickedItem.variants.map((v) => (
-                        <SelectItem key={v.id} value={v.id} className="min-h-11 md:min-h-8">
-                          {variantLabel(v)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              ) : null}
-              <p className="text-sm text-muted-foreground sm:col-span-2">{W.itemGuard(catalog)}</p>
-              {pickedItem ? (
-                <div className="flex items-center gap-3 sm:col-span-2">
-                  <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted text-muted-foreground">
-                    {prizePhotoSrc(reward.image) ? (
-                      <img
-                        src={prizePhotoSrc(reward.image) ?? undefined}
-                        alt=""
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <ImageIcon className="size-5" aria-hidden />
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground">{W.itemPhoto(catalog)}</p>
-                </div>
-              ) : null}
-            </div>
-          )
-        ) : null}
-
-        {reward.kind === 'custom' ? (
-          <div className="flex flex-col gap-4">
-            <Field data-invalid={problems.title || undefined}>
-              <FieldLabel htmlFor="reward-name">{W.prizeName}</FieldLabel>
-              <Input
-                id="reward-name"
-                value={reward.title}
-                maxLength={60}
-                placeholder={W.prizeNamePlaceholder}
-                onChange={(e) => setReward({ title: e.target.value })}
-                className="h-11 text-base md:h-9 md:text-sm"
-              />
-              {problems.title ? <FieldError>{W.prizeNameNeeded}</FieldError> : null}
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="reward-body">{W.prizeBody}</FieldLabel>
-              <Textarea
-                id="reward-body"
-                value={reward.description ?? ''}
-                maxLength={200}
-                rows={2}
-                placeholder={W.prizeBodyPlaceholder}
-                onChange={(e) => setReward({ description: e.target.value || null })}
-                className="text-base md:text-sm"
-              />
-            </Field>
-            <ImageUploadRow
-              id="reward-photo"
-              kind="item"
-              maxSide={PRIZE_SIDE}
-              label={W.prizePhoto}
-              help={W.prizePhotoHelp}
-              pickLabel={W.prizePhotoPick}
-              src={prizePhotoSrc(reward.image)}
-              shape="rounded"
-              crop={{ aspect: 1, side: PRIZE_SIDE, minSide: 400 }}
-              frame={{ shape: 'square', minSide: 400 }}
-              disabled={!online}
-              onUploaded={(upload) =>
-                setReward({ image: upload.sample ? upload.preview : upload.ref })
-              }
-              onRemove={() => setReward({ image: null })}
-            />
-            <SwitchRow
-              id="reward-limited"
-              label={W.limited}
-              help={W.limitedHint}
-              checked={reward.quantityTotal !== null}
-              onCheckedChange={(on) => {
-                const total = Math.max(held, card.reward.quantityTotal ?? 20);
-                setReward(
-                  on
-                    ? { quantityTotal: total, quantityLeft: total - held }
-                    : { quantityTotal: null, quantityLeft: null },
-                );
-              }}
-            />
-            {reward.quantityTotal !== null ? (
-              <Field data-invalid={piecesError ? true : undefined}>
-                <FieldLabel htmlFor="reward-pieces">{W.pieces}</FieldLabel>
-                <NumberField
-                  id="reward-pieces"
-                  value={reward.quantityTotal}
-                  min={Math.max(1, held)}
-                  max={PIECES_MAX}
-                  onValueChange={(value) => {
-                    if (value === null || Number.isNaN(value)) return;
-                    const total = Math.min(PIECES_MAX, Math.max(1, held, value));
-                    setReward({ quantityTotal: total, quantityLeft: total - held });
-                  }}
-                  className="w-44"
-                >
-                  <NumberFieldGroup className="h-11 md:h-9">
-                    <NumberFieldDecrement className="h-full" />
-                    <NumberFieldInput className="text-base font-semibold tabular-nums" />
-                    <NumberFieldIncrement className="h-full" />
-                  </NumberFieldGroup>
-                </NumberField>
-                <FieldDescription>{W.piecesHeld(held)}</FieldDescription>
-                {piecesError ? <FieldError>{piecesError}</FieldError> : null}
-              </Field>
-            ) : null}
-            <SwitchRow
-              id="reward-one"
-              label={W.onePerCustomer}
-              help={W.onePerCustomerHint}
-              checked={reward.onePerCustomer}
-              onCheckedChange={(onePerCustomer) => setReward({ onePerCustomer })}
+            <ChoiceChips
+              label={W.goalQuick}
+              value={String(rule.stampsNeeded)}
+              onChange={(value) => setRule({ stampsNeeded: Number(value) })}
+              choices={GOAL_PICKS.map((n) => ({
+                value: String(n),
+                label: n,
+                ariaLabel: W.goalPick(n),
+              }))}
+              className="w-auto"
+              itemClassName="min-w-11 tabular-nums"
             />
           </div>
-        ) : null}
-      </section>
+        </StepCard>
+        <EarnStep rule={rule} onChange={setRule} />
+        {desktop ? null : cost}
+      </div>
 
       <ActionBar
         open={dirty}
@@ -621,6 +284,7 @@ function StampCardEditor({
             onClick={() => {
               setDraft(saved);
               setServerErrors({});
+              setRound((n) => n + 1);
             }}
           >
             {W.discard}
@@ -641,8 +305,91 @@ function StampCardEditor({
   );
 }
 
+/** Step 3: the smallest order, how often, and the welcome stamp. */
+function EarnStep({
+  rule,
+  onChange,
+}: {
+  rule: StampRule;
+  onChange: (patch: Partial<StampRule>) => void;
+}) {
+  const isPick = MIN_PICKS.some((pick) => pick === rule.minOrderTotal);
+  const [other, setOther] = React.useState(!isPick);
+  const typing = other || !isPick;
+  return (
+    <StepCard step={3} title={W.earnTitle}>
+      <Field>
+        <FieldTitle id="card-min-label">{W.minOrder}</FieldTitle>
+        <ChoiceChips
+          label={W.minOrder}
+          labelledBy="card-min-label"
+          value={typing ? OTHER : String(rule.minOrderTotal)}
+          onChange={(value) => {
+            setOther(value === OTHER);
+            if (value !== OTHER) onChange({ minOrderTotal: Number(value) });
+          }}
+          choices={[
+            ...MIN_PICKS.map((pick) => ({
+              value: String(pick),
+              label: pick === 0 ? W.minOrderAny : formatPeso(pick),
+            })),
+            { value: OTHER, label: W.minOrderOther, className: 'border-dashed' },
+          ]}
+        />
+        {typing ? (
+          <div className="flex flex-col gap-2 rounded-xl bg-muted/40 p-3">
+            <FieldLabel htmlFor="card-min">{W.minOrderType}</FieldLabel>
+            <PesoInput
+              id="card-min"
+              value={rule.minOrderTotal}
+              placeholder={W.minOrderAny}
+              onChange={(minOrderTotal) => onChange({ minOrderTotal })}
+              className="sm:w-48"
+            />
+          </div>
+        ) : null}
+        <FieldDescription>{W.minOrderHint}</FieldDescription>
+      </Field>
+      <Field>
+        <FieldTitle id="card-cap-label">{W.cap}</FieldTitle>
+        <ChoiceChips
+          label={W.cap}
+          labelledBy="card-cap-label"
+          value={rule.period ?? NO_CAP}
+          onChange={(value) => {
+            const period = STAMP_PERIODS.find((p) => p === value);
+            onChange(
+              period
+                ? { period, maxEarned: rule.maxEarned ?? 1 }
+                : { period: null, maxEarned: null },
+            );
+          }}
+          choices={[
+            ...STAMP_PERIODS.map((p) => ({
+              value: p,
+              label: W.capOption(rule.maxEarned ?? 1, p),
+            })),
+            { value: NO_CAP, label: W.capNone },
+          ]}
+        />
+        <FieldDescription>{W.capHint}</FieldDescription>
+      </Field>
+      <div className="border-t pt-4">
+        <SwitchLine
+          id="card-welcome"
+          icon={<SparklesIcon className="size-5" />}
+          label={W.welcome}
+          help={W.welcomeHint}
+          checked={rule.welcomeStamps === 1}
+          onCheckedChange={(on) => onChange({ welcomeStamps: on ? 1 : 0 })}
+        />
+      </div>
+    </StepCard>
+  );
+}
+
 /** On, Paused, Off: saved as soon as it is picked, with Undo (T60). */
-function StatusSection({ status, online }: { status: StampCardStatus; online: boolean }) {
+function StatusSwitch({ status, online }: { status: StampCardStatus; online: boolean }) {
   const setStatus = useSetStampCardStatus();
   const change = (to: StampCardStatus, from: StampCardStatus) => {
     setStatus
@@ -667,35 +414,15 @@ function StatusSection({ status, online }: { status: StampCardStatus; online: bo
       .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
   };
   return (
-    <section className={`${SECTION} lg:col-span-3 lg:col-start-1`} aria-labelledby="status-title">
-      <h2 id="status-title" className="text-base font-bold">
-        {W.statusTitle}
-      </h2>
-      <ToggleGroup
-        value={[status]}
-        onValueChange={(value) => {
-          const to = STAMP_CARD_STATUSES.find((s) => s === value[0]);
-          if (to && to !== status) change(to, status);
-        }}
-        aria-label={W.statusLabel}
-        disabled={!online || setStatus.isPending}
-        spacing={1.5}
-        className="w-full"
-      >
-        {(['on', 'paused', 'off'] as const).map((s) => {
-          const Icon = STATUS_ICON[s];
-          return (
-            <ToggleGroupItem key={s} value={s} className={CHIP}>
-              <Icon aria-hidden="true" />
-              {W.status[s]}
-            </ToggleGroupItem>
-          );
-        })}
-      </ToggleGroup>
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {W.statusLine[status]}
-      </p>
-    </section>
+    <ChoiceChips
+      look="segments"
+      label={W.statusLabel}
+      value={status}
+      onChange={(to) => change(to, status)}
+      disabled={!online || setStatus.isPending}
+      choices={STATUSES.map((s) => ({ value: s, label: W.status[s] }))}
+      className="xl:w-64"
+    />
   );
 }
 
@@ -718,7 +445,10 @@ function Preview({
     rule.minOrderTotal > 0
       ? words.rewards.rule(formatPeso(rule.minOrderTotal), cap)
       : words.rewards.ruleNoMin(cap);
-  const title = reward.title.trim() || W.prizeNamePlaceholder;
+  const title =
+    reward.kind === 'free_item' && reward.itemId === null
+      ? W.yourPrize
+      : reward.title.trim() || W.prizeNamePlaceholder;
   const card = (
     <StampCard
       needed={goal}
@@ -749,45 +479,25 @@ function Preview({
       <div className={status === 'off' ? 'opacity-60' : undefined}>
         <ShopLookTheme look={look}>{card}</ShopLookTheme>
       </div>
-    </div>
-  );
-}
-
-function SwitchRow({
-  id,
-  label,
-  help,
-  checked,
-  onCheckedChange,
-}: {
-  id: string;
-  label: string;
-  help: string;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="space-y-0.5">
-        <Label htmlFor={id} className="text-sm font-semibold">
-          {label}
-        </Label>
-        <p className="text-sm text-muted-foreground">{help}</p>
-      </div>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {W.statusLine[status]}
+      </p>
     </div>
   );
 }
 
 function EditorSkeleton() {
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:gap-6" aria-hidden="true">
-      <div className="flex flex-col gap-4 lg:col-span-3">
-        <Skeleton className="h-32 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
-        <Skeleton className="h-56 w-full rounded-xl" />
+    <div
+      className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:gap-5 xl:grid-cols-3"
+      aria-hidden="true"
+    >
+      <Skeleton className="h-64 w-full rounded-2xl lg:order-last lg:col-span-2 xl:col-span-1" />
+      <div className="flex flex-col gap-4 lg:col-span-3 xl:col-span-2">
+        <Skeleton className="h-80 w-full rounded-2xl" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
       </div>
-      <Skeleton className="h-80 w-full rounded-xl lg:col-span-2" />
     </div>
   );
 }

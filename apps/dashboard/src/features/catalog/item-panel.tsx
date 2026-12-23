@@ -14,11 +14,13 @@ import { BigSwitch } from '@smartapp/ui/compositions/big-switch';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
+import { CategoryMark } from '@/app/catalog/category-mark';
 import { isItemSoldOut } from '@/app/catalog/sold-out';
 import { CatalogPhoto } from './catalog-photo.js';
 import type { ItemActions } from './components/item-actions.js';
 import { ItemMenu } from './components/item-menu.js';
 import { ItemStatusBadges } from './item-row.js';
+import { PrizeNotice } from './prize.js';
 
 const W = catalogWords;
 
@@ -28,6 +30,8 @@ export interface ItemPanelProps {
   categories: readonly Category[];
   groups: readonly OptionGroup[];
   actions: ItemActions;
+  // The item members win with their stamps.
+  prizeId: string | null;
   online: boolean;
   // Beside the list on a wide laptop instead of over the page.
   docked?: boolean | undefined;
@@ -110,6 +114,7 @@ function PanelBody({
   categories,
   groups,
   actions,
+  prizeId,
   online,
 }: Omit<ItemPanelProps, 'item' | 'docked' | 'onClose'> & { item: OwnerItem }) {
   const soldOut = isItemSoldOut(item);
@@ -120,8 +125,8 @@ function PanelBody({
   const pairs = item.pairingIds
     .map((id) => items.find((i) => i.id === id)?.name)
     .filter((name) => name !== undefined);
+  const category = categories.find((c) => c.id === item.categoryId);
   const facts = [
-    [W.categoryLabel, categories.find((c) => c.id === item.categoryId)?.name],
     [W.sectionAddOns, addOns.join(', ')],
     [W.goesWith, pairs.join(', ')],
     [W.dailyLimitFact, item.dailyLimit === null ? undefined : String(item.dailyLimit)],
@@ -129,11 +134,19 @@ function PanelBody({
   return (
     <div className="flex flex-col gap-4 px-4 pb-4">
       <div className="flex flex-col gap-2">
+        {category ? (
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <CategoryMark icon={category.icon} />
+            <span className="min-w-0 truncate">{category.name}</span>
+          </p>
+        ) : null}
         <p className="text-sm text-muted-foreground">{item.description || W.noDescription}</p>
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           <ItemStatusBadges item={item} soldOut={false} />
         </div>
       </div>
+
+      {item.id === prizeId ? <PrizeNotice /> : null}
 
       <Prices item={item} onEdit={() => actions.edit(item)} />
 

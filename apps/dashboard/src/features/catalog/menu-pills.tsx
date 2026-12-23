@@ -4,6 +4,7 @@ import { catalogWords, type Category, type ShopKind } from '@smartapp/core';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { useScrollerRecheck } from '@smartapp/ui/hooks/use-scroller-recheck';
+import { CategoryMark } from '@/app/catalog/category-mark';
 import type { CatalogFilter } from './tabs.js';
 
 /** One category, or one state of the items (all, sold out, hidden, archived). */
@@ -57,6 +58,7 @@ export function MenuPills({
     .filter((c) => (counts.get(c.id) ?? 0) > 0)
     .map((c) => (
       <ToggleGroupItem key={c.id} value={`${CAT}${c.id}`} className={PILL}>
+        <CategoryMark icon={c.icon} />
         {c.name}
         <span className="text-muted-foreground tabular-nums">{counts.get(c.id)}</span>
       </ToggleGroupItem>

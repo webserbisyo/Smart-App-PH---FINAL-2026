@@ -2,8 +2,9 @@ import * as React from 'react';
 import { ShoppingBagIcon } from 'lucide-react';
 import { imageUrl, manilaParts, newsWords } from '@smartapp/core';
 import { Avatar, AvatarFallback, AvatarImage } from '@smartapp/ui/components/avatar';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
+import { Button } from '@smartapp/ui/components/button';
 import { useStorefront } from '@smartapp/data';
+import { CHOICE_CHIP, ChoiceChips } from '@/app/choice-chips';
 import { env } from '@/app/env';
 import { useShop } from '@/app/shop';
 import { cn } from 'cn';
@@ -32,9 +33,6 @@ const MONTHS = [
   'November',
   'December',
 ] as const;
-const CHIP =
-  'h-10 rounded-full border border-border bg-card px-3 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-8';
-
 export type PreviewPhone = 'android' | 'ios';
 
 /** A saved photo ref, or a photo picked on this device (a blob or data address). */
@@ -88,12 +86,12 @@ export function NewsCard({ title, body, photo, phone, pulled = false }: NewsCard
   const src = newsPhotoSrc(photo, 640);
   if (phone === 'ios') {
     return (
-      <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 flex items-start gap-2.5 rounded-2xl bg-card/90 p-3 text-card-foreground shadow-sm ring-1 ring-foreground/8">
+      <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 flex items-start gap-2.5 rounded-2xl bg-paper p-3 text-paper-foreground shadow-sm ring-1 ring-foreground/8">
         <ShopIcon className="size-9" />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-baseline justify-between gap-2">
             <span className="line-clamp-1 text-sm font-semibold">{t}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{W.nowWord}</span>
+            <span className="shrink-0 text-xs opacity-70">{W.nowWord}</span>
           </div>
           <p className="line-clamp-4 text-sm break-words">{b}</p>
         </div>
@@ -101,8 +99,8 @@ export function NewsCard({ title, body, photo, phone, pulled = false }: NewsCard
     );
   }
   return (
-    <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 flex flex-col gap-1 rounded-3xl bg-card/90 p-3 text-card-foreground shadow-sm ring-1 ring-foreground/8">
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 flex flex-col gap-1 rounded-3xl bg-paper p-3 text-paper-foreground shadow-sm ring-1 ring-foreground/8">
+      <div className="flex items-center gap-1.5 text-xs opacity-70">
         <span className="flex size-4.5 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <ShoppingBagIcon aria-hidden="true" className="size-2.5" />
         </span>
@@ -115,7 +113,7 @@ export function NewsCard({ title, body, photo, phone, pulled = false }: NewsCard
           <span className="line-clamp-1 text-sm font-semibold">{t}</span>
           <p
             className={cn(
-              'text-sm break-words text-muted-foreground',
+              'text-sm break-words opacity-80',
               pulled ? 'line-clamp-4' : 'line-clamp-1',
             )}
           >
@@ -135,6 +133,28 @@ export function NewsCard({ title, body, photo, phone, pulled = false }: NewsCard
   );
 }
 
+/** One automatic message the way a phone shows it: the shop's icon, its name and the words (T200). */
+export function PushSample({ body, off = false }: { body: string; off?: boolean }) {
+  const shop = useShop();
+  return (
+    <div
+      className={cn(
+        'flex items-start gap-2.5 rounded-2xl bg-paper p-3 text-paper-foreground shadow-sm ring-1 ring-foreground/8',
+        off && 'opacity-50',
+      )}
+    >
+      <ShopIcon className="size-9" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="line-clamp-1 text-sm font-bold">{shop.name}</span>
+          <span className="shrink-0 text-xs opacity-70">{W.nowWord}</span>
+        </div>
+        <p className="text-sm break-words">{body}</p>
+      </div>
+    </div>
+  );
+}
+
 /** A lock screen with the live Manila clock and the news on it. */
 export function LockScreen({
   children,
@@ -147,7 +167,7 @@ export function LockScreen({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 overflow-hidden rounded-4xl bg-invert px-3 pt-5 pb-6 text-invert-foreground',
+        'flex flex-col gap-3 overflow-hidden rounded-4xl border-8 border-muted bg-primary-soft px-2.5 pt-5 pb-6 text-foreground',
         className,
       )}
     >
@@ -172,41 +192,37 @@ export interface NewsPreviewProps {
 /** The composer's preview: Android first (most of our customers' phones), iPhone, and Android pulled down. */
 export function NewsPreview({ title, body, photo, className }: NewsPreviewProps) {
   const [phone, setPhone] = React.useState<PreviewPhone>('android');
-  const [pulled, setPulled] = React.useState(false);
+  // Pulled down first: it is the one that shows the photo and the whole message.
+  const [pulled, setPulled] = React.useState(true);
   return (
-    <div className={cn('flex flex-col gap-2.5', className)}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <ToggleGroup
-          value={[phone]}
-          onValueChange={(next) => {
-            if (next[0] === 'android' || next[0] === 'ios') setPhone(next[0]);
-          }}
-          aria-label={W.preview}
-          spacing={1.5}
-        >
-          <ToggleGroupItem value="android" className={CHIP}>
-            {W.android}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="ios" className={CHIP}>
-            {W.ios}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        {phone === 'android' ? (
-          <ToggleGroup
-            value={pulled ? ['pulled'] : []}
-            onValueChange={(next) => setPulled(next.includes('pulled'))}
-            aria-label={W.pulled}
-          >
-            <ToggleGroupItem value="pulled" className={CHIP}>
-              {W.pulled}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        ) : null}
-      </div>
+    <div className={cn('flex flex-col gap-3', className)}>
+      <ChoiceChips
+        look="segments"
+        label={W.preview}
+        value={phone}
+        onChange={setPhone}
+        choices={[
+          { value: 'android', label: W.android },
+          { value: 'ios', label: W.ios },
+        ]}
+      />
       <LockScreen>
         <NewsCard title={title} body={body} photo={photo} phone={phone} pulled={pulled} />
       </LockScreen>
-      <p className="text-xs text-muted-foreground">{W.previewNote[phone]}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 text-xs text-muted-foreground">{W.previewNote[phone]}</p>
+        {phone === 'android' ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={pulled}
+            onClick={() => setPulled((on) => !on)}
+            className={cn(CHOICE_CHIP, 'h-11 md:h-9')}
+          >
+            {W.pulled}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

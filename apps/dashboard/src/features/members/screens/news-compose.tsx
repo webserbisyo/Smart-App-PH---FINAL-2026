@@ -1,11 +1,14 @@
 import * as React from 'react';
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
 import {
-  BellIcon,
-  LockIcon,
-  TriangleAlertIcon,
+  ArrowLeftIcon,
   ClockIcon,
+  LockIcon,
+  PackageIcon,
   SendIcon,
+  SmartphoneIcon,
+  TriangleAlertIcon,
+  UsersIcon,
   WifiOffIcon,
 } from 'lucide-react';
 import {
@@ -13,8 +16,6 @@ import {
   newsRemoveWords,
   NEWS_AUDIENCES,
   NEWS_BODY_MAX,
-  NEWS_LINK_KINDS,
-  NEWS_STARTERS,
   NEWS_TITLE_MAX,
   NEWS_WEEK_LIMIT,
   actionWords,
@@ -23,6 +24,7 @@ import {
   formatClock,
   formatManila,
   isQuietTime,
+  itemPriceLabel,
   manilaDate,
   manilaParts,
   manilaToDate,
@@ -31,8 +33,10 @@ import {
   newsSendBlock,
   newsWords,
   outOfQuiet,
+  receiptDate,
   type NewsAudience,
   type NewsLink,
+  type NewsLinkKind,
   type NewsOverview,
   type NewsStarter,
   type OwnerItem,
@@ -58,29 +62,41 @@ import {
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
 import { Button } from '@smartapp/ui/components/button';
-import { Field, FieldDescription, FieldLabel } from '@smartapp/ui/components/field';
+import { Field, FieldDescription, FieldLabel, FieldTitle } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
-import { NativeSelect, NativeSelectOption } from '@smartapp/ui/components/native-select';
-import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
+import {
+  Stepper,
+  StepperItem,
+  StepperNav,
+  StepperTitle,
+  StepperTrigger,
+} from '@smartapp/ui/components/reui/stepper';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Textarea } from '@smartapp/ui/components/textarea';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { ItemPicker } from '@/app/catalog/item-picker';
+import { ChoiceChips, type Choice } from '@/app/choice-chips';
 import { ImageUploadRow } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
+import { PageBar } from '@/app/shell/page-bar';
+import { PhoneActions } from '@/app/shell/phone-title';
+import { useShop } from '@/app/shop';
 import { currentSupport } from '@/app/support';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { cn } from 'cn';
+import { StepCard } from '../card-parts.js';
 import { NewsPreview, newsPhotoSrc } from '../news-preview.js';
+import { StarterTiles } from '../news-starters.js';
 
 const W = newsWords.compose;
 const NW = newsWords;
-const CHIP =
-  'h-10 gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-9';
-const CARD_PICK =
-  'flex min-h-16 flex-col items-start gap-0.5 rounded-xl border bg-card p-3 text-left has-data-checked:border-primary has-data-checked:ring-2 has-data-checked:ring-primary/20';
+const LINKS = ['item', 'home', 'rewards'] as const satisfies readonly NewsLinkKind[];
+const PICK = 'pick';
+const BEST = 'best:';
+type StepNo = 1 | 2 | 3;
 
 type When = 'now' | 'pick' | `best:${string}`;
 
@@ -113,6 +129,8 @@ function fillStarter(
   itemId: string | null,
 ): Form {
   const item = items.find((i) => i.id === itemId) ?? items[0];
+  // Reward waiting and 1 stamp to go pick their own group; leaving them goes back to everyone.
+  const audience = base.audience === base.starter ? 'everyone' : base.audience;
   const reward = card?.reward.title ?? membersWords.tabs.prizes;
   const goal = card?.rule.stampsNeeded ?? 8;
   const F = W.fill;
@@ -125,7 +143,7 @@ function fillStarter(
         body: F.itemBody(item?.name ?? '', (item?.description ?? '').split('.')[0] ?? ''),
         photo: item?.photos[0] ?? null,
         link: { kind: 'item', itemId: item?.id ?? null },
-        audience: base.audience,
+        audience,
       };
     case 'open':
       return {
@@ -135,6 +153,7 @@ function fillStarter(
         body: F.openBody,
         photo: null,
         link: { kind: 'home', itemId: null },
+        audience,
       };
     case 'deal':
       return {
@@ -144,6 +163,7 @@ function fillStarter(
         body: F.dealBody,
         photo: null,
         link: { kind: 'home', itemId: null },
+        audience,
       };
     case 'ready':
       return {
@@ -173,6 +193,7 @@ function fillStarter(
         body: '',
         photo: null,
         link: { kind: 'home', itemId: null },
+        audience,
       };
   }
 }
@@ -191,14 +212,19 @@ function bestTag(clock: string): string {
 }
 
 /**
- * Write news (/members/news/new, decision T106): a starter, title and message with counters, a photo, where a
- * tap opens, who gets it with live phone counts, when, a test to the owner's phone, and a live Android and
- * iPhone preview. Opens filled in from Menu (?item=), a member group (?audience=), a draft (?id=) or a copy.
+ * Write news (/members/news/new, decisions T106, T200): the message, who gets it and when, with a live
+ * Android and iPhone preview. One screen on a laptop, three steps on a phone (Message, Who and when, Check).
+ * Opens filled in from the News page (?starter=), Menu (?item=), a member group (?audience=), a draft (?id=)
+ * or a copy.
  */
 export function NewsComposeScreen() {
-  const search: { item?: string; audience?: NewsAudience; id?: string; copy?: string } = useSearch({
-    strict: false,
-  });
+  const search: {
+    item?: string;
+    audience?: NewsAudience;
+    starter?: NewsStarter;
+    id?: string;
+    copy?: string;
+  } = useSearch({ strict: false });
   const sourceId = search.id ?? search.copy ?? null;
   const source = useNews(sourceId);
   const overview = useNewsOverview();
@@ -249,6 +275,7 @@ export function NewsComposeScreen() {
       copying={search.copy && source.data ? source.data : null}
       startItem={search.item ?? null}
       startAudience={search.audience ?? null}
+      starter={search.starter ?? null}
     />
   );
 }
@@ -261,6 +288,7 @@ function Composer({
   copying,
   startItem,
   startAudience,
+  starter,
 }: {
   overview: NewsOverview;
   items: OwnerItem[];
@@ -269,6 +297,7 @@ function Composer({
   copying: OwnerNews | null;
   startItem: string | null;
   startAudience: NewsAudience | null;
+  starter: NewsStarter | null;
 }) {
   const navigate = useNavigate();
   const online = useOnlineStatus();
@@ -278,7 +307,12 @@ function Composer({
   const saveAction = useAsyncAction();
   const sendAction = useAsyncAction();
   const [now] = React.useState(() => new Date());
-  const [view, setView] = React.useState<'write' | 'preview'>('write');
+  const [step, setStep] = React.useState<StepNo>(1);
+  const [picking, setPicking] = React.useState(false);
+  const { kind: shopKind } = useShop();
+  const formFactor = useFormFactor();
+  const desktop = formFactor === 'desktop';
+  const isPhone = formFactor === 'phone';
   const [confirming, setConfirming] = React.useState(false);
   const leaving = React.useRef(false);
 
@@ -310,11 +344,19 @@ function Composer({
       };
     }
     if (startItem) return fillStarter('item', blank, items, card, startItem);
+    if (starter) return fillStarter(starter, blank, items, card, null);
     if (startAudience === 'ready') return fillStarter('ready', blank, items, card, null);
     if (startAudience === 'almost') return fillStarter('almost', blank, items, card, null);
     if (startAudience) return blank;
     return fillStarter('item', blank, items, card, null);
-  }, [editing, copying, startItem, startAudience, items, card, now]);
+  }, [editing, copying, startItem, startAudience, starter, items, card, now]);
+
+  // The page's own scroller goes back to the top with each step.
+  const topRef = React.useRef<HTMLDivElement>(null);
+  const goTo = (next: StepNo) => {
+    setStep(next);
+    topRef.current?.scrollIntoView({ block: 'start' });
+  };
 
   const [form, setForm] = React.useState<Form>(initial);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
@@ -339,7 +381,7 @@ function Composer({
   const at: Date | null =
     form.when === 'now'
       ? outOfQuiet(now, mode)
-      : form.when === 'pick'
+      : form.when === PICK
         ? /^\d{4}-\d{2}-\d{2}$/.test(form.day) && /^\d{2}:\d{2}$/.test(form.time)
           ? manilaToDate(form.day, form.time)
           : null
@@ -365,6 +407,21 @@ function Composer({
   const bodyBlocked = hasBlockedNewsWord(form.body);
   const wordsOk = !titleBlocked && !bodyBlocked;
   const linkOk = form.link.kind !== 'item' || items.some((i) => i.id === form.link.itemId);
+  // What is still missing, in the order of the page; said beside the button it holds back (T200).
+  const M = W.missing;
+  const messageStop =
+    form.title.trim() === ''
+      ? M.title
+      : form.body.trim() === ''
+        ? M.body
+        : !wordsOk
+          ? M.blocked
+          : titleLen > NEWS_TITLE_MAX || bodyLen > NEWS_BODY_MAX
+            ? M.tooLong
+            : !linkOk
+              ? M.item
+              : null;
+  const whoStop = phones === 0 ? M.phones : whenProblem;
   const canSend =
     online &&
     !helping &&
@@ -384,6 +441,18 @@ function Composer({
     form.body.trim().length > 0 &&
     titleLen <= NEWS_TITLE_MAX &&
     bodyLen <= NEWS_BODY_MAX;
+
+  // Another item under "New on the menu" takes its words and photo along, unless they were changed by hand.
+  const pickItem = (item: OwnerItem) => {
+    const filled = fillStarter('item', form, items, card, form.link.itemId);
+    const untouched =
+      form.starter === 'item' &&
+      form.title === filled.title &&
+      form.body === filled.body &&
+      form.photo === filled.photo;
+    if (untouched) setForm(fillStarter('item', form, items, card, item.id));
+    else set({ link: { kind: 'item', itemId: item.id } });
+  };
 
   const input = (mode: 'draft' | 'now' | 'later') => ({
     id: editing?.id ?? null,
@@ -439,343 +508,385 @@ function Composer({
     );
   };
 
-  const preview = <NewsPreview title={form.title} body={form.body} photo={form.photo} />;
   const left = overview.audiences.length > 0 ? Math.max(0, NEWS_WEEK_LIMIT - overview.weekUsed) : 0;
-  const sendLabel = later ? W.schedule : W.sendNow(NW.phones(phones));
+  const sendLabel = later ? W.scheduleFor(NW.phones(phones)) : W.sendNow(NW.phones(phones));
+  const linkItem = items.find((i) => i.id === form.link.itemId);
 
-  return (
-    <div className="flex min-h-full flex-col">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3 md:px-6">
-        <h1 className="sr-only text-lg font-bold md:not-sr-only">
-          {editing ? W.editTitle : W.title}
-        </h1>
-        <span className="text-sm text-muted-foreground">
-          {NW.phones(phones)} · {NW.audience[form.audience]}
-        </span>
-      </div>
+  const weekLine = testing ? NW.stats.weekTestingLine : NW.stats.weekLeft(left);
+  const draftButton = (
+    <AsyncButton
+      variant={isPhone ? 'ghost' : 'outline'}
+      className={cn('h-11 px-4 font-semibold', isPhone && 'px-3 text-primary')}
+      status={saveAction.status}
+      busyLabel={actionWords.saving}
+      doneLabel={actionWords.saved}
+      disabled={!canDraft}
+      onClick={() => void onDraft()}
+    >
+      {W.save}
+    </AsyncButton>
+  );
+  const sendButton = (
+    <Button
+      className="h-12 min-w-0 flex-1 gap-2 text-base font-bold"
+      disabled={!canSend}
+      onClick={() => setConfirming(true)}
+    >
+      {later ? <ClockIcon aria-hidden="true" /> : <SendIcon aria-hidden="true" />}
+      <span className="truncate">{sendLabel}</span>
+    </Button>
+  );
 
-      <div className="px-4 pt-3 lg:hidden">
-        <ToggleGroup
-          value={[view]}
-          onValueChange={(next) => {
-            if (next[0] === 'write' || next[0] === 'preview') setView(next[0]);
-          }}
-          aria-label={W.preview}
-          spacing={1.5}
-        >
-          <ToggleGroupItem value="write" className={CHIP}>
-            {W.writeTab}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="preview" className={CHIP}>
-            {W.previewTab}
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
+  const message = (
+    <Part step={1} title={W.steps.message} desktop={desktop} hidden={!desktop && step !== 1}>
+      <StarterTiles
+        kind={shopKind}
+        value={form.starter}
+        onPick={(picked) => setForm(fillStarter(picked, form, items, card, form.link.itemId))}
+      />
+      <ImageUploadRow
+        id="news-photo"
+        kind="news_photo"
+        maxSide={1200}
+        label={W.photoLabel}
+        help={W.photoHelp}
+        src={newsPhotoSrc(form.photo, 640)}
+        onUploaded={(upload) => set({ photo: upload.sample ? upload.preview : upload.ref })}
+        onRemove={() => set({ photo: null })}
+        shape="rounded"
+        // T156: Android shows a news photo at about 2:1 when pulled down, so crop it to that.
+        crop={{ aspect: 2, side: 1200, minSide: 600 }}
+        frame={{ shape: 'wide', minSide: 600 }}
+        disabled={!online}
+        cover
+      />
 
-      <div className="mx-auto grid w-full max-w-6xl flex-1 items-start gap-6 px-4 pt-4 pb-32 md:px-6 lg:grid-cols-3 lg:pb-8">
-        <div
-          className={cn(
-            'flex min-w-0 flex-col gap-5 lg:col-span-2',
-            view === 'preview' && 'hidden lg:flex',
+      <Field>
+        <FieldLabel htmlFor="news-title">{W.titleLabel}</FieldLabel>
+        <Input
+          id="news-title"
+          value={form.title}
+          maxLength={NEWS_TITLE_MAX + 20}
+          placeholder={W.titlePlaceholder}
+          aria-invalid={titleLen > NEWS_TITLE_MAX || titleBlocked}
+          onChange={(e) => set({ title: e.target.value })}
+          className="h-11 text-base"
+        />
+        <FieldDescription className="flex justify-between gap-3">
+          {titleBlocked ? (
+            <span className="text-destructive-text" role="alert">
+              {newsRemoveWords.wordsBlocked}
+            </span>
+          ) : (
+            <span>{W.titleHelp}</span>
           )}
-        >
-          {helping ? (
-            <Notice tone="info" icon={<LockIcon className="size-4" />}>
-              {W.helpMode}
-            </Notice>
-          ) : null}
-          {!online ? (
-            <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
-              {W.offline}
-            </Notice>
-          ) : null}
+          <span
+            className={cn('tabular-nums', titleLen > NEWS_TITLE_MAX && 'text-destructive-text')}
+          >
+            {W.count(titleLen, NEWS_TITLE_MAX)}
+          </span>
+        </FieldDescription>
+      </Field>
 
-          <section className="flex flex-col gap-2" aria-labelledby="news-about">
-            <h2 id="news-about" className="text-sm font-semibold">
-              {W.about}
-            </h2>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-              {NEWS_STARTERS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={form.starter === s}
-                  onClick={() =>
-                    setForm(fillStarter(s, { ...form }, items, card, form.link.itemId))
-                  }
-                  className="flex min-h-16 flex-col items-start gap-0.5 rounded-xl border bg-card p-3 text-left hover:bg-muted/50 aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/20"
-                >
-                  <span className="text-sm font-semibold">{W.starters[s]}</span>
-                  <span className="text-xs text-muted-foreground">{W.starterHelp[s]}</span>
-                </button>
-              ))}
-            </div>
-          </section>
+      <Field>
+        <FieldLabel htmlFor="news-body">{W.bodyLabel}</FieldLabel>
+        <Textarea
+          id="news-body"
+          value={form.body}
+          maxLength={NEWS_BODY_MAX + 40}
+          placeholder={W.bodyPlaceholder}
+          aria-invalid={bodyLen > NEWS_BODY_MAX || bodyBlocked}
+          onChange={(e) => set({ body: e.target.value })}
+          className="min-h-24 text-base"
+        />
+        <FieldDescription className="flex justify-between gap-3">
+          {bodyBlocked ? (
+            <span className="text-destructive-text" role="alert">
+              {newsRemoveWords.wordsBlocked}
+            </span>
+          ) : (
+            <span>{bodyLen > 90 ? W.bodyLong : W.bodyHelp}</span>
+          )}
+          <span className={cn('tabular-nums', bodyLen > NEWS_BODY_MAX && 'text-destructive-text')}>
+            {W.count(bodyLen, NEWS_BODY_MAX)}
+          </span>
+        </FieldDescription>
+      </Field>
 
-          <Field>
-            <FieldLabel htmlFor="news-title">{W.titleLabel}</FieldLabel>
-            <Input
-              id="news-title"
-              value={form.title}
-              maxLength={NEWS_TITLE_MAX + 20}
-              placeholder={W.titlePlaceholder}
-              aria-invalid={titleLen > NEWS_TITLE_MAX || titleBlocked}
-              onChange={(e) => set({ title: e.target.value })}
-              className="h-11 text-base md:h-9 md:text-sm"
-            />
-            <FieldDescription className="flex justify-between gap-3">
-              {titleBlocked ? (
-                <span className="text-destructive-text" role="alert">
-                  {newsRemoveWords.wordsBlocked}
-                </span>
+      <Field>
+        <FieldTitle id="news-link">{W.linkLabel}</FieldTitle>
+        <ChoiceChips
+          label={W.linkLabel}
+          labelledBy="news-link"
+          value={form.link.kind}
+          onChange={(kind) =>
+            set({
+              link: {
+                kind,
+                itemId: kind === 'item' ? (form.link.itemId ?? items[0]?.id ?? null) : null,
+              },
+            })
+          }
+          choices={LINKS.map((k) => ({ value: k, label: W.link[k] }))}
+        />
+        {form.link.kind === 'item' ? (
+          <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-2 pr-2.5">
+            <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground">
+              {linkItem?.photos[0] ? (
+                <img
+                  src={newsPhotoSrc(linkItem.photos[0], 128) ?? undefined}
+                  alt=""
+                  className="size-full object-cover"
+                />
               ) : (
-                <span>{W.titleHelp}</span>
+                <PackageIcon className="size-5" aria-hidden="true" />
               )}
-              <span
-                className={cn('tabular-nums', titleLen > NEWS_TITLE_MAX && 'text-destructive-text')}
-              >
-                {W.count(titleLen, NEWS_TITLE_MAX)}
-              </span>
-            </FieldDescription>
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="news-body">{W.bodyLabel}</FieldLabel>
-            <Textarea
-              id="news-body"
-              value={form.body}
-              maxLength={NEWS_BODY_MAX + 40}
-              placeholder={W.bodyPlaceholder}
-              aria-invalid={bodyLen > NEWS_BODY_MAX || bodyBlocked}
-              onChange={(e) => set({ body: e.target.value })}
-              className="min-h-20 text-base md:text-sm"
-            />
-            <FieldDescription className="flex justify-between gap-3">
-              {bodyBlocked ? (
-                <span className="text-destructive-text" role="alert">
-                  {newsRemoveWords.wordsBlocked}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-bold">{linkItem?.name ?? W.itemNone}</span>
+              {linkItem ? (
+                <span className="block text-sm text-muted-foreground tabular-nums">
+                  {itemPriceLabel(linkItem)}
                 </span>
-              ) : (
-                <span>{bodyLen > 90 ? W.bodyLong : W.bodyHelp}</span>
-              )}
-              <span
-                className={cn('tabular-nums', bodyLen > NEWS_BODY_MAX && 'text-destructive-text')}
-              >
-                {W.count(bodyLen, NEWS_BODY_MAX)}
-              </span>
-            </FieldDescription>
-          </Field>
-
-          <ImageUploadRow
-            id="news-photo"
-            kind="news_photo"
-            maxSide={1200}
-            label={W.photoLabel}
-            help={W.photoHelp}
-            src={newsPhotoSrc(form.photo, 640)}
-            onUploaded={(upload) => set({ photo: upload.sample ? upload.preview : upload.ref })}
-            onRemove={() => set({ photo: null })}
-            shape="rounded"
-            // T156: Android shows a news photo at about 2:1 when pulled down, so crop it to that.
-            crop={{ aspect: 2, side: 1200, minSide: 600 }}
-            frame={{ shape: 'wide', minSide: 600 }}
-            disabled={!online}
-          />
-
-          <Field>
-            <FieldLabel htmlFor="news-link">{W.linkLabel}</FieldLabel>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <NativeSelect
-                id="news-link"
-                className="w-full sm:w-48"
-                value={form.link.kind}
-                onChange={(e) => {
-                  const kind = NEWS_LINK_KINDS.find((k) => k === e.target.value);
-                  if (kind)
-                    set({
-                      link: {
-                        kind,
-                        itemId: kind === 'item' ? (form.link.itemId ?? items[0]?.id ?? null) : null,
-                      },
-                    });
-                }}
-              >
-                {NEWS_LINK_KINDS.map((k) => (
-                  <NativeSelectOption key={k} value={k}>
-                    {W.link[k]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              {form.link.kind === 'item' ? (
-                <NativeSelect
-                  aria-label={W.itemLabel}
-                  className="w-full sm:flex-1"
-                  value={form.link.itemId ?? ''}
-                  onChange={(e) => set({ link: { kind: 'item', itemId: e.target.value || null } })}
-                >
-                  <NativeSelectOption value="">{W.itemNone}</NativeSelectOption>
-                  {items.map((i) => (
-                    <NativeSelectOption key={i.id} value={i.id}>
-                      {i.name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
               ) : null}
-            </div>
-            {!linkOk ? (
-              <FieldDescription className="text-destructive-text">
-                {errorWords('news_link_gone')}
-              </FieldDescription>
-            ) : null}
-          </Field>
-
-          <section className="flex flex-col gap-2" aria-labelledby="news-audience">
-            <h2 id="news-audience" className="text-sm font-semibold">
-              {W.audienceLabel}
-            </h2>
-            <RadioGroup
-              value={form.audience}
-              onValueChange={(next) => {
-                const picked = NEWS_AUDIENCES.find((a) => a === next);
-                if (picked) set({ audience: picked });
-              }}
-              className="grid grid-cols-2 gap-2 xl:grid-cols-3"
-              aria-labelledby="news-audience"
-            >
-              {NEWS_AUDIENCES.map((a) => (
-                <label key={a} className={CARD_PICK}>
-                  <span className="flex w-full items-center gap-2">
-                    <RadioGroupItem value={a} />
-                    <span className="flex-1 text-sm font-semibold">{NW.audience[a]}</span>
-                    <span className="text-sm font-bold tabular-nums">
-                      {phonesFor(a).toLocaleString('en-PH')}
-                    </span>
-                  </span>
-                  <span className="pl-6 text-xs text-muted-foreground">{NW.audienceHelp[a]}</span>
-                </label>
-              ))}
-            </RadioGroup>
-            <p className="text-xs text-muted-foreground">{W.audienceNote}</p>
-          </section>
-
-          <section className="flex flex-col gap-2" aria-labelledby="news-when">
-            <h2 id="news-when" className="text-sm font-semibold">
-              {W.whenLabel}
-            </h2>
-            <ToggleGroup
-              value={[form.when]}
-              onValueChange={(next) => {
-                const v = next[0];
-                if (v === 'now' || v === 'pick' || (typeof v === 'string' && v.startsWith('best:')))
-                  set({ when: v === 'now' || v === 'pick' ? v : `best:${v.slice(5)}` });
-              }}
-              aria-labelledby="news-when"
-              spacing={1.5}
-              className="flex-wrap"
-            >
-              <ToggleGroupItem value="now" className={CHIP}>
-                {quietNow ? formatClock(outOfQuiet(now, mode)) : W.now}
-              </ToggleGroupItem>
-              {overview.bestTimes.map((clock) => (
-                <ToggleGroupItem key={clock} value={`best:${clock}`} className={CHIP}>
-                  {formatClock(bestAt(clock, now))}
-                  <span className="font-normal">{bestTag(clock)}</span>
-                </ToggleGroupItem>
-              ))}
-              <ToggleGroupItem value="pick" className={CHIP}>
-                {W.pick}
-              </ToggleGroupItem>
-            </ToggleGroup>
-            {form.when === 'pick' ? (
-              <div className="flex flex-wrap gap-2">
-                <Field className="w-auto">
-                  <FieldLabel htmlFor="news-day">{W.day}</FieldLabel>
-                  <Input
-                    id="news-day"
-                    type="date"
-                    value={form.day}
-                    min={manilaDate(now)}
-                    onChange={(e) => set({ day: e.target.value })}
-                    className="h-11 text-base md:h-9 md:text-sm"
-                  />
-                </Field>
-                <Field className="w-auto">
-                  <FieldLabel htmlFor="news-time">{W.time}</FieldLabel>
-                  <Input
-                    id="news-time"
-                    type="time"
-                    step={900}
-                    value={form.time}
-                    onChange={(e) => set({ time: e.target.value })}
-                    className="h-11 text-base md:h-9 md:text-sm"
-                  />
-                </Field>
-              </div>
-            ) : null}
-            {quietNow ? (
-              <Notice tone="info" icon={<ClockIcon className="size-4" />}>
-                {W.quietNow}
-              </Notice>
-            ) : null}
-            {whenProblem ? (
-              <Notice tone="warning" icon={<TriangleAlertIcon className="size-4" />}>
-                {whenProblem}
-              </Notice>
-            ) : null}
-            <p className="text-xs text-muted-foreground">{testing ? NW.testing : W.bestNote}</p>
-          </section>
-
-          <div>
+            </span>
             <Button
+              type="button"
               variant="outline"
-              className="h-11 gap-1.5 md:h-9"
-              disabled={!online || helping || !wordsOk || test.isPending}
-              onClick={onTest}
+              className="h-11 shrink-0 rounded-xl px-4 font-semibold"
+              onClick={() => setPicking(true)}
             >
-              <BellIcon aria-hidden="true" />
-              {W.test}
+              {W.itemPick}
             </Button>
           </div>
-        </div>
+        ) : null}
+        {!linkOk ? (
+          <FieldDescription className="text-destructive-text">
+            {form.link.itemId ? errorWords('news_link_gone') : W.missing.item}
+          </FieldDescription>
+        ) : null}
+      </Field>
+    </Part>
+  );
 
-        <aside
-          className={cn(
-            'flex min-w-0 flex-col gap-2 lg:sticky lg:top-4',
-            view === 'write' && 'hidden lg:flex',
-          )}
-          aria-label={W.preview}
-        >
-          <h2 className="text-sm font-semibold">{W.preview}</h2>
-          {preview}
-        </aside>
+  const who = (
+    <Part step={2} title={W.audienceLabel} desktop={desktop} hidden={!desktop && step !== 2}>
+      <ChoiceChips
+        label={W.audienceLabel}
+        value={form.audience}
+        onChange={(audience) => set({ audience })}
+        choices={NEWS_AUDIENCES.map((a) => ({
+          value: a,
+          label: (
+            <span className="flex w-full items-center justify-between gap-2">
+              <span className="min-w-0 text-left whitespace-normal">{NW.audience[a]}</span>
+              <span className="font-bold tabular-nums">{phonesFor(a).toLocaleString('en-PH')}</span>
+            </span>
+          ),
+          className: a === 'everyone' ? 'col-span-2' : undefined,
+        }))}
+        className="grid grid-cols-2"
+        itemClassName="h-12 min-w-0"
+      />
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {NW.audienceHelp[form.audience]}. {W.audienceNote}
+      </p>
+    </Part>
+  );
+
+  const when = (
+    <Part
+      step={3}
+      title={W.whenLabel}
+      help={testing ? undefined : W.hours}
+      desktop={desktop}
+      hidden={!desktop && step !== 2}
+    >
+      <ChoiceChips
+        label={W.whenLabel}
+        value={form.when}
+        onChange={(next) => set({ when: next })}
+        choices={whenChoices(now, overview.bestTimes, quietNow ? outOfQuiet(now, mode) : null)}
+        className="grid grid-cols-2"
+        itemClassName="h-15 min-w-0 justify-start"
+      />
+      {form.when === PICK ? (
+        <div className="flex flex-wrap gap-2">
+          <Field className="w-auto">
+            <FieldLabel htmlFor="news-day">{W.day}</FieldLabel>
+            <Input
+              id="news-day"
+              type="date"
+              value={form.day}
+              min={manilaDate(now)}
+              onChange={(e) => set({ day: e.target.value })}
+              className="h-11 text-base"
+            />
+          </Field>
+          <Field className="w-auto">
+            <FieldLabel htmlFor="news-time">{W.time}</FieldLabel>
+            <Input
+              id="news-time"
+              type="time"
+              step={900}
+              value={form.time}
+              onChange={(e) => set({ time: e.target.value })}
+              className="h-11 text-base"
+            />
+          </Field>
+        </div>
+      ) : null}
+      {quietNow ? (
+        <Notice tone="info" icon={<ClockIcon className="size-4" />}>
+          {W.quietNow}
+        </Notice>
+      ) : null}
+      {whenProblem ? (
+        <Notice tone="warning" icon={<TriangleAlertIcon className="size-4" />}>
+          {whenProblem}
+        </Notice>
+      ) : null}
+      <p className="text-sm text-muted-foreground">{testing ? NW.testing : W.bestNote}</p>
+    </Part>
+  );
+
+  const check = (
+    <aside
+      className={cn(
+        'flex min-w-0 flex-col gap-4 lg:sticky lg:top-4',
+        !desktop && step !== 3 && 'hidden',
+      )}
+      aria-label={W.preview}
+    >
+      <NewsPreview title={form.title} body={form.body} photo={form.photo} />
+      <dl className="flex flex-col gap-2 text-sm">
+        <div className="flex items-center gap-2.5">
+          <UsersIcon className="size-4.5 text-muted-foreground" aria-hidden="true" />
+          <dt className="font-bold">{NW.audience[form.audience]}</dt>
+          <dd className="ml-auto text-muted-foreground tabular-nums">{NW.phones(phones)}</dd>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <ClockIcon className="size-4.5 text-muted-foreground" aria-hidden="true" />
+          <dt className="sr-only">{W.whenLabel}</dt>
+          <dd className="font-bold">
+            {later && at ? receiptDate(at, now) : `${W.now}, ${W.nowSub.toLowerCase()}`}
+          </dd>
+        </div>
+      </dl>
+      <Button
+        variant="outline"
+        className="h-11 w-full gap-2 rounded-xl font-semibold"
+        disabled={!online || helping || !wordsOk || test.isPending}
+        onClick={onTest}
+      >
+        <SmartphoneIcon aria-hidden="true" />
+        {W.test}
+      </Button>
+      {(messageStop ?? whoStop) ? (
+        <p className="text-sm font-semibold text-warning-text" role="status">
+          {messageStop ?? whoStop}
+        </p>
+      ) : null}
+      {desktop ? <div className="flex">{sendButton}</div> : null}
+    </aside>
+  );
+
+  return (
+    <div ref={topRef} className="flex min-h-full scroll-mt-20 flex-col">
+      <h1 className="sr-only">{editing ? W.editTitle : W.title}</h1>
+      {isPhone ? (
+        <PhoneActions>{draftButton}</PhoneActions>
+      ) : (
+        <PageBar>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">{weekLine}</span>
+            {draftButton}
+          </div>
+        </PageBar>
+      )}
+
+      {desktop ? null : (
+        <div className="px-4 pt-4 md:px-6">
+          <NewsSteps step={step} onStep={goTo} />
+        </div>
+      )}
+
+      <div className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pt-4 pb-32 md:px-6 lg:pb-8">
+        {helping ? (
+          <Notice tone="info" icon={<LockIcon className="size-4" />} className="mb-4">
+            {W.helpMode}
+          </Notice>
+        ) : null}
+        {!online ? (
+          <Notice tone="warning" icon={<WifiOffIcon className="size-4" />} className="mb-4">
+            {W.offline}
+          </Notice>
+        ) : null}
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start xl:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-3 xl:contents">
+            <div className={cn('min-w-0 xl:col-span-5', !desktop && step !== 1 && 'hidden')}>
+              {message}
+            </div>
+            <div
+              className={cn(
+                'flex min-w-0 flex-col gap-4 xl:col-span-4',
+                !desktop && step !== 2 && 'hidden',
+              )}
+            >
+              {who}
+              {when}
+            </div>
+          </div>
+          <div className="min-w-0 lg:col-span-2 xl:col-span-3">{check}</div>
+        </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background px-4 py-3 lg:static lg:mx-auto lg:w-full lg:max-w-6xl lg:border-t lg:bg-transparent lg:px-6">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto hidden text-xs text-muted-foreground md:inline">
-            {testing ? NW.stats.weekTestingLine : NW.stats.weekLeft(left, NEWS_WEEK_LIMIT)}
-          </span>
-          <AsyncButton
-            variant="outline"
-            className="h-11 flex-1 sm:flex-none md:h-9"
-            status={saveAction.status}
-            busyLabel={actionWords.saving}
-            doneLabel={actionWords.saved}
-            disabled={!canDraft}
-            onClick={() => void onDraft()}
-          >
-            {W.save}
-          </AsyncButton>
-          <Button
-            className="h-11 flex-1 gap-1.5 sm:flex-none md:h-9"
-            disabled={!canSend}
-            onClick={() => setConfirming(true)}
-          >
-            {later ? <ClockIcon aria-hidden="true" /> : <SendIcon aria-hidden="true" />}
-            {sendLabel}
-          </Button>
+      {desktop ? null : (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-safe">
+          <div className="flex flex-col gap-2 px-4 py-3 md:px-6">
+            {step === 1 && messageStop ? (
+              <p className="text-sm font-semibold text-warning-text" role="status">
+                {messageStop}
+              </p>
+            ) : null}
+            <div className="flex gap-2.5">
+              {step > 1 ? (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-12 shrink-0 rounded-xl"
+                  aria-label={W.stepBack}
+                  onClick={() => goTo(step === 3 ? 2 : 1)}
+                >
+                  <ArrowLeftIcon />
+                </Button>
+              ) : null}
+              {step < 3 ? (
+                <Button
+                  className="h-12 min-w-0 flex-1 text-base font-bold"
+                  disabled={step === 1 && messageStop !== null}
+                  onClick={() => goTo(step === 1 ? 2 : 3)}
+                >
+                  {W.next}
+                </Button>
+              ) : (
+                sendButton
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      <ItemPicker
+        open={picking}
+        onOpenChange={setPicking}
+        kind={shopKind}
+        title={W.itemPick}
+        description={W.itemPickHint}
+        itemId={form.link.itemId}
+        actionLabel={W.itemUse}
+        onUse={pickItem}
+      />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
@@ -838,4 +949,111 @@ function Composer({
 function toClock(at: Date): string {
   const p = manilaParts(at);
   return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
+}
+
+/** The times a news can go: now, the shop's own busy hours, or any day and time. */
+function whenChoices(
+  now: Date,
+  bestTimes: readonly string[],
+  // Quiet hours now: "Now" means this time instead.
+  opensAt: Date | null,
+): Choice<When>[] {
+  const label = (title: string, sub: string) => (
+    <span className="flex min-w-0 flex-col text-left leading-tight">
+      <span className="truncate font-bold">{title}</span>
+      <span className="truncate text-xs font-medium opacity-80">{sub}</span>
+    </span>
+  );
+  const today = manilaDate(now);
+  return [
+    {
+      value: 'now',
+      label: opensAt ? label(formatClock(opensAt), W.quietSub) : label(W.now, W.nowSub),
+    },
+    ...bestTimes.map((clock): Choice<When> => {
+      const at = bestAt(clock, now);
+      const tag = bestTag(clock);
+      return {
+        value: `${BEST}${clock}`,
+        label: label(formatClock(at), manilaDate(at) === today ? tag : W.tomorrow(tag)),
+      };
+    }),
+    {
+      value: PICK,
+      label: label(W.pick, W.pickSub),
+      // Alone on its row it takes the whole row.
+      className: bestTimes.length % 2 === 1 ? 'col-span-2' : undefined,
+    },
+  ];
+}
+
+/** One part of the page: a numbered card on a laptop, plain under the step bar on a phone. */
+function Part({
+  step,
+  title,
+  help,
+  desktop,
+  hidden,
+  children,
+}: {
+  step: number;
+  title: string;
+  help?: string | undefined;
+  desktop: boolean;
+  hidden: boolean;
+  children: React.ReactNode;
+}) {
+  if (desktop)
+    return (
+      <StepCard step={step} title={title} help={help}>
+        {children}
+      </StepCard>
+    );
+  // Hidden, not removed: a photo on its way up and the open crop step survive a look at the next step.
+  return (
+    <section className={cn('flex flex-col gap-4', hidden && 'hidden')} aria-label={title}>
+      {step === 1 ? null : (
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-lg font-bold">{title}</h2>
+          {help ? <span className="text-sm text-muted-foreground">{help}</span> : null}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+const STEPS = ['message', 'who', 'check'] as const;
+
+/** The phone's three steps on the installed ReUI Stepper; every one is a button. */
+function NewsSteps({ step, onStep }: { step: StepNo; onStep: (step: StepNo) => void }) {
+  return (
+    <Stepper
+      value={step}
+      onValueChange={(next) => {
+        if (next === 1 || next === 2 || next === 3) onStep(next);
+      }}
+    >
+      <StepperNav aria-label={W.stepsLabel} className="gap-2">
+        {STEPS.map((name, i) => (
+          <StepperItem key={name} step={i + 1} className="flex-1">
+            <StepperTrigger className="min-h-11 w-full flex-col items-stretch gap-2 rounded-md text-left">
+              <span
+                className={cn('h-1.5 rounded-full', i < step ? 'bg-primary' : 'bg-muted')}
+                aria-hidden="true"
+              />
+              <StepperTitle
+                className={cn(
+                  'truncate text-sm font-semibold',
+                  i + 1 === step ? 'text-primary' : 'text-muted-foreground',
+                )}
+              >
+                {W.steps[name]}
+              </StepperTitle>
+            </StepperTrigger>
+          </StepperItem>
+        ))}
+      </StepperNav>
+    </Stepper>
+  );
 }

@@ -60,10 +60,12 @@ import { ItemPanel } from './item-panel.js';
 import { ReorderRow } from './item-row.js';
 import { MenuPills, type MenuGroup } from './menu-pills.js';
 import { MenuRow } from './menu-row.js';
+import { usePrizeItemId } from './prize.js';
 import { ItemsGrid } from './components/items-grid.js';
 import { ItemsActionBar } from './components/items-action-bar.js';
 import { SamplesBanner } from './samples-banner.js';
 import { PhoneAddButton } from './phone-add-button.js';
+import { CategoryMark } from '@/app/catalog/category-mark';
 import { isItemSoldOut } from '@/app/catalog/sold-out';
 import { useItemActions } from './components/item-actions.js';
 import { cn } from 'cn';
@@ -154,6 +156,7 @@ export function ItemsList() {
   const wide = useMediaQuery('(min-width: 1280px)');
   const { data: groups } = useOwnerOptionGroups();
   const [isReordering, setIsReordering] = React.useState(false);
+  const prizeId = usePrizeItemId();
   const [announcement, setAnnouncement] = React.useState('');
 
   const nonArchivedItems = React.useMemo(
@@ -657,6 +660,7 @@ export function ItemsList() {
         items={filteredItems}
         categories={categories ?? []}
         actions={actions}
+        prizeId={prizeId}
         selecting={selecting}
         selectedIds={selectedIds}
         activeId={docked && !selecting ? shown?.id : undefined}
@@ -673,11 +677,12 @@ export function ItemsList() {
             aria-labelledby={`menu-${category.id}`}
             className="overflow-hidden rounded-2xl border bg-card shadow-xs"
           >
-            <div className="flex items-baseline gap-2 border-b px-3.5 py-2.5">
-              <h2 id={`menu-${category.id}`} className="text-sm font-extrabold">
+            <div className="flex min-h-12 items-center gap-2.5 border-b px-3.5 py-2">
+              <CategoryMark icon={category.icon} size="md" />
+              <h2 id={`menu-${category.id}`} className="min-w-0 truncate text-base font-extrabold">
                 {category.name}
               </h2>
-              <span className="text-sm text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
                 {catalogWords.itemCount(sectionItems.length)}
               </span>
             </div>
@@ -687,6 +692,7 @@ export function ItemsList() {
                   key={item.id}
                   item={item}
                   actions={actions}
+                  prize={item.id === prizeId}
                   active={docked && !selecting && item.id === shown?.id}
                   selecting={selecting}
                   selected={selectedIds.includes(item.id)}
@@ -706,6 +712,7 @@ export function ItemsList() {
     categories: categories ?? [],
     groups: groups ?? [],
     actions,
+    prizeId,
     online: isOnline,
     onClose: () => setListSearch({ item: undefined }, { replace: true }),
   };

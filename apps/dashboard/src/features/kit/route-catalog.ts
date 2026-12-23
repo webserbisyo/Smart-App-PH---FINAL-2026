@@ -48,6 +48,9 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
   { path: '/members', open: '/members', label: 'Members', scan: true },
   { path: '/members/insights', open: '/members/insights', label: 'Members insights', scan: true },
   { path: '/members/stamp-card', open: '/members/stamp-card', label: 'Stamp card', scan: true },
+  { path: '/members/news', open: '/members/news', label: 'News', scan: true },
+  { path: '/members/news/new', open: '/members/news/new', label: 'Write news', scan: true },
+  { path: '/members/news/$newsId', label: 'One news', scan: false, note: 'Needs a news id' },
   { path: '/members/claims', open: '/members/claims', label: 'Claims', scan: true },
   {
     path: '/members/$customerId',
