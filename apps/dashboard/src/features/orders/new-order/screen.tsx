@@ -91,6 +91,7 @@ import {
   emptyDraft,
   finalStepOf,
   itemCount,
+  memberUnpicked,
   needsCustomer,
   partValid,
   payloadOf,
@@ -540,7 +541,8 @@ function Composer({
   const planPaused = editing === null && storefront.pause.plan === true;
   const lineProblems = (quote?.lines ?? []).some((l) => l.problems.length > 0);
   const quoteProblems = problemWords(quote);
-  const customerMissing = editing === null && needsCustomer(draft);
+  // Edit order keeps the name it has, so only a half-made switch to Member stops it.
+  const customerMissing = editing === null ? needsCustomer(draft) : memberUnpicked(draft);
   const finalProblem = !hasItems
     ? W.problems.empty_basket
     : draft.type !== 'walk_in' && draft.later && !draft.scheduledAt
@@ -624,7 +626,7 @@ function Composer({
 
   const customerName =
     draft.customer.kind === 'member'
-      ? draft.customer.name
+      ? draft.customer.name || W.customer.walkIn
       : draft.customer.name.trim() || W.customer.walkIn;
   const payLabel =
     payChoices(storefront, draft.type).find((c) => c.key === choiceKey(draft))?.label ??
