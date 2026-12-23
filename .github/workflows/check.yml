@@ -68,7 +68,8 @@ jobs:
             fi
           done
 
-          if $SCAN "/kit" apps/dashboard/dist apps/storefront/.next 2>/dev/null; then
+          # "/kit" as an address, not as four letters inside Next's packed page data ("...8qYV/kitPxv...", T201).
+          if $SCAN -E "/kit([^A-Za-z0-9_]|$)" apps/dashboard/dist apps/storefront/.next 2>/dev/null; then
             echo "ERROR: /kit found in client production bundle!"
             LEAKS=1
           fi
