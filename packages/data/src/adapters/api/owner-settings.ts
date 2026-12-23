@@ -10,6 +10,7 @@ import {
   PlanSchema,
   SendCodeResultSchema,
   StorageSummarySchema,
+  FilePicturesSchema,
   StoredFileListSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
@@ -77,12 +78,9 @@ export function createApiOwnerSettingsAdapter({
     previewCleanup: ({ kind }) =>
       call(`/owner/storage/cleanup?kind=${encodeURIComponent(kind)}`, CleanupPreviewSchema, 'GET'),
     runCleanup: (input) => call('/owner/storage/cleanup', StorageSummarySchema, 'POST', input),
-    listStoredFiles: ({ folder }) =>
-      call(
-        `/owner/storage/files?folder=${encodeURIComponent(folder)}`,
-        StoredFileListSchema,
-        'GET',
-      ),
+    listStoredFiles: () => call('/owner/storage/files', StoredFileListSchema, 'GET'),
+    listFilePictures: (input) =>
+      call('/owner/storage/files/pictures', FilePicturesSchema, 'POST', input),
     deleteStoredFiles: (input) =>
       call('/owner/storage/files/delete', StorageSummarySchema, 'POST', input),
     downloadStoredFiles: (input) =>

@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   CleanupPreviewSchema,
   DataExportSchema,
+  FilePicturesSchema,
   FilesDownloadSchema,
   StorageSummarySchema,
   StoredFileListSchema,
@@ -209,6 +210,66 @@ describe('exports, file downloads and the delete request (phase 6)', () => {
         ).rows[0]?.status,
     );
     expect(status).toBe('expired');
+  });
+
+  it('the library names payment photos by order, shows them, and deletes old finished ones (T202)', async () => {
+    const shop = await liveShop(app, 'library', { gcash: true });
+    const paid = await place(shop, 'gcash', 'Bea Reyes');
+    await sendPhoto(shop, paid.token, '7778889999');
+    const library = async () =>
+      StoredFileListSchema.parse((await shop.agent.get('/owner/storage/files').expect(200)).body)
+        .files;
+    const read = async () => (await library()).find((f) => f.folder === 'proofs');
+
+    const open = await read();
+    expect(open).toMatchObject({
+      usedBy: { kind: 'order', label: `#${String(paid.orderNo).padStart(3, '0')}` },
+      about: 'Bea Reyes',
+      ref: null,
+      lock: 'open_order',
+    });
+    expect(open?.amount).toBeGreaterThan(0);
+    const ids = [open?.id ?? ''];
+
+    const { pictures } = FilePicturesSchema.parse(
+      (await shop.agent.post('/owner/storage/files/pictures').send({ ids }).expect(200)).body,
+    );
+    expect(pictures.map((p) => p.id)).toEqual(ids);
+    expect((await fetch(pictures[0]?.url ?? '')).ok).toBe(true);
+    // Another shop gets nothing for it, and an id that is no id is not an error.
+    const other = await liveShop(app, 'library-other');
+    const theirs = FilePicturesSchema.parse(
+      (
+        await other.agent
+          .post('/owner/storage/files/pictures')
+          .send({ ids: [...ids, 'nope'] })
+          .expect(200)
+      ).body,
+    );
+    expect(theirs.pictures).toEqual([]);
+    await other.agent.post('/owner/storage/files/delete').send({ ids }).expect(409);
+
+    await db.run(ADMIN, () =>
+      db.tx.execute(sql`update public.orders set status = 'cancelled', cancel_reason = 'Test'
+        where tenant_id = ${shop.shopId}`),
+    );
+    expect((await read())?.lock).toBe('recent');
+    await shop.agent.post('/owner/storage/files/delete').send({ ids }).expect(409);
+
+    await db.run(ADMIN, () =>
+      db.tx.execute(sql`update public.media_files set created_at = now() - interval '8 days'
+        where id = ${open?.id ?? ''}::uuid`),
+    );
+    expect((await read())?.lock).toBeNull();
+    await shop.agent.post('/owner/storage/files/delete').send({ ids }).expect(200);
+    expect(await read()).toBeUndefined();
+    // The payment record stays; only its picture is gone.
+    const kept = await db.run(ADMIN, () =>
+      db.tx.execute<{ reference_no: string; media_id: string | null }>(
+        sql`select reference_no, media_id from public.payment_proofs where tenant_id = ${shop.shopId}`,
+      ),
+    );
+    expect(kept.rows).toEqual([{ reference_no: '7778889999', media_id: null }]);
   });
 
   it('zips the ticked files, and another shop cannot take them', async () => {

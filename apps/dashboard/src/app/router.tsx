@@ -208,7 +208,7 @@ const ShopSettingsScreen = lazyRouteComponent(
   'ShopSettingsScreen',
 );
 const StorageSettingsScreen = lazyRouteComponent(
-  () => import('../features/settings/screens/storage.js'),
+  () => import('../features/settings/library/screen.js'),
   'StorageSettingsScreen',
 );
 

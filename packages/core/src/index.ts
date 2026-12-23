@@ -76,6 +76,7 @@ export * from './rules/variant-pricing.js';
 export * from './rules/variant-templates.js';
 export * from './rules/members.js';
 export * from './rules/settings.js';
+export * from './rules/stored-files.js';
 export * from './rules/slug.js';
 export * from './rules/avatar.js';
 export * from './rules/face-parts.js';

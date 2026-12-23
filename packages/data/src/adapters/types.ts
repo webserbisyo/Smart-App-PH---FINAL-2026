@@ -91,7 +91,8 @@ import type {
   SaveProfileInput,
   ShopFacts,
   StorageSummary,
-  StorageFolder,
+  FilePictures,
+  FilePicturesInput,
   StoredFileList,
   StoredFileIdsInput,
   FilesDownload,
@@ -445,8 +446,10 @@ export interface OwnerSettingsAdapter {
   getStorage(): Promise<StorageSummary>;
   previewCleanup(input: { kind: CleanupKind }): Promise<CleanupPreview>;
   runCleanup(input: { kind: CleanupKind; token: string }): Promise<StorageSummary>;
-  // Storage › Files (T93): one folder's files, deleting or zipping the ticked ones.
-  listStoredFiles(input: { folder: StorageFolder }): Promise<StoredFileList>;
+  // The photo library (T93, T202): every photo, links to the payment photos on screen, and deleting or
+  // zipping the ticked ones.
+  listStoredFiles(): Promise<StoredFileList>;
+  listFilePictures(input: FilePicturesInput): Promise<FilePictures>;
   deleteStoredFiles(input: StoredFileIdsInput): Promise<StorageSummary>;
   downloadStoredFiles(input: StoredFileIdsInput): Promise<FilesDownload>;
   createExport(input: CreateExportInput): Promise<DataExport>;

@@ -200,7 +200,7 @@ export function SettingsPrimitiveSections() {
         title="Gauge"
         library="DiceUI (base-nova)"
         path="packages/ui/src/components/gauge.tsx"
-        usedIn="Settings Storage meter: ok, almost full, full (T66)"
+        usedIn="Kit only since T202 (Settings › Photos and storage draws one bar)"
       >
         <div className="flex flex-wrap gap-6">
           <GaugeDemo used={212} tone="text-primary" />

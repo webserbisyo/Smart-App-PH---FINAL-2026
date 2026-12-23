@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import type { CleanupKind, StorageFolder } from '@smartapp/core';
+import { FILE_PICTURES_MAX, type CleanupKind } from '@smartapp/core';
+import type { OwnerSettingsAdapter } from '../../adapters/types';
+import { inBatches } from './in-batches';
 import { useAdapters } from '../../adapters/index';
 import { ownerSettingsQk } from './qk';
 
@@ -86,15 +88,41 @@ export function useCleanupPreview(kind: CleanupKind | null) {
   });
 }
 
-/** One folder's files for Storage › Files (T93); null while no folder is open. */
-export function useStoredFiles(folder: StorageFolder | null) {
+/** Every photo the shop keeps, for the photo library (T93, T202). */
+export function useStoredFiles() {
   const { ownerSettings } = useAdapters();
   return useQuery({
-    queryKey: ownerSettingsQk.files(folder ?? ''),
-    queryFn: () => {
-      if (!folder) throw new Error('no folder picked');
-      return ownerSettings.listStoredFiles({ folder });
-    },
-    enabled: folder !== null,
+    queryKey: ownerSettingsQk.files(),
+    queryFn: () => ownerSettings.listStoredFiles(),
+  });
+}
+
+// A link works for 5 minutes, so one read again after 4 is still good when the picture is drawn.
+const PICTURE_FRESH_MS = 4 * 60_000;
+
+/** One link per payment photo; the ones asked for together go out in one call (`inBatches`). */
+const askers = new WeakMap<OwnerSettingsAdapter, (id: string) => Promise<string | null>>();
+function askerOf(adapter: OwnerSettingsAdapter): (id: string) => Promise<string | null> {
+  const known = askers.get(adapter);
+  if (known) return known;
+  const ask = inBatches(FILE_PICTURES_MAX, async (ids) => {
+    const { pictures } = await adapter.listFilePictures({ ids });
+    return new Map(pictures.map((p) => [p.id, p.url]));
+  });
+  askers.set(adapter, ask);
+  return ask;
+}
+
+/** A 5-minute link to one payment photo in the library (T202); null asks nothing. */
+export function useFilePicture(id: string | null) {
+  const { ownerSettings } = useAdapters();
+  return useQuery({
+    queryKey: ownerSettingsQk.picture(id ?? ''),
+    queryFn: () => (id ? askerOf(ownerSettings)(id) : null),
+    enabled: id !== null,
+    staleTime: PICTURE_FRESH_MS,
+    gcTime: PICTURE_FRESH_MS,
+    // A new link downloads the picture again, so coming back to the tab keeps the ones already drawn.
+    refetchOnWindowFocus: false,
   });
 }

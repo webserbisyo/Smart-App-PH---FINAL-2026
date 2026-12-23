@@ -7,9 +7,10 @@ import {
   CleanupPreviewSchema,
   CreateExportInputSchema,
   FilesDownloadSchema,
-  STORAGE_FOLDERS,
   StoredFileIdsInputSchema,
   StoredFileListSchema,
+  FilePicturesInputSchema,
+  FilePicturesSchema,
   DataExportSchema,
   DeliverySettingsSchema,
   HoursSettingsSchema,
@@ -56,7 +57,6 @@ import {
   type PlanPayment,
   type PlanPayTo,
   type FileLock,
-  type StorageFolder,
   type StorageKind,
   type StoredFile as StoredFileView,
   type StorageSummary,
@@ -304,7 +304,12 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         // ±25 % around the average, so no two shops look typed in.
         const bytes = Math.round(story.avgKb[kind] * KB * (0.75 + rng() * 0.5));
         // Proofs arrive over the last 30 days; the newest few are on open orders.
-        const ageDays = kind === 'proofs' ? rng() * (PROOF_KEEP_DAYS - 0.5) : 30 + rng() * 300;
+        const roll = rng();
+        // A few menu and shop photos are new, so the library's first days show more than payments.
+        const first = kind === 'menu' ? story.archived : 0;
+        const isNew = (kind === 'menu' || kind === 'look') && i >= first && i < first + 6;
+        const ageDays =
+          kind === 'proofs' ? roll * (PROOF_KEEP_DAYS - 0.5) : isNew ? roll * 9 : 30 + roll * 300;
         files.push({
           id: `${slug}-${kind}-${i}`,
           kind,
@@ -522,128 +527,152 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     });
   }
 
-  // ---------- files (T93) ----------
+  // ---------- the photo library (T93, T202) ----------
 
-  // What the Files tab shows for each stored file: what uses it, and whether it may go (the cleanup rules).
-  function filesOf(o: OwnerState, folder: StorageFolder): StoredFileView[] {
+  // What the library shows for each stored photo: what uses it, and whether it may go (the cleanup rules).
+  function filesOf(o: OwnerState): StoredFileView[] {
     const s = requireShop(o.slug);
     const t = now().getTime();
     const day = (iso: string) => manilaDate(iso).replace(/-/g, '');
-    if (folder === 'unused') {
-      return o.unused.map((f, i) => ({
-        id: f.id,
-        folder,
-        name: `upload-${day(f.at)}-${i + 1}.webp`,
-        bytes: f.bytes,
-        uploadedAt: f.at,
-        ref: null,
-        usedBy: null,
-        lock: null,
-        amount: null,
-      }));
-    }
-    const files = o.files.filter((f) => f.kind === folder).sort((a, b) => b.at.localeCompare(a.at));
     const { items, categories } = s.shop.catalog;
-    const look = s.shop.storefront.look;
+    const { look, payments } = s.shop.storefront;
+    const { logo, name: shopName } = s.shop.storefront.info;
+    const categoryOf = (item: (typeof items)[number]) =>
+      categories.find((c) => c.id === item.categoryId)?.name ?? null;
+    const at = <T>(list: readonly T[], i: number): T | undefined =>
+      list[i % Math.max(1, list.length)];
     const orders = [...s.orders].sort((a, b) =>
       b.receipt.placedAt.localeCompare(a.receipt.placedAt),
     );
-    let photo = 0;
-    return files.map((f, i): StoredFileView => {
-      const base = {
-        id: f.id,
-        folder,
-        bytes: f.bytes,
-        uploadedAt: f.at,
-        ref: null,
-        usedBy: null,
-        lock: null,
-        amount: null,
-      };
-      if (folder === 'proofs') {
-        const order = orders[i];
-        // Older proofs than the demo's orders count back from the newest order number.
-        const latest = orders[0]?.receipt.orderNo ?? 900;
-        const number = orderLabel(
-          order ? order.receipt.orderNo : ((((latest - i - 1) % 999) + 999) % 999) + 1,
-        );
-        const lock: FileLock | null = !f.finished
-          ? 'open_order'
-          : t - new Date(f.at).getTime() < 7 * DAY
-            ? 'recent'
-            : null;
-        return {
-          ...base,
-          name: `proof-${number.replace('#', '')}.jpg`,
-          usedBy: { kind: 'order', id: order?.id ?? f.id, label: number },
-          lock,
-          amount: order?.receipt.totals.total ?? (250 + ((i * 79) % 900)) * 100,
-        };
-      }
-      if (folder === 'menu') {
-        const item = f.archived ? undefined : items[photo++ % Math.max(1, items.length)];
-        if (!item) return { ...base, name: `archived-item-${i + 1}.webp` };
-        return {
-          ...base,
-          name: `${slugify(item.name)}.webp`,
-          ref: item.photos[0] ?? null,
-          usedBy: { kind: 'item', id: item.id, label: item.name },
-          lock: 'in_use',
-        };
-      }
-      if (folder === 'look') {
-        if (i === 0 && s.shop.storefront.info.logo)
-          return {
-            ...base,
-            name: 'logo.webp',
-            ref: s.shop.storefront.info.logo,
-            usedBy: { kind: 'logo', id: 'logo', label: s.shop.storefront.info.name },
-            lock: 'in_use',
-          };
-        const banner = look.banners[i - 1];
-        if (banner)
-          return {
-            ...base,
-            name: `banner-${i}.webp`,
-            ref: banner.ref,
-            usedBy: { kind: 'banner', id: `banner-${i}`, label: String(i) },
-            lock: 'in_use',
-          };
-        const category = categories[i - 1 - look.banners.length];
-        if (category)
-          return {
-            ...base,
-            name: `${slugify(category.name)}-icon.webp`,
-            usedBy: { kind: 'category', id: category.id, label: category.name },
-            lock: 'in_use',
-          };
-        // Older logos and banners the owner replaced.
-        return { ...base, name: `old-look-${i + 1}.webp` };
-      }
-      if (folder === 'qr') {
-        const place = s.shop.storefront.payments[i];
-        if (!place) return { ...base, name: `old-qr-${i + 1}.png` };
-        const label = words.shop.paymentMethod[place.method];
-        return {
-          ...base,
-          name: `${slugify(label)}-qr.png`,
-          usedBy: { kind: 'qr', id: place.method, label },
-          lock: 'in_use',
-        };
-      }
+    // Older payment photos than the demo's orders count back from the newest order number.
+    const latest = orders[0]?.receipt.orderNo ?? 900;
+
+    const proofView = (f: StoredFile, i: number) => {
+      const order = orders[i];
+      const number = orderLabel(
+        order ? order.receipt.orderNo : ((((latest - i - 1) % 999) + 999) % 999) + 1,
+      );
+      const lock: FileLock | null = !f.finished
+        ? 'open_order'
+        : t - new Date(f.at).getTime() < 7 * DAY
+          ? 'recent'
+          : null;
       return {
-        ...base,
-        name: 'your-picture.webp',
-        usedBy: { kind: 'avatar', id: 'avatar', label: o.profile.name },
-        lock: 'in_use',
+        name: `order-${number.replace('#', '')}-${day(f.at)}.jpg`,
+        usedBy: { kind: 'order' as const, id: order?.id ?? f.id, label: number },
+        about: (order ?? at(orders, i))?.receipt.customerName ?? null,
+        lock,
+        amount: order?.receipt.totals.total ?? (250 + ((i * 79) % 900)) * 100,
       };
-    });
+    };
+    const menuView = (f: StoredFile, i: number) => {
+      const item = at(items, i);
+      if (!item) return { name: `item-${day(f.at)}-${i + 1}.webp`, lock: 'in_use' as const };
+      // The sample shops have no archived items of their own: these stand for last season's menu.
+      const label = f.archived ? `${item.name} (2025)` : item.name;
+      return {
+        name: `${slugify(label)}.webp`,
+        ref: item.photos[0] ?? null,
+        usedBy: { kind: 'item' as const, id: item.id, label },
+        about: categoryOf(item),
+        lock: f.archived ? null : ('in_use' as const),
+      };
+    };
+    const lookView = (_f: StoredFile, i: number) => {
+      const lock = 'in_use' as const;
+      if (i === 0 && logo)
+        return {
+          name: 'logo.webp',
+          ref: logo,
+          usedBy: { kind: 'logo' as const, id: 'logo', label: shopName },
+          lock,
+        };
+      const spot = (i - 1 + 1000) % Math.max(1, look.banners.length + categories.length);
+      const banner = look.banners[spot];
+      if (banner)
+        return {
+          name: `banner-${spot + 1}.webp`,
+          ref: banner.ref,
+          usedBy: { kind: 'banner' as const, id: 'banner', label: String(spot + 1) },
+          lock,
+        };
+      const category = categories[spot - look.banners.length];
+      return {
+        name: `${slugify(category?.name ?? 'category')}-icon.webp`,
+        ref: items.find((item) => item.categoryId === category?.id)?.photos[0] ?? null,
+        usedBy: category
+          ? { kind: 'category' as const, id: category.id, label: category.name }
+          : null,
+        lock,
+      };
+    };
+    const qrView = (_f: StoredFile, i: number) => {
+      const place = at(payments, i);
+      const label = place ? words.shop.paymentMethod[place.method] : 'QR';
+      return {
+        name: `${slugify(label)}-qr.png`,
+        usedBy: { kind: 'qr' as const, id: place?.method ?? 'qr', label },
+        lock: 'in_use' as const,
+      };
+    };
+    const view = (f: StoredFile, i: number) => {
+      switch (f.kind) {
+        case 'proofs':
+          return proofView(f, i);
+        case 'menu':
+          return menuView(f, i);
+        case 'look':
+          return lookView(f, i);
+        case 'qr':
+          return qrView(f, i);
+        case 'profile':
+          return {
+            name: 'your-picture.webp',
+            usedBy: { kind: 'avatar' as const, id: 'avatar', label: o.profile.name },
+            lock: 'in_use' as const,
+          };
+      }
+    };
+
+    const blank = { ref: null, usedBy: null, about: null, lock: null, amount: null };
+    const kept = STORAGE_KINDS.flatMap((kind) =>
+      o.files
+        .filter((f) => f.kind === kind)
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map((f, i): StoredFileView => ({
+          ...blank,
+          id: f.id,
+          folder: kind,
+          bytes: f.bytes,
+          uploadedAt: f.at,
+          ...view(f, i),
+        })),
+    );
+    const unused = o.unused.map((f, i): StoredFileView => ({
+      ...blank,
+      id: f.id,
+      folder: 'unused',
+      name: `upload-${day(f.at)}-${i + 1}.webp`,
+      bytes: f.bytes,
+      uploadedAt: f.at,
+      ref: at(items, i + 4)?.photos[0] ?? null,
+    }));
+    return [...kept, ...unused].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
   }
 
   function pickedFiles(o: OwnerState, ids: readonly string[]): StoredFileView[] {
     const wanted = new Set(ids);
-    return STORAGE_FOLDERS.flatMap((folder) => filesOf(o, folder)).filter((f) => wanted.has(f.id));
+    return filesOf(o).filter((f) => wanted.has(f.id));
   }
+
+  /** The sample receipt that stands for a payment photo in the demo. */
+  const receiptOf = (f: StoredFileView, shopName: string) => ({
+    method: words.shop.paymentMethod.gcash,
+    amount: f.amount ?? 0,
+    reference: String(1_000_000_000_000 + hashOf(f.id)),
+    shopName,
+    at: f.uploadedAt,
+  });
 
   function cleanupToken(files: readonly StoredFile[]): string {
     return `${files.length}-${sum(files)}-${hashOf(files.map((f) => f.id).join(','))}`;
@@ -1209,11 +1238,24 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       });
     },
 
-    listStoredFiles: async ({ folder }) => {
+    listStoredFiles: async () => {
       const { o } = await current();
-      return run('settings', () =>
-        StoredFileListSchema.parse({ folder, files: filesOf(o, folder) }),
-      );
+      return run('settings', () => StoredFileListSchema.parse({ files: filesOf(o) }));
+    },
+
+    listFilePictures: async (input) => {
+      const { o } = await current();
+      const { sampleReceiptUrl } = await import('./proof-photo');
+      return run('settings', () => {
+        const parsed = FilePicturesInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const shopName = requireShop(o.slug).shop.storefront.info.name;
+        return FilePicturesSchema.parse({
+          pictures: pickedFiles(o, parsed.data.ids)
+            .filter((f) => f.folder === 'proofs')
+            .map((f) => ({ id: f.id, url: sampleReceiptUrl(receiptOf(f, shopName)) })),
+        });
+      });
     },
 
     deleteStoredFiles: async (input) => {
@@ -1246,13 +1288,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         const entries = files.map((f) => {
           if (f.folder === 'proofs') {
             const svg = decodeURIComponent(
-              sampleReceiptUrl({
-                method: words.shop.paymentMethod.gcash,
-                amount: f.amount ?? 0,
-                reference: f.id.slice(-10),
-                shopName,
-                at: f.uploadedAt,
-              }).split(',')[1] ?? '',
+              sampleReceiptUrl(receiptOf(f, shopName)).split(',')[1] ?? '',
             );
             return { name: f.name.replace(/\.jpg$/, '.svg'), text: svg };
           }
