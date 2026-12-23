@@ -13,6 +13,8 @@ export type RootMarkName =
   | 'sheet'
   // The dashboard's bulk action bar is open (toasts drop in at the top on phones).
   | 'bulk-bar'
+  // The photo library's picked bar takes the dock's place on a phone (T202).
+  | 'pick-bar'
   // A dock sits at the bottom with the keyboard closed (toasts and the Preview pill sit above it).
   | 'dock'
   // The dashboard account menu is open (the Preview pill steps aside).

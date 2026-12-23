@@ -3,17 +3,19 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   CleanupPreviewSchema,
+  FilePicturesSchema,
   FilesDownloadSchema,
   manilaDate,
   MEDIA_BUCKETS,
   PROOF_KEEP_DAYS,
   STORAGE_KINDS,
-  STORAGE_FOLDERS,
   StorageSummarySchema,
   StoredFileListSchema,
   words,
   type CleanupKind,
   type CleanupPreview,
+  type FileLock,
+  type FilePictures,
   type FilesDownload,
   type FileUse,
   type MediaBucket,
@@ -24,6 +26,7 @@ import {
   type StoredFileList,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
+import { isUuid } from '../catalog/catalog-reader.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { JobsService } from '../jobs/jobs.service.js';
@@ -42,6 +45,9 @@ import { zipSync, type Zippable } from 'fflate';
 // Confirmed uploads nothing uses are removed after a day (the Storage page says they clear by themselves).
 const UNUSED_HOURS = 24;
 const CLEANUP_BATCH = 200;
+// Links to the payment photos on screen, like the one inside the order (T34).
+const PICTURE_LINK_SECONDS = 300;
+const FINISHED = ['completed', 'cancelled', 'expired'];
 
 interface FileRow extends Record<string, unknown> {
   id: string;
@@ -55,7 +61,14 @@ interface FileRow extends Record<string, unknown> {
   use_kind: string | null;
   use_id: string | null;
   use_label: string | null;
+  // The second line: an item's category, or the customer who sent a payment photo.
+  use_about: string | null;
+  // Payment photos: the order's total and where it stands.
+  use_amount: number | string | null;
+  use_status: string | null;
 }
+
+type CountedFile = FileRow & { uses: number };
 
 /** The same list of files gives the same token; anything added or gone since the preview changes it. */
 function cleanupToken(files: readonly { id: string }[]): string {
@@ -80,41 +93,66 @@ const FILE_USE_KINDS: readonly FileUse[] = [
   'qr',
   'avatar',
   'order',
+  'news',
+  'prize',
+  'member',
 ];
 function fileUseOf(value: string | null): FileUse | null {
   return FILE_USE_KINDS.find((kind) => kind === value) ?? null;
 }
 
+/** "#041", as the dashboard writes order numbers. */
+const orderLabel = (orderNo: string) => `#${orderNo.padStart(3, '0')}`;
+
 /**
- * What each file is used for, one row per file (the first use with a screen of its own). The owner's own
- * photo is kept in profiles.avatar as its address, so it is matched by path.
+ * What each file is used for, one row per file (the first use with a screen of its own; an item customers
+ * can see before an archived one). The owner's own photo is kept in profiles.avatar as its address, so it
+ * is matched by path.
  */
 function usesSql(shopId: string) {
   return sql`
-    select distinct on (media_id) media_id, use_kind, use_id, use_label from (
-      select qr_media_id as media_id, 'qr' as use_kind, id::text as use_id, method as use_label, 1 as rank
+    select distinct on (media_id)
+        media_id, use_kind, use_id, use_label, use_about, use_amount, use_status from (
+      select qr_media_id as media_id, 'qr' as use_kind, id::text as use_id, method as use_label,
+             null::text as use_about, null::integer as use_amount, null::text as use_status, 1 as rank
         from public.payment_accounts where tenant_id = ${shopId} and removed_at is null and qr_media_id is not null
       union all
-      select sm.media_id, m.kind, m.kind, m.kind, 2
+      select sm.media_id, m.kind, m.kind, m.kind, null, null, null, 2
         from public.storefront_media sm join public.media_files m on m.id = sm.media_id
         where sm.tenant_id = ${shopId}
       union all
-      select ip.media_id, 'item', ip.item_id::text, i.name, 3
-        from public.item_photos ip join public.items i on i.id = ip.item_id where ip.tenant_id = ${shopId}
+      select ip.media_id, 'item', i.id::text, i.name, c.name, null, i.status,
+             case when i.status = 'archived' then 9 else 3 end
+        from public.item_photos ip
+        join public.items i on i.id = ip.item_id
+        left join public.categories c on c.id = i.category_id
+        where ip.tenant_id = ${shopId}
       union all
-      select v.media_id, 'item', i.id::text, i.name, 3
+      select v.media_id, 'item', i.id::text, i.name, c.name, null, i.status,
+             case when i.status = 'archived' then 9 else 3 end
         from public.item_axis_values v
         join public.item_axes a on a.id = v.axis_id
         join public.items i on i.id = a.item_id
+        left join public.categories c on c.id = i.category_id
         where v.tenant_id = ${shopId} and v.media_id is not null
       union all
-      select icon_media_id, 'category', id::text, name, 4
+      select icon_media_id, 'category', id::text, name, null, null, null, 4
         from public.categories where tenant_id = ${shopId} and icon_media_id is not null
       union all
-      select media_id, 'order', order_id::text, order_id::text, 5
-        from public.payment_proofs where tenant_id = ${shopId} and media_id is not null
+      select p.media_id, 'order', o.id::text, o.order_no::text, o.customer_name, o.total, o.status, 5
+        from public.payment_proofs p join public.orders o on o.id = p.order_id
+        where p.tenant_id = ${shopId} and p.media_id is not null
       union all
-      select m.id, 'avatar', p.id::text, coalesce(p.full_name, 'Owner'), 7
+      select reward_media_id, 'prize', tenant_id::text, reward_title, null, null, null, 6
+        from public.stamp_cards where tenant_id = ${shopId} and reward_media_id is not null
+      union all
+      select image_media_id, 'news', id::text, title, null, null, null, 7
+        from public.push_campaigns where tenant_id = ${shopId} and image_media_id is not null
+      union all
+      select avatar_media_id, 'member', id::text, name, null, null, null, 8
+        from public.members where tenant_id = ${shopId} and avatar_media_id is not null
+      union all
+      select m.id, 'avatar', p.id::text, coalesce(p.full_name, 'Owner'), null, null, null, 8
         from public.media_files m
         join public.tenant_members tm on tm.tenant_id = m.tenant_id
         join public.profiles p on p.id = tm.user_id
@@ -125,8 +163,9 @@ function usesSql(shopId: string) {
 }
 
 /**
- * Settings › Storage (T66, T93): the meter, the files in each folder and deleting them. The meter is a sum
- * of media_files (never a bucket scan). A file in use is locked: the owner changes the setting first.
+ * Settings › Photos and storage (T66, T93, T202): the meter, every photo with what uses it, and deleting
+ * them. The meter is a sum of media_files (never a bucket scan). A photo in use is locked: the owner changes
+ * the setting first.
  */
 @Injectable()
 export class StorageService {
@@ -198,46 +237,82 @@ export class StorageService {
     if (files.length === 0 || cleanupToken(files) !== token) {
       throw new ApiFailure('cleanup_changed', 409);
     }
-    const ids = files.map((f) => f.id);
-    if (kind === 'archived_photos') {
-      // The archived items lose these photos; restoring one brings it back without a picture.
-      await this.db.tx.execute(sql`
-        delete from public.item_photos where tenant_id = ${shopId} and media_id in (${sql.join(
-          ids.map((id) => sql`${id}::uuid`),
-          sql`, `,
-        )})`);
-      await this.db.tx.execute(sql`
-        update public.item_axis_values set media_id = null
-          where tenant_id = ${shopId} and media_id in (${sql.join(
-            ids.map((id) => sql`${id}::uuid`),
-            sql`, `,
-          )})`);
-    } else {
-      // The payment row stays; only its picture goes (P7).
-      await this.db.tx.execute(sql`
-        update public.payment_proofs set media_id = null
-          where tenant_id = ${shopId} and media_id in (${sql.join(
-            ids.map((id) => sql`${id}::uuid`),
-            sql`, `,
-          )})`);
-    }
+    await this.detach(files);
     await this.media.deleteFiles(files);
     return this.getStorage();
   }
 
-  async listFiles(folder: StorageFolder): Promise<StoredFileList> {
-    const rows = await this.files(this.db.shopId);
-    return StoredFileListSchema.parse({ folder, files: this.views(rows, folder) });
+  /** Takes photos that may go off what still names them: archived items, and finished orders' payments. */
+  private async detach(files: readonly CountedFile[]): Promise<void> {
+    const shopId = this.db.shopId;
+    const list = (rows: readonly CountedFile[]) =>
+      sql.join(
+        rows.map((row) => sql`${row.id}::uuid`),
+        sql`, `,
+      );
+    const menu = files.filter((f) => f.bucket === 'menu' && f.uses > 0);
+    if (menu.length > 0) {
+      // The archived items lose these photos; restoring one brings it back without a picture.
+      await this.db.tx.execute(sql`
+        delete from public.item_photos where tenant_id = ${shopId} and media_id in (${list(menu)})`);
+      await this.db.tx.execute(sql`
+        update public.item_axis_values set media_id = null
+          where tenant_id = ${shopId} and media_id in (${list(menu)})`);
+    }
+    const proofs = files.filter((f) => f.bucket === 'proofs');
+    if (proofs.length > 0) {
+      // The payment row stays; only its picture goes (P7).
+      await this.db.tx.execute(sql`
+        update public.payment_proofs set media_id = null
+          where tenant_id = ${shopId} and media_id in (${list(proofs)})`);
+    }
   }
 
-  /** The ticked files in one ZIP (named as the Files tab shows them), with a 24-hour link. */
+  /** Every photo the shop keeps, newest first; one folder only when asked (dashboards from before T202). */
+  async listFiles(folder?: StorageFolder): Promise<StoredFileList & { folder?: StorageFolder }> {
+    const rows = await this.files(this.db.shopId);
+    const files = this.views(rows, await this.freeInUse(rows));
+    if (!folder) return StoredFileListSchema.parse({ files });
+    return {
+      folder,
+      ...StoredFileListSchema.parse({ files: files.filter((f) => f.folder === folder) }),
+    };
+  }
+
+  /** 5-minute links to the payment photos on screen (private bucket); anything else asked for is left out. */
+  async pictures(ids: readonly string[]): Promise<FilePictures> {
+    // An id that is not one of ours is left out like any other (never a database error).
+    const real = ids.filter(isUuid);
+    if (real.length === 0) return { pictures: [] };
+    const found = (
+      await this.db.tx.execute<{ id: string; path: string }>(sql`
+        select id, path from public.media_files
+          where tenant_id = ${this.db.shopId} and bucket = 'proofs' and deleted_at is null
+            and confirmed_at is not null
+            and id in (${sql.join(
+              real.map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )})`)
+    ).rows;
+    const links = await this.storage.signedReads(
+      'proofs',
+      found.map((f) => f.path),
+      PICTURE_LINK_SECONDS,
+    );
+    return FilePicturesSchema.parse({
+      pictures: found.flatMap((f) => {
+        const url = links.get(f.path);
+        return url ? [{ id: f.id, url }] : [];
+      }),
+    });
+  }
+
+  /** The ticked files in one ZIP (named by kind and day), with a 24-hour link. */
   async downloadFiles(ids: readonly string[]): Promise<FilesDownload> {
     const shopId = this.db.shopId;
     const rows = await this.files(shopId);
     const wanted = new Set(ids);
-    const picked = STORAGE_FOLDERS.flatMap((folder) => this.views(rows, folder)).filter((f) =>
-      wanted.has(f.id),
-    );
+    const picked = this.views(rows, new Set()).filter((f) => wanted.has(f.id));
     // Another shop's file, or one already gone, answers Not found (rule 12).
     if (picked.length !== wanted.size) throw notFound();
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -280,30 +355,30 @@ export class StorageService {
     });
   }
 
-  private views(
-    rows: readonly (FileRow & { uses: number })[],
-    folder: StorageFolder,
-  ): StoredFile[] {
+  private views(rows: readonly CountedFile[], freeInUse: ReadonlySet<string>): StoredFile[] {
     const files: StoredFile[] = [];
     const perDay = new Map<string, number>();
     let banner = 0;
     for (const row of rows) {
       const kind = storageKindOf(row.bucket);
       if (!kind) continue;
-      const unusedFile = row.uses === 0;
-      if (folder === 'unused' ? !unusedFile : unusedFile || kind !== folder) continue;
       const day = new Date(row.created_at).toISOString().slice(0, 10).replace(/-/g, '');
-      const n = (perDay.get(`${row.kind}${day}`) ?? 0) + 1;
-      perDay.set(`${row.kind}${day}`, n);
       const use = fileUseOf(row.use_kind);
+      // A payment photo is named after its order, so the owner's zip can be read without the app.
+      const base =
+        use === 'order' && row.use_label
+          ? `order-${row.use_label.padStart(3, '0')}`
+          : row.kind.replace('_', '-');
+      const n = (perDay.get(`${base}${day}`) ?? 0) + 1;
+      perDay.set(`${base}${day}`, n);
       const label = use === 'banner' ? String(++banner) : row.use_label;
       files.push({
         id: row.id,
-        folder,
-        name: `${row.kind.replace('_', '-')}-${day}${n > 1 ? `-${n}` : ''}.webp`,
+        folder: row.uses === 0 ? 'unused' : kind,
+        name: `${base}-${day}${n > 1 ? `-${n}` : ''}.webp`,
         bytes: Number(row.bytes),
         uploadedAt: new Date(row.created_at).toISOString(),
-        // Customers' payment screenshots never show here (T93): only public pictures have a ref.
+        // Customers' payment photos have no public address; the library asks for signed links (T202).
         ref:
           isBucket(row.bucket) && row.bucket !== 'proofs'
             ? this.media.refOf(row.bucket, row.path)
@@ -312,20 +387,43 @@ export class StorageService {
           use && row.use_id
             ? { kind: use, id: row.use_id, label: this.useLabel(use, label) }
             : null,
-        lock: unusedFile ? (row.confirmed ? null : 'recent') : 'in_use',
-        amount: null,
+        about: row.use_about,
+        lock: this.lockOf(row, freeInUse),
+        amount: row.use_amount === null ? null : Number(row.use_amount),
       });
     }
     files.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
     return files;
   }
 
-  /** All the ticked files or none: any file in use, still arriving or not the shop's answers file_locked. */
+  /** Why a photo can't go yet; null when it may (the same rules as the cleanups). */
+  private lockOf(row: CountedFile, freeInUse: ReadonlySet<string>): FileLock | null {
+    if (row.uses === 0) return row.confirmed ? null : 'recent';
+    if (freeInUse.has(row.id)) return null;
+    if (row.use_kind !== 'order') return 'in_use';
+    return FINISHED.includes(row.use_status ?? '') ? 'recent' : 'open_order';
+  }
+
+  /** Photos something still names but that may go: archived items' and old finished orders'. */
+  private async freeInUse(rows: readonly CountedFile[]): Promise<Set<string>> {
+    const archived = await this.cleanupFiles('archived_photos', rows);
+    const old = await this.cleanupFiles('old_proofs', rows);
+    return new Set([...archived, ...old].map((row) => row.id));
+  }
+
+  /** All the ticked photos or none: any still in use, still arriving or not the shop's answers file_locked. */
   async deleteFiles(ids: readonly string[]): Promise<StorageSummary> {
     const wanted = new Set(ids);
-    const rows = (await this.files(this.db.shopId)).filter((row) => wanted.has(row.id));
-    const free = rows.filter((row) => row.confirmed && row.uses === 0 && storageKindOf(row.bucket));
+    const all = await this.files(this.db.shopId);
+    const freeInUse = await this.freeInUse(all);
+    const free = all.filter(
+      (row) =>
+        wanted.has(row.id) &&
+        storageKindOf(row.bucket) !== null &&
+        this.lockOf(row, freeInUse) === null,
+    );
     if (free.length !== wanted.size) throw new ApiFailure('file_locked', 409);
+    await this.detach(free);
     await this.media.deleteFiles(free);
     return this.getStorage();
   }
@@ -359,7 +457,7 @@ export class StorageService {
   }
 
   private async cleanupOffers(
-    rows: readonly (FileRow & { uses: number })[],
+    rows: readonly CountedFile[],
   ): Promise<{ kind: CleanupKind; files: number; bytes: number }[]> {
     const offers: { kind: CleanupKind; files: number; bytes: number }[] = [];
     for (const kind of ['old_proofs', 'archived_photos'] as const) {
@@ -381,8 +479,8 @@ export class StorageService {
    */
   private async cleanupFiles(
     kind: CleanupKind,
-    rows: readonly (FileRow & { uses: number })[],
-  ): Promise<(FileRow & { uses: number })[]> {
+    rows: readonly CountedFile[],
+  ): Promise<CountedFile[]> {
     const shopId = this.db.shopId;
     if (kind === 'archived_photos') {
       const archived = await this.db.tx.execute<{ media_id: string; n: number | string }>(sql`
@@ -417,16 +515,17 @@ export class StorageService {
     return rows.filter((row) => row.bucket === 'proofs' && saved.has(row.id));
   }
 
-  /** The screen words the use from its kind (settingsWords.storage.files.usedBy) with this label. */
+  /** The screen words the use from its kind (settingsWords.storage.library.usedBy) with this label. */
   private useLabel(use: FileUse, label: string | null): string {
     if (use === 'qr') {
       const method = Object.entries(words.shop.paymentMethod).find(([key]) => key === label);
       if (method) return method[1];
     }
+    if (use === 'order' && label) return orderLabel(label);
     return label && label.length > 0 ? label : use;
   }
 
-  private async files(shopId: string): Promise<(FileRow & { uses: number })[]> {
+  private async files(shopId: string): Promise<CountedFile[]> {
     const result = await this.db.tx.execute<FileRow & { uses: number | string }>(sql`
       with uses as (${usesSql(shopId)}),
       any_use as (
@@ -445,7 +544,7 @@ export class StorageService {
         ) all_uses where media_id is not null group by media_id
       )
       select m.id, m.kind, m.bucket, m.path, m.mime, m.bytes, m.confirmed_at is not null as confirmed,
-             m.created_at, u.use_kind, u.use_id, u.use_label,
+             m.created_at, u.use_kind, u.use_id, u.use_label, u.use_about, u.use_amount, u.use_status,
              coalesce(a.uses, 0) + case when u.use_kind = 'avatar' then 1 else 0 end as uses
         from public.media_files m
         left join uses u on u.media_id = m.id

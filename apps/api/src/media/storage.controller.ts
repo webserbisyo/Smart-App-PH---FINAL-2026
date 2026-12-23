@@ -2,11 +2,14 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@ne
 import {
   CleanupKindEnum,
   CreateExportInputSchema,
+  FilePicturesInputSchema,
   StorageFolderEnum,
   StoredFileIdsInputSchema,
   type CleanupPreview,
   type CreateExportInput,
   type DataExport,
+  type FilePictures,
+  type FilePicturesInput,
   type FilesDownload,
   type StorageSummary,
   type StoredFileIdsInput,
@@ -17,11 +20,11 @@ import { Can, NotInHelp } from '../auth/decorators.js';
 import { ExportsService } from './exports.service.js';
 import { StorageService } from './storage.service.js';
 
-const FolderQuerySchema = z.object({ folder: StorageFolderEnum });
+const FolderQuerySchema = z.object({ folder: StorageFolderEnum.optional() });
 const CleanupQuerySchema = z.object({ kind: CleanupKindEnum });
 const CleanupInputSchema = z.object({ kind: CleanupKindEnum, token: z.string().min(1).max(64) });
 
-/** api.md "Settings (owner)": Storage and its Files tab (T66, T93). */
+/** api.md "Settings (owner)": Photos and storage (T66, T93, T202). */
 @Controller('owner/storage')
 export class StorageController {
   constructor(@Inject(StorageService) private readonly storage: StorageService) {}
@@ -56,6 +59,16 @@ export class StorageController {
     @Query({ schema: FolderQuerySchema }) query: z.infer<typeof FolderQuerySchema>,
   ): Promise<StoredFileList> {
     return this.storage.listFiles(query.folder);
+  }
+
+  /** Short links to the payment photos on screen; a read, sent as a POST because it can name 60 ids. */
+  @Post('files/pictures')
+  @Can('files:manage')
+  @HttpCode(200)
+  listFilePictures(
+    @Body({ schema: FilePicturesInputSchema }) body: FilePicturesInput,
+  ): Promise<FilePictures> {
+    return this.storage.pictures(body.ids);
   }
 
   @Post('files/delete')

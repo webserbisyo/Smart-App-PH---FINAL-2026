@@ -189,6 +189,7 @@ export function useRunCleanup() {
     onSuccess: (summary) => {
       qc.setQueryData(ownerSettingsQk.storage(), summary);
       void qc.invalidateQueries({ queryKey: ['owner-settings', 'cleanup'] });
+      void qc.invalidateQueries({ queryKey: ownerSettingsQk.files() });
     },
   });
 }
@@ -202,7 +203,7 @@ export function useCreateExport() {
   });
 }
 
-/** Deletes the ticked files (T93); the meter and every folder read again. */
+/** Deletes the ticked files (T93); the meter and the library read again. */
 export function useDeleteStoredFiles() {
   const { ownerSettings } = useAdapters();
   const qc = useQueryClient();
@@ -210,7 +211,7 @@ export function useDeleteStoredFiles() {
     mutationFn: (input: StoredFileIdsInput) => ownerSettings.deleteStoredFiles(input),
     onSuccess: (summary) => {
       qc.setQueryData(ownerSettingsQk.storage(), summary);
-      void qc.invalidateQueries({ queryKey: ['owner-settings', 'files'] });
+      void qc.invalidateQueries({ queryKey: ownerSettingsQk.files() });
       void qc.invalidateQueries({ queryKey: ['owner-settings', 'cleanup'] });
     },
   });

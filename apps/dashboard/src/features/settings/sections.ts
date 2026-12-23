@@ -3,7 +3,7 @@ import {
   ClockIcon,
   CreditCardIcon,
   GemIcon,
-  HardDriveIcon,
+  ImagesIcon,
   MonitorDownIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
@@ -85,7 +85,7 @@ export const SETTINGS_SECTIONS = [
     to: '/settings/storage',
     label: t.storage,
     line: l.storage,
-    icon: HardDriveIcon,
+    icon: ImagesIcon,
   },
   // T201: Smart App on the laptop and the phone, once a line inside Notifications.
   {

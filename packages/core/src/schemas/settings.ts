@@ -292,12 +292,13 @@ export const CleanupPreviewSchema = z.object({
 });
 export type CleanupPreview = z.infer<typeof CleanupPreviewSchema>;
 
-// ---------- files (T93) ----------
+// ---------- the photo library (T93, T202) ----------
 
 /**
- * One stored file in Storage › Files. The date is the day it was uploaded and never changes. `ref` is a
- * picture the dashboard can show (menu and look photos); proofs show their order instead, and their
- * pictures only open inside the order (customers' payment screenshots stay private).
+ * One stored photo in Settings › Photos and storage. The date is the day it was uploaded and never changes.
+ * `ref` is a picture the dashboard can show (menu, look, QR and profile photos); a payment photo has none,
+ * because its bucket is private: the library asks for short signed links to the ones on screen
+ * (`listFilePictures`).
  */
 export const StoredFileSchema = z.object({
   id: z.string().min(1),
@@ -306,21 +307,32 @@ export const StoredFileSchema = z.object({
   bytes: z.number().int().min(0),
   uploadedAt: IsoDateTimeSchema,
   ref: MediaRefSchema.nullable(),
+  // An item with no lock is archived: its photos may go.
   usedBy: z
     .object({ kind: FileUseEnum, id: z.string().min(1), label: z.string().min(1) })
     .nullable(),
+  // The second line: an item's category, or the customer who sent a payment photo.
+  about: z.string().min(1).nullable(),
   // Null: it can be deleted here.
   lock: FileLockEnum.nullable(),
-  // Proofs: the order's total.
+  // Payment photos: the order's total.
   amount: CentavosSchema.nullable(),
 });
 export type StoredFile = z.infer<typeof StoredFileSchema>;
 
-export const StoredFileListSchema = z.object({
-  folder: StorageFolderEnum,
-  files: z.array(StoredFileSchema),
-});
+export const StoredFileListSchema = z.object({ files: z.array(StoredFileSchema) });
 export type StoredFileList = z.infer<typeof StoredFileListSchema>;
+
+// The payment photos on screen, a few at a time; a link works for 5 minutes.
+export const FILE_PICTURES_MAX = 60;
+export const FilePicturesInputSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(FILE_PICTURES_MAX),
+});
+export type FilePicturesInput = z.infer<typeof FilePicturesInputSchema>;
+export const FilePicturesSchema = z.object({
+  pictures: z.array(z.object({ id: z.string().min(1), url: z.string().min(1) })),
+});
+export type FilePictures = z.infer<typeof FilePicturesSchema>;
 
 // Delete and Download take the ticked files; a locked one in the list refuses the whole call (file_locked).
 export const StoredFileIdsInputSchema = z.object({

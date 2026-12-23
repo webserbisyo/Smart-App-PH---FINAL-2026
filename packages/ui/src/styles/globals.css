@@ -457,6 +457,13 @@
   }
 }
 
+/* The photo library's picked bar takes the dock's place on a phone (T202). */
+@media (max-width: 767px) {
+  :root[data-mark-pick-bar] [data-slot='bottom-dock'] {
+    display: none;
+  }
+}
+
 /* The touch rail is wider (44 px targets), so the collapsed header matches it. */
 @media (pointer: coarse) {
   [data-shell='tablet'] {
