@@ -6,6 +6,7 @@ import {
   RefreshCwIcon,
   CircleAlertIcon,
   GripVerticalIcon,
+  ImagesIcon,
   StarIcon,
   PlusIcon,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { uploadProblemText } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
+import { PhotoPicker } from '@/app/photo-picker';
 import { CatalogPhoto, catalogPhotoSrc } from './catalog-photo.js';
 import { cn } from 'cn';
 
@@ -89,6 +91,8 @@ export function PhotoUploadSection({
   const [crop, setCrop] = React.useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [cropArea, setCropArea] = React.useState<CropperAreaData | null>(null);
   const cropAction = useAsyncAction();
+  // Picking a photo the shop already has (T205).
+  const [pickOpen, setPickOpen] = React.useState(false);
 
   const sendImage = useUploadImage();
   // The newest list, so an upload that ends later swaps its own photo without undoing other changes.
@@ -134,6 +138,7 @@ export function PhotoUploadSection({
   const handleFiles = async (files: FileList | File[]) => {
     if (disabled) return;
     setErrorMsg(null);
+    setPickOpen(false);
     const list = Array.from(files);
     if (!list.length) return;
     if (photos.length + list.length > MAX_PHOTOS) {
@@ -202,6 +207,19 @@ export function PhotoUploadSection({
     }
   };
 
+  const mine = (
+    <Button
+      type="button"
+      variant="outline"
+      className="h-11 min-w-0 flex-1 gap-1.5 md:h-9"
+      disabled={disabled === true || isCompressing}
+      onClick={() => setPickOpen(true)}
+    >
+      <ImagesIcon className="size-4" />
+      {catalogWords.photoPicker.open}
+    </Button>
+  );
+
   const canAdd = photos.length < MAX_PHOTOS && !disabled;
 
   // The installed DiceUI File Upload owns the file input, the empty drop zone and the Add photo
@@ -260,6 +278,9 @@ export function PhotoUploadSection({
           <span className="text-sm font-medium text-foreground">{catalogWords.photoDropzone}</span>
           <span className="text-sm text-muted-foreground">{catalogWords.photoMaxMb}</span>
         </FileUploadDropzone>
+      ) : null}
+      {photos.length === 0 ? (
+        <div className="flex">{mine}</div>
       ) : (
         <div className="space-y-2">
           {photos.length > 1 ? (
@@ -376,21 +397,35 @@ export function PhotoUploadSection({
           </Sortable>
 
           {canAdd ? (
-            <FileUploadTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 w-full gap-1.5 border-dashed md:h-9"
-                />
-              }
-            >
-              {isCompressing ? <Spinner /> : <PlusIcon className="size-4" />}
-              {catalogWords.photoAddMore}
-            </FileUploadTrigger>
+            <div className="flex gap-2">
+              <FileUploadTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 min-w-0 flex-1 gap-1.5 border-dashed md:h-9"
+                  />
+                }
+              >
+                {isCompressing ? <Spinner /> : <PlusIcon className="size-4" />}
+                {catalogWords.photoAddMore}
+              </FileUploadTrigger>
+              {mine}
+            </div>
           ) : null}
         </div>
       )}
+
+      <PhotoPicker
+        open={pickOpen}
+        onOpenChange={setPickOpen}
+        taken={photos}
+        onPick={(ref) => {
+          setErrorMsg(null);
+          setPhotos([...photosRef.current, ref]);
+          setPickOpen(false);
+        }}
+      />
 
       <Dialog open={cropTarget !== null} onOpenChange={(open) => !open && setCropTarget(null)}>
         <DialogContent className="max-w-md">

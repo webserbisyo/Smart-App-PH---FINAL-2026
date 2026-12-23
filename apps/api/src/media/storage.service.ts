@@ -250,7 +250,8 @@ export class StorageService {
         rows.map((row) => sql`${row.id}::uuid`),
         sql`, `,
       );
-    const menu = files.filter((f) => f.bucket === 'menu' && f.uses > 0);
+    // An item can also show a photo from the shop's look (T205), so the bucket says nothing here.
+    const menu = files.filter((f) => f.bucket !== 'proofs' && f.uses > 0);
     if (menu.length > 0) {
       // The archived items lose these photos; restoring one brings it back without a picture.
       await this.db.tx.execute(sql`
@@ -473,7 +474,7 @@ export class StorageService {
 
   /**
    * The files a cleanup takes:
-   * - archived_photos: menu photos whose every use is an archived item (photo or option photo);
+   * - archived_photos: photos whose every use is an archived item (photo or option photo);
    * - old_proofs: payment photos of finished orders (completed, cancelled, expired) older than 7 days;
    * - exported_proofs: proofs inside the owner's last export with photos.
    */
@@ -495,9 +496,7 @@ export class StorageService {
             where v.tenant_id = ${shopId} and i.status = 'archived' and v.media_id is not null
         ) archived_uses group by media_id`);
       const uses = new Map(archived.rows.map((r) => [r.media_id, Number(r.n)]));
-      return rows.filter(
-        (row) => row.bucket === 'menu' && row.uses > 0 && uses.get(row.id) === row.uses,
-      );
+      return rows.filter((row) => row.uses > 0 && uses.get(row.id) === row.uses);
     }
     if (kind === 'old_proofs') {
       const old = await this.db.tx.execute<{ media_id: string }>(sql`

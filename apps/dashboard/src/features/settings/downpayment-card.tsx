@@ -4,24 +4,21 @@ import {
   DOWNPAYMENT_PERCENT,
   DOWNPAYMENT_PICKS,
   DownpaymentSchema,
+  downpaymentAmount,
+  formatPeso,
   settingsWords,
   type Downpayment,
 } from '@smartapp/core';
-import { Card, CardContent } from '@smartapp/ui/components/card';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@smartapp/ui/components/input-group';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
-import { cn } from 'cn';
+import { Switch } from '@smartapp/ui/components/switch';
+import { ChoiceChips } from '@/app/choice-chips';
 import { PesoInput } from '@/app/peso-input';
-import { SwitchRow } from './settings-ui.js';
+import { RowsCard, SettingsRow } from './settings-row.js';
 
 const W = settingsWords.payments.downpayment;
-const PRESSED =
-  'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:ring-1 aria-pressed:ring-primary';
-const PICK = cn('h-11 flex-1 rounded-xl px-2 font-semibold tabular-nums', PRESSED);
 const OTHER = 'other';
 const START: Downpayment = { kind: 'percent', value: 50 };
-const KINDS = ['percent', 'amount'] as const;
 
 export const downpaymentReady = (rule: Downpayment | null): boolean =>
   rule === null || DownpaymentSchema.safeParse(rule).success;
@@ -30,14 +27,15 @@ const isPick = (rule: Downpayment): boolean =>
   rule.kind === 'percent' && DOWNPAYMENT_PICKS.some((pick) => pick === rule.value);
 
 /**
- * Ask for a downpayment (T195): off until the owner turns it on, then 30%, 50% or their own percent or peso
- * amount. It needs a way to pay online, because customers send it before the order is made.
+ * Ask for a downpayment (T195): off until the owner turns it on, then 20%, 30%, 50% or their own percent or
+ * peso amount, with what it does to one order under it (T204). It needs a way to pay online, because customers send it before the order is made.
  */
 export function DownpaymentCard({
   rule,
   onChange,
   canSend,
   hasCash,
+  sampleTotal,
 }: {
   rule: Downpayment | null;
   onChange: (rule: Downpayment | null) => void;
@@ -45,6 +43,8 @@ export function DownpaymentCard({
   canSend: boolean;
   // Cash or cash on delivery is on: booked orders stop offering it.
   hasCash: boolean;
+  // The order the example counts with, the same as the preview's.
+  sampleTotal: number;
 }) {
   const [other, setOther] = React.useState(rule !== null && !isPick(rule));
   // Turning it off and on again brings back what was set.
@@ -57,62 +57,69 @@ export function DownpaymentCard({
   const ready = downpaymentReady(rule);
 
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-4">
-        <SwitchRow
-          id="downpayment"
-          icon={<PercentIcon />}
-          label={W.title}
-          help={!canSend ? W.needsTransfer : rule === null ? W.off : W.on}
-          checked={rule !== null}
-          disabled={!canSend && rule === null}
-          onCheckedChange={(on) => onChange(on ? last.current : null)}
-        />
+    <RowsCard>
+      <SettingsRow
+        icon={<PercentIcon />}
+        tone="success"
+        title={W.title}
+        titleFor="downpayment"
+        line={canSend ? W.line : W.needsTransfer}
+        action={
+          <Switch
+            id="downpayment"
+            checked={rule !== null}
+            disabled={!canSend && rule === null}
+            onCheckedChange={(on) => onChange(on ? last.current : null)}
+          />
+        }
+      >
         {rule !== null ? (
-          <div className="flex flex-col gap-4 sm:pl-12">
-            <ToggleGroup
-              value={picked === null ? [] : [picked]}
-              onValueChange={(next) => {
-                const [key] = next;
-                if (key === undefined) return;
+          <div className="flex flex-col gap-3 pb-2">
+            <ChoiceChips
+              label={W.howMuch}
+              choices={[
+                ...DOWNPAYMENT_PICKS.map((pick) => ({
+                  value: String(pick),
+                  label: W.percent(pick),
+                })),
+                { value: OTHER, label: W.other },
+              ]}
+              value={picked}
+              onChange={(key) => {
                 setOther(key === OTHER);
                 if (key !== OTHER) set({ kind: 'percent', value: Number(key) });
               }}
-              aria-label={W.howMuch}
-              spacing={2}
-              className="flex w-full"
-            >
-              {DOWNPAYMENT_PICKS.map((pick) => (
-                <ToggleGroupItem key={pick} value={String(pick)} variant="outline" className={PICK}>
-                  {W.percent(pick)}
-                </ToggleGroupItem>
-              ))}
-              <ToggleGroupItem value={OTHER} variant="outline" className={PICK}>
-                {W.other}
-              </ToggleGroupItem>
-            </ToggleGroup>
+              itemClassName="tabular-nums"
+            />
             {picked === OTHER ? (
               <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3">
-                <ToggleGroup
-                  value={[rule.kind]}
-                  onValueChange={(next) => {
-                    const kind = KINDS.find((k) => k === next[0]);
-                    if (kind && kind !== rule.kind)
-                      set(kind === 'percent' ? START : { kind, value: 100_000 });
-                  }}
-                  aria-label={W.kind}
-                  spacing={2}
-                  className="grid w-full grid-cols-2"
-                >
-                  <ToggleGroupItem value="percent" variant="outline" className={PICK}>
-                    <PercentIcon aria-hidden="true" />
-                    {W.byPercent}
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="amount" variant="outline" className={PICK}>
-                    <BanknoteIcon aria-hidden="true" />
-                    {W.byAmount}
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                <ChoiceChips
+                  label={W.kind}
+                  choices={[
+                    {
+                      value: 'percent',
+                      label: (
+                        <>
+                          <PercentIcon aria-hidden="true" />
+                          {W.byPercent}
+                        </>
+                      ),
+                    },
+                    {
+                      value: 'amount',
+                      label: (
+                        <>
+                          <BanknoteIcon aria-hidden="true" />
+                          {W.byAmount}
+                        </>
+                      ),
+                    },
+                  ]}
+                  value={rule.kind}
+                  onChange={(kind) =>
+                    set(kind === 'percent' ? START : { kind: 'amount', value: 100_000 })
+                  }
+                />
                 {rule.kind === 'percent' ? (
                   <Field data-invalid={!ready || undefined}>
                     <FieldLabel htmlFor="downpayment-percent">{W.percentLabel}</FieldLabel>
@@ -149,11 +156,35 @@ export function DownpaymentCard({
                 )}
               </div>
             ) : null}
-            {hasCash ? <p className="text-xs text-muted-foreground">{W.cashNote}</p> : null}
+            {ready ? <Example rule={rule} total={sampleTotal} /> : null}
+            {hasCash ? <p className="text-sm text-muted-foreground">{W.cashNote}</p> : null}
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+      </SettingsRow>
+    </RowsCard>
+  );
+}
+
+/** "On a ₱1,349 order they pay ₱675 now and ₱674 later." */
+function Example({ rule, total }: { rule: Downpayment; total: number }) {
+  const now = downpaymentAmount(rule, total);
+  const E = W.example;
+  return (
+    <p className="rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
+      {E.before(formatPeso(total))}
+      <span className="font-bold text-foreground tabular-nums">
+        {now < total ? E.now(formatPeso(now)) : E.all}
+      </span>
+      {now < total ? (
+        <>
+          {E.and}
+          <span className="font-bold text-foreground tabular-nums">
+            {E.later(formatPeso(total - now))}
+          </span>
+        </>
+      ) : null}
+      .
+    </p>
   );
 }
 

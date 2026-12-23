@@ -21,11 +21,6 @@ export const shareWords = {
 
   // The app poster (T161): its QR opens Get the app, the steps to add the shop to a phone.
   appPosterTitle: 'App poster',
-  appPosterHelp: 'Its QR opens the steps to add your shop to a phone and turn on notifications.',
-  appPosterStampHelp:
-    'Its QR opens the steps to add your shop to a phone. It promises your welcome stamp while that is on.',
-  appPosterA4: 'Print A4 app poster',
-  appPosterA6: 'Print A6 app card',
   appPosterScan: 'Scan to get our app',
   appPosterStamp: 'Get 1 free stamp when you turn on notifications',
   appPosterPlain: 'Order in one tap and get your order updates',

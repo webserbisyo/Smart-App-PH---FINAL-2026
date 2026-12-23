@@ -225,7 +225,7 @@ export function BillingThread({
           return (
             <Marker key={row.key} variant="separator" className="py-2">
               <MarkerIcon>{marker.icon}</MarkerIcon>
-              <MarkerContent className="tabular-nums">
+              <MarkerContent className="max-w-4/5 tabular-nums">
                 {marker.text} · {formatClock(m.at)}
               </MarkerContent>
             </Marker>

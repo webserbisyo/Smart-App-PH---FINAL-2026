@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { Category, CategoryIcon, IconKey } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
+import { FileUpload } from '@smartapp/ui/components/file-upload';
 import { CategoryChips } from '@/app/catalog/category-chips';
 import { CategoryMark } from '@/app/catalog/category-mark';
 import { ItemPicker } from '@/app/catalog/item-picker';
 import { ALL_CATEGORIES } from '@/app/catalog/picker-items';
 import { ChoiceChips } from '@/app/choice-chips';
+import { PhotoPicker } from '@/app/photo-picker';
 import { KitSection } from './kit-section.js';
 
 const icon = (key: IconKey): CategoryIcon => ({
@@ -100,6 +102,27 @@ function PickerDemo() {
   );
 }
 
+function PhotosDemo() {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  return (
+    <FileUpload label="Photo" className="w-fit">
+      <Button type="button" variant="outline" className="h-11" onClick={() => setOpen(true)}>
+        My photos ({count} picked)
+      </Button>
+      <PhotoPicker
+        open={open}
+        onOpenChange={setOpen}
+        taken={[]}
+        onPick={() => {
+          setCount((n) => n + 1);
+          setOpen(false);
+        }}
+      />
+    </FileUpload>
+  );
+}
+
 /** The parts Stamp card, News, New order and Menu share (T200). */
 export function ItemPickerSections() {
   return (
@@ -124,9 +147,17 @@ export function ItemPickerSections() {
         title="Choice chips (T200)"
         library="composition of shadcn Toggle Group"
         path="apps/dashboard/src/app/choice-chips.tsx"
-        usedIn="Stamp card, Write news, Categories icon style, item picker sizes"
+        usedIn="Stamp card, Write news, Categories icon style, item picker sizes, Settings (Hours, Ordering, Payments), Order times (T204)"
       >
         <ChoicesDemo />
+      </KitSection>
+      <KitSection
+        title="Photo picker (T205)"
+        library="composition of shadcn Dialog and Drawer, DiceUI File Upload, ChoiceChips"
+        path="apps/dashboard/src/app/photo-picker.tsx"
+        usedIn="Menu item photos"
+      >
+        <PhotosDemo />
       </KitSection>
     </>
   );

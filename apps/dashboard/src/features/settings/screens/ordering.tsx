@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { BikeIcon, ShoppingBagIcon, StoreIcon } from 'lucide-react';
 import {
   BookingRulesSchema,
   ORDER_TYPES,
@@ -21,34 +20,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@smartapp/ui/components/alert-dialog';
+import { Card } from '@smartapp/ui/components/card';
+import { Switch } from '@smartapp/ui/components/switch';
+import { cn } from 'cn';
 import {
   BOOKING_RULE_FIELDS,
   BookingRulesFields,
   type BookingRuleField,
 } from '@/app/booking-rules-fields';
-import {
-  SaveBar,
-  SettingsCard,
-  SettingsPage,
-  SwitchRow,
-  WithSettings,
-  useDraft,
-  useSectionSave,
-} from '../settings-ui.js';
+import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
+import { TYPE_LOOK } from '@/app/orders/type-look';
+import { useShop } from '@/app/shop';
+import { TimesPreview } from '../previews.js';
+import { CardHead, RowsCard } from '../settings-row.js';
+import { SaveBar, SettingsPage, WithSettings, useDraft, useSectionSave } from '../settings-ui.js';
 import { TicketPaperCard } from '../ticket-paper-card.js';
 
 const W = settingsWords.ordering;
-const TYPE_ICON: Record<OrderType, React.ReactNode> = {
-  walk_in: <StoreIcon />,
-  pickup: <ShoppingBagIcon />,
-  delivery: <BikeIcon />,
-};
-
 export function OrderingSettingsScreen() {
   return <WithSettings>{(settings) => <OrderingForm settings={settings} />}</WithSettings>;
 }
 
 function OrderingForm({ settings }: { settings: OwnerSettings }) {
+  const shop = useShop();
   const { draft, setDraft, dirty, reset } = useDraft<OrderingSettings>(settings.ordering);
   const saveOrdering = useSaveOrdering();
   const section = useSectionSave(settingsWords.sectionTitles.ordering);
@@ -83,35 +77,66 @@ function OrderingForm({ settings }: { settings: OwnerSettings }) {
   const onlyOne = draft.orderTypes.length === 1;
 
   return (
-    <SettingsPage id="ordering">
-      <SettingsCard title={W.typesCard}>
-        <div className="flex flex-col gap-3">
+    <SettingsPage
+      id="ordering"
+      preview={parsed.success ? <TimesPreview slug={shop.slug} rules={parsed.data} /> : undefined}
+      previewNote={W.pvNote}
+      aside={null}
+    >
+      <Card className="gap-3 p-4">
+        <CardHead title={W.typesCard} />
+        <ul className="grid gap-2.5 sm:grid-cols-3">
           {ORDER_TYPES.map((type) => {
             const on = draft.orderTypes.includes(type);
             const last = on && onlyOne;
+            const Icon = ORDER_TYPE_ICON[type];
+            const id = `type-${type}`;
             return (
-              <SwitchRow
+              <li
                 key={type}
-                id={`type-${type}`}
-                icon={TYPE_ICON[type]}
-                label={words.shop.orderType[type]}
-                help={last ? W.lastType : W.typeHelp[type]}
-                checked={on}
-                disabled={last}
-                onCheckedChange={(next) => toggle(type, next)}
-              />
+                className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted/60 p-3 sm:flex-wrap sm:justify-between sm:gap-y-2.5 sm:p-3.5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:size-5',
+                    on ? TYPE_LOOK[type].soft : 'bg-muted text-muted-foreground',
+                  )}
+                >
+                  <Icon />
+                </span>
+                <label
+                  htmlFor={id}
+                  className="flex min-w-0 flex-1 flex-col gap-0.5 sm:order-last sm:basis-full"
+                >
+                  <span className="text-sm font-bold text-foreground">
+                    {words.shop.orderType[type]}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {last ? W.lastType : W.typeHelp[type]}
+                  </span>
+                </label>
+                <Switch
+                  id={id}
+                  checked={on}
+                  disabled={last}
+                  onCheckedChange={(next) => toggle(type, next)}
+                />
+              </li>
             );
           })}
-        </div>
-      </SettingsCard>
+        </ul>
+      </Card>
 
-      <SettingsCard title={W.timingCard}>
-        <BookingRulesFields
-          value={draft.rules}
-          onChange={(rules) => setDraft((d) => ({ ...d, rules }))}
-          errors={errors}
-        />
-      </SettingsCard>
+      <RowsCard title={W.timingCard}>
+        <div className="px-4">
+          <BookingRulesFields
+            value={draft.rules}
+            onChange={(rules) => setDraft((d) => ({ ...d, rules }))}
+            errors={errors}
+          />
+        </div>
+      </RowsCard>
 
       <TicketPaperCard />
 

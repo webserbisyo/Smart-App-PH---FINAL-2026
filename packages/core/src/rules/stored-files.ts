@@ -1,5 +1,5 @@
 import type { StoredFile } from '../schemas/settings.js';
-import type { StorageFolder } from '../schemas/enums.js';
+import type { FileUse, StorageFolder } from '../schemas/enums.js';
 import { addDays, manilaDate } from './time.js';
 
 /** Which photos the library shows: every one, the ones something needs, or the ones that may go. */
@@ -67,3 +67,36 @@ export function groupFilesByDay(files: readonly StoredFile[], now: Date): FileGr
 /** An archived item's photo: it still names its item, but nothing on the shop shows it. */
 export const ofArchivedItem = (file: StoredFile): boolean =>
   file.usedBy?.kind === 'item' && file.lock === null;
+
+// Adding a photo the shop already has (T205): pictures of food, products and the shop's look. Payment QRs,
+// customers' payment photos and people's faces never go on the menu.
+const REUSE_GROUP: Partial<Record<FileUse, ReuseGroup>> = {
+  item: 'menu',
+  category: 'menu',
+  prize: 'menu',
+  logo: 'look',
+  banner: 'look',
+  news: 'look',
+};
+export const REUSE_GROUPS = ['menu', 'look'] as const;
+export type ReuseGroup = (typeof REUSE_GROUPS)[number];
+
+export interface ReusablePhoto {
+  file: StoredFile;
+  ref: string;
+  group: ReuseGroup;
+}
+
+/** The photos to pick from, newest first, each once, without the ones already here (`taken`). */
+export function reusablePhotos(
+  files: readonly StoredFile[],
+  taken: readonly string[],
+): ReusablePhoto[] {
+  const seen = new Set(taken);
+  return files.flatMap((file) => {
+    const group = file.usedBy ? REUSE_GROUP[file.usedBy.kind] : undefined;
+    if (!group || file.ref === null || seen.has(file.ref)) return [];
+    seen.add(file.ref);
+    return [{ file, ref: file.ref, group }];
+  });
+}

@@ -248,8 +248,10 @@ describe('pushes and owner emails (phase 5)', () => {
       .post(`/owner/orders/${placed.orderId}/advance`)
       .send({ toStatus: 'preparing' })
       .expect(200);
-    // Not yet: the push waits out the owner's 10-second Undo.
-    expect(await delivery.sendDue()).toBe(0);
+    // Not yet: the push waits out the owner's 10-second Undo. sendDue covers every shop, and a push left by an
+    // earlier test file can come due right now, so look at this customer's phone, not at the count.
+    await delivery.sendDue();
+    expect(pushes.sent.filter((p) => p.target.endpoint === customer.endpoint)).toEqual([]);
     await dueNow(shop.shopId);
     const before = pushes.sent.length;
     await delivery.sendDue();

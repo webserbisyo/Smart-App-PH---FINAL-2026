@@ -1,7 +1,6 @@
 import * as React from 'react';
 import {
   BanknoteIcon,
-  ClockIcon,
   CopyIcon,
   ExternalLinkIcon,
   InfoIcon,
@@ -10,19 +9,22 @@ import {
 } from 'lucide-react';
 import {
   closedTodayReason,
+  formatClock,
+  formatManila,
+  intervalsForDate,
+  manilaDate,
+  manilaToDate,
+  scheduleDays,
   downpaymentAmount,
   formatPeso,
   imageSources,
   isTransfer,
-  manilaDate,
   openState,
   openStateText,
   paymentLabel,
   settingsWords,
-  weekHours,
   words,
-  type Closure,
-  type OpeningRange,
+  type BookingRules,
   type Downpayment,
   type PaymentAccount,
   type ShopFacts,
@@ -31,10 +33,10 @@ import {
 import { useNow, useStorefront } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Card, CardContent } from '@smartapp/ui/components/card';
+import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Status, StatusIndicator, StatusLabel } from '@smartapp/ui/components/status';
 import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
 import { ContactTiles } from '@smartapp/ui/compositions/contact-tiles';
-import { InfoList } from '@smartapp/ui/compositions/info-list';
 import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import { StatusLogo } from '@smartapp/ui/compositions/status-logo';
 import { cn } from 'cn';
@@ -163,29 +165,86 @@ export function ShopPreview({ facts, slug }: { facts: ShopFacts; slug: string })
   );
 }
 
-export function HoursPreview({
-  slug,
-  hours,
-  closures,
-}: {
-  slug: string;
-  hours: readonly OpeningRange[];
-  closures: readonly Closure[];
-}) {
+// The days and times that fit in the small picture.
+const PV_DAYS = 4;
+const PV_TIMES = 6;
+
+/**
+ * "When do you want it?" (T204): the first days and times a customer could pick now, worked out from the
+ * rules on the page by the same rule as the shop (scheduleDays), before they are saved.
+ */
+export function TimesPreview({ slug, rules }: { slug: string; rules: BookingRules }) {
+  const W = settingsWords.ordering;
+  const sf = useStorefront(slug).data?.storefront;
   const now = useNow();
-  const today = now ? manilaDate(now) : null;
-  const days = weekHours({ hours, closures }, today);
+  const [day, setDay] = React.useState<string | null>(null);
+  const [time, setTime] = React.useState<string | null>(null);
+  const days = React.useMemo(
+    () =>
+      sf && now
+        ? scheduleDays({ ...sf, ...rules }, [], [], { slotCounts: {}, itemCounts: {} }, now).days
+        : null,
+    [sf, now, rules],
+  );
+  if (!days || !now) return <Skeleton className="h-72 w-full rounded-2xl" />;
+  const open = days.filter((d) => d.state === 'open');
+  const shown = open.slice(0, PV_DAYS);
+  const current = shown.find((d) => d.date === day) ?? shown[0];
+  const today = manilaDate(now);
+  const times = current?.slots.slice(0, PV_TIMES) ?? [];
+  const picked = times.find((t) => t.at === time) ?? times[0];
+  const opens = sf && current ? intervalsForDate(sf, current.date)[0]?.start : undefined;
   return (
     <Themed slug={slug}>
-      <InfoList
-        rows={days.map((d) => ({
-          id: String(d.day),
-          icon: d.isToday ? <ClockIcon /> : undefined,
-          label: d.name,
-          highlight: d.isToday,
-          value: d.closedFor ?? (d.lines.length ? d.lines.join(', ') : settingsWords.hours.closed),
-        }))}
-      />
+      <Card className="gap-3 p-4">
+        <p className="text-lg font-bold text-foreground">{W.pvTitle}</p>
+        {current ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {shown.map((d) => (
+                <button
+                  key={d.date}
+                  type="button"
+                  aria-pressed={d.date === current.date}
+                  onClick={() => setDay(d.date)}
+                  className="h-11 rounded-xl border border-border px-3.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-shop-10 aria-pressed:bg-shop-10 aria-pressed:text-shop-10-foreground"
+                >
+                  {d.date === today
+                    ? W.pvToday
+                    : formatManila(manilaToDate(d.date, '12:00'), 'date').replace(/ \w+$/, '')}
+                </button>
+              ))}
+              {open.length > shown.length ? (
+                <span className="text-sm text-muted-foreground">
+                  {W.pvMoreDays(open.length - shown.length)}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {current.date === today
+                ? W.pvReady(rules.prepMinutes)
+                : opens
+                  ? W.pvOpens(formatClock(opens))
+                  : null}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {times.map((t) => (
+                <button
+                  key={t.at}
+                  type="button"
+                  aria-pressed={t.at === picked?.at}
+                  onClick={() => setTime(t.at)}
+                  className="h-11 rounded-xl border border-border text-sm font-semibold text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-shop-10 aria-pressed:bg-shop-10-soft aria-pressed:text-shop-10-soft-foreground"
+                >
+                  {formatClock(t.at)}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">{W.pvNone}</p>
+        )}
+      </Card>
     </Themed>
   );
 }

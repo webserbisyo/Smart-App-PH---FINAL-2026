@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { SLOT_LENGTHS, ordersWords, type BookingRules } from '@smartapp/core';
 import { Switch } from '@smartapp/ui/components/switch';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import {
   NumberField,
   NumberFieldDecrement,
@@ -9,6 +8,9 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from '@smartapp/ui/components/reui/number-field';
+import { ChoiceChips } from './choice-chips.js';
+
+const W = ordersWords.bookingRules;
 
 export const BOOKING_RULE_FIELDS = [
   'daysAhead',
@@ -18,10 +20,18 @@ export const BOOKING_RULE_FIELDS = [
 ] as const;
 export type BookingRuleField = (typeof BOOKING_RULE_FIELDS)[number];
 
+// The answers most shops give; Other opens the number itself.
+const DAYS = [1, 3, 7, 14] as const;
+const PREP = [10, 15, 20, 30, 60] as const;
+const LIMITS = [3, 5, 10] as const;
+const NO_LIMIT = 'none';
+const OTHER = 'other';
+
 /**
- * The booking rules fields (days ahead, slot length, orders per slot, prep time, take orders while
- * closed), controlled. Shared by the Orders page's Order times sheet and Settings › Ordering (T64), so
- * both edit the same rules the same way.
+ * The booking rules fields (days ahead, slot length, prep time, orders per slot, take orders while closed),
+ * controlled. Shared by the Orders page's Order times sheet and Settings › Ordering (T64), so both edit the
+ * same rules the same way. Since T204 the usual answers are one tap, side by side with the question when
+ * there is room.
  */
 export function BookingRulesFields({
   value,
@@ -32,174 +42,187 @@ export function BookingRulesFields({
   onChange: (value: BookingRules) => void;
   errors?: Partial<Record<BookingRuleField, string>>;
 }) {
-  // Turning the slot limit off and on again brings back the last number.
-  const lastLimit = React.useRef<number | null>(value.ordersPerSlot);
   const set = (patch: Partial<BookingRules>) => onChange({ ...value, ...patch });
 
   return (
-    <div className="space-y-6">
-      {/* 1. Days Ahead */}
-      <div className="space-y-1.5">
-        <label className="text-sm font-semibold text-foreground">
-          {ordersWords.bookingRules.daysAheadLabel}
-        </label>
-        <p className="text-xs text-muted-foreground">{ordersWords.bookingRules.daysAheadHint}</p>
-        <div className="flex items-center gap-3 pt-1">
-          <NumberField
+    <div className="@container">
+      <div className="flex flex-col divide-y divide-border">
+        <Rule label={W.daysAheadLabel} hint={W.daysAheadHint} error={errors.daysAhead}>
+          <NumberChips
+            label={W.daysAheadLabel}
+            picks={DAYS}
+            pickLabel={W.days}
             value={value.daysAhead}
-            onValueChange={(val) => {
-              if (val !== null && !isNaN(val)) set({ daysAhead: Math.min(60, Math.max(1, val)) });
-            }}
+            onChange={(daysAhead) => set({ daysAhead })}
             min={1}
             max={60}
-            className="w-36"
-          >
-            <NumberFieldGroup className="h-11 md:h-9">
-              <NumberFieldDecrement />
-              <NumberFieldInput className="text-base font-semibold tabular-nums" />
-              <NumberFieldIncrement />
-            </NumberFieldGroup>
-          </NumberField>
-          <span className="text-xs font-medium text-muted-foreground">
-            {ordersWords.bookingRules.daysAheadUnit(value.daysAhead)}
-          </span>
-        </div>
-        {errors.daysAhead && (
-          <p className="text-xs font-medium text-destructive">{errors.daysAhead}</p>
-        )}
-      </div>
-
-      {/* 2. Slot Step */}
-      <div className="space-y-1.5">
-        <label className="text-sm font-semibold text-foreground">
-          {ordersWords.bookingRules.slotMinutesLabel}
-        </label>
-        <p className="text-xs text-muted-foreground">{ordersWords.bookingRules.slotMinutesHint}</p>
-        <ToggleGroup
-          value={[String(value.slotMinutes)]}
-          onValueChange={(val) => {
-            const next = SLOT_LENGTHS.find((len) => String(len) === val[0]);
-            if (next) set({ slotMinutes: next });
-          }}
-          aria-label={ordersWords.bookingRules.slotMinutesLabel}
-          className="justify-start pt-1"
-        >
-          <ToggleGroupItem value="15" className="h-9 px-4 text-xs font-semibold">
-            {ordersWords.bookingRules.slotMinutesOption(15)}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="30" className="h-9 px-4 text-xs font-semibold">
-            {ordersWords.bookingRules.slotMinutesOption(30)}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="60" className="h-9 px-4 text-xs font-semibold">
-            {ordersWords.bookingRules.slotMinutesOption(60)}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        {errors.slotMinutes && (
-          <p className="text-xs font-medium text-destructive">{errors.slotMinutes}</p>
-        )}
-      </div>
-
-      {/* 3. Orders per slot */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label className="text-sm font-semibold text-foreground">
-            {ordersWords.bookingRules.ordersPerSlotLabel}
-          </label>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              {value.ordersPerSlot !== null
-                ? ordersWords.bookingRules.limitOn
-                : ordersWords.bookingRules.ordersPerSlotUnlimited}
-            </span>
-            <Switch
-              checked={value.ordersPerSlot !== null}
-              onCheckedChange={(checked) =>
-                set({ ordersPerSlot: checked ? (lastLimit.current ?? 5) : null })
-              }
-              aria-label={ordersWords.bookingRules.ordersPerSlotSwitch}
-            />
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {ordersWords.bookingRules.ordersPerSlotHint}
-        </p>
-        {value.ordersPerSlot !== null && (
-          <div className="pt-1">
-            <NumberField
-              value={value.ordersPerSlot}
-              onValueChange={(val) => {
-                if (val !== null && !isNaN(val)) {
-                  const next = Math.min(50, Math.max(1, val));
-                  lastLimit.current = next;
-                  set({ ordersPerSlot: next });
-                }
-              }}
-              min={1}
-              max={50}
-              className="w-36"
-            >
-              <NumberFieldGroup className="h-11 md:h-9">
-                <NumberFieldDecrement />
-                <NumberFieldInput className="text-base font-semibold tabular-nums" />
-                <NumberFieldIncrement />
-              </NumberFieldGroup>
-            </NumberField>
-          </div>
-        )}
-        {errors.ordersPerSlot && (
-          <p className="text-xs font-medium text-destructive">{errors.ordersPerSlot}</p>
-        )}
-      </div>
-
-      {/* 4. Prep time */}
-      <div className="space-y-1.5">
-        <label className="text-sm font-semibold text-foreground">
-          {ordersWords.bookingRules.prepMinutesLabel}
-        </label>
-        <p className="text-xs text-muted-foreground">{ordersWords.bookingRules.prepMinutesHint}</p>
-        <div className="flex items-center gap-3 pt-1">
-          <NumberField
-            value={value.prepMinutes}
-            onValueChange={(val) => {
-              if (val !== null && !isNaN(val))
-                set({ prepMinutes: Math.min(180, Math.max(5, val)) });
+            unit={W.daysAheadUnit}
+          />
+        </Rule>
+        <Rule label={W.slotMinutesLabel} hint={W.slotMinutesHint} error={errors.slotMinutes}>
+          <ChoiceChips
+            label={W.slotMinutesLabel}
+            choices={SLOT_LENGTHS.map((n) => ({
+              value: String(n),
+              label: W.slotMinutesOption(n),
+            }))}
+            value={String(value.slotMinutes)}
+            onChange={(next) => {
+              const slotMinutes = SLOT_LENGTHS.find((n) => String(n) === next);
+              if (slotMinutes) set({ slotMinutes });
             }}
+          />
+        </Rule>
+        <Rule label={W.prepMinutesLabel} hint={W.prepMinutesHint} error={errors.prepMinutes}>
+          <NumberChips
+            label={W.prepMinutesLabel}
+            picks={PREP}
+            pickLabel={W.slotMinutesOption}
+            value={value.prepMinutes}
+            onChange={(prepMinutes) => set({ prepMinutes })}
             min={5}
             max={180}
             step={5}
-            className="w-36"
+            unit={W.prepMinutesUnit}
+          />
+        </Rule>
+        <Rule label={W.ordersPerSlotLabel} hint={W.ordersPerSlotHint} error={errors.ordersPerSlot}>
+          <NumberChips
+            label={W.ordersPerSlotLabel}
+            picks={LIMITS}
+            pickLabel={String}
+            value={value.ordersPerSlot}
+            onChange={(ordersPerSlot) => set({ ordersPerSlot })}
+            onNone={() => set({ ordersPerSlot: null })}
+            min={1}
+            max={50}
+            unit={W.ordersPerSlotUnit}
+          />
+        </Rule>
+        <div className="flex min-h-14 items-center gap-3 py-3.5">
+          <label htmlFor="take-while-closed" className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-sm font-semibold text-foreground">
+              {W.takeOrdersWhileClosedLabel}
+            </span>
+            <span className="text-sm text-muted-foreground">{W.takeOrdersWhileClosedHint}</span>
+          </label>
+          <Switch
+            id="take-while-closed"
+            checked={value.takeOrdersWhileClosed}
+            onCheckedChange={(takeOrdersWhileClosed) => set({ takeOrdersWhileClosed })}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A question with its answers: under it on a phone, beside it where there is room. */
+function Rule({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint: string;
+  error: string | undefined;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2.5 py-3.5 @2xl:flex-row @2xl:items-center @2xl:gap-4">
+      <div className="flex flex-col gap-0.5 @2xl:w-52 @2xl:shrink-0">
+        <p className="text-sm font-semibold text-foreground">{label}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {children}
+        {error ? (
+          <p role="alert" className="text-xs font-medium text-destructive-text">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The usual numbers as chips, and Other for any number in between. `onNone` adds "No limit". */
+function NumberChips({
+  label,
+  picks,
+  pickLabel,
+  value,
+  onChange,
+  onNone,
+  min,
+  max,
+  step = 1,
+  unit,
+}: {
+  label: string;
+  picks: readonly number[];
+  pickLabel: (n: number) => string;
+  value: number | null;
+  onChange: (n: number) => void;
+  onNone?: (() => void) | undefined;
+  min: number;
+  max: number;
+  step?: number | undefined;
+  unit: string;
+}) {
+  const usual = value === null || picks.includes(value);
+  const [other, setOther] = React.useState(!usual);
+  const typing = other || !usual;
+  // Other starts from the last number, also after No limit.
+  const last = React.useRef(value ?? picks[0] ?? min);
+  React.useEffect(() => {
+    if (value !== null) last.current = value;
+  }, [value]);
+
+  return (
+    <>
+      <ChoiceChips
+        label={label}
+        choices={[
+          ...(onNone ? [{ value: NO_LIMIT, label: W.ordersPerSlotUnlimited }] : []),
+          ...picks.map((n) => ({ value: String(n), label: pickLabel(n) })),
+          { value: OTHER, label: W.other },
+        ]}
+        value={typing ? OTHER : value === null ? NO_LIMIT : String(value)}
+        onChange={(next) => {
+          setOther(next === OTHER);
+          if (next === NO_LIMIT) onNone?.();
+          else onChange(next === OTHER ? last.current : Number(next));
+        }}
+      />
+      {typing && value !== null ? (
+        <div className="flex items-center gap-3">
+          <NumberField
+            value={value}
+            onValueChange={(next) => {
+              if (next !== null && !Number.isNaN(next)) {
+                setOther(true);
+                onChange(Math.min(max, Math.max(min, next)));
+              }
+            }}
+            min={min}
+            max={max}
+            step={step}
+            className="w-40"
           >
-            <NumberFieldGroup className="h-11 md:h-9">
+            <NumberFieldGroup className="h-11">
               <NumberFieldDecrement />
-              <NumberFieldInput className="text-base font-semibold tabular-nums" />
+              <NumberFieldInput
+                aria-label={W.otherNumber(label)}
+                className="text-base font-semibold tabular-nums"
+              />
               <NumberFieldIncrement />
             </NumberFieldGroup>
           </NumberField>
-          <span className="text-xs font-medium text-muted-foreground">
-            {ordersWords.bookingRules.prepMinutesUnit(value.prepMinutes)}
-          </span>
+          <span className="text-sm text-muted-foreground">{unit}</span>
         </div>
-        {errors.prepMinutes && (
-          <p className="text-xs font-medium text-destructive">{errors.prepMinutes}</p>
-        )}
-      </div>
-
-      {/* 5. Take orders while closed */}
-      <div className="flex items-start justify-between gap-3 rounded-lg border border-border/80 bg-muted/20 p-3">
-        <div className="space-y-0.5">
-          <label className="text-sm font-semibold text-foreground">
-            {ordersWords.bookingRules.takeOrdersWhileClosedLabel}
-          </label>
-          <p className="text-xs text-muted-foreground">
-            {ordersWords.bookingRules.takeOrdersWhileClosedHint}
-          </p>
-        </div>
-        <Switch
-          checked={value.takeOrdersWhileClosed}
-          onCheckedChange={(takeOrdersWhileClosed) => set({ takeOrdersWhileClosed })}
-          aria-label={ordersWords.bookingRules.takeOrdersWhileClosedLabel}
-        />
-      </div>
-    </div>
+      ) : null}
+    </>
   );
 }

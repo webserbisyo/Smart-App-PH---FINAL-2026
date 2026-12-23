@@ -284,7 +284,7 @@ function Line({ icon, children }: { icon: React.ReactNode; children: React.React
   return (
     <Marker variant="separator">
       <MarkerIcon>{icon}</MarkerIcon>
-      <MarkerContent className="tabular-nums">{children}</MarkerContent>
+      <MarkerContent className="max-w-4/5 tabular-nums">{children}</MarkerContent>
     </Marker>
   );
 }

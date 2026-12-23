@@ -4,7 +4,6 @@ import { useBlocker } from '@tanstack/react-router';
 import { CircleCheckIcon, EyeIcon, PencilLineIcon, WifiOffIcon } from 'lucide-react';
 import { errorWords, settingsWords, type ErrorCode, type OwnerSettings } from '@smartapp/core';
 import { ApiRequestError, errorCodeOf, useOwnerSettings } from '@smartapp/data';
-import { Frame, FrameHeader, FramePanel, FrameTitle } from '@smartapp/ui/components/reui/frame';
 import { ActionBar, ActionBarSelection } from '@smartapp/ui/components/action-bar';
 import {
   AlertDialog,
@@ -42,55 +41,61 @@ import { sectionOf, type SettingsSectionId } from './sections.js';
 const W = settingsWords;
 
 /**
- * One settings section: the page name for screen readers, one line on what lives here, the offline
- * notice, the form, and on laptops a "Customers see" preview beside it (decision T64). A laptop's pane
- * already shows the section's name (T194).
+ * One settings section: the offline notice, the form, and on wide laptops a "Customers see" preview beside
+ * it (decision T64). `aside` holds cards that stand under the preview there and under the form on smaller
+ * screens (T204). A page with neither says in one line what lives here.
  */
 export function SettingsPage({
   id,
   children,
   preview,
+  previewNote,
+  aside,
 }: {
   id: SettingsSectionId;
   children: React.ReactNode;
   preview?: React.ReactNode;
+  // One line under the preview, e.g. "Changes as you pick on the left."
+  previewNote?: string | undefined;
+  aside?: React.ReactNode;
 }) {
   const section = sectionOf(id);
   const online = useOnlineStatus();
   const laptop = useFormFactor() === 'desktop';
+  const beside = preview !== undefined || aside !== undefined;
   return (
     <div className="flex min-h-full flex-col pb-32 md:pb-24">
       {laptop ? null : <PageHead title={section.label} />}
       <main
         className={cn(
           'flex w-full flex-1 flex-col gap-4 px-4 pt-3 md:px-6',
-          preview ? 'max-w-6xl' : 'max-w-3xl',
+          beside ? 'max-w-7xl' : 'max-w-3xl',
         )}
       >
-        <p className="text-sm text-muted-foreground">{section.line}</p>
+        {beside ? null : <p className="text-sm text-muted-foreground">{section.line}</p>}
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
             {W.offline}
           </Notice>
         ) : null}
-        {preview ? (
-          <div className="flex flex-col gap-4 xl:grid xl:grid-cols-8 xl:items-start xl:gap-5">
-            <div className="flex min-w-0 flex-col gap-4 xl:col-span-5">{children}</div>
-            <aside
-              aria-label={W.customersSee}
-              className="hidden xl:sticky xl:top-4 xl:col-span-3 xl:block"
-            >
-              {/* ReUI Frame (T83): the preview reads as a screen of its own, apart from the settings. */}
-              <Frame spacing="sm">
-                <FrameHeader>
-                  <FrameTitle className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                    <EyeIcon className="size-3.5" aria-hidden />
+        {beside ? (
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:gap-5">
+            <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>
+            <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-3 xl:w-80 xl:shrink-0 2xl:w-88">
+              {preview ? (
+                <aside aria-label={W.customersSee} className="hidden flex-col gap-2.5 xl:flex">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                    <EyeIcon className="size-4" aria-hidden />
                     {W.customersSee}
-                  </FrameTitle>
-                </FrameHeader>
-                <FramePanel className="p-0">{preview}</FramePanel>
-              </Frame>
-            </aside>
+                  </p>
+                  {preview}
+                  {previewNote ? (
+                    <p className="text-sm text-muted-foreground">{previewNote}</p>
+                  ) : null}
+                </aside>
+              ) : null}
+              {aside}
+            </div>
           </div>
         ) : (
           children

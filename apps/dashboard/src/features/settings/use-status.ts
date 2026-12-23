@@ -14,7 +14,7 @@ import { sectionStatus, type SectionStatus } from './status.js';
 
 /** The link without https://, as it reads on a printed QR. */
 export function shortLink(url: string): string {
-  return url.replace(/^https?:\/\//, '');
+  return url.replace(/^https?:\/\/(www\.)?/, '');
 }
 
 /** A status line for every section, filled in as each read arrives. */
