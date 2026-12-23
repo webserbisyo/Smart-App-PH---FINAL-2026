@@ -588,6 +588,15 @@ export function createSettingsMock(deps: SettingsMockDeps) {
           lock,
         };
       const spot = (i - 1 + 1000) % Math.max(1, look.banners.length + categories.length);
+      // The cover takes the first banner's turn when it is a photo of its own (T206).
+      const { cover } = look;
+      if (cover && i === 1 && !look.banners.some((banner) => banner.ref === cover.ref))
+        return {
+          name: 'cover.webp',
+          ref: cover.ref,
+          usedBy: { kind: 'cover' as const, id: 'cover', label: shopName },
+          lock,
+        };
       const banner = look.banners[spot];
       if (banner)
         return {

@@ -33,6 +33,7 @@ import { rewardReady, stampBurst } from '@smartapp/ui/compositions/celebrate';
 import { CountUp } from '@smartapp/ui/compositions/count-up';
 import { EmptyState } from '@smartapp/ui/compositions/empty-state';
 import { ShopImage, type ShopImageRatio } from '@smartapp/ui/compositions/shop-image';
+import { ShopCover } from '@smartapp/ui/compositions/shop-cover';
 import { ShopLogo } from '@smartapp/ui/compositions/shop-logo';
 import { StatusLogo } from '@smartapp/ui/compositions/status-logo';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
@@ -815,6 +816,23 @@ export function StorefrontSections() {
               <ShopLogo name={summary.name} src={logo} size="md" />
               <ShopLogo name={summary.name} src={null} size="sm" />
               <ShopLogo name={summary.name} src={null} isLoading size="lg" />
+            </div>
+          </KitSection>
+
+          <KitSection
+            title="Shop cover"
+            library="composition"
+            path="packages/ui/src/compositions/shop-cover.tsx"
+            usedIn="Shop info sheet, Home info card, Editor cover photo, kit"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ShopCover
+                src={imageSources(`demo:${slug}/banners/banner-1`, ORIGIN)}
+                y={50}
+                sizes="400px"
+                className="h-48 rounded-2xl"
+              />
+              <ShopCover src={null} y={50} sizes="400px" className="h-48 rounded-2xl" />
             </div>
           </KitSection>
 

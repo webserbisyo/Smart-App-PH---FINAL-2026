@@ -89,6 +89,7 @@ const FILE_USE_KINDS: readonly FileUse[] = [
   'item',
   'logo',
   'banner',
+  'cover',
   'category',
   'qr',
   'avatar',
@@ -117,9 +118,20 @@ function usesSql(shopId: string) {
              null::text as use_about, null::integer as use_amount, null::text as use_status, 1 as rank
         from public.payment_accounts where tenant_id = ${shopId} and removed_at is null and qr_media_id is not null
       union all
-      select sm.media_id, m.kind, m.kind, m.kind, null, null, null, 2
-        from public.storefront_media sm join public.media_files m on m.id = sm.media_id
-        where sm.tenant_id = ${shopId}
+      select look.media_id, look.use, look.use, look.use, null, null, null, look.rank from (
+        select sm.media_id,
+               case when m.kind = 'logo' then 'logo'
+                    when exists (
+                      select 1 from public.storefront_content c,
+                             jsonb_array_elements((c.draft #> '{look,banners}') || (c.published #> '{look,banners}')) b
+                       where c.tenant_id = sm.tenant_id and b ->> 'ref' like '%' || m.path
+                    ) then 'banner'
+                    -- Whatever else the look holds is the Shop info cover, which may be an item's own photo (T206).
+                    else 'cover' end as use,
+               case when m.kind in ('logo', 'banner') then 2 else 8 end as rank
+          from public.storefront_media sm join public.media_files m on m.id = sm.media_id
+          where sm.tenant_id = ${shopId}
+      ) look
       union all
       select ip.media_id, 'item', i.id::text, i.name, c.name, null, i.status,
              case when i.status = 'archived' then 9 else 3 end

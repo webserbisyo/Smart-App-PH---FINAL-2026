@@ -79,7 +79,7 @@ import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PhotoUploadSection } from './photo-upload-section.js';
 import { AddOnSheet } from './add-on-sheet.js';
-import { CategorySheet } from './category-sheet.js';
+import { CategorySheet } from '@/app/catalog/category-sheet';
 import { CatalogPhoto } from './catalog-photo.js';
 import { ItemPreview } from './item-preview.js';
 import { PesoInput } from '@/app/peso-input';

@@ -169,6 +169,7 @@ export const AQUALINIS_PACK: ShopPack = {
         },
       ],
       bannerSeconds: 5,
+      cover: { ref: 'demo:aqualinis/banners/banner-2', y: 50 },
       announcement: {
         text: 'Free delivery in Pamplona Uno, Dos and Tres for 2 gallons or more.',
         tone: 'success',

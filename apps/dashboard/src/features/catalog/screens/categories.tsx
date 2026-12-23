@@ -40,9 +40,9 @@ import { PageEmpty, PageError } from '@/app/page-state';
 
 import { CatalogPhoto } from '../catalog-photo.js';
 import { PhoneAddButton } from '../phone-add-button.js';
-import { shopIconStyle } from '../icon-style.js';
+import { shopIconStyle } from '@/app/catalog/icon-style';
 import { useCatalogTabs } from '../tabs.js';
-import { CategorySheet } from '../category-sheet.js';
+import { CategorySheet } from '@/app/catalog/category-sheet';
 import { cn } from 'cn';
 
 export function CatalogCategoriesScreen() {

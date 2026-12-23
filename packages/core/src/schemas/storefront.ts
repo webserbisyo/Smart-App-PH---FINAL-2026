@@ -72,6 +72,15 @@ export const BannerSchema = z.object({
 });
 export type Banner = z.infer<typeof BannerSchema>;
 
+// The cover photo on top of Shop info and the Home info card (T206). `y` is which part of the photo shows
+// where it is cut: 0 is the top, 100 the bottom.
+export const COVER_MIDDLE = 50;
+export const CoverPhotoSchema = z.object({
+  ref: MediaRefSchema,
+  y: z.number().int().min(0).max(100).default(COVER_MIDDLE),
+});
+export type CoverPhoto = z.infer<typeof CoverPhotoSchema>;
+
 export const AnnouncementSchema = z.object({
   text: z.string().min(1).max(200),
   tone: AnnouncementToneEnum,
@@ -141,6 +150,8 @@ export const ShopLookSchema = z.object({
   fontPair: FontPairEnum.default('malinaw'),
   banners: z.array(BannerSchema).max(3),
   bannerSeconds: z.number().int().min(3).max(10).default(5),
+  // Null shows the first banner instead, or the shop's colour when there is none (T206).
+  cover: CoverPhotoSchema.nullable().default(null),
   announcement: AnnouncementSchema.nullable(),
   sections: SectionSwitchesSchema,
   opening: OpeningScreenSchema.default(DEFAULT_OPENING),

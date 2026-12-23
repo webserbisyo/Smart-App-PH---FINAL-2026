@@ -21,7 +21,7 @@ Not in the MVP (Blueprint B): a full POS (cash drawer, stock, discounts; the sim
 
 - Storefront: phone app shell (top bar 56 px with logo, name, open state, area pill, avatar; no bell (R14); one floating pill dock Home, Menu, Rewards, Orders that grows a cart segment, no separate basket bar (N30, R5)). Top navigation from 1024 px; the basket opens from the cart button on every width, no sticky cart column (R1). Widths and phone behaviour: `docs/ux.md`. Light mode only.
 - Owner picks one brand colour and a logo; the 60/30/10 palette is generated with a contrast check (`docs/design-tokens.md`); status colours never change.
-- Owner content: logo, brand colour, style, font pair, up to 3 banners, announcement, About and opening screen, edited in the Editor (N7, T76, T79, T94); contact facts are edited in Settings (T64).
+- Owner content: logo, brand colour, style, font pair, up to 3 banners, announcement, cover photo, About and opening screen, edited in the Editor (N7, T76, T79, T94, T206); contact facts and hours are edited there or in Settings (T64, T208).
 - Dashboard: bottom dock on phone (Home · Orders · + New order · Members · More, T111), 60 px rail on tablet, 248 px sidebar on laptop and up with New order on top (one nav per device), light and dark. New order for walk-ins and Messenger, and Edit order while New, Preparing or Ready, with the paid amount kept (T111). Products list with List and Grid (Table hidden for launch, T41).
 
 ## 3. Phases

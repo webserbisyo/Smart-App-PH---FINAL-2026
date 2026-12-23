@@ -21,6 +21,7 @@ export function WhereLink({
       return <Link to="/catalog/categories" {...shared} />;
     case 'logo':
     case 'banner':
+    case 'cover':
       return <Link to="/editor" {...shared} />;
     case 'qr':
       return <Link to="/settings/payments" {...shared} />;

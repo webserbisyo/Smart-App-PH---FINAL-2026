@@ -23,6 +23,7 @@ export interface HomeSectionsProps {
   wrap?: ((section: EditorSection, node: ReactNode) => ReactNode) | undefined;
   show?: { index: number; at: number } | undefined;
   bannerText?: BannerTextSlots | undefined;
+  exampleFavourites?: boolean | undefined;
 }
 
 // Only a shop with nothing to order needs it, so it stays out of the Editor preview's first load (JS budget).
@@ -34,7 +35,7 @@ const same = (_section: EditorSection, node: ReactNode) => node;
 
 // Home (redesign plan, Home): hero with status chips, owner news, stamp card, search, categories,
 // best sellers and favourites; shop info and members in a card (a sticky right column from 1024 px).
-// About, the hours table and contact live in the Shop info sheet (R7); no closed card (R2).
+// The cover, About, the hours table and contact live in the Shop info sheet (R7); no closed card (R2).
 // One layout for the live page and the Editor's preview, so the preview is always the real page.
 export function HomeSections({
   storefront,
@@ -43,9 +44,9 @@ export function HomeSections({
   wrap = same,
   show,
   bannerText,
+  exampleFavourites,
 }: HomeSectionsProps) {
   const visibility = resolveHomeSections(storefront, catalog, referenceTime);
-  const showInfo = visibility.hours || visibility.contact || visibility.about;
   // Nothing to order yet (T132, U9): say so instead of a page of shop info only.
   const emptyMenu = !catalog.items.some((item) => item.status === 'active');
 
@@ -91,15 +92,22 @@ export function HomeSections({
             : null}
           {/* Hearts live on the phone, so the row decides on the client (it hides when empty). */}
           {storefront.look.sections.favourites
-            ? wrap('favourites', <FavouritesRow slug={storefront.slug} catalog={catalog} />)
+            ? wrap(
+                'favourites',
+                <FavouritesRow
+                  slug={storefront.slug}
+                  catalog={catalog}
+                  example={exampleFavourites}
+                />,
+              )
             : null}
         </div>
-        {showInfo || visibility.membersCount ? (
+        {visibility.infoCard || visibility.membersCount ? (
           <aside
             aria-label={words.storefrontShell.info.title}
             className="flex flex-col gap-4 lg:sticky lg:top-24"
           >
-            {showInfo ? wrap('info', <HomeInfoCard />) : null}
+            {visibility.infoCard ? wrap('info', <HomeInfoCard />) : null}
             {visibility.membersCount
               ? wrap(
                   'membersCount',

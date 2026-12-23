@@ -4,13 +4,13 @@ import { CalendarOffIcon } from 'lucide-react';
 import { manilaDate, upcomingClosures, weekHours, words, type Storefront } from '@smartapp/core';
 import { useNow } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
-import { InfoList } from '@smartapp/ui/compositions/info-list';
 import { cn } from '@smartapp/ui/lib/utils';
 
 const W = words.storefrontShell.info;
 
-// Monday to Sunday, one row each (decision R26): today tinted with a Today badge once the clock is
-// known, a closed day says so in muted text, a lunch break shows two lines, then upcoming closures.
+// Monday to Sunday, one row each (decision R26, T206): today sits on the soft shop colour with a solid Today
+// badge in the button colour (its words always read), a closed day says so in quiet text, a lunch break shows
+// two lines, then upcoming closures.
 export function HoursList({
   storefront,
   className,
@@ -23,35 +23,44 @@ export function HoursList({
   const closures = today ? upcomingClosures(storefront.closures, today) : [];
   return (
     <div className={cn('flex flex-col gap-3', className)}>
-      <InfoList
-        rows={weekHours(storefront, today).map((row) => {
+      <ul className="-mx-3 flex flex-col text-sm">
+        {weekHours(storefront, today).map((row) => {
           const closed = row.lines.length === 0 || row.closedFor !== null;
-          return {
-            id: String(row.day),
-            label: row.name,
-            badge: row.isToday ? (
-              <Badge variant="primary-light" size="sm" radius="full">
-                {W.today}
-              </Badge>
-            ) : null,
-            highlight: row.isToday,
-            value: closed ? (
-              <span className="text-muted-foreground">{row.closedFor ?? W.closedAllDay}</span>
-            ) : (
-              <span className="flex flex-col items-end gap-0.5">
-                {row.lines.map((line) => (
-                  <span key={line}>{line}</span>
-                ))}
+          return (
+            <li
+              key={row.day}
+              aria-current={row.isToday ? 'date' : undefined}
+              className={cn(
+                'flex min-h-9 items-center gap-3 rounded-lg px-3 py-1.5',
+                row.isToday && 'bg-shop-10-soft font-semibold',
+              )}
+            >
+              <span className="flex flex-1 items-center gap-2">
+                {row.name}
+                {row.isToday ? (
+                  <Badge size="xl" radius="full" className="text-xs font-semibold">
+                    {W.today}
+                  </Badge>
+                ) : null}
               </span>
-            ),
-          };
+              {closed ? (
+                <span className={cn('text-right', !row.isToday && 'text-muted-foreground')}>
+                  {row.closedFor ?? W.closedAllDay}
+                </span>
+              ) : (
+                <span className="flex flex-col items-end gap-0.5 tabular">
+                  {row.lines.map((line) => (
+                    <span key={line}>{line}</span>
+                  ))}
+                </span>
+              )}
+            </li>
+          );
         })}
-      />
+      </ul>
       {closures.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            {W.specialDays}
-          </p>
+          <p className="text-xs font-semibold text-muted-foreground">{W.specialDays}</p>
           <ul className="flex flex-col gap-1.5 text-sm">
             {closures.map((line) => (
               <li key={line} className="flex items-center gap-2">

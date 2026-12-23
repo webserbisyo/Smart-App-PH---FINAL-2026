@@ -1,17 +1,19 @@
 // Editor rules (decisions T72 to T75): what a draft holds, how it lands on the shop, and what changed since
 // customers last saw the page. Pure functions, shared by the Editor, the preview page and the mock.
-import type { EditorSection, StorefrontContent } from '../schemas/editor.js';
+import type { EditorLive, EditorSection, StorefrontContent } from '../schemas/editor.js';
 import type { FontPair, LogoShape, ShopSurface } from '../schemas/enums.js';
-import type { SectionSwitches, Storefront } from '../schemas/storefront.js';
+import type { Banner, PublicShop, SectionSwitches, Storefront } from '../schemas/storefront.js';
 import { DEFAULT_OPENING } from '../schemas/storefront.js';
 import { DEFAULT_BRAND_COLOR, hexToOklch } from './palette.js';
 
 export type SectionSwitchKey = keyof SectionSwitches;
 
-// Which switches each Editor part turns on or off. "Hours and contact" is one part with two switches;
-// the logo and colours are always on.
+// Which switches each Editor part turns on or off. The Shop info card is one part with two switches
+// (hours and contact); the logo, the colours and what is inside Shop info are always on.
 const SECTION_SWITCHES: Record<EditorSection, readonly SectionSwitchKey[]> = {
   brand: [],
+  colours: [],
+  fonts: [],
   opening: [],
   banners: ['banners'],
   announcement: ['announcement'],
@@ -20,7 +22,10 @@ const SECTION_SWITCHES: Record<EditorSection, readonly SectionSwitchKey[]> = {
   bestSellers: ['bestSellers'],
   favourites: ['favourites'],
   info: ['hours', 'contact'],
+  cover: [],
   about: ['about'],
+  hours: [],
+  contact: [],
   membersCount: ['membersCount'],
 };
 
@@ -35,7 +40,7 @@ export function sectionIsOn(content: StorefrontContent, section: EditorSection):
   return keys.some((key) => content.look.sections[key]);
 }
 
-/** Turns one Editor part on or off (both switches for Hours and contact). */
+/** Turns one Editor part on or off (both switches for the Shop info card). */
 export function withSection(
   content: StorefrontContent,
   section: EditorSection,
@@ -64,6 +69,38 @@ export function applyContent(storefront: Storefront, content: StorefrontContent)
   next.info.about = content.about;
   next.look = structuredClone(content.look);
   return next;
+}
+
+/** The shop with what the live panels hold put on it (T208), so the preview shows it before Save. */
+export function applyLive(shop: PublicShop, live: EditorLive): PublicShop {
+  const { storefront, catalog } = shop;
+  const place = new Map((live.categoryIds ?? []).map((id, index) => [id, index]));
+  const last = place.size;
+  const picked = live.bestSellerIds ? new Set(live.bestSellerIds) : null;
+  return {
+    storefront: {
+      ...storefront,
+      info: {
+        ...storefront.info,
+        name: live.name ?? storefront.info.name,
+        contact: live.contact ?? storefront.info.contact,
+      },
+      hours: live.hours ?? storefront.hours,
+      closures: live.closures ?? storefront.closures,
+      stampCard: live.stampCard ?? storefront.stampCard,
+    },
+    catalog: {
+      ...catalog,
+      categories: live.categoryIds
+        ? [...catalog.categories]
+            .sort((a, b) => (place.get(a.id) ?? last) - (place.get(b.id) ?? last))
+            .map((category, sort) => ({ ...category, sort }))
+        : catalog.categories,
+      items: picked
+        ? catalog.items.map((item) => ({ ...item, featured: picked.has(item.id) }))
+        : catalog.items,
+    },
+  };
 }
 
 // Stable JSON with sorted keys, so two drafts built in a different order still compare equal.
@@ -95,6 +132,7 @@ export type EditorChange =
   | { kind: 'opening' }
   | { kind: 'banners'; from: number; to: number }
   | { kind: 'bannerSeconds'; to: number }
+  | { kind: 'cover'; how: 'added' | 'removed' | 'changed' }
   | { kind: 'announcement'; how: 'added' | 'removed' | 'changed' }
   | { kind: 'section'; section: SectionSwitchKey; on: boolean };
 
@@ -129,15 +167,138 @@ export function editorChanges(
     out.push({ kind: 'banners', from: a.banners.length, to: b.banners.length });
   if (a.bannerSeconds !== b.bannerSeconds && b.banners.length > 1)
     out.push({ kind: 'bannerSeconds', to: b.bannerSeconds });
+  if (stable(a.cover) !== stable(b.cover)) out.push({ kind: 'cover', how: how(a.cover, b.cover) });
   if (stable(a.announcement) !== stable(b.announcement))
     out.push({ kind: 'announcement', how: how(a.announcement, b.announcement) });
   if ((published.about ?? '') !== (draft.about ?? '')) out.push({ kind: 'about' });
   for (const [key, on] of Object.entries(b.sections)) {
     const sectionKey = SECTION_KEYS.find((k) => k === key);
-    if (sectionKey && a.sections[sectionKey] !== on)
-      out.push({ kind: 'section', section: sectionKey, on });
+    if (!sectionKey || a.sections[sectionKey] === on) continue;
+    // One switch in the Editor moves both, so it reads as one change.
+    if (sectionKey === 'contact' && a.sections.hours !== b.sections.hours) continue;
+    out.push({ kind: 'section', section: sectionKey, on });
   }
   return out;
+}
+
+/** The draft with one change of the Publish list taken back to what customers see now (T207). */
+export function undoChange(
+  published: StorefrontContent,
+  draft: StorefrontContent,
+  change: EditorChange,
+): StorefrontContent {
+  const live = published.look;
+  const look = { ...draft.look };
+  switch (change.kind) {
+    case 'logo':
+      return { ...draft, logo: published.logo };
+    case 'tagline':
+      return { ...draft, tagline: published.tagline };
+    case 'about':
+      return { ...draft, about: published.about };
+    case 'section': {
+      look.sections = { ...look.sections };
+      const keys: readonly SectionSwitchKey[] =
+        change.section === 'hours' ? ['hours', 'contact'] : [change.section];
+      for (const key of keys) look.sections[key] = live.sections[key];
+      break;
+    }
+    case 'brandColor':
+      look.brandColor = live.brandColor;
+      break;
+    // Light or dark follows the page colour, so the two go back together.
+    case 'surface':
+    case 'pageColor':
+      look.surface = live.surface;
+      look.pageColor = live.pageColor;
+      break;
+    case 'cardColor':
+      look.cardColor = live.cardColor;
+      break;
+    case 'logoShape':
+      look.logoShape = live.logoShape;
+      break;
+    case 'fontPair':
+      look.fontPair = live.fontPair;
+      break;
+    case 'opening':
+      look.opening = live.opening;
+      break;
+    case 'banners':
+      look.banners = live.banners;
+      break;
+    case 'bannerSeconds':
+      look.bannerSeconds = live.bannerSeconds;
+      break;
+    case 'cover':
+      look.cover = live.cover;
+      break;
+    case 'announcement':
+      look.announcement = live.announcement;
+      break;
+  }
+  return { ...draft, look };
+}
+
+export const BANNER_FIELDS = ['title', 'description', 'ref', 'link', 'alt'] as const;
+export type BannerField = (typeof BANNER_FIELDS)[number];
+
+/** When only one thing on one banner changed, which banner and what; null for anything bigger. */
+export function oneBannerChange(
+  before: readonly Banner[],
+  after: readonly Banner[],
+): { index: number; field: BannerField } | null {
+  if (before.length !== after.length) return null;
+  const found = after.flatMap((banner, index) =>
+    BANNER_FIELDS.filter((field) => stable(before[index]?.[field]) !== stable(banner[field])).map(
+      (field) => ({ index, field }),
+    ),
+  );
+  return found.length === 1 ? (found[0] ?? null) : null;
+}
+
+/** What a shop page needs before it is worth sharing (T207), most useful first. */
+export const READY_PARTS = [
+  'logo',
+  'cover',
+  'phone',
+  'banners',
+  'hours',
+  'chat',
+  'address',
+  'bestSellers',
+  'about',
+] as const;
+export type ReadyPart = (typeof READY_PARTS)[number];
+
+/** Where each one is added. */
+export const READY_SECTION: Record<ReadyPart, EditorSection> = {
+  logo: 'brand',
+  cover: 'cover',
+  phone: 'contact',
+  banners: 'banners',
+  hours: 'hours',
+  chat: 'contact',
+  address: 'contact',
+  bestSellers: 'bestSellers',
+  about: 'about',
+};
+
+/** The parts still empty. The look comes from the draft, the rest from the saved shop. */
+export function missingParts(content: StorefrontContent, shop: PublicShop): ReadyPart[] {
+  const { contact } = shop.storefront.info;
+  const has: Record<ReadyPart, boolean> = {
+    logo: content.logo !== null,
+    cover: content.look.cover !== null,
+    phone: contact.phone !== null,
+    banners: content.look.banners.length > 0,
+    hours: shop.storefront.hours.length > 0,
+    chat: contact.messengerUsername !== null || contact.facebookUrl !== null,
+    address: contact.address !== null,
+    bestSellers: shop.catalog.items.some((item) => item.featured && item.status === 'active'),
+    about: (content.about ?? '').trim() !== '',
+  };
+  return READY_PARTS.filter((part) => !has[part]);
 }
 
 const SECTION_KEYS: readonly SectionSwitchKey[] = [
@@ -210,6 +371,7 @@ export function newShopContent(brandColor: string | null): StorefrontContent {
       fontPair: 'malinaw',
       banners: [],
       bannerSeconds: 5,
+      cover: null,
       announcement: null,
       sections: {
         banners: true,

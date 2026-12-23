@@ -267,7 +267,7 @@ export function SettingsPrimitiveSections() {
       >
         <ShopTheme brandColor="#D7372F" surface="light">
           <div className="max-w-sm rounded-xl bg-card p-3">
-            <ContactTiles contact={KIT_CONTACT} facebook />
+            <ContactTiles contact={KIT_CONTACT} />
           </div>
         </ShopTheme>
       </KitSection>

@@ -22,13 +22,11 @@ import { cn } from 'cn';
 import { useShop } from '@/app/shop';
 import { AnyColourPicker } from '../any-colour-picker.js';
 import { CountedLabel, orNull } from './field-count.js';
-import type { PanelProps } from './types.js';
+import { PanelBody } from './panel-body.js';
+import { SEGMENT_GROUP, SEGMENT_ITEM } from './segment.js';
+import type { PanelProps } from '../panel-types.js';
 
 const W = editorWords.opening;
-
-const TOGGLE_ITEM =
-  'h-10 flex-1 rounded-lg px-2 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs md:h-8';
-const TOGGLE_GROUP = 'w-full rounded-xl border border-border/80 bg-muted/50 p-0.5';
 
 /** One row of choices from a closed list, as the other Editor parts draw them. */
 function Choices<T extends string>({
@@ -37,14 +35,12 @@ function Choices<T extends string>({
   value,
   names,
   onPick,
-  help,
 }: {
   label: string;
   options: readonly T[];
   value: T;
   names: Record<T, string>;
   onPick: (next: T) => void;
-  help?: string | undefined;
 }) {
   return (
     <Field>
@@ -55,15 +51,14 @@ function Choices<T extends string>({
           const next = options.find((option) => option === picked[0]);
           if (next) onPick(next);
         }}
-        className={TOGGLE_GROUP}
+        className={SEGMENT_GROUP}
       >
         {options.map((option) => (
-          <ToggleGroupItem key={option} value={option} className={TOGGLE_ITEM}>
+          <ToggleGroupItem key={option} value={option} className={SEGMENT_ITEM}>
             {names[option]}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {help ? <FieldDescription>{help}</FieldDescription> : null}
     </Field>
   );
 }
@@ -91,28 +86,7 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
     }).background;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{W.intro}</p>
-        <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/50 p-3">
-          <SmartphoneIcon
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          />
-          <p className="text-sm text-muted-foreground">{W.phoneOnly}</p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 w-full md:h-9 md:w-fit"
-          aria-label={W.watchAria}
-          onClick={watchOpening}
-        >
-          <PlayIcon aria-hidden="true" />
-          {W.watch}
-        </Button>
-      </div>
-
+    <PanelBody>
       <Field>
         <CountedLabel htmlFor="editor-app-name" used={appName.length} max={OPENING_NAME_MAX}>
           {W.appName}
@@ -120,7 +94,7 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
         <div className="flex items-center gap-2">
           <Input
             id="editor-app-name"
-            className="h-11 md:h-9"
+            className="h-11"
             value={appName}
             maxLength={OPENING_NAME_MAX}
             placeholder={shop.name}
@@ -149,7 +123,6 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
           ) : null}
           {labelCut ? W.appNameCut(label) : W.appNameFits(label)}
         </p>
-        <FieldDescription>{W.appNameHelp}</FieldDescription>
       </Field>
 
       <Field>
@@ -167,10 +140,10 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
                 'opening-background',
               );
           }}
-          className={TOGGLE_GROUP}
+          className={SEGMENT_GROUP}
         >
           {OPENING_BACKGROUNDS.map((background) => (
-            <ToggleGroupItem key={background} value={background} className={TOGGLE_ITEM}>
+            <ToggleGroupItem key={background} value={background} className={SEGMENT_ITEM}>
               <span
                 aria-hidden="true"
                 style={cssVars({ '--swatch': colourFor(background) })}
@@ -180,7 +153,6 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <FieldDescription>{W.backgroundHelp[opening.background]}</FieldDescription>
       </Field>
 
       {opening.background === 'custom' ? (
@@ -209,7 +181,6 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
         value={opening.loader}
         names={W.loaders}
         onPick={(loader) => setOpening({ loader }, 'opening-loader')}
-        help={W.loaderHelp}
       />
 
       <Choices
@@ -223,7 +194,6 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
       <Field orientation="horizontal">
         <FieldContent>
           <FieldLabel htmlFor="editor-opening-name">{W.showName}</FieldLabel>
-          <FieldDescription>{W.showNameHelp}</FieldDescription>
         </FieldContent>
         <Switch
           id="editor-opening-name"
@@ -235,7 +205,7 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
       <Field orientation="horizontal">
         <FieldContent>
           <FieldLabel htmlFor="editor-opening-tagline">{W.showTagline}</FieldLabel>
-          <FieldDescription>{content.tagline ? W.showTaglineHelp : W.noTagline}</FieldDescription>
+          {content.tagline ? null : <FieldDescription>{W.noTagline}</FieldDescription>}
         </FieldContent>
         <Switch
           id="editor-opening-tagline"
@@ -246,6 +216,22 @@ export function OpeningPanel({ content, update, watchOpening }: PanelProps) {
       </Field>
 
       <p className="text-xs text-muted-foreground">{W.note}</p>
-    </div>
+      <div className="flex flex-col gap-3 border-t pt-5">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full rounded-xl font-semibold"
+          aria-label={W.watchAria}
+          onClick={watchOpening}
+        >
+          <PlayIcon aria-hidden="true" />
+          {W.watch}
+        </Button>
+        <p className="flex gap-3 text-sm text-muted-foreground">
+          <SmartphoneIcon aria-hidden="true" className="mt-0.5 size-4.5 shrink-0" />
+          {W.phoneOnly}
+        </p>
+      </div>
+    </PanelBody>
   );
 }

@@ -52,6 +52,7 @@ const BLANK_STOREFRONT: Storefront = {
     fontPair: 'malinaw',
     banners: [],
     bannerSeconds: 5,
+    cover: null,
     announcement: null,
     sections: ALL_SECTIONS_ON,
     opening: DEFAULT_OPENING,

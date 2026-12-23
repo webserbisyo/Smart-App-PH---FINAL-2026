@@ -1,13 +1,22 @@
 // The Editor (decisions N7, N8, N13, T72 to T75): what the owner changes on the shop page, the saved draft,
 // and the messages between the Editor and the storefront's preview page.
 import { z } from 'zod';
-import { IsoDateTimeSchema, MediaRefSchema } from './common.js';
-import { ShopLookSchema } from './storefront.js';
+import { IdSchema, IsoDateTimeSchema, MediaRefSchema } from './common.js';
+import {
+  ClosureSchema,
+  OpeningRangeSchema,
+  PublicStampCardSchema,
+  ShopContactSchema,
+  ShopLookSchema,
+} from './storefront.js';
 
 // The parts of the shop page the owner can pick in the Editor, in the order they show on the page.
 export const EDITOR_SECTIONS = [
+  // Style: the logo and name, the colours and the fonts are three parts since T207.
   'brand',
-  // Not on the page: the installed app's opening screen (decision T93), in the Look group.
+  'colours',
+  'fonts',
+  // Not on the page: the installed app's opening screen (decision T93).
   'opening',
   'banners',
   'announcement',
@@ -15,9 +24,13 @@ export const EDITOR_SECTIONS = [
   'categories',
   'bestSellers',
   'favourites',
-  'info',
-  'about',
   'membersCount',
+  // The Shop info card on Home; the four after it are inside the Shop info sheet (T206).
+  'info',
+  'cover',
+  'about',
+  'hours',
+  'contact',
 ] as const;
 export const EditorSectionEnum = z.enum(EDITOR_SECTIONS);
 export type EditorSection = z.infer<typeof EditorSectionEnum>;
@@ -88,6 +101,22 @@ export type BannerTextField = z.infer<typeof BannerTextFieldEnum>;
 export const BANNER_TEXT_MAX: Record<BannerTextField, number> = { title: 40, description: 90 };
 
 /**
+ * The parts that go live on their own Save, not with Publish (T208): what the owner has in the panel now, so
+ * the preview shows it before it is saved. Only what was touched is sent; nothing here is part of the draft.
+ */
+export const EditorLiveSchema = z.object({
+  name: z.string().min(1).max(60).optional(),
+  contact: ShopContactSchema.optional(),
+  hours: z.array(OpeningRangeSchema).optional(),
+  closures: z.array(ClosureSchema).optional(),
+  stampCard: PublicStampCardSchema.optional(),
+  // The categories in their new order, and the items ticked as best sellers.
+  categoryIds: z.array(IdSchema).optional(),
+  bestSellerIds: z.array(IdSchema).optional(),
+});
+export type EditorLive = z.infer<typeof EditorLiveSchema>;
+
+/**
  * Editor → preview: the whole draft, the part to outline, the part under the pointer, the banner to show,
  * the page to show, and "play the opening screen into the page" (T94; `run` goes up each time).
  */
@@ -98,6 +127,7 @@ export const EditorToPreviewSchema = z.discriminatedUnion('type', [
   z.object({ channel, type: z.literal('banner'), index: z.number().int().min(0).max(2) }),
   z.object({ channel, type: z.literal('page'), page: PreviewPageEnum }),
   z.object({ channel, type: z.literal('opening'), run: z.number().int().min(1) }),
+  z.object({ channel, type: z.literal('live'), live: EditorLiveSchema }),
   // Example content in the empty parts (T166), on unless the owner turns it off.
   z.object({ channel, type: z.literal('examples'), on: z.boolean() }),
 ]);
@@ -105,7 +135,7 @@ export type EditorToPreview = z.infer<typeof EditorToPreviewSchema>;
 
 /**
  * Preview → Editor: the page is ready for a draft, the owner tapped a part of it, moved to another page, or
- * typed a banner's words on the page.
+ * typed a banner's words on the page, or dragged the cover photo (T206).
  */
 export const PreviewToEditorSchema = z.discriminatedUnion('type', [
   z.object({ channel, type: z.literal('ready') }),
@@ -118,5 +148,6 @@ export const PreviewToEditorSchema = z.discriminatedUnion('type', [
     field: BannerTextFieldEnum,
     value: z.string().max(BANNER_TEXT_MAX.description),
   }),
+  z.object({ channel, type: z.literal('cover'), y: z.number().min(0).max(100) }),
 ]);
 export type PreviewToEditor = z.infer<typeof PreviewToEditorSchema>;

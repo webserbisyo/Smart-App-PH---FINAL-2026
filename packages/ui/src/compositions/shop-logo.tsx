@@ -11,6 +11,8 @@ const SIZE_CLASS = {
   sm: 'size-8 text-xs',
   md: 'size-10 text-sm',
   lg: 'size-16 text-xl',
+  // The logo over the Shop info cover (T206).
+  xl: 'size-22 text-3xl sm:size-24',
 } as const;
 
 export interface ShopLogoProps {
@@ -56,7 +58,7 @@ export function ShopLogo({
         <AvatarImage
           src={webp[webp.length - 1]}
           srcSet={src.webp}
-          sizes="64px"
+          sizes={size === 'xl' ? '96px' : '64px'}
           alt={name}
           className={radius}
         />

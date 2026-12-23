@@ -23,6 +23,8 @@ export interface HomeSectionVisibility {
   about: boolean;
   hours: boolean;
   contact: boolean;
+  // The Shop info card: its own switch (hours and contact together), never kept open by About (T206).
+  infoCard: boolean;
   membersCount: boolean;
   footer: boolean;
 }
@@ -87,6 +89,8 @@ export function resolveHomeSections(
   );
   const contact = sections.contact && hasContact;
 
+  const infoCard = (sections.hours || sections.contact) && (hours || contact || about);
+
   // 11. Members count: rendered only if owner turned it on and there are enough members to show off
   // (T77 part 7, lowered from 5 to 3 by T152): "2 Suki members" says the shop is empty rather than popular.
   const membersCount = sections.membersCount && storefront.membersCount >= MEMBERS_PILL_MIN;
@@ -107,6 +111,7 @@ export function resolveHomeSections(
     about,
     hours,
     contact,
+    infoCard,
     membersCount,
     footer,
   };

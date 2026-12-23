@@ -1,6 +1,18 @@
 // The Shop info sheet: the week's hours day by day, closures as lines, default member avatars.
-import { AVATAR_SETS, type AvatarSet, type Weekday } from '../schemas/enums.js';
-import type { Closure, OpeningRange } from '../schemas/storefront.js';
+import {
+  AVATAR_SETS,
+  type AvatarSet,
+  type OrderType,
+  type PaymentMethod,
+  type Weekday,
+} from '../schemas/enums.js';
+import {
+  COVER_MIDDLE,
+  type Closure,
+  type CoverPhoto,
+  type OpeningRange,
+  type ShopLook,
+} from '../schemas/storefront.js';
 import { words } from '../words.js';
 import {
   addDays,
@@ -159,4 +171,34 @@ export function membersPreviewAvatars(seed: string, count: number): string[] {
   const take = Math.min(count, DEFAULT_AVATAR_COUNT);
   // A step that is coprime with 24 spreads the picks around the set.
   return Array.from({ length: take }, (_, i) => avatarPath((start + i * 7) % DEFAULT_AVATAR_COUNT));
+}
+
+/**
+ * The photo on top of Shop info and the Home card (T206): the owner's cover, else the first banner (a new shop
+ * has one before it has a cover), else null and the shop's colour shows.
+ */
+export function coverOf(look: Pick<ShopLook, 'cover' | 'banners'>): CoverPhoto | null {
+  if (look.cover) return look.cover;
+  const banner = look.banners[0];
+  return banner ? { ref: banner.ref, y: COVER_MIDDLE } : null;
+}
+
+/** "Pickup and delivery", for Shop info. Counter orders are the shop's own, so walk-in is not listed. */
+export function orderTypesText(types: readonly OrderType[]): string {
+  return words.storefrontShell.info.orderTypes.join(
+    types.includes('pickup'),
+    types.includes('delivery'),
+  );
+}
+
+/** "Cash, GCash, Maya, bank transfer": each way to pay once, in the order customers see them. */
+export function waysToPayText(payments: readonly { method: PaymentMethod }[]): string {
+  const names = [...new Set(payments.map((p) => p.method))].map((method, i) => {
+    const name = words.shop.paymentMethod[method];
+    // Only our own plain words go small after the first; brand names keep their capitals.
+    return i > 0 && (method === 'bank' || method === 'cod' || method === 'cash')
+      ? name.charAt(0).toLowerCase() + name.slice(1)
+      : name;
+  });
+  return names.join(', ');
 }

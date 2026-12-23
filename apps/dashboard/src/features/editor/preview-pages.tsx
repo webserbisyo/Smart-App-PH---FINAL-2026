@@ -113,14 +113,14 @@ export function PagesToggle({
         const next = pages.find((entry) => entry.page === value[0]);
         if (next) onPage(next.page);
       }}
-      className="shrink-0 rounded-xl border border-border/80 bg-muted/50 p-0.5"
+      className="shrink-0 gap-0 rounded-xl bg-muted p-1"
     >
       {pages.map((entry) => (
         <ToggleGroupItem
           key={entry.page}
           value={entry.page}
           aria-label={entry.name}
-          className="h-9 rounded-lg px-3 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs"
+          className="h-9 rounded-lg px-3 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:shadow-xs"
         >
           {entry.icon}
           <span className="hidden xl:inline">{entry.name}</span>

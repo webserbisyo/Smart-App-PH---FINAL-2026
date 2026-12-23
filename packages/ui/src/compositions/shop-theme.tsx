@@ -45,7 +45,8 @@ export function shopThemeVars(palette: ShopPalette): CssVarsObject {
     '--popover-foreground': palette.foreground,
     '--primary': palette.shop10,
     // Words in the shop's colour, also when the page around it has its own ink (the dark editor, T192).
-    '--primary-ink': palette.shop10,
+    // The readable shade, not the button's own (T206): a dark red button colour as words failed 4.5:1.
+    '--primary-ink': palette.shop10Text,
     '--primary-foreground': palette.shop10Foreground,
     '--primary-hover': palette.shop10Hover,
     '--secondary': palette.shop10Soft,

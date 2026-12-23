@@ -6,7 +6,7 @@ import {
   pickerCategories,
   pickerResults,
 } from '../src/app/catalog/picker-items';
-import { cardCost, freeItemReward, prizeWorth } from '../src/features/members/card-cost';
+import { cardCost, freeItemReward, prizeWorth } from '../src/app/stamp-card/card-cost';
 
 vi.mock('../src/app/env.js', () => ({ env: {} }));
 

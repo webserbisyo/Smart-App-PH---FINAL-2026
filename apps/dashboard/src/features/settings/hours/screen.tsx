@@ -26,7 +26,7 @@ import { CardHead } from '../settings-row.js';
 import { SaveBar, SettingsPage, WithSettings, useDraft, useSectionSave } from '../settings-ui.js';
 import { DaysOffCard } from './days-off.js';
 import { HoursEditor } from './editor.js';
-import { WEEK, weekday } from './week.js';
+import { WEEK, weekday } from '@/app/hours/week';
 import { WeekCard } from './week-card.js';
 
 const W = settingsWords.hours;

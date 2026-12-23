@@ -1,4 +1,4 @@
-import { CheckIcon } from 'lucide-react';
+import { CircleCheckIcon } from 'lucide-react';
 import { colourFamily, editorWords, shopPalette } from '@smartapp/core';
 import type { ShopStyle } from '@smartapp/core/rules/style-designer';
 import { Badge } from '@smartapp/ui/components/badge';
@@ -37,76 +37,13 @@ export function lookVars(look: {
   };
 }
 
-/** A tiny storefront: header, a banner, the stamp card with its button, two items and the bar. */
-export function MiniShop({
-  look,
-  logo,
-  ring,
-  className,
-}: {
-  look: Parameters<typeof lookVars>[0];
-  logo: string | null;
-  ring?: boolean | undefined;
-  className?: string | undefined;
-}) {
-  return (
-    <span
-      aria-hidden
-      style={cssVars(lookVars(look).vars)}
-      className={cn(
-        'flex flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-(--sp-60) p-1.5 text-(--sp-60-fg)',
-        className,
-      )}
-    >
-      <span className="flex items-center gap-1">
-        <span
-          className={cn(
-            'size-3.5 shrink-0 overflow-hidden rounded-full bg-(--sp-10)',
-            ring && 'ring-1 ring-(--sp-30)',
-          )}
-        >
-          {logo ? <img src={logo} alt="" className="size-full object-cover" /> : null}
-        </span>
-        <span className="h-1.5 w-2/5 rounded-full bg-current opacity-80" />
-      </span>
-      <span className="h-6 rounded-md bg-current opacity-15" />
-      <span className="flex flex-col gap-1 rounded-md bg-(--sp-30) p-1">
-        <span className="h-1 w-3/5 rounded-full bg-(--sp-30-fg) opacity-70" />
-        <span className="flex gap-0.5">
-          <span className="size-1.5 rounded-full bg-(--sp-10)" />
-          <span className="size-1.5 rounded-full bg-(--sp-10)" />
-          <span className="size-1.5 rounded-full border border-(--sp-30-fg) opacity-40" />
-          <span className="size-1.5 rounded-full border border-(--sp-30-fg) opacity-40" />
-        </span>
-        <span className="h-2 rounded-full bg-(--sp-10)" />
-      </span>
-      <span className="grid grid-cols-2 gap-1">
-        {[0, 1].map((i) => (
-          <span key={i} className="flex flex-col gap-0.5 rounded-md bg-(--sp-30) p-1">
-            <span className="h-4 rounded-sm bg-(--sp-soft)" />
-            <span className="h-1 w-3/4 rounded-full bg-(--sp-30-fg) opacity-70" />
-            <span className="h-1 w-1/3 rounded-full bg-(--sp-price)" />
-          </span>
-        ))}
-      </span>
-      <span className="flex justify-between rounded-full bg-(--sp-30) p-0.5">
-        <span className="h-1.5 w-1/4 rounded-full bg-(--sp-10)" />
-        <span className="h-1.5 w-1/6 rounded-full bg-(--sp-30-fg) opacity-30" />
-        <span className="h-1.5 w-1/6 rounded-full bg-(--sp-30-fg) opacity-30" />
-      </span>
-    </span>
-  );
-}
-
-/** One style card in "Pick a style". */
+/** One style in "Pick a style" (T207): the page, a card with words on it and a button, in its colours. */
 export function StyleCard({
   shopStyle: style,
-  logo,
   selected,
   onUse,
 }: {
   shopStyle: ShopStyle;
-  logo: string | null;
   selected: boolean;
   onUse: () => void;
 }) {
@@ -115,25 +52,35 @@ export function StyleCard({
     <button
       type="button"
       aria-pressed={selected}
-      aria-label={W.useStyle(name)}
+      aria-label={style.best ? `${W.styleAria(name)}, ${W.best}` : W.styleAria(name)}
       onClick={onUse}
       className={cn(
-        'flex min-w-0 flex-col gap-1.5 rounded-xl border p-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'flex min-w-0 flex-col gap-1 rounded-2xl border p-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
         selected
           ? 'border-primary ring-1 ring-primary'
           : 'border-border hover-hover:hover:bg-muted',
       )}
     >
-      <MiniShop look={style} logo={logo} ring={style.ring} />
-      <span className="flex min-w-0 flex-wrap items-center gap-1 px-0.5">
-        <span className="min-w-0 truncate text-xs font-medium">{name}</span>
-        {selected ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden /> : null}
+      <span
+        aria-hidden
+        style={cssVars(lookVars(style).vars)}
+        className="flex flex-col gap-1.5 rounded-xl border border-border bg-(--sp-60) p-1.5"
+      >
+        <span className="flex h-4 items-center rounded-md bg-(--sp-30) px-1.5">
+          <span className="h-1.5 w-3/5 rounded-full bg-(--sp-30-fg) opacity-75" />
+        </span>
+        <span className="h-3 w-3/5 rounded-full bg-(--sp-10)" />
       </span>
-      {style.best ? (
-        <Badge variant="secondary" className="self-start">
-          {W.best}
-        </Badge>
-      ) : null}
+      <span className="flex min-h-6 min-w-0 items-center gap-1.5 px-1">
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
+        {selected ? (
+          <CircleCheckIcon className="size-4.5 shrink-0 text-primary" aria-hidden />
+        ) : style.best ? (
+          <Badge variant="secondary" aria-hidden>
+            {W.bestShort}
+          </Badge>
+        ) : null}
+      </span>
     </button>
   );
 }
