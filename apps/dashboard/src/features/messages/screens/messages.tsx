@@ -279,7 +279,7 @@ function PlanChatRow() {
     <TeamRow
       line={billingPreview(newest, plan.data.history)}
       when={lineWhen(newest.at, manilaDate(now))}
-      link={<Link to="/settings/plan" />}
+      link={<Link to="/settings/plan" hash="chat" />}
     />
   );
 }
