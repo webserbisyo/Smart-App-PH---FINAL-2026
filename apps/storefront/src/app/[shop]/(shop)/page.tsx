@@ -20,8 +20,9 @@ async function CachedShopHome({ slug }: { slug: string }) {
   const shop = await getShop(slug);
   if (!shop) notFound();
 
-  // Static build reference time; client parts (chips, info card) follow the live clock via useNow().
-  const referenceTime = '2026-10-25T12:00:00+08:00';
+  // When this page was made. Client parts (chips, info card, the announcement's last day) follow the
+  // live clock via useNow().
+  const referenceTime = new Date();
   return (
     <HomeSections
       storefront={shop.storefront}

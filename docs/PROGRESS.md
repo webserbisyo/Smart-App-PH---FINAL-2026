@@ -231,6 +231,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] My photos: an item can use a photo the shop already has (T205, 2026-12-23)
 - [x] Shop info with a cover photo and words in the shop's colour that always read (T206, 2026-12-23)
 - [x] My App: short list of parts, Fonts and Cover photo of their own, Publish list with Undo, hours, contact, stamp card, categories and best sellers edited right there (T207 to T209, 2026-12-23)
+- [x] Home: an announcement leaves on its Until day (T210, 2026-12-23)
 - [x] Receipt and ticket fixes: faster Save image, cancelled and expired stamp, paid state line, shop logo on the picture, App QR with the shop icon, Save ticket picture, honest printer words (T170, 2026-12-15)
 - [x] Speed and smoothness Batch A: no blur behind dialogs and sheets, chat fade in the item window, solid heart and photo chips, beams go around once, no banner zoom, faster tap and Add (T171, 2026-12-16)
 - [x] Menu choices: optional Choose 1 clears on a second tap, tidy rows, required add-ons sold out = Sold out, sold-out add-on on an edited line, stock at the booked time (T172, 2026-12-16)
