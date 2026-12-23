@@ -223,6 +223,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Closed side menu: icons in the middle of the highlight (T197, 2026-12-23)
 - [x] One meaning per colour on Orders, Calendar, Home and Messages; red Orders number for new and late orders only (T198, 2026-12-23)
 - [x] Bug hunt across every feature: code read, 37 fixes with tests, every page checked on phone and laptop (T199, 2026-12-23)
+- [x] Stamp card in three steps, one item picker with search and photos, News by starter, Write news on one screen, category icons and Prize tag on Menu (T200, 2026-12-23)
 - [x] Receipt and ticket fixes: faster Save image, cancelled and expired stamp, paid state line, shop logo on the picture, App QR with the shop icon, Save ticket picture, honest printer words (T170, 2026-12-15)
 - [x] Speed and smoothness Batch A: no blur behind dialogs and sheets, chat fade in the item window, solid heart and photo chips, beams go around once, no banner zoom, faster tap and Add (T171, 2026-12-16)
 - [x] Menu choices: optional Choose 1 clears on a second tap, tidy rows, required add-ons sold out = Sold out, sold-out add-on on an edited line, stock at the booked time (T172, 2026-12-16)

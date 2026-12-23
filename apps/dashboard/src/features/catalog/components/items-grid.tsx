@@ -6,15 +6,19 @@ import { CatalogPhoto } from '../catalog-photo.js';
 import { BigSwitch } from '@smartapp/ui/compositions/big-switch';
 import { ItemStatusBadges } from '../item-row.js';
 import { availabilityWord } from '../menu-row.js';
+import { PrizeBadge } from '../prize.js';
 import { ItemMenu } from './item-menu.js';
 import type { ItemActions } from './item-actions.js';
 import { cn } from 'cn';
+import { CategoryMark } from '@/app/catalog/category-mark';
 import { isItemSoldOut } from '@/app/catalog/sold-out';
 
 export interface ItemsGridProps {
   items: OwnerItem[];
   categories: Category[];
   actions: ItemActions;
+  // The item members win with their stamps.
+  prizeId: string | null;
   selecting: boolean;
   selectedIds: string[];
   // The item open beside the photos.
@@ -27,6 +31,7 @@ export function ItemsGrid({
   items,
   categories,
   actions,
+  prizeId,
   selecting,
   selectedIds,
   activeId,
@@ -91,6 +96,7 @@ export function ItemsGrid({
                   </div>
                 )}
                 <div className="absolute bottom-2 left-2 z-10 flex flex-wrap gap-1 empty:hidden">
+                  {item.id === prizeId ? <PrizeBadge /> : null}
                   <ItemStatusBadges item={item} />
                 </div>
               </div>
@@ -98,8 +104,11 @@ export function ItemsGrid({
               <div className="flex flex-1 flex-col gap-0.5 p-2.5 md:gap-1 md:p-3">
                 <p className="line-clamp-2 text-sm font-semibold text-foreground">{item.name}</p>
                 <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="hidden truncate text-muted-foreground md:inline">
-                    {category?.name ?? catalogWords.categoryGeneral}
+                  <span className="hidden min-w-0 items-center gap-1.5 text-muted-foreground md:flex">
+                    {category ? <CategoryMark icon={category.icon} /> : null}
+                    <span className="truncate">
+                      {category?.name ?? catalogWords.categoryGeneral}
+                    </span>
                   </span>
                   <span className="shrink-0 font-semibold text-foreground tabular">
                     {itemPriceRange(item)}

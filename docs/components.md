@@ -430,6 +430,19 @@ Compositions shared by the Board, List, Calendar, Home, Messages and Find. All a
 | `ProofCard`                   | `apps/dashboard/src/app/orders/proof-card.tsx`      | the payment photo with the amount to find                      |
 | `FindDialog`                  | `apps/dashboard/src/app/find/find-dialog.tsx`       | one search for orders, members and the menu                    |
 
+## Dashboard picking parts (T200)
+
+Shared by Stamp card, News, New order and Menu. All are on `/kit/dashboard`.
+
+| Part            | Lives in                                            | Shows                                                                                                               |
+| --------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `ItemPicker`    | `apps/dashboard/src/app/catalog/item-picker.tsx`    | one item out of the menu: search, categories, photo tiles, then the size; a dialog on a laptop, a drawer on a phone |
+| `CategoryChips` | `apps/dashboard/src/app/catalog/category-chips.tsx` | All and each category with its icon, in one row that swipes                                                         |
+| `CategoryMark`  | `apps/dashboard/src/app/catalog/category-mark.tsx`  | a category's own icon, emoji or photo beside its name                                                               |
+| `ChoiceChips`   | `apps/dashboard/src/app/choice-chips.tsx`           | one answer out of a few, as chips or as one bar                                                                     |
+
+`ImageUploadRow` has a `cover` look (T200): the photo at full width with its buttons on it.
+
 ## Blocks
 
 | Block        | Command                                                             | Lives in                                                                                                                                                    | Added |

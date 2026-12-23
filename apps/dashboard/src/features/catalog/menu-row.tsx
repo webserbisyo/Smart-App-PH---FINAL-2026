@@ -1,4 +1,4 @@
-import { RotateCcwIcon, StarIcon } from 'lucide-react';
+import { GiftIcon, RotateCcwIcon, StarIcon } from 'lucide-react';
 import { catalogWords, itemPriceRange, type OwnerItem } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
@@ -9,6 +9,7 @@ import { isItemSoldOut } from '@/app/catalog/sold-out';
 import { CatalogPhoto } from './catalog-photo.js';
 import type { ItemActions } from './components/item-actions.js';
 import { ItemStatusBadges } from './item-row.js';
+import { PrizeBadge } from './prize.js';
 
 /** What customers can do with the item now, in the row's words. */
 export function availabilityWord(item: Pick<OwnerItem, 'variants'>): string {
@@ -25,6 +26,8 @@ export function availabilityWord(item: Pick<OwnerItem, 'variants'>): string {
 export interface MenuRowProps {
   item: OwnerItem;
   actions: ItemActions;
+  // Members win this item with their stamps.
+  prize: boolean;
   // The item open beside the list.
   active: boolean;
   selecting: boolean;
@@ -40,6 +43,7 @@ export interface MenuRowProps {
 export function MenuRow({
   item,
   actions,
+  prize,
   active,
   selecting,
   selected,
@@ -88,6 +92,12 @@ export function MenuRow({
           <span className="min-w-0 truncate text-sm font-bold md:text-base md:font-semibold">
             {item.name}
           </span>
+          {prize ? (
+            <GiftIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-member-text @2xl:hidden"
+            />
+          ) : null}
           {item.featured ? (
             <StarIcon
               role="img"
@@ -97,12 +107,17 @@ export function MenuRow({
           ) : null}
         </span>
         <span className="truncate text-sm text-muted-foreground tabular-nums @xl:hidden">
-          {[itemPriceRange(item), word === catalogWords.available ? versions : word]
+          {[
+            itemPriceRange(item),
+            prize ? catalogWords.prizeBadge : null,
+            word === catalogWords.available ? versions : word,
+          ]
             .filter((part) => part !== null)
             .join(' · ')}
         </span>
       </span>
       <span className="pointer-events-none relative flex shrink-0 gap-1.5 empty:hidden">
+        {prize ? <PrizeBadge className="hidden @2xl:inline-flex" /> : null}
         <ItemStatusBadges item={item} soldOut={false} />
         {item.featured ? (
           <Badge variant="warning-light" radius="full" className="hidden gap-1 @2xl:inline-flex">

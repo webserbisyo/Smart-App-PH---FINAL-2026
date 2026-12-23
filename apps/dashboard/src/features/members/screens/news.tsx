@@ -1,14 +1,5 @@
 import * as React from 'react';
-import { Link } from '@tanstack/react-router';
-import {
-  BellIcon,
-  GiftIcon,
-  MegaphoneIcon,
-  SendIcon,
-  StampIcon,
-  WifiOffIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { BellIcon, MegaphoneIcon, WifiOffIcon } from 'lucide-react';
 import {
   NEWS_WEEK_LIMIT,
   errorWords,
@@ -16,31 +7,34 @@ import {
   formatPeso,
   membersWords,
   newsWords,
+  pushWords,
   words,
   type NewsOverview,
   type OwnerNews,
 } from '@smartapp/core';
 import { errorCodeOf, useNewsOverview, useSavePushSettings, useStampCard } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
-import { Progress } from '@smartapp/ui/components/progress';
+import { Scroller } from '@smartapp/ui/components/scroller';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { Switch } from '@smartapp/ui/components/switch';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
+import { BigSwitch } from '@smartapp/ui/compositions/big-switch';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHead } from '@/app/shell/page-bar';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { cn } from 'cn';
+import { ChoiceChips } from '@/app/choice-chips';
 import { env } from '@/app/env';
 import { Notice } from '@/app/notice';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { NewsRow } from '../news-bits.js';
+import { PushSample } from '../news-preview.js';
+import { StarterCard } from '../news-starters.js';
 import { useMembersTabs } from '../tabs.js';
 
 const W = newsWords;
-const FILTERS = ['all', 'scheduled', 'sent', 'draft'] as const;
+const FILTERS = ['all', 'sent', 'scheduled', 'draft'] as const;
 type Filter = (typeof FILTERS)[number];
-const CHIP =
-  'h-10 gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-8';
 
 function inFilter(news: OwnerNews, filter: Filter): boolean {
   if (filter === 'all') return true;
@@ -51,8 +45,9 @@ function inFilter(news: OwnerNews, filter: Filter): boolean {
 }
 
 /**
- * Members › News (decision T106): phones that get news, this week's limit, the two automatic pushes and
- * every news with its status and results. Write news opens the full-page composer.
+ * Members › News (decision T106, T200): it opens on what the owner wants to say, six answers that each start
+ * a news with its words filled in. Then every news with its results, how many phones get it, this week's
+ * limit, and the two messages that go by themselves, drawn the way a phone shows them.
  */
 export function NewsScreen() {
   const tabs = useMembersTabs();
@@ -76,7 +71,7 @@ export function NewsScreen() {
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
       <PageHead title={words.screens.members.title} tabs={tabs} />
-      <main className="flex-1 px-4 pt-3 md:px-6 md:pt-4">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-3 md:px-6 md:pt-4">
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />} className="mb-3">
             {membersWords.states.offline}
@@ -89,232 +84,234 @@ export function NewsScreen() {
 }
 
 function NewsBody({ data, online }: { data: NewsOverview; online: boolean }) {
-  const shop = useShop();
-  const [filter, setFilter] = React.useState<Filter>('all');
-  const shown = data.news.filter((n) => inFilter(n, filter));
-  const left = Math.max(0, NEWS_WEEK_LIMIT - data.weekUsed);
+  const { kind } = useShop();
+  const desktop = useFormFactor() === 'desktop';
   // Staging runs News with no hours and no limits (T146).
   const testing = data.mode === 'testing';
-
+  const reach = data.phones === 0 ? <NoPhones /> : <ReachCard data={data} testing={testing} />;
+  const limits = <p className="text-xs text-muted-foreground">{testing ? W.testing : W.limits}</p>;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-lg font-bold text-balance md:text-xl">{W.title}</h2>
-          <p className="text-sm text-muted-foreground">{W.line(data.phones, data.memberPhones)}</p>
-        </div>
-        <Button
-          className="h-11 gap-1.5 md:h-9"
-          nativeButton={false}
-          render={<Link to="/members/news/new" />}
-        >
-          <SendIcon aria-hidden="true" />
-          {W.write}
-        </Button>
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-5 xl:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-3 xl:col-span-2">
+        <StarterCard kind={kind} />
+        {desktop ? null : reach}
+        <NewsList news={data.news} />
+        {desktop ? limits : null}
       </div>
-
-      {data.phones === 0 ? (
-        <PageEmpty
-          variant="box"
-          icon={<BellIcon className="size-8 text-muted-foreground" />}
-          title={W.empty.noPhonesTitle}
-          description={W.empty.noPhonesBody}
-          action={
-            <Button
-              variant="outline"
-              className="h-11 md:h-9"
-              nativeButton={false}
-              render={
-                <a
-                  href={`${env.VITE_STOREFRONT_URL}/${shop.slug}`}
-                  target="_blank"
-                  rel="noreferrer"
-                />
-              }
-            >
-              {W.empty.noPhonesAction}
-            </Button>
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <StatCard label={W.stats.phones} value={data.phones.toLocaleString('en-PH')}>
-            {W.stats.phonesLine(data.memberPhones, data.guestPhones, data.newThisWeek)}
-          </StatCard>
-          {testing ? (
-            <StatCard label={W.stats.week} value={W.stats.weekTesting}>
-              {W.stats.weekTestingLine}
-            </StatCard>
-          ) : (
-            <StatCard label={W.stats.week} value={W.stats.weekLeft(left, NEWS_WEEK_LIMIT)}>
-              <Progress
-                value={(100 * data.weekUsed) / NEWS_WEEK_LIMIT}
-                aria-label={W.stats.weekLeft(left, NEWS_WEEK_LIMIT)}
-                className="mt-1"
-              />
-              <span className="mt-1.5 block">
-                {data.nextFreeAt ? W.stats.weekFree(formatManila(data.nextFreeAt)) : W.stats.weekOk}
-              </span>
-            </StatCard>
-          )}
-          <StatCard
-            label={W.stats.last30}
-            value={W.stats.last30Value(data.last30.ordered, formatPeso(data.last30.sales))}
-            className="col-span-2 lg:col-span-1"
-          >
-            {W.stats.last30Line(data.last30.news)}
-          </StatCard>
-        </div>
-      )}
-
-      <AutomaticRows data={data} online={online} />
-
-      <section className="flex flex-col gap-2" aria-labelledby="news-list-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 id="news-list-heading" className="text-sm font-semibold text-muted-foreground">
-            {W.list.heading}
-          </h3>
-          {data.news.length > 0 ? (
-            <ToggleGroup
-              value={[filter]}
-              onValueChange={(next) => {
-                const picked = FILTERS.find((f) => f === next[0]);
-                if (picked) setFilter(picked);
-              }}
-              aria-label={W.list.filtersLabel}
-              spacing={1.5}
-              className="flex-wrap"
-            >
-              {FILTERS.map((f) => (
-                <ToggleGroupItem key={f} value={f} className={CHIP}>
-                  {W.list.filters[f]}
-                  <span className="tabular-nums">
-                    {data.news.filter((n) => inFilter(n, f)).length}
-                  </span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          ) : null}
-        </div>
-        {data.news.length === 0 ? (
-          <PageEmpty
-            variant="box"
-            icon={<MegaphoneIcon className="size-8 text-muted-foreground" />}
-            title={W.empty.noNewsTitle}
-            description={W.empty.noNewsBody}
-            action={
-              <Button
-                className="h-11 gap-1.5 md:h-9"
-                nativeButton={false}
-                render={<Link to="/members/news/new" />}
-              >
-                <SendIcon aria-hidden="true" />
-                {W.write}
-              </Button>
-            }
-          />
-        ) : shown.length === 0 ? (
-          <p className="rounded-xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-            {W.list.empty}
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border bg-card">
-            {shown.map((n) => (
-              <NewsRow key={n.id} news={n} />
-            ))}
-          </ul>
-        )}
-      </section>
-      <p className="text-xs text-muted-foreground">{testing ? W.testing : W.limits}</p>
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 xl:col-span-1">
+        {desktop ? reach : null}
+        <SentForYou data={data} online={online} />
+        {desktop ? null : limits}
+      </div>
     </div>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  children,
-  className,
-}: {
-  label: string;
-  value: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
+function NewsList({ news }: { news: readonly OwnerNews[] }) {
+  const [filter, setFilter] = React.useState<Filter>('all');
+  const shown = news.filter((n) => inFilter(n, filter));
   return (
     <section
-      className={`flex min-w-0 flex-col gap-0.5 rounded-xl border bg-card p-4 ${className ?? ''}`}
+      className="@container overflow-hidden rounded-2xl border bg-card"
+      aria-labelledby="news-list-heading"
     >
-      <h3 className="text-xs font-semibold text-muted-foreground">{label}</h3>
-      <p className="text-xl font-bold tabular-nums">{value}</p>
-      <div className="text-xs text-muted-foreground">{children}</div>
+      <div className="flex flex-col gap-3 border-b px-4 py-3.5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+        <h2 id="news-list-heading" className="shrink-0 text-lg font-bold">
+          {W.list.heading}
+        </h2>
+        {news.length > 0 ? (
+          <Scroller
+            orientation="horizontal"
+            hideScrollbar
+            className="-mx-4 min-w-0 px-4 @2xl:mx-0 @2xl:px-0"
+          >
+            <ChoiceChips
+              label={W.list.filtersLabel}
+              value={filter}
+              onChange={setFilter}
+              choices={FILTERS.map((f) => ({
+                value: f,
+                label: (
+                  <>
+                    {W.list.filters[f]}
+                    <span className="font-medium tabular-nums opacity-70">
+                      {news.filter((n) => inFilter(n, f)).length}
+                    </span>
+                  </>
+                ),
+              }))}
+              className="w-max flex-nowrap"
+            />
+          </Scroller>
+        ) : null}
+      </div>
+      {news.length === 0 ? (
+        <PageEmpty
+          icon={<MegaphoneIcon className="size-8 text-muted-foreground" />}
+          title={W.empty.noNewsTitle}
+          description={W.empty.noNewsBody}
+        />
+      ) : shown.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">{W.list.empty}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-border">
+          {shown.map((n) => (
+            <NewsRow key={n.id} news={n} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
-function AutomaticRows({ data, online }: { data: NewsOverview; online: boolean }) {
+/** Nobody turned news on yet: how they do, and where. */
+function NoPhones() {
+  const shop = useShop();
+  return (
+    <PageEmpty
+      variant="box"
+      className="py-8 md:py-10"
+      icon={<BellIcon className="size-8 text-muted-foreground" />}
+      title={W.empty.noPhonesTitle}
+      description={W.empty.noPhonesBody}
+      action={
+        <Button
+          variant="outline"
+          className="h-11"
+          nativeButton={false}
+          render={
+            <a href={`${env.VITE_STOREFRONT_URL}/${shop.slug}`} target="_blank" rel="noreferrer" />
+          }
+        >
+          {W.empty.noPhonesAction}
+        </Button>
+      }
+    />
+  );
+}
+
+/** Phones that get news, what it sold, and the week's limit as five steps. */
+function ReachCard({ data, testing }: { data: NewsOverview; testing: boolean }) {
+  const S = W.stats;
+  const used = Math.min(NEWS_WEEK_LIMIT, data.weekUsed);
+  return (
+    <section
+      className="flex flex-col gap-4 rounded-2xl border bg-card p-4 md:p-5"
+      aria-label={S.heading}
+    >
+      <dl className="grid grid-cols-2 gap-4">
+        <div className="flex min-w-0 flex-col-reverse justify-end">
+          <dt className="text-sm text-muted-foreground">
+            {S.phones(data.phones)}
+            <span className="mt-1 block text-xs">
+              {S.phonesLine(data.memberPhones, data.guestPhones, data.newThisWeek)}
+            </span>
+          </dt>
+          <dd className="text-2xl font-extrabold tabular-nums">
+            {data.phones.toLocaleString('en-PH')}
+          </dd>
+        </div>
+        <div className="flex min-w-0 flex-col-reverse justify-end">
+          <dt className="text-sm text-muted-foreground">
+            {S.sales}
+            <span className="mt-1 block text-xs">
+              {S.salesLine(data.last30.ordered, data.last30.news)}
+            </span>
+          </dt>
+          <dd className="text-2xl font-extrabold break-words tabular-nums">
+            {formatPeso(data.last30.sales)}
+          </dd>
+        </div>
+      </dl>
+      {testing ? (
+        <p className="border-t pt-3 text-sm">
+          <b>{S.weekTesting}</b>
+          <span className="text-muted-foreground"> · {S.weekTestingLine}</span>
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+            <b>{S.weekUsed(used, NEWS_WEEK_LIMIT)}</b>
+            <span className="text-muted-foreground">
+              {data.nextFreeAt ? S.weekFree(formatManila(data.nextFreeAt)) : S.weekOk}
+            </span>
+          </div>
+          <div className="flex gap-1.5" aria-hidden="true">
+            {Array.from({ length: NEWS_WEEK_LIMIT }, (_, i) => (
+              <span
+                key={i}
+                className={cn('h-2 flex-1 rounded-full', i < used ? 'bg-primary' : 'bg-muted')}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The two messages that go by themselves, as the customer's phone shows them, each with its switch. */
+function SentForYou({ data, online }: { data: NewsOverview; online: boolean }) {
   const card = useStampCard().data;
   const save = useSavePushSettings();
   const goal = card?.rule.stampsNeeded ?? 8;
   const reward = card?.reward.title ?? membersWords.tabs.prizes;
+  const A = W.auto;
 
   const toggle = (key: 'stampAdded' | 'rewardReady', on: boolean) => {
     save.mutate(
       { ...data.auto, [key]: on },
       {
-        onSuccess: () => notify({ title: on ? W.auto.on : W.auto.off, tone: 'success' }),
+        onSuccess: () => notify({ title: on ? A.on : A.off, tone: 'success' }),
         onError: (err) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
       },
     );
   };
 
-  const rows: {
-    key: 'stampAdded' | 'rewardReady';
-    icon: LucideIcon;
-    title: string;
-    line: string;
-  }[] = [
+  const rows = [
     {
       key: 'stampAdded',
-      icon: StampIcon,
-      title: W.auto.stampAdded,
-      line: W.auto.stampAddedSample(Math.max(1, goal - 1), goal),
+      title: A.stampAdded,
+      when: A.stampAddedWhen,
+      body: pushWords.status.doneStamp(A.sampleOrder, Math.min(4, goal - 1), goal),
     },
     {
       key: 'rewardReady',
-      icon: GiftIcon,
-      title: W.auto.rewardReady,
-      line: W.auto.rewardReadySample(reward),
+      title: A.rewardReady,
+      when: A.rewardReadyWhen,
+      body: pushWords.status.doneReward(A.sampleOrder, reward),
     },
-  ];
+  ] as const;
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="news-auto-heading">
-      <div className="flex flex-col gap-0.5">
-        <h3 id="news-auto-heading" className="text-sm font-semibold text-muted-foreground">
-          {W.auto.heading}
-        </h3>
-        <p className="text-xs text-muted-foreground">{W.auto.line}</p>
+    <section
+      className="flex flex-col gap-4 rounded-2xl border bg-card p-4 md:p-5"
+      aria-labelledby="news-auto-heading"
+    >
+      <div>
+        <h2 id="news-auto-heading" className="text-lg font-bold">
+          {A.heading}
+        </h2>
+        <p className="text-sm text-muted-foreground">{A.line}</p>
       </div>
-      <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border bg-card">
+      <ul className="flex flex-col gap-4">
         {rows.map((row) => {
-          const Icon = row.icon;
           const id = `news-auto-${row.key}`;
           return (
-            <li key={row.key} className="flex min-h-16 items-center gap-3 px-4 py-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-member-soft text-member-soft-foreground">
-                <Icon aria-hidden="true" className="size-4.5" />
-              </span>
-              <label htmlFor={id} className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold">{row.title}</span>
-                <span className="text-sm text-muted-foreground">{row.line}</span>
-              </label>
-              <Switch
-                id={id}
-                checked={data.auto[row.key]}
-                disabled={!online || save.isPending}
-                onCheckedChange={(on) => toggle(row.key, on)}
-              />
+            <li key={row.key} className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <label htmlFor={id} className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-base font-bold">{row.title}</span>
+                  <span className="text-sm text-muted-foreground">{row.when}</span>
+                </label>
+                <BigSwitch
+                  id={id}
+                  checked={data.auto[row.key]}
+                  disabled={!online || save.isPending}
+                  onCheckedChange={(on) => toggle(row.key, on)}
+                />
+              </div>
+              <PushSample body={row.body} off={!data.auto[row.key]} />
             </li>
           );
         })}
@@ -325,15 +322,18 @@ function AutomaticRows({ data, online }: { data: NewsOverview; online: boolean }
 
 function NewsSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-hidden="true">
-      <Skeleton className="h-12 w-2/3 rounded-xl" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="col-span-2 h-24 rounded-xl lg:col-span-1" />
+    <div
+      className="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:gap-5 xl:grid-cols-3"
+      aria-hidden="true"
+    >
+      <div className="flex flex-col gap-4 lg:col-span-3 xl:col-span-2">
+        <Skeleton className="h-60 rounded-2xl" />
+        <Skeleton className="h-96 rounded-2xl" />
       </div>
-      <Skeleton className="h-36 rounded-xl" />
-      <Skeleton className="h-56 rounded-xl" />
+      <div className="flex flex-col gap-4 lg:col-span-2 xl:col-span-1">
+        <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { CatalogPrimitiveSections } from '../catalog-primitives.js';
 import { OrdersPrimitiveSections } from '../orders-primitives.js';
 import { OrdersColourSections } from '../orders-colour-primitives.js';
 import { OrdersV2Sections } from '../orders-v2-primitives.js';
+import { ItemPickerSections } from '../item-picker-primitives.js';
 import { MembersPrimitiveSections } from '../members-primitives.js';
 import { HomePrimitiveSections } from '../home-primitives.js';
 import { SettingsPrimitiveSections } from '../settings-primitives.js';
@@ -46,6 +47,7 @@ export default function KitDashboardPage() {
       <Separator />
 
       <div id="kit-members" className="scroll-mt-20" />
+      <ItemPickerSections />
       <MembersPrimitiveSections />
 
       <Separator />
