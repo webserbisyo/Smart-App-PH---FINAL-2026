@@ -12,8 +12,8 @@ export interface BottomDockProps {
   // Up to 5 items, or 4 when `more` is set (3 when `action` is set too).
   items: readonly NavItem[];
   more?: { label: string; items: readonly NavItem[] } | undefined;
-  // The page's one main action in the middle of the dock (T111, T192: New order): a round button named
-  // for screen readers, after the first `actionAfter` items.
+  // The page's one main action in the middle of the dock (T111, T192: New order): a big round button that
+  // stands out over the bar with its name under it (T201), after the first `actionAfter` items.
   action?: NavItem | undefined;
   actionAfter?: number | undefined;
 }
@@ -61,16 +61,20 @@ function SlotContent({
 function DockAction({ item }: { item: NavItem }) {
   return useNavLink(item, {
     className:
-      'group/action pressable relative flex h-14 min-w-0 flex-1 items-center justify-center rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      'group/action pressable relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-bold text-primary outline-none',
     children: (
       <>
-        <span
-          aria-hidden="true"
-          className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-fast *:size-6 group-active/action:scale-95 motion-reduce:transition-none"
-        >
-          {item.icon}
+        {/* As tall as the other icons, so the names share one line; the circle rises out of it. The ring is
+            the page's colour, which cuts the circle out of the bar. */}
+        <span aria-hidden="true" className="relative h-7 w-12">
+          <span
+            data-slot="dock-action"
+            className="absolute bottom-1 left-1/2 flex size-14.5 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground ring-5 ring-background transition-transform duration-fast *:size-7 group-focus-visible/action:ring-ring group-active/action:scale-95 motion-reduce:transition-none"
+          >
+            {item.icon}
+          </span>
         </span>
-        <span className="sr-only">{item.label}</span>
+        <span className="relative max-w-full truncate leading-tight">{item.label}</span>
       </>
     ),
   });

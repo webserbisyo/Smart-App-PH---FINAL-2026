@@ -132,7 +132,50 @@ export const ownerAppWords = {
     android: 'Android',
   },
 
+  // Settings › Get the app (T201): the computer first, then the phone, then where alerts ring.
+  getApp: {
+    computerTitle: 'Install on this computer',
+    computerBody:
+      'Opens from your desktop in its own window. Order alerts come in while you do other work.',
+    computerDone: 'Smart App is installed on this computer',
+    computerDoneBody: 'Open it from your desktop, Dock or Start menu.',
+    install: 'Install',
+    installing: 'Opening…',
+    // Only when the browser gives no Install button of its own.
+    how: {
+      chrome: {
+        lead: 'No Install button?',
+        body: 'Click the install icon at the right end of the address bar. If it isn’t there, Smart App may be installed already.',
+      },
+      safari: {
+        lead: 'Using Safari on a Mac?',
+        body: 'Open the File menu, then pick Add to Dock.',
+      },
+      other: {
+        lead: 'This browser can’t install apps.',
+        body: 'Open this page in Chrome or Edge, then press Install.',
+      },
+    },
+    phoneTitle: 'On your phone',
+    phoneBody: 'New orders ring even when the app is closed.',
+    herePhone: 'On this phone',
+    hereBody: 'Opens in one tap. New orders ring even when the app is closed.',
+    hereDone: 'Smart App is on your Home Screen',
+    laptopTitle: 'On your laptop',
+    laptopBody: 'Open the same page there and press Install.',
+    copyPage: 'Copy page link',
+    alertsTitle: 'Order alerts',
+    alertsBody: 'Where new orders ring.',
+    thisComputer: 'This computer',
+    thisPhone: 'This phone',
+    alertsOn: 'On',
+    alertsOff: 'Off. New orders don’t ring here.',
+    alertsOnLine: 'New orders and payment photos show here.',
+    turnOn: 'Turn on',
+    change: 'Change',
+  },
+
   // Account menu and Home.
-  menu: 'Get the phone app',
+  menu: 'Get the app',
   homeHere: 'Order alerts are off on this phone',
 } as const;

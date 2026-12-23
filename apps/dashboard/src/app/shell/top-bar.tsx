@@ -73,7 +73,7 @@ export function TopBar({
           <AccountMenu claims={claims} placement="top-bar" admin />
         ) : (
           <>
-            <OfflineChip />
+            <OfflineChip always={page.offlineSign} />
             {/* Find is on every main page: the dock's, and the ones under Your shop (Menu, Settings). */}
             {!page.parent || page.parent.to === '/more' ? (
               <Button
@@ -145,7 +145,7 @@ export function TopBar({
         </p>
       </nav>
       <div ref={slotRef} className="flex min-w-0 flex-1 items-center gap-3" />
-      {admin ? null : <OfflineChip />}
+      {admin ? null : <OfflineChip always={page.offlineSign} />}
     </header>
   );
 }

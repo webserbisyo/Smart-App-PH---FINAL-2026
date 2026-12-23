@@ -38,6 +38,7 @@ const SPEC_ROUTES = [
   '/settings/payments',
   '/settings/notifications',
   '/settings/plan',
+  '/settings/app',
   '/settings/account',
   '/editor',
   '/login',

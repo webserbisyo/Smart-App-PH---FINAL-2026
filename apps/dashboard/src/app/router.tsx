@@ -212,6 +212,11 @@ const StorageSettingsScreen = lazyRouteComponent(
   'StorageSettingsScreen',
 );
 
+const GetAppSettingsScreen = lazyRouteComponent(
+  () => import('../features/settings/screens/get-app.js'),
+  'GetAppSettingsScreen',
+);
+
 const s = words.screens;
 const page = (title: PageMeta['title'], parent?: PageMeta['parent'], hideDock?: boolean) => ({
   page: { title, parent, hideDock },
@@ -406,17 +411,20 @@ const ordersRoute = createRoute({
   staticData: page(() => s.orders.title),
 });
 // New order and Edit order (T111): full-screen, so the phone dock steps aside for the step bar.
+const composerPage = (title: PageMeta['title']) => ({
+  page: { title, parent: orders, hideDock: true, offlineSign: true },
+});
 const newOrderRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/orders/new',
   validateSearch: NewOrderSearchSchema,
   component: NewOrderScreen,
-  staticData: page(() => newOrderWords.title, orders, true),
+  staticData: composerPage(() => newOrderWords.title),
 });
 const editOrderRoute = shellPage(
   '/orders/$orderId/edit',
   EditOrderScreen,
-  page(() => newOrderWords.edit.button, orders, true),
+  composerPage(() => newOrderWords.edit.button),
 );
 // Old order links (notifications, bookmarks) open the order panel on the Orders page (decision T54).
 const orderRoute = createRoute({
@@ -603,6 +611,7 @@ const settingsChildren = [
   settingsPage('/devices', DevicesSettingsScreen, offlineWords.devices.sectionTitle),
   settingsPage('/plan', PlanSettingsScreen, st.plan),
   settingsPage('/storage', StorageSettingsScreen, st.storage),
+  settingsPage('/app', GetAppSettingsScreen, st.app),
 ] as const;
 
 // Super Admin (decision T88): its own shell, only for the platform admin account.

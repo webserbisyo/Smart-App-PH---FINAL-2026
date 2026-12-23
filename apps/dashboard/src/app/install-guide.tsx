@@ -36,6 +36,11 @@ export function alertsPageUrl(): string {
   return `${window.location.origin}/settings/notifications`;
 }
 
+/** Settings › Get the app on this dashboard: what a phone copies to open it on the laptop (T201). */
+export function appPageUrl(): string {
+  return `${window.location.origin}/settings/app`;
+}
+
 /** Numbered steps in the c-stepper-13 look the storefront's install guide uses (T141). */
 function Steps({ steps }: { steps: StepList }) {
   return (

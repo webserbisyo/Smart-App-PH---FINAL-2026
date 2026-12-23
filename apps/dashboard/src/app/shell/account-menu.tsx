@@ -1,9 +1,11 @@
 import { useContext } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
+  DownloadIcon,
   EllipsisIcon,
   LayoutDashboardIcon,
   LogOutIcon,
+  MonitorDownIcon,
   MonitorIcon,
   MoonIcon,
   SettingsIcon,
@@ -37,7 +39,7 @@ import {
 } from '@smartapp/ui/components/dropdown-menu';
 import { SidebarMenuButton } from '@smartapp/ui/components/sidebar';
 import { setAppearance, useAppearance } from '../appearance.js';
-import { useInstallGuide } from '../install.js';
+import { promptInstall, useInstallGuide } from '../install.js';
 import { MyAvatar } from '../owner-avatar.js';
 import { ShopContext } from '../shop.js';
 import { logoutBlocked } from '../offline/unsent-count.js';
@@ -83,6 +85,7 @@ export function AccountMenu({
   const online = useOnlineStatus();
   const appearance = useAppearance();
   const installGuide = useInstallGuide();
+  const InstallIcon = placement === 'sidebar' ? MonitorDownIcon : SmartphoneIcon;
   // Super Admin's own pages have no shop around them.
   const shop = useContext(ShopContext);
   const role = admin || !shop ? adminWords.area : settingsWords.account.owner(shop.name);
@@ -173,6 +176,23 @@ export function AccountMenu({
         <DropdownMenuSeparator />
         {admin ? null : (
           <DropdownMenuGroup>
+            {/* T201: on a laptop whose browser can install, this installs at once; elsewhere it opens the steps.
+                Gone once this is the installed app (T153). */}
+            {installGuide === 'installed' ? null : (
+              <DropdownMenuItem
+                className="min-h-11 bg-primary-soft font-semibold text-primary focus:bg-primary-soft focus:text-primary"
+                {...(installGuide === 'prompt'
+                  ? { onClick: () => void promptInstall() }
+                  : { render: <Link to="/settings/app" /> })}
+              >
+                <InstallIcon aria-hidden="true" />
+                <span className="flex-1">{ownerAppWords.menu}</span>
+                <span className="ml-3 inline-flex h-7 items-center gap-1 rounded-lg bg-primary px-2 text-xs font-bold text-primary-foreground">
+                  <DownloadIcon aria-hidden="true" className="size-3.5 text-primary-foreground" />
+                  {ownerAppWords.getApp.install}
+                </span>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem className="min-h-10" render={<Link to="/settings/account" />}>
               <UserIcon aria-hidden="true" />
               {words.shell.myAccount}
@@ -181,13 +201,6 @@ export function AccountMenu({
               <SettingsIcon aria-hidden="true" />
               {words.nav.settings}
             </DropdownMenuItem>
-            {/* T153: gone once this is the Home Screen app; on a computer it opens the phone QR. */}
-            {installGuide === 'installed' ? null : (
-              <DropdownMenuItem className="min-h-10" render={<Link to="/settings/notifications" />}>
-                <SmartphoneIcon aria-hidden="true" />
-                {ownerAppWords.menu}
-              </DropdownMenuItem>
-            )}
           </DropdownMenuGroup>
         )}
         {claims.isAdmin && !admin ? (

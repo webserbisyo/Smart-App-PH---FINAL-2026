@@ -23,6 +23,7 @@ import { BorderBeam } from '@smartapp/ui/components/border-beam';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { countLabel, type NavItem } from '@smartapp/ui/lib/nav';
 import { cn } from 'cn';
+import { useInstallGuide } from '../install.js';
 import { useShop } from '../shop.js';
 import type { NavItems } from '../use-nav-items.js';
 import { AccountMenu } from './account-menu.js';
@@ -150,6 +151,7 @@ export function AppSidebar({
   const withTooltip = variant === 'rail';
   // On the closed (icon) rail the New order label is left out, so the + sits in the middle of its button.
   const { state } = useSidebar();
+  const installGuide = useInstallGuide();
   const iconOnly = variant === 'rail' && state === 'collapsed';
   // The Preview pill sits past the side nav (globals.css reads the marks, T171).
   useRootMark('rail', variant === 'rail');
@@ -234,6 +236,9 @@ export function AppSidebar({
         <SidebarMenu className="gap-1">
           {iconOnly ? (
             <>
+              {installGuide === 'installed' ? null : (
+                <SidebarLink item={nav.getApp} withTooltip={withTooltip} />
+              )}
               <SidebarLink item={nav.viewMyShop} withTooltip={withTooltip} />
               <SidebarLink item={nav.shareMyShop} withTooltip={withTooltip} />
             </>

@@ -6,7 +6,9 @@ const DEFAULT_PX = 24;
 function measure(): number {
   const dock = document.querySelector('[data-slot="bottom-dock"]');
   if (!dock) return DEFAULT_PX;
-  return Math.round(window.innerHeight - dock.getBoundingClientRect().top + GAP_PX);
+  // The round New order button stands out over the bar (T201), so the bar floats clear of that.
+  const lifted = dock.querySelector('[data-slot="dock-action"]') ?? dock;
+  return Math.round(window.innerHeight - lifted.getBoundingClientRect().top + GAP_PX);
 }
 
 function subscribe(callback: () => void): () => void {

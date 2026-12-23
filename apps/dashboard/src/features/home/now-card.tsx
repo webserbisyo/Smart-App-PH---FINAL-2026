@@ -1,12 +1,10 @@
 import * as React from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  boardColumn,
   formatClock,
   formatManila,
   formatPeso,
   homeWords,
-  isFinal,
   isStillOpenPast,
   manilaDate,
   needsProofCheck,
@@ -25,6 +23,7 @@ import { CustomerChip, ItemPhotos, orderNoLabel } from '@/app/orders/order-card'
 import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
 import { OrderStepButton, type StepHandlers } from '@/app/orders/step-button';
 import { TimeChip } from '@/app/orders/time-chip';
+import { isOpenOnBoard, nextUp } from '@/app/orders/next-up';
 import { useStepChange } from '@/app/orders/use-step-change';
 
 const W = homeWords.board;
@@ -84,7 +83,7 @@ function NowRow({
     : formatClock(order.dueAt);
   const acts = manilaDate(order.dueAt) <= today || needsProofCheck(order);
   return (
-    <li className="relative flex min-h-16 items-center gap-3 border-t py-1.5 transition-colors hover:bg-muted/40">
+    <li className="relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2.5 border-t py-3 transition-colors hover:bg-muted/40 @md:flex-nowrap @md:py-1.5">
       {/* The whole row opens the order; the step button sits on top of it. */}
       <button
         type="button"
@@ -98,19 +97,20 @@ function NowRow({
           <span className="min-w-0 truncate text-sm font-bold">{customerTitle(order)}</span>
           <CustomerChip order={order} short className="@max-md:hidden" />
         </span>
-        <OrderMeta order={order} when={when} />
+        <OrderMeta order={order} className="@md:hidden" />
+        <OrderMeta order={order} when={when} className="@max-md:hidden" />
       </span>
       <span className="pointer-events-none relative hidden shrink-0 @xl:block">
         <ItemPhotos order={order} />
       </span>
-      <span className="pointer-events-none relative hidden w-21 shrink-0 text-right text-sm font-extrabold tabular-nums @md:block">
-        {formatPeso(order.total)}
-      </span>
-      <span className="pointer-events-none relative hidden w-28 shrink-0 justify-end @lg:flex">
+      {/* One column, right-aligned: the total, then the time under it (T201; "Late since Sat 5 Dec" used to
+          run over the total). */}
+      <span className="pointer-events-none relative flex shrink-0 flex-col items-end gap-1 @xl:w-44">
+        <span className="text-sm font-extrabold tabular-nums">{formatPeso(order.total)}</span>
         <TimeChip order={order} now={now} beside />
       </span>
       {acts ? (
-        <span className="relative w-26 shrink-0 @md:w-28">
+        <span className="relative w-full shrink-0 @md:w-28">
           <OrderStepButton
             order={order}
             kind={kind}
@@ -204,16 +204,4 @@ export function NowCard({
       </div>
     </HomeCard>
   );
-}
-
-/** Today's open orders by due time; ones left from earlier days come last, they have their own card above. */
-export function nextUp(open: readonly BoardOrder[], now: Date): BoardOrder[] {
-  const today = manilaDate(now);
-  const old = (o: BoardOrder) => (isStillOpenPast(o, today) ? 1 : 0);
-  return [...open].sort((a, b) => old(a) - old(b) || a.dueAt.localeCompare(b.dueAt));
-}
-
-export function isOpenOnBoard(o: BoardOrder, now: Date): boolean {
-  const col = boardColumn(o, now);
-  return col !== null && col !== 'scheduled' && col !== 'done' && !isFinal(o.status);
 }

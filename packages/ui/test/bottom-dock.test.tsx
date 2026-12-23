@@ -57,5 +57,7 @@ describe('BottomDock', () => {
       el.textContent?.replace(/\d+/g, ''),
     );
     expect(labels).toEqual(['Home', 'Orders', 'New order', 'Members', 'More']);
+    // Its name is on screen, not only for screen readers (T201).
+    expect(screen.getByText('New order').className).not.toContain('sr-only');
   });
 });
