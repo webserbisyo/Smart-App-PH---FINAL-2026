@@ -188,11 +188,11 @@ function PriceCard() {
       <p className="flex flex-wrap items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
         {C.payWith}
         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-chip px-2.5 py-1 font-semibold text-foreground ring-1 ring-brand-chip-edge">
-          <BrandMark name="gcash" />
+          <BrandMark name="gcash" loading="lazy" />
           GCash
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-chip px-2.5 py-1 font-semibold text-foreground ring-1 ring-brand-chip-edge">
-          <BrandMark name="maya" />
+          <BrandMark name="maya" loading="lazy" />
           <span className="sr-only">Maya</span>
         </span>
       </p>

@@ -29,13 +29,17 @@ export function brandMarkSrc(name: BrandMarkName): string {
 export function BrandMark({
   name,
   className,
+  loading,
 }: {
   name: BrandMarkName;
   className?: string | undefined;
+  /** `lazy` below the fold: the page then stops preloading the file ahead of its first pictures. */
+  loading?: 'eager' | 'lazy' | undefined;
 }) {
   return (
     <img
       src={brandMarkSrc(name)}
+      loading={loading}
       alt=""
       aria-hidden="true"
       className={cn(

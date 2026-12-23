@@ -5,6 +5,7 @@ import {
   DataSourceSchema,
   SAMPLES_URL_LIVE,
   SamplesUrlSchema,
+  SiteUrlSchema,
   SwitchSchema,
 } from '@smartapp/data/env';
 
@@ -39,3 +40,6 @@ const samplesUrl =
   SamplesUrlSchema.parse(process.env.NEXT_PUBLIC_SAMPLES_URL || undefined) ??
   (appEnv === 'production' ? SAMPLES_URL_LIVE : undefined);
 export const samplesOrigin = samplesUrl ? new URL(samplesUrl).origin : '';
+
+// Where this build's share pictures are served from (T213): the live site unless NEXT_PUBLIC_SITE_URL is set.
+export const siteUrl = new URL(SiteUrlSchema.parse(process.env.NEXT_PUBLIC_SITE_URL || undefined));

@@ -16,8 +16,18 @@ const preview = process.env.NEXT_PUBLIC_APP_ENV === 'preview';
 const takesApi =
   process.env.NEXT_PUBLIC_DATA_SOURCE === 'api' || Boolean(process.env.NEXT_PUBLIC_API_AREAS);
 
+// Crawlers and link previewers that get the page's tags in the first bytes instead of streamed in later
+// (T213). Setting this replaces Next's own list, so its defaults (next/dist/shared/lib/router/utils/
+// html-bots.js, Next 16) are copied first; then the chat apps Filipino customers share links in (Viber,
+// Telegram) and the AI search crawlers, which do not run scripts.
+const NEXT_DEFAULT_HTML_BOTS =
+  '[\\w-]+-Google|Google-[\\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight';
+const MORE_HTML_BOTS =
+  'Viber|TelegramBot|Pinterestbot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User';
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  htmlLimitedBots: new RegExp(`${NEXT_DEFAULT_HTML_BOTS}|${MORE_HTML_BOTS}`, 'i'),
   // Shared packages test this to keep the sample-data tools in preview builds only.
   env: { SMARTAPP_PREVIEW: preview ? '1' : '0', SMARTAPP_TAKES_API: takesApi ? '1' : '0' },
   partialPrefetching: true,

@@ -5,10 +5,13 @@ import { DEMO_SHOP_SLUGS, vocab, words } from '@smartapp/core';
 import { getShop } from '@/server/shop-read';
 import { MenuContent } from '@/features/menu/components/menu-content';
 import { MenuSkeleton } from '@/features/menu/components/menu-skeleton';
+import { shopShareMeta } from '@/features/seo/shop-meta';
 
 interface MenuPageProps {
   params: Promise<{ shop: string }>;
 }
+
+const menuTitle = (catalog: string, shop: string) => `${catalog} · ${shop}`;
 
 export function generateStaticParams() {
   return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
@@ -19,13 +22,15 @@ export async function generateMetadata({ params }: MenuPageProps): Promise<Metad
   const shop = await getShop(slug);
   if (!shop) return {};
   const kind = vocab(shop.storefront.info.kind);
-  const title = `${kind.catalog} · ${shop.storefront.info.name}`;
+  const title = menuTitle(kind.catalog, shop.storefront.info.name);
+  const description = words.storefrontShell.menu.metaDescription(
+    kind.catalog,
+    shop.storefront.info.name,
+  );
   return {
     title,
-    description: words.storefrontShell.menu.metaDescription(
-      kind.catalog,
-      shop.storefront.info.name,
-    ),
+    description,
+    ...shopShareMeta(slug, shop, { title, description, path: '/menu' }),
   };
 }
 

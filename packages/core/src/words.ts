@@ -30,6 +30,9 @@ export interface ShopVocab {
   emojiCategories: readonly string[];
   // A line in the shop's own words, for trying a font on it (T207).
   sampleLine: string;
+  // What search engines are told the shop is (T213, schema.org): a food place with a menu, or a store with
+  // a product list. Not words a person reads.
+  schema: { type: 'FoodEstablishment' | 'Store'; catalog: 'menu' | 'offers' };
 }
 
 const FOOD_VOCAB: ShopVocab = {
@@ -63,6 +66,7 @@ const FOOD_VOCAB: ShopVocab = {
   ],
   emojiCategories: ['recent', 'food', 'nature', 'objects', 'symbols', 'activities'],
   sampleLine: 'Served hot. ₱149',
+  schema: { type: 'FoodEstablishment', catalog: 'menu' },
 };
 
 const RETAIL_VOCAB: ShopVocab = {
@@ -96,6 +100,7 @@ const RETAIL_VOCAB: ShopVocab = {
   ],
   emojiCategories: ['recent', 'objects', 'people', 'symbols', 'nature', 'activities'],
   sampleLine: 'New this week. ₱149',
+  schema: { type: 'Store', catalog: 'offers' },
 };
 
 // The variants a new shop starts with (decision T46); owners can rename, edit or delete them.

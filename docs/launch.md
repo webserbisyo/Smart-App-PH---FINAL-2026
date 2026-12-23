@@ -419,6 +419,13 @@ github.com › the repo › **Settings** › left **Environments** › **New env
    Meta fills in the campaign name and its click id; `/admin/tracking` then shows which ad brings paying shops.
 6. **Words:** record the 60-second video and use the Messenger replies in `docs/sales-kit.md`; `/admin/setup` › **Sample shops to send** › **Copy the reply** gives the first message with every link.
 7. **Every Monday:** 30 minutes on the funnel with me.
+8. **Search engines (after webserbisyo.com is renewed, 30 minutes, T213):**
+   1. Open https://search.google.com/search-console › **Add property** › **Domain** › type `webserbisyo.com` › copy the TXT record.
+   2. Vercel › **Domains** › `webserbisyo.com` › **DNS Records** › **Add**: type `TXT`, name empty (`@`), value the copied text › **Save**. Back in Search Console press **Verify** (it can take an hour).
+   3. Search Console › **Sitemaps** › add `https://shop.webserbisyo.com/sitemap.xml`. For each paying shop add `https://<slug>.webserbisyo.com/sitemap.xml` too.
+   4. Open https://www.bing.com/webmasters › **Import from Google Search Console** › pick `webserbisyo.com`.
+   5. For each paying shop: help the owner set up a free **Google Business Profile** and put the shop's link `https://<slug>.webserbisyo.com` as its website and as its menu or order link. This is what brings "burger near me" searches.
+   6. Check one shop at https://search.google.com/test/rich-results (paste its link): it should find a Restaurant or Store with no errors.
 
 ---
 

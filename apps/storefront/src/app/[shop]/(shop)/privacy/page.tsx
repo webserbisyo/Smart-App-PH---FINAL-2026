@@ -19,7 +19,12 @@ export async function generateMetadata({ params }: PrivacyPageProps): Promise<Me
   const shop = await getShop(slug);
   if (!shop) return {};
   const name = shop.storefront.info.name;
-  return { title: words.privacy.metaTitle(name), description: words.privacy.intro(name) };
+  return {
+    title: words.privacy.metaTitle(name),
+    description: words.privacy.intro(name),
+    // The same notice in every shop: kept out of search so it never crowds out the shop's real pages (T213).
+    robots: { index: false, follow: true },
+  };
 }
 
 // Static per shop (T14): the same notice for everyone, cached with the shop.
