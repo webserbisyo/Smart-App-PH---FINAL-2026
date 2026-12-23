@@ -124,7 +124,7 @@ export function ItemPickerSections() {
         title="Choice chips (T200)"
         library="composition of shadcn Toggle Group"
         path="apps/dashboard/src/app/choice-chips.tsx"
-        usedIn="Stamp card, Write news, Categories icon style, item picker sizes"
+        usedIn="Stamp card, Write news, Categories icon style, item picker sizes, Settings (Hours, Ordering, Payments), Order times (T204)"
       >
         <ChoicesDemo />
       </KitSection>

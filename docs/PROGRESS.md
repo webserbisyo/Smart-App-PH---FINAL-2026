@@ -227,6 +227,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Dashboard small fixes from the founder's PDF: late label, bigger New order button, Get the app page, Offline sign, Find before typing (T201, 2026-12-23)
 - [x] Photos and storage: one photo library with pictures, search, picking many, photo details, Free up space and Save a copy (T202, 2026-12-23)
 - [x] Plan page: days left, pay ahead, the three steps of a payment and our chat side by side (T203, 2026-12-23)
+- [x] Settings Shop, Hours, Ordering, Delivery and Payments: rows that read at a glance, the usual answers in one tap, "Customers see" beside them (T204, 2026-12-23)
 - [x] Receipt and ticket fixes: faster Save image, cancelled and expired stamp, paid state line, shop logo on the picture, App QR with the shop icon, Save ticket picture, honest printer words (T170, 2026-12-15)
 - [x] Speed and smoothness Batch A: no blur behind dialogs and sheets, chat fade in the item window, solid heart and photo chips, beams go around once, no banner zoom, faster tap and Add (T171, 2026-12-16)
 - [x] Menu choices: optional Choose 1 clears on a second tap, tidy rows, required add-ons sold out = Sold out, sold-out add-on on an edited line, stock at the booked time (T172, 2026-12-16)

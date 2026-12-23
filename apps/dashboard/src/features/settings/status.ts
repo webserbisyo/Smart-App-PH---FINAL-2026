@@ -1,15 +1,13 @@
 import {
   formatManila,
-  formatPeso,
   formatStorage,
   manilaDate,
   manilaToDate,
+  maxDistanceKm,
   offlineWords,
-  ordersWords,
   settingsWords,
   storageLevel,
   todayHoursText,
-  words,
   type NotificationPrefs,
   type OwnerProfile,
   type OwnerSettings,
@@ -100,8 +98,7 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
     }
     case 'ordering': {
       if (!settings) return null;
-      const names = settings.ordering.orderTypes.map((t) => words.shop.orderType[t]).join(', ');
-      return { line: S.ordering(names, settings.ordering.rules.prepMinutes), tone: 'ok' };
+      return { line: S.ordering(settings.ordering.rules.daysAhead), tone: 'ok' };
     }
     case 'delivery': {
       if (!settings) return null;
@@ -109,24 +106,18 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
         return { line: S.deliveryOff, tone: 'ok' };
       const d = settings.delivery;
       return {
-        line: S.delivery(
-          d.distance.length,
-          d.zones.length,
-          d.freeDeliveryFrom === null ? null : formatPeso(d.freeDeliveryFrom),
-        ),
+        line: S.delivery(d.distance.length > 0 ? String(maxDistanceKm(d)) : null, d.zones.length),
         tone: d.distance.length + d.zones.length === 0 ? 'warning' : 'ok',
       };
     }
     case 'payments': {
       if (!settings) return null;
       const list = settings.payments.payments;
-      // Each way once, in its short name: two banks are still Bank transfer.
-      const names = [...new Set(list.map((p) => ordersWords.ticket.methodShort[p.method]))].join(
-        ', ',
-      );
+      // Each way once: two banks are still Bank transfer.
+      const ways = S.payments(new Set(list.map((p) => p.method)).size);
       const sample = list.some((p) => p.sample);
       return {
-        line: sample ? `${S.sample} · ${names}` : names,
+        line: sample ? `${S.sample} · ${ways}` : ways,
         tone: sample ? 'warning' : 'ok',
       };
     }

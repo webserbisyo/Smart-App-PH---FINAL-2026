@@ -7,6 +7,8 @@ import {
 } from '@smartapp/core';
 
 const W = settingsWords.payments;
+// "BDO and BPI", "BDO, BPI and Metrobank".
+const BANKS = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 export const TRANSFERS: readonly PaymentMethod[] = ['gcash', 'maya', 'bank', 'qr_ph'];
 
@@ -41,12 +43,13 @@ export function wayLine(
   own: readonly PaymentAccount[],
   codMax: number | null,
 ): string {
-  if (own.length === 0) return W.off;
+  // One that is off says what it is for.
+  if (own.length === 0) return W.help[method];
   if (method === 'cod') return codMax === null ? W.help.cod : W.codUpTo(formatPeso(codMax));
-  if (method === 'bank' && own.length > 1) return own.map((a) => paymentLabel(a)).join(', ');
+  if (method === 'bank' && own.length > 1) return BANKS.format(own.map((a) => paymentLabel(a)));
   const [account] = own;
   const details = account
     ? [method === 'bank' ? paymentLabel(account) : null, account.accountName, account.accountNumber]
     : [];
-  return details.filter(Boolean).join(' · ') || W.help[method];
+  return details.filter(Boolean).join(', ') || W.help[method];
 }

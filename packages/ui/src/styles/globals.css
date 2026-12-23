@@ -1446,10 +1446,15 @@
     background: var(--paper);
     min-height: 0;
   }
-  [data-slot='print-poster'],
-  [data-slot='print-poster'] * {
+  [data-slot='print-poster']:not([data-look]),
+  [data-slot='print-poster']:not([data-look]) * {
     color-scheme: light;
     color: var(--paper-foreground) !important;
+  }
+  /* A poster in the shop's own colours (T204): the colour fills the sheet, so the printer must keep it. */
+  [data-slot='print-poster'][data-look='shop'] {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   [data-slot='print-poster'][data-size='a4'] {
     page: poster-a4;
@@ -1458,6 +1463,17 @@
   }
   [data-slot='print-poster'][data-size='a6'] {
     page: poster-a6;
+    min-height: 148mm;
+    padding: 8mm;
+  }
+  [data-slot='print-poster'][data-look='shop'] {
+    padding: 0;
+  }
+  [data-slot='print-poster'][data-size='a4'] [data-slot='poster-sheet'] {
+    min-height: 297mm;
+    padding: 20mm;
+  }
+  [data-slot='print-poster'][data-size='a6'] [data-slot='poster-sheet'] {
     min-height: 148mm;
     padding: 8mm;
   }

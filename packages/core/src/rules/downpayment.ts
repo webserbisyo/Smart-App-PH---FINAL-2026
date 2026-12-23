@@ -5,8 +5,8 @@ import type { OrderType, PaymentMethod, PaymentStatus } from '../schemas/enums.j
 import type { Downpayment, Storefront } from '../schemas/storefront.js';
 import { isTransfer, paidStatusFor } from './order-rules.js';
 
-/** The two quick picks in Settings; anything else is typed under Other. */
-export const DOWNPAYMENT_PICKS = [30, 50] as const;
+/** The quick picks in Settings (20% since T204); anything else is typed under Other. */
+export const DOWNPAYMENT_PICKS = [20, 30, 50] as const;
 
 type PaysAhead = Pick<Storefront, 'payments'>;
 

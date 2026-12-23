@@ -24,6 +24,7 @@ import {
   GaugeTrack,
   GaugeValueText,
 } from '@smartapp/ui/components/gauge';
+import { Slider } from '@smartapp/ui/components/slider';
 import {
   TimePicker,
   TimePickerContent,
@@ -45,6 +46,27 @@ import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import { PersonAvatar } from '@smartapp/ui/compositions/person-avatar';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { KitSection } from './kit-section.js';
+
+function SliderDemo() {
+  const [km, setKm] = React.useState(2.5);
+  return (
+    <div className="flex max-w-sm flex-col gap-1 text-sm font-semibold tabular-nums">
+      {km} km
+      <Slider
+        value={[km]}
+        onValueChange={(next) => {
+          const value = Array.isArray(next) ? next[0] : next;
+          if (typeof value === 'number') setKm(value);
+        }}
+        min={0.5}
+        max={7}
+        step={0.5}
+        aria-label="Distance in km"
+        className="*:h-11 *:*:last:size-5"
+      />
+    </div>
+  );
+}
 
 function MakerDemo() {
   const [made, setMade] = React.useState<{ make: AvatarMake; svg: string | null }>({
@@ -248,6 +270,14 @@ export function SettingsPrimitiveSections() {
             <ContactTiles contact={KIT_CONTACT} facebook />
           </div>
         </ShopTheme>
+      </KitSection>
+      <KitSection
+        title="Slider"
+        library="shadcn (base-nova)"
+        path="packages/ui/src/components/slider.tsx"
+        usedIn="Settings › Delivery: try a distance (T204)"
+      >
+        <SliderDemo />
       </KitSection>
       <KitSection
         title="Compare Slider"

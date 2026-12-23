@@ -172,11 +172,11 @@ const DevicesSettingsScreen = lazyRouteComponent(
   'DevicesSettingsScreen',
 );
 const DeliverySettingsScreen = lazyRouteComponent(
-  () => import('../features/settings/screens/delivery.js'),
+  () => import('../features/settings/delivery/screen.js'),
   'DeliverySettingsScreen',
 );
 const HoursSettingsScreen = lazyRouteComponent(
-  () => import('../features/settings/screens/hours.js'),
+  () => import('../features/settings/hours/screen.js'),
   'HoursSettingsScreen',
 );
 const NotificationsSettingsScreen = lazyRouteComponent(

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronDownIcon, FlaskConicalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { FlaskConicalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   BANK_ACCOUNTS_MAX,
   PAYMENT_METHODS,
@@ -19,7 +19,8 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/co
 import { Input } from '@smartapp/ui/components/input';
 import { NativeSelect, NativeSelectOption } from '@smartapp/ui/components/native-select';
 import { PayMethodIcon } from '@smartapp/ui/compositions/pay-method-icon';
-import { cn } from 'cn';
+import { Switch } from '@smartapp/ui/components/switch';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { ImageUploadRow } from '@/app/image-upload-row';
 import { Notice } from '@/app/notice';
 import { orderPhotoSrc } from '@/app/orders/order-photo';
@@ -27,18 +28,11 @@ import { PesoInput } from '@/app/peso-input';
 import { useShop } from '@/app/shop';
 import { useSupport } from '@/app/support';
 import { SupportLockedNotice } from '@/app/support-locked';
+import { EditButton, RowsCard, SettingsRow } from '../settings-row.js';
 import { DownpaymentCard, downpaymentReady } from '../downpayment-card.js';
 import { PaymentsPreview } from '../previews.js';
 import { complete, editable, missing, TRANSFERS, wayLine } from '../ways.js';
-import {
-  SaveBar,
-  SettingsCard,
-  SettingsPage,
-  SwitchRow,
-  WithSettings,
-  useDraft,
-  useSectionSave,
-} from '../settings-ui.js';
+import { SaveBar, SettingsPage, WithSettings, useDraft, useSectionSave } from '../settings-ui.js';
 
 const W = settingsWords.payments;
 // GCash and Maya show their own marks on a white chip (T156); the rest keep Lucide icons.
@@ -49,8 +43,8 @@ const QR_SIDE = 1000;
 const QR_MIN = 300;
 const U = settingsWords.upload;
 const SAMPLE_TOTAL = 34500;
-// A party order, booked for later: what a downpayment is for (T195).
-const SAMPLE_BOOKED = 269700;
+// An order booked for later: what a downpayment is for (T195). Its card and the preview show the same one.
+const SAMPLE_BOOKED = 134900;
 
 function blankAccount(method: PaymentMethod): PaymentAccount {
   return {
@@ -69,8 +63,13 @@ export function PaymentsSettingsScreen() {
   return <WithSettings>{(settings) => <PaymentsForm settings={settings} />}</WithSettings>;
 }
 
+/**
+ * Settings › Payments: the ways that are on, each with what customers see of it (T204); the ones that are off
+ * wait under them; then the downpayment.
+ */
 function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   const shop = useShop();
+  const phone = useFormFactor() === 'phone';
   const { draft, setDraft, dirty, reset } = useDraft<PaymentSettings>(settings.payments);
   const savePayments = useSavePayments();
   // Payment accounts are locked in help mode (T132 Q3): the API refuses them too.
@@ -80,6 +79,11 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   const [previews, setPreviews] = React.useState<Record<string, string>>({});
   // The way whose details are open (T194); one that still needs something is always open.
   const [editing, setEditing] = React.useState<PaymentMethod | null>(null);
+  // Its switch moves to the other card when it is turned on or off, and the keyboard goes with it.
+  const [moved, setMoved] = React.useState<PaymentMethod | null>(null);
+  React.useEffect(() => {
+    if (moved) document.getElementById(`pay-${moved}`)?.focus();
+  }, [moved, draft.payments]);
   // Turning a method off and on again keeps what was typed.
   const parked = React.useRef(new Map<PaymentMethod, PaymentAccount[]>());
 
@@ -98,6 +102,7 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
 
   const toggle = (method: PaymentMethod, on: boolean) => {
     // A way just turned on opens its details, unless they were typed before.
+    setMoved(method);
     const kept = parked.current.get(method);
     if (on && TRANSFERS.includes(method) && !kept?.every(complete)) setEditing(method);
     setDraft((d) => {
@@ -112,6 +117,7 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   };
 
   const update = (id: string, method: PaymentMethod, patch: Partial<PaymentAccount>) => {
+    setMoved(null);
     // Typing the last missing detail must not fold the form away under the owner's hands.
     setEditing(method);
     setDraft((d) => ({
@@ -122,11 +128,21 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
   };
 
   const addBank = () => {
+    setMoved(null);
     setEditing('bank');
     setDraft((d) => ({ ...d, payments: ordered([...d.payments, blankAccount('bank')]) }));
   };
-  const removeAccount = (id: string) =>
+  const removeAccount = (id: string) => {
+    setMoved(null);
     setDraft((d) => ({ ...d, payments: d.payments.filter((a) => a.id !== id) }));
+  };
+  const qrOf = (account: PaymentAccount): string | null =>
+    account.qr ? (previews[account.qr] ?? orderPhotoSrc(account.qr, 400)) : null;
+  const iconOf = (method: PaymentMethod) => (
+    <PayMethodIcon method={method} className={method === 'maya' ? 'h-2.5 w-7' : undefined} />
+  );
+  const toneOf = (method: PaymentMethod) => (BRANDED.includes(method) ? 'brand' : 'plain');
+  const off = PAYMENT_METHODS.filter((method) => !methodsOn.has(method));
 
   return (
     <SettingsPage
@@ -137,7 +153,7 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
           payments={accounts}
           sampleTotal={paidAhead ? SAMPLE_BOOKED : SAMPLE_TOTAL}
           downpayment={paidAhead}
-          qrSrc={(a) => (a.qr ? (previews[a.qr] ?? orderPhotoSrc(a.qr, 400)) : null)}
+          qrSrc={qrOf}
         />
       }
     >
@@ -147,115 +163,153 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
           {W.sample}
         </Notice>
       ) : null}
-      <SettingsCard title={W.methodsCard} description={W.transferNote}>
-        <ul className="-my-2 flex flex-col divide-y divide-border">
-          {PAYMENT_METHODS.map((method) => {
-            const own = accounts.filter((a) => a.method === method);
-            const on = own.length > 0;
-            const last = on && onlyOne;
-            const locked = on && !own.every(complete);
-            const open = on && editable(method) && (editing === method || locked);
-            const name = words.shop.paymentMethod[method];
-            return (
-              <li key={method} className="flex flex-col gap-3 py-3">
-                <SwitchRow
-                  id={`pay-${method}`}
-                  icon={
-                    <PayMethodIcon
-                      method={method}
-                      className={method === 'maya' ? 'h-2.5 w-7' : undefined}
+      <RowsCard title={W.methodsCard} line={W.methodsLine}>
+        {PAYMENT_METHODS.filter((method) => methodsOn.has(method)).map((method) => {
+          const own = accounts.filter((a) => a.method === method);
+          const last = onlyOne;
+          const locked = !own.every(complete);
+          const open = editable(method) && (editing === method || locked);
+          const name = words.shop.paymentMethod[method];
+          const withQr = own.find((a) => a.qr);
+          const qr = withQr ? qrOf(withQr) : null;
+          // A bank's QR is a bonus; the wallets are paid by it.
+          const noQr = BRANDED.includes(method) && !withQr && !open;
+          const details = `pay-${method}-details`;
+          return (
+            <SettingsRow
+              key={method}
+              icon={iconOf(method)}
+              tone={toneOf(method)}
+              title={name}
+              titleFor={`pay-${method}`}
+              line={last ? W.lastMethod : wayLine(method, own, draft.codMaxTotal)}
+              action={
+                <span className="flex shrink-0 items-center gap-1">
+                  {qr && !phone ? (
+                    <img
+                      src={qr}
+                      alt={W.qrAlt(name)}
+                      className="size-10 rounded-lg bg-brand-chip object-contain p-0.5"
                     />
-                  }
-                  brandIcon={BRANDED.includes(method)}
-                  label={name}
-                  help={last ? W.lastMethod : wayLine(method, own, draft.codMaxTotal)}
-                  checked={on}
-                  disabled={last}
-                  onCheckedChange={(next) => toggle(method, next)}
-                  action={
-                    on && editable(method) && !locked ? (
-                      <Button
-                        variant="ghost"
-                        className="h-11 gap-1 px-2 font-semibold text-primary md:h-9"
-                        aria-expanded={open}
-                        aria-controls={`pay-${method}-details`}
-                        aria-label={W.editAria(name)}
-                        onClick={() => setEditing(open ? null : method)}
-                      >
-                        {W.edit}
-                        <ChevronDownIcon
-                          aria-hidden
-                          className={cn(
-                            'transition-transform duration-fast motion-reduce:transition-none',
-                            open && 'rotate-180',
-                          )}
-                        />
-                      </Button>
-                    ) : null
-                  }
-                />
-                {open ? (
-                  <div id={`pay-${method}-details`} className="flex flex-col gap-3 sm:pl-12">
-                    {TRANSFERS.includes(method)
-                      ? own.map((account) => (
-                          <AccountFields
-                            key={account.id}
-                            account={account}
-                            qrSrc={
-                              account.qr
-                                ? (previews[account.qr] ?? orderPhotoSrc(account.qr, 400))
-                                : null
-                            }
-                            // A shop with more than one bank can remove any of them; the switch turns off the last.
-                            onRemove={own.length > 1 ? () => removeAccount(account.id) : undefined}
-                            onChange={(patch) => update(account.id, method, patch)}
-                            onPreview={(ref, preview) =>
-                              setPreviews((p) => ({ ...p, [ref]: preview }))
-                            }
-                          />
-                        ))
-                      : null}
-                    {method === 'bank' ? (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <Button
-                          variant="outline"
-                          className="h-11 gap-1.5 md:h-9"
-                          disabled={own.length >= BANK_ACCOUNTS_MAX}
-                          onClick={addBank}
-                        >
-                          <PlusIcon aria-hidden="true" />
-                          {W.addBank}
-                        </Button>
-                        <span className="text-xs text-muted-foreground">
-                          {W.bankLimit(BANK_ACCOUNTS_MAX)}
-                        </span>
-                      </div>
-                    ) : null}
-                    {method === 'cod' ? (
-                      <Field className="sm:w-64">
-                        <FieldLabel htmlFor="cod-max">{W.codMax}</FieldLabel>
-                        <PesoInput
-                          id="cod-max"
-                          value={draft.codMaxTotal ?? 0}
-                          onChange={(value) =>
-                            setDraft((d) => ({ ...d, codMaxTotal: value > 0 ? value : null }))
+                  ) : null}
+                  {noQr ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-11 gap-1.5 rounded-xl bg-warning-soft px-3 font-semibold text-warning-text hover:bg-warning-soft/80 hover:text-warning-text"
+                      aria-label={W.addQrAria(name)}
+                      onClick={() => setEditing(method)}
+                    >
+                      <PlusIcon aria-hidden="true" />
+                      {W.addQr}
+                    </Button>
+                  ) : null}
+                  {editable(method) && !locked && !(phone && noQr) ? (
+                    <EditButton
+                      name={name}
+                      open={open}
+                      controls={details}
+                      onClick={() => setEditing(open ? null : method)}
+                    />
+                  ) : null}
+                  <Switch
+                    id={`pay-${method}`}
+                    className="ml-1.5"
+                    checked
+                    disabled={last}
+                    onCheckedChange={(next) => toggle(method, next)}
+                  />
+                </span>
+              }
+            >
+              {open ? (
+                <div id={details} className="flex flex-col gap-3 pb-2 sm:pl-13">
+                  {TRANSFERS.includes(method)
+                    ? own.map((account) => (
+                        <AccountFields
+                          key={account.id}
+                          account={account}
+                          qrSrc={qrOf(account)}
+                          // A shop with more than one bank can remove any of them; the switch turns off the last.
+                          onRemove={own.length > 1 ? () => removeAccount(account.id) : undefined}
+                          onChange={(patch) => update(account.id, method, patch)}
+                          onPreview={(ref, preview) =>
+                            setPreviews((p) => ({ ...p, [ref]: preview }))
                           }
                         />
-                        <FieldDescription>{W.codMaxHelp}</FieldDescription>
-                      </Field>
-                    ) : null}
-                  </div>
-                ) : null}
-              </li>
+                      ))
+                    : null}
+                  {method === 'bank' ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <Button
+                        variant="outline"
+                        className="h-11 gap-1.5 md:h-9"
+                        disabled={own.length >= BANK_ACCOUNTS_MAX}
+                        onClick={addBank}
+                      >
+                        <PlusIcon aria-hidden="true" />
+                        {W.addBank}
+                      </Button>
+                      <span className="text-xs text-muted-foreground">
+                        {W.bankLimit(BANK_ACCOUNTS_MAX)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {method === 'cod' ? (
+                    <Field className="sm:w-64">
+                      <FieldLabel htmlFor="cod-max">{W.codMax}</FieldLabel>
+                      <PesoInput
+                        id="cod-max"
+                        value={draft.codMaxTotal ?? 0}
+                        onChange={(value) =>
+                          setDraft((d) => ({ ...d, codMaxTotal: value > 0 ? value : null }))
+                        }
+                      />
+                      <FieldDescription>{W.codMaxHelp}</FieldDescription>
+                    </Field>
+                  ) : null}
+                </div>
+              ) : null}
+            </SettingsRow>
+          );
+        })}
+      </RowsCard>
+
+      {off.length > 0 ? (
+        <RowsCard>
+          {off.map((method) => {
+            const name = words.shop.paymentMethod[method];
+            return (
+              <SettingsRow
+                key={method}
+                icon={iconOf(method)}
+                tone={toneOf(method)}
+                title={name}
+                line={wayLine(method, [], null)}
+                action={
+                  <Button
+                    id={`pay-${method}`}
+                    type="button"
+                    variant="ghost"
+                    className="h-11 shrink-0 gap-1.5 rounded-xl bg-primary-soft px-3.5 font-semibold text-primary hover:bg-primary-soft/80 hover:text-primary"
+                    aria-label={W.turnOnAria(name)}
+                    onClick={() => toggle(method, true)}
+                  >
+                    <PlusIcon aria-hidden="true" />
+                    {W.turnOn}
+                  </Button>
+                }
+              />
             );
           })}
-        </ul>
-      </SettingsCard>
+        </RowsCard>
+      ) : null}
 
       <DownpaymentCard
         rule={draft.downpayment}
         onChange={(downpayment) => setDraft((d) => ({ ...d, downpayment }))}
         canSend={canSend}
+        sampleTotal={SAMPLE_BOOKED}
         hasCash={methodsOn.has('cash') || methodsOn.has('cod')}
       />
 

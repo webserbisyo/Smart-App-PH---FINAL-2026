@@ -98,8 +98,8 @@ describe('Ways to pay (T194)', () => {
   });
 
   it('says what is set now on one line', () => {
-    expect(wayLine('gcash', [], null)).toBe('Off');
-    expect(wayLine('gcash', [account({})], null)).toBe('Paolo R. · 0917 000 0001');
+    expect(wayLine('gcash', [], null)).toBe(settingsWords.payments.help.gcash);
+    expect(wayLine('gcash', [account({})], null)).toBe('Paolo R., 0917 000 0001');
     expect(wayLine('cod', [account({ method: 'cod' })], 500000)).toBe('Orders up to ₱5,000');
     expect(wayLine('cod', [account({ method: 'cod' })], null)).toBe(
       settingsWords.payments.help.cod,
@@ -110,7 +110,7 @@ describe('Ways to pay (T194)', () => {
         [account({ method: 'bank', bank: 'bdo' }), account({ method: 'bank', bank: 'bpi' })],
         null,
       ),
-    ).toBe('BDO, BPI');
+    ).toBe('BDO and BPI');
   });
 
   it('keeps a way open while something is missing', () => {
