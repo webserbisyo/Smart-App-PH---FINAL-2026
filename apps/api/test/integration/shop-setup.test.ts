@@ -52,6 +52,7 @@ describe('shop setup (phase 3)', () => {
     // T156: the Facebook link is saved tidy (www.facebook.com).
     expect(saved.shop).toEqual({
       name: 'Facts Cafe',
+      city: 'Quezon City',
       contact: { ...contact, facebookUrl: 'https://www.facebook.com/factsshop' },
     });
 

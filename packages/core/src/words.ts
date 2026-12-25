@@ -6350,6 +6350,10 @@ export const secondStepWords = {
   signOut: 'Log out',
 } as const;
 
+// An owner who signed up with only their shop (T215). On its own: the sample data reads it too, and must not
+// bring the Super Admin words into the shop pages (their JS budget, T31).
+export const noOwnerName = 'No name yet';
+
 export const adminWords = {
   area: 'Super Admin',
   cancel: 'Cancel',
@@ -6539,8 +6543,7 @@ export const adminWords = {
       days: (n: number) => countOf(n, 'day ago', 'days ago'),
     },
   },
-  // An owner who signed up with only their shop (T215).
-  noName: 'No name yet',
+  noName: noOwnerName,
   leads: {
     title: 'Leads',
     line: 'People who gave their email and mobile but did not finish signing up.',

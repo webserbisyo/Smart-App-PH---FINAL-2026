@@ -231,6 +231,8 @@ describe('short sign up (T215)', () => {
         (await founder.get(`/admin/shops/${detail.id}`).expect(200)).body,
       );
 
+    // Making the shop just sent this address an email; the next one waits a second.
+    await new Promise((done) => setTimeout(done, 1100));
     await codeLogin(email);
     expect(step(await read())).toBe(false);
 
@@ -259,7 +261,7 @@ describe('short sign up (T215)', () => {
   });
 
   it('a shop customer who signs up as an owner still owes a name, and stays the same member', async () => {
-    const shop = await liveShop(app, 'Suki Shop');
+    const shop = await liveShop(app, 'SukiShop');
     const email = uniqueEmail('mila.santos');
     const customer = phone(app);
     await customer.post('/auth/member/code').send({ email }).expect(200);
@@ -396,6 +398,8 @@ describe('short sign up (T215)', () => {
       .post('/admin/support')
       .send({ shopId: owner.shopId, reason: 'set_up' })
       .expect(201);
+    // The help-mode tab names the shop it shows on every call (T134, audit M3).
+    founder.set('x-help-shop', owner.shopId);
     const seen = await onboardingOf(founder);
     expect(seen.ownerSteps).toEqual(own.ownerSteps);
     await founder.post('/auth/first-password').send({ newPassword: 'Not-mine-123' }).expect(403);

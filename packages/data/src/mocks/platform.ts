@@ -40,7 +40,6 @@ import {
   VoidPlanPaymentInputSchema,
   addDays,
   adminFlags,
-  adminWords,
   adminNeedShopIds,
   adminNeeds,
   canAskToGoLive,
@@ -50,6 +49,7 @@ import {
   manilaToDate,
   maskPhone,
   metaEventId,
+  noOwnerName,
   planApprovalCoversUntil,
   planCoversUntil,
   planGraceUntil,
@@ -839,7 +839,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     for (const [i, l] of LEADS.entries()) {
       leads.push({
         id: `lead_${i}`,
-        fullName: l.shop ? adminWords.noName : l.name,
+        fullName: l.shop ? noOwnerName : l.name,
         named: !l.shop,
         shopName: l.shop?.name ?? null,
         shopKind: l.shop?.kind ?? null,
@@ -944,7 +944,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       name: s.name,
       kind: s.kind,
       city: s.city,
-      ownerName: s.ownerName ?? adminWords.noName,
+      ownerName: s.ownerName ?? noOwnerName,
       ownerEmail: s.ownerEmail,
       ownerPhone: s.ownerPhone,
       stage: s.stage,
@@ -1233,7 +1233,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const existing = leads.find((l) => l.email === d.email && l.convertedAt === null);
         const lead = existing ?? {
           id: id('lead'),
-          fullName: d.fullName ?? adminWords.noName,
+          fullName: d.fullName ?? noOwnerName,
           named: d.fullName !== null,
           shopName: d.shopName,
           shopKind: d.shopKind,
