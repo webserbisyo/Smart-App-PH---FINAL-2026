@@ -4262,6 +4262,10 @@ export const settingsWords = {
     // The Shop preview's second card (T156): what a customer sees after a finished order.
     pvAfterOrder: 'After a finished order',
     whereCard: 'Where you are',
+    city: 'City or town',
+    cityEmpty: 'We check it before your shop goes live',
+    cityBad: 'Type your city or town.',
+    cityPlaceholder: 'e.g. Calamba, Laguna',
     address: 'Address',
     addressEmpty: 'Where customers find you',
     showAddress: 'Show my address',
@@ -4538,6 +4542,8 @@ export const settingsWords = {
     passwordCard: 'Password',
     passwordLine: 'We send a 6-digit code to your email. No links.',
     changePassword: 'Change password',
+    firstPassword: 'Set a password',
+    firstPasswordLine: 'You have none yet. With one, you log in fast, with no code.',
     appearanceCard: 'Appearance',
     appearanceLine: 'Saved on this phone or computer. System follows its light or dark setting.',
     appearance: { light: 'Creamy white', dark: 'Smart App', black: 'Black', system: 'System' },
@@ -4570,6 +4576,12 @@ export const settingsWords = {
     change: 'Change password',
     changing: 'Changing',
     done: 'Password changed',
+    // The first one (T215): no code needed.
+    firstTitle: 'Set a password',
+    firstLabel: 'Password',
+    firstSave: 'Save password',
+    firstSaving: 'Saving',
+    firstDone: 'Password saved. Use it next time you log in.',
     resend: 'Send a new code',
     resendIn: (s: number) => `New code in ${s} s`,
     codeHint: 'Not there? Check Spam or Promotions.',
@@ -5947,89 +5959,83 @@ const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 // The sign-up page (T89): sells in a few lines, then 2 short steps and the email code.
 export const signupWords = {
   pageTitle: 'Start your shop',
-  headline: 'Your own ordering app, ready today',
-  // The rotating headline (T108): "Your own ordering app for your burger shop".
-  headlineStart: 'Your own ordering app',
-  headlineFor: 'for your',
-  headlineSpoken: 'Your own ordering app for your shop',
+  // The page's title until a shop name is typed; then it is the shop's own name (T215).
+  yourApp: "Your shop's own app",
+  priceLine: (days: number, price: string) => `${days} days free, then ${price} a month`,
   shopTypes: ['burger shop', 'milk tea shop', 'ukay', 'bakery', 'water station', 'coffee cart'],
-  startFree: (days: number) => `Start ${days} days free`,
-  chips: {
-    price: (price: string) => `${price} a month`,
-    trial: (days: number) => `${days} days free`,
-    pay: 'GCash or Maya',
-  },
-  sample: 'See the sample shops',
+  trust: ['No card', '0% commission', 'Stop anytime'],
+  needHelp: 'Need help?',
   messenger: 'Ask us on Messenger',
   progress: (step: number) => `Step ${step} of 3`,
-  // The order (T135): You, then the email code, then the shop and its password.
-  steps: { you: 'You', code: 'Email code', shop: 'Your shop' },
+  back: 'Back',
+  shop: {
+    title: "What's your shop?",
+    shopName: 'Shop name',
+    shopNamePlaceholder: "e.g. Maria's Lutong Bahay",
+    shopNameBad: 'Type your shop name.',
+    kind: 'How do your customers buy?',
+    // Super Admin's short names for the two types.
+    kinds: { food: 'Food and drinks', retail: 'Products' },
+    pick: {
+      food: { title: 'We prepare it', line: 'Made or cooked after they order' },
+      retail: { title: 'It is ready to sell', line: 'They pick it, you pack it' },
+    },
+    says: {
+      food: 'Your app will say Menu, sizes and add-ons.',
+      retail: 'Your app will say Products, sizes and colours.',
+    },
+    next: 'Next',
+    create: 'Open my shop',
+    creating: 'Opening your shop',
+    // Signed in, but the shop is not made yet (T116): only this step is left.
+    confirmed: 'Your email is confirmed. Add your shop to finish.',
+  },
   you: {
-    title: 'Tell us about you',
-    fullName: 'Full name',
-    fullNamePlaceholder: 'e.g. Maria Santos',
-    fullNameBad: 'Type your first and last name.',
+    title: 'Where do we reach you?',
     email: 'Email',
     emailPlaceholder: 'you@gmail.com',
-    emailHelp: 'Your login. We send a 6-digit code here next.',
     emailBad: 'Type an email like maria@gmail.com.',
     phone: 'Mobile number',
     phonePlaceholder: '0917 555 0142',
-    phoneHelp: 'So we can text you when your shop is live.',
-    phoneBad: 'Type a PH mobile number, like 0917 555 0142.',
-    passwordBad: 'Use at least 8 characters.',
-    terms: 'I agree to the Terms and the Privacy notice.',
-    // The same sentence with both names as links (T165), opening in a new tab so the form stays filled.
+    phoneBad: 'Type a mobile number like 0917 555 0142.',
+    // One sentence with both names as links (T165), opening in a new tab so the form stays filled.
     termsStart: 'I agree to the',
     termsLink: 'Terms',
     termsAnd: 'and the',
     privacyLink: 'Privacy notice',
     termsEnd: '.',
     opensNewTab: '(opens in a new tab)',
-    termsBad: 'Tick the box to agree before you continue.',
+    termsBad: 'Tick the box to continue.',
     next: 'Send my code',
     nexting: 'Sending your code',
   },
-  shop: {
-    title: 'Your shop',
-    shopName: 'Shop name',
-    shopNamePlaceholder: "e.g. Maria's Lutong Bahay",
-    shopNameBad: 'Type your shop name.',
-    kind: 'What you sell',
-    kinds: { food: 'Food and drinks', retail: 'Products' },
-    kindHelp: 'It picks the words in your app (Menu or Products). You can sell both.',
-    city: 'City or town',
-    cityPlaceholder: 'e.g. Calamba, Laguna',
-    cityBad: 'Type your city or town.',
-    facebook: 'Facebook page (optional)',
-    facebookPlaceholder: 'facebook.com/yourshop',
-    facebookHelp: 'Helps us check your shop faster.',
-    colour: 'Pick a colour',
-    colourHelp: 'Your app takes this colour. You can change it later in Editor.',
-    colourName: (n: number) => `Colour ${n}`,
-    password: 'Make a password',
-    passwordHelp: 'At least 8 characters. You log in with your email and this.',
-    create: 'Create my shop',
-    creating: 'Creating your shop',
-    // The email code is done (T135): this step, or an owner who left before the shop was made (T116).
-    confirmed: 'Your email is confirmed. Add your shop to finish.',
-  },
   code: {
     title: 'Check your email',
-    sent: (email: string) => `We sent a 6-digit code to ${email}.`,
+    sentTo: 'We sent 6 numbers to',
     label: 'Code',
-    confirm: 'Confirm',
-    confirming: 'Checking',
     resend: 'Send a new code',
     wrongEmail: 'Wrong email? Go back',
     bad: 'Type the 6 numbers from the email.',
     // A wrong code, or an older one after Send a new code (T135).
     wrong: "That code didn't work. Use the newest code we sent, or send a new one.",
-    // Step 1 again within a minute: the code from a moment ago still works.
+    // Asked again within a minute: the code from a moment ago still works.
     alreadySent: 'We sent you a code a moment ago. Check your email.',
     resendIn: (seconds: number) => `New code in ${seconds} s`,
     hint: 'Not there? Check Spam or Promotions.',
     resent: 'New code sent.',
+  },
+  // After the code (T215): the shop is made; the rest waits on Home.
+  done: {
+    title: (shop: string) => `${shop} is ready to set up`,
+    line: 'Finish these inside your dashboard, anytime.',
+    rows: {
+      menu: { title: 'Menu photo', line: 'We can add the items' },
+      look: { title: 'Logo and colour', line: '1 minute' },
+      city: { title: 'City and Facebook page', line: 'For our quick check' },
+      name: { title: 'Your name', line: 'So we know who to call' },
+      password: { title: 'Password', line: 'So you can log in fast' },
+    },
+    open: 'Open my dashboard',
   },
   // An email that already runs a shop typed its code: the dashboard opens (T135).
   welcomeBack: 'Welcome back. Opening your shop.',
@@ -6040,12 +6046,6 @@ export const signupWords = {
     action: 'Continue sign-up',
     startOver: 'Start over',
   },
-  done: {
-    ready: 'Your app is ready',
-    title: (name: string) => `Welcome, ${name}`,
-    line: 'Your shop is ready to set up. Your link turns on after a quick check, usually within a day.',
-  },
-  haveAccount: 'Already have a shop?',
   logIn: 'Log in',
   // Signed in without a shop: the top link logs out instead of looping back here.
   signedInAs: (email: string) => `Logged in as ${email}`,
@@ -6058,13 +6058,6 @@ export const signupWords = {
     line: (email: string) =>
       `${email} is a demo shop login, but its shop is not on this server yet. Log out, then log in with another account.`,
   },
-  included: [
-    'Your own ordering link and QR',
-    'Members and a digital stamp card',
-    'Orders board, chat and payment checks',
-    'Menu with photos, options and add-ons',
-  ],
-  why: 'What you get',
   privacyLine:
     'We use cookies and share hashed contact details with Meta to measure our ads. See the Privacy notice.',
   offline: "You're offline. Connect to sign up.",
@@ -6082,6 +6075,9 @@ export const authWords = {
   forgot: 'Forgot password?',
   newHere: 'New here?',
   startFree: (days: number) => `Start ${days} days free`,
+  // For everyone, never after a failed login (rule 12): owners who signed up with only a code (T215).
+  noPassword: 'No password yet?',
+  getCode: 'Get a code',
   forgotPage: {
     pageTitle: 'Reset your password',
     title: 'Reset your password',
@@ -6168,7 +6164,7 @@ export const showcaseWords = {
 export const goLiveWords = {
   title: 'Go live',
   settingUp:
-    'Finish these 4 steps, then ask us to turn your link on. We check new shops within 1 working day.',
+    'Finish these 7 steps, then ask us to turn your link on. We check new shops within 1 working day.',
   asked: (when: string) =>
     `Sent for a check ${when}. We'll email and text you when your shop is live.`,
   steps: {
@@ -6177,6 +6173,16 @@ export const goLiveWords = {
     hours: 'Set your open hours',
     payments: 'Set how customers pay',
   },
+  // What sign up no longer asks (T215).
+  ownerSteps: {
+    name: 'Add your name',
+    city: 'Add your city or town',
+    password: 'Set a password',
+  },
+  facebook: 'Add your Facebook page',
+  optional: 'Optional',
+  menuPhoto: 'Or send us a photo of your menu and we add the items.',
+  menuPhotoLink: 'Send it on Messenger',
   ask: 'Ask to go live',
   asking: 'Sending',
   sent: "Sent. We'll check your shop within 1 working day.",
@@ -6505,7 +6511,7 @@ export const adminWords = {
     check: 'Check',
     line: {
       setting_up: (done: number, ago: string) =>
-        `Setting up · ${done} of 4 steps · signed up ${ago}`,
+        `Setting up · ${done} of 7 steps · signed up ${ago}`,
       asked: (ago: string) => `Asked to go live ${ago}`,
       trial: (date: string) => `Trial until ${date}`,
       paid: (date: string) => `Paid until ${date}`,
@@ -6537,13 +6543,16 @@ export const adminWords = {
   noName: 'No name yet',
   leads: {
     title: 'Leads',
-    line: 'People who gave their name and mobile but did not finish signing up.',
+    line: 'People who gave their email and mobile but did not finish signing up.',
     empty: 'No leads waiting',
     emptyLine: 'Everyone who started also finished. Nice.',
     copyMessage: 'Copy message',
     copied: 'Message copied. Paste it in SMS or Messenger.',
     message: (first: string) =>
       `Hi ${first}! This is Smart App PH. You started making your shop app. Can I help you finish? It takes 5 minutes.`,
+    // No owner name yet (T215): the shop's name instead of a guess.
+    messageShop: (shop: string) =>
+      `Hi! This is Smart App PH. You started making the app for ${shop}. Can I help you finish? It takes 5 minutes.`,
     contacted: 'Mark as messaged',
     contactedOn: (date: string) => `Messaged ${date}`,
     copyEmail: 'Copy email',
@@ -6558,6 +6567,7 @@ export const adminWords = {
     link: 'Shop link',
     kind: 'Sells',
     city: 'City',
+    cityNone: 'Not given yet',
     facebook: 'Facebook page',
     plan: 'Plan',
     planValue: (tier: string, price: string) => `${tier} · ${price} a month`,
@@ -6573,7 +6583,7 @@ export const adminWords = {
     signedUp: 'Signed up',
     source: 'Came from',
     steps: 'Go-live steps',
-    stepsValue: (done: number) => `${done} of 4 done`,
+    stepsValue: (done: number) => `${done} of 7 done`,
     road: {
       title: 'Where this shop is',
       signed_up: 'Signed up',
@@ -6591,7 +6601,7 @@ export const adminWords = {
     approveHint: 'Turns the shop link on and starts the free trial.',
     approveEarly: 'Approve now',
     approveEarlyHint:
-      "The owner hasn't finished the 4 steps. Approve anyway if you set it up for them.",
+      "The owner hasn't finished the 7 steps. Approve anyway if you set it up for them.",
     openAsOwner: 'Open as owner',
     extraDays: 'Give extra days',
     recordPayment: 'Record a payment',

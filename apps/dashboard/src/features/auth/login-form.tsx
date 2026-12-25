@@ -64,7 +64,10 @@ export function LoginForm({
   const signIn = useSignIn(ownerAuth);
   const [formError, setFormError] = useState<string | null>(null);
   // A sign-up left on the code step (T135): an installed app reopens here, so it offers the way back.
-  const [pending, setPending] = useState(() => readSignupDraft());
+  const [pending, setPending] = useState(() => {
+    const draft = readSignupDraft();
+    return draft?.at === 'code' ? draft : null;
+  });
 
   const {
     register,
@@ -181,11 +184,21 @@ export function LoginForm({
                 >
                   {buttonText}
                 </Button>
+                {/* For everyone, so it says nothing about any account (rule 12, T215). */}
+                <FieldDescription className="text-center">
+                  {authWords.noPassword}{' '}
+                  <Link
+                    to="/forgot"
+                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+                  >
+                    {authWords.getCode}
+                  </Link>
+                </FieldDescription>
                 <FieldDescription className="text-center">
                   {authWords.newHere}{' '}
                   <Link
                     to="/signup"
-                    className="font-medium text-foreground underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
                   >
                     {authWords.startFree(PLAN_TRIAL_DAYS)}
                   </Link>

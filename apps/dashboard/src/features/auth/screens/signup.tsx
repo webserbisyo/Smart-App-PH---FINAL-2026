@@ -1,64 +1,28 @@
 import * as React from 'react';
-import { ExternalLinkIcon, GiftIcon, SmartphoneIcon, WalletIcon } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import {
   formatPeso,
   PLAN_TRIAL_DAYS,
   STARTER_PRICE_MONTHLY,
-  SAMPLES_PATH,
   signupWords,
   words,
 } from '@smartapp/core';
 import { useTrackEvent, type UserClaims } from '@smartapp/data';
-import { Badge } from '@smartapp/ui/components/badge';
-import { BorderBeam } from '@smartapp/ui/components/border-beam';
-import { Button } from '@smartapp/ui/components/button';
-import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { WordRotate } from '@smartapp/ui/components/word-rotate';
-import { BrandLockup } from '@smartapp/ui/compositions/brand-lockup';
-import { MessengerIcon } from '@smartapp/ui/compositions/messenger-icon';
-import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
-import { cn } from '@smartapp/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { env } from '@/app/env';
 import { captureAttribution, newEventId, pixelTrack, readFbp, startPixel } from '@/app/meta-pixel';
 import { usePageTitle } from '@/app/use-page-title';
-import { AuthAside, StageSkeleton, useWide } from '../auth-frame.js';
-import { SignupForm, type ShopDraft } from '../signup-form.js';
-
-// The tour is the heaviest part of the page, so it loads after the form (T108).
-const ShowcaseTour = React.lazy(() => import('../showcase/showcase.js'));
+import { signupDraftFor } from '../signup-draft.js';
+import { SignupForm } from '../signup-form.js';
 
 const W = signupWords;
-
-function TourSkeleton() {
-  return (
-    <div className="flex w-full flex-col items-center gap-4">
-      <Skeleton className="h-148 w-full rounded-3xl" />
-      <Skeleton className="h-13 w-80 max-w-full rounded-full" />
-    </div>
-  );
-}
-
-/** The form card is in view: the phone's sticky button steps aside. */
-function useInView(ref: React.RefObject<HTMLElement | null>): boolean {
-  const [inView, setInView] = React.useState(false);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? false), {
-      threshold: 0.15,
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref]);
-  return inView;
-}
+const HEAD_LINK =
+  'inline-flex min-h-11 items-center text-base font-bold whitespace-nowrap underline underline-offset-4';
 
 /**
- * The sign-up page (decision T89, redesigned in T108): the logo, a rotating headline, the price chips and the
- * 3-step form on the left; the stage with the tour on our sample shops pinned on the right (it turns into the
- * person's own app as they type). Phones get the stage between the chips and the form, and a sticky Start
- * button. The Meta Pixel loads here only (T90).
+ * The sign-up page (decision T215; T89 and T108 before it): the logo and Log in on our blue, the shop's own name
+ * as it is typed, and the short form in one card, the same on every screen size. The Meta Pixel loads here only
+ * (T90).
  */
 export function SignupScreen({ finishing = null }: { finishing?: UserClaims | null }) {
   usePageTitle(W.pageTitle);
@@ -91,173 +55,76 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
   });
   React.useEffect(() => onOpen(), []);
 
-  const reduce = useReducedMotion();
-  const [draft, setDraft] = React.useState<ShopDraft | null>(null);
   // Signed in: on arrival with no shop yet, or once the email code is typed here (T135).
   const [signedInAs, setSignedInAs] = React.useState<string | null>(finishing?.email ?? null);
-  const formBox = React.useRef<HTMLDivElement>(null);
-  const formInView = useInView(formBox);
-  const toForm = () => {
-    formBox.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-    window.setTimeout(
-      () => document.getElementById('su-name')?.focus({ preventScroll: true }),
-      350,
-    );
-  };
-
-  const wide = useWide();
-  const tour = (
-    <React.Suspense fallback={wide ? <StageSkeleton /> : <TourSkeleton />}>
-      <ShowcaseTour yours={draft} wide={wide} />
-    </React.Suspense>
+  const [shopName, setShopName] = React.useState(
+    () => signupDraftFor(finishing?.email ?? null)?.shopName ?? '',
   );
 
   return (
-    <main className="relative grid min-h-dvh bg-background pt-safe lg:grid-cols-2">
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 brand-gradient lg:hidden" />
-      <div className="flex min-w-0 justify-center px-4 py-6 md:px-8 md:py-10 lg:px-12 lg:py-6">
-        <div className="flex w-full max-w-md flex-col gap-5 lg:max-w-lg lg:gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <BrandLockup name={words.appName} size="sm" className="shrink-0" />
-            {/* Signed in without a shop: Log in would only bring them back here, so the link logs out. */}
-            {signedInAs ? (
-              <p className="min-w-0 text-right text-sm text-muted-foreground">
-                <span className="hidden sm:inline">{W.signedInAs(signedInAs)} · </span>
-                <Link
-                  to="/logout"
-                  className="-my-3 inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
-                >
-                  {W.logOut}
-                </Link>
-              </p>
-            ) : (
-              <p className="min-w-0 text-right text-sm text-muted-foreground">
-                {W.haveAccount}{' '}
-                <Link
-                  to="/login"
-                  className="font-medium whitespace-nowrap text-foreground underline underline-offset-4"
-                >
-                  {W.logIn}
-                </Link>
-              </p>
-            )}
-          </div>
-          <div>
-            <h1 className="sr-only">{W.headlineSpoken}</h1>
-            <div
-              aria-hidden="true"
-              className="text-3xl leading-tight font-extrabold tracking-tight text-foreground lg:text-4xl"
-            >
-              <p>{W.headlineStart}</p>
-              <div className="flex flex-wrap items-center gap-x-2.5">
-                <span className="py-2">{W.headlineFor}</span>
-                {reduce ? (
-                  <span className="py-2 text-primary">{W.shopTypes[0]}</span>
-                ) : (
-                  <WordRotate words={[...W.shopTypes]} duration={2600} className="text-primary" />
-                )}
-              </div>
-            </div>
-          </div>
-          <ul className="flex flex-wrap gap-2" aria-label={W.why}>
-            <li>
-              <Badge variant="secondary" className="h-8 gap-1.5 px-3 text-sm [&_svg]:size-4">
-                <WalletIcon aria-hidden="true" />
-                {W.chips.price(formatPeso(STARTER_PRICE_MONTHLY))}
-              </Badge>
-            </li>
-            <li>
-              <Badge className="h-8 gap-1.5 bg-success-soft px-3 text-sm text-success-text [&_svg]:size-4">
-                <GiftIcon aria-hidden="true" />
-                {W.chips.trial(PLAN_TRIAL_DAYS)}
-              </Badge>
-            </li>
-            <li>
-              <Badge variant="secondary" className="h-8 gap-1.5 px-3 text-sm [&_svg]:size-4">
-                <SmartphoneIcon aria-hidden="true" />
-                {W.chips.pay}
-              </Badge>
-            </li>
-          </ul>
-          {wide ? null : tour}
-          <div ref={formBox} className="scroll-mt-4">
-            <div className="relative rounded-xl">
-              <SignupForm
-                attribution={attribution}
-                onDraft={setDraft}
-                onSignedIn={setSignedInAs}
-                finishing={finishing}
+    <main className="flex min-h-dvh flex-col bg-primary-soft dark:bg-background">
+      <div className="bg-primary px-4 pt-safe pb-28 text-primary-foreground">
+        <div className="mx-auto flex max-w-140 items-center justify-between gap-3 py-2.5">
+          <span className="inline-flex min-h-11 items-center gap-2.5 text-lg font-extrabold tracking-tight whitespace-nowrap">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-foreground p-1">
+              <img
+                src="/brand/smartappph-mark-96.webp"
+                alt=""
+                width={96}
+                height={96}
+                decoding="async"
+                className="size-full object-contain"
               />
-              {/* The moving border goes once around the card and rests (T171: it looped forever). Phones
-                  skip it (T110): the tour above is the motion there. */}
-              {reduce || !wide ? null : (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
-                >
-                  <BorderBeam
-                    size={140}
-                    duration={9}
-                    borderWidth={2}
-                    colorFrom="var(--logo-blue)"
-                    colorTo="var(--logo-mint)"
-                    transition={{ repeat: 0 }}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              nativeButton={false}
-              render={
-                <a
-                  href={`${(env.VITE_SAMPLES_URL ?? env.VITE_STOREFRONT_URL).replace(/\/+$/, '')}${SAMPLES_PATH}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
-            >
-              <ExternalLinkIcon aria-hidden="true" />
-              {W.sample}
-            </Button>
-            <Button
-              variant="ghost"
-              className="h-11"
-              nativeButton={false}
-              render={
-                <a
-                  href={env.VITE_MESSENGER_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => send('Contact')}
-                />
-              }
-            >
-              <MessengerIcon aria-hidden="true" />
-              {W.messenger}
-            </Button>
-          </div>
+            </span>
+            {words.appName}
+          </span>
+          {/* Signed in without a shop: Log in would only bring them back here, so the link logs out. */}
+          {signedInAs ? (
+            <Link to="/logout" className={HEAD_LINK} title={W.signedInAs(signedInAs)}>
+              {W.logOut}
+            </Link>
+          ) : (
+            <Link to="/login" className={HEAD_LINK}>
+              {W.logIn}
+            </Link>
+          )}
+        </div>
+        <div className="mx-auto flex max-w-120 flex-col gap-1 px-1 pt-3">
+          <h1 className="text-2xl leading-tight font-extrabold tracking-tight break-words sm:text-3xl">
+            {shopName.trim() || W.yourApp}
+          </h1>
+          <p className="text-base font-semibold">
+            {W.priceLine(PLAN_TRIAL_DAYS, formatPeso(STARTER_PRICE_MONTHLY))}
+          </p>
         </div>
       </div>
-      {wide ? <AuthAside>{tour}</AuthAside> : null}
-      {/* Phones and tablets: one tap from the tour to the form (L1). */}
-      <div
-        className={cn(
-          'sticky bottom-0 z-10 border-t bg-card px-4 pt-2.5 pb-safe transition-opacity duration-base lg:hidden',
-          formInView && 'pointer-events-none opacity-0',
-        )}
-        aria-hidden={formInView ? true : undefined}
-      >
-        <Button
-          className="mb-2.5 h-12 w-full text-base font-semibold"
-          tabIndex={formInView ? -1 : undefined}
-          onClick={toForm}
-        >
-          {W.startFree(PLAN_TRIAL_DAYS)}
-        </Button>
+      <div className="mx-auto -mt-23 w-full max-w-127 px-4 pb-safe">
+        <SignupForm
+          attribution={attribution}
+          onShopName={setShopName}
+          onSignedIn={setSignedInAs}
+          finishing={finishing}
+        />
+        <ul className="mt-5 flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-sm font-bold text-foreground sm:gap-x-5 sm:text-base">
+          {W.trust.map((line) => (
+            <li key={line} className="flex items-center gap-1">
+              <CheckIcon className="size-4 text-success-text" strokeWidth={3} aria-hidden="true" />
+              {line}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 pb-6 text-center text-base text-foreground">
+          {W.needHelp}{' '}
+          <a
+            href={env.VITE_MESSENGER_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            onClick={() => send('Contact')}
+          >
+            {W.messenger}
+          </a>
+        </p>
       </div>
     </main>
   );

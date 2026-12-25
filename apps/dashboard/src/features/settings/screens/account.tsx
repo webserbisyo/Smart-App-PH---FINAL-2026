@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouteContext } from '@tanstack/react-router';
 import { KeyRoundIcon, LogOutIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import {
   errorWords,
@@ -10,11 +10,13 @@ import {
 } from '@smartapp/core';
 import {
   errorCodeOf,
+  useOnboarding,
   useOwnerProfile,
   useRequestAccountDelete,
   useResetPasswordWithCode,
   useSaveProfile,
   useSendPasswordCode,
+  useSetFirstPassword,
   useSignOutEverywhere,
 } from '@smartapp/data';
 import {
@@ -72,13 +74,15 @@ export function AccountSettingsScreen() {
 
 function AccountForm({ profile }: { profile: OwnerProfile }) {
   const shop = useShop();
-  const { draft, setDraft, dirty, reset } = useDraft(profile.name);
+  const { draft, setDraft, dirty, reset } = useDraft(profile.unnamed ? '' : profile.name);
   const saveProfile = useSaveProfile();
   const section = useSectionSave(settingsWords.sectionTitles.account);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [passwordOpen, setPasswordOpen] = React.useState(false);
   const helping = useSupport() !== null;
-  const nameProblem = draft.trim() ? undefined : W.nameRequired;
+  // Not typed yet (T215): the box starts empty, and empty is only a mistake once something was there.
+  const nameProblem = draft.trim() || (profile.unnamed && !dirty) ? undefined : W.nameRequired;
+  const noPassword = useNoPasswordYet();
 
   return (
     <SettingsPage id="account">
@@ -136,7 +140,9 @@ function AccountForm({ profile }: { profile: OwnerProfile }) {
 
       <SettingsCard
         title={W.passwordCard}
-        description={helping ? supportWords.locked : settingsWords.account.passwordLine}
+        description={
+          helping ? supportWords.locked : noPassword ? W.firstPasswordLine : W.passwordLine
+        }
         action={
           <Button
             variant="outline"
@@ -145,7 +151,7 @@ function AccountForm({ profile }: { profile: OwnerProfile }) {
             onClick={() => setPasswordOpen(true)}
           >
             <KeyRoundIcon />
-            {W.changePassword}
+            {noPassword ? W.firstPassword : W.changePassword}
           </Button>
         }
       />
@@ -170,10 +176,29 @@ function AccountForm({ profile }: { profile: OwnerProfile }) {
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         name={profile.name}
+        unnamed={profile.unnamed}
         current={profile.avatar}
       />
-      <PasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} email={profile.email} />
+      <PasswordDialog
+        open={passwordOpen}
+        onOpenChange={setPasswordOpen}
+        email={profile.email}
+        first={noPassword}
+      />
     </SettingsPage>
+  );
+}
+
+/**
+ * The owner has no password and came in with an email code (T215): the first one needs no second code. Anyone
+ * else, and anyone we aren't sure about, changes theirs with a code.
+ */
+function useNoPasswordYet(): boolean {
+  const { claims } = useRouteContext({ from: '/shell' });
+  const onboarding = useOnboarding();
+  return (
+    claims.needsPassword === true &&
+    onboarding.data?.ownerSteps.some((s) => s.step === 'password' && !s.done) === true
   );
 }
 
@@ -273,16 +298,93 @@ function PasswordDialog({
   open,
   onOpenChange,
   email,
+  first,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   email: string;
+  first: boolean;
 }) {
   const P = settingsWords.password;
+  const close = () => onOpenChange(false);
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={P.title}>
-      {open ? <PasswordSteps email={email} onClose={() => onOpenChange(false)} /> : null}
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={first ? P.firstTitle : P.title}
+    >
+      {!open ? null : first ? (
+        <FirstPassword onClose={close} />
+      ) : (
+        <PasswordSteps email={email} onClose={close} />
+      )}
     </ResponsiveDialog>
+  );
+}
+
+/** The first password (T215): the email code that logged them in was the proof. */
+function FirstPassword({ onClose }: { onClose: () => void }) {
+  const P = settingsWords.password;
+  const save = useSetFirstPassword();
+  const action = useAsyncAction();
+  const [password, setPassword] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+
+  const submit = async () => {
+    setError(null);
+    try {
+      await action.run(() => save.mutateAsync({ newPassword: password }));
+      notify({ title: P.firstDone, tone: 'success' });
+      onClose();
+    } catch (err) {
+      setError(errorWords(errorCodeOf(err)));
+    }
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (password.length >= 8) void submit();
+      }}
+    >
+      <Field>
+        <FieldLabel htmlFor="first-password">{P.firstLabel}</FieldLabel>
+        <Input
+          id="first-password"
+          type="password"
+          autoComplete="new-password"
+          className="h-11 md:h-9"
+          maxLength={72}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <FieldDescription>{P.newPasswordHelp}</FieldDescription>
+      </Field>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive-text">
+          {error}
+        </p>
+      ) : null}
+      <ResponsiveDialogFooter>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" className="h-11 md:h-9" onClick={onClose}>
+            {P.cancel}
+          </Button>
+          <AsyncButton
+            type="submit"
+            status={action.status}
+            busyLabel={P.firstSaving}
+            doneLabel={P.firstSave}
+            disabled={password.length < 8}
+            className="h-11 md:h-9"
+          >
+            {P.firstSave}
+          </AsyncButton>
+        </div>
+      </ResponsiveDialogFooter>
+    </form>
   );
 }
 

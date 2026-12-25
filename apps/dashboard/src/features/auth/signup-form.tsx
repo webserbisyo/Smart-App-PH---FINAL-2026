@@ -1,15 +1,14 @@
 import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowRightIcon, CheckIcon, PackageIcon, UtensilsIcon } from 'lucide-react';
+import { CheckIcon, ConciergeBellIcon, ShoppingBagIcon } from 'lucide-react';
 import {
   ApiErrorSchema,
-  BRAND_COLOR_PRESETS,
   errorWords,
   normalisePhPhone,
+  type OwnerOnboarding,
   signupWords,
   type ErrorCode,
   ShopKind,
-  type SignupSource,
 } from '@smartapp/core';
 import {
   PLATFORM_PRIVACY_PATH,
@@ -25,15 +24,8 @@ import {
   useSignUp,
   useVerifySignupCode,
 } from '@smartapp/data';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@smartapp/ui/components/card';
+import { Card, CardContent } from '@smartapp/ui/components/card';
 import { Checkbox } from '@smartapp/ui/components/checkbox';
-import { ColorPicker, ColorPickerSwatches } from '@smartapp/ui/components/reui/color-picker';
 import {
   Field,
   FieldDescription,
@@ -49,8 +41,6 @@ import {
   StepperIndicator,
   StepperItem,
   StepperNav,
-  StepperSeparator,
-  StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
@@ -62,43 +52,31 @@ import { env } from '@/app/env';
 import { newEventId, pixelTrack, readFbp, type Attribution } from '@/app/meta-pixel';
 import { adapters, ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
-import { PasswordInput } from './password-input.js';
-import { clearSignupDraft, readSignupDraft, saveSignupDraft } from './signup-draft.js';
+import { clearSignupDraft, saveSignupDraft, signupDraftFor } from './signup-draft.js';
 
 const W = signupWords;
-// Step 1 again within a minute: the code from a moment ago still works, so the code step opens with Resend
+// Asked again within a minute: the code from a moment ago still works, so the code step opens with Resend
 // waiting this long (Supabase's 60 s between two codes).
 const RESEND_WAIT_MS = 60_000;
-// The ready moment's confetti and toast show this long before the dashboard loads.
-const READY_PAUSE_MS = 1400;
 const KIND_ICON: Record<ShopKind, React.ReactNode> = {
-  food: <UtensilsIcon aria-hidden="true" />,
-  retail: <PackageIcon aria-hidden="true" />,
+  food: <ConciergeBellIcon aria-hidden="true" className="size-10 text-primary" />,
+  retail: <ShoppingBagIcon aria-hidden="true" className="size-10 text-primary" />,
 };
+const BOX = 'h-13 rounded-xl border-border-strong px-4 text-base font-medium md:text-base';
+const BIG_BUTTON = 'h-14 w-full rounded-xl text-base font-bold';
+const LINK = 'font-medium text-primary underline underline-offset-2';
 
 type Step = 1 | 2 | 3;
-
-interface You {
-  fullName: string;
-  email: string;
-  phone: string;
-  terms: boolean;
-}
 
 interface Shop {
   shopName: string;
   kind: ShopKind;
-  city: string;
-  facebookPage: string;
-  colour: string | null;
-  password: string;
 }
 
-/** What the phone beside the form shows while the person types (T108 L1). */
-export interface ShopDraft {
-  name: string;
-  kind: ShopKind;
-  colour: string | null;
+interface You {
+  email: string;
+  phone: string;
+  terms: boolean;
 }
 
 /** An error's code: from the API, or from the login library's own error shape. */
@@ -109,40 +87,34 @@ function codeOf(err: unknown): ErrorCode {
   return parsed.success ? parsed.data.code : 'unknown';
 }
 
+const lineOf = (code: ErrorCode): string =>
+  code === 'offline' ? W.offline : code === 'unknown' ? W.error : errorWords(code);
+
 function youProblems(you: You): Partial<Record<keyof You, string>> {
   const out: Partial<Record<keyof You, string>> = {};
-  if (you.fullName.trim().length < 2) out.fullName = W.you.fullNameBad;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(you.email.trim())) out.email = W.you.emailBad;
   if (!normalisePhPhone(you.phone).ok) out.phone = W.you.phoneBad;
   if (!you.terms) out.terms = W.you.termsBad;
   return out;
 }
 
-function shopProblems(shop: Shop, needsPassword: boolean): Partial<Record<keyof Shop, string>> {
-  const out: Partial<Record<keyof Shop, string>> = {};
-  if (shop.shopName.trim().length < 2) out.shopName = W.shop.shopNameBad;
-  if (shop.city.trim().length < 2) out.city = W.shop.cityBad;
-  if (needsPassword && shop.password.length < 8) out.password = W.you.passwordBad;
-  return out;
-}
+const focusOn = (id: string) => document.getElementById(id)?.focus();
 
 /**
- * The sign-up form (decisions T89, T108 L3, order T135): 1 You (name, email, mobile), saved as a lead and
- * answered with a 6-digit email code; 2 the code, which signs the owner in; 3 Your shop and its password,
- * which makes the shop. The code comes before the shop so nothing typed is lost while the owner reads the
- * email, and trying again with the same email only sends a new code. Every step tells Meta through NestJS
- * with the same id the pixel used (T90). `finishing` is an owner signed in with no shop yet: the form opens
- * on step 3.
+ * The short sign-up form (decision T215; T89, T135 before it): 1 the shop's name and how it sells; 2 email and
+ * mobile, saved as a lead and answered with a 6-digit email code; 3 the code, which signs the owner in and makes
+ * the shop at once. The rest (name, city, password) waits on Home. Every step tells Meta through NestJS with the
+ * same id the pixel used (T90). `finishing` is an owner signed in with no shop yet: only step 1 is left for them.
  */
 export function SignupForm({
   attribution,
-  onDraft,
+  onShopName,
   onSignedIn,
   finishing = null,
   className,
 }: {
   attribution: Attribution;
-  onDraft?: ((draft: ShopDraft) => void) | undefined;
+  onShopName?: ((name: string) => void) | undefined;
   onSignedIn?: ((email: string) => void) | undefined;
   finishing?: UserClaims | null | undefined;
   className?: string | undefined;
@@ -153,90 +125,163 @@ export function SignupForm({
   const verify = useVerifySignupCode(ownerAuth);
   const resend = useResendSignupCode(ownerAuth);
   const register = useRegisterShop();
-  const nextAction = useAsyncAction();
-  const createAction = useAsyncAction();
-  // A sign-up left on the code step comes back there (the app reloaded while the owner read the email).
-  const [saved] = React.useState(() => (finishing ? null : readSignupDraft()));
-  const [step, setStep] = React.useState<Step>(finishing ? 3 : saved ? 2 : 1);
+  const sendAction = useAsyncAction();
+  const openAction = useAsyncAction();
+  // What they typed before a reload comes back; never another person's, when someone is signed in.
+  const [saved] = React.useState(() => signupDraftFor(finishing?.email ?? null));
+  const [step, setStep] = React.useState<Step>(
+    finishing || !saved ? 1 : saved.at === 'code' ? 3 : 2,
+  );
   const [tried, setTried] = React.useState(false);
-  const [leadId, setLeadId] = React.useState<string | null>(saved?.leadId ?? null);
-  // Who the code signed in: their password step, and the name for the welcome.
+  // Signed in: on arrival, or once the code is typed here.
   const [claims, setClaims] = React.useState<UserClaims | null>(finishing);
+  const [shop, setShop] = React.useState<Shop>({
+    shopName: saved?.shopName ?? '',
+    // The landing page's retail buttons arrive with #retail.
+    kind: saved?.kind ?? (window.location.hash === '#retail' ? 'retail' : 'food'),
+  });
   const [you, setYou] = React.useState<You>({
-    fullName: finishing?.fullName ?? saved?.fullName ?? '',
-    email: finishing?.email ?? saved?.email ?? '',
+    email: saved?.email ?? '',
     phone: saved?.phone ?? '',
-    terms: finishing !== null || saved !== null,
+    terms: saved?.at === 'code',
   });
-  const [shop, setShopState] = React.useState<Shop>({
-    shopName: '',
-    kind: 'food',
-    city: '',
-    facebookPage: '',
-    colour: null,
-    password: '',
+  const [lead, setLead] = React.useState({
+    id: saved?.leadId ?? null,
+    sent: saved?.leadSent ?? false,
   });
-  const setShop = (next: Shop) => {
-    setShopState(next);
-    onDraft?.({ name: next.shopName, kind: next.kind, colour: next.colour });
-  };
   const [code, setCode] = React.useState('');
   const [codeError, setCodeError] = React.useState<string | null>(null);
   const [codeNote, setCodeNote] = React.useState<string | null>(null);
   const [resendAt, setResendAt] = React.useState<string | null>(saved?.resendAt ?? null);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [emailTaken, setEmailTaken] = React.useState(false);
-  const checking = React.useRef(false);
+  const [made, setMade] = React.useState<OwnerOnboarding | null>(null);
+  const [opening, setOpening] = React.useState(false);
+  const busy = React.useRef(false);
   const heading = React.useRef<HTMLHeadingElement>(null);
+  const codeInput = React.useRef<HTMLInputElement>(null);
 
-  // An account made by the founder, a reset password or a password login already has one.
-  const needsPassword = claims?.needsPassword !== false;
   const yp = youProblems(you);
-  const sp = shopProblems(shop, needsPassword);
-  const show = <T extends string>(problems: Partial<Record<T, string>>, key: T) =>
-    tried ? problems[key] : undefined;
+  const show = (key: keyof You) => (tried ? yp[key] : undefined);
+  const shopBad = shop.shopName.trim().length < 2;
 
   const pageUrl = () => window.location.href.split('#')[0] ?? window.location.href;
   const ids = () => ({ fbp: readFbp(), fbc: attribution.fbc, pageUrl: pageUrl() });
-  const source: SignupSource = attribution.source;
   const email = () => you.email.trim().toLowerCase();
+
+  const keep = (now: Partial<Parameters<typeof saveSignupDraft>[0]>) =>
+    saveSignupDraft({
+      shopName: shop.shopName.trim(),
+      kind: shop.kind,
+      at: 'reach',
+      email: email(),
+      phone: you.phone,
+      leadId: lead.id,
+      leadSent: lead.sent,
+      resendAt,
+      ...now,
+    });
 
   const goTo = (next: Step) => {
     setStep(next);
     setTried(false);
     setFormError(null);
-    requestAnimationFrame(() => heading.current?.focus());
+    window.scrollTo({ top: 0 });
+    // The code box takes the focus, so the phone offers the code; other steps read out their title.
+    requestAnimationFrame(() => (next === 3 ? codeInput.current : heading.current)?.focus());
   };
 
+  // A full page load leaves Meta's pixel behind on /signup (T118): it never sees the owner's pages.
   const openDashboard = () => {
     clearSignupDraft();
     window.location.assign('/');
   };
 
-  // Step 1: the lead is saved first, so the founder can call someone who stops here; then the code goes out.
+  // The shop, in one call. Failing sends a signed-in owner back to step 1, with everything still typed.
+  const makeShop = async () => {
+    const eventId = newEventId('CompleteRegistration');
+    try {
+      const onboarding = await register.mutateAsync({
+        leadId: lead.id,
+        shop: {
+          shopName: shop.shopName.trim(),
+          kind: shop.kind,
+          city: '',
+          facebookPage: null,
+          brandColor: null,
+        },
+        eventId,
+        ...ids(),
+      });
+      // Only once the shop is really made (review 12-14 #1): a failed try or a second tap counts nothing.
+      // Same id as the server's copy, so Meta still counts it once.
+      pixelTrack('CompleteRegistration', eventId);
+      clearSignupDraft();
+      setMade(onboarding);
+      void rewardReady();
+      window.scrollTo({ top: 0 });
+      requestAnimationFrame(() => heading.current?.focus());
+    } catch (err) {
+      // A double tap or a second tab made the shop already: open it instead of an error.
+      const c = codeOf(err);
+      if (c === 'already_has_shop' || c === 'not_allowed') {
+        openDashboard();
+        return;
+      }
+      goTo(1);
+      setFormError(lineOf(c));
+    }
+  };
+
+  // Step 1: the shop. Signed in already: this is the last step.
+  const onShop = async () => {
+    setTried(true);
+    if (shopBad) {
+      focusOn('su-shop');
+      return;
+    }
+    if (!claims) {
+      keep({});
+      goTo(2);
+      return;
+    }
+    if (busy.current) return;
+    busy.current = true;
+    setFormError(null);
+    await openAction.run(makeShop);
+    busy.current = false;
+  };
+
+  // Step 2: the lead is saved first, so the founder can call someone who stops here; then the code goes out.
   const onYou = async () => {
     setTried(true);
-    if (Object.keys(yp).length > 0) return;
+    setFormError(null);
     const phone = normalisePhPhone(you.phone);
-    if (!phone.ok) return;
+    if (Object.keys(yp).length > 0 || !phone.ok) {
+      focusOn(yp.email ? 'su-email' : yp.phone ? 'su-phone' : 'su-terms');
+      return;
+    }
     const eventId = newEventId('Lead');
     setCodeNote(null);
     setEmailTaken(false);
     try {
-      await nextAction.run(async () => {
-        let lead = leadId;
+      await sendAction.run(async () => {
+        let now = lead;
         try {
           const res = await saveLead.mutateAsync({
-            fullName: you.fullName.trim(),
             email: email(),
             phone: phone.e164,
+            shopName: shop.shopName.trim(),
+            shopKind: shop.kind,
+            leadSent: lead.sent,
             termsVersion: PLATFORM_TERMS_VERSION,
-            source,
+            source: attribution.source,
             eventId,
             ...ids(),
           });
-          lead = res.leadId;
-          // One Lead per person (T132): Back then Next, or starting over, reuses the same lead.
+          now = { id: res.leadId, sent: true };
+          setLead(now);
+          // One Lead per person (T132, T215): Back then Send again, starting over or a corrected email adds none.
           if (res.isNew) pixelTrack('Lead', eventId);
         } catch (err) {
           // A lead that didn't save never stops a sign-up; no connection does, and an email that already
@@ -244,11 +289,9 @@ export function SignupForm({
           const c = codeOf(err);
           if (c === 'offline' || c === 'email_taken') throw err;
         }
-        setLeadId(lead);
         let wait: string;
         try {
-          wait = (await signUp.mutateAsync({ fullName: you.fullName.trim(), email: email() }))
-            .resendAt;
+          wait = (await signUp.mutateAsync({ email: email() })).resendAt;
         } catch (err) {
           if (codeOf(err) !== 'rate_limited') throw err;
           // A code went out a moment ago (a second try, a reload): that one still works.
@@ -256,491 +299,462 @@ export function SignupForm({
           setCodeNote(W.code.alreadySent);
         }
         setResendAt(wait);
-        saveSignupDraft({
-          fullName: you.fullName.trim(),
-          email: email(),
-          phone: you.phone,
-          leadId: lead,
-          resendAt: wait,
-        });
+        keep({ at: 'code', leadId: now.id, leadSent: now.sent, resendAt: wait });
       });
       setCode('');
       setCodeError(null);
-      goTo(2);
+      goTo(3);
     } catch (err) {
       const c = codeOf(err);
       if (c === 'email_taken') {
         setEmailTaken(true);
+        focusOn('su-email');
         return;
       }
-      setFormError(c === 'offline' ? W.offline : c === 'unknown' ? W.error : errorWords(c));
+      setFormError(lineOf(c));
     }
   };
 
-  // Step 2: the code signs the owner in. An email that already runs a shop (or the Super Admin, or a demo
-  // shop's login) goes to its dashboard; anyone else makes their shop on step 3.
+  // Step 3: the code signs the owner in and the shop is made. An email that already runs a shop (or the Super
+  // Admin, or a demo shop's login) goes to its dashboard instead.
+  const checkCode = async (value: string) => {
+    let who: UserClaims;
+    try {
+      who = await verify.mutateAsync({ email: email(), code: value });
+    } catch (err) {
+      const c = codeOf(err);
+      setCodeError(c === 'invalid_code' || c === 'unknown' ? W.code.wrong : errorWords(c));
+      requestAnimationFrame(() => codeInput.current?.focus());
+      return;
+    }
+    if (who.isAdmin || who.demoOwner) {
+      openDashboard();
+      return;
+    }
+    if (await adapters.onboarding.getMyShop().catch(() => null)) {
+      notify({ title: W.welcomeBack, tone: 'success' });
+      openDashboard();
+      return;
+    }
+    setClaims(who);
+    onSignedIn?.(who.email);
+    // A draft from the page before T215 has no shop in it: they type it now.
+    if (shopBad) goTo(1);
+    else await makeShop();
+  };
+
   const onCode = async (value: string) => {
     setCodeError(null);
     if (!/^\d{6}$/.test(value)) {
       setCodeError(W.code.bad);
+      codeInput.current?.focus();
       return;
     }
-    // The last digit and the Confirm button can both ask; the first one checks.
-    if (checking.current) return;
-    checking.current = true;
-    try {
-      const who = await verify.mutateAsync({ email: email(), code: value });
-      clearSignupDraft();
-      if (who.isAdmin || who.demoOwner) {
-        openDashboard();
-        return;
-      }
-      const mine = await adapters.onboarding.getMyShop().catch(() => null);
-      if (mine) {
-        notify({ title: W.welcomeBack, tone: 'success' });
-        openDashboard();
-        return;
-      }
-      setClaims(who);
-      onSignedIn?.(who.email);
-      goTo(3);
-    } catch (err) {
-      const c = codeOf(err);
-      setCodeError(c === 'invalid_code' || c === 'unknown' ? W.code.wrong : errorWords(c));
-    } finally {
-      checking.current = false;
-    }
+    // The last number and the button can both ask; the first one checks.
+    if (busy.current) return;
+    busy.current = true;
+    setOpening(true);
+    await checkCode(value);
+    setOpening(false);
+    busy.current = false;
   };
 
-  // Step 3: the shop and the password, in one call.
-  const onShop = async () => {
-    setTried(true);
-    if (Object.keys(sp).length > 0) return;
-    try {
-      await createAction.run(async () => {
-        const eventId = newEventId('CompleteRegistration');
-        try {
-          await register.mutateAsync({
-            leadId,
-            shop: {
-              shopName: shop.shopName.trim(),
-              kind: shop.kind,
-              city: shop.city.trim(),
-              facebookPage: shop.facebookPage.trim() === '' ? null : shop.facebookPage.trim(),
-              brandColor: shop.colour,
-            },
-            password: needsPassword ? shop.password : null,
-            eventId,
-            ...ids(),
-          });
-        } catch (err) {
-          // A double tap or a second tab made the shop already: open it instead of an error.
-          const c = codeOf(err);
-          if (c === 'already_has_shop' || c === 'not_allowed') {
-            openDashboard();
-            return;
-          }
-          throw err;
-        }
-        // Only once the shop is really made (review 12-14 #1): a failed try or a second tap counts nothing.
-        // Same id as the server's copy, so Meta still counts it once.
-        pixelTrack('CompleteRegistration', eventId);
-        // The ready moment (T108): the reward confetti, then the dashboard.
-        void rewardReady();
-        notify({
-          title: W.done.title((claims?.fullName ?? you.fullName).trim().split(/\s+/)[0] ?? ''),
-          description: W.done.line,
-          tone: 'success',
-        });
-        // A full page load into the dashboard leaves Meta's pixel behind on /signup (T118): it never sees the
-        // owner's pages. The short wait lets the confetti and the toast show first.
-        await new Promise((done) => window.setTimeout(done, READY_PAUSE_MS));
-        openDashboard();
-      });
-    } catch (err) {
-      const c = codeOf(err);
-      setFormError(c === 'unknown' ? W.error : errorWords(c));
-    }
-  };
+  if (made)
+    return (
+      <Frame className={className}>
+        <Finish made={made} shop={shop.shopName.trim()} heading={heading} onOpen={openDashboard} />
+      </Frame>
+    );
 
   return (
-    <Card className={cn('elevation-sm', className)}>
-      <CardHeader className="gap-4 lg:gap-3">
-        <Stepper value={step} indicators={{}} className="w-full">
-          <StepperNav>
-            {([1, 2, 3] as const).map((n, i) => {
-              const done = step > n;
-              return (
-                <StepperItem
-                  key={n}
-                  step={n}
-                  completed={done}
-                  className="relative items-start not-last:flex-1"
-                >
-                  <div className="flex flex-col items-center gap-1.5">
-                    <StepperIndicator className="size-8">
-                      <span
-                        className={cn(
-                          'flex size-8 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
-                          done
-                            ? 'bg-primary text-primary-foreground'
-                            : step === n
-                              ? 'bg-card text-primary ring-2 ring-primary ring-inset'
-                              : 'bg-muted text-muted-foreground',
-                        )}
-                      >
-                        {done ? <CheckIcon className="size-4" aria-hidden="true" /> : n}
-                      </span>
-                    </StepperIndicator>
-                    <StepperTitle
-                      className={cn(
-                        'text-xs whitespace-nowrap',
-                        step === n ? 'font-bold text-foreground' : 'text-muted-foreground',
-                      )}
-                    >
-                      {n === 1 ? W.steps.you : n === 2 ? W.steps.code : W.steps.shop}
-                    </StepperTitle>
-                  </div>
-                  {i < 2 ? (
-                    <StepperSeparator
-                      className={cn('mx-2 mt-4 flex-1', step > n && 'bg-primary')}
-                    />
-                  ) : null}
+    <Frame className={className}>
+      <div className="flex flex-col gap-4">
+        {claims ? null : (
+          <Stepper value={step} indicators={{}} className="w-full">
+            <StepperNav className="gap-1.5" aria-hidden="true">
+              {([1, 2, 3] as const).map((n) => (
+                <StepperItem key={n} step={n} completed={step > n} className="flex-1">
+                  <StepperIndicator className="h-1.5 w-full rounded-full bg-muted">
+                    {null}
+                  </StepperIndicator>
                 </StepperItem>
-              );
-            })}
-          </StepperNav>
-        </Stepper>
-        <div className="flex flex-col gap-1">
-          <p className="sr-only">{W.progress(step)}</p>
-          <CardTitle>
-            <h2 ref={heading} tabIndex={-1} className="outline-none">
-              {step === 1 ? W.you.title : step === 2 ? W.code.title : W.shop.title}
-            </h2>
-          </CardTitle>
-          {step === 2 ? <CardDescription>{W.code.sent(you.email.trim())}</CardDescription> : null}
-          {step === 3 ? <CardDescription>{W.shop.confirmed}</CardDescription> : null}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {step === 1 ? (
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              void onYou();
-            }}
+              ))}
+            </StepperNav>
+          </Stepper>
+        )}
+        <div className="flex flex-col gap-1.5">
+          {claims ? null : (
+            <p id="su-progress" className="sr-only">
+              {W.progress(step)}
+            </p>
+          )}
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            aria-describedby={claims ? undefined : 'su-progress'}
+            className="text-2xl leading-tight font-extrabold tracking-tight text-foreground outline-none"
           >
-            <FieldGroup className="lg:gap-5">
-              {formError ? <FieldError>{formError}</FieldError> : null}
-              <Field data-invalid={show(yp, 'fullName') ? true : undefined}>
-                <FieldLabel htmlFor="su-name">{W.you.fullName}</FieldLabel>
-                <Input
-                  id="su-name"
-                  autoComplete="name"
-                  className="h-11 text-base md:text-sm"
-                  placeholder={W.you.fullNamePlaceholder}
-                  value={you.fullName}
-                  maxLength={80}
-                  aria-invalid={show(yp, 'fullName') ? true : undefined}
-                  onChange={(e) => setYou({ ...you, fullName: e.target.value })}
-                />
-                {show(yp, 'fullName') ? <FieldError>{yp.fullName}</FieldError> : null}
-              </Field>
-              {/* Laptops: email and mobile side by side, so the whole step fits one screen. */}
-              <div className="grid gap-7 lg:grid-cols-2 lg:gap-4">
-                <Field data-invalid={show(yp, 'email') || emailTaken ? true : undefined}>
-                  <FieldLabel htmlFor="su-email">{W.you.email}</FieldLabel>
-                  <Input
-                    id="su-email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    className="h-11 text-base md:text-sm"
-                    placeholder={W.you.emailPlaceholder}
-                    value={you.email}
-                    maxLength={254}
-                    aria-invalid={show(yp, 'email') || emailTaken ? true : undefined}
-                    onChange={(e) => {
-                      setEmailTaken(false);
-                      setYou({ ...you, email: e.target.value });
-                    }}
-                  />
-                  {emailTaken ? (
-                    <FieldError>
-                      {W.emailTaken}{' '}
-                      <Link to="/login" className="underline underline-offset-4">
-                        {W.logIn}
-                      </Link>
-                    </FieldError>
-                  ) : show(yp, 'email') ? (
-                    <FieldError>{yp.email}</FieldError>
-                  ) : (
-                    <FieldDescription>{W.you.emailHelp}</FieldDescription>
-                  )}
-                </Field>
-                <Field data-invalid={show(yp, 'phone') ? true : undefined}>
-                  <FieldLabel htmlFor="su-phone">{W.you.phone}</FieldLabel>
-                  <MaskInput
-                    id="su-phone"
-                    mask={{
-                      pattern: '####-###-####',
-                      transform: (val) => val.replace(/\D/g, ''),
-                      validate: (val) => normalisePhPhone(val).ok,
-                    }}
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    className="h-11 text-base md:text-sm"
-                    placeholder={W.you.phonePlaceholder}
-                    value={you.phone}
-                    aria-invalid={show(yp, 'phone') ? true : undefined}
-                    onValueChange={(_, unmasked) => setYou({ ...you, phone: unmasked })}
-                  />
-                  {show(yp, 'phone') ? (
-                    <FieldError>{yp.phone}</FieldError>
-                  ) : (
-                    <FieldDescription>{W.you.phoneHelp}</FieldDescription>
-                  )}
-                </Field>
-              </div>
-              <Field
-                orientation="horizontal"
-                data-invalid={show(yp, 'terms') ? true : undefined}
-                className="items-start"
+            {step === 1 ? W.shop.title : step === 2 ? W.you.title : W.code.title}
+          </h2>
+          {step === 1 && claims ? (
+            <p className="text-base text-muted-foreground">{W.shop.confirmed}</p>
+          ) : null}
+        </div>
+      </div>
+
+      {step === 1 ? (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onShop();
+          }}
+        >
+          <FieldGroup className="gap-5">
+            {formError ? <FieldError>{formError}</FieldError> : null}
+            <Field data-invalid={tried && shopBad ? true : undefined}>
+              <FieldLabel htmlFor="su-shop" className="text-base font-bold">
+                {W.shop.shopName}
+              </FieldLabel>
+              <Input
+                id="su-shop"
+                autoComplete="organization"
+                className={BOX}
+                placeholder={W.shop.shopNamePlaceholder}
+                value={shop.shopName}
+                maxLength={60}
+                aria-invalid={tried && shopBad ? true : undefined}
+                aria-describedby={tried && shopBad ? 'su-shop-error' : undefined}
+                onChange={(e) => {
+                  setShop({ ...shop, shopName: e.target.value });
+                  onShopName?.(e.target.value);
+                }}
+              />
+              {tried && shopBad ? (
+                <FieldError id="su-shop-error">{W.shop.shopNameBad}</FieldError>
+              ) : null}
+            </Field>
+            <Field>
+              <FieldLabel id="su-kind-label" className="text-base font-bold">
+                {W.shop.kind}
+              </FieldLabel>
+              <ToggleGroup
+                aria-labelledby="su-kind-label"
+                value={[shop.kind]}
+                onValueChange={(value) => {
+                  const next = ShopKind.find((k) => k === value[0]);
+                  if (next) setShop({ ...shop, kind: next });
+                }}
+                className="grid w-full grid-cols-2 items-stretch gap-2.5"
               >
-                <Checkbox
-                  id="su-terms"
-                  checked={you.terms}
-                  onCheckedChange={(checked) => setYou({ ...you, terms: checked === true })}
-                  aria-invalid={show(yp, 'terms') ? true : undefined}
-                  className="mt-0.5 size-5"
-                />
-                <div className="flex flex-col gap-1">
-                  <FieldLabel htmlFor="su-terms" className="font-normal">
-                    <span>
-                      {W.you.termsStart}{' '}
-                      <a
-                        href={`${env.VITE_STOREFRONT_URL}${PLATFORM_TERMS_PATH}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-primary underline underline-offset-2"
-                      >
-                        {W.you.termsLink}
-                        <span className="sr-only"> {W.you.opensNewTab}</span>
-                      </a>{' '}
-                      {W.you.termsAnd}{' '}
-                      <a
-                        href={`${env.VITE_STOREFRONT_URL}${PLATFORM_PRIVACY_PATH}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-primary underline underline-offset-2"
-                      >
-                        {W.you.privacyLink}
-                        <span className="sr-only"> {W.you.opensNewTab}</span>
-                      </a>
-                      {W.you.termsEnd}
+                {ShopKind.map((k) => (
+                  <ToggleGroupItem
+                    key={k}
+                    value={k}
+                    className="h-auto flex-col gap-1 rounded-2xl border-2 border-border-strong px-2 py-4 whitespace-normal aria-pressed:border-primary aria-pressed:bg-primary-soft"
+                  >
+                    {KIND_ICON[k]}
+                    <span className="mt-1.5 text-base leading-snug font-bold text-foreground">
+                      {W.shop.pick[k].title}
+                    </span>{' '}
+                    <span className="text-sm leading-snug font-normal text-muted-foreground">
+                      {W.shop.pick[k].line}
                     </span>
-                  </FieldLabel>
-                  {show(yp, 'terms') ? <FieldError>{yp.terms}</FieldError> : null}
-                </div>
-              </Field>
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <FieldDescription aria-live="polite">{W.shop.says[shop.kind]}</FieldDescription>
+            </Field>
+            {claims ? (
               <AsyncButton
                 type="submit"
-                status={nextAction.status}
+                status={openAction.status}
+                busyLabel={W.shop.creating}
+                doneLabel={W.shop.create}
+                disabled={!online}
+                className={BIG_BUTTON}
+              >
+                {online ? W.shop.create : W.offline}
+              </AsyncButton>
+            ) : (
+              <Button type="submit" className={BIG_BUTTON}>
+                {W.shop.next}
+              </Button>
+            )}
+          </FieldGroup>
+        </form>
+      ) : null}
+
+      {step === 2 ? (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onYou();
+          }}
+        >
+          <FieldGroup className="gap-5">
+            {formError ? <FieldError>{formError}</FieldError> : null}
+            <Field data-invalid={show('email') || emailTaken ? true : undefined}>
+              <FieldLabel htmlFor="su-email" className="text-base font-bold">
+                {W.you.email}
+              </FieldLabel>
+              <Input
+                id="su-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="off"
+                className={BOX}
+                placeholder={W.you.emailPlaceholder}
+                value={you.email}
+                maxLength={254}
+                aria-invalid={show('email') || emailTaken ? true : undefined}
+                aria-describedby={show('email') || emailTaken ? 'su-email-error' : undefined}
+                onChange={(e) => {
+                  setEmailTaken(false);
+                  setYou({ ...you, email: e.target.value });
+                }}
+              />
+              {emailTaken ? (
+                <FieldError id="su-email-error">
+                  {W.emailTaken}{' '}
+                  <Link to="/login" className="underline underline-offset-4">
+                    {W.logIn}
+                  </Link>
+                </FieldError>
+              ) : show('email') ? (
+                <FieldError id="su-email-error">{yp.email}</FieldError>
+              ) : null}
+            </Field>
+            <Field data-invalid={show('phone') ? true : undefined}>
+              <FieldLabel htmlFor="su-phone" className="text-base font-bold">
+                {W.you.phone}
+              </FieldLabel>
+              <MaskInput
+                id="su-phone"
+                mask={{
+                  pattern: '#### ### ####',
+                  transform: (val) => val.replace(/\D/g, ''),
+                  validate: (val) => normalisePhPhone(val).ok,
+                }}
+                inputMode="numeric"
+                autoComplete="tel-national"
+                className={BOX}
+                placeholder={W.you.phonePlaceholder}
+                value={you.phone}
+                aria-invalid={show('phone') ? true : undefined}
+                aria-describedby={show('phone') ? 'su-phone-error' : undefined}
+                onValueChange={(_, unmasked) => setYou({ ...you, phone: unmasked })}
+              />
+              {show('phone') ? <FieldError id="su-phone-error">{yp.phone}</FieldError> : null}
+            </Field>
+            <Field
+              orientation="horizontal"
+              data-invalid={show('terms') ? true : undefined}
+              className="items-start"
+            >
+              <Checkbox
+                id="su-terms"
+                checked={you.terms}
+                onCheckedChange={(checked) => setYou({ ...you, terms: checked === true })}
+                aria-invalid={show('terms') ? true : undefined}
+                aria-describedby={show('terms') ? 'su-terms-error' : undefined}
+                className="size-6 border-border-strong [&_svg]:size-4"
+              />
+              <div className="flex flex-col gap-1">
+                <FieldLabel htmlFor="su-terms" className="text-base font-normal">
+                  <span>
+                    {W.you.termsStart}{' '}
+                    <a
+                      href={`${env.VITE_STOREFRONT_URL}${PLATFORM_TERMS_PATH}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={LINK}
+                    >
+                      {W.you.termsLink}
+                      <span className="sr-only"> {W.you.opensNewTab}</span>
+                    </a>{' '}
+                    {W.you.termsAnd}{' '}
+                    <a
+                      href={`${env.VITE_STOREFRONT_URL}${PLATFORM_PRIVACY_PATH}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={LINK}
+                    >
+                      {W.you.privacyLink}
+                      <span className="sr-only"> {W.you.opensNewTab}</span>
+                    </a>
+                    {W.you.termsEnd}
+                  </span>
+                </FieldLabel>
+                {show('terms') ? <FieldError id="su-terms-error">{yp.terms}</FieldError> : null}
+              </div>
+            </Field>
+            <div className="flex flex-col gap-2">
+              <AsyncButton
+                type="submit"
+                status={sendAction.status}
                 busyLabel={W.you.nexting}
                 doneLabel={W.you.next}
                 disabled={!online}
-                className="h-12 w-full text-base font-semibold"
+                className={BIG_BUTTON}
               >
                 {online ? W.you.next : W.offline}
-                {online ? <ArrowRightIcon aria-hidden="true" /> : null}
               </AsyncButton>
               <p className="text-xs text-muted-foreground">{W.privacyLine}</p>
-            </FieldGroup>
-          </form>
-        ) : null}
+              <BackButton
+                disabled={sendAction.busy}
+                onClick={() => {
+                  keep({});
+                  goTo(1);
+                }}
+              >
+                {W.back}
+              </BackButton>
+            </div>
+          </FieldGroup>
+        </form>
+      ) : null}
 
-        {step === 2 ? (
-          <div className="flex flex-col gap-4">
-            {codeNote ? <p className="text-sm text-muted-foreground">{codeNote}</p> : null}
-            <OtpResend
-              id="su-code"
-              value={code}
-              onChange={(v) => {
-                setCode(v);
-                setCodeError(null);
-              }}
-              onComplete={(v) => void onCode(v)}
-              label={W.code.label}
-              sentLine={W.code.sent(you.email.trim())}
-              hint={W.code.hint}
-              resendAt={resendAt}
-              resending={resend.isPending}
-              onResend={() => {
-                void resend
-                  .mutateAsync({ email: email() })
-                  .then((res) => {
-                    setResendAt(res.resendAt);
-                    setCodeNote(null);
-                    saveSignupDraft({
-                      fullName: you.fullName.trim(),
-                      email: email(),
-                      phone: you.phone,
-                      leadId,
-                      resendAt: res.resendAt,
-                    });
-                    notify({ title: W.code.resent, tone: 'success' });
-                  })
-                  .catch((err: unknown) =>
-                    notify({ title: errorWords(codeOf(err)), tone: 'error' }),
-                  );
-              }}
-              resendLabel={W.code.resend}
-              resendInLabel={W.code.resendIn}
-              error={codeError}
-              disabled={verify.isPending}
-            />
-            <Button
-              className="h-12 w-full text-base font-semibold"
-              disabled={!online || verify.isPending}
+      {step === 3 ? (
+        <div className="flex flex-col gap-4">
+          {codeNote ? <p className="text-sm text-muted-foreground">{codeNote}</p> : null}
+          <OtpResend
+            id="su-code"
+            value={code}
+            onChange={(v) => {
+              setCode(v);
+              setCodeError(null);
+            }}
+            onComplete={(v) => void onCode(v)}
+            label={W.code.label}
+            sentLine={
+              <span className="text-base">
+                {W.code.sentTo} <strong className="break-words">{you.email.trim()}</strong>
+              </span>
+            }
+            hint={W.code.hint}
+            resendAt={resendAt}
+            resending={resend.isPending}
+            onResend={() => {
+              void resend
+                .mutateAsync({ email: email() })
+                .then((res) => {
+                  setResendAt(res.resendAt);
+                  setCodeNote(null);
+                  keep({ at: 'code', resendAt: res.resendAt });
+                  notify({ title: W.code.resent, tone: 'success' });
+                })
+                .catch((err: unknown) => notify({ title: errorWords(codeOf(err)), tone: 'error' }));
+            }}
+            resendLabel={W.code.resend}
+            resendInLabel={W.code.resendIn}
+            error={codeError}
+            disabled={opening}
+            inputRef={codeInput}
+          />
+          <div className="flex flex-col gap-2">
+            <AsyncButton
+              status={opening ? 'loading' : 'idle'}
+              busyLabel={W.shop.creating}
+              doneLabel={W.shop.create}
+              disabled={!online}
+              className={BIG_BUTTON}
               onClick={() => void onCode(code)}
             >
-              {verify.isPending ? W.code.confirming : online ? W.code.confirm : W.offline}
-            </Button>
-            <Button
-              variant="link"
-              className="h-11 self-center"
+              {online ? W.shop.create : W.offline}
+            </AsyncButton>
+            <BackButton
+              disabled={opening}
               onClick={() => {
-                clearSignupDraft();
-                goTo(1);
+                keep({});
+                goTo(2);
               }}
             >
               {W.code.wrongEmail}
-            </Button>
+            </BackButton>
           </div>
-        ) : null}
-        {step === 3 ? (
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              void onShop();
-            }}
-          >
-            <FieldGroup>
-              {formError ? <FieldError>{formError}</FieldError> : null}
-              <Field data-invalid={show(sp, 'shopName') ? true : undefined}>
-                <FieldLabel htmlFor="su-shop">{W.shop.shopName}</FieldLabel>
-                <Input
-                  id="su-shop"
-                  autoComplete="organization"
-                  className="h-11 text-base md:text-sm"
-                  placeholder={W.shop.shopNamePlaceholder}
-                  value={shop.shopName}
-                  maxLength={60}
-                  aria-invalid={show(sp, 'shopName') ? true : undefined}
-                  onChange={(e) => setShop({ ...shop, shopName: e.target.value })}
-                />
-                {show(sp, 'shopName') ? <FieldError>{sp.shopName}</FieldError> : null}
-              </Field>
-              <Field>
-                <FieldLabel id="su-kind-label">{W.shop.kind}</FieldLabel>
-                <ToggleGroup
-                  aria-labelledby="su-kind-label"
-                  value={[shop.kind]}
-                  onValueChange={(value) => {
-                    const next = ShopKind.find((k) => k === value[0]);
-                    if (next) setShop({ ...shop, kind: next });
-                  }}
-                  className="grid w-full grid-cols-2"
-                >
-                  {ShopKind.map((k) => (
-                    <ToggleGroupItem key={k} value={k} className="h-11 gap-2">
-                      {KIND_ICON[k]}
-                      {W.shop.kinds[k]}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-                <FieldDescription>{W.shop.kindHelp}</FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel id="su-colour-label">{W.shop.colour}</FieldLabel>
-                <ColorPicker
-                  value={shop.colour}
-                  format="hex"
-                  aria-label={W.shop.colour}
-                  i18n={{ labels: { swatches: W.shop.colour } }}
-                  onValueChange={(next) => {
-                    if (next && /^#[0-9a-f]{6}$/i.test(next))
-                      setShop({ ...shop, colour: next.toUpperCase() });
-                  }}
-                >
-                  <ColorPickerSwatches shape="circle" colors={[...BRAND_COLOR_PRESETS]} />
-                </ColorPicker>
-                <FieldDescription>{W.shop.colourHelp}</FieldDescription>
-              </Field>
-              <Field data-invalid={show(sp, 'city') ? true : undefined}>
-                <FieldLabel htmlFor="su-city">{W.shop.city}</FieldLabel>
-                <Input
-                  id="su-city"
-                  autoComplete="address-level2"
-                  className="h-11 text-base md:text-sm"
-                  placeholder={W.shop.cityPlaceholder}
-                  value={shop.city}
-                  maxLength={60}
-                  aria-invalid={show(sp, 'city') ? true : undefined}
-                  onChange={(e) => setShop({ ...shop, city: e.target.value })}
-                />
-                {show(sp, 'city') ? <FieldError>{sp.city}</FieldError> : null}
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="su-fb">{W.shop.facebook}</FieldLabel>
-                <Input
-                  id="su-fb"
-                  inputMode="url"
-                  className="h-11 text-base md:text-sm"
-                  placeholder={W.shop.facebookPlaceholder}
-                  value={shop.facebookPage}
-                  maxLength={200}
-                  onChange={(e) => setShop({ ...shop, facebookPage: e.target.value })}
-                />
-                <FieldDescription>{W.shop.facebookHelp}</FieldDescription>
-              </Field>
-              {needsPassword ? (
-                <Field data-invalid={show(sp, 'password') ? true : undefined}>
-                  <FieldLabel htmlFor="su-password">{W.shop.password}</FieldLabel>
-                  <PasswordInput
-                    id="su-password"
-                    capsId="su-password-caps"
-                    autoComplete="new-password"
-                    value={shop.password}
-                    maxLength={72}
-                    aria-invalid={show(sp, 'password') ? true : undefined}
-                    onChange={(e) => setShop({ ...shop, password: e.target.value })}
-                  />
-                  {show(sp, 'password') ? (
-                    <FieldError>{sp.password}</FieldError>
-                  ) : (
-                    <FieldDescription>{W.shop.passwordHelp}</FieldDescription>
-                  )}
-                </Field>
-              ) : null}
-              <div className="flex gap-2">
-                <AsyncButton
-                  type="submit"
-                  status={createAction.status}
-                  busyLabel={W.shop.creating}
-                  doneLabel={W.shop.create}
-                  disabled={!online}
-                  className="h-12 flex-1 text-base font-semibold"
-                >
-                  {online ? W.shop.create : W.offline}
-                </AsyncButton>
-              </div>
-            </FieldGroup>
-          </form>
-        ) : null}
-      </CardContent>
+        </div>
+      ) : null}
+    </Frame>
+  );
+}
+
+function Frame({
+  className,
+  children,
+}: {
+  className?: string | undefined;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className={cn('rounded-3xl py-6 elevation-lg', className)}>
+      <CardContent className="flex flex-col gap-5 px-5 sm:px-6">{children}</CardContent>
     </Card>
+  );
+}
+
+function BackButton(
+  props: Pick<React.ComponentProps<'button'>, 'onClick' | 'disabled' | 'children'>,
+) {
+  return (
+    <Button
+      type="button"
+      variant="link"
+      className="h-11 self-center text-base font-semibold text-foreground underline underline-offset-4"
+      {...props}
+    />
+  );
+}
+
+/** The shop is made (T215): what is left for later, and the way in. A name or password we have is not asked. */
+function Finish({
+  made,
+  shop,
+  heading,
+  onOpen,
+}: {
+  made: OwnerOnboarding;
+  shop: string;
+  heading: React.Ref<HTMLHeadingElement>;
+  onOpen: () => void;
+}) {
+  const D = W.done;
+  const has = (step: 'name' | 'password') => made.ownerSteps.some((s) => s.step === step && s.done);
+  const rows = [
+    D.rows.menu,
+    D.rows.look,
+    D.rows.city,
+    ...(has('name') ? [] : [D.rows.name]),
+    ...(has('password') ? [] : [D.rows.password]),
+  ];
+  return (
+    <>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="flex size-18 items-center justify-center rounded-full bg-success text-success-foreground">
+          <CheckIcon className="size-9" strokeWidth={3} aria-hidden="true" />
+        </span>
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="max-w-full text-2xl leading-tight font-extrabold tracking-tight break-words text-foreground outline-none"
+        >
+          {D.title(shop)}
+        </h2>
+        <p className="text-base text-muted-foreground">{D.line}</p>
+      </div>
+      <ul className="divide-y divide-border border-y border-border text-base">
+        {rows.map((row) => (
+          <li key={row.title} className="flex items-center justify-between gap-3 py-3">
+            <span className="font-bold text-foreground">{row.title}</span>
+            <span className="text-right text-sm text-muted-foreground">{row.line}</span>
+          </li>
+        ))}
+      </ul>
+      <Button className={BIG_BUTTON} onClick={onOpen}>
+        {D.open}
+      </Button>
+    </>
   );
 }

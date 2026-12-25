@@ -51,11 +51,14 @@ export function AvatarPicker({
   open,
   onOpenChange,
   name,
+  unnamed,
   current,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   name: string;
+  // The name is only a guess (T215): the picture is saved alone.
+  unnamed: boolean;
   current: OwnerAvatar;
 }) {
   return (
@@ -67,7 +70,12 @@ export function AvatarPicker({
       scroll
     >
       {open ? (
-        <PickerBody name={name} current={current} onClose={() => onOpenChange(false)} />
+        <PickerBody
+          name={name}
+          unnamed={unnamed}
+          current={current}
+          onClose={() => onOpenChange(false)}
+        />
       ) : null}
     </ResponsiveDialog>
   );
@@ -77,10 +85,12 @@ const FIRST_FACE: OwnerAvatar = { kind: 'face', style: 'soft', face: 1, theme: '
 
 function PickerBody({
   name,
+  unnamed,
   current,
   onClose,
 }: {
   name: string;
+  unnamed: boolean;
   current: OwnerAvatar;
   onClose: () => void;
 }) {
@@ -98,7 +108,9 @@ function PickerBody({
 
   const use = async () => {
     try {
-      await action.run(() => saveProfile.mutateAsync({ name, avatar: draft }));
+      await action.run(() =>
+        saveProfile.mutateAsync(unnamed ? { avatar: draft } : { name, avatar: draft }),
+      );
       notify({ title: W.saved, tone: 'success' });
       onClose();
     } catch (err) {

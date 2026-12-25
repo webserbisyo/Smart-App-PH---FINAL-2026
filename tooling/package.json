@@ -8,6 +8,7 @@
     "test": "vitest run",
     "demo:images": "node scripts/demo-images.ts",
     "e2e": "playwright test -c e2e/playwright.config.ts",
+    "e2e:signup": "playwright test -c e2e/signup.config.ts",
     "ui-scan": "playwright test -c e2e/ui-scan.config.ts",
     "landing:media": "node scripts/landing-media.ts",
     "avatars": "node scripts/default-avatars.ts",

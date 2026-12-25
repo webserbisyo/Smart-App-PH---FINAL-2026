@@ -19,17 +19,17 @@ Tested live on staging on 2026-12-14: all 8 events reached Meta's Test events, P
 
 ## 2. Events
 
-| Event                | When                                              | Sent from        | Time and source                                                   |
-| -------------------- | ------------------------------------------------- | ---------------- | ----------------------------------------------------------------- |
-| PageView             | Someone opens the sign-up page                    | browser + server | now, `website`                                                    |
-| Lead                 | Step 1 done (name, email, mobile)                 | browser + server | now, `website`                                                    |
-| CompleteRegistration | Email code done, shop made                        | browser + server | now, `website`                                                    |
-| Contact              | Tap on Ask us on Messenger                        | browser + server | now, `website`                                                    |
-| SubmitApplication    | The owner taps Ask to go live                     | server           | now, `website`, owner's IP and browser                            |
-| StartTrial           | The founder approves the shop                     | server           | the approval, `system_generated`, no IP or browser (Q3)           |
-| AddPaymentInfo       | The owner sends a plan payment                    | server           | the owner's send, `website`, owner's IP and browser               |
-| Subscribe            | The founder approves the first payment            | server           | **the owner's send** (Q1), `website`, owner's IP and browser (Q2) |
-| Purchase             | The founder approves any payment, with the amount | server           | **the owner's send** (Q1), `website`, owner's IP and browser (Q2) |
+| Event                | When                                                 | Sent from        | Time and source                                                   |
+| -------------------- | ---------------------------------------------------- | ---------------- | ----------------------------------------------------------------- |
+| PageView             | Someone opens the sign-up page                       | browser + server | now, `website`                                                    |
+| Lead                 | Step 2 done (email, mobile), once per sign up (T215) | browser + server | now, `website`                                                    |
+| CompleteRegistration | Email code done, shop made                           | browser + server | now, `website`                                                    |
+| Contact              | Tap on Ask us on Messenger                           | browser + server | now, `website`                                                    |
+| SubmitApplication    | The owner taps Ask to go live                        | server           | now, `website`, owner's IP and browser                            |
+| StartTrial           | The founder approves the shop                        | server           | the approval, `system_generated`, no IP or browser (Q3)           |
+| AddPaymentInfo       | The owner sends a plan payment                       | server           | the owner's send, `website`, owner's IP and browser               |
+| Subscribe            | The founder approves the first payment               | server           | **the owner's send** (Q1), `website`, owner's IP and browser (Q2) |
+| Purchase             | The founder approves any payment, with the amount    | server           | **the owner's send** (Q1), `website`, owner's IP and browser (Q2) |
 
 Purchase and Subscribe are written `waiting` when the owner sends the payment, so they hold the owner's own time,
 address and browser. Approve turns them `queued` with the approved amount, 11 minutes ahead (the 10-minute Undo,

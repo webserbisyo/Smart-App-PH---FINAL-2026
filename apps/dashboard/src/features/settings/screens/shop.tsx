@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  Building2Icon,
   ExternalLinkIcon,
   EyeIcon,
   LinkIcon,
@@ -50,7 +51,15 @@ import { shortLink } from '../use-status.js';
 const W = settingsWords.shop;
 
 type RowId =
-  'name' | 'phone' | 'messenger' | 'facebook' | 'review' | 'address' | 'pin' | 'pickup-note';
+  | 'name'
+  | 'city'
+  | 'phone'
+  | 'messenger'
+  | 'facebook'
+  | 'review'
+  | 'address'
+  | 'pin'
+  | 'pickup-note';
 
 export function ShopSettingsScreen() {
   return <WithSettings>{(settings) => <ShopForm settings={settings} />}</WithSettings>;
@@ -296,6 +305,27 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
         </RowsCard>
 
         <RowsCard title={W.whereCard}>
+          <TextRow
+            id="city"
+            icon={<Building2Icon />}
+            title={W.city}
+            value={draft.city}
+            empty={W.cityEmpty}
+            open={editing === 'city' || problems.city !== undefined}
+            onFlip={() => flip('city')}
+            error={problems.city ?? serverError(section.fieldErrors, 'city', W.cityBad)}
+          >
+            <Input
+              id="shop-city"
+              className={INPUT}
+              value={draft.city}
+              maxLength={60}
+              autoComplete="address-level2"
+              placeholder={W.cityPlaceholder}
+              aria-invalid={problems.city ? true : undefined}
+              onChange={(e) => set({ city: e.target.value })}
+            />
+          </TextRow>
           <TextRow
             id="address"
             icon={<MapPinIcon />}

@@ -18,6 +18,7 @@ import {
   type AdminLead,
   type AdminShopFilter,
   type AdminShopRow,
+  signupWords,
 } from '@smartapp/core';
 import { errorCodeOf, useAdminLeads, useAdminShops, useMarkLeadContacted } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -251,7 +252,7 @@ export function shopLine(row: AdminShopRow, now: number): string {
   if (row.pending) return S.line.pending(formatPeso(row.pending.amount));
   switch (row.stage) {
     case 'setting_up':
-      return S.line.setting_up(row.setupDone, agoText(row.createdAt, now));
+      return S.line.setting_up(row.setupDone + row.ownerSetupDone, agoText(row.createdAt, now));
     case 'asked':
       return S.line.asked(agoText(row.askedAt ?? row.createdAt, now));
     case 'closed':
@@ -465,6 +466,13 @@ function LeadRow({ lead }: { lead: AdminLead }) {
   const mark = useMarkLeadContacted();
   const action = useAsyncAction();
   const first = lead.fullName.trim().split(/\s+/)[0] ?? lead.fullName;
+  // Since T215 a lead has its shop and no owner name; an older one has the name only.
+  const title = lead.shopName ?? lead.fullName;
+  const under = [
+    lead.shopName && lead.named ? lead.fullName : null,
+    lead.shopKind ? signupWords.shop.kinds[lead.shopKind] : null,
+  ].filter((part) => part !== null);
+  const message = lead.named || !lead.shopName ? L.message(first) : L.messageShop(lead.shopName);
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs md:flex-row md:items-center md:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -472,10 +480,13 @@ function LeadRow({ lead }: { lead: AdminLead }) {
           aria-hidden="true"
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground"
         >
-          {initialsOf(lead.fullName)}
+          {initialsOf(title)}
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate font-semibold">{lead.fullName}</span>
+          <span className="truncate font-semibold">{title}</span>
+          {under.length > 0 ? (
+            <span className="truncate text-sm text-foreground">{under.join(' · ')}</span>
+          ) : null}
           <span className="truncate text-sm text-muted-foreground">
             {formatPhPhone(lead.phone)} · {lead.email}
           </span>
@@ -493,7 +504,7 @@ function LeadRow({ lead }: { lead: AdminLead }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <CopyButton value={L.message(first)} label={L.copyMessage} className="h-11 md:h-9" />
+        <CopyButton value={message} label={L.copyMessage} className="h-11 md:h-9" />
         <CopyButton value={lead.phone} label={L.copyPhone} className="h-11 md:h-9" />
         {lead.contactedAt ? null : (
           <AsyncButton

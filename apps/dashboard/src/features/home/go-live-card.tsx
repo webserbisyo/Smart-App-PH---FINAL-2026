@@ -8,6 +8,7 @@ import {
   PLAN_TRIAL_DAYS,
   type OnboardingStep,
   type OwnerOnboarding,
+  type OwnerStep,
 } from '@smartapp/core';
 import { errorCodeOf, useAskToGoLive } from '@smartapp/data';
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@smartapp/ui/components/item';
@@ -15,6 +16,7 @@ import { Status, StatusLabel } from '@smartapp/ui/components/status';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
+import { env } from '@/app/env';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { CARD } from '@/app/home/home-card';
 
@@ -23,7 +25,10 @@ const W = goLiveWords;
 function StepLink({
   step,
   ...props
-}: { step: OnboardingStep['step'] } & Pick<React.ComponentProps<'a'>, 'className' | 'children'>) {
+}: { step: OnboardingStep['step'] | OwnerStep['step'] | 'facebook' } & Pick<
+  React.ComponentProps<'a'>,
+  'className' | 'children'
+>) {
   switch (step) {
     case 'items':
       return <Link {...props} to="/catalog" />;
@@ -33,7 +38,55 @@ function StepLink({
       return <Link {...props} to="/settings/hours" />;
     case 'payments':
       return <Link {...props} to="/settings/payments" />;
+    case 'name':
+    case 'password':
+      return <Link {...props} to="/settings/account" />;
+    case 'city':
+    case 'facebook':
+      return <Link {...props} to="/settings/shop" />;
   }
+}
+
+function Row({
+  step,
+  title,
+  note,
+  done,
+}: {
+  step: React.ComponentProps<typeof StepLink>['step'];
+  title: string;
+  note?: string;
+  done: boolean;
+}) {
+  return (
+    <Item
+      variant="outline"
+      className={cn('min-h-12 bg-card', done && 'bg-muted/40')}
+      render={<StepLink step={step} />}
+    >
+      <ItemMedia
+        className={cn(
+          'size-7 rounded-full border-2',
+          done
+            ? 'border-success bg-success text-success-foreground'
+            : 'border-dashed border-border',
+        )}
+      >
+        {done ? (
+          <CheckIcon className="size-4" aria-label={W.doneAria} />
+        ) : (
+          <span className="sr-only">{W.todoAria}</span>
+        )}
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle className={cn(done && 'text-muted-foreground line-through')}>{title}</ItemTitle>
+      </ItemContent>
+      <ItemActions>
+        {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
+        <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+      </ItemActions>
+    </Item>
+  );
 }
 
 /**
@@ -44,9 +97,14 @@ export function GoLiveCard({ onboarding }: { onboarding: OwnerOnboarding }) {
   const ask = useAskToGoLive();
   const action = useAsyncAction();
   const online = useOnlineStatus();
-  const done = onboarding.steps.filter((s) => s.done).length;
+  // The owner's name, city and password come first (T215): they are the quickest.
+  const rows = [
+    ...onboarding.ownerSteps.map((s) => ({ ...s, title: W.ownerSteps[s.step] })),
+    ...onboarding.steps.map((s) => ({ ...s, title: W.steps[s.step] })),
+  ];
+  const done = rows.filter((s) => s.done).length;
   const asked = onboarding.stage === 'asked';
-  const ready = canAskToGoLive(onboarding.stage, onboarding.steps);
+  const ready = canAskToGoLive(onboarding.stage, onboarding.steps, onboarding.ownerSteps);
 
   return (
     <section
@@ -71,7 +129,7 @@ export function GoLiveCard({ onboarding }: { onboarding: OwnerOnboarding }) {
               </Status>
             ) : (
               <span className="text-sm text-muted-foreground tabular-nums">
-                {W.progress(done, onboarding.steps.length)}
+                {W.progress(done, rows.length)}
               </span>
             )}
           </div>
@@ -84,38 +142,27 @@ export function GoLiveCard({ onboarding }: { onboarding: OwnerOnboarding }) {
       </div>
       {asked ? null : (
         <ol className="grid gap-2 sm:grid-cols-2">
-          {onboarding.steps.map((s) => (
-            <li key={s.step}>
-              <Item
-                variant="outline"
-                className={cn('h-full min-h-12 bg-card', s.done && 'bg-muted/40')}
-                render={<StepLink step={s.step} />}
-              >
-                <ItemMedia
-                  className={cn(
-                    'size-7 rounded-full border-2',
-                    s.done
-                      ? 'border-success bg-success text-success-foreground'
-                      : 'border-dashed border-border',
-                  )}
-                >
-                  {s.done ? (
-                    <CheckIcon className="size-4" aria-label={W.doneAria} />
-                  ) : (
-                    <span className="sr-only">{W.todoAria}</span>
-                  )}
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle className={cn(s.done && 'text-muted-foreground line-through')}>
-                    {W.steps[s.step]}
-                  </ItemTitle>
-                </ItemContent>
-                <ItemActions>
-                  <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                </ItemActions>
-              </Item>
+          {rows.map((s) => (
+            <li key={s.step} className="flex flex-col">
+              <Row step={s.step} title={s.title} done={s.done} />
+              {s.step === 'items' && !s.done ? (
+                <p className="px-1 pt-1.5 pb-1 text-sm text-muted-foreground">
+                  {W.menuPhoto}{' '}
+                  <a
+                    href={env.VITE_MESSENGER_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="-my-3 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+                  >
+                    {W.menuPhotoLink}
+                  </a>
+                </p>
+              ) : null}
             </li>
           ))}
+          <li className="flex flex-col">
+            <Row step="facebook" title={W.facebook} note={W.optional} done={onboarding.facebook} />
+          </li>
         </ol>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -14,6 +14,7 @@ const W = settingsWords.shop;
 /** What the owner types for the shop's name, contact and address: Settings and My App use one form (T208). */
 export interface ShopDraft {
   name: string;
+  city: string;
   phone: string;
   messenger: string;
   facebook: string;
@@ -28,6 +29,7 @@ export function shopDraftOf(shop: ShopFacts): ShopDraft {
   const c = shop.contact;
   return {
     name: shop.name,
+    city: shop.city ?? '',
     phone: c.phone ? formatPhPhone(c.phone) : '',
     messenger: c.messengerUsername ?? '',
     facebook: c.facebookUrl ?? '',
@@ -49,6 +51,7 @@ export function shopFactsOf(d: ShopDraft): ShopFacts {
   const phone = normalisePhPhone(d.phone);
   return {
     name: d.name.trim(),
+    city: d.city.trim(),
     contact: {
       phone: d.phone.trim() && phone.ok ? phone.e164 : null,
       messengerUsername: tidy(messengerHandle(d.messenger), d.messenger),
@@ -66,6 +69,8 @@ export function shopFactsOf(d: ShopDraft): ShopFacts {
 export function shopProblems(d: ShopDraft) {
   return {
     name: d.name.trim() ? undefined : W.nameRequired,
+    // Empty is fine: a new shop adds it before it asks to go live (T215).
+    city: d.city.trim().length === 1 ? W.cityBad : undefined,
     phone: d.phone.trim() && !normalisePhPhone(d.phone).ok ? W.phoneBad : undefined,
     messenger: messengerHandle(d.messenger)?.ok === false ? W.messengerBad : undefined,
     facebook: facebookPageUrl(d.facebook)?.ok === false ? W.facebookBad : undefined,

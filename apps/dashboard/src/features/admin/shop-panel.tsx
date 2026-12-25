@@ -233,7 +233,7 @@ function PanelHeader({ row, onClose }: { row: AdminShopRow | undefined; onClose:
           <>
             <h2 className="truncate text-lg leading-tight font-bold">{row.name}</h2>
             <p className="mt-0.5 truncate text-sm text-muted-foreground">
-              {row.ownerName} · {row.city}
+              {[row.ownerName, row.city].filter(Boolean).join(' · ')}
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <ShopStateBadge row={row} />
@@ -298,7 +298,7 @@ function OverviewFooter({ shop, onAsk }: { shop: AdminShopDetail; onAsk: (ask: A
           }
         >
           <RocketIcon aria-hidden="true" />
-          {shop.setupDone === 4 ? P.approve : P.approveEarly}
+          {allSetUp(shop) ? P.approve : P.approveEarly}
         </AsyncButton>
       ) : (
         <Button className="h-11 flex-1 md:h-9" onClick={() => onAsk('record')}>
@@ -372,7 +372,7 @@ function Overview({
         ]
       : []),
     { id: 'kind', label: P.kind, value: signupWords.shop.kinds[shop.kind] },
-    { id: 'city', label: P.city, value: shop.city },
+    { id: 'city', label: P.city, value: shop.city || P.cityNone },
     ...(shop.facebookPage ? [{ id: 'fb', label: P.facebook, value: shop.facebookPage }] : []),
     { id: 'source', label: P.source, value: sourceText(shop.source) },
     { id: 'signed', label: P.signedUp, value: formatManila(shop.createdAt, 'date') },
@@ -403,7 +403,9 @@ function Overview({
     { id: 'orders', label: P.orders, value: String(shop.orders7d) },
     { id: 'members', label: P.members, value: String(shop.members) },
     { id: 'active', label: P.lastActive, value: agoText(shop.lastActiveAt, now) },
-    ...(notYet ? [{ id: 'steps', label: P.steps, value: P.stepsValue(shop.setupDone) }] : []),
+    ...(notYet
+      ? [{ id: 'steps', label: P.steps, value: P.stepsValue(shop.setupDone + shop.ownerSetupDone) }]
+      : []),
   ];
 
   return (
@@ -415,7 +417,10 @@ function Overview({
           className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3"
         >
           <ul className="grid gap-1 text-sm sm:grid-cols-2">
-            {shop.steps.map((s) => (
+            {[
+              ...shop.ownerSteps.map((s) => ({ ...s, title: goLiveWords.ownerSteps[s.step] })),
+              ...shop.steps.map((s) => ({ ...s, title: goLiveWords.steps[s.step] })),
+            ].map((s) => (
               <li key={s.step} className="flex items-center gap-2">
                 {s.done ? (
                   <CheckIcon className="size-4 shrink-0 text-success-text" aria-hidden="true" />
@@ -426,7 +431,7 @@ function Overview({
                   />
                 )}
                 <span className={s.done ? 'text-foreground' : 'text-muted-foreground'}>
-                  {goLiveWords.steps[s.step]}
+                  {s.title}
                 </span>
                 <span className="sr-only">
                   {s.done ? goLiveWords.doneAria : goLiveWords.todoAria}
@@ -435,7 +440,7 @@ function Overview({
             ))}
           </ul>
           <p className="text-sm text-foreground">
-            {shop.setupDone === 4 ? P.approveHint : P.approveEarlyHint}
+            {allSetUp(shop) ? P.approveHint : P.approveEarlyHint}
           </p>
         </section>
       ) : null}
@@ -1120,6 +1125,11 @@ function Activity({ entries }: { entries: readonly ShopActivity[] }) {
   );
 }
 
+/** The shop's 4 steps and the owner's 3 (T215). */
+function allSetUp(shop: AdminShopDetail): boolean {
+  return [...shop.steps, ...shop.ownerSteps].every((s) => s.done);
+}
+
 /**
  * A shop's road on the ReUI Stepper (Shops A, T132): Signed up, Set up, Asked, Live, Paying. Done steps
  * tick; the next one is current. Shown at the top of Overview so where a shop stands reads at a glance.
@@ -1129,7 +1139,7 @@ function roadOf(shop: AdminShopDetail): Record<RoadStep, boolean> {
   const live = shop.stage === 'live';
   return {
     signed_up: true,
-    set_up: shop.setupDone === 4 || live,
+    set_up: allSetUp(shop) || live,
     asked: shop.stage === 'asked' || live,
     live,
     paying: shop.payments.some((p) => p.status === 'approved'),
