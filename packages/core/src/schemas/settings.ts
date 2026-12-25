@@ -117,7 +117,12 @@ export const OwnerProfileSchema = z.object({
 });
 export type OwnerProfile = z.infer<typeof OwnerProfileSchema>;
 
-export const SaveProfileInputSchema = OwnerProfileSchema.pick({ name: true, avatar: true });
+// No name: only the picture changes, so a name we guessed from an email is never saved as theirs (T215).
+export const SaveProfileInputSchema = OwnerProfileSchema.pick({ name: true, avatar: true }).partial(
+  {
+    name: true,
+  },
+);
 export type SaveProfileInput = z.infer<typeof SaveProfileInputSchema>;
 
 // The emails we send the owner. The order sound is the bell on the Orders page, not here.

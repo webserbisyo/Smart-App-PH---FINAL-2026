@@ -8,6 +8,7 @@ import {
 } from '@smartapp/core';
 import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/store';
 import { errorCode, mnl, testStore } from './helpers';
+import { mockOwnerAuth } from '../src/mocks/owner-auth';
 
 const START = mnl('2026-11-13 12:00');
 
@@ -227,6 +228,39 @@ describe('Super Admin mock (T88 to T92)', () => {
     expect(bare).toMatchObject({ ownerName: 'No name yet', ownerSetupDone: 0 });
     const detail = await s.platform.getAdminShop({ shopId: bare?.id ?? '' });
     expect(detail.ownerSteps.map((o) => o.done)).toEqual([false, false, false]);
+  });
+
+  it('a new sample owner has no shop until they make it, then that one (T215)', async () => {
+    const s = store();
+    const email = 'fresh.owner@example.com';
+    await mockOwnerAuth.signUp({ email });
+    await mockOwnerAuth.verifySignupCode({ email, code: '123456' });
+    try {
+      expect(await s.onboarding.getMyShop()).toBeNull();
+      const made = await s.onboarding.registerShop({
+        leadId: null,
+        shop: {
+          shopName: 'Fresh Lumpia',
+          kind: 'food',
+          city: '',
+          facebookPage: null,
+          brandColor: null,
+        },
+        eventId: 'reg:test-0003',
+        fbp: null,
+        fbc: null,
+        pageUrl: 'https://app.webserbisyo.com/signup',
+      });
+      expect(made.ownerSteps.every((o) => !o.done)).toBe(true);
+      expect(await s.onboarding.getMyShop()).toMatchObject({ name: 'Fresh Lumpia' });
+      // A new picture alone never turns the name guessed from the email into theirs.
+      const { name, avatar } = await s.ownerSettings.getProfile();
+      expect(await s.ownerSettings.saveProfile({ avatar })).toMatchObject({ name, unnamed: true });
+      const typed = await s.ownerSettings.saveProfile({ name: 'Nena Cruz', avatar });
+      expect(typed).toMatchObject({ name: 'Nena Cruz', unnamed: false });
+    } finally {
+      await mockOwnerAuth.signOut();
+    }
   });
 
   it('the city saves with the shop facts, and an older page never wipes it (T215)', async () => {

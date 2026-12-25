@@ -122,7 +122,11 @@ export interface PlatformMockDeps {
   scenario: () => MockScenario;
   setup: PlatformSetupState;
   ownerShop: () => Promise<string>;
-  ownerClaims: () => Promise<{ email: string; fullName?: string | undefined } | null>;
+  ownerClaims: () => Promise<{
+    email: string;
+    fullName?: string | undefined;
+    demoShop?: string | undefined;
+  } | null>;
   book: (slug: string) => Promise<PlanBook>;
   billingLine: (
     from: BillingMessage['from'],
@@ -1358,6 +1362,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     },
 
     getMyShop: async () => {
+      await init();
+      // Signed up here and no shop made yet: none, as the API says (T215). A sample owner has their sample shop.
+      const claims = await deps.ownerClaims().catch(() => null);
+      if (claims && !claims.demoShop && !byEmail.has(claims.email)) return null;
       const s = await ownersShop();
       return run('platform', () => ({
         id: s.id,

@@ -159,6 +159,10 @@ describe('short sign up (T215)', () => {
 
     // The name, in Settings › Account.
     const profile = OwnerProfileSchema.parse((await agent.get('/owner/profile')).body);
+    // Only the picture: the name guessed from the email is not saved as theirs.
+    const picture = await agent.put('/owner/profile').send({ avatar: profile.avatar }).expect(200);
+    expect(picture.body.unnamed).toBe(true);
+    expect(undone(await onboardingOf(agent))).toEqual(['name', 'city', 'password']);
     await agent
       .put('/owner/profile')
       .send({ name: 'Nena Cruz', avatar: profile.avatar })

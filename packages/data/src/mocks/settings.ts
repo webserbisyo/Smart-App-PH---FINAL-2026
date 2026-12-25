@@ -1022,7 +1022,10 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       return run('settings', () => {
         const parsed = SaveProfileInputSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400);
-        o.profile = { ...o.profile, ...parsed.data, unnamed: false };
+        const { name, avatar } = parsed.data;
+        o.profile = { ...o.profile, avatar };
+        // Only the picture changed: a guessed name stays a guess (T215).
+        if (name !== undefined) o.profile = { ...o.profile, name, unnamed: false };
         // A photo is a stored file; a face or initials uses none (T68).
         o.files = o.files.filter((f) => f.kind !== 'profile');
         if (parsed.data.avatar.kind === 'photo')

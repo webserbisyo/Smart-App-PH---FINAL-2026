@@ -66,6 +66,8 @@ function claimsOf(email: string): UserClaims {
     email,
     fullName: account?.fullName ?? undefined,
     isAdmin: false,
+    // With no password yet, only an email code can have let them in (T215).
+    needsPassword: account?.password === '',
   };
 }
 
@@ -126,7 +128,7 @@ export const mockOwnerAuth: OwnerAuth = {
       accounts: state.accounts.map((a) => (a.email === address ? { ...a, confirmed: true } : a)),
       signedIn: address,
     });
-    return { ...claimsOf(address), needsPassword: true };
+    return claimsOf(address);
   },
   resendSignupCode: async () => sent(),
   sendResetCode: async () => sent(),

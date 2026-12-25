@@ -516,7 +516,12 @@ export class SettingsService {
     }
     await this.db.tx
       .update(profiles)
-      .set({ fullName: input.name, avatar, updatedAt: sql`now()` })
+      .set({
+        // Left out when only the picture changes: the saved name stays, or stays empty (T215).
+        ...(input.name === undefined ? {} : { fullName: input.name }),
+        avatar,
+        updatedAt: sql`now()`,
+      })
       .where(eq(profiles.id, user.id));
     return this.getProfile(user);
   }
