@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { seoWords } from '@smartapp/core/seo.js';
+import { platformTags } from '@smartapp/core/seo.js';
 import { platformUrl } from './site';
 
 /** The landing page's link preview picture (app/smart-app-ph.png). */
@@ -15,26 +15,10 @@ export function platformMeta(page: {
   path: string;
   picture?: string;
 }): Pick<Metadata, 'title' | 'description' | 'alternates' | 'openGraph' | 'twitter'> {
-  const url = platformUrl(page.path);
-  const picture = page.picture ?? PLATFORM_SHARE_PICTURE;
-  return {
+  return platformTags({
     title: page.title,
     description: page.description,
-    alternates: { canonical: url },
-    openGraph: {
-      type: 'website',
-      locale: 'en_PH',
-      siteName: seoWords.platformName,
-      url,
-      title: page.title,
-      description: page.description,
-      images: [picture],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: page.title,
-      description: page.description,
-      images: [picture],
-    },
-  };
+    url: platformUrl(page.path),
+    picture: page.picture ?? PLATFORM_SHARE_PICTURE,
+  });
 }

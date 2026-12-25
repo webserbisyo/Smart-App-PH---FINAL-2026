@@ -42,6 +42,7 @@ Approved, not installed yet: `web-push` for news and order pushes from NestJS wi
 ```
 apps/
   storefront/   Next.js customer app: src/app/[shop]/..., src/features/<area>/
+  landing/      Next.js landing page (T214): one still page, src/features/landing/
   dashboard/    Vite owner app: src/app/ (router, guards, shell), src/features/<area>/{screens,components,hooks}
   api/          NestJS: src/modules/<area>/, src/common/ (guards, pipes, filters), scripts/ (seed)
 packages/

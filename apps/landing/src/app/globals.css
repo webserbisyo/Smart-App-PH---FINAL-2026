@@ -1,0 +1,6 @@
+@import '@smartapp/ui/styles/globals.css';
+/* The landing page uses no installed components, so none of their classes ship here. */
+@source not '../../../../packages/ui/src/components';
+@source not '../../../../packages/ui/src/compositions';
+@source not '../../../../packages/ui/src/hooks';
+@source not '../../../../packages/ui/src/lib';

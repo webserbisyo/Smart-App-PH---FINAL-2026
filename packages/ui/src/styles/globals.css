@@ -280,6 +280,149 @@
       box-shadow: 0 0 0 var(--distance) oklch(from var(--pulse-color, var(--bg)) l c h / 0);
     }
   }
+
+  /* The landing page (T214): colours, fonts, sizes and loops, used only by apps/landing. Its fonts come from
+     next/font there, so no other app loads them. */
+  --color-land-red: var(--land-red);
+  --color-land-red-deep: var(--land-red-deep);
+  --color-land-blue: var(--land-blue);
+  --color-land-yellow: var(--land-yellow);
+  --color-land-cream: var(--land-cream);
+  --color-land-ink: var(--land-ink);
+  --color-land-mint: var(--land-mint);
+  --color-land-pink: var(--land-pink);
+  --color-land-sky: var(--land-sky);
+  --color-land-peach: var(--land-peach);
+  --color-land-white: var(--land-white);
+  --color-land-paper: var(--land-paper);
+  --color-land-mist: var(--land-mist);
+  --color-land-tape: var(--land-tape);
+  --color-land-go: var(--land-go);
+  --color-land-frame: var(--land-frame);
+  --color-land-shop-kanto: var(--land-shop-kanto);
+  --color-land-shop-kape: var(--land-shop-kape);
+  --color-land-shop-lola: var(--land-shop-lola);
+  --color-land-shop-aqua: var(--land-shop-aqua);
+  --color-land-shop-tala: var(--land-shop-tala);
+  --font-land: var(--font-land-text), system-ui, sans-serif;
+  --font-land-head: var(--font-land-archivo), Impact, sans-serif;
+  --font-land-hand: var(--font-land-caveat), cursive;
+  --font-land-strip: var(--font-land-fraunces), Georgia, serif;
+  --land-size-0: 15px;
+  --land-size-1: clamp(21px, 2vw, 27px);
+  --land-size-2: clamp(23px, 2.3vw, 31px);
+  --land-size-3: clamp(26px, 2.6vw, 36px);
+  --land-size-4: clamp(28px, 3.3vw, 46px);
+  --land-size-5: clamp(38px, 4.9vw, 70px);
+  --land-size-6: clamp(46px, 5.8vw, 80px);
+  --land-size-7: clamp(52px, 7vw, 100px);
+  --land-size-h2: clamp(44px, 6.2vw, 88px);
+  --land-size-end: clamp(52px, 9vw, 128px);
+  /* The landing page turns from one column to two here (docs/ux.md widths are for the apps). */
+  --breakpoint-land: 54rem;
+  --animate-land-ring: land-ring 1.3s ease-out;
+  --animate-land-in: land-in 0.35s;
+  --animate-land-scan: land-scan 2.2s ease-in-out infinite alternate;
+  --animate-land-ticket: land-ticket 0.85s cubic-bezier(0.45, -0.1, 0.3, 1);
+  --animate-land-fly: land-fly 0.8s cubic-bezier(0.3, 0.9, 0.4, 1);
+  --animate-land-thump: land-thump 0.28s;
+  --animate-land-press: land-press 0.46s cubic-bezier(0.5, 0, 0.6, 1);
+  --animate-land-slip: land-slip 0.3s;
+  --animate-land-win: land-win 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+  --animate-land-confetti: land-confetti 1.3s ease-out var(--delay);
+  @keyframes land-ring {
+    0% {
+      opacity: 0;
+      scale: 2;
+    }
+    25%,
+    60% {
+      opacity: 1;
+      scale: 1;
+    }
+    100% {
+      opacity: 0;
+      scale: 1.5;
+    }
+  }
+  @keyframes land-in {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+  @keyframes land-scan {
+    to {
+      transform: translateY(1900%);
+    }
+  }
+  @keyframes land-ticket {
+    0% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    15% {
+      opacity: 1;
+      transform: rotate(6deg);
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--fly-x), var(--fly-y)) scale(0.7) rotate(-5deg);
+    }
+  }
+  @keyframes land-fly {
+    0% {
+      transform: translate(-150%, 60%) scale(0.4) rotate(-40deg);
+    }
+    60% {
+      transform: translate(0, -16%) scale(1.12) rotate(6deg);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes land-thump {
+    from {
+      scale: 1.6;
+      opacity: 0;
+    }
+  }
+  @keyframes land-press {
+    0%,
+    100% {
+      transform: translateY(-90%) rotate(14deg);
+    }
+    42%,
+    56% {
+      transform: translateY(-28%) scaleY(0.94);
+    }
+  }
+  @keyframes land-slip {
+    from {
+      transform: translateY(-14px) scaleY(0.4);
+    }
+  }
+  @keyframes land-win {
+    0% {
+      transform: scale(0.5) rotate(-20deg);
+    }
+    60% {
+      transform: scale(1.18) rotate(7deg);
+    }
+  }
+  @keyframes land-confetti {
+    0% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--x), var(--y)) rotate(700deg);
+    }
+  }
 }
 
 /* A .light shop preview inside the dark dashboard drops the dark: styles too (decision T83). */
@@ -1539,4 +1682,1069 @@
         var(--dock-offset) * 2
     );
   }
+}
+
+/* ---- The landing page (T214) ----
+   Torn paper, device frames and paper texture as named utilities, used only by apps/landing: Tailwind writes a
+   utility out only in the app that uses it, so shop pages and the dashboard don't carry these. Pictures are in
+   apps/landing/public/landing. */
+
+/* A section's colour, kept in --land-bg so the torn edge above it can match. */
+@utility land-fill-* {
+  --land-bg: --value(--color-land-*);
+  background-color: var(--land-bg);
+}
+/* Paper grain over the colour, under the words. */
+@utility land-paper {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: image-set(
+      url('/landing/grain.avif') type('image/avif'),
+      url('/landing/grain.webp') type('image/webp')
+    );
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  /* No weight of its own, so the edge and the dots keep their place. */
+  :where(& > *) {
+    position: relative;
+  }
+}
+/* Print dots that fade in towards the bottom. */
+@utility land-dots {
+  position: absolute;
+  inset: auto 0 0;
+  height: 45%;
+  background: radial-gradient(
+      color-mix(in srgb, var(--land-ink) 13%, transparent) 22%,
+      transparent 24%
+    )
+    0 0 / 13px 13px;
+  mask: linear-gradient(transparent, var(--land-ink));
+  pointer-events: none;
+}
+/* The torn top edge of a section, drawn over the bottom of the one above: a white paper layer, then the
+   section's own colour. */
+@utility land-torn {
+  --torn-paper: url('/landing/torn-1-paper.svg');
+  --torn-fill: url('/landing/torn-1-fill.svg');
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  z-index: 2;
+  width: 100%;
+  height: clamp(16px, 2.2vw, 28px);
+  margin-bottom: -1px;
+  pointer-events: none;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--land-paper);
+    mask: var(--torn-paper) 0 0 / 100% 100% no-repeat;
+  }
+  &::after {
+    background: var(--land-bg);
+    mask-image: var(--torn-fill);
+  }
+  &[data-shape='2'] {
+    --torn-paper: url('/landing/torn-2-paper.svg');
+    --torn-fill: url('/landing/torn-2-fill.svg');
+  }
+  &[data-flip] {
+    transform: scaleX(-1);
+  }
+}
+@utility land-wrap {
+  width: min(1180px, 100% - 40px);
+  margin-inline: auto;
+}
+@utility land-pad {
+  padding-block: clamp(48px, 6vw, 88px) clamp(70px, 8vw, 120px);
+}
+
+/* Words. Sizes are not `text-*`: the class merger takes an unknown `text-*` for a colour and drops one. */
+@utility land-size-* {
+  font-size: --value(--land-size-*);
+}
+@utility land-text {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+@utility land-head {
+  font-family: var(--font-land-archivo), Impact, sans-serif;
+  font-stretch: 78%;
+  font-weight: 900;
+  line-height: 1.02;
+}
+@utility land-title {
+  font-family: var(--font-land-archivo), Impact, sans-serif;
+  font-stretch: 72%;
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+@utility land-h1 {
+  font-size: clamp(56px, 18.5vw, 100px);
+  @media (min-width: 768px) {
+    font-size: clamp(54px, 7.3vw, 112px);
+  }
+}
+@utility land-hand {
+  font-family: var(--font-land-caveat), cursive;
+  font-weight: 400;
+  line-height: 1;
+}
+/* The words on a strip of torn yellow paper. */
+@utility land-strip {
+  display: inline-block;
+  padding: 0.16em 0.42em 0.2em;
+  background: url('/landing/strip_y.webp') center / 100% 100%;
+  color: var(--land-ink);
+  font-family: var(--font-land-fraunces), Georgia, serif;
+  font-size: 0.94em;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-transform: none;
+  white-space: nowrap;
+  rotate: -2deg;
+  filter: drop-shadow(0 6px 6px color-mix(in srgb, var(--land-ink) 20%, transparent));
+  &[data-paper='white'] {
+    background-image: url('/landing/strip_w.webp');
+  }
+  &[data-letters='number'] {
+    font-family: var(--font-land-archivo), Impact, sans-serif;
+    font-stretch: 76%;
+  }
+}
+
+/* Buttons with a hard paper shadow. The shadow is its own layer, so a press only moves things. */
+@utility land-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding-inline: 26px;
+  border: 2.5px solid var(--land-ink);
+  border-radius: 8px;
+  background: var(--land-blue);
+  box-shadow: 4px 5px 0 var(--land-ink);
+  color: var(--land-white);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  transition: translate 0.12s;
+  @media (hover: hover) {
+    &:hover {
+      translate: 2px 2px;
+    }
+  }
+  &:active {
+    translate: 2px 2px;
+  }
+  &[data-look='yellow'] {
+    background: var(--land-yellow);
+    color: var(--land-ink);
+  }
+  &[data-look='white'] {
+    background: var(--land-white);
+    color: var(--land-ink);
+  }
+  &[data-size='sm'] {
+    min-height: 44px;
+    padding-inline: 16px;
+    font-size: 15px;
+    box-shadow: 3px 3px 0 var(--land-ink);
+  }
+}
+/* A choice of two or more on a dark bar. */
+@utility land-switch {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--land-ink);
+  & > button {
+    min-height: 46px;
+    padding-inline: 18px;
+    border-radius: 7px;
+    color: var(--land-white);
+    font-size: 16px;
+    font-weight: 800;
+  }
+  & > [aria-pressed='true'] {
+    background: var(--land-yellow);
+    color: var(--land-ink);
+  }
+}
+@utility land-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+/* Device frames: the whole screen inside, never zoomed or cropped. */
+@utility land-device {
+  position: relative;
+  width: 100%;
+  & > [data-frame] {
+    position: relative;
+    background: var(--land-frame);
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--land-frame) 70%, var(--land-white)),
+      0 30px 50px -22px color-mix(in srgb, var(--land-ink) 70%, transparent);
+  }
+  & [data-screen] {
+    position: relative;
+    overflow: hidden;
+    background: var(--land-cream);
+  }
+  & [data-screen] :is(img, video) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+@utility land-laptop {
+  padding-bottom: 2.4%;
+  :where(& > [data-caption]) {
+    margin-inline: 5%;
+  }
+  & > [data-frame] {
+    margin: 0 5%;
+    padding: 1.7% 1.7% 2.1%;
+    border-radius: 3% / 4.6%;
+  }
+  & [data-screen] {
+    border-radius: 1% / 1.6%;
+    aspect-ratio: 1280 / 800;
+  }
+  & > [data-frame]::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: -5.6%;
+    right: -5.6%;
+    height: 0;
+    padding-bottom: 2.3%;
+    border-radius: 0 0 40px 40px / 0 0 22px 22px;
+    background: linear-gradient(
+      var(--land-mist),
+      color-mix(in srgb, var(--land-ink) 35%, var(--land-mist))
+    );
+    box-shadow: 0 22px 30px -12px color-mix(in srgb, var(--land-ink) 50%, transparent);
+  }
+}
+/* A desktop screen: the laptop without its base, on a stand. */
+@utility land-monitor {
+  & > [data-frame] {
+    padding: 1.5%;
+    border-radius: 1.6% / 2.4%;
+  }
+  & [data-screen] {
+    border-radius: 1% / 1.6%;
+    aspect-ratio: 1280 / 800;
+  }
+  &::after {
+    content: '';
+    display: block;
+    width: 34%;
+    margin-inline: auto;
+    padding-bottom: 7%;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--land-ink) 35%, var(--land-mist)),
+      var(--land-mist),
+      color-mix(in srgb, var(--land-ink) 40%, var(--land-mist))
+    );
+    clip-path: polygon(27% 0, 73% 0, 73% 86%, 100% 86%, 100% 100%, 0 100%, 0 86%, 27% 86%);
+  }
+}
+@utility land-tablet {
+  & > [data-frame] {
+    padding: 3.4%;
+    border-radius: 6% / 4.2%;
+  }
+  & [data-screen] {
+    border-radius: 3% / 2.1%;
+    aspect-ratio: 820 / 1174;
+  }
+}
+@utility land-phone {
+  & > [data-frame] {
+    padding: 2.6%;
+    border-radius: 15% / 7%;
+  }
+  & [data-screen] {
+    border-radius: 12.6% / 5.8%;
+    aspect-ratio: 540 / 1174;
+  }
+  & [data-screen]::after {
+    content: '';
+    position: absolute;
+    top: 1.1%;
+    left: 50%;
+    z-index: 1;
+    width: 29%;
+    height: 2.9%;
+    border-radius: 99px;
+    background: black;
+    translate: -50%;
+  }
+}
+/* A ring where the finger taps: the only thing that points, so a screen never zooms. */
+@utility land-tap {
+  position: absolute;
+  top: var(--tap-y);
+  left: var(--tap-x);
+  z-index: 2;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border: 4px solid var(--land-mint);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* First screen: the laptop with the phone in front. On a phone the phone comes first. */
+@utility land-hero {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: clamp(16px, 3vw, 44px);
+  }
+}
+@utility land-stage {
+  --fly-x: -60px;
+  --fly-y: 260px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  & > [data-part='laptop'] {
+    width: 106%;
+    margin-top: -16px;
+  }
+  & > [data-part='phone'] {
+    z-index: 3;
+    width: min(250px, 60vw);
+    rotate: 3deg;
+    transition: translate 0.5s;
+  }
+  & > [data-part='add'] {
+    top: 12%;
+    left: -2%;
+    rotate: -4deg;
+  }
+  & > [data-part='lands'] {
+    right: 0;
+    bottom: 27%;
+    rotate: -3deg;
+  }
+  & > [data-part='ticket'] {
+    top: 42%;
+    left: calc(50% - 75px);
+  }
+  & > [data-part='pause'] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 6;
+  }
+  @media (min-width: 768px) {
+    --fly-x: -270px;
+    --fly-y: -190px;
+    display: block;
+    aspect-ratio: 1 / 0.76;
+    & > [data-part='laptop'] {
+      position: absolute;
+      top: 3%;
+      left: 0;
+      width: 100%;
+      margin: 0;
+    }
+    & > [data-part='phone'] {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 29%;
+    }
+    &[data-landed] > [data-part='phone'] {
+      translate: 0 3%;
+    }
+    & > [data-part='add'] {
+      top: auto;
+      right: 20%;
+      bottom: -1%;
+      left: auto;
+    }
+    & > [data-part='lands'] {
+      top: -2%;
+      right: auto;
+      bottom: auto;
+      left: 3%;
+    }
+    & > [data-part='ticket'] {
+      top: 64%;
+      right: 12%;
+      left: auto;
+    }
+    & > [data-part='pause'] {
+      top: auto;
+      right: auto;
+      bottom: 2%;
+      left: 0;
+    }
+  }
+}
+/* A handwritten yellow label that pops on. */
+@utility land-label {
+  position: absolute;
+  z-index: 5;
+  padding: 7px 14px 9px;
+  background: var(--land-yellow);
+  box-shadow: 2px 4px 6px color-mix(in srgb, var(--land-ink) 25%, transparent);
+  color: var(--land-ink);
+  font-family: var(--font-land-caveat), cursive;
+  font-size: clamp(20px, 2vw, 29px);
+  line-height: 1.05;
+  transition:
+    opacity 0.25s,
+    scale 0.25s;
+  &[data-on='false'] {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+/* A paper ticket with a cut bottom edge. */
+@utility land-ticket {
+  position: absolute;
+  z-index: 6;
+  width: 150px;
+  padding: 10px 12px 14px;
+  background: var(--land-paper);
+  color: var(--land-ink);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  opacity: 0;
+  pointer-events: none;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 93%,
+    90% 100%,
+    80% 93%,
+    70% 100%,
+    60% 93%,
+    50% 100%,
+    40% 93%,
+    30% 100%,
+    20% 93%,
+    10% 100%,
+    0 93%
+  );
+}
+
+/* The road: six stops, one after the other, on both sides of the line from 54rem up. */
+@utility land-stops {
+  position: relative;
+  display: grid;
+  gap: clamp(64px, 8vw, 116px);
+  & > li {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 18px 14px;
+    align-items: center;
+  }
+  & [data-pin] {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    width: 44px;
+    height: 44px;
+    border: 3px solid var(--land-ink);
+    border-radius: 50%;
+    background: var(--land-cream);
+    color: var(--land-ink);
+    font-size: 22px;
+    line-height: 1;
+    transition: scale 0.35s;
+  }
+  & [data-pin][data-hit] {
+    background: var(--land-yellow);
+    scale: 1.18;
+  }
+  & [data-show] {
+    grid-row: 2;
+    grid-column: 2;
+    width: 100%;
+  }
+  @media (min-width: 54rem) {
+    & > li {
+      grid-template-columns: minmax(0, 1fr) clamp(76px, 9vw, 120px) minmax(0, 1fr);
+      gap: 0;
+    }
+    & [data-pin] {
+      grid-row: 1;
+      grid-column: 2;
+      align-self: center;
+      justify-self: center;
+      width: 58px;
+      height: 58px;
+      font-size: 28px;
+    }
+    & [data-say] {
+      grid-row: 1;
+      grid-column: 3;
+    }
+    & [data-show] {
+      grid-row: 1;
+      grid-column: 1;
+    }
+    & > li:nth-child(even) [data-say] {
+      grid-column: 1;
+    }
+    & > li:nth-child(even) [data-show] {
+      grid-column: 3;
+    }
+  }
+}
+/* The line: a dashed road, and the yellow part behind a window that slides down with the burger. Only
+   transforms move, so scrolling never repaints the page. */
+@utility land-road {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  & svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+  }
+  & [data-line='all'] {
+    stroke: color-mix(in srgb, var(--land-white) 40%, transparent);
+    stroke-width: 4;
+    stroke-dasharray: 3 15;
+  }
+  & [data-line='done'] {
+    stroke: var(--land-yellow);
+    stroke-width: 7;
+  }
+  & [data-window] {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    transform: translateY(calc(var(--done, 0px) - 100%));
+  }
+  & [data-window] > div {
+    position: absolute;
+    inset: 0;
+    transform: translateY(calc(100% - var(--done, 0px)));
+  }
+  /* Over the pins it passes; the lines stay under them. */
+  & [data-runner] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 46px;
+    height: auto;
+    margin: -23px 0 0 -23px;
+    transform: translate(var(--run-x, 0), var(--done, 0)) rotate(var(--run-turn, 0deg));
+  }
+  @media (min-width: 768px) {
+    & [data-runner] {
+      width: 64px;
+      margin: -32px 0 0 -32px;
+    }
+  }
+}
+@utility land-time {
+  display: inline-block;
+  padding: 8px 11px 9px;
+  background: var(--land-paper);
+  color: var(--land-ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  rotate: -2deg;
+  clip-path: polygon(0 0, 100% 0, 97% 50%, 100% 100%, 0 100%, 3% 50%);
+}
+/* Two phones, one behind the other. */
+@utility land-duo {
+  position: relative;
+  display: flex;
+  justify-content: flex-start;
+  padding-block: 10px;
+  & > :last-child {
+    z-index: 1;
+    width: min(225px, 58vw);
+    rotate: 2deg;
+    translate: 14% 0;
+  }
+  & > :first-child {
+    position: absolute;
+    top: 20%;
+    right: 0;
+    width: min(150px, 40vw);
+    rotate: 7deg;
+  }
+  & > :first-child > [data-frame] {
+    filter: brightness(0.72);
+  }
+  @media (min-width: 768px) {
+    justify-content: center;
+    & > :last-child {
+      width: min(250px, 62vw);
+      translate: 16% 0;
+    }
+    & > :first-child {
+      top: 15%;
+      right: auto;
+      left: 2%;
+      width: min(205px, 51vw);
+      rotate: -7deg;
+    }
+  }
+}
+/* A laptop with a small phone at its corner; the line under the laptop starts after the phone. */
+@utility land-mix {
+  position: relative;
+  padding-bottom: 26px;
+  & > :last-child {
+    position: absolute;
+    bottom: 0;
+    left: -1%;
+    z-index: 3;
+    width: 27%;
+    rotate: -3deg;
+  }
+  & [data-caption] {
+    margin-right: 3%;
+    margin-left: 33%;
+  }
+}
+/* The corner frame over the poster's QR, with a line that scans it. */
+@utility land-scan {
+  position: absolute;
+  top: 8.5%;
+  left: 72%;
+  width: 22%;
+  height: 33%;
+  overflow: hidden;
+  background:
+    linear-gradient(var(--land-yellow) 0 0) 0 0 / 26% 5px,
+    linear-gradient(var(--land-yellow) 0 0) 0 0 / 5px 26%,
+    linear-gradient(var(--land-yellow) 0 0) 100% 0 / 26% 5px,
+    linear-gradient(var(--land-yellow) 0 0) 100% 0 / 5px 26%,
+    linear-gradient(var(--land-yellow) 0 0) 0 100% / 26% 5px,
+    linear-gradient(var(--land-yellow) 0 0) 0 100% / 5px 26%,
+    linear-gradient(var(--land-yellow) 0 0) 100% 100% / 26% 5px,
+    linear-gradient(var(--land-yellow) 0 0) 100% 100% / 5px 26%;
+  background-repeat: no-repeat;
+  & > i {
+    position: absolute;
+    top: 3%;
+    left: 4%;
+    right: 4%;
+    height: 4.5%;
+    background: linear-gradient(var(--land-red) 0 0) center / 100% 4px no-repeat;
+  }
+}
+
+/* Paper cards with uneven edges. */
+@utility land-scrap {
+  clip-path: polygon(
+    0 2%,
+    12% 0,
+    30% 2%,
+    52% 0,
+    75% 2%,
+    100% 0,
+    99% 30%,
+    100% 62%,
+    99% 100%,
+    78% 98%,
+    55% 100%,
+    31% 98%,
+    10% 100%,
+    0 98%,
+    1% 60%,
+    0 28%
+  );
+}
+@utility land-tag {
+  clip-path: polygon(0 0, 100% 4%, 99% 100%, 1% 96%);
+}
+@utility land-receipt {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 9px),
+    95% 100%,
+    90% calc(100% - 9px),
+    85% 100%,
+    80% calc(100% - 9px),
+    75% 100%,
+    70% calc(100% - 9px),
+    65% 100%,
+    60% calc(100% - 9px),
+    55% 100%,
+    50% calc(100% - 9px),
+    45% 100%,
+    40% calc(100% - 9px),
+    35% 100%,
+    30% calc(100% - 9px),
+    25% 100%,
+    20% calc(100% - 9px),
+    15% 100%,
+    10% calc(100% - 9px),
+    5% 100%,
+    0 calc(100% - 9px)
+  );
+}
+@utility land-shadow {
+  box-shadow: 8px 9px 0 var(--land-ink);
+}
+@utility land-tilt-* {
+  rotate: calc(--value(number) * 1deg);
+}
+@utility -land-tilt-* {
+  rotate: calc(--value(number) * -1deg);
+}
+/* Column plans that Tailwind has no name for: the left side's share, from a tablet up. */
+@utility land-cols-35 {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  }
+}
+@utility land-cols-40 {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+}
+@utility land-cols-55 {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  }
+}
+@utility land-cols-60 {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+}
+@utility land-cols-price {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 54rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  }
+}
+@utility land-cols-questions {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 54rem) {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+  }
+}
+@utility land-cols-icon {
+  grid-template-columns: 76px 1fr;
+}
+@utility land-cols-shop {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 270px) minmax(0, 1fr);
+  }
+}
+@utility land-cols-stamps {
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    & > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.62fr) minmax(0, 0.8fr);
+    & > :last-child {
+      grid-column: auto;
+    }
+  }
+}
+
+/* The ₱100 bill: two halves cut along the commission rate. */
+@utility land-bill {
+  position: relative;
+  aspect-ratio: 1300 / 720;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  & [data-half] {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 1300 / 589;
+    transition: transform 0.6s cubic-bezier(0.3, 1.4, 0.5, 1);
+    filter: drop-shadow(0 12px 9px color-mix(in srgb, var(--land-ink) 25%, transparent));
+  }
+  &[data-drag] [data-half] {
+    transition: none;
+  }
+  & [data-half] > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  & [data-half] > i {
+    background: var(--land-paper);
+  }
+  & [data-half='you'] > i {
+    clip-path: var(--you-paper);
+  }
+  & [data-half='you'] img {
+    clip-path: var(--you);
+  }
+  & [data-half='app'] {
+    transform: var(--pull, none);
+    transform-origin: var(--app-middle) 50%;
+  }
+  & [data-half='app'] > i {
+    clip-path: var(--app-paper);
+  }
+  & [data-half='app'] img {
+    clip-path: var(--app);
+  }
+  &[data-cut] [data-half='you'] {
+    transform: rotate(-2.2deg) translate(-1%, 1%);
+  }
+  &[data-cut] [data-half='app'] {
+    transform: translate(7%, 15%) rotate(9deg);
+  }
+  & [data-tape] {
+    position: absolute;
+    left: var(--cut);
+    z-index: 3;
+    width: 13%;
+    height: 8%;
+    background: color-mix(in srgb, var(--land-tape) 95%, transparent);
+    box-shadow: 0 2px 4px color-mix(in srgb, var(--land-ink) 20%, transparent);
+    translate: -50% 0;
+    transition:
+      opacity 0.25s 0.35s,
+      scale 0.25s 0.35s;
+  }
+  & [data-tape='1'] {
+    top: 12%;
+    rotate: -13deg;
+  }
+  & [data-tape='2'] {
+    top: 52%;
+    rotate: 9deg;
+  }
+  &:is([data-cut], [data-drag]) [data-tape] {
+    opacity: 0;
+    scale: 1.6;
+    transition-delay: 0s;
+  }
+  & [data-share] {
+    position: absolute;
+    z-index: 4;
+    padding: 9px 13px;
+    color: var(--land-white);
+    font-size: clamp(20px, 2.7vw, 36px);
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      opacity 0.3s,
+      scale 0.3s;
+  }
+  & [data-share='you'] {
+    bottom: 4%;
+    left: 3%;
+    background: var(--land-blue);
+    rotate: -2deg;
+  }
+  & [data-share='app'] {
+    right: -6%;
+    bottom: -6%;
+    background: var(--land-red);
+    opacity: 0;
+    rotate: 4deg;
+    scale: 0.6;
+  }
+  &[data-cut] [data-share='app'] {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@utility land-bar {
+  display: block;
+  height: 28px;
+  background: color-mix(in srgb, var(--land-ink) 10%, transparent);
+  & > * {
+    display: block;
+    height: 100%;
+    min-width: 7px;
+    transform: scaleX(var(--part));
+    transform-origin: left;
+    transition: transform 0.3s;
+  }
+}
+@utility land-range {
+  display: block;
+  width: 100%;
+  height: 44px;
+  accent-color: var(--land-blue);
+}
+
+/* The stamp card */
+@utility land-stamp-grid {
+  --gap: clamp(8px, 1.4vw, 16px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--gap);
+  & > button {
+    aspect-ratio: 1;
+    border: 3px dashed var(--land-blue);
+    border-radius: 50%;
+    background: var(--land-white);
+    color: var(--land-blue);
+    font-size: clamp(22px, 3vw, 34px);
+    line-height: 1;
+  }
+  & > [data-on='true'] {
+    border: 4px solid var(--land-red);
+    color: var(--land-red);
+    box-shadow:
+      inset 0 0 0 4px var(--land-white),
+      inset 0 0 0 6px var(--land-red);
+  }
+  & > button:nth-child(even)[data-on='true'] {
+    rotate: 9deg;
+  }
+  & > button:nth-child(3n)[data-on='true'] {
+    rotate: -11deg;
+  }
+  & > [data-free] {
+    font-size: clamp(15px, 1.7vw, 20px);
+  }
+  & > [data-free][data-on='true'] {
+    border-color: var(--land-go);
+    color: var(--land-go);
+    box-shadow:
+      inset 0 0 0 4px var(--land-white),
+      inset 0 0 0 6px var(--land-go);
+  }
+  /* The rubber stamp: as wide as one circle, moved by whole circles. */
+  & > [data-stamper] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    width: calc((100% - var(--gap) * 3) / 4);
+    aspect-ratio: 1;
+    transform: translate(
+      calc(var(--col) * (100% + var(--gap))),
+      calc(var(--row) * (100% + var(--gap)))
+    );
+    transition: transform 0.3s;
+    pointer-events: none;
+  }
+  & > [data-stamper] > svg {
+    display: block;
+    width: 92%;
+    margin-inline: auto;
+    transform: translateY(-90%) rotate(14deg);
+  }
+}
+@utility land-stub {
+  padding: 8px 1px 11px;
+  background: var(--land-paper);
+  clip-path: polygon(0 0, 100% 0, 100% 88%, 83% 100%, 67% 88%, 50% 100%, 33% 88%, 17% 100%, 0 88%);
+}
+@utility land-confetti {
+  position: absolute;
+  top: 22%;
+  left: 32%;
+  width: 13px;
+  height: 9px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Poster on a table, a paper bag and a burger */
+@utility land-table {
+  position: relative;
+  padding: 4% 0 13%;
+  &::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: -4%;
+    right: -4%;
+    height: 30%;
+    background: color-mix(in srgb, var(--land-shop-lola) 80%, var(--land-peach));
+    clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
+  }
+}
+@utility land-bag {
+  position: absolute;
+  right: 0;
+  bottom: 4%;
+  display: grid;
+  place-items: center;
+  width: 31%;
+  aspect-ratio: 1 / 1.35;
+  --bag: color-mix(in srgb, var(--land-shop-lola) 45%, var(--land-peach));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bag) 88%, var(--land-ink)),
+    var(--bag) 18%,
+    var(--bag) 80%,
+    color-mix(in srgb, var(--bag) 80%, var(--land-ink))
+  );
+  clip-path: polygon(
+    0 5%,
+    8% 0,
+    17% 5%,
+    25% 0,
+    34% 5%,
+    42% 0,
+    50% 5%,
+    58% 0,
+    67% 5%,
+    75% 0,
+    84% 5%,
+    92% 0,
+    100% 5%,
+    98% 100%,
+    2% 100%
+  );
 }

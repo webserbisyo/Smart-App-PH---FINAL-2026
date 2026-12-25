@@ -157,9 +157,9 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': 'off',
     },
   },
-  // Storefront Next.js plugin
+  // Next.js plugin (storefront and the landing page, T214)
   {
-    files: ['apps/storefront/**/*.{ts,tsx}'],
+    files: ['apps/storefront/**/*.{ts,tsx}', 'apps/landing/**/*.{ts,tsx}'],
     plugins: {
       '@next/next': nextPlugin,
     },
@@ -196,7 +196,14 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@smartapp/storefront*', '@smartapp/api*', '**/storefront/**', '**/api/**'],
+              group: [
+                '@smartapp/storefront*',
+                '@smartapp/landing*',
+                '@smartapp/api*',
+                '**/storefront/**',
+                '**/landing/**',
+                '**/api/**',
+              ],
               message: 'Import wall: apps may never import each other.',
             },
             {
@@ -217,8 +224,47 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@smartapp/dashboard*', '@smartapp/api*', '**/dashboard/**', '**/api/**'],
+              group: [
+                '@smartapp/dashboard*',
+                '@smartapp/landing*',
+                '@smartapp/api*',
+                '**/dashboard/**',
+                '**/landing/**',
+                '**/api/**',
+              ],
               message: 'Import wall: apps may never import each other.',
+            },
+            {
+              group: ['@supabase/*', '@supabase/**'],
+              message: 'Import wall: only apps/api may import @supabase/*.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Import walls for apps/landing: a still page that reads no shop data (T214)
+  {
+    files: ['apps/landing/**/*.{ts,tsx,js,jsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@smartapp/dashboard*',
+                '@smartapp/storefront*',
+                '@smartapp/api*',
+                '**/dashboard/**',
+                '**/storefront/**',
+                '**/api/**',
+              ],
+              message: 'Import wall: apps may never import each other.',
+            },
+            {
+              group: ['@smartapp/data*'],
+              message: 'Import wall: the landing page reads no shop data.',
             },
             {
               group: ['@supabase/*', '@supabase/**'],
@@ -298,8 +344,10 @@ export default tseslint.config(
               group: [
                 '@smartapp/dashboard*',
                 '@smartapp/storefront*',
+                '@smartapp/landing*',
                 '**/dashboard/**',
                 '**/storefront/**',
+                '**/landing/**',
               ],
               message: 'Import wall: apps may never import each other.',
             },
@@ -373,7 +421,14 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@smartapp/storefront*', '@smartapp/api*', '**/storefront/**', '**/api/**'],
+              group: [
+                '@smartapp/storefront*',
+                '@smartapp/landing*',
+                '@smartapp/api*',
+                '**/storefront/**',
+                '**/landing/**',
+                '**/api/**',
+              ],
               message: 'Import wall: apps may never import each other.',
             },
             {

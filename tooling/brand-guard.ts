@@ -18,7 +18,12 @@ export interface BrandViolation {
 }
 
 /** Folders whose source files are checked. */
-export const BRAND_GUARD_ROOTS = ['apps/dashboard/src', 'apps/storefront/src', 'packages/ui/src'];
+export const BRAND_GUARD_ROOTS = [
+  'apps/dashboard/src',
+  'apps/landing/src',
+  'apps/storefront/src',
+  'packages/ui/src',
+];
 
 /**
  * Files allowed to contain literal colours, each with its reason.

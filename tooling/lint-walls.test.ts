@@ -31,6 +31,19 @@ describe('ESLint walls', () => {
     expect(messages.some((m) => m.ruleId === 'no-restricted-imports')).toBe(true);
   });
 
+  it('keeps the landing page apart from the other apps and from shop data (T214)', async () => {
+    const wall = (messages: { ruleId: string | null }[]) =>
+      messages.some((m) => m.ruleId === 'no-restricted-imports');
+    const landing = 'apps/landing/src/app/page.tsx';
+    expect(wall(await lintCode(readFixture('apps-cross-import.ts'), landing))).toBe(true);
+    expect(wall(await lintCode(readFixture('supabase-unauthorized.ts'), landing))).toBe(true);
+    expect(wall(await lintCode("import '@smartapp/data';\n", landing))).toBe(true);
+    for (const app of ['dashboard', 'storefront', 'api']) {
+      const messages = await lintCode("import '@smartapp/landing';\n", `apps/${app}/src/index.ts`);
+      expect(wall(messages), app).toBe(true);
+    }
+  });
+
   it('prohibits apps/dashboard from importing @supabase/*', async () => {
     const messages = await lintCode(
       readFixture('supabase-unauthorized.ts'),

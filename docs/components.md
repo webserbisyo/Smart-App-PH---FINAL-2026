@@ -460,6 +460,21 @@ Shared by Stamp card, News, New order and Menu. All are on `/kit/dashboard`.
 
 `ImageUploadRow` has a `cover` look (T200): the photo at full width with its buttons on it.
 
+## Landing page parts (T214)
+
+Only for `apps/landing`: the page has its own look (`land-*` classes), so these are never used on a shop's or the owner's screens, and nothing here is installed. No library has a torn bill or a stamp card that fills by itself, so they are hand-written, as in the approved prototype. All are in `apps/landing/src/features/landing/parts/`.
+
+| Part                                                                                         | Shows                                                                          |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `Section`, `Title`, `Sub`                                                                    | a paper section with a torn edge, its headline with a strip, the line under it |
+| `Clip`, `Screen`, `Picture`, `PlayButton`                                                    | a recording, a still or a picture inside a device frame; the pause button      |
+| `HeroStage`                                                                                  | the two clips of the first screen, kept in step                                |
+| `CheckList`                                                                                  | every list of highlights (row, column or small)                                |
+| `Road`, `Commission`, `StampCard`, `OrderBuilder`, `ShopTabs`, `QuestionTabs`, `PriceSwitch` | the parts a person can use                                                     |
+| `StartLink`, `PhoneBar`                                                                      | Start with the ad source kept; the bar at the bottom of a phone                |
+
+Shared with the storefront: `JsonLd` (`packages/ui/src/compositions/json-ld.tsx`) and the share picture (`packages/ui/src/lib/platform-picture.ts`).
+
 ## Blocks
 
 | Block        | Command                                                             | Lives in                                                                                                                                                    | Added |

@@ -43,8 +43,8 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # Each storefront page's first JavaScript stays inside its budget (decisions T31, R49).
-      - name: Storefront JS budget
+      # Each storefront page's and the landing page's first JavaScript stays inside its budget (T31, R49, T214).
+      - name: JS budget
         run: pnpm --filter @smartapp/tooling budget
 
       - name: Scan build outputs for leaks and forbidden strings
@@ -69,7 +69,7 @@ jobs:
           done
 
           # "/kit" as an address, not as four letters inside Next's packed page data ("...8qYV/kitPxv...", T201).
-          if $SCAN -E "/kit([^A-Za-z0-9_]|$)" apps/dashboard/dist apps/storefront/.next 2>/dev/null; then
+          if $SCAN -E "/kit([^A-Za-z0-9_]|$)" apps/dashboard/dist apps/storefront/.next apps/landing/.next 2>/dev/null; then
             echo "ERROR: /kit found in client production bundle!"
             LEAKS=1
           fi
@@ -93,7 +93,7 @@ jobs:
             "127.0.0.1:5173"
           )
           for dev_url in "${DEV_URLS[@]}"; do
-            if $SCAN "$dev_url" apps/dashboard/dist apps/storefront/.next 2>/dev/null; then
+            if $SCAN "$dev_url" apps/dashboard/dist apps/storefront/.next apps/landing/.next 2>/dev/null; then
               echo "ERROR: Dev URL $dev_url found in client production bundle!"
               LEAKS=1
             fi
@@ -125,8 +125,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build the storefront
-        run: pnpm turbo run build --filter=@smartapp/storefront
+      - name: Build the storefront and the landing page
+        run: pnpm turbo run build --filter=@smartapp/storefront --filter=@smartapp/landing
 
       - name: Install Chromium
         run: pnpm --filter @smartapp/tooling exec playwright install --with-deps chromium

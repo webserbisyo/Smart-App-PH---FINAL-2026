@@ -39,6 +39,12 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
+      command: `pnpm --filter @smartapp/landing exec next start -p ${PORTS.landing}`,
+      url: `http://localhost:${PORTS.landing}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
       command: `pnpm --filter @smartapp/storefront exec next dev -p ${PORTS.dev}`,
       url: `http://localhost:${PORTS.dev}`,
       reuseExistingServer: !process.env.CI,

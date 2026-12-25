@@ -13,13 +13,13 @@ Where we are (2026-12-14): every MVP A screen is built, and every area reads the
 ## Shape
 
 - pnpm + Turborepo, Node 24, TypeScript strict. Packages `@smartapp/*`.
-- `apps/storefront` Next.js (App Router) · `apps/dashboard` Vite + React + TanStack Router/Query · `apps/api` NestJS.
+- `apps/storefront` Next.js (App Router) · `apps/landing` Next.js, the landing page only (T214) · `apps/dashboard` Vite + React + TanStack Router/Query · `apps/api` NestJS.
 - `packages/core` Zod schemas, types, money, words, error codes, demo fixtures (no React, no Supabase) · `packages/ui` tokens, the one `globals.css` and installed components · `packages/data` API client (calls NestJS only), mock adapters, Query hooks.
 - `supabase/migrations` SQL only.
 
 ## Commands
 
-`pnpm install` · `pnpm dev` (storefront :3000, dashboard :5173, api :4000) · `pnpm check` (typecheck, lint, test) · `pnpm format` · `pnpm build` · `pnpm db:push` (only the founder runs it) · `pnpm db:types` · `pnpm --filter @smartapp/api seed:demo`. No Nest CLI (its generators need a newer Node 24 than 24.14).
+`pnpm install` · `pnpm dev` (storefront :3000, landing :3001, dashboard :5173, api :4000) · `pnpm check` (typecheck, lint, test) · `pnpm format` · `pnpm build` · `pnpm db:push` (only the founder runs it) · `pnpm db:types` · `pnpm --filter @smartapp/api seed:demo`. No Nest CLI (its generators need a newer Node 24 than 24.14).
 
 ## Hard rules
 

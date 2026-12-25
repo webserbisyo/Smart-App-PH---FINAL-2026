@@ -375,6 +375,16 @@ github.com › the repo › **Settings** › left **Environments** › **New env
 3. Both live projects › **Settings** › **Deployment Checks** › **Add Checks** › GitHub › tick **Lint, Check, Build & Scan** and **API integration tests** › **Save**. A red build then never reaches the live addresses.
 4. The security headers come from the repo; nothing to set.
 
+### G4b. Landing page (T214; only when the short sign up is ready too)
+
+1. Vercel › **Add New** › **Project** › this repo again, named `smartapp-live-landing`, **Root Directory** `apps/landing`.
+2. Variables: `NEXT_PUBLIC_DASHBOARD_URL=https://app.webserbisyo.com`. Leave `NEXT_PUBLIC_LANDING_LIVE` out until launch day; `1` lets Google in.
+3. Before launch day:
+   - `webserbisyo.com` is renewed and not suspended, and a `yourshop.webserbisyo.com` address opens.
+   - New QR pictures: `poster_kanto.webp` and `qr_stick.webp` still open staging. Replace them in `apps/landing/public/landing/` with codes for `https://demo.webserbisyo.com/kanto-smash`, and scan each from the page.
+   - Read the Klikit rates again (`landingWords` in `packages/core/src/plan-words.ts`) and change their "checked on" date.
+   - Four clips are stand-ins, marked STAND-IN in `apps/landing/src/features/landing/media.ts`: `vP_steps`, `vL_home`, `v_order`, `v_shop`. Put new recordings under the same names.
+
 ### G5. Domains
 
 1. `smartapp-live-storefront` › **Settings** › **Domains** › **Add Domain**: `*.webserbisyo.com`, then again `shop.webserbisyo.com`.
