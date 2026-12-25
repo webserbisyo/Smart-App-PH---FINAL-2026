@@ -8,7 +8,7 @@ import {
   needsProofCheck,
   salesTotal,
 } from '@smartapp/core';
-import { setMockOwnerSlug } from '../src/mocks/store';
+import { setMockOwnerSlug } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 
 const NOW = mnl('2026-11-06 13:05');

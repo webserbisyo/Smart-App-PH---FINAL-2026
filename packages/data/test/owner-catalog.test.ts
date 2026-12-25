@@ -8,7 +8,7 @@ import {
   UploadResultSchema,
 } from '@smartapp/core';
 import { testStore, errorCode, mnl } from './helpers.js';
-import { setMockOwnerSlug } from '../src/mocks/store.js';
+import { setMockOwnerSlug } from '../src/mocks/session.js';
 import { createApiOwnerCatalogAdapter } from '../src/adapters/api/owner-catalog.js';
 
 describe('ownerCatalog mock adapter', () => {

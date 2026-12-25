@@ -7,7 +7,7 @@ import {
   OwnerClaimSchema,
   StampCardSettingsSchema,
 } from '@smartapp/core';
-import { setMockOwnerSlug } from '../src/mocks/store';
+import { setMockOwnerSlug } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 
 const START = mnl('2026-11-02 12:00');

@@ -6,7 +6,7 @@ import {
   TrackingSummarySchema,
   type SupportSession,
 } from '@smartapp/core';
-import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/store';
+import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 import { mockOwnerAuth } from '../src/mocks/owner-auth';
 
