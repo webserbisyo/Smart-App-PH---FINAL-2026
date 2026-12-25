@@ -1025,14 +1025,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar": Json | null,"created_at": string,"full_name": string | null,"id": string,"phone": string | null,"updated_at": string
+                    "avatar": Json | null,"created_at": string,"full_name": string | null,"id": string,"password_set_at": string | null,"phone": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id": string,"phone"?: string | null,"updated_at"?: string
+                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id": string,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id"?: string,"phone"?: string | null,"updated_at"?: string
+                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id"?: string,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -1261,14 +1261,14 @@ isOneToOne: true
                   ]
                 },"signup_leads": {
                   Row: {
-                    "campaign": string | null,"channel": string,"contacted_at": string | null,"created_at": string,"email": string,"fbc": string | null,"fbp": string | null,"full_name": string,"id": string,"phone": string,"tenant_id": string | null,"terms_version": string
+                    "campaign": string | null,"channel": string,"contacted_at": string | null,"created_at": string,"email": string,"fbc": string | null,"fbp": string | null,"full_name": string | null,"id": string,"phone": string,"shop_kind": string | null,"shop_name": string | null,"tenant_id": string | null,"terms_version": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "campaign"?: string | null,"channel": string,"contacted_at"?: string | null,"created_at"?: string,"email": string,"fbc"?: string | null,"fbp"?: string | null,"full_name": string,"id"?: string,"phone": string,"tenant_id"?: string | null,"terms_version": string
+                    "campaign"?: string | null,"channel": string,"contacted_at"?: string | null,"created_at"?: string,"email": string,"fbc"?: string | null,"fbp"?: string | null,"full_name"?: string | null,"id"?: string,"phone": string,"shop_kind"?: string | null,"shop_name"?: string | null,"tenant_id"?: string | null,"terms_version": string
                   }
                   Update: {
-                    "campaign"?: string | null,"channel"?: string,"contacted_at"?: string | null,"created_at"?: string,"email"?: string,"fbc"?: string | null,"fbp"?: string | null,"full_name"?: string,"id"?: string,"phone"?: string,"tenant_id"?: string | null,"terms_version"?: string
+                    "campaign"?: string | null,"channel"?: string,"contacted_at"?: string | null,"created_at"?: string,"email"?: string,"fbc"?: string | null,"fbp"?: string | null,"full_name"?: string | null,"id"?: string,"phone"?: string,"shop_kind"?: string | null,"shop_name"?: string | null,"tenant_id"?: string | null,"terms_version"?: string
                   }
                   Relationships: [
                     {

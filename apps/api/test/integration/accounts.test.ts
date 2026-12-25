@@ -132,13 +132,7 @@ describe('owner accounts through NestJS (phase 2)', () => {
       .send({ email, code })
       .expect(200);
     expect(who.body.needsPassword).toBe(true);
-    // The shop step needs the password from a code login.
-    await agent
-      .post('/signup/shop')
-      .set('x-smartapp', '1')
-      .send(shopInput('Retry Shop'))
-      .expect(400)
-      .expect((res) => expect(res.body.fieldErrors).toHaveProperty('password'));
+    // The shop step no longer needs a password (T215, short-signup.test.ts); a page from before sends one.
     // A double tap: one shop, and the second answer says it is there (not "link taken").
     const input = shopInput(`Retry Shop ${Date.now()}`, 'food', null, 'brand-new-pass-1');
     const [a, b] = await Promise.all([

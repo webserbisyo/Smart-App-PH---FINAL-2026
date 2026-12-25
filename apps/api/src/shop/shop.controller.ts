@@ -6,8 +6,8 @@ import {
   TrackInputSchema,
   type MyShop,
   type OwnerOnboarding,
-  type RegisterShopInput,
-  type SignupLeadInput,
+  type RegisterShopData,
+  type SignupLeadData,
   type SignupLeadResult,
   type TrackInput,
   type Ok,
@@ -62,7 +62,7 @@ export class ShopController {
   saveSignupLead(
     @Req() req: Request,
     @MaybeUser() user: CallerUser | null,
-    @Body({ schema: SignupLeadInputSchema }) body: SignupLeadInput,
+    @Body({ schema: SignupLeadInputSchema }) body: SignupLeadData,
   ): Promise<SignupLeadResult> {
     return this.shops.saveSignupLead(body, clientOf(req, user));
   }
@@ -94,7 +94,7 @@ export class ShopController {
   registerShop(
     @CurrentUser() user: CallerUser,
     @Req() req: Request,
-    @Body({ schema: RegisterShopInputSchema }) body: RegisterShopInput,
+    @Body({ schema: RegisterShopInputSchema }) body: RegisterShopData,
   ): Promise<OwnerOnboarding> {
     return this.shops.registerShop(user, body, clientOf(req, user));
   }

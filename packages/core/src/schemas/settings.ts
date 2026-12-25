@@ -44,6 +44,13 @@ import {
 
 export const ShopFactsSchema = z.object({
   name: z.string().trim().min(1).max(60),
+  // The city or town (T215), '' until the owner says. Left out by a page from before: the saved one stays.
+  city: z
+    .string()
+    .trim()
+    .max(60)
+    .refine((v) => v === '' || v.length >= 2)
+    .optional(),
   contact: ShopContactSchema,
 });
 export type ShopFacts = z.infer<typeof ShopFactsSchema>;
@@ -105,6 +112,8 @@ export const OwnerProfileSchema = z.object({
   name: z.string().trim().min(1).max(80),
   email: z.email(),
   avatar: OwnerAvatarSchema,
+  // The owner has not typed a name yet (T215): `name` is only the start of their email, to show something.
+  unnamed: z.boolean().default(false),
 });
 export type OwnerProfile = z.infer<typeof OwnerProfileSchema>;
 

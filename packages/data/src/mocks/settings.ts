@@ -7,6 +7,7 @@ import {
   CleanupPreviewSchema,
   CreateExportInputSchema,
   FilesDownloadSchema,
+  FirstPasswordInputSchema,
   StoredFileIdsInputSchema,
   StoredFileListSchema,
   FilePicturesInputSchema,
@@ -66,6 +67,7 @@ import {
 } from '@smartapp/core';
 import type { OwnerSettingsAdapter } from '../adapters/types';
 import type { MockScenario } from './scenario-state';
+import { mockOwnerHasPassword, setMockOwnerPassword } from './owner-auth';
 import { mulberry32, token as makeToken, type Rng } from './rng';
 import { addMinutes, type ShopState } from './state';
 import { csv, makeZip } from './zip';
@@ -77,11 +79,17 @@ const PASSWORD_CODE = '123456';
 // The mock's export is ready after this long.
 const EXPORT_MS = 2_500;
 
+interface OwnerClaims {
+  email: string;
+  fullName?: string | undefined;
+  demoShop?: string | undefined;
+}
+
 export interface SettingsMockDeps {
   run: <T>(area: 'settings', fn: () => T) => Promise<T>;
   requireShop: (slug: string) => ShopState;
   ownerShop: () => Promise<string>;
-  ownerClaims: () => Promise<{ email: string; fullName?: string | undefined } | null>;
+  ownerClaims: () => Promise<OwnerClaims | null>;
   now: () => Date;
   scenario: () => MockScenario;
   fail: (code: ErrorCode, status?: number, fieldErrors?: Record<string, string[]>) => never;
@@ -113,9 +121,16 @@ interface StoredFile {
   exportIds: string[];
 }
 
+/** An account made on the sign-up page in this browser, not a sample shop's owner. */
+function isNewOwner(claims: OwnerClaims | null): claims is OwnerClaims {
+  return claims !== null && !claims.demoShop;
+}
+
 interface OwnerState {
   slug: string;
   profile: OwnerProfile;
+  // '' until the owner says (T215); a sample shop has its own.
+  city: string;
   prefs: NotificationPrefs;
   // Sample data has no push key: "this device" is one switch kept here.
   deviceAlerts: boolean;
@@ -333,7 +348,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     // In help mode the signed-in account is the founder's: the profile is still the shop owner's own.
     const claims = await deps.ownerClaims().catch(() => null);
     const demoOwner = claims ? undefined : DEMO_SHOPS.find((d) => d.slug === slug)?.ownerName;
-    const name = claims?.fullName?.trim() || demoOwner || words.shell.myShop;
+    const typed = claims?.fullName?.trim() || demoOwner;
+    const name = typed ?? claims?.email.split('@')[0] ?? words.shell.myShop;
     const email = claims?.email ?? `owner@${slug}.example.com`;
     const today = manilaDate(now());
     const paidUntil = story.paidDays === null ? null : addDays(today, story.paidDays);
@@ -378,7 +394,13 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     });
     const state: OwnerState = {
       slug,
-      profile: OwnerProfileSchema.parse({ name, email, avatar: startingAvatar(name) }),
+      profile: OwnerProfileSchema.parse({
+        name,
+        email,
+        avatar: startingAvatar(name),
+        unnamed: claims !== null && !typed,
+      }),
+      city: isNewOwner(claims) ? '' : (DEMO_SHOPS.find((d) => d.slug === slug)?.city ?? ''),
       prefs: {
         newOrder: true,
         paymentToCheck: true,
@@ -428,7 +450,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       slug: sf.slug,
       kind: sf.info.kind,
       isDemo: sf.info.isDemo,
-      shop: { name: sf.info.name, contact: sf.info.contact },
+      shop: { name: sf.info.name, city: owners.get(sf.slug)?.city, contact: sf.info.contact },
       hours: { hours: sf.hours, closures: sf.closures },
       ordering: {
         orderTypes: sf.orderTypes,
@@ -451,7 +473,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
   }
 
   async function shopNow(): Promise<ShopState> {
-    return requireShop(await ownerShop());
+    return (await current()).s;
   }
 
   // ---------- storage ----------
@@ -894,12 +916,12 @@ export function createSettingsMock(deps: SettingsMockDeps) {
 
   const adapter: OwnerSettingsAdapter = {
     getSettings: async () => {
-      const s = await shopNow();
+      const { s } = await current();
       return run('settings', () => settingsOf(s));
     },
 
     saveShopFacts: async (input) => {
-      const s = await shopNow();
+      const { s, o } = await current();
       return run('settings', () => {
         const parsed = ShopFactsSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400);
@@ -909,6 +931,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         const info = s.shop.storefront.info;
         info.name = parsed.data.name;
         info.contact = parsed.data.contact;
+        // A page from before the city field leaves it out: the saved one stays (T215).
+        if (parsed.data.city !== undefined) o.city = parsed.data.city;
         return settingsOf(s);
       });
     },
@@ -998,7 +1022,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       return run('settings', () => {
         const parsed = SaveProfileInputSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400);
-        o.profile = { ...o.profile, ...parsed.data };
+        o.profile = { ...o.profile, ...parsed.data, unnamed: false };
         // A photo is a stored file; a face or initials uses none (T68).
         o.files = o.files.filter((f) => f.kind !== 'profile');
         if (parsed.data.avatar.kind === 'photo')
@@ -1040,6 +1064,19 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         if (code.replace(/\s/g, '') !== PASSWORD_CODE) fail('invalid_code', 400);
         if (newPassword.length < 8) fail('weak_password', 400);
         o.codeSentAt = null;
+        return { ok: true as const };
+      });
+    },
+
+    setFirstPassword: async (input) => {
+      const claims = await deps.ownerClaims().catch(() => null);
+      return run('settings', () => {
+        locked();
+        const parsed = FirstPasswordInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        // Only a new owner without one; a sample shop's owner changes theirs with a code.
+        if (!isNewOwner(claims) || mockOwnerHasPassword(claims.email)) fail('not_allowed', 403);
+        setMockOwnerPassword(claims.email, parsed.data.newPassword);
         return { ok: true as const };
       });
     },
@@ -1390,6 +1427,17 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         archived: false,
         exportIds: [],
       });
+    },
+    /** What the owner has given since sign up, for the setup checklist (T215). */
+    async ownerFacts(slug: string) {
+      const o = await owner(slug);
+      const claims = await deps.ownerClaims().catch(() => null);
+      return {
+        name: o.profile.unnamed ? null : o.profile.name,
+        city: o.city,
+        hasPassword: !isNewOwner(claims) || mockOwnerHasPassword(claims.email),
+        facebook: requireShop(slug).shop.storefront.info.contact.facebookUrl !== null,
+      };
     },
     /** A customer's proof always goes through (T66), even when the shop is full. */
     async recordProof(slug: string, bytes: number): Promise<void> {

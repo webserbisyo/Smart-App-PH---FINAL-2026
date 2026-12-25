@@ -22,7 +22,7 @@ export interface UserClaims {
   isAdmin?: boolean | undefined;
   // A demo shop's owner login with the real API: never sent to sign-up (no shop means it is not loaded yet).
   demoOwner?: boolean | undefined;
-  // This login came from an email code (T135): the shop step asks the owner to choose a password.
+  // This login came from an email code (T135): it may set a first password without another code (T215).
   needsPassword?: boolean | undefined;
   // Super Admin's second step (T118 Q16); absent where it does not apply.
   adminStep?: AdminStep | null | undefined;
@@ -38,7 +38,6 @@ export interface OwnerAuth {
   signOut(): Promise<void>;
   /** Makes the account and emails the 6-digit code (T89). */
   signUp(input: SignUpInput): Promise<SendCodeResult>;
-  // The password from step 2 rides along (T134, audit S1): a shop customer's account gets it here.
   verifySignupCode(input: SignUpVerifyInput): Promise<UserClaims>;
   resendSignupCode(input: { email: string }): Promise<SendCodeResult>;
   /** Forgot password (T108): the same answer for every email; only rate_limited shows. */

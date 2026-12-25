@@ -16,8 +16,9 @@ import {
   type OnboardingStep,
   type OwnerOnboarding,
   type BrowserTrackEvent,
-  type RegisterShopInput,
-  type SignupLeadInput,
+  type OwnerStep,
+  type RegisterShopData,
+  type SignupLeadData,
   type SignupLeadResult,
   type TrackInput,
 } from '@smartapp/core';
@@ -45,6 +46,7 @@ import type { CallerUser } from '../auth/caller.js';
 import { TrackWriter } from '../platform/track-writer.js';
 
 const SavedLeadSchema = z.object({ lead_id: z.string(), is_new: z.boolean() });
+const OwnerSetupSchema = z.object({ has_name: z.boolean(), has_password: z.boolean() });
 
 /** The visitor's or owner's own request, for Meta (T118 Q2): never the founder's. */
 export interface RequestClient {
@@ -97,8 +99,9 @@ export class ShopService {
   }
 
   /**
-   * Sign-up step 1 (T89): saved before any account exists, with Meta's Lead (the browser's event id). One open
-   * lead per email (T132): Next again, or starting over later, updates the same lead and sends no second Lead.
+   * Sign-up step 2 (T89, T215): saved before any account exists, with Meta's Lead (the browser's event id). One
+   * open lead per email (T132): asking again, or starting over later, updates the same lead and sends no second
+   * Lead. A corrected email is a new lead row, but the page says its Lead already went (`leadSent`).
    */
   /** Whether this email already owns or works at a shop (sign-up step 1 and the account step, T134). */
   async accountHasShop(email: string): Promise<boolean> {
@@ -108,18 +111,19 @@ export class ShopService {
     return z.array(z.object({ has_shop: z.boolean() })).parse(result.rows)[0]?.has_shop === true;
   }
 
-  async saveSignupLead(input: SignupLeadInput, client: RequestClient): Promise<SignupLeadResult> {
+  async saveSignupLead(input: SignupLeadData, client: RequestClient): Promise<SignupLeadResult> {
     // An owner who already has a shop is told to log in: no new lead, no Meta Lead (audit S2).
     if (await this.accountHasShop(input.email)) throw new ApiFailure('email_taken', 409);
     // A trusted function: the API's role may add a lead but not read one back (RLS).
     const result = await this.db.tx.execute(sql`
       select lead_id, is_new from private.save_signup_lead(
         ${input.fullName}, ${input.email}, ${input.phone}, ${input.termsVersion},
-        ${input.source.channel}, ${input.source.campaign}, ${input.fbp}, ${input.fbc})`);
+        ${input.source.channel}, ${input.source.campaign}, ${input.fbp}, ${input.fbc},
+        ${input.shopName}, ${input.shopKind})`);
     const saved = SavedLeadSchema.array().parse(result.rows)[0];
     if (!saved) throw new ApiFailure('unknown', 500);
     const leadId = saved.lead_id;
-    if (!saved.is_new) return { leadId, isNew: false };
+    if (!saved.is_new || input.leadSent) return { leadId, isNew: false };
     await this.track.write({
       name: 'Lead',
       eventId: input.eventId,
@@ -164,11 +168,12 @@ export class ShopService {
 
   /**
    * Sign-up step 3, after the email code (X11): the shop, its owner, its settings and look rows, and the
-   * lead hand-over, in one transaction. The price comes from platform_settings, never from the browser.
+   * lead hand-over, in one transaction. The price comes from platform_settings, never from the browser. The
+   * city, the owner's name and a password may all come later (T215): Ask to go live waits for them.
    */
   async registerShop(
     user: CallerUser,
-    input: RegisterShopInput,
+    input: RegisterShopData,
     client: RequestClient,
   ): Promise<OwnerOnboarding> {
     // The Super Admin never gets a shop from sign-up (T135). Demo shop logins do, from `seed:scenarios`
@@ -178,11 +183,6 @@ export class ShopService {
     // "link taken" error for a shop that was made.
     await this.db.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${user.id}, 35))`);
     if (await this.shopIdOf(user.id)) throw new ApiFailure('already_has_shop', 409);
-    // An owner who came in with an email code chooses their password here (T135).
-    // A demo shop's login keeps DEMO_PASSWORD (seed:scenarios signs it in with a one-time link, T133).
-    if (user.viaCode === true && user.demoOwner !== true && !input.password) {
-      throw new ApiFailure('invalid_input', 400, { password: ['password_required'] });
-    }
     const [platform] = await this.db.tx
       .select({ priceMonthly: platformSettings.priceMonthly })
       .from(platformSettings)
@@ -239,9 +239,23 @@ export class ShopService {
         .set({ phone: lead.phone, updatedAt: sql`now()` })
         .where(eq(profiles.id, user.id));
     }
-    // Last, so a refused password undoes the whole shop with the transaction.
-    if (input.password) await this.auth.setPassword(user.id, input.password);
     const fromLead = lead ? await this.leadCookies(shopId) : null;
+    // A name typed at sign up before T215 reaches the profile only when it has none: never a guess, never
+    // over a name the person saved themselves.
+    if (fromLead?.fullName) {
+      await this.db.tx
+        .update(profiles)
+        .set({ fullName: fromLead.fullName, updatedAt: sql`now()` })
+        .where(and(eq(profiles.id, user.id), isNull(profiles.fullName)));
+    }
+    // Last, so a refused password undoes the whole shop with the transaction.
+    if (input.password) {
+      await this.db.tx
+        .update(profiles)
+        .set({ passwordSetAt: sql`now()` })
+        .where(eq(profiles.id, user.id));
+      await this.auth.setPassword(user.id, input.password);
+    }
     await this.track.write({
       name: 'CompleteRegistration',
       eventId: input.eventId,
@@ -253,8 +267,8 @@ export class ShopService {
       person: {
         email: user.email,
         phone: lead?.phone ?? null,
-        fullName: user.fullName,
-        city: input.shop.city,
+        fullName: user.fullName ?? fromLead?.fullName ?? null,
+        city: input.shop.city || null,
         // One id for the person on every step (review 12-14 #4): the lead's, as Meta first heard it on Lead.
         externalId: lead?.id ?? user.id,
         fbp: input.fbp ?? fromLead?.fbp ?? null,
@@ -279,7 +293,7 @@ export class ShopService {
     client: RequestClient,
   ): Promise<OwnerOnboarding> {
     const current = await this.onboardingOf(shopId);
-    if (!canAskToGoLive(current.stage, current.steps))
+    if (!canAskToGoLive(current.stage, current.steps, current.ownerSteps))
       throw new ApiFailure('setup_incomplete', 409);
     await this.db.tx
       .update(tenants)
@@ -292,7 +306,7 @@ export class ShopService {
     const helping = this.db.helping !== null;
     const cookies = await this.leadCookies(shopId);
     const [owner] = await this.db.tx
-      .select({ phone: profiles.phone })
+      .select({ phone: profiles.phone, fullName: profiles.fullName })
       .from(profiles)
       .where(eq(profiles.id, user.id));
     await this.track.write({
@@ -304,8 +318,9 @@ export class ShopService {
       person: {
         email: user.email,
         phone: owner?.phone ?? null,
-        fullName: user.fullName,
-        city: shop?.city ?? null,
+        // The name on the checklist, not the login's: a short sign up's login has none (T215).
+        fullName: owner?.fullName ?? user.fullName,
+        city: shop?.city || null,
         externalId: cookies?.id ?? user.id,
         fbp: cookies?.fbp ?? null,
         fbc: cookies?.fbc ?? null,
@@ -323,12 +338,20 @@ export class ShopService {
     return this.onboardingOf(shopId);
   }
 
-  /** Meta's own cookies from the shop's sign-up lead, so later events match the same person. */
-  private async leadCookies(
-    shopId: string,
-  ): Promise<{ id: string; fbp: string | null; fbc: string | null } | null> {
+  /** The shop's sign-up lead: Meta's own cookies, so later events match the same person, and the typed name. */
+  private async leadCookies(shopId: string): Promise<{
+    id: string;
+    fbp: string | null;
+    fbc: string | null;
+    fullName: string | null;
+  } | null> {
     const [lead] = await this.db.tx
-      .select({ id: signupLeads.id, fbp: signupLeads.fbp, fbc: signupLeads.fbc })
+      .select({
+        id: signupLeads.id,
+        fbp: signupLeads.fbp,
+        fbc: signupLeads.fbc,
+        fullName: signupLeads.fullName,
+      })
       .from(signupLeads)
       .where(eq(signupLeads.tenantId, shopId))
       .orderBy(desc(signupLeads.createdAt))
@@ -391,8 +414,16 @@ export class ShopService {
 
   private async onboardingOf(shopId: string): Promise<OwnerOnboarding> {
     const [shop] = await this.db.tx
-      .select({ stage: tenants.stage, askedAt: tenants.askedAt, liveAt: tenants.liveAt })
+      .select({
+        stage: tenants.stage,
+        askedAt: tenants.askedAt,
+        liveAt: tenants.liveAt,
+        city: tenants.city,
+        facebookPage: tenants.facebookPage,
+        facebookUrl: shopSettings.facebookUrl,
+      })
       .from(tenants)
+      .leftJoin(shopSettings, eq(shopSettings.tenantId, tenants.id))
       .where(eq(tenants.id, shopId));
     if (!shop) throw notFound();
 
@@ -423,6 +454,12 @@ export class ShopService {
         ),
       );
 
+    // The owner's own two facts through a trusted function: in help mode the signed-in person is the founder.
+    const setup = await this.db.tx.execute(
+      sql`select has_name, has_password from private.shop_owner_setup()`,
+    );
+    const owner = OwnerSetupSchema.array().parse(setup.rows)[0];
+
     const published = StorefrontContentSchema.safeParse(content?.published);
     const steps: OnboardingStep[] = [
       { step: 'items', done: (activeItems?.n ?? 0) >= SETUP_MIN_ITEMS },
@@ -430,11 +467,18 @@ export class ShopService {
       { step: 'hours', done: (hours?.n ?? 0) > 0 },
       { step: 'payments', done: (payments?.n ?? 0) > 0 },
     ];
+    const ownerSteps: OwnerStep[] = [
+      { step: 'name', done: owner?.has_name === true },
+      { step: 'city', done: shop.city !== '' },
+      { step: 'password', done: owner?.has_password === true },
+    ];
     return OwnerOnboardingSchema.parse({
       stage: ShopStageEnum.parse(shop.stage),
       askedAt: shop.askedAt ? new Date(shop.askedAt).toISOString() : null,
       liveAt: shop.liveAt ? new Date(shop.liveAt).toISOString() : null,
       steps,
+      ownerSteps,
+      facebook: Boolean(shop.facebookUrl ?? shop.facebookPage),
       helpedNow: (help?.n ?? 0) > 0,
     });
   }

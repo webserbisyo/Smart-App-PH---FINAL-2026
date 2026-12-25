@@ -27,7 +27,7 @@ export function useAskToGoLive() {
   });
 }
 
-/** Step 1 of sign-up: saved as a lead the moment the person taps Continue. */
+/** Step 2 of sign-up: saved as a lead the moment the person asks for the code. */
 export function useSaveSignupLead() {
   const { onboarding } = useAdapters();
   return useMutation({ mutationFn: (input: SignupLeadInput) => onboarding.saveSignupLead(input) });

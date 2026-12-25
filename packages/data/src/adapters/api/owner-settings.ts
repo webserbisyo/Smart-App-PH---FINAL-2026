@@ -59,6 +59,7 @@ export function createApiOwnerSettingsAdapter({
     saveProfile: (input) => call('/owner/profile', OwnerProfileSchema, 'PUT', input),
     sendPasswordCode: () => call('/auth/password-code', SendCodeResultSchema, 'POST', {}),
     resetPasswordWithCode: (input) => call('/auth/password', OkSchema, 'POST', input),
+    setFirstPassword: (input) => call('/auth/first-password', OkSchema, 'POST', input),
     signOutEverywhere: () => call('/auth/sign-out-all', OkSchema, 'POST', {}),
     requestAccountDelete: () => call('/owner/account/delete-request', OkSchema, 'POST', {}),
     getNotificationPrefs: () => call('/owner/notifications', NotificationPrefsSchema, 'GET'),

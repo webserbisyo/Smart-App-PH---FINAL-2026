@@ -2112,6 +2112,7 @@ export const profiles = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    passwordSetAt: timestamp('password_set_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
     check(
@@ -2703,7 +2704,7 @@ export const signupLeads = pgTable(
   'signup_leads',
   {
     id: uuid().defaultRandom().primaryKey().notNull(),
-    fullName: text('full_name').notNull(),
+    fullName: text('full_name'),
     email: text().notNull(),
     phone: text().notNull(),
     termsVersion: text('terms_version').notNull(),
@@ -2716,6 +2717,8 @@ export const signupLeads = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    shopName: text('shop_name'),
+    shopKind: text('shop_kind'),
   },
   (table) => [
     check('signup_leads_campaign_check', sql`char_length(campaign) <= 100`),
@@ -2734,6 +2737,14 @@ export const signupLeads = pgTable(
       sql`(char_length(full_name) >= 2) AND (char_length(full_name) <= 80)`,
     ),
     check('signup_leads_phone_check', sql`phone ~ '^\+639[0-9]{9}$'::text`),
+    check(
+      'signup_leads_shop_kind_check',
+      sql`shop_kind = ANY (ARRAY['food'::text, 'retail'::text])`,
+    ),
+    check(
+      'signup_leads_shop_name_check',
+      sql`(char_length(shop_name) >= 2) AND (char_length(shop_name) <= 60)`,
+    ),
     check(
       'signup_leads_terms_version_check',
       sql`(char_length(terms_version) >= 1) AND (char_length(terms_version) <= 20)`,

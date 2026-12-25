@@ -3,6 +3,7 @@ import type {
   CleanupKind,
   CreateExportInput,
   DeliverySettings,
+  FirstPasswordInput,
   HoursSettings,
   NotificationPrefs,
   OrderingSettings,
@@ -16,6 +17,7 @@ import type {
   SubmitPlanPaymentInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
+import { onboardingQk } from '../onboarding/index';
 import { ownerOrdersQk } from '../owner-orders/qk';
 import { qk as storefrontQk } from '../storefront/qk';
 import { ownerSettingsQk } from './qk';
@@ -28,6 +30,8 @@ function settingsChanged(qc: QueryClient, settings: OwnerSettings): void {
   qc.setQueryData(ownerSettingsQk.settings(), settings);
   void qc.invalidateQueries({ queryKey: storefrontQk.storefront(settings.slug) });
   void qc.invalidateQueries({ queryKey: ownerOrdersQk.bookingRules(settings.slug) });
+  // The setup checklist on Home ticks itself (T215).
+  void qc.invalidateQueries({ queryKey: onboardingQk.all });
 }
 
 export function useSaveShopFacts() {
@@ -83,6 +87,7 @@ export function useSaveProfile() {
     onSuccess: (profile) => {
       qc.setQueryData(ownerSettingsQk.profile(), profile);
       void qc.invalidateQueries({ queryKey: ownerSettingsQk.storage() });
+      void qc.invalidateQueries({ queryKey: onboardingQk.all });
     },
   });
 }
@@ -94,9 +99,21 @@ export function useSendPasswordCode() {
 
 export function useResetPasswordWithCode() {
   const { ownerSettings } = useAdapters();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { code: string; newPassword: string }) =>
       ownerSettings.resetPasswordWithCode(input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: onboardingQk.all }),
+  });
+}
+
+/** The first password, with no code (T215); the setup checklist ticks itself. */
+export function useSetFirstPassword() {
+  const { ownerSettings } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: FirstPasswordInput) => ownerSettings.setFirstPassword(input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: onboardingQk.all }),
   });
 }
 

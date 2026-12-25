@@ -751,6 +751,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         billingLine: settingsMock.billingLine,
         storageUsed: (slug) => settingsMock.storageUsed(slug),
         shopFacts,
+        ownerFacts: (slug) => settingsMock.ownerFacts(slug),
         support: {
           get: () => (helping() ? activeSupport : null),
           set: (session) => {

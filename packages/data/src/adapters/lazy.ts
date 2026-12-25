@@ -188,6 +188,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     sendPasswordCode: async () => (await real()).ownerSettings.sendPasswordCode(),
     resetPasswordWithCode: async (input) =>
       (await real()).ownerSettings.resetPasswordWithCode(input),
+    setFirstPassword: async (input) => (await real()).ownerSettings.setFirstPassword(input),
     signOutEverywhere: async () => (await real()).ownerSettings.signOutEverywhere(),
     requestAccountDelete: async () => (await real()).ownerSettings.requestAccountDelete(),
     getNotificationPrefs: async () => (await real()).ownerSettings.getNotificationPrefs(),

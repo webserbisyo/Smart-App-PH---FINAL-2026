@@ -51,11 +51,16 @@ export type SignupSource = z.infer<typeof SignupSourceSchema>;
 
 // ---------- sign-up (public) ----------
 
-// Step 1 "You" (T89). Saved as a lead the moment the person taps Continue, before any account exists.
+// "Where do we reach you?" (T89, T215). Saved as a lead the moment the person asks for the code, before any
+// account exists. The owner's name comes later, so the shop says who this is.
 export const SignupLeadInputSchema = z.object({
-  fullName: NameSchema,
+  fullName: NameSchema.nullable().default(null),
   email: EmailSchema,
   phone: PhMobileSchema,
+  shopName: z.string().trim().min(2).max(60).nullable().default(null),
+  shopKind: ShopKindEnum.nullable().default(null),
+  // This sign-up already told Meta its Lead (T215): a corrected email is saved, never counted again.
+  leadSent: z.boolean().default(false),
   // The terms and privacy notice were shown and accepted (version kept for the record).
   termsVersion: z.string().min(1).max(20),
   source: SignupSourceSchema,
@@ -65,7 +70,9 @@ export const SignupLeadInputSchema = z.object({
   fbc: FbIdSchema,
   pageUrl: z.url().max(500),
 });
-export type SignupLeadInput = z.infer<typeof SignupLeadInputSchema>;
+// What a page sends (what has a default may be left out), and what the API works with.
+export type SignupLeadInput = z.input<typeof SignupLeadInputSchema>;
+export type SignupLeadData = z.output<typeof SignupLeadInputSchema>;
 
 export const SignupLeadResultSchema = z.object({
   leadId: IdSchema,
@@ -74,18 +81,26 @@ export const SignupLeadResultSchema = z.object({
 });
 export type SignupLeadResult = z.infer<typeof SignupLeadResultSchema>;
 
-// Step 2 "Your shop".
+// A city, or '' for a shop that has not said yet (T215): the database column is never null.
+export const CitySchema = z
+  .string()
+  .trim()
+  .max(60)
+  .refine((v) => v === '' || v.length >= 2);
+
+// The shop itself. Its city and Facebook page may come later, in Settings (T215).
 export const SignupShopInputSchema = z.object({
   shopName: z.string().trim().min(2).max(60),
   kind: ShopKindEnum,
-  city: z.string().trim().min(2).max(60),
+  city: CitySchema.default(''),
   // Optional: the shop's Facebook page, so the founder can look it up before approving.
   facebookPage: z
     .string()
     .trim()
     .max(200)
     .transform((v) => (v === '' ? null : v))
-    .nullable(),
+    .nullable()
+    .default(null),
   // The colour picked on step 2 (T108); it becomes the shop's brand colour. null keeps the default.
   brandColor: z
     .string()
@@ -100,14 +115,15 @@ export type SignupShopInput = z.infer<typeof SignupShopInputSchema>;
 export const RegisterShopInputSchema = z.object({
   leadId: IdSchema.nullable(),
   shop: SignupShopInputSchema,
-  // The owner's password (T135), chosen after the email code; null when they logged in with one.
+  // A password chosen at sign up (T135). Since T215 the page sends none: it comes from the setup checklist.
   password: NewPasswordSchema.nullable().default(null),
   eventId: z.string().min(8).max(80),
   fbp: FbIdSchema,
   fbc: FbIdSchema,
   pageUrl: z.url().max(500),
 });
-export type RegisterShopInput = z.infer<typeof RegisterShopInputSchema>;
+export type RegisterShopInput = z.input<typeof RegisterShopInputSchema>;
+export type RegisterShopData = z.output<typeof RegisterShopInputSchema>;
 
 // A browser event the sign-up page reports to the server, so the server can send it too (T90).
 export const TrackInputSchema = z.object({
@@ -141,12 +157,21 @@ export const OnboardingStepSchema = z.object({
 });
 export type OnboardingStep = z.infer<typeof OnboardingStepSchema>;
 
+// What sign up no longer asks (T215). Its own list, never extra rows in `steps`: a dashboard opened before
+// this change refuses a step it does not know, and skips a field it does not know.
+export const OWNER_STEPS = ['name', 'city', 'password'] as const;
+export const OwnerStepSchema = z.object({ step: z.enum(OWNER_STEPS), done: z.boolean() });
+export type OwnerStep = z.infer<typeof OwnerStepSchema>;
+
 export const OwnerOnboardingSchema = z.object({
   stage: ShopStageEnum,
   askedAt: IsoDateTimeSchema.nullable(),
   liveAt: IsoDateTimeSchema.nullable(),
-  // The four things a shop needs before the founder looks at it.
+  // The four things a shop needs before the founder looks at it, then the owner's three (T215).
   steps: z.array(OnboardingStepSchema),
+  ownerSteps: z.array(OwnerStepSchema).default([]),
+  // The shop has a Facebook page saved: on the checklist, never required.
+  facebook: z.boolean().default(false),
   // The founder is helping (help mode) right now.
   helpedNow: z.boolean(),
 });
@@ -191,6 +216,8 @@ export const AdminShopRowSchema = z.object({
   pending: PlanPaymentSchema.nullable(),
   // How many of the 4 go-live steps are done.
   setupDone: z.number().int().min(0).max(4),
+  // And of the owner's 3 (T215). Apart, because a Super Admin tab from before refuses more than 4 above.
+  ownerSetupDone: z.number().int().min(0).max(3).default(0),
   // The 5 demo shops have full demo data; help mode can open them (mock only).
   hasDemoData: z.boolean(),
   // Marked as a test by the founder: nothing goes to Meta and it stays out of Today's money (T118 Q7).
@@ -216,6 +243,7 @@ export type ShopActivity = z.infer<typeof ShopActivitySchema>;
 export const AdminShopDetailSchema = AdminShopRowSchema.extend({
   facebookPage: z.string().max(200).nullable(),
   steps: z.array(OnboardingStepSchema),
+  ownerSteps: z.array(OwnerStepSchema).default([]),
   closeReason: CloseReasonEnum.nullable(),
   payments: z.array(PlanPaymentSchema),
   thread: z.array(BillingMessageSchema),
@@ -249,7 +277,11 @@ export type AdminShopList = z.infer<typeof AdminShopListSchema>;
 
 export const AdminLeadSchema = z.object({
   id: IdSchema,
+  // Never empty: "No name yet" stands in, and `named` says so (T215).
   fullName: z.string().min(1).max(80),
+  named: z.boolean().default(true),
+  shopName: z.string().max(60).nullable().default(null),
+  shopKind: ShopKindEnum.nullable().default(null),
   email: z.email(),
   phone: PhMobileSchema,
   createdAt: IsoDateTimeSchema,

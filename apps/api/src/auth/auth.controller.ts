@@ -4,6 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import {
   ChangePasswordInputSchema,
   EmailInputSchema,
+  FirstPasswordInputSchema,
   LoginSchema,
   ResetPasswordInputSchema,
   SecondStepCodeInputSchema,
@@ -11,6 +12,7 @@ import {
   SignUpVerifyInputSchema,
   type ChangePasswordInput,
   type EmailInput,
+  type FirstPasswordInput,
   type LoginInput,
   type Ok,
   type OwnerSession,
@@ -18,7 +20,7 @@ import {
   type SecondStepCodeInput,
   type SecondStepSetup,
   type SendCodeResult,
-  type SignUpInput,
+  type SignUpData,
   type SignUpVerifyInput,
 } from '@smartapp/core';
 import type { Request, Response } from 'express';
@@ -27,6 +29,7 @@ import { secondStepRequired, type ApiEnv } from '../env.js';
 import { AUTH_PROVIDER, type AuthProvider, type AuthUser } from './auth-provider.js';
 import type { CallerUser } from './caller.js';
 import { Can, CurrentUser, MaybeUser, NotInHelp, NoTransaction, Public } from './decorators.js';
+import { PasswordDates } from './password-dates.service.js';
 import { clientInfo, SessionService } from './session.service.js';
 
 // Supabase waits 60 s between two codes to one email (R10); our answer tells the screen when to offer Resend.
@@ -73,8 +76,8 @@ function codeSent(): SendCodeResult {
 
 /**
  * The owner's login, all through NestJS (decision T34): the browser never holds a Supabase token. A
- * successful sign-in sets the httpOnly session cookies (session-cookies.ts). None of these routes opens
- * a database transaction: they only talk to Supabase Auth.
+ * successful sign-in sets the httpOnly session cookies (session-cookies.ts). None of these routes runs in
+ * the request's transaction: they talk to Supabase Auth, then note when a password was proved (PasswordDates).
  */
 @Controller('auth')
 @NoTransaction()
@@ -84,6 +87,7 @@ export class AuthController {
   constructor(
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(PasswordDates) private readonly passwords: PasswordDates,
     @Inject(ConfigService) config: ConfigService,
   ) {
     this.secondStep = secondStepRequired(
@@ -115,6 +119,7 @@ export class AuthController {
       body.password,
       clientInfo(req),
     );
+    await this.passwords.mark(session.user.id);
     this.sessions.start(res, session);
     return sessionWithStep(this.auth, this.secondStep, session.user);
   }
@@ -134,7 +139,7 @@ export class AuthController {
   @HttpCode(200)
   @Throttle(CODE_LIMIT)
   async signUp(
-    @Body({ schema: SignUpSchema }) body: SignUpInput,
+    @Body({ schema: SignUpSchema }) body: SignUpData,
     @Req() req: Request,
   ): Promise<SendCodeResult> {
     // The same answer for every email (rule 12): a new account, an unconfirmed one or an owner's all get a code.
@@ -152,9 +157,11 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<OwnerSession> {
     const session = await this.auth.verifySignupCode(body.email, body.code, clientInfo(req));
-    // A password sent with the code (T134 S1) is set now; the sign-up form sends it on the shop step instead
-    // (T135), so the session says whether that step still needs one.
-    if (body.password) await this.auth.setPassword(session.user.id, body.password);
+    // A password sent with the code (T134 S1) is set now. The sign-up page sends none (T215).
+    if (body.password) {
+      await this.auth.setPassword(session.user.id, body.password);
+      await this.passwords.mark(session.user.id);
+    }
     this.sessions.start(res, session);
     const user = body.password ? { ...session.user, viaCode: false } : session.user;
     return sessionWithStep(this.auth, this.secondStep, user);
@@ -197,6 +204,7 @@ export class AuthController {
   ): Promise<OwnerSession> {
     const session = await this.auth.verifyRecoveryCode(body.email, body.code, clientInfo(req));
     await this.auth.setPassword(session.user.id, body.newPassword);
+    await this.passwords.mark(session.user.id);
     await this.auth.signOut(session.accessToken, 'others');
     this.sessions.start(res, session);
     return sessionWithStep(this.auth, this.secondStep, session.user);
@@ -228,8 +236,30 @@ export class AuthController {
   ): Promise<Ok> {
     const session = await this.auth.verifyRecoveryCode(user.email, body.code, clientInfo(req));
     await this.auth.setPassword(session.user.id, body.newPassword);
+    await this.passwords.mark(session.user.id);
     // The code made a second session just to prove the email; it ends here.
     await this.auth.signOut(session.accessToken, 'local');
+    return { ok: true };
+  }
+
+  /**
+   * The first password, from the setup checklist (T215). No second code, so only for a login that came from an
+   * email code, and only while no password is known. After that, a change needs a code (POST /auth/password).
+   */
+  @Post('first-password')
+  @NotInHelp()
+  @Can('account')
+  @HttpCode(200)
+  @Throttle(CODE_LIMIT)
+  async setFirstPassword(
+    @CurrentUser() user: CallerUser,
+    @Body({ schema: FirstPasswordInputSchema }) body: FirstPasswordInput,
+  ): Promise<Ok> {
+    if (user.viaCode !== true || (await this.passwords.isSet(user.id))) {
+      throw new ApiFailure('not_allowed', 403);
+    }
+    await this.auth.setPassword(user.id, body.newPassword);
+    await this.passwords.mark(user.id);
     return { ok: true };
   }
 

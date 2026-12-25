@@ -19,11 +19,14 @@ export type LoginInput = z.infer<typeof LoginSchema>;
 // Sign-up step 1 (T135): name and email only. The email code comes first; the password is chosen on the shop
 // step, after the code, so a second try with the same email never keeps an old password.
 export const SignUpSchema = z.object({
+  // Not asked at sign up since T215; a page from before still sends it.
   fullName: z
     .string(words.validation.fullNameRequired)
     .trim()
     .min(1, words.validation.fullNameRequired)
-    .max(80, words.validation.fullNameTooLong),
+    .max(80, words.validation.fullNameTooLong)
+    .nullable()
+    .default(null),
   email: z
     .string(words.validation.emailRequired)
     .trim()
@@ -32,7 +35,8 @@ export const SignUpSchema = z.object({
     .email(words.validation.emailInvalid),
 });
 
-export type SignUpInput = z.infer<typeof SignUpSchema>;
+export type SignUpInput = z.input<typeof SignUpSchema>;
+export type SignUpData = z.output<typeof SignUpSchema>;
 
 // ---------- owner session through NestJS (decision T116: the browser never talks to Supabase) ----------
 
@@ -82,6 +86,10 @@ export const ChangePasswordInputSchema = z.object({
 });
 export type ChangePasswordInput = z.input<typeof ChangePasswordInputSchema>;
 
+// The first password, from the setup checklist (T215): no second code, and only while there is none.
+export const FirstPasswordInputSchema = z.object({ newPassword: NewPasswordSchema });
+export type FirstPasswordInput = z.input<typeof FirstPasswordInputSchema>;
+
 export const OwnerSessionSchema = z.object({
   userId: z.string().min(1),
   email: z.string(),
@@ -90,7 +98,8 @@ export const OwnerSessionSchema = z.object({
   isAdmin: z.boolean(),
   // A demo shop's owner login (app_metadata.demo_shop, set only by `seed:demo`): never sent to sign-up.
   demoOwner: z.boolean().default(false),
-  // This login came from an email code, not a password (T135): the shop step asks the owner to choose one.
+  // This login came from an email code, not a password (T135). Not "has no password": the checklist's
+  // password step says that (T215).
   needsPassword: z.boolean().default(false),
   // Super Admin's second step (T118 Q16): null when it does not apply (an owner, or a laptop with it off),
   // `enroll` before the authenticator app is set up, `code` until this login's code is typed, `done` after.

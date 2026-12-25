@@ -11,7 +11,8 @@ const KEY = 'smartapp:mock-owner-auth';
 
 const AccountSchema = z.object({
   email: z.string(),
-  fullName: z.string(),
+  // null until the owner types one (T215): sign up no longer asks.
+  fullName: z.string().nullable(),
   password: z.string(),
   confirmed: z.boolean(),
 });
@@ -60,16 +61,25 @@ function sent(): SendCodeResult {
 
 function claimsOf(email: string): UserClaims {
   const account = load().accounts.find((a) => a.email === email);
-  return { userId: `mock-${email}`, email, fullName: account?.fullName, isAdmin: false };
+  return {
+    userId: `mock-${email}`,
+    email,
+    fullName: account?.fullName ?? undefined,
+    isAdmin: false,
+  };
 }
 
-/** The password a sample owner chose on the shop step (T135), so Log in works with it afterwards. */
+/** The password a sample owner chose (T135, T215), so Log in works with it afterwards. */
 export function setMockOwnerPassword(email: string, password: string): void {
   const state = load();
   save({
     ...state,
     accounts: state.accounts.map((a) => (a.email === email ? { ...a, password } : a)),
   });
+}
+
+export function mockOwnerHasPassword(email: string): boolean {
+  return (load().accounts.find((a) => a.email === email)?.password ?? '') !== '';
 }
 
 /** The signed-in sample owner, for the mock store (who registers a shop, whose profile). */
@@ -92,7 +102,7 @@ export const mockOwnerAuth: OwnerAuth = {
   signOut: async () => {
     save({ ...load(), signedIn: null });
   },
-  // The email code comes first (T135); the password is chosen on the shop step, so it starts empty here.
+  // The email code comes first (T135); the password comes later (T215), so it starts empty here.
   signUp: async ({ email, fullName }) => {
     const state = load();
     const address = clean(email);
@@ -102,7 +112,7 @@ export const mockOwnerAuth: OwnerAuth = {
       ...state,
       accounts: [
         ...state.accounts,
-        { email: address, fullName: fullName.trim(), password: '', confirmed: false },
+        { email: address, fullName: fullName?.trim() || null, password: '', confirmed: false },
       ],
     });
     return sent();

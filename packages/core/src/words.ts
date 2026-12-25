@@ -1376,7 +1376,7 @@ export const words = {
       hours_overlap: 'Two opening times on the same day overlap. Fix the one marked in red.',
       draft_conflict:
         'Your draft was changed on another device. Load the newer one, or keep yours to save it again.',
-      setup_incomplete: 'Finish the 4 steps first: items, look, hours and how customers pay.',
+      setup_incomplete: 'Finish every step under Go live on Home first, then ask again.',
       support_locked:
         'This is locked while you help as the owner. The owner can do it from their own login.',
       support_moved:
@@ -6533,6 +6533,8 @@ export const adminWords = {
       days: (n: number) => countOf(n, 'day ago', 'days ago'),
     },
   },
+  // An owner who signed up with only their shop (T215).
+  noName: 'No name yet',
   leads: {
     title: 'Leads',
     line: 'People who gave their name and mobile but did not finish signing up.',

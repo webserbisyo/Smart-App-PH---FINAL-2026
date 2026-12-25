@@ -84,6 +84,7 @@ import type {
   HoursSettings,
   NotificationPrefs,
   OrderingSettings,
+  FirstPasswordInput,
   OwnerProfile,
   OwnerSettings,
   PaymentSettings,
@@ -423,6 +424,8 @@ export interface OwnerSettingsAdapter {
   saveProfile(input: SaveProfileInput): Promise<OwnerProfile>;
   sendPasswordCode(): Promise<SendCodeResult>;
   resetPasswordWithCode(input: { code: string; newPassword: string }): Promise<{ ok: true }>;
+  /** The first password, from the setup checklist (T215): no code, and only while there is none. */
+  setFirstPassword(input: FirstPasswordInput): Promise<{ ok: true }>;
   signOutEverywhere(): Promise<{ ok: true }>;
   requestAccountDelete(): Promise<{ ok: true }>;
   getNotificationPrefs(): Promise<NotificationPrefs>;

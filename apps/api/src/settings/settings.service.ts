@@ -98,6 +98,7 @@ export class SettingsService {
       .select({
         slug: tenants.slug,
         name: tenants.name,
+        city: tenants.city,
         kind: tenants.kind,
         isDemo: tenants.isDemo,
       })
@@ -175,6 +176,7 @@ export class SettingsService {
       isDemo: shop.isDemo,
       shop: {
         name: shop.name,
+        city: shop.city,
         contact: {
           phone: s.phone,
           messengerUsername: s.messengerUsername,
@@ -237,7 +239,12 @@ export class SettingsService {
     if (Object.keys(bad).length > 0) throw new ApiFailure('invalid_input', 400, bad);
     await this.db.tx
       .update(tenants)
-      .set({ name: input.name, updatedAt: sql`now()` })
+      // A page from before the city field leaves it out: the saved one stays (T215). The link never changes.
+      .set({
+        name: input.name,
+        ...(input.city === undefined ? {} : { city: input.city }),
+        updatedAt: sql`now()`,
+      })
       .where(eq(tenants.id, shopId));
     await this.db.tx
       .update(shopSettings)
@@ -487,6 +494,8 @@ export class SettingsService {
       name,
       email: user.email,
       avatar: avatar.success ? avatar.data : startingAvatar(name),
+      // Only something to show: the Account page asks for the real one (T215).
+      unnamed: !row?.fullName,
     });
   }
 
