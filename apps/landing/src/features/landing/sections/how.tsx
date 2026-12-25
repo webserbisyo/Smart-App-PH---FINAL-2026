@@ -71,6 +71,14 @@ const shows: Record<keyof typeof W.stops, ReactNode> = {
     />
   ),
 };
+// Stops whose laptop needs the whole width, and where the road goes round the devices on a wide screen.
+const wide: ReadonlySet<string> = new Set(['paid', 'cook']);
+const ways: Partial<Record<keyof typeof W.stops, 'start' | 'end'>> = {
+  order: 'end',
+  paid: 'end',
+  cook: 'end',
+  stamp: 'start',
+};
 const order = ['scan', 'order', 'paid', 'cook', 'stamp', 'back'] as const;
 
 /** One order from the QR to the next visit, in six stops along a road. */
@@ -85,7 +93,8 @@ export function How() {
           {order.map((id, i) => {
             const stop = W.stops[id];
             return (
-              <li key={id}>
+              <li key={id} data-wide={wide.has(id) || undefined}>
+                {ways[id] === 'start' ? <i data-way="start" aria-hidden="true" /> : null}
                 <b data-pin aria-hidden="true" className="land-head">
                   {i + 1}
                 </b>
@@ -100,6 +109,7 @@ export function How() {
                   <p className="max-w-112 text-lg/relaxed">{stop.line}</p>
                 </div>
                 <div data-show>{shows[id]}</div>
+                {ways[id] === 'end' ? <i data-way="end" aria-hidden="true" /> : null}
               </li>
             );
           })}

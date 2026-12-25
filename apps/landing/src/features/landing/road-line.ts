@@ -1,7 +1,14 @@
 export type Point = readonly [x: number, y: number];
 
-/** The road through the pins: a soft curve that swings left and right between them. */
-export function roadPath(pins: readonly Point[], swing: number): string {
+/**
+ * The road through the pins: a soft curve that swings left and right between them. It goes straight down through
+ * a way point (`straight`, by its place in the list), so there is no corner where no pin covers it.
+ */
+export function roadPath(
+  pins: readonly Point[],
+  swing: number,
+  straight: ReadonlySet<number> = new Set(),
+): string {
   const [first, ...rest] = pins;
   if (!first) return '';
   let from = first;
@@ -9,7 +16,9 @@ export function roadPath(pins: readonly Point[], swing: number): string {
   rest.forEach((to, i) => {
     const drop = to[1] - from[1];
     const side = (i % 2 === 0 ? swing : -swing) * 1.6;
-    path += `C${from[0] + side} ${from[1] + drop * 0.33} ${to[0] - side} ${to[1] - drop * 0.33} ${to[0]} ${to[1]}`;
+    const out = straight.has(i) ? 0 : side;
+    const into = straight.has(i + 1) ? 0 : side;
+    path += `C${from[0] + out} ${from[1] + drop * 0.33} ${to[0] - into} ${to[1] - drop * 0.33} ${to[0]} ${to[1]}`;
     from = to;
   });
   return path;

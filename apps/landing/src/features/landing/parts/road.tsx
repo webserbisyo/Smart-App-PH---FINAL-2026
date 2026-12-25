@@ -27,6 +27,7 @@ export function Road() {
     const allLine = all.current;
     const doneLine = done.current;
     const pins = [...stops.querySelectorAll('[data-pin]')];
+    const marks = [...stops.querySelectorAll('[data-pin], [data-way]')];
     let top = 0;
     let screen = 0;
     let heights: number[] = [];
@@ -48,16 +49,20 @@ export function Road() {
       const box = stops.getBoundingClientRect();
       top = box.top + window.scrollY;
       screen = window.innerHeight;
-      const middles = pins.map((pin): Point => {
-        const pinBox = pin.getBoundingClientRect();
+      const middle = (mark: Element): Point => {
+        const markBox = mark.getBoundingClientRect();
         return [
-          Math.round(pinBox.left + pinBox.width / 2 - box.left),
-          Math.round(pinBox.top + pinBox.height / 2 - box.top),
+          Math.round(markBox.left + markBox.width / 2 - box.left),
+          Math.round(markBox.top + markBox.height / 2 - box.top),
         ];
-      });
-      heights = middles.map((middle) => middle[1]);
+      };
+      heights = pins.map((pin) => middle(pin)[1]);
+      // A way point that is not shown at this size has no box.
+      const shown = marks.filter((mark) => mark.getClientRects().length > 0);
+      const middles = shown.map(middle);
+      const ways = shown.flatMap((mark, i) => (mark.hasAttribute('data-way') ? [i] : []));
       const swing = window.innerWidth >= 864 ? Math.min(46, box.width * 0.045) : 9;
-      const path = roadPath(middles, swing);
+      const path = roadPath(middles, swing, new Set(ways));
       allLine.setAttribute('d', path);
       doneLine.setAttribute('d', path);
       const length = doneLine.getTotalLength();

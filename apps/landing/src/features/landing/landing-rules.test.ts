@@ -94,6 +94,8 @@ describe('drawn lines', () => {
     expect(path.startsWith('M100 0C')).toBe(true);
     expect(path).toContain(' 80 300C');
     expect(path.endsWith(' 100 600')).toBe(true);
+    // Through a way point it goes straight down: the curve comes in and leaves right above and below it.
+    expect(roadPath(pins, 10, new Set([1]))).toMatch(/ 80 201 80 300C80 399 /);
     expect(roadPath([], 10)).toBe('');
     expect(pointAt(pins, 200)).toEqual({ point: [80, 300], index: 1 });
     expect(pointAt(pins, 9_000)).toEqual({ point: [100, 600], index: 2 });

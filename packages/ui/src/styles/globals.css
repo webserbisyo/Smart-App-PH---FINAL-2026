@@ -2199,6 +2199,23 @@
     grid-column: 2;
     width: 100%;
   }
+  /* A point the road passes on its way to the next pin; only where the stops stand on both sides. */
+  & [data-way] {
+    display: none;
+  }
+  /* The burger rolls behind the devices here and still over the pin. */
+  & > li[data-wide] {
+    z-index: auto;
+  }
+  & > li[data-wide] :is([data-pin], [data-say]) {
+    position: relative;
+    z-index: 1;
+  }
+  & > li[data-wide] [data-show] {
+    position: relative;
+    z-index: 3;
+    grid-column: 1 / -1;
+  }
   @media (min-width: 54rem) {
     & > li {
       grid-template-columns: minmax(0, 1fr) clamp(76px, 9vw, 120px) minmax(0, 1fr);
@@ -2226,6 +2243,32 @@
     }
     & > li:nth-child(even) [data-show] {
       grid-column: 3;
+    }
+    & [data-way] {
+      display: block;
+      grid-row: 1;
+      grid-column: 2;
+      align-self: end;
+      justify-self: center;
+    }
+    & [data-way='start'] {
+      align-self: start;
+    }
+    /* A wide stop: the words on top, the devices under them over the whole width. */
+    & > li[data-wide] {
+      --mix-cols: minmax(0, 1fr) clamp(88px, 9vw, 112px) 224px;
+      grid-template-columns: var(--mix-cols);
+      row-gap: 32px;
+    }
+    & > li[data-wide] [data-say] {
+      grid-column: 1;
+    }
+    & > li[data-wide] [data-show] {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    & > li[data-wide] [data-way] {
+      grid-row: 2;
     }
   }
 }
@@ -2330,21 +2373,35 @@
     }
   }
 }
-/* A laptop with a small phone at its corner; the line under the laptop starts after the phone. */
+/* A big laptop with its phone, side by side, so both can be read. The road runs down the space between them. */
 @utility land-mix {
-  position: relative;
-  padding-bottom: 26px;
-  & > :last-child {
-    position: absolute;
-    bottom: 0;
-    left: -1%;
-    z-index: 3;
-    width: 27%;
-    rotate: -3deg;
+  display: grid;
+  gap: 32px;
+  /* On a phone the laptop goes past the page's own edges, and its line starts after the road. */
+  & > :first-child {
+    width: auto;
+    margin-inline: -16px;
   }
   & [data-caption] {
-    margin-right: 3%;
-    margin-left: 33%;
+    margin-left: 66px;
+  }
+  & > :last-child {
+    justify-self: center;
+    width: 224px;
+  }
+  @media (min-width: 54rem) {
+    grid-template-columns: var(--mix-cols);
+    gap: 0;
+    align-items: start;
+    & > :first-child {
+      margin-inline: 0;
+    }
+    & [data-caption] {
+      margin-left: 5%;
+    }
+    & > :last-child {
+      grid-column: 3;
+    }
   }
 }
 /* The corner frame over the poster's QR, with a line that scans it. */
