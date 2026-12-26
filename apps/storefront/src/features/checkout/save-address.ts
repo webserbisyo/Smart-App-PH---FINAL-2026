@@ -1,7 +1,9 @@
-import { sameAddress, type CustomerAddress, type LastAddress } from '@smartapp/core';
-
-// The API keeps at most this many addresses per member.
-const ACCOUNT_ADDRESSES = 10;
+import {
+  MEMBER_ADDRESSES_MAX,
+  sameAddress,
+  type CustomerAddress,
+  type LastAddress,
+} from '@smartapp/core';
 
 /**
  * The address of a placed delivery as it goes on the member's account (T215), or null when it is there
@@ -12,7 +14,7 @@ export function addressToSave(
   address: LastAddress,
   id: string,
 ): CustomerAddress | null {
-  if (saved.length >= ACCOUNT_ADDRESSES || saved.some((place) => sameAddress(place, address)))
+  if (saved.length >= MEMBER_ADDRESSES_MAX || saved.some((place) => sameAddress(place, address)))
     return null;
   return {
     id,
@@ -23,5 +25,6 @@ export function addressToSave(
     landmark: address.landmark || null,
     spot: address.spot,
     zoneId: address.zoneId,
+    isDefault: false,
   };
 }

@@ -13,6 +13,8 @@ export interface CallerUser {
   aal2?: boolean | undefined;
   // This login came from an email code rather than a password (Supabase's amr), T135.
   viaCode?: boolean | undefined;
+  // When that code was typed, in milliseconds (T217): minutes later it still proves the email is theirs.
+  codeAt?: number | undefined;
 }
 
 /** The caller's shop, from tenant_members (rule 12: never from the URL or body). */

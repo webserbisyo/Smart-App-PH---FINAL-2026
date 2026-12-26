@@ -211,6 +211,7 @@ export class MemberAccounts {
         landmark: a.landmark,
         spot: a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : null,
         zoneId: a.zoneId,
+        isDefault: a.isDefault,
       }),
     );
   }

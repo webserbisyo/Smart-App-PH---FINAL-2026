@@ -178,6 +178,48 @@ export class MemberPins {
     };
   }
 
+  // ---- The member's own changes (T217) ----------------------------------------------------------
+
+  /** Whether the member has a PIN of their own that is not off. */
+  async hasOwn(memberId: string): Promise<boolean> {
+    const [pin] = await this.db.tx
+      .select({ kind: memberPins.kind, offAt: memberPins.offAt })
+      .from(memberPins)
+      .where(this.pinOf(memberId));
+    return this.vault.ready && pin?.kind === 'own' && pin.offAt === null;
+  }
+
+  /** Checks a logged-in member's own PIN with the same limits as Log in. Runs its own transactions. */
+  async proveOwn(shopId: string, memberId: string, typed: string): Promise<boolean> {
+    this.needVault();
+    const scope = { userId: null, shopId, role: 'api' } as const;
+    const pinHash = await this.db.run(scope, async () => {
+      const [pin] = await this.db.tx
+        .select()
+        .from(memberPins)
+        .where(this.pinOf(memberId))
+        .for('update');
+      const next = pin?.kind === 'own' ? countPinTry(triesOf(pin), new Date()) : null;
+      if (!pin || !next) return null;
+      await this.db.tx.update(memberPins).set(next).where(this.pinOf(memberId));
+      return pin.pinHash;
+    });
+    if (!pinHash || !(await this.vault.matches(shopId, memberId, typed, pinHash))) return false;
+    await this.db.run(scope, () => this.takeBack(memberId, true));
+    return true;
+  }
+
+  /** The member's own new PIN: every phone logged in with the old one is signed out, this one stays. */
+  async changeOwn(memberId: string, pin: string): Promise<NewMemberSession> {
+    this.needVault();
+    const problem = pinProblem(pin, await this.pinLength());
+    if (problem === 'length') throw new ApiFailure('invalid_input', 422);
+    if (problem === 'easy') throw new ApiFailure('pin_too_easy', 422);
+    await this.setPin(memberId, 'own', pin);
+    await this.log(memberId, 'own_pin', 'member');
+    return this.sessions.start(memberId, 'member');
+  }
+
   // ---- The shop's side -------------------------------------------------------------------------
 
   async pinLength(): Promise<PinLength> {

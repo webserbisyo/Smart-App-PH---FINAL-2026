@@ -6,6 +6,9 @@ import {
   countPinTry,
   EditMemberInputSchema,
   formatPhPhone,
+  MyDetailsInputSchema,
+  MyEmailInputSchema,
+  MyPinInputSchema,
   isEasyPin,
   memberCodeMatches,
   normaliseMemberCode,
@@ -23,6 +26,11 @@ import {
   type ErrorCode,
   type MemberChange,
   type MemberChangeBy,
+  type MemberProof,
+  type MyDetailsInput,
+  type MyEmailInput,
+  type MyLogin,
+  type MyPinInput,
   type PinLoginInput,
   type PinLoginResult,
   type PinSettings,
@@ -43,6 +51,8 @@ export interface MemberPinsMockOptions {
   fail: (code: ErrorCode, status?: number, fieldErrors?: Record<string, string[]>) => never;
   /** The customer on this phone is this member now. */
   signIn: (member: MemberRecord) => void;
+  /** Throws unless this is the code just sent to that email. */
+  checkCode: (email: string, code: string) => void;
   persist: () => void;
 }
 
@@ -113,7 +123,70 @@ export function createMemberPinsMock(options: MemberPinsMockOptions) {
     member.byCustomer = true;
   }
 
+  /** A new mobile or PIN: the member's own PIN, or a code from the email on the card. */
+  function prove(member: MemberRecord, proof: MemberProof | null): void {
+    if (!proof) fail('confirm_needed', 409);
+    if ('pin' in proof) {
+      const own = member.pin?.kind === 'own' ? member.pin : null;
+      const counted = own ? countPinTry(own.tries, now()) : null;
+      if (!own || !counted) fail('pin_wrong', 422);
+      const ok = own.value === proof.pin;
+      own.tries = ok ? takeBackPinTry(counted, true) : counted;
+      persist();
+      if (!ok) fail('pin_wrong', 422);
+      return;
+    }
+    const email = memberEmail(member);
+    if (!email) fail('invalid_code', 422);
+    options.checkCode(email, proof.code);
+  }
+
   return {
+    myLogin: (member: MemberRecord): MyLogin => ({
+      hasPin: member.pin?.kind === 'own' && member.pin.tries.offAt === null,
+      pinLength: settingsOf(member.slug).length,
+      confirmed: false,
+    }),
+
+    saveMine(member: MemberRecord, input: MyDetailsInput): MemberRecord {
+      const body = MyDetailsInputSchema.parse(input);
+      const phone = phoneOf(body.phone);
+      if (phone !== member.phone) prove(member, body.proof);
+      saveDetails(member, { name: body.name, phone }, 'member');
+      persist();
+      return member;
+    },
+
+    saveMyEmail(s: ShopState, member: MemberRecord, input: MyEmailInput): MemberRecord {
+      const body = MyEmailInputSchema.parse(input);
+      const email = body.email.trim().toLowerCase();
+      options.checkCode(email, body.code);
+      freeEmail(s, email, member);
+      if (email !== memberEmail(member)) log(member, 'email', 'member');
+      // Sample data finds a member by this key, so what points at it moves along.
+      for (const order of s.orders) {
+        if (order.memberEmail === member.email) order.memberEmail = email;
+      }
+      member.email = email;
+      delete member.contactEmail;
+      member.addedByShop = false;
+      member.byCustomer = true;
+      signIn(member);
+      return member;
+    },
+
+    saveMyPin(member: MemberRecord, input: MyPinInput): void {
+      const body = MyPinInputSchema.parse(input);
+      prove(member, body.proof);
+      const problem = pinProblem(body.pin, settingsOf(member.slug).length);
+      if (problem === 'length') fail('invalid_input', 422);
+      if (problem === 'easy') fail('pin_too_easy', 422);
+      member.pin = { kind: 'own', value: body.pin, until: null, tries: NO_TRIES };
+      member.byCustomer = true;
+      log(member, 'own_pin', 'member');
+      persist();
+    },
+
     getSettings: (slug: string): PinSettings => settingsOf(slug),
 
     saveSettings(slug: string, input: PinSettings): PinSettings {

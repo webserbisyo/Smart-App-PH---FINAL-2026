@@ -30,6 +30,14 @@ function passwordUsed(amr: unknown): boolean {
   return Array.isArray(amr) && amr.some((m) => isRecord(m) && m['method'] === 'password');
 }
 
+/** When the person typed this login's email code; a renewed token keeps the first time. */
+function codeTime(amr: unknown): number | undefined {
+  if (!Array.isArray(amr)) return undefined;
+  const otp = amr.find((m) => isRecord(m) && m['method'] === 'otp');
+  const at = isRecord(otp) ? otp['timestamp'] : undefined;
+  return typeof at === 'number' ? at * 1000 : undefined;
+}
+
 /** The phone's address as Express sees it (trust proxy set from TRUST_PROXY_HOPS in main.ts). */
 export function clientInfo(req: Request): ClientInfo {
   return { ip: req.ip ?? null };
@@ -77,6 +85,7 @@ export class SessionService {
         demoOwner: typeof appMeta['demo_shop'] === 'string',
         aal2: payload['aal'] === 'aal2',
         viaCode: !passwordUsed(payload['amr']),
+        codeAt: codeTime(payload['amr']),
       };
     } catch (error) {
       // A project still signing with the shared secret has no public key: ask Supabase instead.

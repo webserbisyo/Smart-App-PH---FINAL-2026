@@ -69,6 +69,10 @@ export function lazyShopAdapters(load: () => Promise<ShopAdapters>): ShopAdapter
     verifyCustomerCode: async (input) => (await real()).customerAuth.verifyCustomerCode(input),
     loginWithPin: async (input) => (await real()).customerAuth.loginWithPin(input),
     setUpPin: async (input) => (await real()).customerAuth.setUpPin(input),
+    getMyLogin: async (input) => (await real()).customerAuth.getMyLogin(input),
+    saveMyDetails: async (input) => (await real()).customerAuth.saveMyDetails(input),
+    saveMyEmail: async (input) => (await real()).customerAuth.saveMyEmail(input),
+    saveMyPin: async (input) => (await real()).customerAuth.saveMyPin(input),
     signOutCustomer: async () => (await real()).customerAuth.signOutCustomer(),
   };
 

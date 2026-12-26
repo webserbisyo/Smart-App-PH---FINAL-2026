@@ -1546,7 +1546,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const member = currentMember(s);
         if (!member) fail('not_signed_in', 401);
         const parsed = CustomerAddressSchema.parse(address);
-        member.addresses = [...member.addresses.filter((a) => a.id !== parsed.id), parsed];
+        const others = member.addresses.map((a) =>
+          a.id === parsed.id ? parsed : parsed.isDefault ? { ...a, isDefault: false } : a,
+        );
+        member.addresses = others.includes(parsed) ? others : [...others, parsed];
         member.byCustomer = true;
         persist();
         return member.addresses;
@@ -1611,7 +1614,22 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       state.session = { email: member.email, verifiedAt: now().toISOString() };
       persist();
     },
+    checkCode: (email, code) => checkCode(email, code),
   });
+
+  function meOf(slug: string): MemberRecord {
+    const member = currentMember(requireShop(slug));
+    if (!member) fail('not_signed_in', 401);
+    return member;
+  }
+
+  function checkCode(email: string, code: string): void {
+    const record = state.codes[email];
+    if (!record) fail('invalid_code', 400);
+    if (now().getTime() - new Date(record.issuedAt).getTime() > CODE_MINUTES * 60_000)
+      fail('code_expired', 400);
+    if (code.replace(/\s/g, '') !== MOCK_CODE) fail('invalid_code', 400);
+  }
 
   const customerAuth: DataAdapters['customerAuth'] = {
     sendCustomerCode: ({ email }) =>
@@ -1639,11 +1657,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     verifyCustomerCode: ({ email, code }) =>
       run('auth', () => {
         const key = email.trim().toLowerCase();
-        const record = state.codes[key];
-        if (!record) fail('invalid_code', 400);
-        if (now().getTime() - new Date(record.issuedAt).getTime() > CODE_MINUTES * 60_000)
-          fail('code_expired', 400);
-        if (code.replace(/\s/g, '') !== MOCK_CODE) fail('invalid_code', 400);
+        checkCode(key, code);
         state.session = { email: key, verifiedAt: now().toISOString() };
         persist();
         return { email: key };
@@ -1656,6 +1670,20 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       run('auth', () => {
         const s = requireShop(slug);
         return accountFor(s, pins.setUp(s, input));
+      }),
+
+    getMyLogin: ({ slug }) => run('account', () => pins.myLogin(meOf(slug))),
+    saveMyDetails: ({ slug, ...input }) =>
+      run('account', () => accountFor(requireShop(slug), pins.saveMine(meOf(slug), input))),
+    saveMyEmail: ({ slug, ...input }) =>
+      run('account', () => {
+        const s = requireShop(slug);
+        return accountFor(s, pins.saveMyEmail(s, meOf(slug), input));
+      }),
+    saveMyPin: ({ slug, ...input }) =>
+      run('account', () => {
+        pins.saveMyPin(meOf(slug), input);
+        return { ok: true } as const;
       }),
 
     signOutCustomer: () =>

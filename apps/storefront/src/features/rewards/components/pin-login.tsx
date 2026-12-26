@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import {
   shopErrorWords,
   isEasyPin,
@@ -12,17 +11,12 @@ import {
   type PinLoginResult,
 } from '@smartapp/core';
 import { errorCodeOf, usePinLogin, usePinSetup } from '@smartapp/data';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@smartapp/ui/components/field';
+import { Field, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from '@smartapp/ui/components/input-group';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { AsyncButton } from '@smartapp/ui/compositions/async-button';
 import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
+import { PinField } from './pin-field';
 
 const W = pinLoginWords;
 const J = words.join;
@@ -71,64 +65,6 @@ interface PinLoginProps {
   // The member code from the shop's link or QR.
   card: string;
   onSetup: (setup: Setup) => void;
-}
-
-/** A PIN the customer types: dots, the number keys on a phone, and a button to look at it. */
-function PinField({
-  id,
-  label,
-  value,
-  onChange,
-  error,
-  hint,
-  autoComplete,
-  length = 6,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | null | undefined;
-  hint?: string | undefined;
-  autoComplete: 'current-password' | 'new-password';
-  length?: number | undefined;
-}) {
-  const [shown, setShown] = useState(false);
-  return (
-    <Field data-invalid={error ? 'true' : undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <InputGroup className="h-11 rounded-xl">
-        <InputGroupInput
-          id={id}
-          type={shown ? 'text' : 'password'}
-          inputMode="numeric"
-          autoComplete={autoComplete}
-          maxLength={length}
-          value={value}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-          className="text-base tracking-widest"
-        />
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            size="icon-sm"
-            aria-label={shown ? W.hide : W.show}
-            aria-pressed={shown}
-            className="size-11 text-muted-foreground"
-            onClick={() => setShown(!shown)}
-          >
-            {shown ? <EyeOffIcon /> : <EyeIcon />}
-          </InputGroupButton>
-        </InputGroupAddon>
-      </InputGroup>
-      {error ? (
-        <FieldError id={`${id}-error`}>{error}</FieldError>
-      ) : hint ? (
-        <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>
-      ) : null}
-    </Field>
-  );
 }
 
 /**

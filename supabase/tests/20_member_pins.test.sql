@@ -1,7 +1,7 @@
 -- Members added by the shop and PIN login (T216).
 begin;
 grant usage on schema extensions to app_api, app_admin;
-select plan(20);
+select plan(22);
 
 insert into public.tenants (id, slug, name, kind, stage, price_monthly) values
   ('aaaaaaaa-1111-0000-0000-000000000000', 'kanto-smash', 'Kanto Smash', 'food', 'setting_up', 39900),
@@ -86,6 +86,17 @@ select throws_ok(
 select throws_ok(
   $$ delete from public.member_changes $$,
   '42501', NULL, 'nor deleted from'
+);
+
+select lives_ok(
+  $$ insert into public.member_addresses (tenant_id, member_id, label, address_line, is_default) values
+    ('aaaaaaaa-1111-0000-0000-000000000000', 'aaaaaaaa-0e00-0000-0000-000000000000', 'Home', '12 Mabini St', true),
+    ('aaaaaaaa-1111-0000-0000-000000000000', 'aaaaaaaa-0e00-0000-0000-000000000000', 'Work', '88 Rizal Ave', false) $$,
+  'a member picks a default address'
+);
+select throws_ok(
+  $$ update public.member_addresses set is_default = true $$,
+  '23505', NULL, 'only one default address per member'
 );
 
 -- Another shop.

@@ -1,6 +1,7 @@
 import { createHash, randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  MEMBER_ADDRESSES_MAX,
   normalisePhPhone,
   OwnerAvatarSchema,
   pushWords,
@@ -35,7 +36,6 @@ import { PushSender } from '../push/push-sender.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { ShopReader } from './shop-reader.js';
 
-const MAX_ADDRESSES = 10;
 const CLAIM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // The welcome push lives an hour on the push service while the phone is off.
 const WELCOME_TTL_SECONDS = 3600;
@@ -267,7 +267,22 @@ export class MembersService {
       lat: address.spot?.lat ?? null,
       lng: address.spot?.lng ?? null,
       zoneId: uuidOrNull(address.zoneId ?? undefined),
+      isDefault: address.isDefault,
     };
+    // One at a time per member, so two phones never pass the limit or leave two defaults.
+    await this.db.tx.execute(sql`
+      select 1 from public.members where tenant_id = ${this.db.shopId} and id = ${member.id}::uuid for update`);
+    if (address.isDefault) {
+      await this.db.tx
+        .update(memberAddresses)
+        .set({ isDefault: false })
+        .where(
+          and(
+            eq(memberAddresses.tenantId, this.db.shopId),
+            eq(memberAddresses.memberId, member.id),
+          ),
+        );
+    }
     const id = uuidOrNull(address.id);
     const updated = id
       ? await this.db.tx
@@ -284,7 +299,7 @@ export class MembersService {
       : [];
     if (updated.length === 0) {
       const list = await this.accounts.addresses(member.id);
-      if (list.length >= MAX_ADDRESSES) throw new ApiFailure('invalid_input', 422);
+      if (list.length >= MEMBER_ADDRESSES_MAX) throw new ApiFailure('invalid_input', 422);
       await this.db.tx
         .insert(memberAddresses)
         .values({ tenantId: this.db.shopId, memberId: member.id, ...values });

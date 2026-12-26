@@ -1358,6 +1358,8 @@ export const words = {
         'That didn’t match. Check your number and PIN. After 5 wrong tries, wait 15 minutes or ask the shop for a new PIN.',
       pin_needs_code: 'More than one card uses this number. Type your member code instead.',
       pin_too_easy: 'That PIN is easy to guess. Pick another one.',
+      pin_wrong: 'That PIN is not right. After 5 wrong tries, wait 15 minutes.',
+      confirm_needed: 'Type your PIN or an email code to save this.',
       pin_unavailable: 'PIN login isn’t ready yet. Use an email code for now.',
       member_email_taken: 'Another member already uses this email.',
     },

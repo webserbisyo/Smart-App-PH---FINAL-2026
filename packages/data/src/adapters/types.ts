@@ -3,6 +3,10 @@
 import type {
   AddMemberInput,
   EditMemberInput,
+  MyDetailsInput,
+  MyEmailInput,
+  MyLogin,
+  MyPinInput,
   PinLoginInput,
   PinLoginResult,
   PinSettings,
@@ -246,6 +250,11 @@ export interface CustomerAuthAdapter {
   // T216: a PIN opens one card at one shop. A starter PIN answers `setup`, and setUpPin finishes it.
   loginWithPin(input: PinLoginInput & { slug: string }): Promise<PinLoginResult>;
   setUpPin(input: PinSetupInput & { slug: string }): Promise<MemberAccount>;
+  // T217, Account › Edit details: what a new mobile or PIN asks for, then each change.
+  getMyLogin(input: { slug: string }): Promise<MyLogin>;
+  saveMyDetails(input: MyDetailsInput & { slug: string }): Promise<MemberAccount>;
+  saveMyEmail(input: MyEmailInput & { slug: string }): Promise<MemberAccount>;
+  saveMyPin(input: MyPinInput & { slug: string }): Promise<{ ok: true }>;
 }
 
 export interface OwnerOrdersAdapter {

@@ -117,6 +117,9 @@ export const ErrorCode = [
   'member_email_taken',
   'member_phone_shared',
   'member_email_linked',
+  // A member changing their own mobile or PIN (T217)
+  'pin_wrong',
+  'confirm_needed',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

@@ -1,12 +1,12 @@
 -- Members the shop adds by hand, and logging in with a PIN (T216, plan approved by the founder 2026-12-26).
--- Additive: two columns on shop_settings, three new tables, and one relaxed check on members. Every shop starts
+-- Additive: two columns on shop_settings, one on member_addresses, three new tables, and one relaxed check on members. Every shop starts
 -- with 4-digit PINs and a random starter PIN; nobody has a PIN until a shop adds a member or resets one.
 --
 -- A PIN belongs to one member card at one shop. It is never a Supabase password: those are global, so one shop
 -- could set a password that opens the same person's card at another shop.
 --
 -- Rollback (if ever needed, a new migration, never an edit of this one): drop member_changes, member_sessions
--- and member_pins, drop the two shop_settings columns, and put back the email check once every member without
+-- and member_pins, drop the two shop_settings columns and member_addresses.is_default, and put back the email check once every member without
 -- an email has been removed.
 
 -- A shop may know a customer only by mobile number.
@@ -90,3 +90,7 @@ create index member_changes_by_user on public.member_changes (by_user_id);
 
 select private.apply_shop_rls('public.member_changes');
 grant select, insert on public.member_changes to app_api, app_admin;
+
+-- The address checkout starts with, picked by the member. None picked: the newest one.
+alter table public.member_addresses add column is_default boolean not null default false;
+create unique index member_addresses_one_default on public.member_addresses (member_id) where is_default;

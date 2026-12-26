@@ -519,14 +519,14 @@ isOneToOne: false
                   ]
                 },"member_addresses": {
                   Row: {
-                    "address_line": string,"created_at": string,"floor": string | null,"house_no": string | null,"id": string,"label": string,"landmark": string | null,"lat": number | null,"lng": number | null,"member_id": string,"tenant_id": string,"zone_id": string | null
+                    "address_line": string,"created_at": string,"floor": string | null,"house_no": string | null,"id": string,"is_default": boolean,"label": string,"landmark": string | null,"lat": number | null,"lng": number | null,"member_id": string,"tenant_id": string,"zone_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line": string,"created_at"?: string,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"label": string,"landmark"?: string | null,"lat"?: number | null,"lng"?: number | null,"member_id": string,"tenant_id": string,"zone_id"?: string | null
+                    "address_line": string,"created_at"?: string,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"is_default"?: boolean,"label": string,"landmark"?: string | null,"lat"?: number | null,"lng"?: number | null,"member_id": string,"tenant_id": string,"zone_id"?: string | null
                   }
                   Update: {
-                    "address_line"?: string,"created_at"?: string,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"label"?: string,"landmark"?: string | null,"lat"?: number | null,"lng"?: number | null,"member_id"?: string,"tenant_id"?: string,"zone_id"?: string | null
+                    "address_line"?: string,"created_at"?: string,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"is_default"?: boolean,"label"?: string,"landmark"?: string | null,"lat"?: number | null,"lng"?: number | null,"member_id"?: string,"tenant_id"?: string,"zone_id"?: string | null
                   }
                   Relationships: [
                     {

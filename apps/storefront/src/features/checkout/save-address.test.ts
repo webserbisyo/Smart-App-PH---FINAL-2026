@@ -19,6 +19,7 @@ const kept: CustomerAddress = {
   landmark: 'Beside the bank',
   spot: null,
   zoneId: 'zone-a',
+  isDefault: false,
 };
 
 describe('addressToSave', () => {
@@ -29,6 +30,7 @@ describe('addressToSave', () => {
       label: '12 Mabini St',
       houseNo: null,
       floor: null,
+      isDefault: false,
     });
   });
 

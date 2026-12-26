@@ -7,6 +7,7 @@ import { MemberDetailSchema } from './members.js';
 
 export const PinLengthSchema = z.union([z.literal(PIN_LENGTHS[0]), z.literal(PIN_LENGTHS[1])]);
 const PinSchema = z.string().regex(/^(\d{4}|\d{6})$/);
+const EmailCodeSchema = z.string().regex(/^\d{6}$/);
 
 // How this shop gives PINs: the length, and one starter PIN for everyone or a random one each.
 export const PinSettingsSchema = z
@@ -75,3 +76,35 @@ export const PinSetupInputSchema = z.object({
   agreed: z.literal(true),
 });
 export type PinSetupInput = z.infer<typeof PinSetupInputSchema>;
+
+// ---- The member changes their own card (Account › Edit details, T217) ----
+
+// Proof it is them, for a new mobile or PIN: their PIN, or a code sent to the email on the card.
+export const MemberProofSchema = z.union([
+  z.object({ pin: PinSchema }).strict(),
+  z.object({ code: EmailCodeSchema }).strict(),
+]);
+export type MemberProof = z.infer<typeof MemberProofSchema>;
+
+export const MyLoginSchema = z.object({
+  // They have a PIN of their own that works now.
+  hasPin: z.boolean(),
+  pinLength: PinLengthSchema,
+  // This phone logged in with an email code minutes ago, so nothing more is asked.
+  confirmed: z.boolean(),
+});
+export type MyLogin = z.infer<typeof MyLoginSchema>;
+
+export const MyDetailsInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone: z.string().trim().min(1).max(20),
+  // Only a changed mobile needs it.
+  proof: MemberProofSchema.nullable(),
+});
+export type MyDetailsInput = z.infer<typeof MyDetailsInputSchema>;
+
+export const MyEmailInputSchema = z.object({ email: CustomerEmailSchema, code: EmailCodeSchema });
+export type MyEmailInput = z.infer<typeof MyEmailInputSchema>;
+
+export const MyPinInputSchema = z.object({ pin: PinSchema, proof: MemberProofSchema.nullable() });
+export type MyPinInput = z.infer<typeof MyPinInputSchema>;

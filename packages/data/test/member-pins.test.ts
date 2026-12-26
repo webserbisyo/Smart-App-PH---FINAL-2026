@@ -79,4 +79,52 @@ describe('members the shop adds and PIN login on sample data (T216)', () => {
     const result = await customerAuth.loginWithPin({ slug: SLUG, who, pin: DEMO_STARTER_PIN });
     expect(result.step).toBe('setup');
   });
+
+  it('lets a member change their mobile, email, PIN and default address (T217)', async () => {
+    const { ownerMembers, customerAuth, storefront } = shop();
+    const made = await ownerMembers.addMember(typed);
+    const slug = SLUG;
+    const who = made.member.memberCode ?? '';
+    await customerAuth.loginWithPin({ slug, who, pin: made.pin });
+    await customerAuth.setUpPin({
+      slug,
+      name: 'Aling Nena',
+      phone: typed.phone,
+      pin: '7294',
+      agreed: true,
+    });
+
+    const move = { slug, name: 'Nena', phone: '0917 555 4200' };
+    expect(await errorCode(customerAuth.saveMyDetails({ ...move, proof: null }))).toBe(
+      'confirm_needed',
+    );
+    expect(await errorCode(customerAuth.saveMyDetails({ ...move, proof: { pin: '1111' } }))).toBe(
+      'pin_wrong',
+    );
+    await customerAuth.saveMyDetails({ ...move, proof: { pin: '7294' } });
+
+    const email = 'nena@example.com';
+    const { devCode } = await customerAuth.sendCustomerCode({ email });
+    const code = devCode ?? '';
+    const changed = await customerAuth.saveMyEmail({ slug, email, code });
+    expect(changed).toMatchObject({ name: 'Nena', phone: '+639175554200', email });
+
+    // The email on the card now proves it is them.
+    await customerAuth.saveMyPin({ slug, pin: '8305', proof: { code } });
+    expect(await customerAuth.loginWithPin({ slug, who, pin: '8305' })).toEqual({ step: 'in' });
+
+    const place = {
+      label: 'Home',
+      addressLine: '12 Mabini St',
+      houseNo: null,
+      floor: null,
+      landmark: null,
+      spot: null,
+      zoneId: null,
+      isDefault: true,
+    };
+    await storefront.saveAddress({ slug, address: { ...place, id: 'a' } });
+    const list = await storefront.saveAddress({ slug, address: { ...place, id: 'b' } });
+    expect(list.map((a) => a.isDefault)).toEqual([false, true]);
+  });
 });

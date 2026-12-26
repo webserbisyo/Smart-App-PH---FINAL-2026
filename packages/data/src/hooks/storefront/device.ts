@@ -224,7 +224,11 @@ export function useCheckoutDraft(slug: string) {
 export function useLastAddress(slug: string) {
   const storage = getDeviceStorage();
   const address = useDeviceEntry(storage.lastAddress, slug).value;
-  return { address, save: (next: LastAddress) => storage.lastAddress.write(slug, next) };
+  return {
+    address,
+    save: (next: LastAddress) => storage.lastAddress.write(slug, next),
+    clear: () => storage.lastAddress.remove(slug),
+  };
 }
 
 export function useOrderType(slug: string) {

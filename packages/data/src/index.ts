@@ -22,6 +22,7 @@ export * from './hooks/storefront/qk';
 export * from './hooks/storefront/device';
 export * from './hooks/storefront/account-actions';
 export * from './hooks/storefront/pin';
+export * from './hooks/storefront/my-details';
 export * from './hooks/storefront/queries';
 export * from './hooks/storefront/news';
 export * from './hooks/storefront/provider';

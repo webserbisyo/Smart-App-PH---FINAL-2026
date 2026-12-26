@@ -11,6 +11,8 @@ export const qk = {
   myOrders: (slug: string, tokens: readonly string[]) =>
     ['storefront', slug, 'my-orders', tokens] as const,
   account: (slug: string) => ['storefront', slug, 'account'] as const,
+  // T217: what changing the mobile or PIN asks for. Under `account`, so it refreshes with it.
+  myLogin: (slug: string) => ['storefront', slug, 'account', 'login'] as const,
   pushKey: () => ['storefront', 'push-key'] as const,
   // T145: this phone and the shop's pushes, and whether it follows one order (read from the server).
   pushAll: (slug: string) => ['storefront', slug, 'push'] as const,

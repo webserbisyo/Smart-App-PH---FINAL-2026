@@ -23,6 +23,7 @@ import { mapLimit } from '../push/push-delivery.service.js';
 import { orderNoText } from '../push/push-messages.js';
 import { EmailCounter } from './email-counter.js';
 import { EmailSender, type EmailMessage, type EmailResult } from './email-sender.js';
+import { escapeHtml } from './escape-html.js';
 
 const ADMIN: TxScope = { userId: null, shopId: null, role: 'admin' };
 const MAX_ATTEMPTS = 4;
@@ -409,13 +410,4 @@ function platformMessage(
     default:
       return null;
   }
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }

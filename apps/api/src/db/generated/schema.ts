@@ -878,6 +878,7 @@ export const memberAddresses = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    isDefault: boolean('is_default').default(false).notNull(),
   },
   (table) => [
     check(
@@ -924,6 +925,9 @@ export const memberAddresses = pgTable(
       table.tenantId.asc().nullsLast().op('uuid_ops'),
     ),
     index('member_addresses_zone').using('btree', table.zoneId.asc().nullsLast().op('uuid_ops')),
+    uniqueIndex('member_addresses_one_default')
+      .using('btree', table.memberId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`is_default`),
   ],
 );
 

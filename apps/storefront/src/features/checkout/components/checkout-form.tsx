@@ -64,6 +64,7 @@ import type { PrinterSlip, PrinterState } from './order-printer';
 
 // The printer (a dialog) loads when the page is idle, or when Place order is pressed before that
 // (decision R49).
+const KeepDetails = dynamic(() => import('./keep-details'));
 const OrderPrinter = dynamic(() => import('./order-printer').then((m) => m.OrderPrinter), {
   ssr: false,
 });
@@ -202,6 +203,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
 
   // Client idempotency key (stable across manual retries)
   const clientKeyRef = useRef<string>(generateClientKey());
+  // Saves a new name to the account too, when the member ticked it (T217).
+  const keepRef = useRef<(() => void) | null>(null);
 
   // Error feedback state
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -533,6 +536,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
 
       // The slip finishes printing, then the receipt opens (already in the cache, so no skeleton).
       placedTokenRef.current = placed.token;
+      keepRef.current?.();
       // The address goes on the account for the next phone (T215). It never holds up the order.
       if (member && orderType === 'delivery')
         void import('../save-address').then(({ addressToSave }) => {
@@ -791,6 +795,17 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
         onLeave={showWhoError}
         rememberMe={rememberMe}
         onRememberMeChange={setRememberMe}
+        keep={
+          member && (keptName || keptPhone || keptEmail) ? (
+            <KeepDetails
+              slug={slug}
+              member={member}
+              name={keptName}
+              contact={Boolean(keptPhone || keptEmail)}
+              placedRef={keepRef}
+            />
+          ) : null
+        }
         errors={fieldErrors}
       />
 
