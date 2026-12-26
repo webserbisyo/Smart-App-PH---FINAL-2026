@@ -34,6 +34,9 @@ export const CheckoutDraftSchema = z.object({
   note: z.string().max(NOTE_MAX * 2),
   scheduledAt: IsoDateTimeSchema.nullable(),
   useReward: z.boolean(),
+  // The member who typed these details (T215): a member's changes for one order never show to anyone else
+  // on this phone. None for a guest, and in older drafts.
+  memberCode: z.string().max(16).nullable().optional(),
 });
 export type CheckoutDraft = z.infer<typeof CheckoutDraftSchema>;
 

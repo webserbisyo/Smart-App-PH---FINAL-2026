@@ -15,6 +15,7 @@ import {
   emailOk,
   problemBlock,
   resolvePaymentOptions,
+  startDetails,
 } from './checkout-rules';
 
 function makePayment(
@@ -349,5 +350,34 @@ describe('problemBlock', () => {
   it('blocks a reward or order type the shop cannot take', () => {
     expect(at('reward_unavailable')?.canPlace).toBe(false);
     expect(at('fulfillment_unavailable')?.missingField).toBe('type');
+  });
+});
+
+describe('startDetails (T215)', () => {
+  const ana = {
+    name: 'Ana Reyes',
+    phone: '+639171234567',
+    email: 'ana@example.com',
+    memberCode: 'KS-4100',
+  };
+  const blank = { name: '', phone: '', email: '' };
+  const account = { name: 'Ana Reyes', phone: '09171234567', email: 'ana@example.com' };
+
+  it('fills in from the account when picking pickup saved an empty draft first', () => {
+    expect(startDetails(blank, ana)).toEqual(account);
+    expect(startDetails(null, ana)).toEqual(account);
+  });
+
+  it('keeps what the member typed for this order, box by box', () => {
+    const draft = { ...blank, phone: '09998887777', memberCode: 'KS-4100' };
+    expect(startDetails(draft, ana)).toEqual({ ...account, phone: '09998887777' });
+  });
+
+  it('never mixes a guest or another member into the account, or a member into a guest', () => {
+    const ben = { name: 'Ben', phone: '09998887777', email: 'ben@example.com' };
+    expect(startDetails(ben, ana)).toEqual(account);
+    expect(startDetails({ ...ben, memberCode: 'KS-9' }, ana)).toEqual(account);
+    expect(startDetails({ ...ben, memberCode: 'KS-9' }, null)).toEqual(blank);
+    expect(startDetails(ben, null)).toEqual(ben);
   });
 });

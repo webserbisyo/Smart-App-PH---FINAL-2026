@@ -426,6 +426,9 @@ describe('joining, stamps and prizes (phase 6)', () => {
       .expect(200);
     expect(added.body).toHaveLength(1);
     const id: string = added.body[0].id;
+    // The account carries them, so checkout fills in on another phone (T215).
+    const withAddress = await ana.get(`/s/${shop.slug}/me`).expect(200);
+    expect(withAddress.body.addresses).toEqual(added.body);
     const changed = await ana
       .put(`/s/${shop.slug}/me/addresses`)
       .send({ ...added.body[0], label: 'Work' })

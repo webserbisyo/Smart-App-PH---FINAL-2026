@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { MailIcon } from 'lucide-react';
 import { CustomerEmailSchema, errorWords, words } from '@smartapp/core';
 import {
@@ -46,6 +46,9 @@ export function LoginFlow() {
   const verifyCode = useVerifyCode();
   const cardOn = shop.storefront.stampCard.status !== 'off';
 
+  // From checkout (T215): back there once logged in, with the details filled in.
+  const toCheckout = useSearchParams().get('next') === 'checkout';
+
   const [step, setStep] = useState<Step>('email');
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? draft?.email ?? '';
@@ -62,8 +65,9 @@ export function LoginFlow() {
   // Signed in as a member here (already, or right after the code): Rewards, or Account without a card.
   const isMember = Boolean(account.data);
   useEffect(() => {
-    if (isMember) router.replace(`/${slug}/${cardOn ? 'rewards' : 'account'}`);
-  }, [isMember, router, slug, cardOn]);
+    if (!isMember) return;
+    router.replace(`/${slug}/${toCheckout ? 'checkout' : cardOn ? 'rewards' : 'account'}`);
+  }, [isMember, router, slug, cardOn, toCheckout]);
 
   useEffect(() => {
     if (step === 'code') codeRef.current?.focus();

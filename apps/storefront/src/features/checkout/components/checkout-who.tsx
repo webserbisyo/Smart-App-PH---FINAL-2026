@@ -1,6 +1,6 @@
 'use client';
 
-import { normalisePhPhone, words } from '@smartapp/core';
+import { formatPhPhone, normalisePhPhone, words } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Checkbox } from '@smartapp/ui/components/checkbox';
 import {
@@ -12,6 +12,8 @@ import {
 } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
 import { MaskInput } from '@smartapp/ui/components/mask-input';
+import { Button } from '@smartapp/ui/components/button';
+import { LoginLink } from '../../rewards/components/login-link';
 import { CheckoutStep } from './checkout-step';
 
 function Required() {
@@ -24,6 +26,14 @@ function Required() {
 }
 
 interface CheckoutWhoProps {
+  slug: string;
+  /** A member's details come from their account: no Remember me, no log in line (T215). */
+  member: boolean;
+  /** The account's details as one short block with Edit, until the member taps it (T215). */
+  summary: boolean;
+  onEdit: () => void;
+  /** A guest with nothing filled in yet: logging in fills this in. */
+  offerLogin: boolean;
   name: string;
   onNameChange: (val: string) => void;
   phone: string;
@@ -45,6 +55,11 @@ interface CheckoutWhoProps {
  * Who section: Customer details (name, phone mask, optional email, remember me checkbox).
  */
 export function CheckoutWho({
+  slug,
+  member,
+  summary,
+  onEdit,
+  offerLogin,
   name,
   onNameChange,
   phone,
@@ -56,8 +71,49 @@ export function CheckoutWho({
   onLeave,
   errors,
 }: CheckoutWhoProps) {
+  if (summary) {
+    const mobile = normalisePhPhone(phone);
+    return (
+      <CheckoutStep
+        step={2}
+        id="checkout-who"
+        title={words.checkout.whoSection}
+        action={
+          <Button
+            id="checkout-edit-details"
+            type="button"
+            variant="outline"
+            onClick={onEdit}
+            aria-label={words.checkout.editDetailsLabel}
+            className="h-11 rounded-full px-4"
+          >
+            {words.checkout.editDetails}
+          </Button>
+        }
+      >
+        <div id="checkout-who-summary" className="flex min-w-0 flex-col">
+          <p className="font-semibold break-words">{name}</p>
+          <p className="text-sm text-muted-foreground tabular">
+            {mobile.ok ? formatPhPhone(mobile.e164) : phone}
+          </p>
+          {email ? <p className="text-sm break-all text-muted-foreground">{email}</p> : null}
+        </div>
+      </CheckoutStep>
+    );
+  }
   return (
     <CheckoutStep step={2} id="checkout-who" title={words.checkout.whoSection}>
+      {offerLogin ? (
+        <LoginLink
+          slug={slug}
+          text={words.checkout.loginToFill}
+          toCheckout
+          className="-mt-3 justify-start"
+        />
+      ) : null}
+      {member ? (
+        <p className="-mt-2 text-sm text-muted-foreground">{words.checkout.editHint}</p>
+      ) : null}
       <FieldGroup className="gap-4">
         {/* Name: pattern c-input-2 */}
         <Field data-invalid={errors.name ? 'true' : undefined}>
@@ -142,19 +198,21 @@ export function CheckoutWho({
         </Field>
 
         {/* Remember me: pattern c-checkbox-5 */}
-        <Field orientation="horizontal" className="min-h-11 pt-1">
-          <Checkbox
-            id="checkout-remember"
-            checked={rememberMe}
-            onCheckedChange={(checked) => onRememberMeChange(Boolean(checked))}
-          />
-          <FieldContent>
-            <FieldLabel htmlFor="checkout-remember" className="cursor-pointer font-medium">
-              {words.checkout.rememberMe}
-            </FieldLabel>
-            <FieldDescription>{words.checkout.rememberHint}</FieldDescription>
-          </FieldContent>
-        </Field>
+        {member ? null : (
+          <Field orientation="horizontal" className="min-h-11 pt-1">
+            <Checkbox
+              id="checkout-remember"
+              checked={rememberMe}
+              onCheckedChange={(checked) => onRememberMeChange(Boolean(checked))}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor="checkout-remember" className="cursor-pointer font-medium">
+                {words.checkout.rememberMe}
+              </FieldLabel>
+              <FieldDescription>{words.checkout.rememberHint}</FieldDescription>
+            </FieldContent>
+          </Field>
+        )}
       </FieldGroup>
     </CheckoutStep>
   );

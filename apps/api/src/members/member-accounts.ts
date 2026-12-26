@@ -13,10 +13,12 @@ import {
   type MemberAccount,
   type PublicStampCard,
   type RewardClaim,
+  CustomerAddressSchema,
+  type CustomerAddress,
 } from '@smartapp/core';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Db } from '../db/db.service.js';
-import { members, rewardClaims } from '../db/generated/schema.js';
+import { memberAddresses, members, rewardClaims } from '../db/generated/schema.js';
 
 export type MemberRow = typeof members.$inferSelect;
 
@@ -176,7 +178,31 @@ export class MemberAccounts {
         card.status === 'on' &&
         card.rule.welcomeStamps > 0 &&
         !entries.rows.some((e) => e.kind === 'welcome'),
+      addresses: await this.addresses(member.id),
     });
+  }
+
+  /** Saved delivery addresses, oldest first. */
+  async addresses(memberId: string): Promise<CustomerAddress[]> {
+    const rows = await this.db.tx
+      .select()
+      .from(memberAddresses)
+      .where(
+        and(eq(memberAddresses.tenantId, this.db.shopId), eq(memberAddresses.memberId, memberId)),
+      )
+      .orderBy(asc(memberAddresses.createdAt));
+    return rows.map((a) =>
+      CustomerAddressSchema.parse({
+        id: a.id,
+        label: a.label,
+        addressLine: a.addressLine,
+        houseNo: a.houseNo,
+        floor: a.floor,
+        landmark: a.landmark,
+        spot: a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : null,
+        zoneId: a.zoneId,
+      }),
+    );
   }
 
   async claims(memberId: string): Promise<RewardClaim[]> {
