@@ -4,6 +4,7 @@ import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
 import {
   ClaimCancelReasonEnum,
   ClaimStatusEnum,
+  CountedFilterEnum,
   CustomerFilterEnum,
   LedgerKindEnum,
   ManualReasonEnum,
@@ -95,6 +96,8 @@ export const CustomerRowSchema = z.object({
   prizeToGive: z.boolean(),
   // A member's face (T95); null for guests, who show their initials.
   avatar: OwnerAvatarSchema.nullable().default(null),
+  // The shop added them and they have not logged in yet: no email login and no PIN of their own (T218).
+  waiting: z.boolean().default(false),
 });
 export type CustomerRow = z.infer<typeof CustomerRowSchema>;
 
@@ -178,7 +181,9 @@ export const MembersOverviewSchema = z.object({
   guests: z.number().int().min(0),
   // Rewards used and prizes given since the card began.
   rewardsGiven: z.number().int().min(0),
-  counts: z.record(CustomerFilterEnum, z.number().int().min(0)),
+  counts: z.record(CountedFilterEnum, z.number().int().min(0)),
+  // Members the shop added who have not logged in yet (T218).
+  waiting: z.number().int().min(0).default(0),
   // Card progress: index = stamps on the card (the last bar is "goal or more").
   progress: z.array(z.number().int().min(0)),
   prizesToGive: z.number().int().min(0),

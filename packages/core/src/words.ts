@@ -3595,6 +3595,7 @@ export const membersWords = {
     regulars: { label: (n: number) => (n === 1 ? 'Regular' : 'Regulars'), note: () => '' },
     new: { label: () => 'New', note: () => '' },
     guests: { label: (n: number) => (n === 1 ? 'Guest' : 'Guests'), note: () => '' },
+    waiting: { label: () => 'Not logged in', note: () => '' },
   },
   // People who ordered and have no stamp card yet (T194).
   notJoined: {
@@ -3676,6 +3677,7 @@ export const membersWords = {
     quiet: 'Quiet',
     new: 'New',
     guests: 'Guests',
+    waiting: 'Not logged in yet',
   },
   filtersLabel: 'Member groups',
   // The rule written under the picked chip (M11).
@@ -3688,6 +3690,7 @@ export const membersWords = {
     quiet: 'No order in 30 days.',
     new: 'Joined in the last 30 days.',
     guests: 'Ordered without joining. Never merged by mobile number.',
+    waiting: 'You added them and they have not logged in yet. Open one to give a new starter PIN.',
   },
   sort: {
     label: 'Sort members',

@@ -1,11 +1,17 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import {
   AddMemberInputSchema,
+  AddMemberListInputSchema,
+  CheckMemberListInputSchema,
   EditMemberInputSchema,
   PinSettingsSchema,
   type AddMemberInput,
+  type AddMemberListInput,
+  type AddMemberListResult,
+  type CheckMemberListInput,
   type EditMemberInput,
   type MemberDetail,
+  type MemberListCheck,
   type PinSettings,
   type StarterPin,
 } from '@smartapp/core';
@@ -32,6 +38,24 @@ export class MemberCardsController {
   @HttpCode(200)
   addMember(@Body({ schema: AddMemberInputSchema }) body: AddMemberInput): Promise<StarterPin> {
     return this.cards.add(body);
+  }
+
+  @Post('member-list/check')
+  @HttpCode(200)
+  checkMemberList(
+    @Body({ schema: CheckMemberListInputSchema }) body: CheckMemberListInput,
+  ): Promise<MemberListCheck> {
+    return this.cards.checkList(body);
+  }
+
+  // Makes starter PINs for many cards, so the founder's help mode never does it.
+  @Post('member-list')
+  @HttpCode(200)
+  @NotInHelp()
+  addMemberList(
+    @Body({ schema: AddMemberListInputSchema }) body: AddMemberListInput,
+  ): Promise<AddMemberListResult> {
+    return this.cards.addList(body);
   }
 
   @Put('members/:id/details')

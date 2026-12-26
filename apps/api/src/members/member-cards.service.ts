@@ -1,14 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   addMemberWords,
+  formatPhPhone,
   normalisePhPhone,
   type AddMemberInput,
+  type AddMemberListInput,
+  type AddMemberListResult,
+  type CheckMemberListInput,
   type EditMemberInput,
+  type ListedMember,
   type MemberDetail,
+  type MemberListCheck,
   type PinSettings,
   type StarterPin,
 } from '@smartapp/core';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { consents, members, shopSettings, tenants } from '../db/generated/schema.js';
@@ -40,9 +46,7 @@ export class MemberCardsService {
     this.pins.needVault();
     const shopId = this.db.shopId;
     const phone = this.phoneOf(input.phone);
-    await this.db.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`member-add:${shopId}`}, 0))`,
-    );
+    await this.lockAdding();
     if (!input.sharedPhoneOk) {
       const [same] = await this.db.tx
         .select({ id: members.id })
@@ -54,39 +58,57 @@ export class MemberCardsService {
       if (same) throw new ApiFailure('member_phone_shared', 409);
     }
     const email = await this.freeEmail(input.email, null);
-    const [shop] = await this.db.tx
-      .select({ slug: tenants.slug })
-      .from(tenants)
-      .where(eq(tenants.id, shopId));
-    const [member] = await this.db.tx
-      .insert(members)
-      .values({
-        tenantId: shopId,
-        name: input.name.trim(),
-        phone,
-        email,
-        memberCode: await this.accounts.newCode(shop?.slug ?? ''),
-      })
-      .returning();
-    if (!member) throw new ApiFailure('unknown', 500);
-    await this.db.tx.insert(consents).values({
-      tenantId: shopId,
-      memberId: member.id,
-      kind: 'privacy',
-      version: SHOP_ADDED_VERSION,
+    const member = await this.makeCard({
+      name: input.name,
+      phone,
+      email,
+      stamps: input.stamps,
+      slug: await this.slug(),
     });
-    await this.pins.log(member.id, 'added', 'shop');
-    if (input.stamps > 0) {
-      await this.ledger.add({
-        memberId: member.id,
-        kind: 'given',
-        delta: input.stamps,
-        reasonCategory: 'other',
-        privateNote: addMemberWords.stampsNote,
-        byUserId: this.db.scope.userId,
+    return this.withStarter(member.id);
+  }
+
+  /** Who on a pasted list already has a card here, by number or email (T218). Saves nothing. */
+  async checkList(input: CheckMemberListInput): Promise<MemberListCheck> {
+    const people = input.people.map((p) => contactOf(p));
+    const cards = await this.cardsOf(people);
+    return {
+      members: people.flatMap((p, index) => {
+        const name = cards.phones.get(p.phone) ?? (p.email ? cards.emails.get(p.email) : undefined);
+        return name === undefined ? [] : [{ index, name }];
+      }),
+    };
+  }
+
+  /**
+   * One batch of a list: a card and a starter PIN each. A number or email that already has a card is skipped,
+   * never doubled, so sending a batch again after a lost answer is safe. A family's second card is made with
+   * Add member, where the owner sees whose number it is.
+   */
+  async addList(input: AddMemberListInput): Promise<AddMemberListResult> {
+    this.pins.needVault();
+    await this.lockAdding();
+    const cards = await this.cardsOf(input.people.map((p) => contactOf(p)));
+    const slug = await this.slug();
+    const added: ListedMember[] = [];
+    for (const person of input.people) {
+      const phone = this.phoneOf(person.phone);
+      const email = contactOf(person).email;
+      if (cards.phones.has(phone) || (email && cards.emails.has(email))) continue;
+      const member = await this.makeCard({ ...person, phone, email, slug });
+      cards.phones.set(phone, member.name);
+      if (email) cards.emails.set(email, member.name);
+      const { pin, until } = await this.pins.giveStarter(member.id);
+      added.push({
+        id: member.id,
+        name: member.name,
+        phone: formatPhPhone(phone),
+        memberCode: member.memberCode,
+        pin,
+        until,
       });
     }
-    return this.withStarter(member.id);
+    return { added, skipped: input.people.length - added.length };
   }
 
   /** The shop fixes a name, number or email. An email the member logs in with is theirs to change. */
@@ -120,6 +142,86 @@ export class MemberCardsService {
       .set({ memberPinLength: next.length, starterPin: next.sharedPin })
       .where(eq(shopSettings.tenantId, this.db.shopId));
     return this.pins.settings();
+  }
+
+  // One add at a time per shop, so two taps or two owners never open two cards for one number.
+  private async lockAdding(): Promise<void> {
+    await this.db.tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`member-add:${this.db.shopId}`}, 0))`,
+    );
+  }
+
+  private async slug(): Promise<string> {
+    const [shop] = await this.db.tx
+      .select({ slug: tenants.slug })
+      .from(tenants)
+      .where(eq(tenants.id, this.db.shopId));
+    return shop?.slug ?? '';
+  }
+
+  /** The card, the shop's word that the customer agreed, and the stamps from their old card. */
+  private async makeCard(person: {
+    name: string;
+    phone: string;
+    email: string | null;
+    stamps: number;
+    slug: string;
+  }): Promise<MemberRow> {
+    const shopId = this.db.shopId;
+    const [member] = await this.db.tx
+      .insert(members)
+      .values({
+        tenantId: shopId,
+        name: person.name.trim(),
+        phone: person.phone,
+        email: person.email,
+        memberCode: await this.accounts.newCode(person.slug),
+      })
+      .returning();
+    if (!member) throw new ApiFailure('unknown', 500);
+    await this.db.tx.insert(consents).values({
+      tenantId: shopId,
+      memberId: member.id,
+      kind: 'privacy',
+      version: SHOP_ADDED_VERSION,
+    });
+    await this.pins.log(member.id, 'added', 'shop');
+    if (person.stamps > 0) {
+      await this.ledger.add({
+        memberId: member.id,
+        kind: 'given',
+        delta: person.stamps,
+        reasonCategory: 'other',
+        privateNote: addMemberWords.stampsNote,
+        byUserId: this.db.scope.userId,
+      });
+    }
+    return member;
+  }
+
+  /** The names on cards that already use one of these numbers or emails. */
+  private async cardsOf(people: readonly { phone: string; email: string | null }[]) {
+    const emails = people.flatMap((p) => (p.email ? [p.email] : []));
+    const found = await this.db.tx
+      .select({ name: members.name, phone: members.phone, email: members.email })
+      .from(members)
+      .where(
+        and(
+          eq(members.tenantId, this.db.shopId),
+          isNull(members.erasedAt),
+          or(
+            inArray(
+              members.phone,
+              people.map((p) => p.phone),
+            ),
+            emails.length > 0 ? inArray(members.email, emails) : undefined,
+          ),
+        ),
+      );
+    return {
+      phones: new Map(found.flatMap((m) => (m.phone ? [[m.phone, m.name] as const] : []))),
+      emails: new Map(found.flatMap((m) => (m.email ? [[m.email, m.name] as const] : []))),
+    };
   }
 
   private async withStarter(memberId: string, log = false): Promise<StarterPin> {
@@ -160,4 +262,13 @@ export class MemberCardsService {
     if (!member || member.erasedAt) throw notFound();
     return member;
   }
+}
+
+/** A number and email the way cards keep them. A wrong number stays as typed: it matches no card. */
+function contactOf(person: { phone: string; email: string | null }) {
+  const phone = normalisePhPhone(person.phone);
+  return {
+    phone: phone.ok ? phone.e164 : person.phone,
+    email: person.email?.trim().toLowerCase() || null,
+  };
 }

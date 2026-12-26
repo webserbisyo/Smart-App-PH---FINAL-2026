@@ -235,6 +235,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Checkout fills in a member's details and saved addresses on any phone, with Edit for one order; Sign out clears them from the phone (T215, 2026-12-26)
 - [x] Owner adds members by hand with a starter PIN; members log in with a mobile number or member code and their own PIN (T216, 2026-12-26)
 - [x] Customers change their own name, mobile, email, PIN and delivery addresses in Account › Edit details (T217, 2026-12-26)
+- [x] The owner pastes or uploads a whole customer list, checks it, and sees who has not logged in yet (T218, 2026-12-26)
 - [x] Search and link previews: menu in the HTML for crawlers, canonical shop addresses, sitemap and robots per address, structured data, share pictures, landing page at the root (T213, 2026-12-23)
 - [x] New order keeps its price when Member is tapped and nobody is picked; the iPad menu's New order button has a name (T212, 2026-12-23)
 - [x] Home: an announcement leaves on its Until day (T210, 2026-12-23)

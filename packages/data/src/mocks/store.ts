@@ -3480,6 +3480,16 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       return run('members', () => pins.add(membersShop(slug), input));
     },
 
+    checkMemberList: async (input) => {
+      const slug = await ownerShop();
+      return run('members', () => pins.checkList(membersShop(slug), input));
+    },
+
+    addMemberList: async (input) => {
+      const slug = await ownerShop();
+      return run('members', () => pins.addList(membersShop(slug), input));
+    },
+
     editMember: async ({ customerId, ...input }) => {
       const slug = await ownerShop();
       return run('members', () => {

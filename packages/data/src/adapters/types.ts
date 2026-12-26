@@ -2,6 +2,10 @@
 // adapter for each area comes in phase 4.
 import type {
   AddMemberInput,
+  AddMemberListInput,
+  AddMemberListResult,
+  CheckMemberListInput,
+  MemberListCheck,
   EditMemberInput,
   MyDetailsInput,
   MyEmailInput,
@@ -415,6 +419,9 @@ export interface OwnerMembersAdapter {
   removeMember(input: { customerId: string }): Promise<{ ok: true }>;
   // T216: a member the shop adds, with the starter PIN to hand over. It shows only in this answer.
   addMember(input: AddMemberInput): Promise<StarterPin>;
+  /** A whole list (T218): who already has a card, then one small batch at a time. */
+  checkMemberList(input: CheckMemberListInput): Promise<MemberListCheck>;
+  addMemberList(input: AddMemberListInput): Promise<AddMemberListResult>;
   editMember(input: EditMemberInput & { customerId: string }): Promise<MemberDetail>;
   newStarterPin(input: { customerId: string }): Promise<StarterPin>;
   getPinSettings(): Promise<PinSettings>;

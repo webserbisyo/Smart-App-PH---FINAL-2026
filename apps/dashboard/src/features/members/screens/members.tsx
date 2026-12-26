@@ -63,13 +63,18 @@ import { useOnlineStatus } from '@/app/use-online-status';
 import { useSearchText } from '@/app/use-search-text';
 import { AddMemberSheet } from '../add-member-sheet.js';
 import { MemberPanel } from '../member-panel.js';
-import { MemberGroups, NotJoinedCard } from '../member-groups.js';
+import { groupCount, MemberGroups, NotJoinedCard, shownGroups } from '../member-groups.js';
 import { MemberRows } from '../member-rows.js';
 import { MembersStart, MilestoneNotice } from '../members-start.js';
 import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { useMembersSearch, useSetMembersSearch } from '../search.js';
 import { useMembersTabs } from '../tabs.js';
 import { useCounterActions } from '@/app/members/use-counter-actions';
+
+// Used once or twice in a shop's life, so it loads when it opens.
+const AddListSheet = React.lazy(() =>
+  import('../add-list-sheet.js').then((m) => ({ default: m.AddListSheet })),
+);
 
 const W = membersWords;
 const PAGE = 30;
@@ -91,6 +96,7 @@ export function MembersScreen() {
   const wide = useMediaQuery('(min-width: 1280px)');
   const share = useShareShop();
   const [adding, setAdding] = React.useState(false);
+  const [addingList, setAddingList] = React.useState(false);
 
   const filter: CustomerFilter = search.filter ?? 'all';
   const sort: MemberSort = search.sort ?? 'last_order';
@@ -293,12 +299,12 @@ export function MembersScreen() {
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {CUSTOMER_FILTERS.map((f) => (
+        {shownGroups(view, filter).map((f) => (
           <SelectItem key={f} value={f} className="min-h-11 md:min-h-8">
             {W.filters[f]}
             {view ? (
               <span className="ml-auto text-muted-foreground tabular-nums">
-                {f === 'all' ? view.members : (view.counts[f] ?? 0)}
+                {groupCount(view, f)}
               </span>
             ) : null}
           </SelectItem>
@@ -325,7 +331,10 @@ export function MembersScreen() {
             <XIcon aria-hidden="true" />
           </Button>
         ) : null}
-        {filter !== 'all' && filter !== 'guests' && (view?.counts[filter] ?? 0) > 0 ? (
+        {filter !== 'all' &&
+        filter !== 'guests' &&
+        filter !== 'waiting' &&
+        (view?.counts[filter] ?? 0) > 0 ? (
           <Button
             variant="outline"
             size="sm"
@@ -578,7 +587,21 @@ export function MembersScreen() {
           setAdding(false);
           openRow(row);
         }}
+        onAddList={() => {
+          setAdding(false);
+          setAddingList(true);
+        }}
       />
+      {addingList ? (
+        <React.Suspense fallback={null}>
+          <AddListSheet
+            open
+            onOpenChange={setAddingList}
+            online={online}
+            onSeeWaiting={() => pickGroup('waiting')}
+          />
+        </React.Suspense>
+      ) : null}
       <RecentStampDialog
         ask={counter.recent}
         now={now}

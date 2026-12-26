@@ -3,6 +3,8 @@
 import {
   addMemberWords,
   AddMemberInputSchema,
+  AddMemberListInputSchema,
+  CheckMemberListInputSchema,
   countPinTry,
   EditMemberInputSchema,
   formatPhPhone,
@@ -22,6 +24,10 @@ import {
   takeBackPinTry,
   words,
   type AddMemberInput,
+  type AddMemberListInput,
+  type AddMemberListResult,
+  type CheckMemberListInput,
+  type MemberListCheck,
   type EditMemberInput,
   type ErrorCode,
   type MemberChange,
@@ -105,6 +111,58 @@ export function createMemberPinsMock(options: MemberPinsMockOptions) {
     if (email && s.members.some((m) => m !== except && memberEmail(m) === email))
       fail('member_email_taken', 409);
     return email;
+  }
+
+  function makeCard(
+    s: ShopState,
+    person: { name: string; phone: string; email: string | null; stamps: number },
+  ): MemberRecord {
+    const slug = s.shop.storefront.slug;
+    let memberCode = '';
+    do memberCode = `${slug.slice(0, 2).toUpperCase()}-${String(Math.floor(rng() * 9000) + 1000)}`;
+    while (s.members.some((m) => m.memberCode === memberCode));
+    const at = now().toISOString();
+    const member: MemberRecord = {
+      slug,
+      // Sample data finds members by this key; an added member may have no email to show.
+      email: `${memberCode.toLowerCase()}@no-email.invalid`,
+      contactEmail: person.email,
+      name: person.name,
+      phone: person.phone,
+      memberCode,
+      joinedAt: at,
+      ledger:
+        person.stamps > 0
+          ? [
+              {
+                id: `${memberCode}-old`,
+                kind: 'given',
+                delta: person.stamps,
+                reasonCategory: 'other',
+                orderNo: null,
+                at,
+                note: addMemberWords.stampsNote,
+                byOwner: true,
+              },
+            ]
+          : [],
+      addresses: [],
+      claims: [],
+      byCustomer: true,
+      avatar: null,
+      addedByShop: true,
+    };
+    log(member, 'added', 'shop');
+    s.members.push(member);
+    return member;
+  }
+
+  function cardOf(s: ShopState, person: { phone: string; email: string | null }) {
+    const phone = normalisePhPhone(person.phone);
+    const email = person.email?.trim().toLowerCase() || null;
+    return s.members.find(
+      (m) => (phone.ok && m.phone === phone.e164) || (email !== null && memberEmail(m) === email),
+    );
   }
 
   function saveDetails(
@@ -197,46 +255,42 @@ export function createMemberPinsMock(options: MemberPinsMockOptions) {
 
     add(s: ShopState, input: AddMemberInput): StarterPin {
       const body = AddMemberInputSchema.parse(input);
-      const slug = s.shop.storefront.slug;
       const phone = phoneOf(body.phone);
       if (!body.sharedPhoneOk && s.members.some((m) => m.phone === phone))
         fail('member_phone_shared', 409);
       const email = freeEmail(s, body.email, null);
-      const memberCode = `${slug.slice(0, 2).toUpperCase()}-${String(Math.floor(rng() * 9000) + 1000)}`;
-      const at = now().toISOString();
-      const member: MemberRecord = {
-        slug,
-        // Sample data finds members by this key; an added member may have no email to show.
-        email: `${memberCode.toLowerCase()}@no-email.invalid`,
-        contactEmail: email,
-        name: body.name,
-        phone,
-        memberCode,
-        joinedAt: at,
-        ledger:
-          body.stamps > 0
-            ? [
-                {
-                  id: `${memberCode}-old`,
-                  kind: 'given',
-                  delta: body.stamps,
-                  reasonCategory: 'other',
-                  orderNo: null,
-                  at,
-                  note: addMemberWords.stampsNote,
-                  byOwner: true,
-                },
-              ]
-            : [],
-        addresses: [],
-        claims: [],
-        byCustomer: true,
-        avatar: null,
-        addedByShop: true,
+      return giveStarter(s, makeCard(s, { ...body, phone, email }));
+    },
+
+    checkList(s: ShopState, input: CheckMemberListInput): MemberListCheck {
+      const { people } = CheckMemberListInputSchema.parse(input);
+      return {
+        members: people.flatMap((p, index) => {
+          const card = cardOf(s, p);
+          return card ? [{ index, name: card.name }] : [];
+        }),
       };
-      log(member, 'added', 'shop');
-      s.members.push(member);
-      return giveStarter(s, member);
+    },
+
+    addList(s: ShopState, input: AddMemberListInput): AddMemberListResult {
+      const { people } = AddMemberListInputSchema.parse(input);
+      const added = people.flatMap((p) => {
+        if (cardOf(s, p)) return [];
+        const phone = phoneOf(p.phone);
+        const card = makeCard(s, { ...p, phone, email: p.email?.trim().toLowerCase() || null });
+        const { member, pin, until } = giveStarter(s, card);
+        return [
+          {
+            id: member.id,
+            name: card.name,
+            phone: formatPhPhone(phone),
+            memberCode: card.memberCode,
+            pin,
+            until,
+          },
+        ];
+      });
+      return { added, skipped: people.length - added.length };
     },
 
     edit(s: ShopState, member: MemberRecord, input: EditMemberInput) {

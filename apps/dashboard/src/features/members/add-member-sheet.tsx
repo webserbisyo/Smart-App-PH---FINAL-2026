@@ -1,10 +1,10 @@
 import * as React from 'react';
-import { ArrowLeftIcon, KeyRoundIcon, UsersIcon, XIcon } from 'lucide-react';
+import { ChevronRightIcon, ClipboardListIcon, UsersIcon } from 'lucide-react';
 import {
   ADD_MEMBER_MAX_STAMPS,
   addMemberWords,
   errorWords,
-  membersWords,
+  memberListWords,
   type CustomerRow,
   type StarterPin,
 } from '@smartapp/core';
@@ -25,6 +25,7 @@ import {
   type MemberFieldValues,
 } from './member-fields.js';
 import { PinSettingsForm } from './pin-settings-form.js';
+import { SheetHead, StarterLine } from './sheet-head.js';
 import { StarterPinCard } from './starter-pin-card.js';
 
 const W = addMemberWords;
@@ -37,6 +38,8 @@ export interface AddMemberSheetProps {
   online: boolean;
   // Opens a card that already uses this number.
   onOpenMember: (row: CustomerRow) => void;
+  // Many at once instead (T218).
+  onAddList: () => void;
 }
 
 /**
@@ -54,7 +57,7 @@ export function AddMemberSheet(props: AddMemberSheetProps) {
   return <AddMember key={opened} {...props} />;
 }
 
-function AddMember({ open, onOpenChange, online, onOpenMember }: AddMemberSheetProps) {
+function AddMember({ open, onOpenChange, online, onOpenMember, onAddList }: AddMemberSheetProps) {
   const add = useAddMember();
   const action = useAsyncAction();
   const settings = usePinSettings();
@@ -141,32 +144,12 @@ function AddMember({ open, onOpenChange, online, onOpenMember }: AddMemberSheetP
       title={title}
       footer={footer}
       header={
-        <div className="flex shrink-0 items-start gap-2 border-b px-4 py-3">
-          {step === 'settings' && !made ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={W.back}
-              className="-ml-2 size-11 shrink-0 md:size-9"
-              onClick={() => setStep('form')}
-            >
-              <ArrowLeftIcon />
-            </Button>
-          ) : null}
-          <div className="min-w-0 flex-1 py-1">
-            <h2 className="text-lg leading-tight font-bold wrap-anywhere">{title}</h2>
-            {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={membersWords.panel.close}
-            className="size-11 shrink-0 md:size-9"
-            onClick={() => onOpenChange(false)}
-          >
-            <XIcon />
-          </Button>
-        </div>
+        <SheetHead
+          title={title}
+          subtitle={subtitle}
+          onBack={step === 'settings' && !made ? () => setStep('form') : undefined}
+          onClose={() => onOpenChange(false)}
+        />
       }
     >
       <div className="p-4">
@@ -184,6 +167,21 @@ function AddMember({ open, onOpenChange, online, onOpenMember }: AddMemberSheetP
               if (sharedPhone === null) void save(false);
             }}
           >
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-14 w-full justify-start gap-3 px-3 py-2 text-left whitespace-normal"
+              onClick={onAddList}
+            >
+              <ClipboardListIcon aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{memberListWords.open}</span>
+                <span className="block text-sm font-normal text-muted-foreground">
+                  {memberListWords.openHint}
+                </span>
+              </span>
+              <ChevronRightIcon className="text-muted-foreground" aria-hidden="true" />
+            </Button>
             <MemberFields
               id="add-member"
               values={values}
@@ -243,26 +241,7 @@ function AddMember({ open, onOpenChange, online, onOpenMember }: AddMemberSheetP
                 <FieldError id="add-member-agreed-error">{errors.agreed}</FieldError>
               ) : null}
             </Field>
-            <div className="flex items-center gap-3 rounded-xl bg-muted px-3 py-2 text-sm">
-              <KeyRoundIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <p className="min-w-0 flex-1">
-                <span className="font-semibold">{W.starter}</span>
-                {pin ? (
-                  <span className="block text-muted-foreground">
-                    {W.settingsLine(pin.length, pin.sharedPin !== null)}
-                  </span>
-                ) : null}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 shrink-0 md:h-9"
-                disabled={!pin || !online}
-                onClick={() => setStep('settings')}
-              >
-                {W.changeSettings}
-              </Button>
-            </div>
+            <StarterLine settings={pin} online={online} onChange={() => setStep('settings')} />
           </form>
         )}
       </div>

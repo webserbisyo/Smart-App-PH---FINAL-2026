@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   AddMemberInput,
+  AddMemberListInput,
+  CheckMemberListInput,
   AdjustStampsInput,
   ClaimCancelReason,
   EditMemberInput,
@@ -101,6 +103,27 @@ export function useAddMember() {
   return useMutation({
     mutationFn: (input: AddMemberInput) => ownerMembers.addMember(input),
     onSuccess: ({ member }) => memberChanged(qc, member),
+  });
+}
+
+/** Who on a pasted list already has a card (T218). */
+export function useCheckMemberList() {
+  const { ownerMembers } = useAdapters();
+  return useMutation({
+    mutationFn: (input: CheckMemberListInput) => ownerMembers.checkMemberList(input),
+  });
+}
+
+/** One batch of a list. The Members numbers and lists refresh after each one, so stopping halfway shows right. */
+export function useAddMemberList() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AddMemberListInput) => ownerMembers.addMemberList(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ownerMembersQk.overview() });
+      void qc.invalidateQueries({ queryKey: ownerMembersQk.lists() });
+    },
   });
 }
 

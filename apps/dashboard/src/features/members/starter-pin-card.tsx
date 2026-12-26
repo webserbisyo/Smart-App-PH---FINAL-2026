@@ -1,9 +1,7 @@
-import { useMemo } from 'react';
 import { addMemberWords, formatManila, type StarterPin } from '@smartapp/core';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
-import { useShop } from '@/app/shop';
-import { storefrontUrl } from '@/app/use-nav-items';
+import { useCardMessage } from './card-message.js';
 
 const W = addMemberWords;
 
@@ -12,13 +10,9 @@ const W = addMemberWords;
  * the PIN is never in them, so a forwarded link alone opens nothing.
  */
 export function StarterPinCard({ made }: { made: StarterPin }) {
-  const shop = useShop();
   const code = made.member.memberCode ?? '';
-  const link = `${storefrontUrl(shop.slug)}/login?card=${encodeURIComponent(code)}`;
-  const message = useMemo(
-    () => W.message({ name: made.member.name, shop: shop.name, link, code, pin: made.pin }),
-    [made, shop.name, link, code],
-  );
+  const card = useCardMessage();
+  const { link, message } = card({ name: made.member.name, memberCode: code, pin: made.pin });
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-2 gap-2">

@@ -20,7 +20,7 @@ import {
   TOP_SUKI,
   usuallyBuys,
   USUALLY_BUYS_DAYS,
-  CUSTOMER_FILTERS,
+  COUNTED_FILTERS,
   type CounterEntry,
   type CustomerFilter,
   type CustomerPage,
@@ -227,6 +227,7 @@ export function customerRow(s: ShopState, p: Person, now: Date): CustomerRow {
     lastOrderAt: stats.lastOrderAt,
     joinedAt: m?.joinedAt ?? null,
     prizeToGive: m?.claims.some((c) => c.status === 'pending') ?? false,
+    waiting: m?.addedByShop === true && m.pin?.kind !== 'own',
   });
 }
 
@@ -294,6 +295,7 @@ const inFilter = (row: CustomerRow, filter: CustomerFilter): boolean => {
   if (filter === 'guests') return !row.isMember;
   if (!row.isMember) return false;
   if (filter === 'all') return true;
+  if (filter === 'waiting') return row.waiting;
   return row.segments.includes(filter);
 };
 
@@ -454,7 +456,7 @@ export function overview(s: ShopState, people: readonly Person[], now: Date): Me
     progress[at] = (progress[at] ?? 0) + 1;
   }
   const counts = Object.fromEntries(
-    CUSTOMER_FILTERS.map((f) => [f, rows.filter((r) => inFilter(r, f)).length]),
+    COUNTED_FILTERS.map((f) => [f, rows.filter((r) => inFilter(r, f)).length]),
   );
   const rewardsGiven = s.members.reduce(
     (sum, m) =>
@@ -470,6 +472,7 @@ export function overview(s: ShopState, people: readonly Person[], now: Date): Me
     guests: rows.length - members.length,
     rewardsGiven,
     counts,
+    waiting: rows.filter((r) => r.waiting).length,
     progress,
     prizesToGive: members.filter((r) => r.prizeToGive).length,
     near:

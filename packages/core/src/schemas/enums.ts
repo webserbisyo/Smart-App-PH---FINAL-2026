@@ -163,7 +163,11 @@ export const MemberSegmentEnum = z.enum(MEMBER_SEGMENTS);
 export type MemberSegment = z.infer<typeof MemberSegmentEnum>;
 
 // The chips on the Members list: everyone who joined, one group, or guests (never merged by phone, M12).
-export const CUSTOMER_FILTERS = ['all', ...MEMBER_SEGMENTS, 'guests'] as const;
+export const COUNTED_FILTERS = ['all', ...MEMBER_SEGMENTS, 'guests'] as const;
+export const CountedFilterEnum = z.enum(COUNTED_FILTERS);
+// `waiting`: added by the shop and not logged in yet (T218). Its number is `MembersOverview.waiting`, not in
+// `counts`, so a dashboard left open from before still reads the overview.
+export const CUSTOMER_FILTERS = [...COUNTED_FILTERS, 'waiting'] as const;
 export const CustomerFilterEnum = z.enum(CUSTOMER_FILTERS);
 export type CustomerFilter = z.infer<typeof CustomerFilterEnum>;
 

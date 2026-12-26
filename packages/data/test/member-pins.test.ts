@@ -127,4 +127,42 @@ describe('members the shop adds and PIN login on sample data (T216)', () => {
     const list = await storefront.saveAddress({ slug, address: { ...place, id: 'b' } });
     expect(list.map((a) => a.isDefault)).toEqual([false, true]);
   });
+
+  it('adds a list once, and keeps who has not logged in yet in one group (T218)', async () => {
+    const { ownerMembers, customerAuth } = shop();
+    const people = [
+      { name: 'Ana Cruz', phone: '0917 555 4201', email: null, stamps: 2 },
+      { name: 'Ben Reyes', phone: '0917 555 4202', email: 'ben@example.com', stamps: 0 },
+    ];
+    expect(await ownerMembers.checkMemberList({ people })).toEqual({ members: [] });
+    const { added } = await ownerMembers.addMemberList({ people, agreed: true });
+    expect(added.map((m) => m.name)).toEqual(['Ana Cruz', 'Ben Reyes']);
+    expect(await ownerMembers.addMemberList({ people, agreed: true })).toEqual({
+      added: [],
+      skipped: 2,
+    });
+    expect((await ownerMembers.checkMemberList({ people })).members).toHaveLength(2);
+
+    const waiting = () =>
+      ownerMembers.listCustomers({
+        filter: 'waiting',
+        q: '',
+        stamps: null,
+        sort: 'name',
+        cursor: 0,
+        limit: 10,
+      });
+    expect((await waiting()).rows.map((r) => r.name)).toEqual(['Ana Cruz', 'Ben Reyes']);
+    const ana = { slug: SLUG, who: added[0]?.phone ?? '', pin: added[0]?.pin ?? '' };
+    expect((await customerAuth.loginWithPin(ana)).step).toBe('setup');
+    await customerAuth.setUpPin({
+      slug: SLUG,
+      name: 'Ana Cruz',
+      phone: ana.who,
+      pin: '7294',
+      agreed: true,
+    });
+    expect((await waiting()).total).toBe(1);
+    expect((await ownerMembers.getMembersOverview()).waiting).toBe(1);
+  });
 });
