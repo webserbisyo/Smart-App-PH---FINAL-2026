@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { errorWords, words } from '@smartapp/core';
+import { shopErrorWords, words } from '@smartapp/core';
 import { errorCodeOf, useBasket, useLoadOrder } from '@smartapp/data';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useShop } from '../shell/components/shop-context';
@@ -47,7 +47,7 @@ export function useOrderAgain() {
           tone: 'success',
         });
       },
-      onError: (error) => notify({ title: errorWords(errorCodeOf(error)), tone: 'error' }),
+      onError: (error) => notify({ title: shopErrorWords(errorCodeOf(error)), tone: 'error' }),
     });
   }
 

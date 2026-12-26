@@ -67,6 +67,8 @@ export function lazyShopAdapters(load: () => Promise<ShopAdapters>): ShopAdapter
   const customerAuth: CustomerAuthAdapter = {
     sendCustomerCode: async (input) => (await real()).customerAuth.sendCustomerCode(input),
     verifyCustomerCode: async (input) => (await real()).customerAuth.verifyCustomerCode(input),
+    loginWithPin: async (input) => (await real()).customerAuth.loginWithPin(input),
+    setUpPin: async (input) => (await real()).customerAuth.setUpPin(input),
     signOutCustomer: async () => (await real()).customerAuth.signOutCustomer(),
   };
 
@@ -161,6 +163,11 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     useReward: async (input) => (await real()).ownerMembers.useReward(input),
     saveMemberNote: async (input) => (await real()).ownerMembers.saveMemberNote(input),
     removeMember: async (input) => (await real()).ownerMembers.removeMember(input),
+    addMember: async (input) => (await real()).ownerMembers.addMember(input),
+    editMember: async (input) => (await real()).ownerMembers.editMember(input),
+    newStarterPin: async (input) => (await real()).ownerMembers.newStarterPin(input),
+    getPinSettings: async () => (await real()).ownerMembers.getPinSettings(),
+    savePinSettings: async (input) => (await real()).ownerMembers.savePinSettings(input),
     listRewardClaims: async () => (await real()).ownerMembers.listRewardClaims(),
     giveClaim: async (input) => (await real()).ownerMembers.giveClaim(input),
     cancelClaim: async (input) => (await real()).ownerMembers.cancelClaim(input),

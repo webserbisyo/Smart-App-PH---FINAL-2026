@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
-  errorWords,
+  shopErrorWords,
   availabilityAt,
   downpaymentFor,
   formatPeso,
@@ -584,7 +584,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
           setSubmitError(words.checkout.placeFailed);
           break;
         default:
-          setSubmitError(errorWords(errCode));
+          setSubmitError(shopErrorWords(errCode));
           break;
       }
     }

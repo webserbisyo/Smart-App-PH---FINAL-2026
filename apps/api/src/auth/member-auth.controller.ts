@@ -11,6 +11,7 @@ import {
 import type { Request, Response } from 'express';
 import { AUTH_PROVIDER, type AuthProvider } from './auth-provider.js';
 import { NoTransaction, Public } from './decorators.js';
+import { MemberSessions } from './member-sessions.js';
 import { clientInfo, SessionService } from './session.service.js';
 
 // Supabase waits 60 s between two codes to one email (R10).
@@ -29,6 +30,7 @@ export class MemberAuthController {
   constructor(
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(MemberSessions) private readonly cards: MemberSessions,
   ) {}
 
   @Post('code')
@@ -71,6 +73,9 @@ export class MemberAuthController {
     const token = this.sessions.memberAccessToken(req);
     if (token) await this.auth.signOut(token, 'local').catch(() => undefined);
     this.sessions.endMember(res);
+    // Cards opened with a PIN (T216) close too.
+    await this.cards.endOnPhone({ user: null, cards: this.sessions.cards(req) });
+    this.sessions.endCards(req, res);
     return { ok: true };
   }
 }

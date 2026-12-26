@@ -38,6 +38,7 @@ import {
 import {
   guestId,
   memberBalance,
+  memberEmail,
   memberFace,
   memberId,
   type MemberRecord,
@@ -78,7 +79,7 @@ export function peopleOf(s: ShopState): Person[] {
       member: m,
       name: m.name,
       phone: m.phone,
-      email: m.email,
+      email: memberEmail(m),
       orders: [],
     };
     byEmail.set(m.email, p);
@@ -249,6 +250,16 @@ export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
     .filter((o) => o.status === 'completed' && new Date(o.placedAt).getTime() >= since)
     .flatMap((o) => o.lines);
   const pendingStamps = m ? stampOrders(s, m, now).length : 0;
+  const pin = m?.pin;
+  const pinState = !pin
+    ? 'none'
+    : pin.tries.offAt
+      ? 'off'
+      : pin.kind === 'own'
+        ? 'own'
+        : pin.until && new Date(pin.until) <= now
+          ? 'expired'
+          : 'starter';
   return MemberDetailSchema.parse({
     ...row,
     email: p.email,
@@ -273,6 +284,9 @@ export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
           .map((c) => ownerClaim(m, c))
       : [],
+    pin: { state: pinState, until: pin?.until ?? null },
+    emailLinked: m ? !m.addedByShop : false,
+    changes: (m?.changes ?? []).slice(0, 10),
   });
 }
 

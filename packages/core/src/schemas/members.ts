@@ -8,6 +8,9 @@ import {
   LedgerKindEnum,
   ManualReasonEnum,
   MemberActivityKindEnum,
+  MemberChangeByEnum,
+  MemberChangeEnum,
+  MemberPinStateEnum,
   MemberSegmentEnum,
   MemberSortEnum,
   OrderStatusEnum,
@@ -111,6 +114,16 @@ export const MemberDetailSchema = CustomerRowSchema.extend({
   history: z.array(OwnerLedgerEntrySchema),
   orders: z.array(MemberOrderSchema),
   claims: z.array(OwnerClaimSchema),
+  // Their PIN (T216): never the PIN itself. `until` is the last moment a starter PIN works.
+  pin: z
+    .object({ state: MemberPinStateEnum, until: IsoDateTimeSchema.nullable() })
+    .default({ state: 'none', until: null }),
+  // They log in with this email's code, so the shop can't change it.
+  emailLinked: z.boolean().default(false),
+  // Who changed their details, newest first (at most 10). Never the old or new value.
+  changes: z
+    .array(z.object({ what: MemberChangeEnum, by: MemberChangeByEnum, at: IsoDateTimeSchema }))
+    .default([]),
 });
 export type MemberDetail = z.infer<typeof MemberDetailSchema>;
 

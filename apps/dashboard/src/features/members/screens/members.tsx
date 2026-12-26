@@ -9,11 +9,13 @@ import {
   QrCodeIcon,
   SendIcon,
   StampIcon,
+  UserPlusIcon,
   UsersIcon,
   WifiOffIcon,
   XIcon,
 } from 'lucide-react';
 import {
+  addMemberWords,
   CUSTOMER_FILTERS,
   errorWords,
   memberCodeFromLink,
@@ -59,6 +61,7 @@ import { storefrontUrl } from '@/app/use-nav-items';
 import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useSearchText } from '@/app/use-search-text';
+import { AddMemberSheet } from '../add-member-sheet.js';
 import { MemberPanel } from '../member-panel.js';
 import { MemberGroups, NotJoinedCard } from '../member-groups.js';
 import { MemberRows } from '../member-rows.js';
@@ -87,6 +90,7 @@ export function MembersScreen() {
   const tabs = useMembersTabs();
   const wide = useMediaQuery('(min-width: 1280px)');
   const share = useShareShop();
+  const [adding, setAdding] = React.useState(false);
 
   const filter: CustomerFilter = search.filter ?? 'all';
   const sort: MemberSort = search.sort ?? 'last_order';
@@ -406,6 +410,7 @@ export function MembersScreen() {
         online={online}
         turningOn={setStatus.isPending}
         onTurnOn={turnOn}
+        onAdd={() => setAdding(true)}
       />
     );
   }
@@ -450,6 +455,14 @@ export function MembersScreen() {
                 {/* A tablet's top row has room for the icon only. */}
                 <span className="max-lg:sr-only">{W.shareJoin}</span>
               </Button>
+              <Button
+                className="h-11 gap-2 font-bold md:h-10"
+                disabled={!online}
+                onClick={() => setAdding(true)}
+              >
+                <UserPlusIcon aria-hidden="true" />
+                {addMemberWords.add}
+              </Button>
             </>
           )
         }
@@ -483,7 +496,20 @@ export function MembersScreen() {
         {instead ?? (
           <div className={cn('flex gap-4', docked && 'min-h-0 flex-1')}>
             <div className={cn('flex min-w-0 flex-1 flex-col gap-3', docked && 'min-h-0')}>
-              {isPhone ? <div className="flex">{searchField}</div> : null}
+              {isPhone ? (
+                <div className="flex gap-2">
+                  {searchField}
+                  <Button
+                    size="icon"
+                    className="size-11 shrink-0"
+                    aria-label={addMemberWords.add}
+                    disabled={!online}
+                    onClick={() => setAdding(true)}
+                  >
+                    <UserPlusIcon aria-hidden="true" />
+                  </Button>
+                </div>
+              ) : null}
               {view ? (
                 <MemberGroups
                   view={view}
@@ -544,6 +570,15 @@ export function MembersScreen() {
           busy={counter.busyId !== null && counter.busyId === search.member}
         />
       )}
+      <AddMemberSheet
+        open={adding}
+        onOpenChange={setAdding}
+        online={online}
+        onOpenMember={(row) => {
+          setAdding(false);
+          openRow(row);
+        }}
+      />
       <RecentStampDialog
         ask={counter.recent}
         now={now}

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  errorWords,
+  shopErrorWords,
   isFinal,
   type OrderPayload,
   type OrderReceipt,
@@ -21,7 +21,7 @@ const PAYMENT_POLL_MS = 5_000;
 const QUOTE_DEBOUNCE_MS = 400;
 
 function offlineError(): ApiRequestError {
-  return new ApiRequestError({ status: 0, code: 'unknown', message: errorWords('unknown') });
+  return new ApiRequestError({ status: 0, code: 'unknown', message: shopErrorWords('unknown') });
 }
 
 function useDebounced<T>(value: T, ms: number): T {

@@ -927,6 +927,88 @@ export const memberAddresses = pgTable(
   ],
 );
 
+export const memberChanges = pgTable(
+  'member_changes',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    memberId: uuid('member_id').notNull(),
+    what: text().notNull(),
+    byKind: text('by_kind').notNull(),
+    byUserId: uuid('by_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check('member_changes_by_kind_check', sql`by_kind = ANY (ARRAY['shop'::text, 'member'::text])`),
+    check(
+      'member_changes_what_check',
+      sql`what = ANY (ARRAY['added'::text, 'name'::text, 'phone'::text, 'email'::text, 'starter_pin'::text, 'own_pin'::text])`,
+    ),
+    foreignKey({
+      columns: [table.byUserId],
+      foreignColumns: [authUsers.id],
+      name: 'member_changes_by_user_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.memberId, table.tenantId],
+      foreignColumns: [members.id, members.tenantId],
+      name: 'member_changes_tenant_id_member_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'member_changes_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('member_changes_by_user').using('btree', table.byUserId.asc().nullsLast().op('uuid_ops')),
+    index('member_changes_member').using(
+      'btree',
+      table.memberId.asc().nullsLast().op('timestamptz_ops'),
+      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
+    ),
+    index('member_changes_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+  ],
+);
+
+export const memberPins = pgTable(
+  'member_pins',
+  {
+    memberId: uuid('member_id').primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    kind: text().notNull(),
+    pinHash: text('pin_hash').notNull(),
+    setAt: timestamp('set_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }),
+    fails: smallint().default(0).notNull(),
+    lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'string' }),
+    dayFails: smallint('day_fails').default(0).notNull(),
+    failsOn: date('fails_on'),
+    offAt: timestamp('off_at', { withTimezone: true, mode: 'string' }),
+  },
+  (table) => [
+    check('member_pins_day_fails_check', sql`(day_fails >= 0) AND (day_fails <= 10)`),
+    check('member_pins_fails_check', sql`(fails >= 0) AND (fails <= 5)`),
+    check('member_pins_kind_check', sql`kind = ANY (ARRAY['starter'::text, 'own'::text])`),
+    check(
+      'member_pins_pin_hash_check',
+      sql`(char_length(pin_hash) >= 20) AND (char_length(pin_hash) <= 200)`,
+    ),
+    check('member_pins_starter_ends', sql`(kind = 'starter'::text) = (expires_at IS NOT NULL)`),
+    foreignKey({
+      columns: [table.memberId, table.tenantId],
+      foreignColumns: [members.id, members.tenantId],
+      name: 'member_pins_tenant_id_member_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'member_pins_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('member_pins_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+  ],
+);
+
 export const members = pgTable(
   'members',
   {
@@ -960,10 +1042,13 @@ export const members = pgTable(
       'members_avatar_check',
       sql`(avatar IS NULL) OR ((jsonb_typeof(avatar) = 'object'::text) AND ((avatar ->> 'kind'::text) = ANY (ARRAY['face'::text, 'custom'::text, 'initials'::text, 'photo'::text])))`,
     ),
-    check('members_check', sql`(erased_at IS NOT NULL) OR (email IS NOT NULL)`),
     check(
       'members_check1',
       sql`(erased_at IS NULL) OR ((email IS NULL) AND (phone IS NULL) AND (user_id IS NULL) AND (note IS NULL))`,
+    ),
+    check(
+      'members_contact',
+      sql`(erased_at IS NOT NULL) OR (email IS NOT NULL) OR (phone IS NOT NULL)`,
     ),
     check(
       'members_email_check',
@@ -1033,6 +1118,41 @@ export const members = pgTable(
         table.userId.asc().nullsLast().op('uuid_ops'),
       )
       .where(sql`(user_id IS NOT NULL)`),
+  ],
+);
+
+export const memberSessions = pgTable(
+  'member_sessions',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    memberId: uuid('member_id').notNull(),
+    kind: text().notNull(),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }).notNull(),
+  },
+  (table) => [
+    check('member_sessions_kind_check', sql`kind = ANY (ARRAY['setup'::text, 'member'::text])`),
+    check('member_sessions_token_hash_check', sql`char_length(token_hash) = 43`),
+    foreignKey({
+      columns: [table.memberId, table.tenantId],
+      foreignColumns: [members.id, members.tenantId],
+      name: 'member_sessions_tenant_id_member_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'member_sessions_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('member_sessions_expires').using(
+      'btree',
+      table.expiresAt.asc().nullsLast().op('timestamptz_ops'),
+    ),
+    index('member_sessions_member').using('btree', table.memberId.asc().nullsLast().op('uuid_ops')),
+    unique('member_sessions_tenant_id_token_hash_key').on(table.tenantId, table.tokenHash),
   ],
 );
 
@@ -2647,6 +2767,8 @@ export const shopSettings = pgTable(
     pushRewardReady: boolean('push_reward_ready').default(true).notNull(),
     downpaymentKind: text('downpayment_kind'),
     downpaymentValue: integer('downpayment_value'),
+    memberPinLength: smallint('member_pin_length').default(4).notNull(),
+    starterPin: text('starter_pin'),
   },
   (table) => [
     check(
@@ -2668,6 +2790,7 @@ export const shopSettings = pgTable(
     check('shop_settings_facebook_url_check', sql`char_length(facebook_url) <= 200`),
     check('shop_settings_free_delivery_from_check', sql`free_delivery_from >= 0`),
     check('shop_settings_google_review_url_check', sql`char_length(google_review_url) <= 300`),
+    check('shop_settings_member_pin_length_check', sql`member_pin_length = ANY (ARRAY[4, 6])`),
     check(
       'shop_settings_messenger_username_check',
       sql`(char_length(messenger_username) >= 1) AND (char_length(messenger_username) <= 100)`,
@@ -2691,6 +2814,10 @@ export const shopSettings = pgTable(
     ),
     check('shop_settings_prep_minutes_check', sql`(prep_minutes >= 5) AND (prep_minutes <= 180)`),
     check('shop_settings_slot_minutes_check', sql`slot_minutes = ANY (ARRAY[15, 30, 60])`),
+    check(
+      'shop_settings_starter_pin',
+      sql`(starter_pin IS NULL) OR ((starter_pin ~ '^[0-9]+$'::text) AND (char_length(starter_pin) = member_pin_length))`,
+    ),
     foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenants.id],

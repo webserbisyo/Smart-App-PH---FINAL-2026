@@ -94,7 +94,8 @@ export type CustomerAddress = z.infer<typeof CustomerAddressSchema>;
 export const MemberAccountSchema = z.object({
   name: z.string().min(1).max(80),
   phone: z.string().min(1),
-  email: z.email(),
+  // Null for a member the shop added by mobile number only (T216).
+  email: z.email().nullable(),
   balance: z.number().int().min(0),
   pendingStamps: z.number().int().min(0),
   rewardReady: z.boolean(),

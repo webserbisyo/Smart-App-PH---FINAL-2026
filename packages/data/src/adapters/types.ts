@@ -1,6 +1,13 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  AddMemberInput,
+  EditMemberInput,
+  PinLoginInput,
+  PinLoginResult,
+  PinSettings,
+  PinSetupInput,
+  StarterPin,
   ArmDeviceInput,
   ArmedDevice,
   OfflineDevices,
@@ -236,6 +243,9 @@ export interface CustomerAuthAdapter {
   sendCustomerCode(input: { email: string }): Promise<SendCodeResult>;
   verifyCustomerCode(input: { email: string; code: string }): Promise<{ email: string }>;
   signOutCustomer(): Promise<void>;
+  // T216: a PIN opens one card at one shop. A starter PIN answers `setup`, and setUpPin finishes it.
+  loginWithPin(input: PinLoginInput & { slug: string }): Promise<PinLoginResult>;
+  setUpPin(input: PinSetupInput & { slug: string }): Promise<MemberAccount>;
 }
 
 export interface OwnerOrdersAdapter {
@@ -394,6 +404,12 @@ export interface OwnerMembersAdapter {
   useReward(input: { customerId: string; clientKey: string }): Promise<CounterChange>;
   saveMemberNote(input: { customerId: string; note: string | null }): Promise<MemberDetail>;
   removeMember(input: { customerId: string }): Promise<{ ok: true }>;
+  // T216: a member the shop adds, with the starter PIN to hand over. It shows only in this answer.
+  addMember(input: AddMemberInput): Promise<StarterPin>;
+  editMember(input: EditMemberInput & { customerId: string }): Promise<MemberDetail>;
+  newStarterPin(input: { customerId: string }): Promise<StarterPin>;
+  getPinSettings(): Promise<PinSettings>;
+  savePinSettings(input: PinSettings): Promise<PinSettings>;
   listRewardClaims(): Promise<OwnerClaim[]>;
   giveClaim(input: { claimId: string }): Promise<OwnerClaim>;
   cancelClaim(input: { claimId: string; reason: ClaimCancelReason }): Promise<OwnerClaim>;

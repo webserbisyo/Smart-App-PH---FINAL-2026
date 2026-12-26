@@ -40,6 +40,8 @@ import {
   UNDO_SECONDS,
   manilaDate,
   MemberAccountSchema,
+  MemberChangeByEnum,
+  MemberChangeEnum,
   soldOutTodayUntil,
   normalisePhPhone,
   phoneSearchText,
@@ -144,6 +146,7 @@ import {
   isDemoReceiptToken,
   orderableLines,
 } from './activity';
+import { createMemberPinsMock } from './member-pins';
 import { generateCommunity } from './members';
 import {
   claimIdOf,
@@ -175,6 +178,7 @@ import {
   paidOf,
   savePaid,
   memberBalance,
+  memberEmail,
   memberFace,
   memberId,
   nextOrderNo,
@@ -299,6 +303,25 @@ const PersistedSchema = z.object({
       byCustomer: z.boolean(),
       note: z.string().nullable().default(null),
       avatar: OwnerAvatarSchema.nullable().default(null),
+      addedByShop: z.boolean().optional(),
+      contactEmail: z.string().nullable().optional(),
+      pin: z
+        .object({
+          kind: z.enum(['starter', 'own']),
+          value: z.string(),
+          until: z.string().nullable(),
+          tries: z.object({
+            fails: z.number(),
+            lockedUntil: z.string().nullable(),
+            dayFails: z.number(),
+            failsOn: z.string().nullable(),
+            offAt: z.string().nullable(),
+          }),
+        })
+        .optional(),
+      changes: z
+        .array(z.object({ what: MemberChangeEnum, by: MemberChangeByEnum, at: z.string() }))
+        .optional(),
     }),
   ),
   rewardsLeft: z.record(z.string(), z.number()),
@@ -521,7 +544,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
   function memberOf(s: ShopState, email: string | null | undefined): MemberRecord | null {
     if (!email) return null;
-    return s.members.find((m) => m.email === email) ?? null;
+    return s.members.find((m) => m.email === email || memberEmail(m) === email) ?? null;
   }
 
   function giveBackRedeemed(s: ShopState, order: OrderRecord, at: string): void {
@@ -620,7 +643,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     return MemberAccountSchema.parse({
       name: member.name,
       phone: member.phone,
-      email: member.email,
+      email: memberEmail(member),
       balance,
       pendingStamps: pendingOrders.length,
       rewardReady:
@@ -1579,6 +1602,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       }),
   };
 
+  const pins = createMemberPinsMock({
+    now,
+    rng,
+    fail,
+    persist,
+    signIn: (member) => {
+      state.session = { email: member.email, verifiedAt: now().toISOString() };
+      persist();
+    },
+  });
+
   const customerAuth: DataAdapters['customerAuth'] = {
     sendCustomerCode: ({ email }) =>
       run('auth', () => {
@@ -1613,6 +1647,15 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         state.session = { email: key, verifiedAt: now().toISOString() };
         persist();
         return { email: key };
+      }),
+
+    loginWithPin: ({ slug, who, pin }) =>
+      run('auth', () => pins.login(requireShop(slug), { who, pin })),
+
+    setUpPin: ({ slug, ...input }) =>
+      run('auth', () => {
+        const s = requireShop(slug);
+        return accountFor(s, pins.setUp(s, input));
       }),
 
     signOutCustomer: () =>
@@ -2167,7 +2210,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           paymentMethod: body.paymentMethod,
           paymentAccountId: body.paymentAccountId,
           lines: body.lines,
-          customer: { name: who.name, phone: who.phone, email: who.member?.email ?? null },
+          customer: {
+            name: who.name,
+            phone: who.phone,
+            email: who.member ? memberEmail(who.member) : null,
+          },
           scheduledAt: body.type === 'walk_in' ? null : body.scheduledAt,
           deliveryAddress: deliveryText(body),
           deliveryFee: q.deliveryFee,
@@ -2261,7 +2308,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           downpayment: keptDownpayment(r.downpayment, q.total),
         });
         order.customerPhone = who.phone;
-        order.customerEmail = who.member?.email ?? null;
+        order.customerEmail = who.member ? memberEmail(who.member) : null;
         if ((order.memberEmail ?? null) !== (who.member?.email ?? null)) {
           // Another member (or a guest now): the stamp follows the member on the order.
           order.memberEmail = who.member?.email ?? null;
@@ -3398,6 +3445,37 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         persist();
         return detailOf(s, member);
       });
+    },
+
+    addMember: async (input) => {
+      const slug = await ownerShop();
+      return run('members', () => pins.add(membersShop(slug), input));
+    },
+
+    editMember: async ({ customerId, ...input }) => {
+      const slug = await ownerShop();
+      return run('members', () => {
+        const s = membersShop(slug);
+        return pins.edit(s, memberById(s, customerId), input);
+      });
+    },
+
+    newStarterPin: async ({ customerId }) => {
+      const slug = await ownerShop();
+      return run('members', () => {
+        const s = membersShop(slug);
+        return pins.newStarter(s, memberById(s, customerId));
+      });
+    },
+
+    getPinSettings: async () => {
+      const slug = await ownerShop();
+      return run('members', () => pins.getSettings(slug));
+    },
+
+    savePinSettings: async (input) => {
+      const slug = await ownerShop();
+      return run('members', () => pins.saveSettings(slug, input));
     },
 
     removeMember: async ({ customerId }) => {

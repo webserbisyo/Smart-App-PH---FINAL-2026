@@ -21,6 +21,15 @@ export interface CallerShop {
   role: ShopRole;
 }
 
+/**
+ * A storefront customer (T216): the email-code login, which works at every shop, and the cards this phone
+ * opened with a PIN (shop id → token), each at its own shop only.
+ */
+export interface MemberCaller {
+  user: CallerUser | null;
+  cards: ReadonlyMap<string, string>;
+}
+
 export interface Caller {
   user: CallerUser | null;
   shop: CallerShop | null;

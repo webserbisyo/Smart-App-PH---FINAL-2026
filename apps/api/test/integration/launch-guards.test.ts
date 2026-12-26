@@ -316,6 +316,7 @@ describe('launch guards (T136)', () => {
         'POST /owner/members/:id/adjust': { delta: -1, reason: 'correction', note: null },
         'POST /owner/members/:id/use-reward': { clientKey: randomUUID() },
         'PUT /owner/members/:id/note': { note: 'Mine now' },
+        'PUT /owner/members/:id/details': { name: 'Mine now', phone: '09171234567', email: null },
         'POST /owner/claims/:id/cancel': { reason: 'no_show' },
         'PATCH /owner/news/:id': {
           id: null,

@@ -23,7 +23,7 @@ import { Db } from '../db/db.service.js';
 import { orderEvents, orders, tenants } from '../db/generated/schema.js';
 import { EditorService } from '../editor/editor.service.js';
 import { EmailOutbox } from '../email/email-outbox.service.js';
-import type { CallerUser } from '../auth/caller.js';
+import type { MemberCaller } from '../auth/caller.js';
 import { MemberAccounts, type MemberRow } from '../members/member-accounts.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { PushOutbox } from '../push/push-outbox.service.js';
@@ -97,11 +97,11 @@ export class StorefrontService {
   }
 
   /** The server's price check, always called before Place order. */
-  async quoteOrder(slug: string, payload: OrderPayload, user: CallerUser | null): Promise<Quote> {
+  async quoteOrder(slug: string, payload: OrderPayload, caller: MemberCaller): Promise<Quote> {
     await this.shops.enterShop(slug);
     const shop = await this.shops.readForCustomers();
     const now = new Date();
-    const member = await this.memberOf(user);
+    const member = await this.memberOf(caller);
     const q = quote(
       { shop, now, member: member ? await this.stampsOf(member, shop) : null },
       payload,
@@ -128,7 +128,7 @@ export class StorefrontService {
     slug: string,
     payload: OrderPayload,
     clientKey: string,
-    user: CallerUser | null,
+    caller: MemberCaller,
   ): Promise<PlacedOrder> {
     const shopId = await this.shops.enterShop(slug);
     // Two taps with the same key wait for each other here, so the second one finds the first order.
@@ -155,7 +155,7 @@ export class StorefrontService {
       await this.checkSlot(shop, payload, payload.scheduledAt, now);
     }
     // A signed-in member's order joins their card; their stamps are held while the reward is used.
-    const member = await this.memberOf(user);
+    const member = await this.memberOf(caller);
     const stamps = member ? await this.ledger.lock(member.id) : 0;
     const q = quote(
       { shop, now, member: member ? await this.stampsOf(member, shop) : null },
@@ -278,8 +278,8 @@ export class StorefrontService {
     return { orderId: order.id, orderNo, token: ticket.token };
   }
 
-  private async memberOf(user: CallerUser | null): Promise<MemberRow | null> {
-    return user ? this.accounts.byUser(user.id) : null;
+  private memberOf(caller: MemberCaller): Promise<MemberRow | null> {
+    return this.accounts.current(caller);
   }
 
   /** What the price check needs of a member: their balance and the stamps on the way. */

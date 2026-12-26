@@ -4,7 +4,8 @@ import { OrderPayloadSchema, OrderReceiptSchema, QuoteSchema } from '../src/sche
 import { MemberAccountSchema, RewardClaimSchema } from '../src/schemas/loyalty.js';
 import { BookingRulesSchema, PaymentAccountsSchema } from '../src/schemas/storefront.js';
 import { BoardOrderSchema } from '../src/schemas/owner-orders.js';
-import { ErrorCode, errorWords } from '../src/errors.js';
+import { ErrorCode } from '../src/errors.js';
+import { errorWords } from '../src/owner-error-words.js';
 
 const payload = {
   type: 'pickup',

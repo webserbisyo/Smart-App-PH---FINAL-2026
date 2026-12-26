@@ -9,11 +9,14 @@ import {
   type AuthSession,
   type ClientInfo,
 } from './auth-provider.js';
-import type { CallerUser } from './caller.js';
+import type { CallerUser, MemberCaller } from './caller.js';
 import {
+  clearCardCookie,
   clearSessionCookies,
   cookieNames,
+  readCardCookies,
   readCookie,
+  setCardCookie,
   setSessionCookies,
   type SessionAudience,
 } from './session-cookies.js';
@@ -98,10 +101,23 @@ export class SessionService {
 
   /**
    * The storefront's signed-in member (launch phase 6): only the member cookies, never a Bearer token or the
-   * owner's cookies, so an owner trying their own shop is a customer there like anyone else.
+   * owner's cookies, so an owner trying their own shop is a customer there like anyone else. Cards opened
+   * with a PIN (T216) come along; each is checked at its own shop, inside the request's transaction.
    */
-  async member(req: Request, res: Response): Promise<CallerUser | null> {
-    return this.fromCookies(req, res, 'member');
+  async member(req: Request, res: Response): Promise<MemberCaller> {
+    return { user: await this.fromCookies(req, res, 'member'), cards: this.cards(req) };
+  }
+
+  cards(req: Request): ReadonlyMap<string, string> {
+    return readCardCookies(req.headers.cookie);
+  }
+
+  startCard(res: Response, session: { shopId: string; token: string; maxAgeMs: number }): void {
+    setCardCookie(res, this.env, session.shopId, session.token, session.maxAgeMs);
+  }
+
+  endCards(req: Request, res: Response): void {
+    for (const shopId of this.cards(req).keys()) clearCardCookie(res, this.env, shopId);
   }
 
   memberAccessToken(req: Request): string | null {

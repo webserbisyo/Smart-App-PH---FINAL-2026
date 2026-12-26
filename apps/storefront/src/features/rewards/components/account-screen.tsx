@@ -12,7 +12,7 @@ import {
   ShieldCheckIcon,
   SmartphoneIcon,
 } from 'lucide-react';
-import { artPath, errorWords, formatManila, words } from '@smartapp/core';
+import { artPath, shopErrorWords, formatManila, words } from '@smartapp/core';
 import {
   errorCodeOf,
   useHydrated,
@@ -148,7 +148,7 @@ export function AccountScreen() {
         notify({ title: W.signedOut, tone: 'success' });
         router.push(`/${slug}`);
       },
-      onError: (error) => notify({ title: errorWords(errorCodeOf(error)), tone: 'error' }),
+      onError: (error) => notify({ title: shopErrorWords(errorCodeOf(error)), tone: 'error' }),
     });
   }
 
@@ -172,7 +172,8 @@ export function AccountScreen() {
   );
 
   const details = [
-    { label: W.email, value: member.email },
+    // A member the shop added may have no email yet (T216).
+    ...(member.email ? [{ label: W.email, value: member.email }] : []),
     { label: W.mobile, value: member.phone },
     { label: W.memberCode, value: member.memberCode },
     { label: W.since, value: formatManila(member.joinedAt, 'date') },
@@ -192,7 +193,7 @@ export function AccountScreen() {
           <AvatarPicker slug={slug} name={member.name} current={avatar} />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-lg font-bold">{member.name}</span>
-            <span className="truncate text-sm">{member.email}</span>
+            <span className="truncate text-sm">{member.email ?? member.phone}</span>
           </div>
         </div>
         <dl className="flex flex-col divide-y divide-border/60">

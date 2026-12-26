@@ -8,6 +8,7 @@ export const ownerMembersQk = {
   lists: () => ['owner-members', 'list'] as const,
   list: (input: ListCustomersInput) => ['owner-members', 'list', input] as const,
   member: (id: string) => ['owner-members', 'member', id] as const,
+  pinSettings: () => ['owner-members', 'pin-settings'] as const,
   claims: () => ['owner-members', 'claims'] as const,
   preview: (key: string) => ['owner-members', 'preview', key] as const,
 };

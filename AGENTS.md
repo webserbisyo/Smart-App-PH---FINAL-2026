@@ -8,7 +8,7 @@ The docs map is `docs/README.md` (which doc answers what; `docs/archive/` is his
 
 ## Now
 
-Where we are (2026-12-14): every MVP A screen is built, and every area reads the NestJS API when the build says so (`API_AREAS` in `packages/data/src/api-areas.ts`: owner login, settings, editor, catalog, orders, members, news, Home, Super Admin, storefront, customer login); preview and demo builds stay on sample data. The database has 58 tables in `supabase/migrations` (`docs/blueprints/database.md`, decision T96). Launch phases 1 to 9 are built (T116 to T118); the pre-launch audit and its fixes are in `docs/audits/` (T132). By-hand launch steps: `docs/launch.md` (Parts A to F done on staging; Part G, going live, in progress). The README's Launch MVP A list is checked against the code (T164).
+Where we are (2026-12-14): every MVP A screen is built, and every area reads the NestJS API when the build says so (`API_AREAS` in `packages/data/src/api-areas.ts`: owner login, settings, editor, catalog, orders, members, news, Home, Super Admin, storefront, customer login); preview and demo builds stay on sample data. The database has 61 tables in `supabase/migrations` (`docs/blueprints/database.md`, decision T96). Launch phases 1 to 9 are built (T116 to T118); the pre-launch audit and its fixes are in `docs/audits/` (T132). By-hand launch steps: `docs/launch.md` (Parts A to F done on staging; Part G, going live, in progress). The README's Launch MVP A list is checked against the code (T164).
 
 ## Shape
 

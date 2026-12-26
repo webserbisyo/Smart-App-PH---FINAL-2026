@@ -549,6 +549,84 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"member_changes": {
+                  Row: {
+                    "by_kind": string,"by_user_id": string | null,"created_at": string,"id": string,"member_id": string,"tenant_id": string,"what": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "by_kind": string,"by_user_id"?: string | null,"created_at"?: string,"id"?: string,"member_id": string,"tenant_id": string,"what": string
+                  }
+                  Update: {
+                    "by_kind"?: string,"by_user_id"?: string | null,"created_at"?: string,"id"?: string,"member_id"?: string,"tenant_id"?: string,"what"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_changes_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_changes_tenant_id_member_id_fkey"
+      columns: ["tenant_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"member_pins": {
+                  Row: {
+                    "day_fails": number,"expires_at": string | null,"fails": number,"fails_on": string | null,"kind": string,"locked_until": string | null,"member_id": string,"off_at": string | null,"pin_hash": string,"set_at": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day_fails"?: number,"expires_at"?: string | null,"fails"?: number,"fails_on"?: string | null,"kind": string,"locked_until"?: string | null,"member_id": string,"off_at"?: string | null,"pin_hash": string,"set_at"?: string,"tenant_id": string
+                  }
+                  Update: {
+                    "day_fails"?: number,"expires_at"?: string | null,"fails"?: number,"fails_on"?: string | null,"kind"?: string,"locked_until"?: string | null,"member_id"?: string,"off_at"?: string | null,"pin_hash"?: string,"set_at"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_pins_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_pins_tenant_id_member_id_fkey"
+      columns: ["tenant_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"member_sessions": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"id": string,"kind": string,"member_id": string,"tenant_id": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at": string,"id"?: string,"kind": string,"member_id": string,"tenant_id": string,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"id"?: string,"kind"?: string,"member_id"?: string,"tenant_id"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_sessions_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_sessions_tenant_id_member_id_fkey"
+      columns: ["tenant_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"members": {
                   Row: {
                     "avatar": Json | null,"avatar_media_id": string | null,"created_at": string,"email": string | null,"erased_at": string | null,"id": string,"joined_at": string,"member_code": string,"member_code_digits": string | null,"member_code_norm": string | null,"name": string,"note": string | null,"phone": string | null,"tenant_id": string,"updated_at": string,"user_id": string | null
@@ -1241,14 +1319,14 @@ isOneToOne: false
                   ]
                 },"shop_settings": {
                   Row: {
-                    "address": string | null,"busy_until": string | null,"cod_max_total": number | null,"days_ahead": number,"delivery_on": boolean,"downpayment_kind": string | null,"downpayment_value": number | null,"facebook_url": string | null,"free_delivery_from": number | null,"google_review_url": string | null,"messenger_username": string | null,"orders_per_slot": number | null,"paused": boolean,"phone": string | null,"pickup_note": string | null,"pickup_on": boolean,"pin_lat": number | null,"pin_lng": number | null,"prep_minutes": number,"push_reward_ready": boolean,"push_stamp_added": boolean,"show_address": boolean,"slot_minutes": number,"take_orders_while_closed": boolean,"tenant_id": string,"updated_at": string,"walk_in_on": boolean
+                    "address": string | null,"busy_until": string | null,"cod_max_total": number | null,"days_ahead": number,"delivery_on": boolean,"downpayment_kind": string | null,"downpayment_value": number | null,"facebook_url": string | null,"free_delivery_from": number | null,"google_review_url": string | null,"member_pin_length": number,"messenger_username": string | null,"orders_per_slot": number | null,"paused": boolean,"phone": string | null,"pickup_note": string | null,"pickup_on": boolean,"pin_lat": number | null,"pin_lng": number | null,"prep_minutes": number,"push_reward_ready": boolean,"push_stamp_added": boolean,"show_address": boolean,"slot_minutes": number,"starter_pin": string | null,"take_orders_while_closed": boolean,"tenant_id": string,"updated_at": string,"walk_in_on": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"busy_until"?: string | null,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"take_orders_while_closed"?: boolean,"tenant_id": string,"updated_at"?: string,"walk_in_on"?: boolean
+                    "address"?: string | null,"busy_until"?: string | null,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id": string,"updated_at"?: string,"walk_in_on"?: boolean
                   }
                   Update: {
-                    "address"?: string | null,"busy_until"?: string | null,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"take_orders_while_closed"?: boolean,"tenant_id"?: string,"updated_at"?: string,"walk_in_on"?: boolean
+                    "address"?: string | null,"busy_until"?: string | null,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id"?: string,"updated_at"?: string,"walk_in_on"?: boolean
                   }
                   Relationships: [
                     {

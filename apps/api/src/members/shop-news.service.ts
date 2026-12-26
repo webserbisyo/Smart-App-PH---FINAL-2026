@@ -7,7 +7,7 @@ import {
   type ShopNewsItem,
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
-import type { CallerUser } from '../auth/caller.js';
+import type { MemberCaller } from '../auth/caller.js';
 import { Db } from '../db/db.service.js';
 import { pushSubscriptions, tenants } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
@@ -53,12 +53,12 @@ export class ShopNewsService {
   async setChoice(
     slug: string,
     input: { subscription: PushSubscriptionInput; news: boolean },
-    user: CallerUser | null,
+    caller: MemberCaller,
     userAgent: string | undefined,
   ): Promise<{ news: boolean }> {
     await this.shops.enterShop(slug);
     const id = await this.subscriptions.save(input.subscription, platformOf(userAgent), null);
-    const member = user ? await this.accounts.byUser(user.id) : null;
+    const member = await this.accounts.current(caller);
     await this.subscriptions.setNews(id, input.news);
     if (member) await this.subscriptions.linkMember(id, member.id);
     if (!input.news) {
@@ -81,12 +81,12 @@ export class ShopNewsService {
   async turnOn(
     slug: string,
     subscription: PushSubscriptionInput,
-    user: CallerUser | null,
+    caller: MemberCaller,
     userAgent: string | undefined,
   ): Promise<{ ok: true }> {
     await this.shops.enterShop(slug);
     const id = await this.subscriptions.save(subscription, platformOf(userAgent), null);
-    const member = user ? await this.accounts.byUser(user.id) : null;
+    const member = await this.accounts.current(caller);
     if (member) await this.subscriptions.linkMember(id, member.id);
     return { ok: true };
   }

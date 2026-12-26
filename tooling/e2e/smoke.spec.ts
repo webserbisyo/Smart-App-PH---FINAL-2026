@@ -1043,3 +1043,28 @@ test.describe('scheduling (O6)', () => {
     expect(problems).toEqual([]);
   });
 });
+
+test.describe('PIN login (T216)', () => {
+  test('a starter PIN from the shop leads to setting an own PIN, then opens the card', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    // Every sample member opens with the demo starter PIN.
+    await page.goto(urlFor('dev', '/kanto-smash/login?card=KS-1'));
+    const who = page.getByLabel('Mobile number or member code');
+    await expect(who).toHaveValue('KS-1', { timeout: 15_000 });
+    await who.fill('0917 000 2009');
+    await page.locator('#pin-pin').fill('9999');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page.getByText('That didn’t match')).toBeVisible();
+    await page.locator('#pin-pin').fill('4071');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Set your own PIN' })).toBeVisible();
+    await page.locator('#setup-pin').fill('7294');
+    await page.locator('#setup-again').fill('7294');
+    await page.getByRole('button', { name: 'Save and open my card' }).click();
+    await page.waitForURL('**/kanto-smash/rewards');
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+});

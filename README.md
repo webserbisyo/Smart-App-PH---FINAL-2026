@@ -154,7 +154,7 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 | Storefront      | Next.js (App Router, Turbopack, `proxy.ts`, Cache Components), installable PWA with Serwist, on Vercel   |
 | Dashboard       | Vite + React, TanStack Router and Query, React Hook Form + Zod, on Vercel                                |
 | API             | NestJS on Express, written by hand (no Nest CLI), Zod validation, Drizzle + pg, pino logs; on Railway    |
-| Data            | Supabase Postgres (58 tables, row-level security as a backup), Auth (email codes), Storage; only the API |
+| Data            | Supabase Postgres (61 tables, row-level security as a backup), Auth (email codes), Storage; only the API |
 | UI              | shadcn on Base UI, ReUI, DiceUI, Magic UI; Tailwind CSS v4 tokens; lucide icons; Plus Jakarta Sans       |
 | Email and push  | Resend for codes, accounts and billing; web push for orders and shop news                                |
 | Shared packages | `@smartapp/core` (schemas, rules, words), `@smartapp/ui` (tokens, components), `@smartapp/data` (data)   |

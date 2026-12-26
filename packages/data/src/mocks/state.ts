@@ -13,6 +13,8 @@ import {
   type CustomerAddress,
   type CustomerSession,
   type LedgerEntry,
+  type MemberChange,
+  type MemberChangeBy,
   type OrderEvent,
   type OrderMessage,
   type OrderReceipt,
@@ -22,6 +24,7 @@ import {
   type OwnerAvatar,
   type PaymentMethod,
   type PaymentStatus,
+  type PinTries,
   type Proof,
   type PublicShop,
   type ReceiptLine,
@@ -123,6 +126,7 @@ export interface ArchivedOrder {
 
 export interface MemberRecord {
   slug: string;
+  // The key sample data finds a member by; memberEmail() is the one people see.
   email: string;
   name: string;
   phone: string;
@@ -136,6 +140,23 @@ export interface MemberRecord {
   note?: string | null | undefined;
   // The face they picked (T95); null or missing shows defaultMemberPicture.
   avatar?: OwnerAvatar | null | undefined;
+  // Members the shop adds and PIN login (T216).
+  addedByShop?: boolean | undefined;
+  contactEmail?: string | null | undefined;
+  pin?: StoredPin | undefined;
+  changes?: { what: MemberChange; by: MemberChangeBy; at: string }[] | undefined;
+}
+
+export interface StoredPin {
+  kind: 'starter' | 'own';
+  value: string;
+  until: string | null;
+  tries: PinTries;
+}
+
+/** The member's own email, or null when the shop added them without one (T216). */
+export function memberEmail(m: MemberRecord): string | null {
+  return m.contactEmail === undefined ? m.email : m.contactEmail;
 }
 
 /** The member's face on the shop's side (T95): the one they picked, else their first letter. */

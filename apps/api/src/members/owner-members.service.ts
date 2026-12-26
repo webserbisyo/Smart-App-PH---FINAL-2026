@@ -62,6 +62,7 @@ import { StorefrontCache } from '../public/pages-cache.service.js';
 import { uuidOrNull } from '../orders/order-book.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { MemberAccounts, type MemberRow } from './member-accounts.js';
+import { MemberPins } from './member-pins.service.js';
 import { StampLedger } from './stamp-ledger.js';
 
 const DAY_MS = 86_400_000;
@@ -120,6 +121,7 @@ export class OwnerMembersService {
     @Inject(ShopReader) private readonly shops: ShopReader,
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
+    @Inject(MemberPins) private readonly pins: MemberPins,
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly pages: StorefrontCache,
   ) {}
@@ -335,6 +337,7 @@ export class OwnerMembersService {
         itemsSummary: o.summary,
       })),
       claims: m ? await this.claimsOf(m.id) : [],
+      ...(m ? await this.pins.about(m) : {}),
     });
   }
 
@@ -532,6 +535,7 @@ export class OwnerMembersService {
     await this.db.tx.execute(sql`
       delete from public.member_addresses
       where tenant_id = ${this.db.shopId} and member_id = ${member.id}::uuid`);
+    await this.pins.forget(member.id);
     return { ok: true };
   }
 

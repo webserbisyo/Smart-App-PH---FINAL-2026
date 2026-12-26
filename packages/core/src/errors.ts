@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { words } from './words.js';
 
 export const ErrorCode = [
   'invalid_login',
@@ -110,6 +109,14 @@ export const ErrorCode = [
   'welcome_phone_used',
   // The welcome stamp needs shop news ticked (T145)
   'welcome_needs_news',
+  // Members added by the shop and PIN login (T216)
+  'pin_login_failed',
+  'pin_needs_code',
+  'pin_too_easy',
+  'pin_unavailable',
+  'member_email_taken',
+  'member_phone_shared',
+  'member_email_linked',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);
@@ -123,28 +130,3 @@ export const ApiErrorSchema = z.object({
 });
 
 export type ApiError = z.infer<typeof ApiErrorSchema>;
-
-export function errorWords(code: ErrorCode): string {
-  switch (code) {
-    case 'invalid_login':
-      return words.errors.invalidLogin;
-    case 'email_taken':
-      return words.errors.emailTaken;
-    case 'weak_password':
-      return words.errors.weakPassword;
-    case 'invalid_code':
-      return words.errors.invalidCode;
-    case 'code_expired':
-      return words.errors.codeExpired;
-    case 'rate_limited':
-      return words.errors.rateLimited;
-    case 'not_signed_in':
-      return words.errors.notSignedIn;
-    case 'invalid_input':
-      return words.errors.invalidInput;
-    case 'unknown':
-      return words.errors.unknown;
-    default:
-      return words.errors.codes[code];
-  }
-}

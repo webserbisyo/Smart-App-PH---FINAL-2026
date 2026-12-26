@@ -176,6 +176,27 @@ export const CLAIM_CANCEL_REASONS = ['no_show', 'out_of_stock', 'other'] as cons
 export const ClaimCancelReasonEnum = z.enum(CLAIM_CANCEL_REASONS);
 export type ClaimCancelReason = z.infer<typeof ClaimCancelReasonEnum>;
 
+// How a member can use a PIN at this shop (T216). `starter` waits for the member to set their own; `expired` is
+// a starter PIN past its 14 days; `off` had too many wrong tries.
+export const MEMBER_PIN_STATES = ['none', 'starter', 'expired', 'own', 'off'] as const;
+export const MemberPinStateEnum = z.enum(MEMBER_PIN_STATES);
+export type MemberPinState = z.infer<typeof MemberPinStateEnum>;
+
+// What changed on a member's card, and who did it (T216, `member_changes`).
+export const MEMBER_CHANGES = [
+  'added',
+  'name',
+  'phone',
+  'email',
+  'starter_pin',
+  'own_pin',
+] as const;
+export const MemberChangeEnum = z.enum(MEMBER_CHANGES);
+export type MemberChange = z.infer<typeof MemberChangeEnum>;
+export const MEMBER_CHANGE_BY = ['shop', 'member'] as const;
+export const MemberChangeByEnum = z.enum(MEMBER_CHANGE_BY);
+export type MemberChangeBy = z.infer<typeof MemberChangeByEnum>;
+
 // `changed`: the shop edited the order (T111), so the customer sees what changed and the new total.
 export const MESSAGE_KINDS = [
   'proof',

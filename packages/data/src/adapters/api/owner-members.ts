@@ -8,8 +8,10 @@ import {
   MembersOverviewSchema,
   OkSchema,
   OwnerClaimSchema,
+  PinSettingsSchema,
   StampCardImpactSchema,
   StampCardSettingsSchema,
+  StarterPinSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
 import { fetchApi } from '../../api-client';
@@ -75,6 +77,13 @@ export function createApiOwnerMembersAdapter({
     saveMemberNote: ({ customerId, note }) =>
       call(`${member(customerId)}/note`, MemberDetailSchema, 'PUT', { note }),
     removeMember: ({ customerId }) => call(`${member(customerId)}/remove`, OkSchema, 'POST', {}),
+    addMember: (input) => call('/members', StarterPinSchema, 'POST', input),
+    editMember: ({ customerId, ...body }) =>
+      call(`${member(customerId)}/details`, MemberDetailSchema, 'PUT', body),
+    newStarterPin: ({ customerId }) =>
+      call(`${member(customerId)}/starter-pin`, StarterPinSchema, 'POST', {}),
+    getPinSettings: () => call('/pin-settings', PinSettingsSchema, 'GET'),
+    savePinSettings: (input) => call('/pin-settings', PinSettingsSchema, 'PUT', input),
     listRewardClaims: () => call('/claims', z.array(OwnerClaimSchema), 'GET'),
     giveClaim: ({ claimId }) =>
       call(`/claims/${encodeURIComponent(claimId)}/give`, OwnerClaimSchema, 'POST'),

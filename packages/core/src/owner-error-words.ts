@@ -1,0 +1,66 @@
+// Error words only an owner or Super Admin can meet, and errorWords() for every code. Shop pages use
+// shopErrorWords() instead: these are half of all error text, and their JavaScript has a budget (T31, T216).
+import type { ErrorCode } from './errors.js';
+import { shopErrorWords, type ShopErrorCode } from './shop-error-words.js';
+
+const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
+  not_paid: 'This order is not paid yet. Record or approve the payment first.',
+  payment_not_pending: 'This payment was already checked. Refresh to see it.',
+  stamp_cap_reached: 'You already changed this member’s stamps 3 times today. Try again tomorrow.',
+  stamp_recent:
+    'This member got a stamp less than 2 minutes ago. Give another only if they bought again.',
+  stamp_card_off: 'New stamps are stopped. Turn the stamp card on in Stamp card first.',
+  undo_expired: 'Too late to undo. Use Adjust to fix the stamps.',
+  claim_not_pending: 'This claim was already handled. Refresh to see it.',
+  recall_expired: 'The recall window passed. You can still update or cancel the order if needed.',
+  reschedule_not_allowed:
+    'This order cannot be rescheduled. Only placed or preparing pickup and delivery orders can be moved.',
+  order_locked: 'This order can no longer be changed. Cancel it and make a new one if you need to.',
+  proof_waiting: 'A payment photo is waiting. Check it first, then change the items.',
+  order_changed:
+    'This order changed on another phone. Load the newest, then make your change again.',
+  device_revoked: 'This phone is off for offline sales. Turn it on in Settings.',
+  category_not_empty: 'Move its items to another category first.',
+  item_has_orders: 'This item has past orders. Hide it instead of removing.',
+  variant_is_reward:
+    'That option is your stamp card prize. Choose another prize first, then remove it.',
+  item_is_reward: 'This is your stamp card prize. Change the prize first.',
+  slug_taken: 'That shop link is taken. Try another one.',
+  slug_reserved: 'That shop link is kept for Smart App PH. Try another one.',
+  slug_invalid: 'Use 3 to 40 small letters, numbers or dashes for the shop link.',
+  already_has_shop: 'This account already has a shop. Log in to open it.',
+  not_allowed: 'Your account can’t do this. Ask the shop owner.',
+  export_not_ready: 'Your export is still being made. Try the download again in a minute.',
+  cleanup_changed: 'The list changed since you looked. Check the new numbers and try again.',
+  file_locked:
+    'Some of these files are in use or on an open order, so they stay. Untick them and try again.',
+  last_order_type: 'Keep at least one way to order on.',
+  last_payment_method: 'Keep at least one way to pay on.',
+  hours_overlap: 'Two opening times on the same day overlap. Fix the one marked in red.',
+  draft_conflict:
+    'Your draft was changed on another device. Load the newer one, or keep yours to save it again.',
+  setup_incomplete: 'Finish the 4 steps first: items, look, hours and how customers pay.',
+  support_locked:
+    'This is locked while you help as the owner. The owner can do it from their own login.',
+  support_moved:
+    'Help mode moved to another shop in another tab. Open Super Admin and start help for this shop again.',
+  name_mismatch: "The name doesn't match. Type the shop's name exactly as shown.",
+  approval_undo_expired:
+    'Too late to undo: the 10 minutes passed. Write to the owner in the chat if something is wrong.',
+  second_step_needed: 'Type the 6-digit code from your authenticator app to open Super Admin.',
+  news_week_limit: '5 news a week is the most. Pick a later day.',
+  news_day_limit: 'One news a day. Pick another day.',
+  news_quiet_hours: 'News waits for 7 AM. Pick a time from 7 AM to 10 PM.',
+  news_no_audience: 'No phones in that group get news. Pick another.',
+  news_link_gone: 'That item is gone. Pick another link.',
+  news_already_sent: 'It already went out. Copy it to send again.',
+  member_phone_shared: 'Another member already uses this number.',
+  member_email_linked: 'They log in with this email, so only they can change it.',
+};
+
+const isOwnerCode = (code: ErrorCode): code is keyof typeof OWNER_ERRORS => code in OWNER_ERRORS;
+
+/** The words for any error code. Dashboard, API and sample data; shop pages use shopErrorWords. */
+export function errorWords(code: ErrorCode): string {
+  return isOwnerCode(code) ? OWNER_ERRORS[code] : shopErrorWords(code);
+}

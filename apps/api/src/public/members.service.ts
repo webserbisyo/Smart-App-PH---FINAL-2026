@@ -11,7 +11,7 @@ import {
   type RewardClaim,
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
-import type { CallerUser } from '../auth/caller.js';
+import type { MemberCaller } from '../auth/caller.js';
 import { ApiFailure, notSignedIn } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
 import { MemberAccounts, type MemberRow } from '../members/member-accounts.js';
+import { MEMBER_TERMS_VERSION } from '../members/member-pins.service.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { uuidOrNull } from '../orders/order-book.js';
 import { platformOf, type PushSubscriptionInput } from '../push/push-endpoints.js';
@@ -34,8 +35,6 @@ import { PushSender } from '../push/push-sender.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { ShopReader } from './shop-reader.js';
 
-// What "By joining you agree…" points at (Data Privacy Act record). Bump when the words change.
-export const MEMBER_TERMS_VERSION = '2026-11';
 const MAX_ADDRESSES = 10;
 const CLAIM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // The welcome push lives an hour on the push service while the phone is off.
@@ -81,9 +80,13 @@ export class MembersService {
    * stamp; guest orders join the card only by the receipt the phone has open or the same email, never by
    * phone alone.
    */
-  async join(slug: string, user: CallerUser | null, input: JoinInput): Promise<MemberAccount> {
-    if (!user?.email) throw notSignedIn();
+  async join(slug: string, caller: MemberCaller, input: JoinInput): Promise<MemberAccount> {
     const shopId = await this.shops.enterShop(slug);
+    // This phone opened a card here with a PIN (T216): that is their card.
+    const open = await this.accounts.current({ user: null, cards: caller.cards });
+    if (open) return this.accounts.account(open, await this.shops.stampCard());
+    const user = caller.user;
+    if (!user?.email) throw notSignedIn();
     // Two taps at once wait here, so the second finds the first one's card.
     await this.db.tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`member:${shopId}:${user.id}`}, 0))`,
@@ -154,18 +157,20 @@ export class MembersService {
    */
   async welcome(
     slug: string,
-    user: CallerUser | null,
+    caller: MemberCaller,
     subscription: PushSubscriptionInput,
     news: boolean,
     userAgent: string | undefined,
   ): Promise<MemberAccount> {
-    if (!user) throw notSignedIn();
     const shopId = await this.shops.enterShop(slug);
+    const member = await this.accounts.current(caller);
+    if (!member) {
+      if (!caller.user) throw notSignedIn();
+      throw new ApiFailure('not_found', 404);
+    }
     await this.db.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`member:${shopId}:${user.id}`}, 0))`,
+      sql`select pg_advisory_xact_lock(hashtextextended(${`member:${shopId}:${member.id}`}, 0))`,
     );
-    const member = await this.accounts.byUser(user.id);
-    if (!member) throw new ApiFailure('not_found', 404);
     const card = await this.shops.stampCard();
     const subscriptionId = await this.subscriptions.save(subscription, platformOf(userAgent), null);
     await this.subscriptions.linkMember(subscriptionId, member.id);
@@ -220,20 +225,19 @@ export class MembersService {
   }
 
   /** The signed-in member's card here, or null (not signed in, or not a member of this shop). */
-  async me(slug: string, user: CallerUser | null): Promise<MemberAccount | null> {
+  async me(slug: string, caller: MemberCaller): Promise<MemberAccount | null> {
     await this.shops.enterShop(slug);
-    if (!user) return null;
-    const member = await this.accounts.byUser(user.id);
+    const member = await this.accounts.current(caller);
     return member ? this.accounts.account(member, await this.shops.stampCard()) : null;
   }
 
   /** The member's picture (T95); null goes back to their first letter. */
   async saveAvatar(
     slug: string,
-    user: CallerUser | null,
+    caller: MemberCaller,
     avatar: OwnerAvatar | null,
   ): Promise<MemberAccount> {
-    const member = await this.member(slug, user);
+    const member = await this.member(slug, caller);
     const picked = avatar ? await this.avatarOf(avatar) : null;
     const [saved] = await this.db.tx
       .update(members)
@@ -250,10 +254,10 @@ export class MembersService {
 
   async saveAddress(
     slug: string,
-    user: CallerUser | null,
+    caller: MemberCaller,
     address: CustomerAddress,
   ): Promise<CustomerAddress[]> {
-    const member = await this.member(slug, user);
+    const member = await this.member(slug, caller);
     const values = {
       label: address.label.trim().slice(0, 30) || address.label.slice(0, 30),
       addressLine: address.addressLine.trim().slice(0, 160),
@@ -290,10 +294,10 @@ export class MembersService {
 
   async removeAddress(
     slug: string,
-    user: CallerUser | null,
+    caller: MemberCaller,
     addressId: string,
   ): Promise<CustomerAddress[]> {
-    const member = await this.member(slug, user);
+    const member = await this.member(slug, caller);
     const id = uuidOrNull(addressId);
     if (id) {
       await this.db.tx
@@ -313,8 +317,8 @@ export class MembersService {
    * Claim a custom prize (M7, S26): the stamps go as one `claimed` entry and a limited prize loses one piece,
    * in one transaction, so two claims for the last piece can't both win. The counter checks the code or QR.
    */
-  async claimReward(slug: string, user: CallerUser | null): Promise<RewardClaim> {
-    const member = await this.member(slug, user);
+  async claimReward(slug: string, caller: MemberCaller): Promise<RewardClaim> {
+    const member = await this.member(slug, caller);
     const card = await this.shops.stampCard();
     // Paused stops new stamps only; a ready prize can still be claimed (M1).
     if (card.status === 'off' || card.reward.kind !== 'custom') {
@@ -364,10 +368,9 @@ export class MembersService {
   }
 
   /** The signed-in member of this shop; anyone else is `not_signed_in`. */
-  private async member(slug: string, user: CallerUser | null): Promise<MemberRow> {
+  private async member(slug: string, caller: MemberCaller): Promise<MemberRow> {
     await this.shops.enterShop(slug);
-    if (!user) throw notSignedIn();
-    const member = await this.accounts.byUser(user.id);
+    const member = await this.accounts.current(caller);
     if (!member) throw notSignedIn();
     return member;
   }
