@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { z } from 'zod';
 import { catalogWords } from '@smartapp/core';
 import type { NavItem } from '@smartapp/ui/lib/nav';
+import { useProFeature } from '@/app/pro/features';
 import { usePathTabs, type PathTab } from '@/app/tabs';
 
 const CATALOG_TABS: readonly PathTab[] = [
@@ -10,10 +11,13 @@ const CATALOG_TABS: readonly PathTab[] = [
   { id: 'categories', label: catalogWords.tabCategories, to: '/catalog/categories' },
   { id: 'add-ons', label: catalogWords.tabAddOns, to: '/catalog/add-ons' },
   { id: 'variants', label: catalogWords.tabVariants, to: '/catalog/variants' },
+  // PROTOTYPE of the Pro plan.
+  { id: 'stock', label: 'Stock', to: '/catalog/stock' },
 ];
 
 export function useCatalogTabs(): NavItem[] {
-  return usePathTabs(CATALOG_TABS);
+  const stock = useProFeature('stock');
+  return usePathTabs(CATALOG_TABS).filter((tab) => tab.id !== 'stock' || stock);
 }
 
 // The Items list keeps its search, group, filter and open item in the address

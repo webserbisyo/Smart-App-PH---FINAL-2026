@@ -76,6 +76,20 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
       : W.done.preparing;
   const code = detail.data?.pickupCode;
   const showCode = Boolean(code) && !facts.handedOver;
+  // PROTOTYPE of the Pro plan: sample orders don't save a discount yet, so the slip takes it from here.
+  const slip = React.useMemo(() => {
+    const order = detail.data;
+    const off = order ? order.totals.total - facts.total : 0;
+    if (!order || off <= 0) return order;
+    return {
+      ...order,
+      totals: {
+        ...order.totals,
+        discount: order.totals.discount + off,
+        total: facts.total,
+      },
+    };
+  }, [detail.data, facts.total]);
 
   React.useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -210,12 +224,12 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
       </section>
 
       <section aria-label={W.done.slip} className="flex flex-col items-center gap-2">
-        {detail.data ? (
+        {slip ? (
           <div className="w-full max-w-sm">
             <PrintTicket
-              order={detail.data}
+              order={slip}
               shopName={shop.name}
-              receiptUrl={receiptLink(detail.data.slug, detail.data.token)}
+              receiptUrl={receiptLink(slip.slug, slip.token)}
               now={now}
             />
           </div>

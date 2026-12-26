@@ -56,6 +56,24 @@ import {
   type ShellSession,
 } from './shell-session.js';
 import { ShopContext, resolveShop } from './shop.js';
+import { SalesSearchSchema } from '../features/sales/search.js';
+import { TeamSearchSchema } from '../features/team/search.js';
+import {
+  KitchenScreen,
+  ProFeaturesScreen,
+  ReceiptScreen,
+  SalesItemsScreen,
+  SalesMoneyScreen,
+  SalesOverviewScreen,
+  SalesTeamScreen,
+  ShiftScreen,
+  StockScreen,
+  TeamActivityScreen,
+  TeamDrawersScreen,
+  TeamJobsScreen,
+  TeamPeopleScreen,
+  VouchersScreen,
+} from './pro/routes.js';
 
 // Every page loads its own file when first opened (decision T110), so the first visit downloads only the
 // shell and that page. Links preload the next page when hovered or touched (defaultPreload 'intent').
@@ -493,6 +511,13 @@ const catalogNewRoute = createRoute({
   component: NewCatalogItemScreen,
   staticData: page(s.catalog.newTitle, catalog, true),
 });
+// PROTOTYPE of the Pro plan.
+const stockRoute = shellPage('/catalog/stock', StockScreen, page(s.catalog.title));
+const vouchersRoute = shellPage(
+  '/members/vouchers',
+  VouchersScreen,
+  page(() => s.members.title),
+);
 const catalogItemRoute = shellPage(
   '/catalog/$itemId',
   CatalogItemScreen,
@@ -574,6 +599,52 @@ const insightsRoute = createRoute({
   staticData: page(() => s.insights.title),
 });
 
+// PROTOTYPE of the Pro plan: its own pages, on sample data only (app/pro/use-pro.ts gates the menu).
+const proPage = (title: string) => ({ page: { title: () => title, phoneParent: yourShop } });
+function salesPage<TPath extends string>(path: TPath, component: RouteComponent) {
+  return createRoute({
+    getParentRoute: () => shellRoute,
+    path,
+    validateSearch: SalesSearchSchema,
+    component,
+    staticData: proPage('Sales'),
+  });
+}
+const salesRoute = salesPage('/sales', SalesOverviewScreen);
+const salesItemsRoute = salesPage('/sales/items', SalesItemsScreen);
+const salesTeamRoute = salesPage('/sales/team', SalesTeamScreen);
+const salesMoneyRoute = salesPage('/sales/money', SalesMoneyScreen);
+const teamRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/team',
+  validateSearch: TeamSearchSchema,
+  component: TeamPeopleScreen,
+  staticData: proPage('Team'),
+});
+const teamActivityRoute = shellPage('/team/activity', TeamActivityScreen, proPage('Team'));
+const teamDrawersRoute = shellPage('/team/drawers', TeamDrawersScreen, proPage('Team'));
+const teamJobsRoute = shellPage('/team/jobs', TeamJobsScreen, proPage('Team'));
+const shiftRoute = shellPage('/shift', ShiftScreen, { page: { title: () => 'My drawer' } });
+// Full screen, outside the shell, like My App.
+const kitchenRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/kitchen',
+  beforeLoad: async () => {
+    const claims = await requireAuth();
+    return { shop: await resolveShop(claims) };
+  },
+  component: KitchenPage,
+});
+
+function KitchenPage() {
+  const { shop } = kitchenRoute.useRouteContext();
+  return (
+    <ShopContext value={shop}>
+      <KitchenScreen />
+    </ShopContext>
+  );
+}
+
 const settingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings',
@@ -612,6 +683,8 @@ const settingsChildren = [
   settingsPage('/plan', PlanSettingsScreen, st.plan),
   settingsPage('/storage', StorageSettingsScreen, st.storage),
   settingsPage('/app', GetAppSettingsScreen, st.app),
+  settingsPage('/receipt', ReceiptScreen, 'Receipt'),
+  settingsPage('/pro', ProFeaturesScreen, 'Pro features'),
 ] as const;
 
 // Super Admin (decision T88): its own shell, only for the platform admin account.
@@ -700,6 +773,7 @@ const baseRoutes = [
   secondStepRoute,
   logoutRoute,
   editorRoute,
+  kitchenRoute,
   adminRoute.addChildren(adminChildren),
   shellRoute.addChildren([
     homeRoute,
@@ -714,6 +788,8 @@ const baseRoutes = [
     catalogAddOnsRoute,
     catalogVariantsRoute,
     catalogNewRoute,
+    stockRoute,
+    vouchersRoute,
     catalogItemRoute,
     membersRoute,
     membersInsightsRoute,
@@ -725,6 +801,15 @@ const baseRoutes = [
     memberRoute,
     findMemberRoute,
     insightsRoute,
+    salesRoute,
+    salesItemsRoute,
+    salesTeamRoute,
+    salesMoneyRoute,
+    teamRoute,
+    teamActivityRoute,
+    teamDrawersRoute,
+    teamJobsRoute,
+    shiftRoute,
     settingsRoute.addChildren(settingsChildren),
   ]),
 ] as const;

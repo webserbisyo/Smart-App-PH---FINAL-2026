@@ -11,6 +11,9 @@ import type { usePageMeta } from '../page-meta.js';
 import { useBackToParent, usePhoneBack } from '../back.js';
 import { OfflineChip } from '../offline/offline-chip.js';
 import { MyAvatar } from '../owner-avatar.js';
+import { StaffMenu } from '../pro/staff-menu.js';
+import { usePro } from '../pro/store.js';
+import { PRO_ON } from '../pro/use-pro.js';
 import { AccountMenu } from './account-menu.js';
 
 /**
@@ -44,6 +47,7 @@ export function TopBar({
 }) {
   const onBack = useBackToParent(page.parent?.to);
   const onPhoneBack = usePhoneBack(page.parent?.to);
+  const staff = usePro((state) => state.role !== 'owner') && PRO_ON;
   if (formFactor === 'phone') {
     return (
       <header className="sticky top-0 z-20 flex min-h-15 items-center gap-1 border-b border-border frost px-2 pt-safe">
@@ -86,7 +90,9 @@ export function TopBar({
                 <SearchIcon className="size-5" />
               </Button>
             ) : null}
-            {page.parent ? null : (
+            {page.parent ? null : staff ? (
+              <StaffMenu placement="top-bar" />
+            ) : (
               <Button
                 variant="ghost"
                 size="icon"

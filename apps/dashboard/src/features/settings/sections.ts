@@ -9,6 +9,8 @@ import {
   SmartphoneIcon,
   StoreIcon,
   TruckIcon,
+  ReceiptTextIcon,
+  SparklesIcon,
   UserIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -53,6 +55,15 @@ export const SETTINGS_SECTIONS = [
     line: l.payments,
     icon: CreditCardIcon,
   },
+  // PROTOTYPE of the Pro plan: the two sections only Pro shops see (useSettingsSections).
+  {
+    id: 'receipt',
+    group: 'shop',
+    to: '/settings/receipt',
+    label: 'Receipt',
+    line: 'Logo, message, QR and printer',
+    icon: ReceiptTextIcon,
+  },
   {
     id: 'account',
     group: 'you',
@@ -77,6 +88,14 @@ export const SETTINGS_SECTIONS = [
     label: offlineWords.devices.sectionTitle,
     line: offlineWords.devices.sectionLine,
     icon: SmartphoneIcon,
+  },
+  {
+    id: 'pro',
+    group: 'plan',
+    to: '/settings/pro',
+    label: 'Pro features',
+    line: 'Turn on only what you need',
+    icon: SparklesIcon,
   },
   { id: 'plan', group: 'plan', to: '/settings/plan', label: t.plan, line: l.plan, icon: GemIcon },
   {

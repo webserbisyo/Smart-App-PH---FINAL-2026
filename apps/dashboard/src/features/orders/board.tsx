@@ -33,6 +33,7 @@ import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
 import { StageChip } from '@/app/orders/stage-chip';
 import { StageIcon } from '@/app/orders/stage-icon';
 import { refusedMoveWords } from '@/app/orders/use-step-change';
+import { useSeesTotals } from '@/app/pro/use-pro';
 import { groupByStage, type Columns } from './board-columns.js';
 import { PHONE_STAGES, type PhoneStage } from './search.js';
 
@@ -393,6 +394,7 @@ function StageColumn({
   // A long column fades at the bottom and says how many cards are below (T77).
   const [contentRef, hidden] = useHiddenBelow<HTMLDivElement>();
   const reduced = useReducedMotion();
+  const totals = useSeesTotals();
   return (
     <KanbanColumn
       value={stage}
@@ -407,9 +409,11 @@ function StageColumn({
         <span className={cn('h-4 w-1 rounded-full', look.dot)} aria-hidden="true" />
         <StageChip stage={stage} kind={kind} />
         <span className="text-sm font-bold tabular-nums">{orders.length}</span>
-        <span className="ml-auto truncate text-xs font-medium text-muted-foreground tabular-nums">
-          {formatPeso(columnTotal(orders))}
-        </span>
+        {totals ? (
+          <span className="ml-auto truncate text-xs font-medium text-muted-foreground tabular-nums">
+            {formatPeso(columnTotal(orders))}
+          </span>
+        ) : null}
       </div>
       <KanbanColumnContent
         ref={contentRef}
@@ -458,6 +462,7 @@ interface DoneRailProps {
 /** A narrow Done rail: today's count and total, and a place to drop a finished order. */
 function DoneRail({ kind, count, total, dropping, dimmed, items, onShowDone }: DoneRailProps) {
   const look = STAGE_LOOK.done;
+  const totals = useSeesTotals();
   return (
     <KanbanColumn
       value="done"
@@ -477,9 +482,11 @@ function DoneRail({ kind, count, total, dropping, dimmed, items, onShowDone }: D
         <CircleCheckIcon className={cn('size-6', look.text)} aria-hidden="true" />
         <span className={cn('text-xs font-semibold', look.text)}>{stageLabel('done', kind)}</span>
         <span className="text-2xl font-bold tabular-nums">{count}</span>
-        <span className="text-xs font-medium text-muted-foreground tabular-nums">
-          {formatPeso(total)}
-        </span>
+        {totals ? (
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+            {formatPeso(total)}
+          </span>
+        ) : null}
         <span className="mt-auto text-xs leading-snug text-muted-foreground">
           {ordersWords.board.dropToFinish}
         </span>

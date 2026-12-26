@@ -9,6 +9,7 @@ import { useScrollerRecheck } from '@smartapp/ui/hooks/use-scroller-recheck';
 import { cn } from 'cn';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
 import { TYPE_LOOK } from '@/app/orders/type-look';
+import { useSeesTotals } from '@/app/pro/use-pro';
 import { ORDER_FILTERS, type OrderFilter } from './search.js';
 
 export interface TypeTotals {
@@ -43,6 +44,7 @@ export function TypeCards({
   onChange,
   onShowBooked,
 }: TypeCardsProps) {
+  const pesos = useSeesTotals();
   const booked = types.reduce((n, type) => n + totals[type].booked, 0);
   // The cards load after the row, so the edge fade re-checks when they grow (T77).
   const scrollerRef = useScrollerRecheck<HTMLDivElement>();
@@ -88,7 +90,8 @@ export function TypeCards({
                     </span>
                   </span>
                   <span className="hidden text-xs text-muted-foreground tabular-nums sm:block">
-                    {ordersWords.typeCards.openCount(t.count)} · {formatPeso(t.total)}
+                    {ordersWords.typeCards.openCount(t.count)}
+                    {pesos ? ` · ${formatPeso(t.total)}` : ''}
                     {t.booked > 0 ? ` · ${ordersWords.typeCards.booked(t.booked)}` : ''}
                   </span>
                 </span>

@@ -4,6 +4,7 @@ import {
   DownloadIcon,
   EllipsisIcon,
   LayoutDashboardIcon,
+  LockIcon,
   LogOutIcon,
   MonitorDownIcon,
   MonitorIcon,
@@ -44,6 +45,8 @@ import { SidebarMenuButton } from '@smartapp/ui/components/sidebar';
 import { setAppearance, useAppearance } from '../appearance.js';
 import { promptInstall, useInstallGuide } from '../install.js';
 import { MyAvatar } from '../owner-avatar.js';
+import { usePro } from '../pro/store.js';
+import { PRO_ON } from '../pro/use-pro.js';
 import { ShopContext } from '../shop.js';
 import { logoutBlocked } from '../offline/unsent-count.js';
 import { useOnlineStatus } from '../use-online-status.js';
@@ -92,6 +95,7 @@ export function AccountMenu({
   const online = useOnlineStatus();
   const appearance = useAppearance();
   const installGuide = useInstallGuide();
+  const lock = usePro((state) => state.lock);
   const InstallIcon = placement === 'sidebar' ? MonitorDownIcon : SmartphoneIcon;
   // Super Admin's own pages have no shop around them.
   const shop = useContext(ShopContext);
@@ -214,6 +218,13 @@ export function AccountMenu({
           <DropdownMenuItem className="min-h-10" render={<Link to="/admin" />}>
             <LayoutDashboardIcon aria-hidden="true" />
             {adminWords.area}
+          </DropdownMenuItem>
+        ) : null}
+        {/* PROTOTYPE of Pro: hand this screen to the staff; each opens it with their own PIN. */}
+        {PRO_ON && !admin ? (
+          <DropdownMenuItem className="min-h-10" onClick={lock}>
+            <LockIcon aria-hidden="true" />
+            Lock for staff
           </DropdownMenuItem>
         ) : null}
         {admin ? null : <DropdownMenuSeparator />}

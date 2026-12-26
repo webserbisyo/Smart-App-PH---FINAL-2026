@@ -1,6 +1,17 @@
 import { createElement } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { CalendarDaysIcon, MonitorDownIcon, PlusIcon, StoreIcon, UserIcon } from 'lucide-react';
+import {
+  CalendarDaysIcon,
+  ChartNoAxesColumnIcon,
+  ChefHatIcon,
+  IdCardIcon,
+  MonitorDownIcon,
+  PackageCheckIcon,
+  PlusIcon,
+  StoreIcon,
+  UserIcon,
+  WalletIcon,
+} from 'lucide-react';
 import {
   manilaDate,
   needsOwnerNow,
@@ -14,6 +25,10 @@ import { useOpenOrders, useStorefront } from '@smartapp/data';
 import { calendarLink } from './orders/calendar-link.js';
 import { useNow } from './orders/use-now.js';
 import { CATALOG_ICONS, FOOTER_ICONS, NAV, type NavPath } from './nav.js';
+import { useProFeature } from './pro/features.js';
+import { mayOpen } from './pro/people.js';
+import { usePro } from './pro/store.js';
+import { PRO_ON, useMe } from './pro/use-pro.js';
 import { useShop } from './shop.js';
 
 export function isActivePath(pathname: string, path: string): boolean {
@@ -25,9 +40,18 @@ import { storefrontUrl } from './shop-link.js';
 
 export { storefrontUrl };
 
-function navLink(to: NavPath | '/settings/app' | '/settings/account' | '/orders/new' | '/more') {
+type ProPath = '/sales' | '/team' | '/shift' | '/kitchen';
+
+function navLink(
+  to: NavPath | ProPath | '/settings/app' | '/settings/account' | '/orders/new' | '/more',
+) {
   return createElement(Link, { to, preload: 'intent' });
 }
+
+const KITCHEN = {
+  food: { label: 'Kitchen screen', icon: ChefHatIcon },
+  retail: { label: 'Packing screen', icon: PackageCheckIcon },
+} as const;
 
 export interface NavItems {
   dock: NavItem[];
@@ -45,6 +69,8 @@ export interface NavItems {
   newOrder: NavItem;
   // Under Orders in the sidebar, for shops that take orders for later days (T85).
   ordersCalendar: NavItem | null;
+  // PROTOTYPE of Pro: the kitchen or packing screen, under Orders.
+  kitchen: NavItem | null;
 }
 
 export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
@@ -68,7 +94,7 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
     (o) => o.scheduledAt !== null && manilaDate(o.dueAt) > today,
   ).length;
 
-  const all = NAV.map((def): NavItem & { placement: string } => {
+  const starter = NAV.map((def): NavItem & { placement: string } => {
     const icon = def.icon === 'catalog' ? CATALOG_ICONS[shopVocab.catalogIcon] : def.icon;
     const label = def.words === 'catalog' ? words.nav.catalog(shop.kind) : words.nav[def.words];
     const n = def.id === 'orders' ? needsNow : def.id === 'messages' ? toCheck : 0;
@@ -91,6 +117,44 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       featured: 'featured' in def ? def.featured : undefined,
     };
   });
+
+  // PROTOTYPE of Pro: Sales and Team join the menu, and each role sees only its own places (app/pro/people.ts).
+  const me = useMe();
+  const waiting = usePro((state) => state.asks.filter((ask) => ask.state === 'waiting').length);
+  const pro = (
+    id: string,
+    label: string,
+    to: ProPath,
+    icon: typeof StoreIcon,
+    count = 0,
+  ): NavItem & { placement: string } => ({
+    id,
+    label,
+    icon: createElement(icon),
+    link: navLink(to),
+    active: isActivePath(pathname, to),
+    placement: 'more',
+    count: count > 0 ? count : undefined,
+    countTone: 'alert',
+    countText: count > 0 ? `${count} waiting for your yes` : undefined,
+  });
+  const salesOn = useProFeature('sales');
+  const teamOn = useProFeature('team');
+  const kitchenOn = useProFeature('kitchen');
+  const withPro = [
+    ...starter.filter((item) => item.id !== 'editor' && item.id !== 'settings'),
+    ...(salesOn ? [pro('sales', 'Sales', '/sales', ChartNoAxesColumnIcon)] : []),
+    ...(teamOn ? [pro('team', 'Team', '/team', IdCardIcon, waiting)] : []),
+    ...starter.filter((item) => item.id === 'editor' || item.id === 'settings'),
+  ];
+  const drawer = { ...pro('shift', 'My drawer', '/shift', WalletIcon), placement: 'dock' };
+  const pathOf: Readonly<Record<string, string>> = {
+    ...Object.fromEntries(NAV.map((def) => [def.id, def.path])),
+    sales: '/sales',
+    team: '/team',
+  };
+  const mine = withPro.filter((item) => mayOpen(me.role, pathOf[item.id] ?? '/settings'));
+  const all = !PRO_ON ? starter : me.role === 'cashier' ? [...mine, drawer] : mine;
 
   return {
     all,
@@ -142,6 +206,13 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       link: navLink('/settings/account'),
       active: isActivePath(pathname, '/settings/account'),
     },
+    kitchen:
+      kitchenOn && me.role !== 'cashier'
+        ? {
+            ...pro('kitchen', KITCHEN[shop.kind].label, '/kitchen', KITCHEN[shop.kind].icon),
+            active: false,
+          }
+        : null,
     ordersCalendar: takesLater
       ? {
           id: 'orders-calendar',

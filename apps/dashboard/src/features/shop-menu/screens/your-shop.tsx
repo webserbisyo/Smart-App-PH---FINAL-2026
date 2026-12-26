@@ -2,9 +2,12 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link, useNavigate, useRouteContext } from '@tanstack/react-router';
 import {
   BellIcon,
+  ChartNoAxesColumnIcon,
   ChevronRightIcon,
   ExternalLinkIcon,
+  IdCardIcon,
   LayoutDashboardIcon,
+  LockIcon,
   LogOutIcon,
   MoonIcon,
   QrCodeIcon,
@@ -32,6 +35,8 @@ import { CATALOG_ICONS } from '@/app/nav';
 import { logoutBlocked } from '@/app/offline/unsent-count';
 import { BusyMenu } from '@/app/orders/busy-menu';
 import { useToggleSound } from '@/app/orders/sound-button';
+import { usePro } from '@/app/pro/store';
+import { PRO_ON } from '@/app/pro/use-pro';
 import { useShareShop } from '@/app/shell/share-shop';
 import { ShopMark, ShopStatusLine } from '@/app/shell/shop-status';
 import { useShop } from '@/app/shop';
@@ -130,6 +135,7 @@ export function YourShopScreen() {
   const hasDraft = (useStorefrontDraft().data?.savedAt ?? null) !== null;
   const shopVocab = vocab(shop.kind);
   const CatalogIcon = CATALOG_ICONS[shopVocab.catalogIcon];
+  const lock = usePro((state) => state.lock);
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-3 p-4 md:p-6">
@@ -170,6 +176,23 @@ export function YourShopScreen() {
             items.length > 0 ? W.items(items.length, items.filter(isItemSoldOut).length) : undefined
           }
         />
+        {/* PROTOTYPE of Pro. */}
+        {PRO_ON ? (
+          <>
+            <LinkRow
+              link={<Link to="/sales" preload="intent" />}
+              icon={<ChartNoAxesColumnIcon />}
+              title="Sales"
+              line="Best sellers, busy hours, money in"
+            />
+            <LinkRow
+              link={<Link to="/team" preload="intent" />}
+              icon={<IdCardIcon />}
+              title="Team"
+              line="Who is on, activity, cash drawers"
+            />
+          </>
+        ) : null}
         <LinkRow
           link={<Link to="/editor" preload="intent" />}
           icon={<RocketIcon />}
@@ -213,6 +236,14 @@ export function YourShopScreen() {
           title={W.account}
           line={W.accountLine}
         />
+        {PRO_ON ? (
+          <LinkRow
+            link={<button type="button" className="w-full text-left" onClick={lock} />}
+            icon={<LockIcon />}
+            title="Lock for staff"
+            line="Each person opens it with their own PIN"
+          />
+        ) : null}
         {claims.isAdmin ? (
           <LinkRow
             link={<Link to="/admin" />}

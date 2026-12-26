@@ -107,6 +107,9 @@ import { StageIcon } from '@/app/orders/stage-icon';
 import { stepLabels } from '@/app/orders/step-labels';
 import { useNow } from '@/app/orders/use-now';
 import { useStepChange } from '@/app/orders/use-step-change';
+import { GiveBack } from '@/app/pro/give-back';
+import { GivenBack } from '@/app/pro/given-back';
+import { PRO_ON } from '@/app/pro/use-pro';
 import { useOnlineStatus } from '@/app/use-online-status';
 import {
   ChangeTimeBody,
@@ -488,6 +491,7 @@ function PanelBody({
         loading={loading}
         onOpenChat={onOpenChat}
       />
+      {PRO_ON ? <GivenBack orderNo={orderNoLabel(order.orderNo)} /> : null}
       <ItemsSection
         order={order}
         detail={detail}
@@ -883,6 +887,9 @@ function PanelFooter({
   const [reasonKey, setReasonKey] = React.useState<CancelReasonKey>('sold_out');
   const [otherText, setOtherText] = React.useState('');
   const [collecting, setCollecting] = React.useState(false);
+  // PROTOTYPE of Pro: money already paid can go back out, but a cashier needs a yes first.
+  const [giving, setGiving] = React.useState(false);
+  const canGiveBack = PRO_ON && order.paymentStatus === 'paid';
   const action = cardAction(order);
   const targets = moveTargets(order);
   const w = ordersWords.detail;
@@ -942,6 +949,20 @@ function PanelFooter({
         </span>
         <PayBy expiresAt={order.expiresAt} />
       </p>
+    );
+  }
+
+  // A finished order's bar has no next step, so giving money back takes the empty place.
+  if (canGiveBack && main === null && isFinal(order.status)) {
+    main = (
+      <Button
+        variant="outline"
+        onClick={() => setGiving(true)}
+        className="h-12 flex-1 gap-2 text-base font-semibold md:h-11"
+      >
+        <HandCoinsIcon aria-hidden="true" />
+        Give money back
+      </Button>
     );
   }
 
@@ -1026,6 +1047,12 @@ function PanelFooter({
           <ImageDownIcon />
           {w.saveTicket}
         </DropdownMenuItem>
+        {canGiveBack ? (
+          <DropdownMenuItem onClick={() => setGiving(true)}>
+            <HandCoinsIcon />
+            Give money back
+          </DropdownMenuItem>
+        ) : null}
         {canCancel(order.status) ? (
           <>
             <DropdownMenuSeparator />
@@ -1063,6 +1090,9 @@ function PanelFooter({
 
       {printer.node}
       <RecordPayment order={order} slug={slug} open={collecting} onOpenChange={setCollecting} />
+      {canGiveBack ? (
+        <GiveBack order={order} detail={detail} open={giving} onOpenChange={setGiving} />
+      ) : null}
 
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>

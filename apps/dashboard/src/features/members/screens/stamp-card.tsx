@@ -48,12 +48,14 @@ import { PesoInput } from '@/app/peso-input';
 import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
 import { ShopLookTheme } from '@/app/shop-look';
+import { useProFeature } from '@/app/pro/features';
 import { useDockClearance } from '@/app/use-dock-clearance';
 import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { cardCost, prizeWorth } from '@/app/stamp-card/card-cost';
 import { CostCard, StepCard, SwitchLine } from '../card-parts.js';
 import { PrizeStep, prizeProblems } from '../card-prize.js';
+import { LoyaltyPicker, PointsEditor, type LoyaltyKind } from '../points-card.js';
 import { useMembersTabs } from '../tabs.js';
 
 const W = membersWords.card;
@@ -86,6 +88,9 @@ export function StampCardScreen() {
   // Beside the tabs when the top bar has room; under them otherwise.
   const roomy = useMediaQuery('(min-width: 1280px)');
   const card = cardQuery.data;
+  // PROTOTYPE of the Pro plan: points in place of stamps.
+  const points = useProFeature('points');
+  const [loyalty, setLoyalty] = React.useState<LoyaltyKind>('stamps');
   const status = card ? <StatusSwitch status={card.status} online={online} /> : null;
 
   let body: React.ReactNode;
@@ -135,7 +140,8 @@ export function StampCardScreen() {
           </Notice>
         ) : null}
         {roomy ? null : <div className="mb-3 empty:hidden">{status}</div>}
-        {body}
+        {points ? <LoyaltyPicker value={loyalty} onChange={setLoyalty} /> : null}
+        {points && loyalty === 'points' ? <PointsEditor items={items.data ?? []} /> : body}
       </main>
     </div>
   );

@@ -15,6 +15,8 @@ import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { ProHome } from '@/app/pro/team-now';
+import { PRO_ON, useMe } from '@/app/pro/use-pro';
 import { useShareShop } from '@/app/shell/share-shop';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -52,6 +54,7 @@ export function HomeScreen() {
   const shop = useShop();
   const online = useOnlineStatus();
   const ownerName = useOwnerFirstName();
+  const me = useMe();
   const isPhone = useFormFactor() === 'phone';
   const view = useHomeView();
   const storefront = useStorefront(shop.slug);
@@ -148,6 +151,7 @@ export function HomeScreen() {
                 <MoneySkeleton action={picker} className="lg:col-span-3" />
               )}
             </div>
+            {PRO_ON ? <ProHome now={now} /> : null}
             <div className={cn(LOWER_ROW, booked && 'xl:grid-cols-3')}>
               {booked ? (
                 <ComingCard
@@ -196,7 +200,12 @@ export function HomeScreen() {
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
       <PageHead title={words.screens.home.title} />
       <div className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6 md:pt-4">
-        <HomeHello name={ownerName} now={now} summary={summary} open={view.open} />
+        <HomeHello
+          name={PRO_ON ? me.person.first : ownerName}
+          now={now}
+          summary={summary}
+          open={view.open}
+        />
         <PlanBanner now={now} />
         <OfflineHomeRow />
         <PauseNotice slug={shop.slug} open={view.open} online={online} />

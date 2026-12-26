@@ -16,6 +16,7 @@ import {
   type StorageSummary,
 } from '@smartapp/core';
 import type { Appearance } from '@smartapp/core';
+import { PRO_ON } from '@/app/pro/use-pro';
 import type { SettingsSectionId } from './sections.js';
 
 const S = settingsWords.status;
@@ -50,7 +51,8 @@ const LEVEL_TONE: Record<StorageLevel, StatusTone> = {
 };
 
 // T162: the plan's name comes first, so the line reads "Starter · paid until …".
-const tierOf = (plan: Plan) => settingsWords.plan.tier[plan.name];
+const tierOf = (plan: Plan) =>
+  PRO_ON ? settingsWords.plan.tier.pro : settingsWords.plan.tier[plan.name];
 
 export function planStatusLine(plan: Plan): SectionStatus {
   // A payment we are still checking says so, like the Plan page's own badge (T195).
@@ -137,6 +139,10 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
     }
     case 'devices':
       return { line: offlineWords.devices.sectionLine, tone: 'ok' };
+    case 'receipt':
+      return { line: 'Logo, message, QR and printer', tone: 'ok' };
+    case 'pro':
+      return { line: 'Turn on only what you need', tone: 'ok' };
     case 'app':
       return { line: S.app, tone: 'ok' };
     case 'plan':

@@ -76,6 +76,8 @@ import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { receiptLink } from '@/app/orders/print-ticket';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { DiscountRow, discountOff, type Discount } from '@/app/pro/discount';
+import { PRO_ON } from '@/app/pro/use-pro';
 import { useShop } from '@/app/shop';
 import { useOfflineSales } from '@/app/offline/offline-context';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -481,6 +483,8 @@ function Composer({
   const [phoneError, setPhoneError] = React.useState<string | null>(null);
   // Cash handed over on Charge (T185): for the change only, never saved.
   const [received, setReceived] = React.useState(0);
+  // PROTOTYPE of the Pro plan: a discount at the counter.
+  const [discount, setDiscount] = React.useState<Discount | null>(null);
   const [clientKey] = React.useState(() => start?.clientKey ?? crypto.randomUUID());
   const leaving = React.useRef(false);
   // While the order is going out, the copy on this phone stays marked sending (T175).
@@ -498,6 +502,7 @@ function Composer({
   const schedule = useOwnerSchedule(slug, draft.lines, draft.type !== 'walk_in', editing?.id);
   const count = itemCount(draft.lines);
   const total = quote?.total ?? 0;
+  const due = draft.type === 'walk_in' ? total - discountOff(discount, total) : total;
   const summary = quote ? W.basket.summary(count, formatPeso(total)) : W.basket.count(count);
   const startPayload = JSON.stringify(payloadOf(initial, placedAddress));
   const dirty = editing
@@ -555,8 +560,8 @@ function Composer({
           ? W.delivery.addressLong(ADDRESS_MAX)
           : customerMissing
             ? W.schedule.needCustomer(W.how[draft.type])
-            : !partValid(draft, total)
-              ? W.pay.partInvalid(formatPeso(total))
+            : !partValid(draft, due)
+              ? W.pay.partInvalid(formatPeso(due))
               : null;
   const blocked =
     !online ||
@@ -672,7 +677,7 @@ function Composer({
     const handedOver = draft.type === 'walk_in' && draft.paidKind === 'paid' && draft.handedOver;
     const facts: Omit<FinishFacts, 'made'> = {
       type: draft.type,
-      total,
+      total: due,
       paidKind: draft.paidKind,
       partAmount: draft.partAmount,
       method: payLabel,
@@ -733,10 +738,10 @@ function Composer({
         ? W.problems.empty_basket
         : final === 'charge'
           ? draft.paidKind === 'paid'
-            ? W.charge.complete(formatPeso(total))
+            ? W.charge.complete(formatPeso(due))
             : draft.paidKind === 'part'
               ? W.charge.savePart(formatPeso(draft.partAmount))
-              : W.charge.saveUnpaid(formatPeso(total))
+              : W.charge.saveUnpaid(formatPeso(due))
           : draft.later && !draft.scheduledAt
             ? W.schedule.pickTime
             : W.schedule.save(W.how[draft.type], whenWord);
@@ -870,16 +875,20 @@ function Composer({
           {quote ? (
             <div className="flex flex-col items-center gap-0.5 py-1">
               <span className="text-sm font-medium text-muted-foreground">{W.totals.total}</span>
+              {due < total ? (
+                <s className="text-base text-muted-foreground tabular-nums">{formatPeso(total)}</s>
+              ) : null}
               <span className="text-4xl font-bold tracking-tight tabular-nums">
-                {formatPeso(total)}
+                {formatPeso(due)}
               </span>
             </div>
           ) : null}
+          {PRO_ON ? <DiscountRow total={total} value={discount} onChange={setDiscount} /> : null}
           <ChargeFields
             draft={draft}
             onChange={change}
             storefront={storefront}
-            total={total}
+            total={due}
             received={received}
             onReceived={setReceived}
           />

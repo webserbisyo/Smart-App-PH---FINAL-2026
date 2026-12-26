@@ -90,7 +90,7 @@ export function MethodTiles({
         }}
         aria-label={label}
         spacing={2}
-        className="grid w-full grid-cols-2 sm:grid-cols-3"
+        className="grid w-full grid-cols-2 sm:max-lg:grid-cols-3 xl:grid-cols-3"
       >
         {choices.map((c) => (
           <ToggleGroupItem

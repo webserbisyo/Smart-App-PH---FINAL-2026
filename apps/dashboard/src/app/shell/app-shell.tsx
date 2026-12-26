@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { cn } from 'cn';
-import { Outlet, useRouterState } from '@tanstack/react-router';
+import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { payWindowOver, words } from '@smartapp/core';
 import {
   useOpenOrders,
@@ -20,6 +20,11 @@ import { OrderSoundContext } from '../orders/order-sound.js';
 import { useNow } from '../orders/use-now.js';
 import { useOrderSound } from '../orders/use-order-sound.js';
 import { usePageMeta } from '../page-meta.js';
+import { AskSheet } from '../pro/ask-sheet.js';
+import { LockScreen } from '../pro/lock-screen.js';
+import { mayOpen, ROLE_HOME } from '../pro/people.js';
+import { usePro } from '../pro/store.js';
+import { PRO_ON } from '../pro/use-pro.js';
 import { ShopContext, useShop, type CurrentShop } from '../shop.js';
 import { useCoarsePointer } from '../use-coarse-pointer.js';
 import { usePageTitle } from '../use-page-title.js';
@@ -111,6 +116,11 @@ function Shell({ claims }: { claims: UserClaims }) {
     PULL_PAGES.has(pathname),
   );
 
+  // PROTOTYPE of Pro: a page that is not for this role sends the person to their own first page.
+  const role = usePro((state) => state.role);
+  const locked = usePro((state) => state.locked);
+  const blocked = PRO_ON && !mayOpen(role, pathname);
+
   const isTablet = formFactor === 'tablet';
   const showDock = formFactor === 'phone' && !page.hideDock;
 
@@ -166,7 +176,7 @@ function Shell({ claims }: { claims: UserClaims }) {
                       showDock && 'pb-dock',
                     )}
                   >
-                    <Outlet />
+                    {blocked ? <Navigate to={ROLE_HOME[role]} replace /> : <Outlet />}
                   </div>
                 </SidebarInset>
                 {isTablet ? (
@@ -200,6 +210,8 @@ function Shell({ claims }: { claims: UserClaims }) {
                 open={shareOpen}
                 onOpenChange={setShareOpen}
               />
+              {PRO_ON ? <AskSheet /> : null}
+              {PRO_ON && locked ? <LockScreen /> : null}
               {findReady ? (
                 <Suspense fallback={null}>
                   <FindDialog open={findOpen} onOpenChange={setFindOpen} />
