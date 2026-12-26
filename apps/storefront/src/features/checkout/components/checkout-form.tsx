@@ -11,7 +11,6 @@ import {
   goesWellWith,
   lineIdentity,
   normalisePhPhone,
-  formatPhPhone,
   quickAddLine,
   rewardState,
   variantAvailability,
@@ -32,6 +31,7 @@ import {
   usePlaceOrder,
   useQuote,
   useRefreshShop,
+  useSaveAddress,
 } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Pending } from '@smartapp/ui/components/pending';
@@ -49,6 +49,9 @@ import { useLocationChoice } from '../../location/components/use-location-choice
 import {
   checkPlaceOrderEligibility,
   emailOk,
+  startDetails,
+  type WhoDetails,
+  type WhoField,
   generateClientKey,
   resolvePaymentOptions,
 } from '../checkout-rules';
@@ -134,7 +137,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   const basket = useBasket(slug);
   const { choice, address } = useLocationChoice(slug);
   const { draft } = useCheckoutDraft(slug);
-  const { data: member } = useMyAccount(slug);
+  const { data: member, isPending: accountPending } = useMyAccount(slug);
+  const saveAddress = useSaveAddress(slug);
   const refreshShop = useRefreshShop(slug);
   const [sheet, setSheet] = useState<{ itemId: string; edit: SavedLine | null } | null>(null);
   const [sheetLoaded, setSheetLoaded] = useState(false);
@@ -145,13 +149,26 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   // The "added · View basket" toast sat on Place order (T127).
   useEffect(() => closeAddedToast(), []);
 
-  // Customer details state (prefill from draft, fallback to member account). A +63 number (the member's,
-  // or one an older draft saved) goes in as 09…, the way the field's 0917-123-4567 mask reads it (it
-  // showed 6391-812-3456, T143).
-  const startPhone = formatPhPhone(draft?.phone ?? member?.phone ?? '').replace(/\s/g, '');
-  const [name, setName] = useState(draft?.name ?? member?.name ?? '');
-  const [phone, setPhone] = useState(startPhone);
-  const [email, setEmail] = useState(draft?.email ?? member?.email ?? '');
+  // Customer details (T215): what was typed here, else the account's or what this phone remembers. Only
+  // typed boxes are kept in state, so an account that arrives late still fills in the rest.
+  const [firstDraft, setFirstDraft] = useState(draft);
+  const memberCode = member?.memberCode ?? null;
+  const [typed, setTyped] = useState<Partial<WhoDetails>>({});
+  const [editing, setEditing] = useState(false);
+  const [seenMember, setSeenMember] = useState(memberCode);
+  if (memberCode !== seenMember) {
+    setSeenMember(memberCode);
+    setEditing(false);
+    if (seenMember) setFirstDraft(null);
+    // Logging in keeps what a guest typed; after Sign out or another member's login it goes.
+    setTyped(
+      seenMember
+        ? {}
+        : Object.fromEntries(Object.entries(typed).filter(([, value]) => value.trim())),
+    );
+  }
+  const start = startDetails(firstDraft, member);
+  const { name, phone, email } = { ...start, ...typed };
   const [rememberMe, setRememberMe] = useState(draft?.rememberMe ?? true);
 
   // Payment method
@@ -204,7 +221,6 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   const placedTokenRef = useRef<string | null>(null);
   const openedRef = useRef(false);
   const reducedMotion = useReducedMotion();
-  type WhoField = 'name' | 'phone' | 'email';
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<WhoField, string>>>({});
   // What is wrong with one detail box, or undefined (shown when the box is left, or on tap, T173).
   const whoError = (field: WhoField, value: string): string | undefined =>
@@ -220,11 +236,18 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
           ? undefined
           : words.join.emailInvalid;
   const who = { name, phone, email };
+  const summary =
+    Boolean(member) &&
+    !editing &&
+    !whoError('name', name) &&
+    !whoError('phone', phone) &&
+    !whoError('email', email);
   const showWhoError = (field: WhoField, value = who[field]) =>
     setFieldErrors((prev) => ({ ...prev, [field]: whoError(field, value) }));
   // Typing clears a shown error once the box is right; a new error waits until the box is left.
-  const changeWho = (field: WhoField, value: string, set: (v: string) => void) => {
-    set(value);
+  const changeWho = (field: WhoField, value: string) => {
+    setTyped((prev) => ({ ...prev, [field]: value }));
+    setEditing(true);
     if (fieldErrors[field] && !whoError(field, value)) showWhoError(field, value);
   };
 
@@ -238,23 +261,21 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     [placedOk, onSpent],
   );
 
+  // What the phone keeps. A member's boxes keep only what they typed for this order: the rest is on the
+  // account, so a change there is never hidden by an old copy (T215).
+  const onAccount = member ? startDetails(null, member) : null;
+  const keptName = name === onAccount?.name ? '' : name;
+  const keptPhone = phone === onAccount?.phone ? '' : phone;
+  const keptEmail = email === onAccount?.email ? '' : email;
+  // Until the account answers, a member's saved changes would be taken for a guest's.
+  const whoKnown = !accountPending || !isOnline;
+
   // Track serialized state to only write when actual values change
-  const lastSavedJsonRef = useRef<string>(
-    JSON.stringify({
-      name: draft?.name ?? member?.name ?? '',
-      phone: startPhone,
-      email: draft?.email ?? member?.email ?? '',
-      rememberMe: draft?.rememberMe ?? true,
-      paymentMethod: draft?.paymentMethod ?? null,
-      paymentAccountId: draft?.paymentAccountId ?? null,
-      note: draft?.note ?? '',
-      scheduledAt: choice.scheduledAt,
-      useReward: draft?.useReward ?? false,
-    }),
-  );
+  const lastSavedJsonRef = useRef<string | null>(null);
 
   // Auto-save draft on changes if rememberMe is enabled
   useEffect(() => {
+    if (!whoKnown) return;
     const storage = getDeviceStorage();
     if (!rememberMe) {
       if (lastSavedJsonRef.current !== '__cleared__') {
@@ -265,9 +286,10 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     }
 
     const payload = {
-      name,
-      phone,
-      email,
+      name: keptName,
+      phone: keptPhone,
+      email: keptEmail,
+      memberCode,
       rememberMe: true,
       paymentMethod,
       paymentAccountId,
@@ -280,9 +302,11 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     lastSavedJsonRef.current = serialized;
     storage.checkoutDraft.write(slug, payload);
   }, [
-    name,
-    phone,
-    email,
+    keptName,
+    keptPhone,
+    keptEmail,
+    memberCode,
+    whoKnown,
     rememberMe,
     paymentMethod,
     paymentAccountId,
@@ -509,6 +533,12 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
 
       // The slip finishes printing, then the receipt opens (already in the cache, so no skeleton).
       placedTokenRef.current = placed.token;
+      // The address goes on the account for the next phone (T215). It never holds up the order.
+      if (member && orderType === 'delivery')
+        void import('../save-address').then(({ addressToSave }) => {
+          const next = addressToSave(member.addresses, address, generateClientKey());
+          if (next) saveAddress.mutate(next);
+        });
       setPlacedOk(true);
       setPrinter('printed');
       const left = printStartRef.current + PRINT_MS - Date.now();
@@ -599,6 +629,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       if (saved) {
         storage.checkoutDraft.write(slug, {
           ...saved,
+          // A member's changes were for this order only; the account fills in the next one (T215).
+          ...(member ? { name: '', phone: '', email: '' } : null),
           scheduledAt: null,
           note: '',
           useReward: false,
@@ -745,12 +777,17 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       />
 
       <CheckoutWho
+        slug={slug}
+        member={Boolean(member)}
+        summary={summary}
+        onEdit={() => setEditing(true)}
+        offerLogin={!member && !accountPending && !start.name && !start.phone}
         name={name}
-        onNameChange={(v) => changeWho('name', v, setName)}
+        onNameChange={(v) => changeWho('name', v)}
         phone={phone}
-        onPhoneChange={(v) => changeWho('phone', v, setPhone)}
+        onPhoneChange={(v) => changeWho('phone', v)}
         email={email}
-        onEmailChange={(v) => changeWho('email', v, setEmail)}
+        onEmailChange={(v) => changeWho('email', v)}
         onLeave={showWhoError}
         rememberMe={rememberMe}
         onRememberMeChange={setRememberMe}

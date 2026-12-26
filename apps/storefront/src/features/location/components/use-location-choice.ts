@@ -1,7 +1,15 @@
 'use client';
 
-import type { CheckoutDraft, LastAddress, LocationChoice, OrderType } from '@smartapp/core';
-import { useCheckoutDraft, useLastAddress, useOrderType } from '@smartapp/data';
+import { useMemo } from 'react';
+import {
+  startAddress,
+  type CheckoutDraft,
+  type CustomerAddress,
+  type LastAddress,
+  type LocationChoice,
+  type OrderType,
+} from '@smartapp/core';
+import { useCheckoutDraft, useLastAddress, useMyAccount, useOrderType } from '@smartapp/data';
 
 const EMPTY_DRAFT: CheckoutDraft = {
   name: '',
@@ -13,6 +21,8 @@ const EMPTY_DRAFT: CheckoutDraft = {
   scheduledAt: null,
   useReward: false,
 };
+
+const NO_ADDRESSES: readonly CustomerAddress[] = [];
 
 const EMPTY_ADDRESS: LastAddress = {
   spot: null,
@@ -34,22 +44,28 @@ export interface SaveLocationParams {
   landmark?: string | undefined;
 }
 
-/** Order type, pickup time, spot, zone and rider details, remembered per shop on the phone (storefront rules section 7). */
+/**
+ * Order type, pickup time, spot, zone and rider details, remembered per shop on the phone (storefront rules
+ * section 7). A member on a new phone starts from an address saved on their account (T215).
+ */
 export function useLocationChoice(slug: string) {
   const orderType = useOrderType(slug);
   const draft = useCheckoutDraft(slug);
-  const address = useLastAddress(slug);
+  const lastAddress = useLastAddress(slug);
+  const saved = useMyAccount(slug).data?.addresses ?? NO_ADDRESSES;
+  const last = lastAddress.address;
+  const address = useMemo(() => startAddress(last, saved) ?? EMPTY_ADDRESS, [last, saved]);
   const choice: LocationChoice = {
     type: orderType.type,
     scheduledAt: draft.draft?.scheduledAt ?? null,
-    zoneId: address.address?.zoneId ?? null,
+    zoneId: address.zoneId,
   };
   function save(next: SaveLocationParams) {
     orderType.save(next.type);
     draft.save({ ...(draft.draft ?? EMPTY_DRAFT), scheduledAt: next.scheduledAt });
     if (next.type === 'delivery') {
-      const current = address.address ?? EMPTY_ADDRESS;
-      address.save({
+      const current = address;
+      lastAddress.save({
         spot: next.spot !== undefined ? next.spot : current.spot,
         zoneId: next.zoneId !== undefined ? next.zoneId : current.zoneId,
         addressLine: next.addressLine !== undefined ? next.addressLine : current.addressLine,
@@ -59,5 +75,5 @@ export function useLocationChoice(slug: string) {
       });
     }
   }
-  return { choice, address: address.address ?? EMPTY_ADDRESS, save };
+  return { choice, address, saved, save };
 }

@@ -10,6 +10,7 @@ function mapBackend() {
     getItem: (k: string) => map.get(k) ?? null,
     setItem: (k: string, v: string) => void map.set(k, v),
     removeItem: (k: string) => void map.delete(k),
+    keys: () => [...map.keys()],
   };
 }
 
@@ -39,6 +40,17 @@ describe('deviceStorage', () => {
     expect(storage.favourites.read('kanto-smash').notice).toBe('storage_reset');
   });
 
+  it('removeAll clears one kind of value in every shop, and nothing else (T215)', () => {
+    const storage = createDeviceStorage(mapBackend());
+    storage.orderType.write('kanto-smash', 'pickup');
+    storage.orderType.write('aqualinis', 'delivery');
+    storage.basket.write('kanto-smash', [line]);
+    storage.orderType.removeAll();
+    expect(storage.orderType.read('kanto-smash').value).toBeNull();
+    expect(storage.orderType.read('aqualinis').value).toBeNull();
+    expect(storage.basket.read('kanto-smash').value).toEqual([line]);
+  });
+
   it('falls back to memory when storage throws', () => {
     const throwing = {
       getItem: () => {
@@ -47,6 +59,7 @@ describe('deviceStorage', () => {
       setItem: () => {
         throw new Error('blocked');
       },
+      keys: () => [],
       removeItem: () => {
         throw new Error('blocked');
       },

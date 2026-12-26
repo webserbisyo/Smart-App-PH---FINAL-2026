@@ -20,6 +20,7 @@ export * from './env';
 export * from './api-areas';
 export * from './hooks/storefront/qk';
 export * from './hooks/storefront/device';
+export * from './hooks/storefront/account-actions';
 export * from './hooks/storefront/queries';
 export * from './hooks/storefront/news';
 export * from './hooks/storefront/provider';

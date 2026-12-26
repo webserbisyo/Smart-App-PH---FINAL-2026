@@ -1,7 +1,6 @@
 import { createHash, randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  CustomerAddressSchema,
   normalisePhPhone,
   OwnerAvatarSchema,
   pushWords,
@@ -11,7 +10,7 @@ import {
   type OwnerAvatar,
   type RewardClaim,
 } from '@smartapp/core';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { CallerUser } from '../auth/caller.js';
 import { ApiFailure, notSignedIn } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
@@ -280,13 +279,13 @@ export class MembersService {
           .returning({ id: memberAddresses.id })
       : [];
     if (updated.length === 0) {
-      const list = await this.addresses(member.id);
+      const list = await this.accounts.addresses(member.id);
       if (list.length >= MAX_ADDRESSES) throw new ApiFailure('invalid_input', 422);
       await this.db.tx
         .insert(memberAddresses)
         .values({ tenantId: this.db.shopId, memberId: member.id, ...values });
     }
-    return this.addresses(member.id);
+    return this.accounts.addresses(member.id);
   }
 
   async removeAddress(
@@ -307,7 +306,7 @@ export class MembersService {
           ),
         );
     }
-    return this.addresses(member.id);
+    return this.accounts.addresses(member.id);
   }
 
   /**
@@ -371,28 +370,6 @@ export class MembersService {
     const member = await this.accounts.byUser(user.id);
     if (!member) throw notSignedIn();
     return member;
-  }
-
-  private async addresses(memberId: string): Promise<CustomerAddress[]> {
-    const rows = await this.db.tx
-      .select()
-      .from(memberAddresses)
-      .where(
-        and(eq(memberAddresses.tenantId, this.db.shopId), eq(memberAddresses.memberId, memberId)),
-      )
-      .orderBy(asc(memberAddresses.createdAt));
-    return rows.map((a) =>
-      CustomerAddressSchema.parse({
-        id: a.id,
-        label: a.label,
-        addressLine: a.addressLine,
-        houseNo: a.houseNo,
-        floor: a.floor,
-        landmark: a.landmark,
-        spot: a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : null,
-        zoneId: a.zoneId,
-      }),
-    );
   }
 
   /** A face is kept as it is; a photo is stored as the member's file (or kept, when it already is one). */

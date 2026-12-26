@@ -1,5 +1,7 @@
 // The location bar line and the How and where sheet details. Pure functions of (storefront, choice, now).
 import type { OrderType } from '../schemas/enums.js';
+import type { LastAddress } from '../schemas/basket.js';
+import type { CustomerAddress } from '../schemas/loyalty.js';
 import type { DeliveryZone, Storefront } from '../schemas/storefront.js';
 import { words } from '../words.js';
 import { pickupSlots } from './hours.js';
@@ -23,6 +25,36 @@ export function chosenOrderType(sf: LocationInput, type: OrderType | null): Orde
 
 export function chosenZone(sf: LocationInput, zoneId: string | null): DeliveryZone | null {
   return sf.delivery.zones.find((z) => z.id === zoneId) ?? null;
+}
+
+/** A saved address in the shape the phone keeps the last one. */
+export function asLastAddress(saved: CustomerAddress): LastAddress {
+  return {
+    spot: saved.spot,
+    zoneId: saved.zoneId,
+    addressLine: saved.addressLine,
+    houseNo: saved.houseNo ?? '',
+    floor: saved.floor ?? '',
+    landmark: saved.landmark ?? '',
+  };
+}
+
+/**
+ * The delivery address to start with (T215): this phone's own once it has a street; else the newest one saved
+ * on the account, in the area already picked on this phone if there is one.
+ */
+export function startAddress(
+  last: LastAddress | null,
+  saved: readonly CustomerAddress[],
+): LastAddress | null {
+  if (last?.addressLine.trim()) return last;
+  const newest = [...saved].reverse();
+  const found = last?.spot
+    ? undefined
+    : last?.zoneId
+      ? newest.find((a) => a.zoneId === last.zoneId)
+      : newest[0];
+  return found ? asLastAddress(found) : last;
 }
 
 /** "Today 3:30 PM", "Tomorrow 9 AM" (pickup and delivery slots are today or tomorrow only). */

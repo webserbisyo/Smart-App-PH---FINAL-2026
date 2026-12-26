@@ -34,6 +34,7 @@ interface Backend {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  keys(): string[];
 }
 
 function memoryBackend(): Backend {
@@ -42,6 +43,7 @@ function memoryBackend(): Backend {
     getItem: (key) => map.get(key) ?? null,
     setItem: (key, value) => void map.set(key, value),
     removeItem: (key) => void map.delete(key),
+    keys: () => [...map.keys()],
   };
 }
 
@@ -57,6 +59,7 @@ function pickBackend(): Backend {
       getItem: (key) => storage.getItem(key),
       setItem: (key, value) => storage.setItem(key, value),
       removeItem: (key) => storage.removeItem(key),
+      keys: () => Object.keys(storage),
     };
   } catch {
     return memoryBackend();
@@ -83,6 +86,8 @@ export interface DeviceEntry<T> {
   snapshot(scope: string): ReadResult<T>;
   write(scope: string, value: T): void;
   remove(scope: string): void;
+  /** Every shop's value on this phone (Sign out, T215). */
+  removeAll(): void;
 }
 
 export interface DeviceStorage {
@@ -221,6 +226,13 @@ export function createDeviceStorage(backend: Backend = pickBackend()): DeviceSto
       },
       remove(scope) {
         safe(() => store.removeItem(storageKey(name, scope)), undefined);
+        notify();
+      },
+      removeAll() {
+        safe(() => {
+          for (const key of store.keys())
+            if (key.startsWith(storageKey(name, ''))) store.removeItem(key);
+        }, undefined);
         notify();
       },
     };

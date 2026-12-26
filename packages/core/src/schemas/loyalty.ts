@@ -79,6 +79,18 @@ export const RewardClaimSchema = z.object({
 });
 export type RewardClaim = z.infer<typeof RewardClaimSchema>;
 
+export const CustomerAddressSchema = z.object({
+  id: IdSchema,
+  label: z.string().min(1).max(30),
+  addressLine: z.string().min(1).max(160),
+  houseNo: z.string().max(40).nullable(),
+  floor: z.string().max(40).nullable(),
+  landmark: z.string().max(120).nullable(),
+  spot: LatLngSchema.nullable(),
+  zoneId: IdSchema.nullable(),
+});
+export type CustomerAddress = z.infer<typeof CustomerAddressSchema>;
+
 export const MemberAccountSchema = z.object({
   name: z.string().min(1).max(80),
   phone: z.string().min(1),
@@ -98,20 +110,10 @@ export const MemberAccountSchema = z.object({
   // The welcome stamp waits until this member turns on notifications on a phone (T141): true while the card
   // is On, gives a welcome stamp and this member has not had one.
   welcomeWaiting: z.boolean().default(false),
+  // Delivery addresses kept on the account (T215), oldest first, so checkout fills in on a new phone.
+  addresses: z.array(CustomerAddressSchema).default([]),
 });
 export type MemberAccount = z.infer<typeof MemberAccountSchema>;
-
-export const CustomerAddressSchema = z.object({
-  id: IdSchema,
-  label: z.string().min(1).max(30),
-  addressLine: z.string().min(1).max(160),
-  houseNo: z.string().max(40).nullable(),
-  floor: z.string().max(40).nullable(),
-  landmark: z.string().max(120).nullable(),
-  spot: LatLngSchema.nullable(),
-  zoneId: IdSchema.nullable(),
-});
-export type CustomerAddress = z.infer<typeof CustomerAddressSchema>;
 
 // The email a customer joins with (the code goes here).
 export const CustomerEmailSchema = z.email().max(120);

@@ -7,7 +7,9 @@ import {
   orderTypeDetail,
   slotGroups,
   slotLabel,
+  startAddress,
 } from '../src/rules/location.js';
+import { sameAddress } from '../src/rules/address.js';
 
 const kanto = SHOP_PACKS['kanto-smash'].storefront;
 const tala = SHOP_PACKS['tala-apparel'].storefront;
@@ -99,5 +101,39 @@ describe('How and where sheet details', () => {
     const groups = slotGroups(kanto, NOW);
     expect(groups.map((g) => g.label)).toEqual(['Today', 'Tomorrow']);
     expect(groups[0]?.slots[0]?.label).toBe('2:30 PM');
+  });
+});
+
+describe('startAddress (T215)', () => {
+  const place = (id: string, zoneId: string | null, addressLine: string) => ({
+    id,
+    label: id,
+    addressLine,
+    houseNo: null,
+    floor: null,
+    landmark: null,
+    spot: null,
+    zoneId,
+  });
+  const saved = [place('a', 'z1', '12 Mabini St'), place('b', 'z2', '88 Rizal Ave')];
+  const phone = { spot: null, zoneId: 'z1', addressLine: '', houseNo: '', floor: '', landmark: '' };
+
+  it('starts a new phone from the newest saved address', () => {
+    expect(startAddress(null, saved)).toMatchObject({ addressLine: '88 Rizal Ave', zoneId: 'z2' });
+    expect(startAddress(null, [])).toBeNull();
+  });
+
+  it('keeps the area picked on this phone, and an address typed on it', () => {
+    expect(startAddress(phone, saved)).toMatchObject({ addressLine: '12 Mabini St', zoneId: 'z1' });
+    expect(startAddress({ ...phone, zoneId: 'z9' }, saved)?.addressLine).toBe('');
+    expect(startAddress({ ...phone, addressLine: '5 Luna St' }, saved)?.addressLine).toBe(
+      '5 Luna St',
+    );
+  });
+
+  it('knows the same place typed another way', () => {
+    const again = { ...phone, addressLine: ' 12  mabini st ' };
+    expect(sameAddress(place('a', 'z1', '12 Mabini St'), again)).toBe(true);
+    expect(sameAddress(place('a', 'z2', '12 Mabini St'), again)).toBe(false);
   });
 });

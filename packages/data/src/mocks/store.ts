@@ -632,6 +632,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       claims: [...member.claims]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((c) => RewardClaimSchema.parse(c)),
+      addresses: member.addresses,
       avatar: member.avatar ?? null,
       welcomeWaiting: welcomeWaiting(s, member),
     });

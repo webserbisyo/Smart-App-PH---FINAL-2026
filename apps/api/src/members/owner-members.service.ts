@@ -519,7 +519,8 @@ export class OwnerMembersService {
 
   /**
    * Remove a member on request (S6, phases-4-6 task 4): the row stays for the shop's books, its contacts and
-   * login link are wiped, so the card, news and pushes stop. Orders keep their totals.
+   * login link are wiped and their saved addresses deleted (T215), so the card, news and pushes stop. Orders
+   * keep their totals.
    */
   async removeMember(customerId: string): Promise<{ ok: true }> {
     const member = await this.memberOf(customerId);
@@ -528,6 +529,9 @@ export class OwnerMembersService {
       set erased_at = now(), name = 'Removed member', email = null, phone = null, user_id = null,
         note = null, avatar = null, avatar_media_id = null, updated_at = now()
       where tenant_id = ${this.db.shopId} and id = ${member.id}::uuid and erased_at is null`);
+    await this.db.tx.execute(sql`
+      delete from public.member_addresses
+      where tenant_id = ${this.db.shopId} and member_id = ${member.id}::uuid`);
     return { ok: true };
   }
 

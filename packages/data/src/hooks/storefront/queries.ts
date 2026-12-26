@@ -4,7 +4,6 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   errorWords,
   isFinal,
-  type CustomerAddress,
   type OrderPayload,
   type OrderReceipt,
   type OrderType,
@@ -347,18 +346,6 @@ export function useVerifyCode() {
   });
 }
 
-// Sign out on this phone: the member session ends; the basket and favourites stay.
-export function useSignOutCustomer() {
-  const { customerAuth } = useShopAdapters();
-  const client = useQueryClient();
-  return useMutation({
-    networkMode: 'always',
-    retry: false,
-    mutationFn: () => customerAuth.signOutCustomer(),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['storefront'] }),
-  });
-}
-
 export function useClaimReward(slug: string) {
   const { storefront } = useShopAdapters();
   const client = useQueryClient();
@@ -379,17 +366,6 @@ export function useResolveMapsLink() {
     networkMode: 'always',
     retry: false,
     mutationFn: (input: { url: string }) => storefront.resolveMapsLink(input),
-  });
-}
-
-export function useSaveAddress(slug: string) {
-  const { storefront } = useShopAdapters();
-  const client = useQueryClient();
-  return useMutation({
-    networkMode: 'always',
-    retry: false,
-    mutationFn: (address: CustomerAddress) => storefront.saveAddress({ slug, address }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: qk.account(slug) }),
   });
 }
 

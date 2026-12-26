@@ -11,6 +11,9 @@ import {
   openingWhen,
   pastLastOrder,
   paymentLabel,
+  formatPhPhone,
+  type CheckoutDraft,
+  type MemberAccount,
   type OrderType,
   type PaymentMethod,
   type Quote,
@@ -18,6 +21,29 @@ import {
   type Storefront,
 } from '@smartapp/core';
 import { words } from '@smartapp/core';
+
+export type WhoField = 'name' | 'phone' | 'email';
+export type WhoDetails = Record<WhoField, string>;
+
+/**
+ * What the details boxes start with (T215). A member's come from their account, on any phone, with the
+ * changes they already typed for this order on top; a guest's from what this phone remembers. An empty saved
+ * value never hides the account's: picking pickup or delivery saves a draft before any name is typed.
+ */
+export function startDetails(
+  draft: (WhoDetails & Pick<CheckoutDraft, 'memberCode'>) | null,
+  member: Pick<MemberAccount, WhoField | 'memberCode'> | null | undefined,
+): WhoDetails {
+  const owner = member?.memberCode ?? null;
+  const own = draft && (draft.memberCode ?? null) === owner ? draft : null;
+  const from = (field: WhoField) => own?.[field] || member?.[field] || '';
+  return {
+    name: from('name'),
+    // A +63 number goes in as 09…, the way the 0917-123-4567 mask reads it (T143).
+    phone: formatPhPhone(from('phone')).replace(/\s/g, ''),
+    email: from('email'),
+  };
+}
 
 export interface PaymentOption {
   // The shop account this option pays (T84); a shop can have up to three banks.

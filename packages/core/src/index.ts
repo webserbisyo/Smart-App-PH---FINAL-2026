@@ -66,6 +66,7 @@ export * from './rules/stamp-orders.js';
 export * from './rules/order-edits.js';
 export * from './rules/phone.js';
 export * from './rules/contact-links.js';
+export * from './rules/address.js';
 export * from './rules/location.js';
 export * from './rules/home.js';
 export * from './rules/shop-info.js';

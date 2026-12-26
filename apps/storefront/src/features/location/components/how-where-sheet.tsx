@@ -10,6 +10,8 @@ import {
   formatClock,
   formatPeso,
   lastOrderAt,
+  asLastAddress,
+  sameAddress,
   isShortMapsLink,
   mapsLinkFor,
   openState,
@@ -114,7 +116,7 @@ function HowWhereForm({
   const sf = shop.storefront;
   const { goodRows } = useBasketView(shop);
   const resolveMaps = useResolveMapsLink();
-  const { choice, address, save } = useLocationChoice(slug);
+  const { choice, address, saved, save } = useLocationChoice(slug);
 
   // Walk-in means ordering inside the shop now, so it is greyed while the shop is closed, saying when it
   // opens (T129: hiding it confused people who walk in every day).
@@ -342,6 +344,50 @@ function HowWhereForm({
 
       {type === 'delivery' ? (
         <div className="flex flex-col gap-6">
+          {/* The account's addresses (T215): a tap fills in the area and the rider details below. */}
+          {saved.length > 0 ? (
+            <FieldSet className="gap-3">
+              <FieldLegend variant="label">{words.location.savedAddresses}</FieldLegend>
+              <div className="flex flex-col gap-2">
+                {[...saved].reverse().map((place) => {
+                  const picked = sameAddress(place, {
+                    zoneId,
+                    addressLine,
+                    houseNo,
+                    floor,
+                    landmark,
+                  });
+                  return (
+                    <Button
+                      key={place.id}
+                      type="button"
+                      variant="outline"
+                      aria-pressed={picked}
+                      onClick={() => {
+                        const next = asLastAddress(place);
+                        setSpot(next.spot);
+                        setZoneId(chosenZone(sf, next.zoneId)?.id ?? zoneId);
+                        setAddressLine(next.addressLine);
+                        setHouseNo(next.houseNo);
+                        setFloor(next.floor);
+                        setLandmark(next.landmark);
+                        setAddressError(false);
+                      }}
+                      className="h-auto min-h-12 w-full justify-start gap-3 rounded-2xl px-3.5 py-2.5 text-left whitespace-normal"
+                    >
+                      <MapPinIcon aria-hidden="true" className="size-5 shrink-0" />
+                      <span className="min-w-0 flex-1 break-words">
+                        {[place.addressLine, place.houseNo, place.floor, place.landmark]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      {picked ? <CheckIcon aria-hidden="true" className="size-5 shrink-0" /> : null}
+                    </Button>
+                  );
+                })}
+              </div>
+            </FieldSet>
+          ) : null}
           <FieldSet id="how-area" className="gap-3">
             <FieldLegend variant="label">{words.location.area}</FieldLegend>
             {/* Use my location: pattern c-button-44, big and first. */}

@@ -426,6 +426,9 @@ describe('joining, stamps and prizes (phase 6)', () => {
       .expect(200);
     expect(added.body).toHaveLength(1);
     const id: string = added.body[0].id;
+    // The account carries them, so checkout fills in on another phone (T215).
+    const withAddress = await ana.get(`/s/${shop.slug}/me`).expect(200);
+    expect(withAddress.body.addresses).toEqual(added.body);
     const changed = await ana
       .put(`/s/${shop.slug}/me/addresses`)
       .send({ ...added.body[0], label: 'Work' })
@@ -433,5 +436,22 @@ describe('joining, stamps and prizes (phase 6)', () => {
     expect(changed.body).toEqual([expect.objectContaining({ id, label: 'Work' })]);
     const removed = await ana.delete(`/s/${shop.slug}/me/addresses/${id}`).expect(200);
     expect(removed.body).toEqual([]);
+
+    // The shop removes the member: their saved addresses go too (T215).
+    await ana
+      .put(`/s/${shop.slug}/me/addresses`)
+      .send({ ...added.body[0], id: 'again' })
+      .expect(200);
+    const addresses = () =>
+      db.run(ADMIN, async () => {
+        const rows = await db.tx.execute(
+          sql`select member_id from public.member_addresses where tenant_id = ${shop.shopId}::uuid`,
+        );
+        return z.array(z.object({ member_id: z.string() })).parse(rows.rows);
+      });
+    const [kept] = await addresses();
+    expect(kept).toBeDefined();
+    await shop.agent.post(`/owner/members/${kept?.member_id}/remove`).send({}).expect(200);
+    expect(await addresses()).toEqual([]);
   });
 });
