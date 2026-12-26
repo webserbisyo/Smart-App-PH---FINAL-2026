@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MailIcon } from 'lucide-react';
-import { CustomerEmailSchema, errorWords, words } from '@smartapp/core';
+import { CustomerEmailSchema, shopErrorWords, words, type PinLoginResult } from '@smartapp/core';
 import {
   errorCodeOf,
   useCheckoutDraft,
@@ -23,17 +24,33 @@ import { AsyncButton } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
 import { useShop } from '../../shell/components/shop-context';
+import type { LoginWay } from './pin-login';
 import { maskEmail } from '../rewards-rules';
 
 const W = words.login;
 const J = words.join;
 
 type Step = 'email' | 'code' | 'none';
+type Setup = Extract<PinLoginResult, { step: 'setup' }>;
+
+// The two ways and everything about PINs load after the page (T216, the JS budget).
+const loadPin = () => import('./pin-login');
+const LoginWays = dynamic(() => loadPin().then((m) => m.LoginWays), { loading: Loading });
+const PinSetup = dynamic(() => loadPin().then((m) => m.PinSetup), { loading: Loading });
+
+function Loading() {
+  return (
+    <div className="flex justify-center py-16">
+      <Spinner />
+    </div>
+  );
+}
 
 /**
  * Log in (T144): a member back on a new phone, or after removing the app, types their email and the
  * 6-digit code; nothing else. A member lands on Rewards (Account when the shop has no stamp card). An email
  * with no card at this shop gets a Join button with the email filled in, and Join skips the second code.
+ * A member the shop added logs in with a PIN instead (T216); the shop's link opens on it, code filled in.
  * Login never says whether an email is a member before the code is right.
  */
 export function LoginFlow() {
@@ -47,7 +64,12 @@ export function LoginFlow() {
   const cardOn = shop.storefront.stampCard.status !== 'off';
 
   // From checkout (T215): back there once logged in, with the details filled in.
-  const toCheckout = useSearchParams().get('next') === 'checkout';
+  const params = useSearchParams();
+  const toCheckout = params.get('next') === 'checkout';
+  // From the shop's message or QR (T216): their member code, so only the PIN is left to type.
+  const card = (params.get('card') ?? '').slice(0, 24);
+  const [way, setWay] = useState<LoginWay>(card ? 'pin' : 'email');
+  const [setup, setSetup] = useState<Setup | null>(null);
 
   const [step, setStep] = useState<Step>('email');
   const [typedEmail, setEmail] = useState<string | null>(null);
@@ -84,7 +106,7 @@ export function LoginFlow() {
           onSent?.();
         },
         onError: (error) => {
-          const message = errorWords(errorCodeOf(error));
+          const message = shopErrorWords(errorCodeOf(error));
           if (step === 'code') setCodeError(message);
           else setFormError(message);
         },
@@ -117,7 +139,7 @@ export function LoginFlow() {
           setChecking(true);
           void account.refetch().then((result) => {
             setChecking(false);
-            if (result.isError) setCodeError(errorWords(errorCodeOf(result.error)));
+            if (result.isError) setCodeError(shopErrorWords(errorCodeOf(result.error)));
             else if (!result.data) setStep('none');
           });
         },
@@ -129,7 +151,7 @@ export function LoginFlow() {
             return;
           }
           if (errorCode === 'invalid_code') setCode('');
-          setCodeError(errorCode === 'invalid_code' ? J.wrongCode : errorWords(errorCode));
+          setCodeError(errorCode === 'invalid_code' ? J.wrongCode : shopErrorWords(errorCode));
           codeRef.current?.focus();
         },
       },
@@ -137,10 +159,19 @@ export function LoginFlow() {
   }
 
   if (!hydrated || account.isPending || isMember) {
+    return <Loading />;
+  }
+
+  if (setup) {
     return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
+      <PinSetup
+        slug={slug}
+        setup={setup}
+        onStartOver={(message) => {
+          setSetup(null);
+          notify({ title: message, tone: 'error' });
+        }}
+      />
     );
   }
 
@@ -185,65 +216,69 @@ export function LoginFlow() {
         >
           {step === 'email' ? W.title : J.codeTitle}
         </h1>
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {step === 'email' ? W.stepEmail : J.stepCode} · {step === 'email' ? '1' : '2'}/2
-        </p>
+        {way === 'pin' ? null : (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {step === 'email' ? W.stepEmail : J.stepCode} · {step === 'email' ? '1' : '2'}/2
+          </p>
+        )}
       </div>
 
       {step === 'email' ? (
         <>
-          <form
-            noValidate
-            onSubmit={handleEmail}
-            className="flex flex-col gap-5 rounded-3xl bg-card p-4 shadow-xs ring-1 ring-foreground/8 sm:p-5"
-          >
-            <p className="text-sm text-muted-foreground">{W.intro}</p>
-            <Field data-invalid={emailError ? 'true' : undefined}>
-              <FieldLabel htmlFor="login-email">{J.email}</FieldLabel>
-              <div className="relative">
-                <MailIcon
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  id="login-email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={J.emailPlaceholder}
-                  className="h-11 rounded-xl pl-10 text-base"
-                  aria-invalid={Boolean(emailError)}
-                  aria-describedby={emailError ? 'login-email-error' : undefined}
-                />
-              </div>
-              {emailError ? (
-                <p id="login-email-error" className="text-sm text-destructive-text">
-                  {emailError}
-                </p>
+          <LoginWays way={way} onWayChange={setWay} slug={slug} card={card} onSetup={setSetup}>
+            <form
+              noValidate
+              onSubmit={handleEmail}
+              className="flex flex-col gap-5 rounded-3xl bg-card p-4 shadow-xs ring-1 ring-foreground/8 sm:p-5"
+            >
+              <p className="text-sm text-muted-foreground">{W.intro}</p>
+              <Field data-invalid={emailError ? 'true' : undefined}>
+                <FieldLabel htmlFor="login-email">{J.email}</FieldLabel>
+                <div className="relative">
+                  <MailIcon
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    id="login-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={J.emailPlaceholder}
+                    className="h-11 rounded-xl pl-10 text-base"
+                    aria-invalid={Boolean(emailError)}
+                    aria-describedby={emailError ? 'login-email-error' : undefined}
+                  />
+                </div>
+                {emailError ? (
+                  <p id="login-email-error" className="text-sm text-destructive-text">
+                    {emailError}
+                  </p>
+                ) : null}
+              </Field>
+
+              {formError ? (
+                <Alert variant="destructive">
+                  <AlertDescription role="alert">{formError}</AlertDescription>
+                </Alert>
               ) : null}
-            </Field>
 
-            {formError ? (
-              <Alert variant="destructive">
-                <AlertDescription role="alert">{formError}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            <Pending isPending={sendCode.isPending}>
-              <AsyncButton
-                id="login-send-code"
-                type="submit"
-                status={sendCode.isPending ? 'loading' : 'idle'}
-                busyLabel={J.sending}
-                doneLabel={J.sendCode}
-                className="h-12 w-full rounded-full text-base font-semibold"
-              >
-                {J.sendCode}
-              </AsyncButton>
-            </Pending>
-          </form>
+              <Pending isPending={sendCode.isPending}>
+                <AsyncButton
+                  id="login-send-code"
+                  type="submit"
+                  status={sendCode.isPending ? 'loading' : 'idle'}
+                  busyLabel={J.sending}
+                  doneLabel={J.sendCode}
+                  className="h-12 w-full rounded-full text-base font-semibold"
+                >
+                  {J.sendCode}
+                </AsyncButton>
+              </Pending>
+            </form>
+          </LoginWays>
           <p className="flex items-center justify-center gap-1 text-sm">
             <span>{W.newHere}</span>
             <Link

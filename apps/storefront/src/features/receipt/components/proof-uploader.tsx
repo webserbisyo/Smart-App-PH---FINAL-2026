@@ -4,7 +4,7 @@ import { useId, useRef, useState, type ChangeEvent } from 'react';
 import {
   NO_REFERENCE,
   PROOFS_PER_ORDER,
-  errorWords,
+  shopErrorWords,
   formatFileSize,
   imageFormatName,
   orderProofs,
@@ -138,7 +138,7 @@ export function ProofUploader({ slug, order }: ProofUploaderProps) {
         // Only a lost connection is worth retrying; a shop rule (duplicate reference, 3 proofs) is not.
         if (code !== 'unknown' || wait === undefined) {
           setState('error');
-          setNote(code === 'unknown' ? W.failed : errorWords(code));
+          setNote(code === 'unknown' ? W.failed : shopErrorWords(code));
           return;
         }
         setState('retrying');

@@ -114,6 +114,7 @@ describe('startAddress (T215)', () => {
     landmark: null,
     spot: null,
     zoneId,
+    isDefault: false,
   });
   const saved = [place('a', 'z1', '12 Mabini St'), place('b', 'z2', '88 Rizal Ave')];
   const phone = { spot: null, zoneId: 'z1', addressLine: '', houseNo: '', floor: '', landmark: '' };
@@ -121,6 +122,12 @@ describe('startAddress (T215)', () => {
   it('starts a new phone from the newest saved address', () => {
     expect(startAddress(null, saved)).toMatchObject({ addressLine: '88 Rizal Ave', zoneId: 'z2' });
     expect(startAddress(null, [])).toBeNull();
+  });
+
+  it('starts from the default the member picked (T217)', () => {
+    const picked = saved.map((a) => ({ ...a, isDefault: a.id === 'a' }));
+    expect(startAddress(null, picked)?.addressLine).toBe('12 Mabini St');
+    expect(startAddress({ ...phone, zoneId: 'z2' }, picked)?.addressLine).toBe('88 Rizal Ave');
   });
 
   it('keeps the area picked on this phone, and an address typed on it', () => {

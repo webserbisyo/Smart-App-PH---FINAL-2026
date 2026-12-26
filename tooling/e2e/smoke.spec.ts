@@ -1043,3 +1043,103 @@ test.describe('scheduling (O6)', () => {
     expect(problems).toEqual([]);
   });
 });
+
+test.describe('PIN login (T216)', () => {
+  test('a starter PIN from the shop leads to setting an own PIN, then opens the card', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    // Every sample member opens with the demo starter PIN.
+    await page.goto(urlFor('dev', '/kanto-smash/login?card=KS-1'));
+    const who = page.getByLabel('Mobile number or member code');
+    await expect(who).toHaveValue('KS-1', { timeout: 15_000 });
+    await who.fill('0917 000 2009');
+    await page.locator('#pin-pin').fill('9999');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page.getByText('That didn’t match')).toBeVisible();
+    await page.locator('#pin-pin').fill('4071');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Set your own PIN' })).toBeVisible();
+    await page.locator('#setup-pin').fill('7294');
+    await page.locator('#setup-again').fill('7294');
+    await page.getByRole('button', { name: 'Save and open my card' }).click();
+    await page.waitForURL('**/kanto-smash/rewards');
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('A member changes their own details (T217)', () => {
+  test('a new PIN, then a new mobile with it, and one default address', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(urlFor('dev', '/kanto-smash/account/details?as=member'));
+    await page.getByRole('button', { name: 'Set a PIN' }).click({ timeout: 20_000 });
+    await page.getByRole('button', { name: /^Send a code to/ }).click();
+    await page.locator('#proof-code').fill('123456');
+    await page.locator('#my-pin').fill('7294');
+    await page.locator('#my-pin-again').fill('7294');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('You have a PIN')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Change: Name and mobile' }).click();
+    await page.locator('#my-phone').fill('0918 222 3344');
+    await page.locator('#proof-pin').fill('1111');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('That PIN is not right')).toBeVisible();
+    await page.locator('#proof-pin').fill('7294');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('0918 222 3344')).toBeVisible();
+
+    await page.getByRole('button', { name: /^Edit 88 Rizal/ }).click();
+    await page.getByRole('checkbox', { name: 'Use this at checkout by default' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit address' })).toBeHidden();
+    await expect(page.getByText('Default', { exact: true })).toHaveCount(1);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test('a name typed at checkout goes on the account when ticked', async ({ page }) => {
+    const problems = watch(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'smartapp:basket:kanto-smash',
+        JSON.stringify({
+          v: 1,
+          data: [
+            {
+              itemId: 'ks-classic-smash',
+              variantId: 'ks-classic-smash--single',
+              optionIds: [],
+              note: '',
+              qty: 1,
+            },
+          ],
+        }),
+      );
+      localStorage.setItem(
+        'smartapp:order-type:kanto-smash',
+        JSON.stringify({ v: 1, data: 'pickup' }),
+      );
+    });
+    await page.goto(
+      urlFor('dev', '/kanto-smash/checkout?as=member&now=2026-10-25T12:00:00%2B08:00'),
+    );
+    await page.locator('#checkout-change-location').click({ timeout: 20_000 });
+    await page.locator('label[for="how-pickup"]').click();
+    await page.locator('#how-where-save').click();
+    await page.locator('#checkout-edit-details').click();
+    await expect(page.locator('#checkout-keep')).toHaveCount(0);
+    await page.locator('#checkout-name').fill('Juan M. Reyes');
+    await page.locator('#checkout-phone').fill('09182223344');
+    await page.getByRole('checkbox', { name: 'Save this name to my account too' }).click();
+    await expect(page.getByRole('link', { name: 'Change it in my account' })).toBeVisible();
+    await page.locator('#checkout-place-order').click({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/kanto-smash\/o\//, { timeout: 30_000 });
+    // The same visit: the account menu, then Account.
+    await page.getByRole('button', { name: 'Your account' }).click();
+    await page.getByRole('menuitem', { name: 'Account', exact: true }).click();
+    await expect(page.getByText('Juan M. Reyes').first()).toBeVisible({ timeout: 15_000 });
+    expect(problems).toEqual([]);
+  });
+});

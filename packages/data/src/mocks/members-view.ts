@@ -20,7 +20,7 @@ import {
   TOP_SUKI,
   usuallyBuys,
   USUALLY_BUYS_DAYS,
-  CUSTOMER_FILTERS,
+  COUNTED_FILTERS,
   type CounterEntry,
   type CustomerFilter,
   type CustomerPage,
@@ -38,6 +38,7 @@ import {
 import {
   guestId,
   memberBalance,
+  memberEmail,
   memberFace,
   memberId,
   type MemberRecord,
@@ -78,7 +79,7 @@ export function peopleOf(s: ShopState): Person[] {
       member: m,
       name: m.name,
       phone: m.phone,
-      email: m.email,
+      email: memberEmail(m),
       orders: [],
     };
     byEmail.set(m.email, p);
@@ -226,6 +227,7 @@ export function customerRow(s: ShopState, p: Person, now: Date): CustomerRow {
     lastOrderAt: stats.lastOrderAt,
     joinedAt: m?.joinedAt ?? null,
     prizeToGive: m?.claims.some((c) => c.status === 'pending') ?? false,
+    waiting: m?.addedByShop === true && m.pin?.kind !== 'own',
   });
 }
 
@@ -249,6 +251,16 @@ export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
     .filter((o) => o.status === 'completed' && new Date(o.placedAt).getTime() >= since)
     .flatMap((o) => o.lines);
   const pendingStamps = m ? stampOrders(s, m, now).length : 0;
+  const pin = m?.pin;
+  const pinState = !pin
+    ? 'none'
+    : pin.tries.offAt
+      ? 'off'
+      : pin.kind === 'own'
+        ? 'own'
+        : pin.until && new Date(pin.until) <= now
+          ? 'expired'
+          : 'starter';
   return MemberDetailSchema.parse({
     ...row,
     email: p.email,
@@ -273,6 +285,9 @@ export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
           .map((c) => ownerClaim(m, c))
       : [],
+    pin: { state: pinState, until: pin?.until ?? null },
+    emailLinked: m ? !m.addedByShop : false,
+    changes: (m?.changes ?? []).slice(0, 10),
   });
 }
 
@@ -280,6 +295,7 @@ const inFilter = (row: CustomerRow, filter: CustomerFilter): boolean => {
   if (filter === 'guests') return !row.isMember;
   if (!row.isMember) return false;
   if (filter === 'all') return true;
+  if (filter === 'waiting') return row.waiting;
   return row.segments.includes(filter);
 };
 
@@ -440,7 +456,7 @@ export function overview(s: ShopState, people: readonly Person[], now: Date): Me
     progress[at] = (progress[at] ?? 0) + 1;
   }
   const counts = Object.fromEntries(
-    CUSTOMER_FILTERS.map((f) => [f, rows.filter((r) => inFilter(r, f)).length]),
+    COUNTED_FILTERS.map((f) => [f, rows.filter((r) => inFilter(r, f)).length]),
   );
   const rewardsGiven = s.members.reduce(
     (sum, m) =>
@@ -456,6 +472,7 @@ export function overview(s: ShopState, people: readonly Person[], now: Date): Me
     guests: rows.length - members.length,
     rewardsGiven,
     counts,
+    waiting: rows.filter((r) => r.waiting).length,
     progress,
     prizesToGive: members.filter((r) => r.prizeToGive).length,
     near:

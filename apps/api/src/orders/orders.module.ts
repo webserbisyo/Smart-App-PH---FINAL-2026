@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MemberAccounts } from '../members/member-accounts.js';
+import { MemberPins } from '../members/member-pins.service.js';
+import { PinVault } from '../members/pin-vault.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { MediaModule } from '../media/media.module.js';
@@ -26,8 +28,18 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OwnerOrdersService,
     OrderJobs,
     MemberAccounts,
+    MemberPins,
+    PinVault,
     StampLedger,
   ],
-  exports: [ShopReader, OrderBook, OrderReader, OrderSteps, MemberAccounts, StampLedger],
+  exports: [
+    ShopReader,
+    OrderBook,
+    OrderReader,
+    OrderSteps,
+    MemberAccounts,
+    MemberPins,
+    StampLedger,
+  ],
 })
 export class OrdersModule {}

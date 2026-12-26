@@ -1305,7 +1305,8 @@ export const words = {
     notSignedIn: 'Please sign in to view this page.',
     invalidInput: 'Please check the information you entered and try again.',
     unknown: 'Something went wrong on our end. Please try again.',
-    // Every other code, worded once. Each says what to do next.
+    // Every other code a customer can meet, worded once. Each says what to do next. The codes only an owner or
+    // Super Admin can meet are in owner-error-words.ts, so shop pages do not carry them.
     codes: {
       offline: 'You’re offline. Check your connection, then try again.',
       shop_not_found: 'We could not find this shop. Check the link and try again.',
@@ -1335,68 +1336,15 @@ export const words = {
       thread_rate_limited: 'Too many messages. Wait a minute and try again.',
       not_found: 'We could not find it. It may have been removed.',
       invalid_transition: 'This order already moved on. Refresh to see its status.',
-      not_paid: 'This order is not paid yet. Record or approve the payment first.',
-      payment_not_pending: 'This payment was already checked. Refresh to see it.',
       already_paid: 'This order is already paid.',
-      stamp_cap_reached:
-        'You already changed this member’s stamps 3 times today. Try again tomorrow.',
-      stamp_recent:
-        'This member got a stamp less than 2 minutes ago. Give another only if they bought again.',
-      stamp_card_off: 'New stamps are stopped. Turn the stamp card on in Stamp card first.',
-      undo_expired: 'Too late to undo. Use Adjust to fix the stamps.',
-      claim_not_pending: 'This claim was already handled. Refresh to see it.',
-      recall_expired:
-        'The recall window passed. You can still update or cancel the order if needed.',
-      reschedule_not_allowed:
-        'This order cannot be rescheduled. Only placed or preparing pickup and delivery orders can be moved.',
       slot_full: 'That time slot is full. Pick another time.',
       notice_too_short: 'An item needs more notice. Pick a later date.',
       daily_limit_reached: 'This item reached its daily limit for that date. Pick another date.',
-      order_locked:
-        'This order can no longer be changed. Cancel it and make a new one if you need to.',
-      proof_waiting: 'A payment photo is waiting. Check it first, then change the items.',
-      order_changed:
-        'This order changed on another phone. Load the newest, then make your change again.',
       plan_paused: 'Your plan is paused. Pay in Plan to take new orders again.',
-      device_revoked: 'This phone is off for offline sales. Turn it on in Settings.',
-      category_not_empty: 'Move its items to another category first.',
-      item_has_orders: 'This item has past orders. Hide it instead of removing.',
-      variant_is_reward:
-        'That option is your stamp card prize. Choose another prize first, then remove it.',
-      item_is_reward: 'This is your stamp card prize. Change the prize first.',
-      slug_taken: 'That shop link is taken. Try another one.',
-      slug_reserved: 'That shop link is kept for Smart App PH. Try another one.',
-      slug_invalid: 'Use 3 to 40 small letters, numbers or dashes for the shop link.',
-      already_has_shop: 'This account already has a shop. Log in to open it.',
-      not_allowed: 'Your account can’t do this. Ask the shop owner.',
       storage_full:
         'Your 500 MB is full. Free some space in Settings, Photos and storage, then add the photo again.',
       file_not_image: "This file isn't a photo. Pick a JPEG, PNG or WebP.",
       file_too_large: 'This photo is too big. Pick one under 15 MB.',
-      export_not_ready: 'Your export is still being made. Try the download again in a minute.',
-      cleanup_changed: 'The list changed since you looked. Check the new numbers and try again.',
-      file_locked:
-        'Some of these files are in use or on an open order, so they stay. Untick them and try again.',
-      last_order_type: 'Keep at least one way to order on.',
-      last_payment_method: 'Keep at least one way to pay on.',
-      hours_overlap: 'Two opening times on the same day overlap. Fix the one marked in red.',
-      draft_conflict:
-        'Your draft was changed on another device. Load the newer one, or keep yours to save it again.',
-      setup_incomplete: 'Finish the 4 steps first: items, look, hours and how customers pay.',
-      support_locked:
-        'This is locked while you help as the owner. The owner can do it from their own login.',
-      support_moved:
-        'Help mode moved to another shop in another tab. Open Super Admin and start help for this shop again.',
-      name_mismatch: "The name doesn't match. Type the shop's name exactly as shown.",
-      approval_undo_expired:
-        'Too late to undo: the 10 minutes passed. Write to the owner in the chat if something is wrong.',
-      second_step_needed: 'Type the 6-digit code from your authenticator app to open Super Admin.',
-      news_week_limit: '5 news a week is the most. Pick a later day.',
-      news_day_limit: 'One news a day. Pick another day.',
-      news_quiet_hours: 'News waits for 7 AM. Pick a time from 7 AM to 10 PM.',
-      news_no_audience: 'No phones in that group get news. Pick another.',
-      news_link_gone: 'That item is gone. Pick another link.',
-      news_already_sent: 'It already went out. Copy it to send again.',
       push_blocked:
         'Notifications are blocked. Allow them in your phone settings, then tap Turn on again.',
       push_not_reached:
@@ -1406,6 +1354,14 @@ export const words = {
       welcome_phone_used:
         'This phone already got a welcome stamp. Your stamps from orders still count.',
       welcome_needs_news: 'Tick Send me shop news, then tap again to get your stamp.',
+      pin_login_failed:
+        'That didn’t match. Check your number and PIN. After 5 wrong tries, wait 15 minutes or ask the shop for a new PIN.',
+      pin_needs_code: 'More than one card uses this number. Type your member code instead.',
+      pin_too_easy: 'That PIN is easy to guess. Pick another one.',
+      pin_wrong: 'That PIN is not right. After 5 wrong tries, wait 15 minutes.',
+      confirm_needed: 'Type your PIN or an email code to save this.',
+      pin_unavailable: 'PIN login isn’t ready yet. Use an email code for now.',
+      member_email_taken: 'Another member already uses this email.',
     },
   },
 } as const;
@@ -3639,6 +3595,7 @@ export const membersWords = {
     regulars: { label: (n: number) => (n === 1 ? 'Regular' : 'Regulars'), note: () => '' },
     new: { label: () => 'New', note: () => '' },
     guests: { label: (n: number) => (n === 1 ? 'Guest' : 'Guests'), note: () => '' },
+    waiting: { label: () => 'Not logged in', note: () => '' },
   },
   // People who ordered and have no stamp card yet (T194).
   notJoined: {
@@ -3720,6 +3677,7 @@ export const membersWords = {
     quiet: 'Quiet',
     new: 'New',
     guests: 'Guests',
+    waiting: 'Not logged in yet',
   },
   filtersLabel: 'Member groups',
   // The rule written under the picked chip (M11).
@@ -3732,6 +3690,7 @@ export const membersWords = {
     quiet: 'No order in 30 days.',
     new: 'Joined in the last 30 days.',
     guests: 'Ordered without joining. Never merged by mobile number.',
+    waiting: 'You added them and they have not logged in yet. Open one to give a new starter PIN.',
   },
   sort: {
     label: 'Sort members',

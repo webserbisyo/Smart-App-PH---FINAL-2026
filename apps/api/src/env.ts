@@ -81,6 +81,9 @@ export const EnvSchema = z
       .string()
       .regex(/^[a-z0-9]{1,8}$/)
       .default('k1'),
+    // Members' PINs (T216): the key their hashes are made with, 32+ random characters. Optional: without it
+    // outside a laptop, PIN login and Add member say they are not ready. Changing it turns every PIN off.
+    MEMBER_PIN_SECRET: optionalText(z.string().min(32)),
     META_GRAPH_VERSION: z
       .string()
       .regex(/^v\d+\.\d+$/)

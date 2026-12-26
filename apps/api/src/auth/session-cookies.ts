@@ -74,6 +74,40 @@ export function readCookie(header: string | undefined, name: string): string | n
   return null;
 }
 
+// A card opened with a PIN (T216): one cookie per shop, so a login at one shop never replaces another's.
+const CARD_COOKIE = /^(?:__Host-)?sa_card_([0-9a-f]{32})$/;
+
+function cardCookieName(env: ApiEnv, shopId: string): string {
+  return `${env === 'development' ? '' : '__Host-'}sa_card_${shopId.replace(/-/g, '')}`;
+}
+
+export function setCardCookie(
+  res: Response,
+  env: ApiEnv,
+  shopId: string,
+  token: string,
+  maxAgeMs: number,
+): void {
+  res.cookie(cardCookieName(env, shopId), token, { ...baseOptions(env), maxAge: maxAgeMs });
+}
+
+export function clearCardCookie(res: Response, env: ApiEnv, shopId: string): void {
+  res.clearCookie(cardCookieName(env, shopId), baseOptions(env));
+}
+
+/** The PIN logins in a Cookie header: shop id → token. */
+export function readCardCookies(header: string | undefined): Map<string, string> {
+  const cards = new Map<string, string>();
+  for (const part of (header ?? '').split(';')) {
+    const name = part.split('=')[0]?.trim() ?? '';
+    const id = CARD_COOKIE.exec(name)?.[1];
+    const token = id ? readCookie(header, name) : null;
+    if (id && token)
+      cards.set(id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'), token);
+  }
+  return cards;
+}
+
 // Help mode (T91): the founder's open support session, for at most an hour. It only means something next to
 // a Super Admin login: the API looks the session up for that login, so the cookie alone opens nothing.
 export const SUPPORT_COOKIE_MAX_AGE_MS = 60 * 60 * 1000;

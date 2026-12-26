@@ -13,7 +13,7 @@ import {
   type PaymentMethod,
 } from '@smartapp/core';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
-import type { CallerUser } from '../auth/caller.js';
+import type { MemberCaller } from '../auth/caller.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { orderRatings, orders, paymentProofs, tenants } from '../db/generated/schema.js';
@@ -58,11 +58,11 @@ export class ReceiptsService {
   async listMyOrders(
     slug: string,
     tokens: readonly string[],
-    user: CallerUser | null,
+    caller: MemberCaller,
   ): Promise<OrderRow[]> {
     await this.shops.enterShop(slug);
     const wanted = [...new Set(tokens)].filter((t) => t.length >= 16 && t.length <= 64);
-    const member = user ? await this.accounts.byUser(user.id) : null;
+    const member = await this.accounts.current(caller);
     const mine = [
       ...(wanted.length > 0 ? [inArray(orders.token, wanted)] : []),
       ...(member ? [eq(orders.memberId, member.id)] : []),
@@ -150,13 +150,13 @@ export class ReceiptsService {
     token: string,
     subscription: PushSubscriptionInput,
     userAgent: string | undefined,
-    user: CallerUser | null,
+    caller: MemberCaller,
   ): Promise<{ ok: true }> {
     const view = await this.order(slug, token);
     const id = await this.subscriptions.save(subscription, platformOf(userAgent), null);
     await this.subscriptions.linkOrder(id, view.id);
     // A signed-in member's phone is theirs, so their News groups reach it once they turn news on.
-    const member = user ? await this.accounts.byUser(user.id) : null;
+    const member = await this.accounts.current(caller);
     if (member) await this.subscriptions.linkMember(id, member.id);
     return { ok: true };
   }

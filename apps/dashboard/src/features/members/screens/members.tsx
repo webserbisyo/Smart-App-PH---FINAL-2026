@@ -9,11 +9,13 @@ import {
   QrCodeIcon,
   SendIcon,
   StampIcon,
+  UserPlusIcon,
   UsersIcon,
   WifiOffIcon,
   XIcon,
 } from 'lucide-react';
 import {
+  addMemberWords,
   CUSTOMER_FILTERS,
   errorWords,
   memberCodeFromLink,
@@ -59,14 +61,20 @@ import { storefrontUrl } from '@/app/use-nav-items';
 import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useSearchText } from '@/app/use-search-text';
+import { AddMemberSheet } from '../add-member-sheet.js';
 import { MemberPanel } from '../member-panel.js';
-import { MemberGroups, NotJoinedCard } from '../member-groups.js';
+import { groupCount, MemberGroups, NotJoinedCard, shownGroups } from '../member-groups.js';
 import { MemberRows } from '../member-rows.js';
 import { MembersStart, MilestoneNotice } from '../members-start.js';
 import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { useMembersSearch, useSetMembersSearch } from '../search.js';
 import { useMembersTabs } from '../tabs.js';
 import { useCounterActions } from '@/app/members/use-counter-actions';
+
+// Used once or twice in a shop's life, so it loads when it opens.
+const AddListSheet = React.lazy(() =>
+  import('../add-list-sheet.js').then((m) => ({ default: m.AddListSheet })),
+);
 
 const W = membersWords;
 const PAGE = 30;
@@ -87,6 +95,8 @@ export function MembersScreen() {
   const tabs = useMembersTabs();
   const wide = useMediaQuery('(min-width: 1280px)');
   const share = useShareShop();
+  const [adding, setAdding] = React.useState(false);
+  const [addingList, setAddingList] = React.useState(false);
 
   const filter: CustomerFilter = search.filter ?? 'all';
   const sort: MemberSort = search.sort ?? 'last_order';
@@ -289,12 +299,12 @@ export function MembersScreen() {
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {CUSTOMER_FILTERS.map((f) => (
+        {shownGroups(view, filter).map((f) => (
           <SelectItem key={f} value={f} className="min-h-11 md:min-h-8">
             {W.filters[f]}
             {view ? (
               <span className="ml-auto text-muted-foreground tabular-nums">
-                {f === 'all' ? view.members : (view.counts[f] ?? 0)}
+                {groupCount(view, f)}
               </span>
             ) : null}
           </SelectItem>
@@ -321,7 +331,10 @@ export function MembersScreen() {
             <XIcon aria-hidden="true" />
           </Button>
         ) : null}
-        {filter !== 'all' && filter !== 'guests' && (view?.counts[filter] ?? 0) > 0 ? (
+        {filter !== 'all' &&
+        filter !== 'guests' &&
+        filter !== 'waiting' &&
+        (view?.counts[filter] ?? 0) > 0 ? (
           <Button
             variant="outline"
             size="sm"
@@ -406,6 +419,7 @@ export function MembersScreen() {
         online={online}
         turningOn={setStatus.isPending}
         onTurnOn={turnOn}
+        onAdd={() => setAdding(true)}
       />
     );
   }
@@ -450,6 +464,14 @@ export function MembersScreen() {
                 {/* A tablet's top row has room for the icon only. */}
                 <span className="max-lg:sr-only">{W.shareJoin}</span>
               </Button>
+              <Button
+                className="h-11 gap-2 font-bold md:h-10"
+                disabled={!online}
+                onClick={() => setAdding(true)}
+              >
+                <UserPlusIcon aria-hidden="true" />
+                {addMemberWords.add}
+              </Button>
             </>
           )
         }
@@ -483,7 +505,20 @@ export function MembersScreen() {
         {instead ?? (
           <div className={cn('flex gap-4', docked && 'min-h-0 flex-1')}>
             <div className={cn('flex min-w-0 flex-1 flex-col gap-3', docked && 'min-h-0')}>
-              {isPhone ? <div className="flex">{searchField}</div> : null}
+              {isPhone ? (
+                <div className="flex gap-2">
+                  {searchField}
+                  <Button
+                    size="icon"
+                    className="size-11 shrink-0"
+                    aria-label={addMemberWords.add}
+                    disabled={!online}
+                    onClick={() => setAdding(true)}
+                  >
+                    <UserPlusIcon aria-hidden="true" />
+                  </Button>
+                </div>
+              ) : null}
               {view ? (
                 <MemberGroups
                   view={view}
@@ -544,6 +579,29 @@ export function MembersScreen() {
           busy={counter.busyId !== null && counter.busyId === search.member}
         />
       )}
+      <AddMemberSheet
+        open={adding}
+        onOpenChange={setAdding}
+        online={online}
+        onOpenMember={(row) => {
+          setAdding(false);
+          openRow(row);
+        }}
+        onAddList={() => {
+          setAdding(false);
+          setAddingList(true);
+        }}
+      />
+      {addingList ? (
+        <React.Suspense fallback={null}>
+          <AddListSheet
+            open
+            onOpenChange={setAddingList}
+            online={online}
+            onSeeWaiting={() => pickGroup('waiting')}
+          />
+        </React.Suspense>
+      ) : null}
       <RecentStampDialog
         ask={counter.recent}
         now={now}

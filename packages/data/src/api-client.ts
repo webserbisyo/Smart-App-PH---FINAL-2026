@@ -1,4 +1,4 @@
-import { ApiErrorSchema, errorWords, type ApiError, type ErrorCode } from '@smartapp/core';
+import { ApiErrorSchema, shopErrorWords, type ApiError, type ErrorCode } from '@smartapp/core';
 import type { z } from 'zod';
 
 export class ApiRequestError extends Error {
@@ -45,7 +45,7 @@ export async function fetchApi<T>(
     res = await fetch(url, { ...options, headers, credentials: options?.credentials ?? 'include' });
   } catch {
     // The request never left the phone or got no answer: word it as offline, not a server error.
-    throw new ApiRequestError({ status: 0, code: 'offline', message: errorWords('offline') });
+    throw new ApiRequestError({ status: 0, code: 'offline', message: shopErrorWords('offline') });
   }
   if (!res.ok) {
     let errorJson: unknown = null;
@@ -61,7 +61,7 @@ export async function fetchApi<T>(
     throw new ApiRequestError({
       status: res.status,
       code: 'unknown',
-      message: errorWords('unknown'),
+      message: shopErrorWords('unknown'),
     });
   }
   const json: unknown = await res.json();

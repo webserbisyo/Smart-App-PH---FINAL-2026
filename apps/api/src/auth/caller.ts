@@ -13,12 +13,23 @@ export interface CallerUser {
   aal2?: boolean | undefined;
   // This login came from an email code rather than a password (Supabase's amr), T135.
   viaCode?: boolean | undefined;
+  // When that code was typed, in milliseconds (T217): minutes later it still proves the email is theirs.
+  codeAt?: number | undefined;
 }
 
 /** The caller's shop, from tenant_members (rule 12: never from the URL or body). */
 export interface CallerShop {
   id: string;
   role: ShopRole;
+}
+
+/**
+ * A storefront customer (T216): the email-code login, which works at every shop, and the cards this phone
+ * opened with a PIN (shop id → token), each at its own shop only.
+ */
+export interface MemberCaller {
+  user: CallerUser | null;
+  cards: ReadonlyMap<string, string>;
 }
 
 export interface Caller {

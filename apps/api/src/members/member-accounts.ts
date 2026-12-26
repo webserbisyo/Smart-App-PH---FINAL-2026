@@ -17,6 +17,8 @@ import {
   type CustomerAddress,
 } from '@smartapp/core';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import type { MemberCaller } from '../auth/caller.js';
+import { MemberSessions } from '../auth/member-sessions.js';
 import { Db } from '../db/db.service.js';
 import { memberAddresses, members, rewardClaims } from '../db/generated/schema.js';
 
@@ -41,9 +43,17 @@ export class MemberAccounts {
 
   constructor(
     @Inject(Db) private readonly db: Db,
+    @Inject(MemberSessions) private readonly sessions: MemberSessions,
     @Inject(ConfigService) config: ConfigService,
   ) {
     this.dashboardUrl = config.get<string>('DASHBOARD_URL')?.replace(/\/+$/, '');
+  }
+
+  /** The member on this phone at the transaction's shop: a card opened with a PIN (T216), else the email login's. */
+  async current(caller: MemberCaller): Promise<MemberRow | null> {
+    const id = await this.sessions.memberId(caller);
+    if (id) return this.byId(id);
+    return caller.user ? this.byUser(caller.user.id) : null;
   }
 
   /** The shop's member for a signed-in account, or null (never a removed member). */
@@ -164,7 +174,7 @@ export class MemberAccounts {
     return MemberAccountSchema.parse({
       name: member.name,
       phone: member.phone ?? '',
-      email: member.email ?? '',
+      email: member.email,
       balance: Math.max(0, balance),
       pendingStamps: pending.length,
       rewardReady: card.status !== 'off' && balance >= card.rule.stampsNeeded,
@@ -201,6 +211,7 @@ export class MemberAccounts {
         landmark: a.landmark,
         spot: a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : null,
         zoneId: a.zoneId,
+        isDefault: a.isDefault,
       }),
     );
   }

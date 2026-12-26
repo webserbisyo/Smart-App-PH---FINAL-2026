@@ -15,16 +15,31 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import {
   CustomerAddressSchema,
+  MyDetailsInputSchema,
+  MyEmailInputSchema,
+  MyPinInputSchema,
   OwnerAvatarSchema,
+  PinLoginInputSchema,
+  PinSetupInputSchema,
   type CustomerAddress,
   type MemberAccount,
+  type MyDetailsInput,
+  type MyEmailInput,
+  type MyLogin,
+  type MyPinInput,
+  type Ok,
+  type PinLoginInput,
+  type PinLoginResult,
+  type PinSetupInput,
   type RewardClaim,
 } from '@smartapp/core';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { Public } from '../auth/decorators.js';
-import { SessionService } from '../auth/session.service.js';
+import { NoTransaction, Public } from '../auth/decorators.js';
+import { clientInfo, SessionService } from '../auth/session.service.js';
 import { PushSubscriptionInputSchema } from '../push/push-endpoints.js';
+import { MemberPins } from '../members/member-pins.service.js';
+import { MemberDetails } from './member-details.service.js';
 import { MembersService } from './members.service.js';
 import { STOREFRONT_LIMIT } from './storefront.controller.js';
 
@@ -47,6 +62,9 @@ type WelcomeBody = z.infer<typeof WelcomeInputSchema>;
 const AvatarInputSchema = z.object({ avatar: OwnerAvatarSchema.nullable() }).strict();
 type AvatarBody = z.infer<typeof AvatarInputSchema>;
 
+// Per phone address, on top of each PIN's own limit of wrong tries.
+const PIN_LIMIT = { default: { limit: 20, ttl: 60_000 } };
+
 /**
  * A member's own routes on a shop (api.md "Storefront", launch phase 6). The person comes from the member
  * cookie only (never the owner's), the shop from the link.
@@ -58,7 +76,40 @@ export class MembersController {
   constructor(
     @Inject(MembersService) private readonly members: MembersService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(MemberPins) private readonly pins: MemberPins,
+    @Inject(MemberDetails) private readonly details: MemberDetails,
   ) {}
+
+  // Log in with a PIN (T216). It runs its own transactions, so a failed try still counts.
+  @Post('pin/login')
+  @HttpCode(200)
+  @NoTransaction()
+  @Throttle(PIN_LIMIT)
+  async pinLogin(
+    @Param('slug') slug: string,
+    @Body({ schema: PinLoginInputSchema }) body: PinLoginInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PinLoginResult> {
+    const { result, session } = await this.pins.login(slug, body);
+    this.sessions.startCard(res, session);
+    return result;
+  }
+
+  // The first login with a starter PIN: details, consent and the member's own PIN.
+  @Post('pin/setup')
+  @HttpCode(200)
+  @Throttle(PIN_LIMIT)
+  async pinSetup(
+    @Param('slug') slug: string,
+    @Body({ schema: PinSetupInputSchema }) body: PinSetupInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MemberAccount> {
+    const caller = { user: null, cards: this.sessions.cards(req) };
+    const { account, session } = await this.pins.setUp(slug, caller, body);
+    this.sessions.startCard(res, session);
+    return account;
+  }
 
   @Post('members')
   @HttpCode(200)
@@ -95,6 +146,60 @@ export class MembersController {
       body.news === true,
       userAgent,
     );
+  }
+
+  // ---- Account › Edit details (T217). They run their own transactions: a wrong PIN still counts, and no
+  // connection waits on the email code's check. ----
+
+  @Get('me/login')
+  async myLogin(
+    @Param('slug') slug: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MyLogin> {
+    return this.details.login(slug, await this.sessions.member(req, res));
+  }
+
+  @Put('me/details')
+  @NoTransaction()
+  @Throttle(PIN_LIMIT)
+  async saveMyDetails(
+    @Param('slug') slug: string,
+    @Body({ schema: MyDetailsInputSchema }) body: MyDetailsInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MemberAccount> {
+    const caller = await this.sessions.member(req, res);
+    return this.details.save(slug, caller, body, clientInfo(req));
+  }
+
+  @Put('me/email')
+  @NoTransaction()
+  @Throttle(PIN_LIMIT)
+  async saveMyEmail(
+    @Param('slug') slug: string,
+    @Body({ schema: MyEmailInputSchema }) body: MyEmailInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MemberAccount> {
+    const caller = await this.sessions.member(req, res);
+    const { account, session } = await this.details.saveEmail(slug, caller, body, clientInfo(req));
+    this.sessions.startCard(res, session);
+    return account;
+  }
+
+  @Put('me/pin')
+  @NoTransaction()
+  @Throttle(PIN_LIMIT)
+  async saveMyPin(
+    @Param('slug') slug: string,
+    @Body({ schema: MyPinInputSchema }) body: MyPinInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Ok> {
+    const caller = await this.sessions.member(req, res);
+    this.sessions.startCard(res, await this.details.savePin(slug, caller, body, clientInfo(req)));
+    return { ok: true };
   }
 
   @Put('me/avatar')

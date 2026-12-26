@@ -79,6 +79,9 @@ export const RewardClaimSchema = z.object({
 });
 export type RewardClaim = z.infer<typeof RewardClaimSchema>;
 
+// Saved addresses per member.
+export const MEMBER_ADDRESSES_MAX = 10;
+
 export const CustomerAddressSchema = z.object({
   id: IdSchema,
   label: z.string().min(1).max(30),
@@ -88,13 +91,16 @@ export const CustomerAddressSchema = z.object({
   landmark: z.string().max(120).nullable(),
   spot: LatLngSchema.nullable(),
   zoneId: IdSchema.nullable(),
+  // Checkout starts with this one (T217); at most one per member.
+  isDefault: z.boolean().default(false),
 });
 export type CustomerAddress = z.infer<typeof CustomerAddressSchema>;
 
 export const MemberAccountSchema = z.object({
   name: z.string().min(1).max(80),
   phone: z.string().min(1),
-  email: z.email(),
+  // Null for a member the shop added by mobile number only (T216).
+  email: z.email().nullable(),
   balance: z.number().int().min(0),
   pendingStamps: z.number().int().min(0),
   rewardReady: z.boolean(),

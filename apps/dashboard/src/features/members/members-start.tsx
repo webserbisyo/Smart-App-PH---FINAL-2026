@@ -1,6 +1,12 @@
 import * as React from 'react';
-import { CircleDashedIcon, DownloadIcon, PartyPopperIcon, TrophyIcon } from 'lucide-react';
-import { membersWords, milestoneJustReached } from '@smartapp/core';
+import {
+  CircleDashedIcon,
+  DownloadIcon,
+  PartyPopperIcon,
+  TrophyIcon,
+  UserPlusIcon,
+} from 'lucide-react';
+import { addMemberWords, membersWords, milestoneJustReached } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { QRCode, QRCodeDownload, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { rewardReady } from '@smartapp/ui/compositions/celebrate';
@@ -56,6 +62,7 @@ export function MembersStart({
   online,
   turningOn,
   onTurnOn,
+  onAdd,
 }: {
   cardOn: boolean;
   welcome: boolean;
@@ -64,6 +71,7 @@ export function MembersStart({
   online: boolean;
   turningOn: boolean;
   onTurnOn: () => void;
+  onAdd: () => void;
 }) {
   return (
     <section
@@ -119,7 +127,17 @@ export function MembersStart({
             </div>
           </QRCode>
         </Step>
-        <Step done={false} title={W.start.stepFirst} body={W.start.stepFirstBody(welcome)} />
+        <Step done={false} title={W.start.stepFirst} body={W.start.stepFirstBody(welcome)}>
+          <Button
+            variant="outline"
+            className="h-11 gap-2 self-start md:h-10"
+            disabled={!online}
+            onClick={onAdd}
+          >
+            <UserPlusIcon aria-hidden="true" />
+            {addMemberWords.add}
+          </Button>
+        </Step>
       </ol>
     </section>
   );

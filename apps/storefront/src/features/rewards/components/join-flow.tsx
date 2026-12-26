@@ -15,7 +15,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { GiftIcon, MailIcon, StampIcon } from 'lucide-react';
 import {
   CustomerEmailSchema,
-  errorWords,
+  shopErrorWords,
   imageSources,
   normalisePhPhone,
   vocab,
@@ -136,7 +136,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
           onSent?.();
         },
         onError: (error) => {
-          const message = errorWords(errorCodeOf(error));
+          const message = shopErrorWords(errorCodeOf(error));
           if (step === 'code') setCodeError(message);
           else setFormError(message);
         },
@@ -177,8 +177,8 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
         onError: (error) => {
           const errorCode = errorCodeOf(error);
           if (errorCode === 'not_signed_in') signedOut();
-          else if (step === 'code') setCodeError(errorWords(errorCode));
-          else setFormError(errorWords(errorCode));
+          else if (step === 'code') setCodeError(shopErrorWords(errorCode));
+          else setFormError(shopErrorWords(errorCode));
         },
       },
     );
@@ -190,7 +190,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
     verifyCode.mutate(
       { email: email.trim(), code: value },
       {
-        onSuccess: () => finish(() => setCodeError(errorWords('not_signed_in'))),
+        onSuccess: () => finish(() => setCodeError(shopErrorWords('not_signed_in'))),
         onError: (error) => {
           const errorCode = errorCodeOf(error);
           if (errorCode === 'code_expired') {
@@ -200,7 +200,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
           }
           // Clear a wrong code so typing the next one starts fresh (and fires onComplete again).
           if (errorCode === 'invalid_code') setCode('');
-          setCodeError(errorCode === 'invalid_code' ? W.wrongCode : errorWords(errorCode));
+          setCodeError(errorCode === 'invalid_code' ? W.wrongCode : shopErrorWords(errorCode));
           codeRef.current?.focus();
         },
       },

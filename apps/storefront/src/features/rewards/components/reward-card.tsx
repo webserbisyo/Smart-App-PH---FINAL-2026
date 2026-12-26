@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { GiftIcon, PackageIcon, SparklesIcon } from 'lucide-react';
 import {
-  errorWords,
+  shopErrorWords,
   imageSources,
   quantityLabel,
   vocab,
@@ -138,7 +138,7 @@ export function RewardCard({
               <AlertDescription role="alert">
                 {claimError === 'reward_all_claimed' && limit
                   ? S.allClaimed(reward.quantityTotal ?? 0)
-                  : errorWords(claimError)}
+                  : shopErrorWords(claimError)}
               </AlertDescription>
             </Alert>
           ) : null}

@@ -1,6 +1,6 @@
 // The proof photo after compression (decision R33): sent to the upload URL, and a small copy kept on the
 // phone so the order thread shows the photo the customer sent.
-import { errorWords } from '@smartapp/core';
+import { shopErrorWords } from '@smartapp/core';
 import { ApiRequestError } from './api-client';
 import type { ProofUpload } from './adapters/types';
 import { compressImage } from './compress-image';
@@ -22,7 +22,7 @@ export async function putProofFile(upload: ProofUpload, file: Blob): Promise<voi
     throw new ApiRequestError({
       status: response.status,
       code: 'unknown',
-      message: errorWords('unknown'),
+      message: shopErrorWords('unknown'),
     });
   }
 }

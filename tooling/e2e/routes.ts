@@ -116,6 +116,16 @@ export const ROUTES: readonly SmokeRoute[] = [
   },
   { name: 'kanto-smash account', path: '/kanto-smash/account', server: 'prod' },
   { name: 'kanto-smash account (member)', path: '/kanto-smash/account?as=member', server: 'dev' },
+  {
+    name: 'kanto-smash edit details',
+    path: '/kanto-smash/account/details?as=member',
+    server: 'dev',
+  },
+  {
+    name: 'tala-apparel edit details',
+    path: '/tala-apparel/account/details?as=member',
+    server: 'dev',
+  },
   { name: 'offline page', path: '/~offline', server: 'prod' },
   { name: 'kanto-smash privacy', path: '/kanto-smash/privacy', server: 'prod' },
   { name: 'tala-apparel privacy', path: '/tala-apparel/privacy', server: 'prod' },

@@ -48,6 +48,7 @@ import { z } from 'zod';
 import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
+import { escapeHtml } from '../email/escape-html.js';
 import { EmailOutbox } from '../email/email-outbox.service.js';
 import { EmailSender } from '../email/email-sender.js';
 import { MediaStorage, type StorageBucket } from '../media/media-storage.js';
@@ -1117,15 +1118,6 @@ export class AdminService {
       fbc: row.fbc,
     };
   }
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 // Help-mode writes that change nothing the owner keeps: a preview link, a price check, a read mark.

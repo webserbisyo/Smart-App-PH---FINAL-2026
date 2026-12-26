@@ -7,7 +7,7 @@ import {
   ClaimCancelReasonEnum,
   ClaimStatusEnum,
   CounterChangeSchema,
-  CUSTOMER_FILTERS,
+  COUNTED_FILTERS,
   CustomerPageSchema,
   CustomerRowSchema,
   defaultMemberPicture,
@@ -62,6 +62,7 @@ import { StorefrontCache } from '../public/pages-cache.service.js';
 import { uuidOrNull } from '../orders/order-book.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { MemberAccounts, type MemberRow } from './member-accounts.js';
+import { MemberPins } from './member-pins.service.js';
 import { StampLedger } from './stamp-ledger.js';
 
 const DAY_MS = 86_400_000;
@@ -78,6 +79,8 @@ interface Person {
   phone: string;
   balance: number;
   prizeToGive: boolean;
+  // Added by the shop, not logged in yet (T218).
+  waiting: boolean;
   visits: number;
   spent: number;
   lastOrderAt: string | null;
@@ -120,6 +123,7 @@ export class OwnerMembersService {
     @Inject(ShopReader) private readonly shops: ShopReader,
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
+    @Inject(MemberPins) private readonly pins: MemberPins,
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly pages: StorefrontCache,
   ) {}
@@ -237,7 +241,7 @@ export class OwnerMembersService {
       progress[at] = (progress[at] ?? 0) + 1;
     }
     const counts = Object.fromEntries(
-      CUSTOMER_FILTERS.map((f) => [f, rows.filter((r) => inFilter(r, f)).length]),
+      COUNTED_FILTERS.map((f) => [f, rows.filter((r) => inFilter(r, f)).length]),
     );
     const given = await this.db.tx.execute<{ n: number }>(sql`
       select
@@ -253,6 +257,7 @@ export class OwnerMembersService {
       guests: rows.length - memberRows.length,
       rewardsGiven: num(given.rows[0]?.n),
       counts,
+      waiting: memberRows.filter((r) => r.waiting).length,
       progress,
       prizesToGive: memberRows.filter((r) => r.prizeToGive).length,
       near:
@@ -335,6 +340,7 @@ export class OwnerMembersService {
         itemsSummary: o.summary,
       })),
       claims: m ? await this.claimsOf(m.id) : [],
+      ...(m ? await this.pins.about(m) : {}),
     });
   }
 
@@ -532,6 +538,7 @@ export class OwnerMembersService {
     await this.db.tx.execute(sql`
       delete from public.member_addresses
       where tenant_id = ${this.db.shopId} and member_id = ${member.id}::uuid`);
+    await this.pins.forget(member.id);
     return { ok: true };
   }
 
@@ -622,12 +629,15 @@ export class OwnerMembersService {
       member_id: string;
       balance: number;
       prize: boolean;
+      waiting: boolean;
     }>(sql`
       select m.id as member_id,
         coalesce((select sum(e.delta) from public.stamp_entries e
           where e.tenant_id = m.tenant_id and e.member_id = m.id), 0)::int as balance,
         exists (select 1 from public.reward_claims c
-          where c.tenant_id = m.tenant_id and c.member_id = m.id and c.status = 'pending') as prize
+          where c.tenant_id = m.tenant_id and c.member_id = m.id and c.status = 'pending') as prize,
+        m.user_id is null and not exists (select 1 from public.member_pins p
+          where p.tenant_id = m.tenant_id and p.member_id = m.id and p.kind = 'own') as waiting
       from public.members m
       where m.tenant_id = ${shopId} and m.erased_at is null ${memberWhere}`);
     const recent = new Date(Date.now() - PULSE_DAYS * DAY_MS).toISOString();
@@ -678,6 +688,7 @@ export class OwnerMembersService {
       phone: m.phone ?? '',
       balance: Math.max(0, num(extraOf.get(m.id)?.balance)),
       prizeToGive: extraOf.get(m.id)?.prize === true,
+      waiting: extraOf.get(m.id)?.waiting === true,
       ...toStats(statOf.get(m.id)),
     }));
     for (const s of stats.rows) {
@@ -689,6 +700,7 @@ export class OwnerMembersService {
         phone: s.phone,
         balance: 0,
         prizeToGive: false,
+        waiting: false,
         ...toStats(s),
       });
     }
@@ -749,6 +761,7 @@ export class OwnerMembersService {
       lastOrderAt: p.lastOrderAt,
       joinedAt: m ? iso(m.joinedAt) : null,
       prizeToGive: p.prizeToGive,
+      waiting: p.waiting,
     });
   }
 
@@ -1093,6 +1106,7 @@ const inFilter = (row: CustomerRow, filter: CustomerFilter): boolean => {
   if (filter === 'guests') return !row.isMember;
   if (!row.isMember) return false;
   if (filter === 'all') return true;
+  if (filter === 'waiting') return row.waiting;
   return row.segments.includes(filter);
 };
 

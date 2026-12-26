@@ -102,6 +102,7 @@ export function demoAddresses(shop: PublicShop): CustomerAddress[] {
       landmark: 'Across the sari-sari store',
       spot: null,
       zoneId,
+      isDefault: true,
     },
     {
       id: 'demo-address-work',
@@ -112,6 +113,7 @@ export function demoAddresses(shop: PublicShop): CustomerAddress[] {
       landmark: 'Beside the bank',
       spot: null,
       zoneId,
+      isDefault: false,
     },
   ];
 }

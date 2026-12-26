@@ -4,10 +4,14 @@ import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
 import {
   ClaimCancelReasonEnum,
   ClaimStatusEnum,
+  CountedFilterEnum,
   CustomerFilterEnum,
   LedgerKindEnum,
   ManualReasonEnum,
   MemberActivityKindEnum,
+  MemberChangeByEnum,
+  MemberChangeEnum,
+  MemberPinStateEnum,
   MemberSegmentEnum,
   MemberSortEnum,
   OrderStatusEnum,
@@ -92,6 +96,8 @@ export const CustomerRowSchema = z.object({
   prizeToGive: z.boolean(),
   // A member's face (T95); null for guests, who show their initials.
   avatar: OwnerAvatarSchema.nullable().default(null),
+  // The shop added them and they have not logged in yet: no email login and no PIN of their own (T218).
+  waiting: z.boolean().default(false),
 });
 export type CustomerRow = z.infer<typeof CustomerRowSchema>;
 
@@ -111,6 +117,16 @@ export const MemberDetailSchema = CustomerRowSchema.extend({
   history: z.array(OwnerLedgerEntrySchema),
   orders: z.array(MemberOrderSchema),
   claims: z.array(OwnerClaimSchema),
+  // Their PIN (T216): never the PIN itself. `until` is the last moment a starter PIN works.
+  pin: z
+    .object({ state: MemberPinStateEnum, until: IsoDateTimeSchema.nullable() })
+    .default({ state: 'none', until: null }),
+  // They log in with this email's code, so the shop can't change it.
+  emailLinked: z.boolean().default(false),
+  // Who changed their details, newest first (at most 10). Never the old or new value.
+  changes: z
+    .array(z.object({ what: MemberChangeEnum, by: MemberChangeByEnum, at: IsoDateTimeSchema }))
+    .default([]),
 });
 export type MemberDetail = z.infer<typeof MemberDetailSchema>;
 
@@ -165,7 +181,9 @@ export const MembersOverviewSchema = z.object({
   guests: z.number().int().min(0),
   // Rewards used and prizes given since the card began.
   rewardsGiven: z.number().int().min(0),
-  counts: z.record(CustomerFilterEnum, z.number().int().min(0)),
+  counts: z.record(CountedFilterEnum, z.number().int().min(0)),
+  // Members the shop added who have not logged in yet (T218).
+  waiting: z.number().int().min(0).default(0),
   // Card progress: index = stamps on the card (the last bar is "goal or more").
   progress: z.array(z.number().int().min(0)),
   prizesToGive: z.number().int().min(0),

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   ClockIcon,
+  KeyRoundIcon,
   GiftIcon,
   MegaphoneIcon,
   QrCodeIcon,
@@ -33,12 +34,25 @@ const LOOK: Record<CustomerFilter, { icon: LucideIcon; tone: string }> = {
   regulars: { icon: RepeatIcon, tone: 'bg-success-soft text-success-text' },
   new: { icon: SparklesIcon, tone: 'bg-info-soft text-info-text' },
   guests: { icon: UserIcon, tone: 'bg-muted text-muted-foreground' },
+  waiting: { icon: KeyRoundIcon, tone: 'bg-warning-soft text-warning-text' },
 };
 
 // The four an owner acts on show as cards on a laptop; the rest are in the list's group menu.
 const CARDS = ['all', 'ready', 'almost', 'quiet'] as const;
-// Phones swipe through every group, the four first.
-const PILLS = [...CARDS, ...CUSTOMER_FILTERS.filter((f) => !CARDS.some((c) => c === f))];
+
+/** How many are in a group. Everyone counts members, and Not logged in yet has its own number (T218). */
+export function groupCount(view: MembersOverview, group: CustomerFilter): number {
+  if (group === 'all') return view.members;
+  if (group === 'waiting') return view.waiting;
+  return view.counts[group];
+}
+
+/** Every group but Not logged in yet, which only shows while someone is in it. */
+export function shownGroups(view: MembersOverview | undefined, picked: CustomerFilter) {
+  return CUSTOMER_FILTERS.filter(
+    (f) => f !== 'waiting' || picked === f || (view?.waiting ?? 0) > 0,
+  );
+}
 
 export interface MemberGroupsProps {
   view: MembersOverview;
@@ -61,7 +75,8 @@ export function MemberGroups({ view, value, smallCard, onChange, phone }: Member
       ?.querySelector('[aria-pressed=true]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [value, scrollerRef]);
-  const countOf = (f: CustomerFilter) => (f === 'all' ? view.members : (view.counts[f] ?? 0));
+  // Phones swipe through every group, the four first.
+  const pills = [...CARDS, ...shownGroups(view, value).filter((f) => !CARDS.some((c) => c === f))];
   const noteOf = (f: CustomerFilter) =>
     f === 'all' ? W.stats.joined(view.pulse.joined) : W.groups[f].note(smallCard);
   const group = (
@@ -72,9 +87,9 @@ export function MemberGroups({ view, value, smallCard, onChange, phone }: Member
       spacing={2.5}
       className={phone ? 'w-max py-0.5' : 'grid w-full grid-cols-4'}
     >
-      {(phone ? PILLS : CARDS).map((f) => {
+      {(phone ? pills : CARDS).map((f) => {
         const { icon: Icon, tone } = LOOK[f];
-        const n = countOf(f);
+        const n = groupCount(view, f);
         return (
           <ToggleGroupItem
             key={f}

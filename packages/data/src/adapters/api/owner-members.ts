@@ -1,15 +1,19 @@
 // The owner Members adapter for NestJS (phase 4). Same rows as docs/api.md "Members (owner)"; the shop comes
 // from the owner's login, never from the address (T34).
 import {
+  AddMemberListResultSchema,
   CounterChangeSchema,
   CustomerPageSchema,
   FoundMemberSchema,
   MemberDetailSchema,
+  MemberListCheckSchema,
   MembersOverviewSchema,
   OkSchema,
   OwnerClaimSchema,
+  PinSettingsSchema,
   StampCardImpactSchema,
   StampCardSettingsSchema,
+  StarterPinSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
 import { fetchApi } from '../../api-client';
@@ -75,6 +79,15 @@ export function createApiOwnerMembersAdapter({
     saveMemberNote: ({ customerId, note }) =>
       call(`${member(customerId)}/note`, MemberDetailSchema, 'PUT', { note }),
     removeMember: ({ customerId }) => call(`${member(customerId)}/remove`, OkSchema, 'POST', {}),
+    addMember: (input) => call('/members', StarterPinSchema, 'POST', input),
+    checkMemberList: (input) => call('/member-list/check', MemberListCheckSchema, 'POST', input),
+    addMemberList: (input) => call('/member-list', AddMemberListResultSchema, 'POST', input),
+    editMember: ({ customerId, ...body }) =>
+      call(`${member(customerId)}/details`, MemberDetailSchema, 'PUT', body),
+    newStarterPin: ({ customerId }) =>
+      call(`${member(customerId)}/starter-pin`, StarterPinSchema, 'POST', {}),
+    getPinSettings: () => call('/pin-settings', PinSettingsSchema, 'GET'),
+    savePinSettings: (input) => call('/pin-settings', PinSettingsSchema, 'PUT', input),
     listRewardClaims: () => call('/claims', z.array(OwnerClaimSchema), 'GET'),
     giveClaim: ({ claimId }) =>
       call(`/claims/${encodeURIComponent(claimId)}/give`, OwnerClaimSchema, 'POST'),

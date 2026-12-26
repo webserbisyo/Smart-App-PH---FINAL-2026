@@ -1,8 +1,13 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
+  AddMemberInput,
+  AddMemberListInput,
+  CheckMemberListInput,
   AdjustStampsInput,
   ClaimCancelReason,
+  EditMemberInput,
   MemberDetail,
+  PinSettings,
   StampCardSettings,
   StampCardStatus,
 } from '@smartapp/core';
@@ -89,6 +94,63 @@ export function useRemoveMember() {
       void qc.invalidateQueries({ queryKey: ownerMembersQk.overview() });
       void qc.invalidateQueries({ queryKey: ownerMembersQk.lists() });
     },
+  });
+}
+
+export function useAddMember() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AddMemberInput) => ownerMembers.addMember(input),
+    onSuccess: ({ member }) => memberChanged(qc, member),
+  });
+}
+
+/** Who on a pasted list already has a card (T218). */
+export function useCheckMemberList() {
+  const { ownerMembers } = useAdapters();
+  return useMutation({
+    mutationFn: (input: CheckMemberListInput) => ownerMembers.checkMemberList(input),
+  });
+}
+
+/** One batch of a list. The Members numbers and lists refresh after each one, so stopping halfway shows right. */
+export function useAddMemberList() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AddMemberListInput) => ownerMembers.addMemberList(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ownerMembersQk.overview() });
+      void qc.invalidateQueries({ queryKey: ownerMembersQk.lists() });
+    },
+  });
+}
+
+export function useEditMember() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: EditMemberInput & { customerId: string }) => ownerMembers.editMember(input),
+    onSuccess: (member) => memberChanged(qc, member),
+  });
+}
+
+export function useNewStarterPin() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { customerId: string }) => ownerMembers.newStarterPin(input),
+    onSuccess: ({ member }) => qc.setQueryData(ownerMembersQk.member(member.id), member),
+  });
+}
+
+export function useSavePinSettings() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PinSettings) => ownerMembers.savePinSettings(input),
+    onSuccess: (next) => qc.setQueryData(ownerMembersQk.pinSettings(), next),
   });
 }
 

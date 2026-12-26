@@ -9,11 +9,14 @@ import {
   type AuthSession,
   type ClientInfo,
 } from './auth-provider.js';
-import type { CallerUser } from './caller.js';
+import type { CallerUser, MemberCaller } from './caller.js';
 import {
+  clearCardCookie,
   clearSessionCookies,
   cookieNames,
+  readCardCookies,
   readCookie,
+  setCardCookie,
   setSessionCookies,
   type SessionAudience,
 } from './session-cookies.js';
@@ -25,6 +28,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Whether this login started with a password (Supabase's `amr` list on the token). */
 function passwordUsed(amr: unknown): boolean {
   return Array.isArray(amr) && amr.some((m) => isRecord(m) && m['method'] === 'password');
+}
+
+/** When the person typed this login's email code; a renewed token keeps the first time. */
+function codeTime(amr: unknown): number | undefined {
+  if (!Array.isArray(amr)) return undefined;
+  const otp = amr.find((m) => isRecord(m) && m['method'] === 'otp');
+  const at = isRecord(otp) ? otp['timestamp'] : undefined;
+  return typeof at === 'number' ? at * 1000 : undefined;
 }
 
 /** The phone's address as Express sees it (trust proxy set from TRUST_PROXY_HOPS in main.ts). */
@@ -74,6 +85,7 @@ export class SessionService {
         demoOwner: typeof appMeta['demo_shop'] === 'string',
         aal2: payload['aal'] === 'aal2',
         viaCode: !passwordUsed(payload['amr']),
+        codeAt: codeTime(payload['amr']),
       };
     } catch (error) {
       // A project still signing with the shared secret has no public key: ask Supabase instead.
@@ -98,10 +110,23 @@ export class SessionService {
 
   /**
    * The storefront's signed-in member (launch phase 6): only the member cookies, never a Bearer token or the
-   * owner's cookies, so an owner trying their own shop is a customer there like anyone else.
+   * owner's cookies, so an owner trying their own shop is a customer there like anyone else. Cards opened
+   * with a PIN (T216) come along; each is checked at its own shop, inside the request's transaction.
    */
-  async member(req: Request, res: Response): Promise<CallerUser | null> {
-    return this.fromCookies(req, res, 'member');
+  async member(req: Request, res: Response): Promise<MemberCaller> {
+    return { user: await this.fromCookies(req, res, 'member'), cards: this.cards(req) };
+  }
+
+  cards(req: Request): ReadonlyMap<string, string> {
+    return readCardCookies(req.headers.cookie);
+  }
+
+  startCard(res: Response, session: { shopId: string; token: string; maxAgeMs: number }): void {
+    setCardCookie(res, this.env, session.shopId, session.token, session.maxAgeMs);
+  }
+
+  endCards(req: Request, res: Response): void {
+    for (const shopId of this.cards(req).keys()) clearCardCookie(res, this.env, shopId);
   }
 
   memberAccessToken(req: Request): string | null {

@@ -39,21 +39,24 @@ export function asLastAddress(saved: CustomerAddress): LastAddress {
   };
 }
 
+/** The one checkout starts with (T217): the member's pick, else the newest. Saved ones come oldest first. */
+export function defaultAddress(saved: readonly CustomerAddress[]): CustomerAddress | undefined {
+  return saved.find((a) => a.isDefault) ?? saved.at(-1);
+}
+
 /**
- * The delivery address to start with (T215): this phone's own once it has a street; else the newest one saved
- * on the account, in the area already picked on this phone if there is one.
+ * The delivery address to start with (T215): this phone's own once it has a street; else the account's
+ * default, in the area already picked on this phone if there is one.
  */
 export function startAddress(
   last: LastAddress | null,
   saved: readonly CustomerAddress[],
 ): LastAddress | null {
   if (last?.addressLine.trim()) return last;
-  const newest = [...saved].reverse();
+  const zoneId = last?.zoneId;
   const found = last?.spot
     ? undefined
-    : last?.zoneId
-      ? newest.find((a) => a.zoneId === last.zoneId)
-      : newest[0];
+    : defaultAddress(zoneId ? saved.filter((a) => a.zoneId === zoneId) : saved);
   return found ? asLastAddress(found) : last;
 }
 

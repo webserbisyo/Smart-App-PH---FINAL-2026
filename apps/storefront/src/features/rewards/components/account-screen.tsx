@@ -11,8 +11,17 @@ import {
   RotateCwIcon,
   ShieldCheckIcon,
   SmartphoneIcon,
+  UserPenIcon,
 } from 'lucide-react';
-import { artPath, errorWords, formatManila, words } from '@smartapp/core';
+import {
+  artPath,
+  myDetailsWords,
+  shopErrorWords,
+  formatManila,
+  formatPhPhone,
+  normalisePhPhone,
+  words,
+} from '@smartapp/core';
 import {
   errorCodeOf,
   useHydrated,
@@ -148,7 +157,7 @@ export function AccountScreen() {
         notify({ title: W.signedOut, tone: 'success' });
         router.push(`/${slug}`);
       },
-      onError: (error) => notify({ title: errorWords(errorCodeOf(error)), tone: 'error' }),
+      onError: (error) => notify({ title: shopErrorWords(errorCodeOf(error)), tone: 'error' }),
     });
   }
 
@@ -171,9 +180,11 @@ export function AccountScreen() {
     </Button>
   );
 
+  const phone = normalisePhPhone(member.phone);
   const details = [
-    { label: W.email, value: member.email },
-    { label: W.mobile, value: member.phone },
+    // A member the shop added may have no email yet (T216).
+    ...(member.email ? [{ label: W.email, value: member.email }] : []),
+    { label: W.mobile, value: phone.ok ? formatPhPhone(phone.e164) : member.phone },
     { label: W.memberCode, value: member.memberCode },
     { label: W.since, value: formatManila(member.joinedAt, 'date') },
   ];
@@ -192,7 +203,7 @@ export function AccountScreen() {
           <AvatarPicker slug={slug} name={member.name} current={avatar} />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-lg font-bold">{member.name}</span>
-            <span className="truncate text-sm">{member.email}</span>
+            <span className="truncate text-sm">{member.email ?? member.phone}</span>
           </div>
         </div>
         <dl className="flex flex-col divide-y divide-border/60">
@@ -209,6 +220,14 @@ export function AccountScreen() {
         aria-label={W.shortcuts}
         className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-3xl bg-card shadow-xs ring-1 ring-foreground/8"
       >
+        <Link href={`/${slug}/account/details`} className={`${ROW} hover:bg-muted/50`}>
+          <UserPenIcon aria-hidden="true" className="size-5 text-shop-10-text" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium">{myDetailsWords.open}</span>
+            <span className="text-sm text-muted-foreground">{myDetailsWords.openHint}</span>
+          </span>
+          <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+        </Link>
         {stampsOn ? (
           <Link href={`/${slug}/rewards`} className={`${ROW} hover:bg-muted/50`}>
             <GiftIcon aria-hidden="true" className="size-5 text-member-text" />

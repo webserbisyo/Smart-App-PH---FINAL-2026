@@ -222,6 +222,14 @@ export class PlanJobs {
     });
   }
 
+  /** Ended PIN logins (T216): they open nothing any more. */
+  @Cron('25 3 * * *', { name: 'member-sessions', timeZone: 'Asia/Manila' })
+  async oldMemberSessions(): Promise<void> {
+    await this.jobs.runLocked('member-sessions', async () => {
+      await this.db.tx.execute(sql`delete from public.member_sessions where expires_at < now()`);
+    });
+  }
+
   @Cron('0 8 * * *', { name: 'daily-summary', timeZone: 'Asia/Manila' })
   async dailySummary(now: Date = new Date()): Promise<boolean> {
     const to = this.adminEmail;

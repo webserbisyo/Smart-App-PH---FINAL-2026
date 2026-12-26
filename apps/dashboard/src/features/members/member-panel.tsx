@@ -5,6 +5,7 @@ import {
   EllipsisIcon,
   GiftIcon,
   HandHeartIcon,
+  KeyRoundIcon,
   MinusIcon,
   PauseCircleIcon,
   PencilLineIcon,
@@ -17,10 +18,12 @@ import {
   StickyNoteIcon,
   Trash2Icon,
   Undo2Icon,
+  UserPenIcon,
   UserPlusIcon,
   XIcon,
 } from 'lucide-react';
 import {
+  addMemberWords,
   errorWords,
   formatManila,
   formatPeso,
@@ -87,6 +90,7 @@ import { storefrontUrl } from '@/app/use-nav-items';
 import { ShopLookTheme } from '@/app/shop-look';
 import { AdjustDialog } from './adjust-dialog.js';
 import { MemberAvatar } from '@/app/members/member-avatar';
+import { EditMemberDialog, NewStarterPin, PinAndChanges } from './member-login.js';
 import { daysSince, lastInLabel } from './when.js';
 import { originOf } from '@/app/members/use-counter-actions';
 
@@ -248,6 +252,8 @@ function PanelFooter({
 }: MemberPanelProps & { member: MemberDetail }) {
   const [adjustOpen, setAdjustOpen] = React.useState(false);
   const [removeOpen, setRemoveOpen] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [pinOpen, setPinOpen] = React.useState(false);
   const status = card?.status ?? 'on';
   const custom = card?.reward.kind === 'custom';
   const ready = status !== 'off' && member.balance >= member.goal;
@@ -321,6 +327,22 @@ function PanelFooter({
             <PencilLineIcon aria-hidden="true" />
             {W.panel.adjust}
           </DropdownMenuItem>
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-9"
+            disabled={!online}
+            onClick={() => setEditOpen(true)}
+          >
+            <UserPenIcon aria-hidden="true" />
+            {addMemberWords.edit}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-9"
+            disabled={!online}
+            onClick={() => setPinOpen(true)}
+          >
+            <KeyRoundIcon aria-hidden="true" />
+            {addMemberWords.newPin}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -334,6 +356,8 @@ function PanelFooter({
         </DropdownMenuContent>
       </DropdownMenu>
       <AdjustDialog member={member} open={adjustOpen} onOpenChange={setAdjustOpen} />
+      <EditMemberDialog member={member} open={editOpen} onOpenChange={setEditOpen} />
+      <NewStarterPin member={member} open={pinOpen} onOpenChange={setPinOpen} />
       <RemoveMember
         member={member}
         open={removeOpen}
@@ -448,6 +472,7 @@ function PanelBody({
 
       <Numbers member={member} now={now} since={since} />
       <NoteForCounter member={member} />
+      <PinAndChanges member={member} now={now} />
 
       <Tabs defaultValue="history" className="gap-3">
         <TabBar className="w-full">

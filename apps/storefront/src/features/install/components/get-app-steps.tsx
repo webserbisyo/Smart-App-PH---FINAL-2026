@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { CheckIcon } from 'lucide-react';
 import {
   allowWords,
-  errorWords,
+  shopErrorWords,
   getAppWords,
   shopNewsWords,
   welcomeStampOffered,
@@ -125,7 +125,7 @@ export function GetAppSteps({
       },
       onError: (failure) => {
         refreshPushState();
-        setError(errorWords(errorCodeOf(failure)));
+        setError(shopErrorWords(errorCodeOf(failure)));
       },
     });
   }

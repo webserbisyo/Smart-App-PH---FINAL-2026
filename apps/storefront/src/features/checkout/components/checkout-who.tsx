@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { formatPhPhone, normalisePhPhone, words } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Checkbox } from '@smartapp/ui/components/checkbox';
@@ -42,6 +43,8 @@ interface CheckoutWhoProps {
   onEmailChange: (val: string) => void;
   rememberMe: boolean;
   onRememberMeChange: (val: boolean) => void;
+  /** Under a member's changed boxes: keep the change on the account (T217). */
+  keep: ReactNode;
   /** A box was left: its error shows now, not only after Place order (T173). */
   onLeave: (field: 'name' | 'phone' | 'email') => void;
   errors: {
@@ -68,6 +71,7 @@ export function CheckoutWho({
   onEmailChange,
   rememberMe,
   onRememberMeChange,
+  keep,
   onLeave,
   errors,
 }: CheckoutWhoProps) {
@@ -198,7 +202,9 @@ export function CheckoutWho({
         </Field>
 
         {/* Remember me: pattern c-checkbox-5 */}
-        {member ? null : (
+        {member ? (
+          keep
+        ) : (
           <Field orientation="horizontal" className="min-h-11 pt-1">
             <Checkbox
               id="checkout-remember"
