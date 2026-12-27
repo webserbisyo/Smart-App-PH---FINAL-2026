@@ -27,6 +27,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { EmptyState } from '@smartapp/ui/compositions/empty-state';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { useShop } from '../../shell/components/shop-context';
 import { bookableTypeOf, closedStateDecision } from '../basket-rules';
 import { useLocationChoice } from '../../location/components/use-location-choice';
@@ -205,7 +206,7 @@ export function BasketPanel({ onBrowse }: BasketPanelProps) {
   let mainAction = (
     <Button
       size="lg"
-      className="w-full font-semibold shadow-xs"
+      className="h-12 w-full rounded-full text-base font-bold shadow-xs"
       disabled={goodRows.length === 0}
       nativeButton={false}
       render={<Link href={`/${slug}/checkout`} {...(onBrowse ? { onClick: onBrowse } : {})} />}
@@ -218,7 +219,7 @@ export function BasketPanel({ onBrowse }: BasketPanelProps) {
     mainAction = (
       <Button
         size="lg"
-        className="w-full font-semibold shadow-xs"
+        className="h-12 w-full rounded-full text-base font-bold shadow-xs"
         disabled={goodRows.length === 0}
         nativeButton={false}
         render={
@@ -245,7 +246,11 @@ export function BasketPanel({ onBrowse }: BasketPanelProps) {
     );
   } else if (closedDecision.buttonDisabled) {
     mainAction = (
-      <Button size="lg" className="w-full text-xs font-semibold sm:text-sm" disabled>
+      <Button
+        size="lg"
+        className="h-auto min-h-12 w-full rounded-full py-2 text-sm font-semibold whitespace-normal"
+        disabled
+      >
         {closedDecision.buttonReason ?? words.basket.goToCheckout}
       </Button>
     );
@@ -268,32 +273,39 @@ export function BasketPanel({ onBrowse }: BasketPanelProps) {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="shrink-0 px-4 pt-3">
+      {/* The stamp line stays in sight under the title, never at the end of the scroll. */}
+      <div className="flex shrink-0 flex-col gap-3 px-4 pt-3 pb-3">
         <BasketHeader count={count} onClear={clearWithUndo} />
-      </div>
-
-      {/* One scroll area; the totals and the main button stay pinned below it (redesign I9). */}
-      <div className="scrollbar-none flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-4">
-        <BasketClosedAlert
-          decision={closedDecision}
-          versionResetNotice={basket.notice === 'storage_reset'}
-        />
-
-        {/* Lines that can't be ordered sit on top with one Remove (T127). */}
-        <FlaggedBanner basket={basket} rows={flaggedRows} />
-
-        <ul className="flex flex-col gap-2.5">
-          {rows.map((row) => (
-            <li key={row.identity}>
-              <BasketLine row={row} basket={basket} onEdit={handleEdit} />
-            </li>
-          ))}
-        </ul>
-
-        <BasketGoesWellWith items={companionItems} onOpenItem={handleOpenItem} />
-
         <BasketStampProgress stampCard={shop.storefront.stampCard} subtotal={subtotal} />
       </div>
+
+      {/* One scroll area; the totals and the main button stay pinned below it (redesign I9). The edge
+          fades while more is hidden, like the item sheet. */}
+      <ScrollHint className="px-4">
+        <div className="flex flex-col gap-3">
+          <BasketClosedAlert
+            decision={closedDecision}
+            versionResetNotice={basket.notice === 'storage_reset'}
+          />
+
+          {/* Lines that can't be ordered sit on top with one Remove (T127). */}
+          <FlaggedBanner basket={basket} rows={flaggedRows} />
+
+          <ul className="flex flex-col divide-y divide-border/70">
+            {rows.map((row) => (
+              <li key={row.identity} className="py-3 first:pt-0">
+                <BasketLine row={row} basket={basket} onEdit={handleEdit} />
+              </li>
+            ))}
+          </ul>
+
+          <BasketGoesWellWith
+            items={companionItems}
+            onOpenItem={handleOpenItem}
+            className="-mx-4 px-4 py-4"
+          />
+        </div>
+      </ScrollHint>
 
       <div className="shrink-0 border-t bg-popover pb-safe">
         <div className="flex flex-col gap-3 px-4 pt-3 pb-4">

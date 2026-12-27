@@ -67,7 +67,7 @@ function HomeStampCardContent({ slug, stampCard }: HomeStampCardProps) {
         <Button
           size="lg"
           variant={account && !ready && !waiting ? 'outline' : 'default'}
-          className="h-11"
+          className="h-11 rounded-full"
           nativeButton={false}
           render={<Link href={waiting ? `/${slug}/app` : href} />}
         >

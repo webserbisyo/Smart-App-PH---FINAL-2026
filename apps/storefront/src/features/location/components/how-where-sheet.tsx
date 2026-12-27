@@ -102,6 +102,7 @@ function HowWhereForm({
   rejectedAt,
   rejectedFull,
   focus,
+  startType,
   requireAddress = false,
 }: {
   now: string;
@@ -110,6 +111,7 @@ function HowWhereForm({
   rejectedAt?: string | null | undefined;
   rejectedFull?: boolean | undefined;
   focus?: SheetFocus;
+  startType?: OrderType | null | undefined;
   requireAddress?: boolean | undefined;
 }) {
   const { slug, shop } = useShop();
@@ -125,7 +127,7 @@ function HowWhereForm({
   const walkInOpens =
     walkInOff && shopState.nextOpening ? openingWhen(shopState.nextOpening, now) : null;
   const firstType = sf.orderTypes.find((t) => !(walkInOff && t === 'walk_in'));
-  const savedType = chosenOrderType(sf, choice.type);
+  const savedType = startType ?? chosenOrderType(sf, choice.type);
 
   const [type, setType] = useState<OrderType>(
     (savedType === 'walk_in' && walkInOff ? null : savedType) ??
@@ -676,6 +678,7 @@ export function HowWhereSheet({
   rejectedAt,
   rejectedFull,
   focus,
+  startType,
   requireAddress,
 }: {
   open: boolean;
@@ -689,6 +692,8 @@ export function HowWhereSheet({
   rejectedFull?: boolean | undefined;
   /** Checkout sent the customer here for a missing box (T173). */
   focus?: SheetFocus;
+  /** The type the customer just tapped on the page; nothing is saved until they tap Save (T220). */
+  startType?: OrderType | null | undefined;
   /** Save waits for a street address (checkout only; the top pill can save a delivery area alone). */
   requireAddress?: boolean | undefined;
 }) {
@@ -708,6 +713,7 @@ export function HowWhereSheet({
           rejectedAt={rejectedAt}
           rejectedFull={rejectedFull}
           focus={focus}
+          startType={startType}
           requireAddress={requireAddress}
         />
       ) : null}

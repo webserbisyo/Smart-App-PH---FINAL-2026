@@ -596,6 +596,13 @@
   }
 }
 
+/* Mint progress fill (stamps in the basket). */
+@utility progress-member {
+  & [data-slot='progress-indicator'] {
+    background-color: var(--member);
+  }
+}
+
 @utility pressable {
   touch-action: manipulation;
   transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);

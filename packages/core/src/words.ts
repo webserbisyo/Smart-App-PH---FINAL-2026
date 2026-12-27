@@ -543,6 +543,8 @@ export const words = {
     rewardUse: (title: string) => `Use my reward: ${title}`,
     rewardSoldOutToday: 'Free item sold out today. Your reward is saved.',
     orderNote: 'Order note',
+    // The delivery fee before an address or area is picked.
+    deliveryFeeNoAddress: 'After your address',
     notePlaceholder: 'Notes for the shop, or who will receive the order',
     totals: {
       subtotal: 'Subtotal',
@@ -610,7 +612,8 @@ export const words = {
     undo: 'Undo',
     subtotal: 'Subtotal',
     deliveryFee: 'Delivery fee',
-    deliveryFeeAtCheckout: 'Delivery fee at checkout',
+    deliveryFeeAtCheckout: 'Set at checkout',
+    qty: (n: number) => `Qty ${n}`,
     discount: 'Discount',
     total: 'Total',
     close: 'Close basket',

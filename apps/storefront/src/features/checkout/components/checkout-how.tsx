@@ -12,11 +12,14 @@ import {
   words,
   type LastAddress,
   type LocationChoice,
+  type OrderType,
+  type Schedule,
   type Storefront,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { AlertTriangleIcon } from 'lucide-react';
 import { ORDER_TYPE_ICON } from '../../location/components/order-type-icons';
+import { oneTapType } from '../../location/one-tap';
 import { CheckoutStep } from './checkout-step';
 
 // The sheet loads on the first Change, as from the location pill (decision R49).
@@ -40,6 +43,10 @@ interface CheckoutHowProps {
   askFocus?: 'address' | 'zone' | null | undefined;
   /** The rider details, shown on the card for delivery (T173: the address was never shown). */
   address: LastAddress;
+  /** The basket's item that needs days of notice, so an order for now is not possible. */
+  noticeItem: Schedule['noticeItem'];
+  /** One tap on Walk-in or Pickup while nothing is picked yet (T220). */
+  onPickType: (type: OrderType) => void;
   /** Opens the sheet at a box (the missing address row). */
   onAsk: (focus: 'address' | 'zone' | null) => void;
 }
@@ -57,6 +64,8 @@ export function CheckoutHow({
   askKey = 0,
   askFocus = null,
   address,
+  noticeItem,
+  onPickType,
   onAsk,
 }: CheckoutHowProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -69,6 +78,7 @@ export function CheckoutHow({
   }
   // The sheet opens at a box only when Place order or the missing row asked; Change opens it at the top.
   const [focus, setFocus] = useState<'address' | 'zone' | null>(null);
+  const [startType, setStartType] = useState<OrderType | null>(null);
   if (askKey !== seenAskKey) {
     setSeenAskKey(askKey);
     setFocus(askFocus);
@@ -103,6 +113,17 @@ export function CheckoutHow({
 
   const Icon = ORDER_TYPE_ICON[choice.type ?? sf.orderTypes[0] ?? 'pickup'];
 
+  // An order for now needs no other answer, so one tap is enough. Anything else opens the sheet on that type.
+  function pick(type: OrderType) {
+    if (oneTapType(sf, type, noticeItem, now)) {
+      onPickType(type);
+      return;
+    }
+    setStartType(type);
+    setFocus(type === 'delivery' && state.state !== 'closed' ? 'address' : null);
+    setSheetOpen(true);
+  }
+
   return (
     <>
       <CheckoutStep
@@ -110,32 +131,55 @@ export function CheckoutHow({
         id="checkout-how"
         title={words.checkout.howSection}
         action={
-          <Button
-            id="checkout-change-location"
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setFocus(null);
-              setSheetOpen(true);
-            }}
-            className="h-11 rounded-full px-4"
-          >
-            {choice.type ? words.checkout.change : words.checkout.choose}
-          </Button>
+          choice.type ? (
+            <Button
+              id="checkout-change-location"
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setStartType(null);
+                setFocus(null);
+                setSheetOpen(true);
+              }}
+              className="h-11 rounded-full px-4"
+            >
+              {words.checkout.change}
+            </Button>
+          ) : undefined
         }
       >
-        <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-shop-10-soft text-shop-10-soft-foreground">
-            <Icon aria-hidden="true" className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-base font-semibold break-words">{label}</span>
-            {detail ? <span className="text-sm text-muted-foreground">{detail}</span> : null}
-            {riderLine && !addressMissing ? (
-              <span className="text-sm break-words text-muted-foreground">{riderLine}</span>
-            ) : null}
+        {choice.type === null ? (
+          <div role="group" aria-label={words.checkout.howSection} className="flex gap-2">
+            {sf.orderTypes.map((type) => {
+              const TypeIcon = ORDER_TYPE_ICON[type];
+              return (
+                <Button
+                  key={type}
+                  type="button"
+                  variant="outline"
+                  onClick={() => pick(type)}
+                  className="h-auto min-h-20 min-w-0 flex-1 flex-col gap-1.5 rounded-2xl px-2 text-sm font-semibold"
+                >
+                  <TypeIcon aria-hidden="true" className="size-6 text-shop-10-text" />
+                  <span className="truncate">{words.shop.orderType[type]}</span>
+                </Button>
+              );
+            })}
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-shop-10-soft text-shop-10-soft-foreground">
+              <Icon aria-hidden="true" className="size-5" />
+            </span>
+            <div className="flex min-w-0 flex-col">
+              <span className="text-base font-semibold break-words">{label}</span>
+              {detail ? <span className="text-sm text-muted-foreground">{detail}</span> : null}
+              {riderLine && !addressMissing ? (
+                <span className="text-sm break-words text-muted-foreground">{riderLine}</span>
+              ) : null}
+            </div>
+          </div>
+        )}
         {addressMissing ? (
           <Button
             type="button"
@@ -157,6 +201,7 @@ export function CheckoutHow({
           rejectedAt={rejectedAt}
           rejectedFull={rejectedFull}
           focus={focus}
+          startType={startType}
           requireAddress
         />
       ) : null}
