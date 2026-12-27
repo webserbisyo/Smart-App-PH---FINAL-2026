@@ -88,6 +88,15 @@ type SheetFocus = 'address' | 'zone' | null | undefined;
 
 // Waits for the sheet to finish opening, then brings the box into view (and the cursor into a text box).
 const SHEET_OPEN_MS = 320;
+/** The customer already tapped a text box in this sheet: moving the cursor would send their typing elsewhere. */
+function isTyping(): boolean {
+  const at = document.activeElement;
+  return (
+    at instanceof HTMLElement &&
+    at.closest('#how-where-form') !== null &&
+    at.matches('textarea, input:not([type="radio"], [type="checkbox"])')
+  );
+}
 function bringIntoView(id: string, focus: boolean) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -158,10 +167,10 @@ function HowWhereForm({
   // Opened from checkout at a missing box: show it, cursor in the street address.
   useEffect(() => {
     if (!focus) return;
-    const timer = setTimeout(
-      () => bringIntoView(focus === 'address' ? 'rider-address' : 'how-area', focus === 'address'),
-      SHEET_OPEN_MS,
-    );
+    const timer = setTimeout(() => {
+      if (isTyping()) return;
+      bringIntoView(focus === 'address' ? 'rider-address' : 'how-area', focus === 'address');
+    }, SHEET_OPEN_MS);
     return () => clearTimeout(timer);
   }, [focus]);
 
