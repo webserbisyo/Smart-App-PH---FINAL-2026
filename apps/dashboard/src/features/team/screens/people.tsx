@@ -74,7 +74,7 @@ export function TeamPeopleScreen() {
     {
       id: 'all',
       icon: UsersIcon,
-      tone: 'bg-accent text-primary',
+      tone: 'bg-primary text-primary-foreground',
       label: 'Everyone',
       value: `${staff.length} of ${STAFF_MAX}`,
     },

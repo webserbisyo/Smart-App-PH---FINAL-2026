@@ -143,8 +143,8 @@ export function CatalogAddOnsScreen() {
     {
       id: 'all',
       icon: ListPlusIcon,
-      tone: 'bg-accent text-primary',
-      label: 'All add-ons',
+      tone: 'bg-primary text-primary-foreground',
+      label: 'All',
       value: String(count('all')),
     },
     {

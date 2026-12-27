@@ -167,7 +167,7 @@ export function VouchersScreen() {
     {
       id: 'live',
       icon: TicketPercentIcon,
-      tone: 'bg-accent text-primary',
+      tone: 'bg-primary text-primary-foreground',
       label: 'On now',
       value: String(all.filter((v) => v.on).length),
     },

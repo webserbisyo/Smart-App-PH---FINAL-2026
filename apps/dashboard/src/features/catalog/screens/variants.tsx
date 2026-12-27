@@ -120,8 +120,8 @@ export function CatalogVariantsScreen() {
     {
       id: 'all',
       icon: LayersIcon,
-      tone: 'bg-accent text-primary',
-      label: 'All variants',
+      tone: 'bg-primary text-primary-foreground',
+      label: 'All',
       value: String(sets.length),
     },
     {

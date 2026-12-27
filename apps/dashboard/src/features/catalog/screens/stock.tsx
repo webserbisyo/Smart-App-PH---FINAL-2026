@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   CameraIcon,
   CheckIcon,
+  ClockIcon,
   FlameIcon,
   ListChecksIcon,
   HourglassIcon,
@@ -14,6 +15,7 @@ import {
   SmartphoneIcon,
   TagIcon,
   TrendingDownIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import {
@@ -102,14 +104,26 @@ function rowOf(
   return { item, left, full, perHour: (1.5 + luck * 5) * speed, level };
 }
 
-const LOOK: Readonly<Record<Level, { bar: string; text: string }>> = {
-  ok: { bar: 'bg-chart-1', text: 'text-foreground' },
-  low: { bar: 'bg-warning', text: 'text-warning-text' },
-  out: { bar: 'bg-destructive', text: 'text-destructive-text' },
-};
+// Green = enough, amber = buy soon, red = none left: icon, word and colour together.
+const LOOK: Readonly<Record<Level, { icon: LucideIcon; bar: string; text: string; tint: string }>> =
+  {
+    ok: { icon: ClockIcon, bar: 'bg-success', text: 'text-foreground', tint: 'text-success-text' },
+    low: {
+      icon: TrendingDownIcon,
+      bar: 'bg-warning',
+      text: 'text-warning-text',
+      tint: 'text-warning-text',
+    },
+    out: {
+      icon: PackageXIcon,
+      bar: 'bg-destructive',
+      text: 'text-destructive-text',
+      tint: 'text-destructive-text',
+    },
+  };
 
 function lastsText(row: StockRow, now: Date): string {
-  if (row.left === 0) return 'Sold out in your app';
+  if (row.left === 0) return 'Sold out in app';
   if (row.perHour === 0) return 'Every sale takes one off';
   const hours = row.left / row.perHour;
   const at = new Date(now.getTime() + hours * 3_600_000);
@@ -161,9 +175,10 @@ export function CatalogStockScreen() {
     {
       id: 'all',
       icon: PackageIcon,
-      tone: 'bg-accent text-primary',
+      tone: 'bg-primary text-primary-foreground',
       label: 'Counted',
       value: String(rows.length),
+      note: `${rows.length - low.length - out.length} are fine`,
     },
     {
       id: 'low',
@@ -171,6 +186,7 @@ export function CatalogStockScreen() {
       tone: 'bg-warning-soft text-warning-text',
       label: 'Running low',
       value: String(low.length),
+      note: low.length > 0 ? 'Buy soon' : 'None right now',
     },
     {
       id: 'out',
@@ -178,6 +194,7 @@ export function CatalogStockScreen() {
       tone: 'bg-destructive-soft text-destructive-text',
       label: 'Sold out',
       value: String(out.length),
+      note: out.length > 0 ? 'Buy now' : 'None right now',
     },
   ];
 
@@ -235,66 +252,77 @@ export function CatalogStockScreen() {
               ) : (
                 <ScrollHint>
                   <ul className="divide-y">
-                    {list.map((r, i) => (
-                      <li
-                        key={r.item.id}
-                        className={cn('flex items-center gap-3.5 px-3.5 py-2.5', staggerIn(i))}
-                      >
-                        <ItemPic
-                          name={r.item.name}
-                          photo={r.item.photos[0] ?? null}
-                          width={128}
-                          className={cn('size-14', r.level === 'out' && 'opacity-50 grayscale')}
-                        />
-                        <span className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span className="truncate text-sm font-bold">{r.item.name}</span>
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-full max-w-md overflow-hidden rounded-full bg-muted"
-                          >
-                            <span
-                              style={cssVars({
-                                '--left': `${Math.min(100, Math.round((r.left / r.full) * 100))}%`,
-                              })}
-                              className={cn(
-                                'block h-full w-(--left) rounded-full transition-all duration-slow',
-                                LOOK[r.level].bar,
-                              )}
-                            />
-                          </span>
-                          <span
-                            className={cn(
-                              'truncate text-xs',
-                              r.level === 'ok'
-                                ? 'text-muted-foreground'
-                                : cn('font-semibold', LOOK[r.level].text),
-                            )}
-                          >
-                            {lastsText(r, now)}
-                          </span>
-                        </span>
-                        <span className="flex w-14 flex-col items-end">
-                          <span
-                            className={cn(
-                              'text-xl leading-tight font-extrabold tabular-nums',
-                              LOOK[r.level].text,
-                            )}
-                          >
-                            {r.left}
-                          </span>
-                          <span className="text-xs text-muted-foreground">left</span>
-                        </span>
-                        <Button
-                          variant="outline"
-                          className="size-11 gap-1.5 font-bold sm:w-auto sm:px-3.5 md:h-10"
-                          aria-label={`Add ${r.item.name}`}
-                          onClick={() => setFilling(r)}
+                    {list.map((r, i) => {
+                      const Icon = LOOK[r.level].icon;
+                      return (
+                        <li
+                          key={r.item.id}
+                          className={cn('flex items-center gap-3.5 px-3.5 py-2.5', staggerIn(i))}
                         >
-                          <PlusIcon aria-hidden="true" />
-                          <span className="max-sm:hidden">Add</span>
-                        </Button>
-                      </li>
-                    ))}
+                          <ItemPic
+                            name={r.item.name}
+                            photo={r.item.photos[0] ?? null}
+                            width={128}
+                            className={cn('size-14', r.level === 'out' && 'opacity-50 grayscale')}
+                          />
+                          <span className="flex min-w-0 flex-1 flex-col gap-1">
+                            <span className="truncate text-sm font-bold">{r.item.name}</span>
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-full max-w-md overflow-hidden rounded-full bg-muted"
+                            >
+                              <span
+                                style={cssVars({
+                                  '--left': `${Math.min(100, Math.round((r.left / r.full) * 100))}%`,
+                                })}
+                                className={cn(
+                                  'block h-full w-(--left) rounded-full transition-all duration-slow',
+                                  LOOK[r.level].bar,
+                                )}
+                              />
+                            </span>
+                            <span
+                              className={cn(
+                                'flex min-w-0 items-center gap-1.5 text-xs',
+                                r.level === 'ok'
+                                  ? 'text-muted-foreground'
+                                  : cn('font-semibold', LOOK[r.level].text),
+                              )}
+                            >
+                              <Icon
+                                aria-hidden="true"
+                                className={cn('size-3.5 shrink-0', LOOK[r.level].tint)}
+                              />
+                              <span className="truncate">{lastsText(r, now)}</span>
+                            </span>
+                          </span>
+                          <span className="flex w-14 flex-col items-end">
+                            <span
+                              className={cn(
+                                'text-xl leading-tight font-extrabold tabular-nums',
+                                LOOK[r.level].text,
+                              )}
+                            >
+                              {r.left}
+                            </span>
+                            <span className="text-xs text-muted-foreground">left</span>
+                          </span>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              'size-11 gap-1.5 font-bold sm:w-auto sm:px-3.5 md:h-10',
+                              r.level !== 'ok' &&
+                                'border-primary/30 bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary dark:border-primary/50 dark:bg-primary-soft dark:hover:bg-primary-soft',
+                            )}
+                            aria-label={`Add ${r.item.name}`}
+                            onClick={() => setFilling(r)}
+                          >
+                            <PlusIcon aria-hidden="true" />
+                            <span className="max-sm:hidden">Add</span>
+                          </Button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </ScrollHint>
               )}
@@ -412,7 +440,7 @@ function BuyList({
   return (
     <section
       aria-labelledby="buy-title"
-      className={cn('flex flex-col rounded-2xl border bg-card shadow-xs', fill && 'min-h-0 flex-1')}
+      className={cn('flex flex-col rounded-2xl border bg-card shadow-xs', fill && 'min-h-48')}
     >
       <div className="flex items-center gap-3 border-b p-4">
         <span
@@ -468,15 +496,25 @@ function BuyList({
                       width={128}
                       className="size-10"
                     />
-                    <span
-                      className={cn(
-                        'min-w-0 flex-1 truncate text-sm font-semibold',
-                        has && 'text-muted-foreground line-through',
-                      )}
-                    >
-                      {r.item.name}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span
+                        className={cn(
+                          'truncate text-sm font-semibold',
+                          has && 'text-muted-foreground line-through',
+                        )}
+                      >
+                        {r.item.name}
+                      </span>
+                      <span className={cn('text-xs font-semibold', LOOK[r.level].text)}>
+                        {r.left === 0 ? 'None left' : `${r.left} left`}
+                      </span>
                     </span>
-                    <span className="text-base font-extrabold tabular-nums">{buyText(r)}</span>
+                    <span className="flex flex-col items-end">
+                      <span className="text-xs text-muted-foreground">Buy</span>
+                      <span className="text-base leading-tight font-extrabold tabular-nums">
+                        {buyText(r)}
+                      </span>
+                    </span>
                   </label>
                 </li>
               );
@@ -505,43 +543,55 @@ function FastList({ rows }: { rows: readonly StockRow[] }) {
   const top = rows
     .filter((r) => r.perHour > 0)
     .sort((a, b) => b.perHour - a.perHour)
-    .slice(0, 3);
+    .slice(0, 6);
   const most = top[0]?.perHour ?? 1;
   if (top.length === 0) return null;
   return (
     <section
       aria-labelledby="fast-title"
-      className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs"
+      className="flex min-h-48 flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-xs"
     >
-      <h2 id="fast-title" className="flex items-center gap-2 text-base font-extrabold">
-        <FlameIcon aria-hidden="true" className="size-5 text-chart-2" />
-        Going fastest
-      </h2>
-      <ul className="flex flex-col gap-3">
-        {top.map((r) => (
-          <li key={r.item.id} className="flex items-center gap-3">
-            <ItemPic
-              name={r.item.name}
-              photo={r.item.photos[0] ?? null}
-              width={128}
-              className="size-10"
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="truncate text-sm font-semibold">{r.item.name}</span>
-              <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <span
-                  style={cssVars({ '--speed': `${(r.perHour / most) * 100}%` })}
-                  className="block h-full w-(--speed) rounded-full bg-chart-2"
-                />
+      <div className="flex items-center gap-3 border-b p-4">
+        <span
+          aria-hidden="true"
+          className="flex size-11 items-center justify-center rounded-xl bg-chart-2/15 text-chart-2"
+        >
+          <FlameIcon className="size-5" />
+        </span>
+        <div className="flex flex-col">
+          <h2 id="fast-title" className="text-base font-extrabold">
+            Going fastest
+          </h2>
+          <p className="text-xs text-muted-foreground">Never run out of these</p>
+        </div>
+      </div>
+      <ScrollHint>
+        <ul className="flex flex-col gap-3 p-4">
+          {top.map((r) => (
+            <li key={r.item.id} className="flex items-center gap-3">
+              <ItemPic
+                name={r.item.name}
+                photo={r.item.photos[0] ?? null}
+                width={128}
+                className="size-10"
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="truncate text-sm font-semibold">{r.item.name}</span>
+                <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-muted">
+                  <span
+                    style={cssVars({ '--speed': `${(r.perHour / most) * 100}%` })}
+                    className="block h-full w-(--speed) rounded-full bg-chart-2"
+                  />
+                </span>
               </span>
-            </span>
-            <span className="text-sm font-extrabold tabular-nums">
-              {Math.max(1, Math.round(r.perHour * 11))}
-              <span className="pl-1 text-xs font-normal text-muted-foreground">a day</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+              <span className="text-sm font-extrabold tabular-nums">
+                {Math.max(1, Math.round(r.perHour * 11))}
+                <span className="pl-1 text-xs font-normal text-muted-foreground">a day</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ScrollHint>
     </section>
   );
 }

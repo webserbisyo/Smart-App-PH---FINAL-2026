@@ -24,6 +24,13 @@ const COLUMNS: Readonly<Record<number, string>> = {
   5: 'grid-cols-5',
 };
 
+// The icon's small place in the corner, from the width where the big one no longer fits.
+const CORNER = {
+  three:
+    'md:@max-md:absolute md:@max-md:end-2.5 md:@max-md:bottom-2.5 md:@max-md:size-7 md:@max-md:rounded-lg',
+  four: 'md:@max-2xl:absolute md:@max-2xl:end-2.5 md:@max-2xl:bottom-2.5 md:@max-2xl:size-7 md:@max-2xl:rounded-lg',
+} as const;
+
 /**
  * The row of number tiles Members uses (T194), for Sales, Team and Stock: a tinted icon, the number and its
  * word. Tap one to see only that. Cards on a laptop, one swipeable line on a phone.
@@ -64,18 +71,25 @@ export function Tiles<Id extends string>({
             key={t.id}
             value={t.id}
             className={cn(
-              'h-18 min-w-0 justify-start gap-3 rounded-2xl border border-border bg-card px-3 text-left shadow-xs hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary-soft',
+              'relative h-18 min-w-0 justify-start gap-3 rounded-2xl border border-border bg-card px-3 text-left shadow-xs hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary-soft',
               phone && 'min-w-38 shrink-0 pe-4',
             )}
           >
             <span
               aria-hidden="true"
               className={cn(
-                'flex size-10 shrink-0 items-center justify-center rounded-xl md:@max-2xl:hidden',
+                'flex size-10 shrink-0 items-center justify-center rounded-xl',
+                // Beside another panel the tiles get narrow: a small icon in the corner, by the number.
+                tiles.length > 3 ? CORNER.four : CORNER.three,
                 t.tone,
               )}
             >
-              <Icon className="size-5" />
+              <Icon
+                className={cn(
+                  'size-5',
+                  tiles.length > 3 ? 'md:@max-2xl:size-4' : 'md:@max-md:size-4',
+                )}
+              />
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-xs font-semibold text-muted-foreground">
@@ -93,7 +107,6 @@ export function Tiles<Id extends string>({
       })}
     </ToggleGroup>
   );
-  // Side by side with another panel the tiles get narrow: the words stay, the icon goes.
   if (!phone) return <div className="@container">{group}</div>;
   return (
     <Scroller ref={scroller} orientation="horizontal" hideScrollbar className="-mx-4 px-4">
