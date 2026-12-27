@@ -35,13 +35,14 @@ export interface ResponsiveDialogProps {
 /**
  * The pinned bottom row of a scrolling ResponsiveDialog (Save), inside the form it submits. The body drops
  * its bottom padding when it holds one, so the row sits flush on the sheet's edge with nothing showing
- * under it; the sheet itself keeps the phone's safe area.
+ * under it; the sheet itself keeps the phone's safe area. What scrolls under it fades out just above it, so
+ * it always shows when more is below. At the end the fade covers only the empty gap over the row.
  */
 export function ResponsiveDialogFooter({ children }: { children: ReactNode }) {
   return (
     <div
       data-slot="responsive-dialog-footer"
-      className="sticky bottom-0 z-10 -mx-4 mt-6 border-t bg-popover px-4 py-3 sm:-mx-6 sm:px-6"
+      className="pointer-events-auto sticky bottom-0 z-10 -mx-4 mt-6 bg-popover px-4 pt-1 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-popover before:to-transparent sm:-mx-6 sm:px-6"
     >
       {children}
     </div>
@@ -69,7 +70,7 @@ export function ResponsiveDialog({
   const formFactor = useFormFactor();
 
   if (scroll) {
-    // A thin scrollbar for a mouse (T77). No fade here: the sticky footer sits inside the scroll.
+    // The sticky footer sits inside the scroll and brings its own fade.
     const body = (
       <div
         onSubmit={keepSubmitInside}

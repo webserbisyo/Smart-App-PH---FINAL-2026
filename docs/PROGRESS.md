@@ -279,6 +279,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [ ] 6. The storefront installs on Android and iPhone, opens the saved copy, shows an offline page
 - [ ] 7. Lighthouse mobile 90+ on home and menu; at most 300 KB JS per page; CLS under 0.1 (T14 Lighthouse table filled)
 - [ ] 8. A privacy page per shop is linked from checkout, account and the footer; marketing opt-ins unticked
+- [x] Outside tap closes every dialog, even one opened from another; no strip kept free for scrollbars; a fade above a sheet's Save; page tabs keep the open one in the middle (T219, 2026-12-27)
 
 ### 5.3 First paying shop
 

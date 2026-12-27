@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { TabBar, TabBarItem, Tabs } from '@smartapp/ui/compositions/tab-bar';
+import { Scroller } from '@smartapp/ui/components/scroller';
+import { useScrollerRecheck } from '@smartapp/ui/hooks/use-scroller-recheck';
 import { SidebarTrigger } from '@smartapp/ui/components/sidebar';
 import { countLabel, type NavItem } from '@smartapp/ui/lib/nav';
 import { cn } from 'cn';
@@ -45,43 +47,53 @@ export function PageTabs({
   fill?: boolean;
 }) {
   const active = tabs.find((tab) => tab.active)?.id ?? null;
-  const bar = React.useRef<HTMLDivElement>(null);
-  // Five tabs run past a phone's edge: keep the open one in view.
+  const bar = useScrollerRecheck<HTMLDivElement>();
+  // Five tabs run past a phone's edge: the open one sits in the middle with its neighbours beside it, also
+  // once the font has loaded and the words have their real width.
   React.useEffect(() => {
-    bar.current
-      ?.querySelector('[aria-current=page]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [active]);
+    const center = () => {
+      const box = bar.current;
+      const open = box?.querySelector('[aria-current=page]');
+      if (!box || !open) return;
+      const a = box.getBoundingClientRect();
+      const b = open.getBoundingClientRect();
+      box.scrollLeft += b.left + b.width / 2 - (a.left + a.width / 2);
+    };
+    center();
+    void document.fonts.ready.then(center);
+  }, [active, bar]);
   return (
     <Tabs value={active} className={cn('min-w-0', fill ? 'w-full' : 'md:shrink-0')}>
-      <TabBar
-        ref={bar}
-        aria-label={label}
-        className={cn(
-          'scrollbar-none w-full justify-start overflow-x-auto rounded-xl border border-border/60 bg-muted/60 p-1',
-          !fill && 'md:w-auto',
-        )}
-      >
-        {tabs.map((tab) => (
-          <TabBarItem
-            key={tab.id}
-            value={tab.id}
-            nativeButton={false}
-            render={tab.link}
-            aria-current={tab.active ? 'page' : undefined}
-            className={cn(
-              'rounded-lg px-3 font-semibold data-active:text-primary dark:data-active:border-transparent dark:data-active:bg-accent dark:data-active:text-primary',
-              fill && 'flex-1 justify-center',
-            )}
-          >
-            {tab.icon}
-            {tab.label}
-            {tab.count !== undefined && tab.count > 0 ? (
-              <span className="tabular-nums">{countLabel(tab.count)}</span>
-            ) : null}
-          </TabBarItem>
-        ))}
-      </TabBar>
+      {/* The edge fades where more tabs hide. */}
+      <Scroller ref={bar} orientation="horizontal" hideScrollbar size={28} className="rounded-xl">
+        <TabBar
+          aria-label={label}
+          className={cn(
+            'justify-start rounded-xl border border-border/60 bg-muted/60 p-1',
+            fill ? 'w-full' : 'w-max min-w-full md:min-w-0',
+          )}
+        >
+          {tabs.map((tab) => (
+            <TabBarItem
+              key={tab.id}
+              value={tab.id}
+              nativeButton={false}
+              render={tab.link}
+              aria-current={tab.active ? 'page' : undefined}
+              className={cn(
+                'rounded-lg px-3 font-semibold data-active:text-primary dark:data-active:border-transparent dark:data-active:bg-accent dark:data-active:text-primary',
+                fill && 'flex-1 justify-center',
+              )}
+            >
+              {tab.icon}
+              {tab.label}
+              {tab.count !== undefined && tab.count > 0 ? (
+                <span className="tabular-nums">{countLabel(tab.count)}</span>
+              ) : null}
+            </TabBarItem>
+          ))}
+        </TabBar>
+      </Scroller>
     </Tabs>
   );
 }

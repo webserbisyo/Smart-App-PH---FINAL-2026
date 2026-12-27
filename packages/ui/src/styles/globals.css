@@ -651,8 +651,17 @@
   }
 }
 
-/* T77: a thin scrollbar for a mouse or trackpad, none for touch (the fade and "More below" say it scrolls). */
+/* A box that scrolls without the browser's own bar, which kept a strip free beside the content. The fade says
+   it scrolls; in the dashboard a mouse also gets the bar drawn over the edge (lib/quiet-scrollbars). */
 @utility scrollbar-fine {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A row that scrolls sideways keeps a thin bar for a mouse, whose wheel can't move it; none for touch. */
+@utility scrollbar-row {
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
@@ -1334,17 +1343,23 @@
 }
 
 /* Quiet scrollbars in the dashboard (T211): with a mouse or trackpad the bar of a list shows only while it
-   scrolls or right after you point at it (lib/quiet-scrollbars marks it). Its place stays free, so nothing
-   shifts. Touch screens keep their own bars. */
+   scrolls or right after you point at it. lib/quiet-scrollbars draws it over the list, so no strip is kept
+   free for it. Touch screens keep their own bars. */
+[data-slot='quiet-scrollbar'] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-toast);
+  border-radius: 999px;
+  background: var(--scrollbar);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-base) var(--ease-standard);
+  &[data-shown] {
+    opacity: 1;
+  }
+}
 @media (pointer: fine) {
-  :root[data-app='dashboard'],
-  :root[data-app='dashboard'] * {
-    scrollbar-color: transparent transparent;
-  }
-  :root[data-app='dashboard'][data-scrollbar],
-  :root[data-app='dashboard'] [data-scrollbar] {
-    scrollbar-color: var(--scrollbar) transparent;
-  }
   /* Installed scroll areas draw their own bar; Base UI marks it while it scrolls or is pointed at. */
   :root[data-app='dashboard']
     :is([data-slot='scroll-area-scrollbar'], [data-slot='data-grid-scrollbar']) {
@@ -1364,7 +1379,10 @@
   @media (pointer: fine) {
     :root[data-app='dashboard'],
     :root[data-app='dashboard'] * {
-      scrollbar-width: thin;
+      scrollbar-width: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
     }
   }
 

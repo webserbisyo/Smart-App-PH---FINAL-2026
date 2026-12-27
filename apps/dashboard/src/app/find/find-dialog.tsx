@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogTitle } from '@smartapp/ui/components/dial
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@smartapp/ui/components/input-group';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { isItemSoldOut } from '../catalog/sold-out.js';
 import { originOf, useCounterActions } from '../members/use-counter-actions.js';
@@ -383,9 +384,9 @@ export default function FindDialog({
             {W.close}
           </Button>
         </div>
-        <div className="scrollbar-fine min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe">
+        <ScrollHint className="pb-safe">
           {q === '' ? <FindStart onDone={close} /> : <Results q={q} onDone={close} />}
-        </div>
+        </ScrollHint>
         <FindKeys />
       </DialogContent>
     </Dialog>
