@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  afterPayment,
   amountDueNow,
   balanceOf,
   canAdvance,
@@ -20,12 +19,14 @@ import {
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
+import { Actors } from '../activity/actors.js';
 import { orderEvents, orders, paymentProofs } from '../db/generated/schema.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { orderNoText } from '../push/push-messages.js';
 import { PushOutbox, type PushOrder } from '../push/push-outbox.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { OrderBook, uuidOrNull } from './order-book.js';
+import { OrderMoney } from './order-money.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 
 /**
@@ -43,6 +44,8 @@ export class OrderSteps {
     @Inject(PushOutbox) private readonly push: PushOutbox,
     @Inject(StampLedger) private readonly ledger: StampLedger,
     @Inject(ShopReader) private readonly shops: ShopReader,
+    @Inject(OrderMoney) private readonly money: OrderMoney,
+    @Inject(Actors) private readonly actors: Actors,
   ) {}
 
   /** The order, locked until the commit; another shop's id or a bad id is Not found. */
@@ -118,8 +121,8 @@ export class OrderSteps {
   }
 
   /**
-   * Cancels an open order with a reason. Whatever was paid goes back as a refund line (a part payment too,
-   * T111), and the order's daily counts are given back.
+   * Cancels an open order with a reason. Everything that was paid goes back as a refund line (a part payment
+   * too, T111, and change still owed after an edit, T226), and the order's daily counts are given back.
    */
   async cancel(orderId: string, reason: string): Promise<OrderView> {
     const view = await this.locked(orderId);
@@ -129,23 +132,12 @@ export class OrderSteps {
       throw new ApiFailure('invalid_input', 422, { reason: [errorWords('invalid_input')] });
     }
     const at = new Date().toISOString();
-    const paid = view.row.paidAmount;
     // The reason first: a cancelled order always carries one (CHECK).
     await this.db.tx
       .update(orders)
-      .set({
-        cancelReason: why,
-        payBy: null,
-        ...(paid > 0
-          ? {
-              paymentStatus: 'refunded',
-              refundAmount: Math.min(paid, view.row.total),
-              refundReason: why,
-              refundedAt: at,
-            }
-          : {}),
-      })
+      .set({ cancelReason: why, payBy: null })
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    await this.money.refund(view, why, at);
     const eventId = await this.step(view.id, 'cancelled', 'shop', at);
     await this.push.orderStep(pushOrderOf(view), 'cancelled', eventId);
     await this.giveBack(view);
@@ -214,17 +206,17 @@ export class OrderSteps {
         })
         .where(eq(paymentProofs.id, proof.id));
     }
-    await this.db.tx
-      .update(orders)
-      .set(
-        approve
-          ? { ...this.paid(view, amountDueNow(view.row), view.receipt.paymentMethod), payBy: null }
-          : {
-              paymentStatus: 'unpaid',
-              payBy: new Date(now.getTime() + PAY_WINDOW_MINUTES * 60_000).toISOString(),
-            },
-      )
-      .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    if (approve) {
+      await this.money.take(view, amountDueNow(view.row), view.receipt.paymentMethod, proof?.id);
+    } else {
+      await this.db.tx
+        .update(orders)
+        .set({
+          paymentStatus: 'unpaid',
+          payBy: new Date(now.getTime() + PAY_WINDOW_MINUTES * 60_000).toISOString(),
+        })
+        .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    }
     await this.markChatSeen(view.id, at);
     if (proof) {
       if (approve) await this.push.paymentReceived(pushOrderOf(view), proof.id);
@@ -254,34 +246,8 @@ export class OrderSteps {
     if (!Number.isInteger(add) || add <= 0 || paid + add > total) {
       throw new ApiFailure('invalid_input', 422);
     }
-    // Money is in, so the pay-by time ends: the order can start and never expires.
-    await this.db.tx
-      .update(orders)
-      .set({ ...this.paid(view, add, method), payBy: null })
-      .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    await this.money.take(view, add, method);
     return this.reader.payment(await this.fresh(view.id));
-  }
-
-  /**
-   * The order's money columns after one more payment (core `afterPayment`). The account the customer chose
-   * stays while the first part came that way; money taken another way has no account.
-   */
-  private paid(view: OrderView, add: number, method: PaymentMethod) {
-    const after = afterPayment(
-      {
-        total: view.row.total,
-        paidAmount: view.row.paidAmount,
-        downpayment: view.row.downpayment,
-        paymentMethod: view.receipt.paymentMethod,
-        balanceMethod: view.receipt.balanceMethod,
-      },
-      add,
-      method,
-    );
-    return {
-      ...after,
-      ...(after.paymentMethod === view.receipt.paymentMethod ? {} : { paymentAccountId: null }),
-    };
   }
 
   /** The change was handed back after an edit made a paid order smaller (T111). */
@@ -289,10 +255,7 @@ export class OrderSteps {
     const view = await this.locked(orderId);
     const { back } = balanceOf({ total: view.row.total, paidAmount: view.row.paidAmount });
     if (back <= 0) throw new ApiFailure('invalid_input', 422);
-    await this.db.tx
-      .update(orders)
-      .set({ paidAmount: view.row.total })
-      .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    await this.money.giveChange(view, back);
     return this.reader.payment(await this.fresh(view.id));
   }
 
@@ -317,9 +280,10 @@ export class OrderSteps {
     by: 'customer' | 'shop' | 'system',
     at: string,
   ): Promise<string> {
+    const who = by === 'shop' ? await this.actors.onOrder() : { by, staffId: null };
     const [event] = await this.db.tx
       .insert(orderEvents)
-      .values({ tenantId: this.db.shopId, orderId, status, by, at })
+      .values({ tenantId: this.db.shopId, orderId, status, at, ...who })
       .returning({ id: orderEvents.id });
     if (!event) throw new ApiFailure('unknown', 500);
     await this.db.tx

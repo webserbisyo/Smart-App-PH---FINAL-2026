@@ -8,6 +8,7 @@ import { MediaModule } from '../media/media.module.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { OrderBook } from './order-book.js';
 import { OrderJobs } from './order-jobs.js';
+import { OrderMoney } from './order-money.js';
 import { OrderReader } from './order-reader.js';
 import { OrderSteps } from './order-steps.service.js';
 import { OwnerOrdersController } from './owner-orders.controller.js';
@@ -24,6 +25,7 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     ShopReader,
     OrderBook,
     OrderReader,
+    OrderMoney,
     OrderSteps,
     OwnerOrdersService,
     OrderJobs,
@@ -36,6 +38,7 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     ShopReader,
     OrderBook,
     OrderReader,
+    OrderMoney,
     OrderSteps,
     MemberAccounts,
     MemberPins,

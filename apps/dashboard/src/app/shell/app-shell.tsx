@@ -38,9 +38,15 @@ import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 // Find (T192) loads the first time it opens, so it costs the first page nothing.
 const FindDialog = lazy(() => import('../find/find-dialog.js'));
 
-// Pull to refresh on the pages an owner checks again and again (T117): Home, Orders, Messages and Members. It
+// Pull to refresh on the pages an owner checks again and again (T117): Home, Orders, Messages, Members, Team. It
 // reads the screen's data again without reloading the page; touch screens only (the hook checks).
-const PULL_PAGES: ReadonlySet<string> = new Set(['/', '/orders', '/messages', '/members']);
+const PULL_PAGES: ReadonlySet<string> = new Set([
+  '/',
+  '/orders',
+  '/messages',
+  '/members',
+  '/team/activity',
+]);
 
 /** The new-order chime, on every page (T192). It hears every open order, never a searched list (T191). */
 function useShopChime(slug: string) {

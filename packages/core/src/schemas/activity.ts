@@ -1,0 +1,141 @@
+import { z } from 'zod';
+import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
+import {
+  GiveBackCauseEnum,
+  ManualReasonEnum,
+  OrderPaymentKindEnum,
+  PaymentMethodEnum,
+} from './enums.js';
+
+// Who did something in the shop (T226). `support` is Smart App PH in help mode.
+export const ActorSchema = z.object({ kind: z.enum(['owner', 'support']) });
+export type Actor = z.infer<typeof ActorSchema>;
+
+// One amount that came in or went back on an order, for the owner's order panel.
+export const OrderPaymentSchema = z.object({
+  id: IdSchema,
+  kind: OrderPaymentKindEnum,
+  // Why it went back; null for money that came in.
+  cause: GiveBackCauseEnum.nullable(),
+  method: PaymentMethodEnum,
+  amount: CentavosSchema,
+  at: IsoDateTimeSchema,
+  // Null when it was copied from an order made before payments had their own rows.
+  by: ActorSchema.nullable(),
+  // It came from a payment photo we approved.
+  photo: z.boolean(),
+});
+export type OrderPayment = z.infer<typeof OrderPaymentSchema>;
+
+const line = { id: z.string().min(1), at: IsoDateTimeSchema, by: ActorSchema };
+const onOrder = z.object({ id: IdSchema, orderNo: z.number().int().min(1) });
+const onMember = z.object({ id: IdSchema, name: z.string().min(1) });
+
+/**
+ * One line of Activity (T226). Each kind is read from the table that already keeps it, so a line can never say
+ * something else than the order, the member or the photo it is about. No mobile numbers and no addresses.
+ */
+export const ActivityLineSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...line,
+    kind: z.literal('give_back'),
+    order: onOrder,
+    amount: CentavosSchema,
+    method: PaymentMethodEnum,
+  }),
+  // `amount` is what went back to the customer; 0 when nothing was paid yet.
+  z.object({
+    ...line,
+    kind: z.literal('cancelled'),
+    order: onOrder,
+    amount: CentavosSchema,
+    note: z.string().nullable(),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('photo_approved'),
+    order: onOrder,
+    amount: CentavosSchema.nullable(),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('photo_refused'),
+    order: onOrder,
+    note: z.string().nullable(),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('order_changed'),
+    order: onOrder,
+    before: CentavosSchema,
+    after: CentavosSchema,
+  }),
+  // Stamps by hand: above zero given, below zero taken off.
+  z.object({
+    ...line,
+    kind: z.literal('stamps'),
+    member: onMember,
+    count: z.number().int(),
+    reason: ManualReasonEnum.nullable(),
+    note: z.string().nullable(),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('stamps_undone'),
+    member: onMember,
+    count: z.number().int(),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('prize_given'),
+    member: onMember,
+    // The prize's own name; null for a menu item handed over at the counter.
+    subject: z.string().min(1).nullable(),
+  }),
+  // A pasted list of members is one line: no member, and how many.
+  z.object({
+    ...line,
+    kind: z.literal('member_changed'),
+    member: onMember.nullable(),
+    count: z.number().int().min(1),
+    what: z.enum(['added', 'name', 'phone', 'email', 'starter_pin']),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('price_changed'),
+    itemId: IdSchema.nullable(),
+    subject: z.string().min(1),
+    before: CentavosSchema,
+    after: CentavosSchema,
+  }),
+  z.object({
+    ...line,
+    kind: z.enum(['item_sold_out', 'item_back']),
+    itemId: IdSchema.nullable(),
+    subject: z.string().min(1),
+  }),
+  z.object({
+    ...line,
+    kind: z.enum(['account_added', 'account_changed', 'account_removed']),
+    subject: z.string().min(1),
+  }),
+]);
+export type ActivityLine = z.infer<typeof ActivityLineSchema>;
+export type ActivityKind = ActivityLine['kind'];
+
+export const ActivityPageSchema = z.object({
+  lines: z.array(ActivityLineSchema),
+  // Sent back for the next, older page; null at the end.
+  next: z.string().nullable(),
+});
+export type ActivityPage = z.infer<typeof ActivityPageSchema>;
+
+/** Today's money that went out and the stamps nobody bought, beside the list. */
+export const ActivityTodaySchema = z.object({
+  gaveBack: CentavosSchema,
+  gaveBackTimes: z.number().int().min(0),
+  cancelled: CentavosSchema,
+  cancelledTimes: z.number().int().min(0),
+  stampsByHand: z.number().int().min(0),
+});
+export type ActivityToday = z.infer<typeof ActivityTodaySchema>;

@@ -22,7 +22,7 @@ Each module = one database task, one API task, then one task per screen.
 | #   | Module              | Adds                                                                                                 | Plan                                   |
 | --- | ------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | M1  | Staff and roles     | seats, staff logins, permissions                                                                     | Pro (up to 5)                          |
-| M2  | Account and audit   | profile, security, activity log                                                                      | Pro                                    |
+| M2  | Account and audit   | profile, security, activity log                                                                      | Pro (activity built)                   |
 | M3  | Notifications       | alerts bell, more email and push events (the outbox and new-order email ship in A, N10)              | Pro (emails built)                     |
 | M4  | Inventory           | stock movements with reasons, low stock                                                              | Pro (products); Business (ingredients) |
 | M5  | Settings extras     | tables and QR, tax, approval PIN                                                                     | Pro; tables Business                   |

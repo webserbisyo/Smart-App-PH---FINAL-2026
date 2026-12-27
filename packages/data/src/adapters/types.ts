@@ -1,6 +1,9 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  ActivityGroup,
+  ActivityPage,
+  ActivityToday,
   AddMemberInput,
   AddMemberListInput,
   AddMemberListResult,
@@ -294,12 +297,14 @@ export interface OwnerOrdersAdapter {
     rejectReason?: string | undefined;
   }): Promise<Payment>;
   // `amount` (T111): what the customer paid now, for a part payment or the rest; left out = all of it.
-  recordPayment(input: {
-    slug: string;
-    orderId: string;
-    method: PaymentMethod;
-    amount?: number | undefined;
-  }): Promise<Payment>;
+  recordPayment(
+    input: {
+      slug: string;
+      orderId: string;
+      method: PaymentMethod;
+      amount?: number | undefined;
+    } & RequestKeyed,
+  ): Promise<Payment>;
   // New order and Edit order (T111). The quote prices the lines and checks them the server's way;
   // `orderId` quotes an edit (its own lines, time and items count as free).
   quoteOwnerOrder(input: {
@@ -319,7 +324,7 @@ export interface OwnerOrdersAdapter {
     orderId?: string | undefined;
   }): Promise<Schedule>;
   // The money was given back after an edit made the order smaller (T111).
-  recordGiveBack(input: { slug: string; orderId: string }): Promise<Payment>;
+  recordGiveBack(input: { slug: string; orderId: string } & RequestKeyed): Promise<Payment>;
   advanceOrder(input: {
     slug: string;
     orderId: string;
@@ -502,6 +507,13 @@ export interface OwnerHomeAdapter {
   getHomePeriod(input: { from: string; to: string }): Promise<HomePeriodData>;
 }
 
+// Team (T226): who did what in the shop. Pro only: a Starter shop gets `plan_needed`.
+export interface OwnerTeamAdapter {
+  // Newest first; `cursor` is the last answer's `next`, for older lines.
+  listActivity(input: { group: ActivityGroup; cursor: string | null }): Promise<ActivityPage>;
+  getActivityToday(): Promise<ActivityToday>;
+}
+
 // Owner Editor (decisions T72 to T75): one draft per shop, saved with the version it started from.
 export interface OwnerEditorAdapter {
   getStorefrontDraft(): Promise<StorefrontDraftState>;
@@ -523,7 +535,7 @@ export interface OnboardingAdapter {
   askToGoLive(): Promise<OwnerOnboarding>;
 }
 
-// A write the founder may tap twice or the network may send again: the same key runs it once (T134, S6).
+// A write that may be tapped twice or that the network may send again: the same key runs it once (T134, S6).
 // The API adapter sends it as the Idempotency-Key header, never in the body.
 export interface RequestKeyed {
   requestKey?: string;
@@ -595,6 +607,7 @@ export interface DataAdapters {
   ownerNews: OwnerNewsAdapter;
   ownerSettings: OwnerSettingsAdapter;
   ownerHome: OwnerHomeAdapter;
+  ownerTeam: OwnerTeamAdapter;
   ownerEditor: OwnerEditorAdapter;
   onboarding: OnboardingAdapter;
   platform: PlatformAdapter;

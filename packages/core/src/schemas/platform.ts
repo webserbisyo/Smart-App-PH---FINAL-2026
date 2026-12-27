@@ -136,6 +136,8 @@ export const MyShopSchema = z.object({
   kind: ShopKindEnum,
   stage: ShopStageEnum,
   isDemo: z.boolean(),
+  // The plan it is on, so the menu shows Pro's pages at once (T226).
+  plan: PlanTierEnum.default('starter'),
 });
 export type MyShop = z.infer<typeof MyShopSchema>;
 

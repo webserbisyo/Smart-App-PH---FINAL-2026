@@ -467,6 +467,7 @@ Shared by Stamp card, News, New order and Menu. All are on `/kit/dashboard`.
 | `CategoryMark`  | `apps/dashboard/src/app/catalog/category-mark.tsx`  | a category's own icon, emoji or photo beside its name                                                               |
 | `LookPicker`    | `apps/dashboard/src/app/look-picker.tsx`            | the four looks as small pictures (T211, Toggle Group): Settings Account, Your shop, `/kit`                          |
 | `ChoiceChips`   | `apps/dashboard/src/app/choice-chips.tsx`           | one answer out of a few, as chips or as one bar; also Hours, Ordering, Order times and Downpayment (T204)           |
+| `SmartAppLogo`  | `apps/dashboard/src/app/smart-app-logo.tsx`         | our round picture beside our own lines: the Billing chat (T203) and Activity (T226)                                 |
 | `PhotoPicker`   | `apps/dashboard/src/app/photo-picker.tsx`           | My photos (T205): one photo the shop already has, inside a File Upload                                              |
 
 `ImageUploadRow` has a `cover` look (T200): the photo at full width with its buttons on it.

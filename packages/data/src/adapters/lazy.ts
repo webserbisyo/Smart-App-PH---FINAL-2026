@@ -13,6 +13,7 @@ import type {
   OwnerSamplesAdapter,
   OnboardingAdapter,
   OwnerSettingsAdapter,
+  OwnerTeamAdapter,
   PlatformAdapter,
   ShopAdapters,
   ShowcaseAdapter,
@@ -234,6 +235,11 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     getHomePeriod: async (input) => (await real()).ownerHome.getHomePeriod(input),
   };
 
+  const ownerTeam: OwnerTeamAdapter = {
+    listActivity: async (input) => (await real()).ownerTeam.listActivity(input),
+    getActivityToday: async () => (await real()).ownerTeam.getActivityToday(),
+  };
+
   const ownerEditor: OwnerEditorAdapter = {
     getStorefrontDraft: async () => (await real()).ownerEditor.getStorefrontDraft(),
     saveStorefrontDraft: async (input) => (await real()).ownerEditor.saveStorefrontDraft(input),
@@ -305,6 +311,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     ownerNews,
     ownerSettings,
     ownerHome,
+    ownerTeam,
     ownerEditor,
     onboarding,
     platform,

@@ -19,6 +19,8 @@ const SPEC_ROUTES = [
   '/orders/$orderId',
   '/messages',
   '/messages/$orderId',
+  '/team',
+  '/team/activity',
   '/more',
   '/catalog',
   '/catalog/categories',
@@ -71,9 +73,14 @@ describe('dashboard routes', () => {
     ]);
     expect(NAV.filter((item) => item.placement === 'more').map((item) => item.id)).toEqual([
       'catalog',
+      'team',
       'editor',
       'settings',
     ]);
+  });
+
+  it('marks Team as a page of Pro, so a Starter shop never sees it in the menu (T226)', () => {
+    expect(NAV.filter((item) => 'pro' in item).map((item) => item.id)).toEqual(['team']);
   });
 
   it('sends /insights to the trends on Home while Insights is hidden (T69)', () => {

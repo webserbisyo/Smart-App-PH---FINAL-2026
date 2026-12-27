@@ -148,6 +148,10 @@ const OrdersScreen = lazyRouteComponent(
   () => import('../features/orders/screens/orders.js'),
   'OrdersScreen',
 );
+const TeamActivityScreen = lazyRouteComponent(
+  () => import('../features/team/screens/activity.js'),
+  'TeamActivityScreen',
+);
 const MessagesScreen = lazyRouteComponent(
   () => import('../features/messages/screens/messages.js'),
   'MessagesScreen',
@@ -462,6 +466,20 @@ const messageRoute = createRoute({
   },
 });
 
+// Team (T226): Activity is its first page; /team opens it.
+const teamRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/team',
+  beforeLoad: () => {
+    throw redirect({ to: '/team/activity', replace: true });
+  },
+});
+const teamActivityRoute = shellPage(
+  '/team/activity',
+  TeamActivityScreen,
+  fromYourShop(() => words.nav.team),
+);
+
 // Your shop (T192): what the owner's picture opens on a phone.
 const moreRoute = shellPage(
   '/more',
@@ -714,6 +732,8 @@ const baseRoutes = [
     editOrderRoute,
     orderRoute,
     messagesRoute.addChildren([messageRoute]),
+    teamRoute,
+    teamActivityRoute,
     moreRoute,
     catalogRoute,
     catalogCategoriesRoute,

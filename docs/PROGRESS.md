@@ -286,6 +286,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Start pages for a new shop: Home, Orders, Messages, Members, Insights, Items and New order show three steps beside an example; setup checklist with icons and Do this next (T223, 2026-12-27)
 - [x] The API waits for its migration before it takes requests (T224, 2026-12-27)
 - [x] Pro 1: Starter and Pro. Which plan a shop is on, Move to Pro with unused Starter days taken off, Go back to Starter, and the same in Super Admin for a pilot shop (T225, migration `20261228100000_plan_tier.sql`, 2026-12-27)
+- [x] T226 Pro step 2: payments and the activity log. Every amount on an order is its own row (all shops), Team › Activity shows who did what (Pro), one migration (needs a yes)
 
 ### 5.3 First paying shop
 

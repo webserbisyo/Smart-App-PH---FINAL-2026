@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema, MediaRefSchema } from './common.js';
+import { OrderPaymentSchema } from './activity.js';
 import { BasketLineSchema, NOTE_MAX } from './basket.js';
 import {
   ChatLockEnum,
@@ -98,6 +99,8 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   memberId: IdSchema.nullable().default(null),
   // A sale made on a phone without internet (T180): its label, sale time and notes; null for every other.
   offline: OwnerOfflineInfoSchema.nullable().default(null),
+  // T226: every amount that came in or went back, oldest first.
+  payments: z.array(OrderPaymentSchema).default([]),
 });
 export type OwnerOrder = z.infer<typeof OwnerOrderSchema>;
 

@@ -732,6 +732,42 @@ test.describe('basket (T08)', () => {
     expect(problems).toEqual([]);
   });
 
+  // The sheet puts the cursor in the street address once it has opened, but never takes it out of a box
+  // the customer already tapped: what they type would land in the wrong one.
+  test('the delivery sheet leaves the cursor where the customer put it', async ({ page }) => {
+    const problems = watch(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'smartapp:basket:kanto-smash',
+        JSON.stringify({
+          v: 1,
+          data: [
+            {
+              itemId: 'ks-classic-smash',
+              variantId: 'ks-classic-smash--single',
+              optionIds: [],
+              note: '',
+              qty: 1,
+            },
+          ],
+        }),
+      );
+      // Taps the link box the moment it exists, before the sheet has finished opening.
+      new MutationObserver((_, observer) => {
+        const box = document.getElementById('maps-link-input');
+        if (!box) return;
+        observer.disconnect();
+        requestAnimationFrame(() => box.focus());
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto(urlFor('dev', '/kanto-smash/checkout'));
+    await chooseHow(page, 'Delivery');
+    await expect(page.locator('#maps-link-input')).toBeVisible();
+    await page.waitForTimeout(700);
+    await expect(page.locator('#maps-link-input')).toBeFocused();
+    expect(problems).toEqual([]);
+  });
+
   test('checkout disabled when offline', async ({ page }) => {
     const problems = watch(page);
     await page.addInitScript(() => {

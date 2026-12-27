@@ -65,7 +65,10 @@ import {
   type UploadKind,
   orderEmailsIncluded,
   planBackFrom,
+  accountLog,
+  type PlanTier,
 } from '@smartapp/core';
+import { logAccounts } from './team';
 import type { OwnerSettingsAdapter } from '../adapters/types';
 import {
   isProState,
@@ -1020,6 +1023,11 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         );
         if (missing.length > 0)
           fail('invalid_input', 400, Object.fromEntries(missing.map((p) => [p.id, ['missing']])));
+        logAccounts(
+          s,
+          accountLog(s.shop.storefront.payments, parsed.data.payments),
+          now().toISOString(),
+        );
         s.shop.storefront.payments = parsed.data.payments;
         s.shop.storefront.codMaxTotal = parsed.data.codMaxTotal;
         s.shop.storefront.downpayment = parsed.data.downpayment;
@@ -1439,6 +1447,12 @@ export function createSettingsMock(deps: SettingsMockDeps) {
      */
     async alertDevices(slug: string): Promise<number> {
       return 1 + ((await owner(slug)).deviceAlerts ? 1 : 0);
+    },
+    /** The plan the shop is on now, for what only Pro may ask (T226). */
+    async tierNow(slug: string): Promise<PlanTier> {
+      const o = await owner(slug);
+      proState(o);
+      return planView(o, deps.setup().priceMonthly, now()).tier;
     },
     /** Bytes the shop keeps, for the admin's storage column. */
     async storageUsed(slug: string): Promise<number> {

@@ -76,6 +76,37 @@ export const PAYMENT_METHODS = ['cash', 'cod', 'gcash', 'maya', 'bank', 'qr_ph']
 export const PaymentMethodEnum = z.enum(PAYMENT_METHODS);
 export type PaymentMethod = z.infer<typeof PaymentMethodEnum>;
 
+// One amount on an order (T226): money that came in, or went back and why. `copied` rows were made from the
+// order's own numbers, for money taken before every payment had its own row.
+export const ORDER_PAYMENT_KINDS = ['payment', 'give_back'] as const;
+export const OrderPaymentKindEnum = z.enum(ORDER_PAYMENT_KINDS);
+export type OrderPaymentKind = z.infer<typeof OrderPaymentKindEnum>;
+
+export const GIVE_BACK_CAUSES = ['smaller_order', 'cancelled'] as const;
+export const GiveBackCauseEnum = z.enum(GIVE_BACK_CAUSES);
+export type GiveBackCause = z.infer<typeof GiveBackCauseEnum>;
+
+export const ORDER_PAYMENT_BY = ['staff', 'support', 'copied'] as const;
+export const OrderPaymentByEnum = z.enum(ORDER_PAYMENT_BY);
+
+// What the shop's log keeps because no other table does (T226).
+export const SHOP_LOG_ACTIONS = [
+  'order_changed',
+  'price_changed',
+  'item_sold_out',
+  'item_back',
+  'account_added',
+  'account_changed',
+  'account_removed',
+] as const;
+export const ShopLogActionEnum = z.enum(SHOP_LOG_ACTIONS);
+export type ShopLogAction = z.infer<typeof ShopLogActionEnum>;
+
+// The kinds of the Activity page's filter (T226).
+export const ACTIVITY_GROUPS = ['all', 'money', 'orders', 'members', 'menu'] as const;
+export const ActivityGroupEnum = z.enum(ACTIVITY_GROUPS);
+export type ActivityGroup = z.infer<typeof ActivityGroupEnum>;
+
 // Methods paid by sending money first; only these expire unpaid (P3).
 export const TRANSFER_METHODS = ['gcash', 'maya', 'bank', 'qr_ph'] as const;
 

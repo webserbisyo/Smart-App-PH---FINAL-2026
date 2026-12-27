@@ -15,6 +15,7 @@ import { createApiOwnerOrdersAdapter } from './api/owner-orders';
 import { createApiOwnerSamplesAdapter } from './api/owner-samples';
 import { createApiOwnerOfflineAdapter } from './api/owner-offline';
 import { createApiOwnerSettingsAdapter } from './api/owner-settings';
+import { createApiOwnerTeamAdapter } from './api/owner-team';
 import { createApiPlatformAdapter } from './api/platform';
 import { createApiUploadsAdapter } from './api/uploads';
 import { lazyAdapters, loadMockStore } from './lazy';
@@ -83,6 +84,9 @@ export function createAdapters(source: DataSource, options: AdapterOptions = {})
       : {}),
     ...(usesApi(plan, 'ownerHome')
       ? { ownerHome: createApiOwnerHomeAdapter({ baseUrl, getToken }) }
+      : {}),
+    ...(usesApi(plan, 'ownerTeam')
+      ? { ownerTeam: createApiOwnerTeamAdapter({ baseUrl, getToken }) }
       : {}),
     ...(usesApi(plan, 'platform')
       ? { platform: createApiPlatformAdapter({ baseUrl, getToken }) }

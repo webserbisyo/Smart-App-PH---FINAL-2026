@@ -81,7 +81,11 @@ export function useStepChange({ slug, kind }: UseStepChangeOptions) {
   const payAndComplete = useCallback(
     async (order: StepOrder): Promise<void> => {
       try {
-        await recordPayment.mutateAsync({ orderId: order.id, method: order.paymentMethod });
+        await recordPayment.mutateAsync({
+          orderId: order.id,
+          method: order.paymentMethod,
+          paidSoFar: order.paidAmount,
+        });
       } catch (err) {
         notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
         throw err;
@@ -103,6 +107,7 @@ export function useStepChange({ slug, kind }: UseStepChangeOptions) {
               // The rest after a downpayment is cash on handover (T195).
               method: order.paidAmount > 0 ? balanceWay(order) : order.paymentMethod,
               amount: balanceOf(order).due,
+              paidSoFar: order.paidAmount,
             });
           }
           await advanceMutation.mutateAsync({ orderId: order.id, toStatus: 'completed' });

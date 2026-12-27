@@ -11,7 +11,7 @@ import {
   ScheduleSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { fetchApi } from '../../api-client';
+import { fetchApi, sendOnce } from '../../api-client';
 import type { OwnerOrdersAdapter } from '../types';
 
 export interface ApiOwnerOrdersOptions {
@@ -137,7 +137,7 @@ export function createApiOwnerOrdersAdapter({
         PaymentSchema,
         {
           method: 'POST',
-          headers,
+          headers: { ...headers, ...sendOnce(input.requestKey) },
           body: JSON.stringify({ method: input.method, amount: input.amount }),
         },
       );
@@ -184,7 +184,7 @@ export function createApiOwnerOrdersAdapter({
       return fetchApi(
         `${baseUrl}/owner/orders/${encodeURIComponent(input.orderId)}/payments/give-back`,
         PaymentSchema,
-        { method: 'POST', headers },
+        { method: 'POST', headers: { ...headers, ...sendOnce(input.requestKey) } },
       );
     },
 

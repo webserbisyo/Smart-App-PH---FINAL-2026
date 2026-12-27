@@ -57,6 +57,17 @@ export const proWords = {
     back: 'Bring customers back',
   },
   features: {
+    activity: {
+      name: 'Activity',
+      line: 'Who did what, with every peso that went out',
+      points: [
+        'Money given back, cancelled orders, prices and stamps by hand',
+        'Tap a line to open its order or member',
+        'Nobody can delete or change the list, not even you',
+      ],
+      where: 'Team, Activity',
+      open: 'Open Activity',
+    },
     emails: {
       name: 'Order emails',
       line: 'New orders reach your email too',
@@ -97,7 +108,10 @@ export const proWords = {
     line: (date: string, price: string) => `Pro stays open until ${date}. Then ${price} a month.`,
     stops: 'These stop',
     stays: 'These stay',
-    stopList: ['Emails for new orders. Alerts on your phone keep working'],
+    stopList: [
+      'The Team page. What was done is still written down',
+      'Emails for new orders. Alerts on your phone keep working',
+    ],
     stayList: [
       'Your app, menu, orders and messages',
       'Members and their stamps',

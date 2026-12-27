@@ -15,6 +15,7 @@ import { calendarLink } from './orders/calendar-link.js';
 import { useNow } from './orders/use-now.js';
 import { CATALOG_ICONS, FOOTER_ICONS, NAV, type NavPath } from './nav.js';
 import { useShop } from './shop.js';
+import { useIsPro } from './use-is-pro.js';
 
 export function isActivePath(pathname: string, path: string): boolean {
   if (path === '/') return pathname === '/';
@@ -68,7 +69,10 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
     (o) => o.scheduledAt !== null && manilaDate(o.dueAt) > today,
   ).length;
 
-  const all = NAV.map((def): NavItem & { placement: string } => {
+  const { pro } = useIsPro();
+  const shown = NAV.filter((def) => pro || !('pro' in def));
+
+  const all = shown.map((def): NavItem & { placement: string } => {
     const icon = def.icon === 'catalog' ? CATALOG_ICONS[shopVocab.catalogIcon] : def.icon;
     const label = def.words === 'catalog' ? words.nav.catalog(shop.kind) : words.nav[def.words];
     const n = def.id === 'orders' ? needsNow : def.id === 'messages' ? toCheck : 0;

@@ -1,0 +1,283 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  ActivityLineSchema,
+  ActivityTodaySchema,
+  manilaDate,
+  type ActivityGroup,
+  type ActivityLine,
+  type ActivityPage,
+  type ActivityToday,
+} from '@smartapp/core';
+import { sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
+import { ApiFailure } from '../common/api-failure.js';
+import { Db } from '../db/db.service.js';
+
+const PAGE = 40;
+
+// Every table a line can come from, in the order lines of the very same moment are listed.
+const SOURCES = [
+  'give_back',
+  'cancelled',
+  'photo',
+  'stamps',
+  'prize',
+  'member',
+  'log_order',
+  'log_menu',
+  'log_account',
+] as const;
+type Source = (typeof SOURCES)[number];
+
+const GROUPS: Readonly<Record<ActivityGroup, readonly Source[]>> = {
+  all: SOURCES,
+  money: ['give_back', 'cancelled', 'log_account'],
+  orders: ['cancelled', 'photo', 'log_order'],
+  members: ['stamps', 'prize', 'member'],
+  menu: ['log_menu'],
+};
+
+// Postgres's own time, to the microsecond: a JS Date would cut it and skip lines of one bulk change.
+const TIME = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
+const CursorSchema = z.object({
+  at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/),
+  source: z.enum(SOURCES),
+  id: z.uuid(),
+});
+type Cursor = z.infer<typeof CursorSchema>;
+
+const RowSchema = z.object({
+  source: z.enum(SOURCES),
+  id: z.string(),
+  at: z.string(),
+  who: z.enum(['owner', 'support']),
+  what: z.string(),
+  ref_id: z.string().nullable(),
+  ref_no: z.number().nullable(),
+  subject: z.string().nullable(),
+  method: z.string().nullable(),
+  amount: z.number().nullable(),
+  before: z.number().nullable(),
+  after: z.number().nullable(),
+  reason: z.string().nullable(),
+  note: z.string().nullable(),
+});
+type Row = z.infer<typeof RowSchema>;
+
+/**
+ * The Activity page (T226): one list out of the tables that already keep each fact, so nothing is written twice
+ * and a line can never disagree with its order. Each table gives its newest rows older than the last one shown
+ * (keyset paging on time, table and id), so page 50 is as quick as page 1.
+ */
+@Injectable()
+export class ActivityReader {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
+  async page(group: ActivityGroup, cursorText: string | null): Promise<ActivityPage> {
+    const cursor = cursorText === null ? null : readCursor(cursorText);
+    const parts = GROUPS[group].map((source) => {
+      const part = this.part(source, group === 'money');
+      return sql`(select ${sql.raw(`'${source}'`)}::text as source, ${sql.raw(String(SOURCES.indexOf(source)))} as rank,
+        x.* from (${part.rows}) x where ${this.older(source, cursor)}
+        order by x.at desc, x.id desc limit ${PAGE + 1})`;
+    });
+    const result = await this.db.tx.execute(sql`
+      with owners as (
+        select user_id from public.tenant_members where tenant_id = ${this.db.shopId}::uuid and role = 'owner'
+      )
+      select source, id, to_char(at at time zone 'UTC', ${TIME}) as at, who, what, ref_id, ref_no, subject, method,
+        amount, before, after, reason, note
+      from (${sql.join(parts, sql` union all `)}) lines
+      order by lines.at desc, lines.rank, lines.id desc
+      limit ${PAGE + 1}`);
+    const rows = z.array(RowSchema).parse(result.rows);
+    const shown = rows.slice(0, PAGE);
+    const last = shown.at(-1);
+    return {
+      lines: shown.map(lineOf),
+      next:
+        rows.length > PAGE && last
+          ? writeCursor({ at: last.at, source: last.source, id: last.id })
+          : null,
+    };
+  }
+
+  /** What went out today (the Manila day), and the stamps nobody bought. */
+  async today(now = new Date()): Promise<ActivityToday> {
+    const start = `${manilaDate(now)}T00:00:00+08:00`;
+    const shop = this.db.shopId;
+    const result = await this.db.tx.execute(sql`
+      with money as (
+        select cause, sum(amount)::integer as amount, count(distinct order_id)::integer as times
+        from public.order_payments
+        where tenant_id = ${shop}::uuid and at >= ${start}::timestamptz and kind = 'give_back'
+        group by cause
+      ), stamps as (
+        select e.delta from public.stamp_entries e
+        where e.tenant_id = ${shop}::uuid and e.created_at >= ${start}::timestamptz and e.kind = 'given'
+          and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
+      )
+      select
+        coalesce((select amount from money where cause = 'smaller_order'), 0) as "gaveBack",
+        coalesce((select times from money where cause = 'smaller_order'), 0) as "gaveBackTimes",
+        coalesce((select amount from money where cause = 'cancelled'), 0) as cancelled,
+        coalesce((select times from money where cause = 'cancelled'), 0) as "cancelledTimes",
+        coalesce((select sum(delta) from stamps), 0)::integer as "stampsByHand"`);
+    return ActivityTodaySchema.parse(result.rows[0]);
+  }
+
+  /** Only rows after the cursor in the page's order: older, or of the same moment and further down. */
+  private older(source: Source, cursor: Cursor | null): SQL {
+    if (!cursor) return sql`true`;
+    const at = sql`${cursor.at}::timestamptz`;
+    const rank = SOURCES.indexOf(source) - SOURCES.indexOf(cursor.source);
+    if (rank > 0) return sql`x.at <= ${at}`;
+    if (rank < 0) return sql`x.at < ${at}`;
+    return sql`(x.at, x.id) < (${at}, ${cursor.id}::uuid)`;
+  }
+
+  /** One table's rows in the columns every line shares. Who: the shop's owner, or anyone else = our support. */
+  private part(source: Source, moneyOnly: boolean): { rows: SQL } {
+    const shop = sql`${this.db.shopId}::uuid`;
+    const byLogin = (column: string) =>
+      sql.raw(
+        `case when ${column} is null or ${column} in (select user_id from owners) then 'owner' else 'support' end`,
+      );
+    const byStaff = (column: string) =>
+      sql.raw(`case when ${column} = 'support' then 'support' else 'owner' end`);
+    const none = (...columns: string[]) =>
+      sql.raw(columns.map((c) => `null::${NULLS[c] ?? 'text'} as ${c}`).join(', '));
+    switch (source) {
+      case 'give_back':
+        return {
+          rows: sql`select p.id, p.at, ${byStaff('p.by')} as who, 'give_back' as what, o.id as ref_id,
+              o.order_no as ref_no, null::text as subject, p.method, p.amount, ${none('before', 'after', 'reason', 'note')}
+            from public.order_payments p
+            join public.orders o on o.tenant_id = p.tenant_id and o.id = p.order_id
+            where p.tenant_id = ${shop} and p.cause = 'smaller_order'`,
+        };
+      case 'cancelled':
+        return {
+          rows: sql`select e.id, e.at, ${byStaff('e.by')} as who, 'cancelled' as what, o.id as ref_id,
+              o.order_no as ref_no, null::text as subject, null::text as method,
+              coalesce(o.refund_amount, 0) as amount, ${none('before', 'after', 'reason')}, o.cancel_reason as note
+            from public.order_events e
+            join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
+            where e.tenant_id = ${shop} and e.status = 'cancelled' and e.undone_at is null
+              and e.by in ('shop', 'support') ${moneyOnly ? sql`and o.refund_amount > 0` : sql``}`,
+        };
+      case 'photo':
+        return {
+          rows: sql`select p.id, p.decided_at as at, ${byLogin('p.decided_by')} as who,
+              case p.status when 'approved' then 'photo_approved' else 'photo_refused' end as what,
+              o.id as ref_id, o.order_no as ref_no, null::text as subject, null::text as method,
+              (select m.amount from public.order_payments m where m.proof_id = p.id) as amount,
+              ${none('before', 'after', 'reason')}, p.reject_reason as note
+            from public.payment_proofs p
+            join public.orders o on o.tenant_id = p.tenant_id and o.id = p.order_id
+            where p.tenant_id = ${shop} and p.decided_at is not null and p.status in ('approved', 'rejected')`,
+        };
+      case 'stamps':
+        return {
+          rows: sql`select s.id, s.created_at as at, ${byLogin('s.by_user_id')} as who,
+              case s.kind when 'undone' then 'stamps_undone' when 'used' then 'prize_given' else 'stamps' end as what,
+              m.id as ref_id, null::integer as ref_no, m.name as subject, null::text as method, s.delta as amount,
+              ${none('before', 'after')}, s.reason_category as reason, s.private_note as note
+            from public.stamp_entries s
+            join public.members m on m.tenant_id = s.tenant_id and m.id = s.member_id
+            where s.tenant_id = ${shop}
+              and (s.kind in ('given', 'removed', 'undone') or (s.kind = 'used' and s.order_id is null))`,
+        };
+      case 'prize':
+        return {
+          rows: sql`select c.id, c.given_at as at, ${byLogin('c.given_by')} as who, 'prize_given' as what,
+              m.id as ref_id, null::integer as ref_no, m.name as subject, ${none('method', 'amount', 'before', 'after', 'reason')},
+              c.title as note
+            from public.reward_claims c
+            join public.members m on m.tenant_id = c.tenant_id and m.id = c.member_id
+            where c.tenant_id = ${shop} and c.given_at is not null`,
+        };
+      case 'member':
+        // Members pasted as one list share one moment: one line that says how many.
+        return {
+          rows: sql`select (array_agg(c.id order by c.id desc))[1] as id, c.created_at as at,
+              ${byLogin('c.by_user_id')} as who, 'member_changed' as what,
+              case when count(*) = 1 then (array_agg(m.id))[1] end as ref_id, null::integer as ref_no,
+              case when count(*) = 1 then min(m.name) end as subject, null::text as method,
+              count(*)::integer as amount, ${none('before', 'after')}, c.what as reason, null::text as note
+            from public.member_changes c
+            join public.members m on m.tenant_id = c.tenant_id and m.id = c.member_id
+            where c.tenant_id = ${shop} and c.by_kind = 'shop' and c.what <> 'own_pin'
+            group by c.created_at, c.what, c.by_user_id`,
+        };
+      case 'log_order':
+        return {
+          rows: sql`select l.id, l.at, ${byStaff('l.by')} as who, l.action as what, o.id as ref_id,
+              o.order_no as ref_no, ${none('subject', 'method', 'amount')}, l.amount_before as before,
+              l.amount_after as after, ${none('reason', 'note')}
+            from public.shop_log l
+            join public.orders o on o.tenant_id = l.tenant_id and o.id = l.order_id
+            where l.tenant_id = ${shop} and l.action = 'order_changed'`,
+        };
+      case 'log_menu':
+      case 'log_account':
+        return {
+          rows: sql`select l.id, l.at, ${byStaff('l.by')} as who, l.action as what, l.item_id as ref_id,
+              null::integer as ref_no, l.subject, ${none('method', 'amount')}, l.amount_before as before,
+              l.amount_after as after, ${none('reason', 'note')}
+            from public.shop_log l
+            where l.tenant_id = ${shop} and l.action in ${
+              source === 'log_menu'
+                ? sql`('price_changed', 'item_sold_out', 'item_back')`
+                : sql`('account_added', 'account_changed', 'account_removed')`
+            }`,
+        };
+    }
+  }
+}
+
+const NULLS: Readonly<Record<string, string>> = {
+  amount: 'integer',
+  before: 'integer',
+  after: 'integer',
+};
+
+/** The row in the words of the contract; the schema checks every part. */
+function lineOf(row: Row): ActivityLine {
+  const order = { id: row.ref_id, orderNo: row.ref_no };
+  const member = row.ref_id === null ? null : { id: row.ref_id, name: row.subject };
+  return ActivityLineSchema.parse({
+    id: `${row.source}-${row.id}`,
+    at: row.at,
+    by: { kind: row.who },
+    kind: row.what,
+    order,
+    member,
+    itemId: row.ref_id,
+    subject: row.source === 'prize' ? row.note : row.subject,
+    method: row.method,
+    amount: row.amount,
+    count: row.amount,
+    before: row.before,
+    after: row.after,
+    reason: row.reason,
+    what: row.reason,
+    note: row.note,
+  });
+}
+
+function writeCursor(cursor: Cursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+function readCursor(text: string): Cursor {
+  try {
+    const cursor = CursorSchema.safeParse(
+      JSON.parse(Buffer.from(text, 'base64url').toString('utf8')),
+    );
+    if (cursor.success) return cursor.data;
+  } catch {
+    // Not JSON: the same answer as below.
+  }
+  throw new ApiFailure('invalid_input', 400);
+}

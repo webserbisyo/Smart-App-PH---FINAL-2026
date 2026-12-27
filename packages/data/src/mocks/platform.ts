@@ -1354,6 +1354,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         kind: s.kind,
         stage: s.stage,
         isDemo: s.demo,
+        plan: planView(s.book, s.priceMonthly, now()).tier,
       }));
     },
 

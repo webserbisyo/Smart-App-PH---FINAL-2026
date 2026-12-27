@@ -11,6 +11,7 @@ import {
   lastLine,
   NO_REFERENCE,
   orderProofs,
+  OrderPaymentSchema,
   OrderReceiptSchema,
   OrderRowSchema,
   OrderStatusEnum,
@@ -28,11 +29,12 @@ import {
   type OrderReceipt,
   type OrderRow,
   type OwnerAvatar,
+  type OrderPayment,
   type OwnerOrder,
   type Payment,
   type Proof,
 } from '@smartapp/core';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Db } from '../db/db.service.js';
 import {
   itemPhotos,
@@ -42,6 +44,7 @@ import {
   orderLineOptions,
   orderLines,
   orderMessages,
+  orderPayments,
   orderRatings,
   orders,
   paymentAccounts,
@@ -535,7 +538,28 @@ export class OrderReader {
     });
   }
 
-  owner(view: OrderView): OwnerOrder {
+  /** Every amount that came in or went back on an order, oldest first (T226). */
+  private async payments(orderId: string): Promise<OrderPayment[]> {
+    const rows = await this.db.tx
+      .select()
+      .from(orderPayments)
+      .where(and(eq(orderPayments.tenantId, this.db.shopId), eq(orderPayments.orderId, orderId)))
+      .orderBy(asc(orderPayments.at), desc(orderPayments.kind), asc(orderPayments.id));
+    return rows.map((r) =>
+      OrderPaymentSchema.parse({
+        id: r.id,
+        kind: r.kind,
+        cause: r.cause,
+        method: r.method,
+        amount: r.amount,
+        at: iso(r.at),
+        by: r.by === 'copied' ? null : { kind: r.by === 'support' ? 'support' : 'owner' },
+        photo: r.proofId !== null,
+      }),
+    );
+  }
+
+  async owner(view: OrderView): Promise<OwnerOrder> {
     const row = view.row;
     return OwnerOrderSchema.parse({
       ...view.receipt,
@@ -552,6 +576,7 @@ export class OrderReader {
       version: row.version,
       editedAt: iso(row.editedAt),
       memberId: view.isMember ? row.memberId : null,
+      payments: await this.payments(view.id),
       offline:
         row.origin === 'offline'
           ? {

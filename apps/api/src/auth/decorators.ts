@@ -19,6 +19,10 @@ export const Can = Reflector.createDecorator<Permission>();
 export const NOT_IN_HELP_KEY = 'notInHelp';
 export const NotInHelp = () => SetMetadata(NOT_IN_HELP_KEY, true);
 
+/** Part of Pro (T225): a shop on Starter gets `plan_needed` (403), also in help mode. Needs a shop permission. */
+export const NEEDS_PRO_KEY = 'needsPro';
+export const NeedsPro = () => SetMetadata(NEEDS_PRO_KEY, true);
+
 /** The route never touches the database (auth calls to Supabase, liveness): no transaction is opened. */
 export const NO_TRANSACTION_KEY = 'noTransaction';
 export const NoTransaction = () => SetMetadata(NO_TRANSACTION_KEY, true);

@@ -165,6 +165,8 @@ import { mulberry32, token as makeToken, type Rng } from './rng';
 import { getDeviceStorage } from '../device-storage';
 import { createEditorMock } from './editor';
 import { createHomeMock } from './home';
+import { addGiveBack, addPayment, paymentsOf } from './order-payments';
+import { createTeamMock, logOrderChange, sampleLog, watchMenu } from './team';
 import { createNewsMock } from './news';
 import { createMockOwnerOffline } from './owner-offline';
 import { createSettingsMock } from './settings';
@@ -505,6 +507,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       const left = saved.rewardsLeft[slug];
       if (left !== undefined) fresh.shop.storefront.stampCard.reward.quantityLeft = left;
     }
+    sampleLog(fresh, now());
     state.shops.set(slug, fresh);
     return fresh;
   }
@@ -717,6 +720,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     alertDevices: (slug) => settingsMock.alertDevices(slug),
   });
 
+  // Team (T226): Activity, from the same orders, members and menu.
+  const teamMock = createTeamMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    requireShop: (slug) => requireShop(slug),
+    tier: (slug) => settingsMock.tierNow(slug),
+    now: () => now(),
+    empty: () => scenario().empty,
+    fail,
+  });
+
   // Push News (T106): sample news per shop, a send that goes out over a few seconds, the phone's news choice.
   const newsMock = createNewsMock({
     run: (area, fn) => run(area, fn),
@@ -890,6 +904,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       | 'members'
       | 'settings'
       | 'home'
+      | 'team'
       | 'editor'
       | 'platform',
     fn: () => T,
@@ -906,6 +921,14 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     if (sc.offline) fail('offline', 0);
     if (sc.fail === 'all' || sc.fail === area) fail('unknown', 500);
     return clone(fn());
+  }
+
+  /** A menu save that writes down the prices and sold-out marks it changed (T226). */
+  function runMenu<T>(slug: string, save: (s: ShopState) => T): Promise<T> {
+    return run('catalog', () => {
+      const s = requireShop(slug);
+      return watchMenu(s, now(), () => save(s));
+    });
   }
 
   function orderByToken(s: ShopState, token: string): OrderRecord {
@@ -1018,6 +1041,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       editedAt: o.editedAt ?? null,
       memberId: member ? memberId(member) : null,
       offline: o.offline ?? null,
+      payments: paymentsOf(o),
     });
   }
 
@@ -2099,7 +2123,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           // The photo pays the downpayment, or all of it (T195).
           const r = order.receipt;
           const money = { ...r, total: r.totals.total, paidAmount: paidOf(order) };
-          savePaid(order, afterPayment(money, amountDueNow(money), r.paymentMethod));
+          const amount = amountDueNow(money);
+          addPayment(order, { method: r.paymentMethod, amount, at, photo: true });
+          savePaid(order, afterPayment(money, amount, r.paymentMethod));
           if (proof) proof.status = 'approved';
           order.receipt.messages.push({
             id: `${order.id}-paid-${order.proofs.length}`,
@@ -2157,6 +2183,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         if (order.receipt.paymentStatus === 'pending') fail('invalid_transition', 409);
         const add = amount ?? total - paid;
         if (!Number.isInteger(add) || add <= 0 || paid + add > total) fail('invalid_input', 422);
+        addPayment(order, { method, amount: add, at: now().toISOString() });
         savePaid(order, afterPayment({ ...order.receipt, total, paidAmount: paid }, add, method));
         persist();
         return payment(order);
@@ -2183,6 +2210,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           paidAmount: paidOf(order),
         });
         if (back <= 0) fail('invalid_input', 422);
+        addGiveBack(order, { cause: 'smaller_order', amount: back, at: now().toISOString() });
         savePaid(order, { ...order.receipt, paidAmount: order.receipt.totals.total });
         persist();
         return payment(order);
@@ -2268,6 +2296,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           seenAt: iso,
         });
         record.source = 'owner';
+        record.payments = [];
+        if (paidAmount > 0)
+          addPayment(record, { method: body.paymentMethod, amount: paidAmount, at: iso });
         savePaid(record, {
           paidAmount,
           paymentStatus: record.receipt.paymentStatus,
@@ -2310,6 +2341,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const at = now().toISOString();
         const paid = paidOf(order);
         const beforeLines = r.lines.map((l) => ({ ...l }));
+        const beforeTotal = r.totals.total;
 
         r.lines = receiptLines(s.shop, body.lines);
         r.totals = {
@@ -2355,6 +2387,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         }
         order.version = (order.version ?? 1) + 1;
         order.editedAt = at;
+        logOrderChange(s, order, beforeTotal, q.total, at);
         r.messages.push({
           id: `${order.id}-changed-${order.version}`,
           kind: 'changed',
@@ -2512,6 +2545,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         // Whatever was paid goes back, a part payment too (T111).
         const paidSoFar = paidOf(order);
         if (paidSoFar > 0) {
+          addGiveBack(order, { cause: 'cancelled', amount: paidSoFar, at });
           r.paymentStatus = 'refunded';
           r.refund = { amount: paidSoFar, reason: why, at };
           r.messages.push({
@@ -2769,8 +2803,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     saveItem: async ({ id, draft }) => {
       const slug = await resolveOwnerShopSlug();
       const parsed = ItemDraftSchema.parse(draft);
-      return run('catalog', () => {
-        const s = requireShop(slug);
+      return runMenu(slug, (s) => {
         const reward = s.shop.storefront.stampCard.reward;
         if (reward.kind === 'free_item' && reward.itemId === id && reward.variantId) {
           if (!parsed.variants.some((v) => v.id === reward.variantId)) {
@@ -2864,8 +2897,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
     setSoldOut: async ({ variantId, availability, soldOutUntil }) => {
       const slug = await resolveOwnerShopSlug();
-      return run('catalog', () => {
-        const s = requireShop(slug);
+      return runMenu(slug, (s) => {
         const item = s.shop.catalog.items.find((i) => i.variants.some((v) => v.id === variantId));
         if (!item) fail('not_found', 404);
         const variant = item.variants.find((v) => v.id === variantId);
@@ -2898,8 +2930,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     saveOptionGroup: async (input) => {
       const slug = await resolveOwnerShopSlug();
       const parsed = OptionGroupDraftSchema.parse(input);
-      return run('catalog', () => {
-        const s = requireShop(slug);
+      return runMenu(slug, (s) => {
         const options = parsed.options.map((opt, i) => ({
           ...opt,
           id: opt.id ?? `opt_${Math.random().toString(36).slice(2, 9)}_${i}`,
@@ -3081,8 +3112,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     bulkItems: async (input) => {
       const slug = await resolveOwnerShopSlug();
       const parsed = BulkItemsInputSchema.parse(input);
-      return run('catalog', () => {
-        const s = requireShop(slug);
+      return runMenu(slug, (s) => {
         const items = s.shop.catalog.items;
         if (parsed.action === 'soldOut') {
           const targets = parsed.variants.map((change) => {
@@ -3697,6 +3727,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerNews: newsMock.adapter,
     ownerSettings: settingsMock.adapter,
     ownerHome: homeMock.adapter,
+    ownerTeam: teamMock,
     ownerEditor: editorMock.adapter,
     onboarding,
     platform,

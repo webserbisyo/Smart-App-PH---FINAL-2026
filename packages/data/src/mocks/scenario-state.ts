@@ -18,6 +18,7 @@ export const MOCK_AREAS = [
   'members',
   'settings',
   'home',
+  'team',
   'editor',
   'platform',
   'all',

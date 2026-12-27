@@ -971,7 +971,11 @@ export const memberChanges = pgTable(
       table.memberId.asc().nullsLast().op('timestamptz_ops'),
       table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
     ),
-    index('member_changes_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('member_changes_shop').using(
+      'btree',
+      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
+      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
+    ),
   ],
 );
 
@@ -1381,12 +1385,14 @@ export const orderEvents = pgTable(
     by: text().notNull(),
     at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     undoneAt: timestamp('undone_at', { withTimezone: true, mode: 'string' }),
+    staffId: uuid('staff_id'),
   },
   (table) => [
     check(
       'order_events_by_check',
-      sql`by = ANY (ARRAY['customer'::text, 'shop'::text, 'system'::text])`,
+      sql`by = ANY (ARRAY['customer'::text, 'shop'::text, 'support'::text, 'system'::text])`,
     ),
+    check('order_events_staff', sql`(staff_id IS NULL) OR (by = 'shop'::text)`),
     check(
       'order_events_status_check',
       sql`status = ANY (ARRAY['placed'::text, 'preparing'::text, 'ready'::text, 'out_for_delivery'::text, 'completed'::text, 'cancelled'::text, 'expired'::text])`,
@@ -1397,15 +1403,30 @@ export const orderEvents = pgTable(
       name: 'order_events_tenant_id_order_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'order_events_tenant_id_staff_id_fkey',
+    }),
+    foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenants.id],
       name: 'order_events_tenant_id_fkey',
     }).onDelete('cascade'),
+    index('order_events_cancelled')
+      .using(
+        'btree',
+        table.tenantId.asc().nullsLast().op('uuid_ops'),
+        table.at.desc().nullsFirst().op('uuid_ops'),
+      )
+      .where(sql`(status = 'cancelled'::text)`),
     index('order_events_order').using(
       'btree',
-      table.orderId.asc().nullsLast().op('timestamptz_ops'),
+      table.orderId.asc().nullsLast().op('uuid_ops'),
       table.at.asc().nullsLast().op('timestamptz_ops'),
     ),
+    index('order_events_staff_id')
+      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(staff_id IS NOT NULL)`),
     index('order_events_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
   ],
 );
@@ -1552,6 +1573,91 @@ export const orderMessages = pgTable(
       table.createdAt.asc().nullsLast().op('timestamptz_ops'),
     ),
     index('order_messages_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+  ],
+);
+
+export const orderPayments = pgTable(
+  'order_payments',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    kind: text().notNull(),
+    cause: text(),
+    method: text().notNull(),
+    amount: integer().notNull(),
+    accountId: uuid('account_id'),
+    proofId: uuid('proof_id'),
+    by: text().notNull(),
+    staffId: uuid('staff_id'),
+    at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+  },
+  (table) => [
+    check('order_payments_amount_check', sql`amount > 0`),
+    check(
+      'order_payments_by_check',
+      sql`by = ANY (ARRAY['staff'::text, 'support'::text, 'copied'::text])`,
+    ),
+    check(
+      'order_payments_cause_check',
+      sql`cause = ANY (ARRAY['smaller_order'::text, 'cancelled'::text])`,
+    ),
+    check('order_payments_cause', sql`(kind = 'give_back'::text) = (cause IS NOT NULL)`),
+    check('order_payments_kind_check', sql`kind = ANY (ARRAY['payment'::text, 'give_back'::text])`),
+    check(
+      'order_payments_method_check',
+      sql`method = ANY (ARRAY['cash'::text, 'cod'::text, 'gcash'::text, 'maya'::text, 'bank'::text, 'qr_ph'::text])`,
+    ),
+    check('order_payments_photo', sql`(proof_id IS NULL) OR (kind = 'payment'::text)`),
+    check(
+      'order_payments_transfer',
+      sql`((account_id IS NULL) AND (proof_id IS NULL)) OR (method = ANY (ARRAY['gcash'::text, 'maya'::text, 'bank'::text, 'qr_ph'::text]))`,
+    ),
+    check('order_payments_who', sql`(by = 'staff'::text) = (staff_id IS NOT NULL)`),
+    foreignKey({
+      columns: [table.accountId, table.tenantId],
+      foreignColumns: [paymentAccounts.id, paymentAccounts.tenantId],
+      name: 'order_payments_tenant_id_account_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.orderId, table.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: 'order_payments_tenant_id_order_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.proofId, table.tenantId],
+      foreignColumns: [paymentProofs.id, paymentProofs.tenantId],
+      name: 'order_payments_tenant_id_proof_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'order_payments_tenant_id_staff_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'order_payments_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('order_payments_account')
+      .using('btree', table.accountId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(account_id IS NOT NULL)`),
+    index('order_payments_order').using(
+      'btree',
+      table.orderId.asc().nullsLast().op('timestamptz_ops'),
+      table.at.asc().nullsLast().op('timestamptz_ops'),
+    ),
+    index('order_payments_staff')
+      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(staff_id IS NOT NULL)`),
+    index('order_payments_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast().op('uuid_ops'),
+      table.at.desc().nullsFirst().op('uuid_ops'),
+    ),
+    uniqueIndex('order_payments_proof')
+      .using('btree', table.proofId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(proof_id IS NOT NULL)`),
   ],
 );
 
@@ -1716,7 +1822,6 @@ export const orders = pgTable(
       sql`((refund_amount IS NULL) = (refunded_at IS NULL)) AND ((refund_amount IS NULL) = (refund_reason IS NULL))`,
     ),
     check('orders_check8', sql`(payment_status = 'refunded'::text) = (refunded_at IS NOT NULL)`),
-    check('orders_check9', sql`(refund_amount IS NULL) OR (refund_amount <= total)`),
     check(
       'orders_client_key_check',
       sql`(char_length(client_key) >= 8) AND (char_length(client_key) <= 64)`,
@@ -1780,6 +1885,10 @@ export const orders = pgTable(
     check(
       'orders_refund_reason_check',
       sql`(char_length(refund_reason) >= 1) AND (char_length(refund_reason) <= 200)`,
+    ),
+    check(
+      'orders_refund_within_paid',
+      sql`(refund_amount IS NULL) OR (refund_amount <= GREATEST(total, paid_amount))`,
     ),
     check('orders_reward_title_check', sql`char_length(reward_title) <= 60`),
     check(
@@ -2025,6 +2134,13 @@ export const paymentProofs = pgTable(
       'btree',
       table.decidedBy.asc().nullsLast().op('uuid_ops'),
     ),
+    index('payment_proofs_decided')
+      .using(
+        'btree',
+        table.tenantId.asc().nullsLast().op('uuid_ops'),
+        table.decidedAt.desc().nullsFirst().op('uuid_ops'),
+      )
+      .where(sql`(decided_at IS NOT NULL)`),
     index('payment_proofs_media').using('btree', table.mediaId.asc().nullsLast().op('uuid_ops')),
     index('payment_proofs_order').using(
       'btree',
@@ -2034,11 +2150,12 @@ export const paymentProofs = pgTable(
     index('payment_proofs_pending')
       .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
       .where(sql`(status = 'pending'::text)`),
+    unique('payment_proofs_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('payment_proofs_reference')
       .using(
         'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.referenceNorm.asc().nullsLast().op('text_ops'),
+        table.tenantId.asc().nullsLast().op('text_ops'),
+        table.referenceNorm.asc().nullsLast().op('uuid_ops'),
       )
       .where(sql`((status <> 'rejected'::text) AND (reference_norm IS NOT NULL))`),
   ],
@@ -2699,10 +2816,17 @@ export const rewardClaims = pgTable(
       name: 'reward_claims_tenant_id_fkey',
     }).onDelete('cascade'),
     index('reward_claims_given_by').using('btree', table.givenBy.asc().nullsLast().op('uuid_ops')),
+    index('reward_claims_given')
+      .using(
+        'btree',
+        table.tenantId.asc().nullsLast().op('uuid_ops'),
+        table.givenAt.desc().nullsFirst().op('uuid_ops'),
+      )
+      .where(sql`(given_at IS NOT NULL)`),
     index('reward_claims_member').using(
       'btree',
-      table.memberId.asc().nullsLast().op('timestamptz_ops'),
-      table.createdAt.desc().nullsFirst().op('uuid_ops'),
+      table.memberId.asc().nullsLast().op('uuid_ops'),
+      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
     ),
     index('reward_claims_pending')
       .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
@@ -2754,6 +2878,75 @@ export const shopActivity = pgTable(
       'btree',
       table.tenantId.asc().nullsLast().op('timestamptz_ops'),
       table.at.desc().nullsFirst().op('timestamptz_ops'),
+    ),
+  ],
+);
+
+export const shopLog = pgTable(
+  'shop_log',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    by: text().notNull(),
+    staffId: uuid('staff_id'),
+    action: text().notNull(),
+    orderId: uuid('order_id'),
+    itemId: uuid('item_id'),
+    subject: text(),
+    amountBefore: integer('amount_before'),
+    amountAfter: integer('amount_after'),
+  },
+  (table) => [
+    check(
+      'shop_log_action_check',
+      sql`action = ANY (ARRAY['order_changed'::text, 'price_changed'::text, 'item_sold_out'::text, 'item_back'::text, 'account_added'::text, 'account_changed'::text, 'account_removed'::text])`,
+    ),
+    check('shop_log_amount_after_check', sql`amount_after >= 0`),
+    check('shop_log_amount_before_check', sql`amount_before >= 0`),
+    check('shop_log_by_check', sql`by = ANY (ARRAY['staff'::text, 'support'::text])`),
+    check(
+      'shop_log_shape',
+      sql`((action = 'order_changed'::text) = (order_id IS NOT NULL)) AND ((action = 'order_changed'::text) = (subject IS NULL)) AND ((action = ANY (ARRAY['order_changed'::text, 'price_changed'::text])) = ((amount_before IS NOT NULL) AND (amount_after IS NOT NULL))) AND ((amount_before IS NULL) = (amount_after IS NULL)) AND ((action <> 'price_changed'::text) OR (amount_before <> amount_after)) AND ((item_id IS NULL) OR (action = ANY (ARRAY['price_changed'::text, 'item_sold_out'::text, 'item_back'::text])))`,
+    ),
+    check(
+      'shop_log_subject_check',
+      sql`(char_length(subject) >= 1) AND (char_length(subject) <= 120)`,
+    ),
+    check('shop_log_who', sql`(by = 'staff'::text) = (staff_id IS NOT NULL)`),
+    foreignKey({
+      columns: [table.itemId, table.tenantId],
+      foreignColumns: [items.id, items.tenantId],
+      name: 'shop_log_tenant_id_item_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.orderId, table.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: 'shop_log_tenant_id_order_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'shop_log_tenant_id_staff_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'shop_log_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('shop_log_item')
+      .using('btree', table.itemId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(item_id IS NOT NULL)`),
+    index('shop_log_order')
+      .using('btree', table.orderId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(order_id IS NOT NULL)`),
+    index('shop_log_staff')
+      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(staff_id IS NOT NULL)`),
+    index('shop_log_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast().op('uuid_ops'),
+      table.at.desc().nullsFirst().op('uuid_ops'),
     ),
   ],
 );
@@ -2902,6 +3095,30 @@ export const signupLeads = pgTable(
     uniqueIndex('signup_leads_open_email')
       .using('btree', table.email.asc().nullsLast().op('text_ops'))
       .where(sql`(tenant_id IS NULL)`),
+  ],
+);
+
+export const staff = pgTable(
+  'staff',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    role: text().default('owner').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check('staff_role_check', sql`role = 'owner'::text`),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'staff_tenant_id_fkey',
+    }).onDelete('cascade'),
+    unique('staff_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('staff_one_owner')
+      .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(role = 'owner'::text)`),
   ],
 );
 
@@ -3090,6 +3307,15 @@ export const stampEntries = pgTable(
       foreignColumns: [tenants.id],
       name: 'stamp_entries_tenant_id_fkey',
     }).onDelete('cascade'),
+    index('stamp_entries_by_hand')
+      .using(
+        'btree',
+        table.tenantId.asc().nullsLast().op('timestamptz_ops'),
+        table.createdAt.desc().nullsFirst().op('uuid_ops'),
+      )
+      .where(
+        sql`((kind = ANY (ARRAY['given'::text, 'removed'::text, 'undone'::text])) OR ((kind = 'used'::text) AND (order_id IS NULL)))`,
+      ),
     index('stamp_entries_by_user').using('btree', table.byUserId.asc().nullsLast().op('uuid_ops')),
     index('stamp_entries_claim').using('btree', table.claimId.asc().nullsLast().op('uuid_ops')),
     index('stamp_entries_member_id').using(
@@ -3098,7 +3324,7 @@ export const stampEntries = pgTable(
     ),
     index('stamp_entries_member').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast().op('uuid_ops'),
       table.memberId.asc().nullsLast().op('timestamptz_ops'),
       table.createdAt.asc().nullsLast().op('timestamptz_ops'),
     ),

@@ -58,6 +58,7 @@ import { usePrintTicket } from '@/app/orders/print-ticket';
 import { ProofCard } from '@/app/orders/proof-card';
 import { useNow } from '@/app/orders/use-now';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { hasPaymentStory, OrderPayments } from './order-payments.js';
 import { RecordPayment } from './record-payment.js';
 
 const P = ordersWords.panel;
@@ -190,6 +191,9 @@ export function PaymentSection({
       ) : (
         <PayRow order={order} />
       )}
+      {hasPaymentStory(detail?.payments ?? []) ? (
+        <OrderPayments rows={detail?.payments ?? []} />
+      ) : null}
       {/* Earlier photos, and what was answered, stay in the chat. */}
       {onOpenChat && proofs.length > (waits ? 1 : 0) ? (
         <div className="flex items-center gap-2 text-sm">
@@ -233,7 +237,7 @@ export function PaymentSection({
             onClick={() =>
               giveBackAction
                 .run(async () => {
-                  await giveBack.mutateAsync({ orderId: order.id });
+                  await giveBack.mutateAsync({ orderId: order.id, paidSoFar: order.paidAmount });
                   notify({ title: M.gaveBackDone, tone: 'success' });
                 })
                 .catch(fail)

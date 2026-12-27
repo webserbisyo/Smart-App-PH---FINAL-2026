@@ -19,6 +19,8 @@ export const PERMISSIONS = [
   'orders:manage',
   // Members and the stamp card: the card's settings, counter stamps, prizes, News (phase 6, T117).
   'members:manage',
+  // Activity: who did what, and the money that went out (T226).
+  'sales:view',
   // The founder's Super Admin (an app_metadata flag on the account, never a shop role).
   'platform:admin',
 ] as const;
@@ -41,6 +43,7 @@ const SHOP_PERMISSIONS: Record<ShopRole, readonly Permission[]> = {
     'menu:manage',
     'orders:manage',
     'members:manage',
+    'sales:view',
   ],
 };
 

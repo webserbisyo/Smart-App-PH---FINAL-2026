@@ -33,6 +33,7 @@ const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   slug_invalid: 'Use 3 to 40 small letters, numbers or dashes for the shop link.',
   already_has_shop: 'This account already has a shop. Log in to open it.',
   not_allowed: 'Your account can’t do this. Ask the shop owner.',
+  plan_needed: 'This is part of Pro. See Settings, Starter and Pro.',
   export_not_ready: 'Your export is still being made. Try the download again in a minute.',
   cleanup_changed: 'The list changed since you looked. Check the new numbers and try again.',
   file_locked:

@@ -25,6 +25,7 @@ import {
   type PaymentMethod,
   type PaymentStatus,
   type PinTries,
+  type OrderPayment,
   type Proof,
   type PublicShop,
   type ReceiptLine,
@@ -37,6 +38,7 @@ import {
   dueTimes,
   pickupCode,
 } from '@smartapp/core';
+import type { ShopLogEntry } from './team';
 
 export interface OrderRecord {
   id: string;
@@ -64,6 +66,8 @@ export interface OrderRecord {
   editedAt?: string | null | undefined;
   // A sale sent from a phone that sold without internet (T180).
   offline?: OwnerOfflineInfo | null | undefined;
+  // Each amount that came in or went back (T226); left out, paymentsOf reads them from the numbers above.
+  payments?: OrderPayment[] | undefined;
 }
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */
@@ -170,6 +174,8 @@ export interface ShopState {
   members: MemberRecord[];
   archive?: ArchivedOrder[];
   variantTemplates?: VariantTemplate[];
+  // What only the shop's log keeps (T226): menu, ways to pay and changed orders.
+  log?: ShopLogEntry[];
 }
 
 export interface CodeRecord {

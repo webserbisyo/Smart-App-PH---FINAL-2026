@@ -56,6 +56,8 @@ import {
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { CatalogReader } from '../catalog/catalog-reader.js';
+import { Actors } from '../activity/actors.js';
+import { ShopLog } from '../activity/shop-log.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import {
@@ -76,6 +78,7 @@ import { StorefrontCache } from '../public/pages-cache.service.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { failOnQuote, OrderBook, uuidOrNull } from './order-book.js';
+import { OrderMoney } from './order-money.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 import { OrderSteps } from './order-steps.service.js';
 
@@ -157,6 +160,9 @@ export class OwnerOrdersService {
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
     @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
+    @Inject(OrderMoney) private readonly money: OrderMoney,
+    @Inject(Actors) private readonly actors: Actors,
+    @Inject(ShopLog) private readonly log: ShopLog,
   ) {}
 
   // ---- Lists ----------------------------------------------------------------------------------------
@@ -639,7 +645,14 @@ export class OwnerOrdersService {
       tenantId: shopId,
       orderId: order.id,
       status: 'placed',
-      by: 'shop',
+      at: placedAt,
+      ...(await this.actors.onOrder()),
+    });
+    await this.money.taken({
+      orderId: order.id,
+      method: body.paymentMethod,
+      amount: paidAmount,
+      accountId: uuidOrNull(account?.id),
       at: placedAt,
     });
     // The member's phones get its steps and the stamp push, a walk-in handed over at once too (T145).
@@ -731,6 +744,11 @@ export class OwnerOrdersService {
         editedAt: new Date().toISOString(),
       })
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    if (q.total !== view.row.total) {
+      await this.log.add([
+        { action: 'order_changed', orderId: view.id, before: view.row.total, after: q.total },
+      ]);
+    }
     const after = q.lines.filter((l) => l.problems.length === 0);
     await this.message(
       view.id,

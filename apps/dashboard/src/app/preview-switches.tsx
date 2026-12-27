@@ -32,6 +32,7 @@ const SCENARIOS = [
   'pro-checking',
   'pro',
   'pro-leaving',
+  'pro-new',
   'storage-full',
   'export-fail',
   'stage-setting-up',

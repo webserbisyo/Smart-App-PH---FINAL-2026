@@ -83,6 +83,7 @@ const MOCK_VALUES = [
   'pro-checking',
   'pro',
   'pro-leaving',
+  'pro-new',
   'storage-full',
   'export-fail',
   'stage-setting-up',
@@ -161,6 +162,11 @@ export function parseMockScenario(params: URLSearchParams): UrlScenario {
     case 'pro':
     case 'pro-leaving':
       out.scenario.plan = match;
+      break;
+    // A new shop that starts on Pro (T226).
+    case 'pro-new':
+      out.scenario.plan = 'pro';
+      out.scenario.empty = true;
       break;
     case 'storage-full':
       out.scenario.storage = 'full';

@@ -1,6 +1,7 @@
 import {
   ExternalLinkIcon,
   HouseIcon,
+  IdCardIcon,
   MessageCircleIcon,
   PackageIcon,
   QrCodeIcon,
@@ -17,7 +18,15 @@ export const NAV_PLACEMENTS = ['dock', 'more'] as const;
 export type NavPlacement = (typeof NAV_PLACEMENTS)[number];
 
 export type NavWordKey =
-  'home' | 'orders' | 'messages' | 'catalog' | 'members' | 'editor' | 'insights' | 'settings';
+  | 'home'
+  | 'orders'
+  | 'messages'
+  | 'catalog'
+  | 'members'
+  | 'team'
+  | 'editor'
+  | 'insights'
+  | 'settings';
 
 // The catalog icon depends on the shop kind, so it comes from vocab().catalogIcon.
 export const CATALOG_ICONS: Record<CatalogIcon, LucideIcon> = {
@@ -40,6 +49,8 @@ export const NAV = [
   },
   { id: 'members', path: '/members', icon: UsersIcon, words: 'members', placement: 'dock' },
   { id: 'catalog', path: '/catalog', icon: 'catalog', words: 'catalog', placement: 'more' },
+  // Team (T226): what was done in the shop and by whom, only for shops on Pro.
+  { id: 'team', path: '/team', icon: IdCardIcon, words: 'team', placement: 'more', pro: true },
   // My App (T113): the shop's own app, our main feature, so it gets a rocket and a moving border.
   {
     id: 'editor',
@@ -66,6 +77,7 @@ export const NAV = [
   words: NavWordKey;
   placement: NavPlacement;
   featured?: boolean;
+  pro?: boolean;
 }[];
 
 export type NavPath = (typeof NAV)[number]['path'];

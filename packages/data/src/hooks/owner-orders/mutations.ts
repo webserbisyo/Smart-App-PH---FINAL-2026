@@ -13,6 +13,7 @@ import { useAdapters } from '../../adapters/index';
 import { ownerHomeQk } from '../owner-home/qk';
 import { ownerMembersQk } from '../owner-members/qk';
 import { qk as storefrontQk } from '../storefront/qk';
+import { useSameSend } from '../same-send';
 import { ownerOrdersQk } from './qk';
 
 export function useSetPause(slug: string) {
@@ -138,14 +139,23 @@ export function useRecordPayment(slug: string) {
   const { ownerOrders } = useAdapters();
   const qc = useQueryClient();
 
+  const sameSend = useSameSend();
+
   return useMutation({
-    mutationFn: (input: { orderId: string; method: PaymentMethod; amount?: number }) =>
-      ownerOrders.recordPayment({
-        slug,
-        orderId: input.orderId,
-        method: input.method,
-        amount: input.amount,
-      }),
+    // `paidSoFar` is what the screen shows as paid: after a new payment, the same amount again is another one.
+    mutationFn: ({
+      paidSoFar,
+      ...input
+    }: {
+      orderId: string;
+      method: PaymentMethod;
+      amount?: number;
+      paidSoFar: number;
+    }) =>
+      sameSend(
+        `${input.orderId} ${input.method} ${input.amount ?? 'all'} ${paidSoFar}`,
+        (requestKey) => ownerOrders.recordPayment({ slug, ...input, requestKey }),
+      ),
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
@@ -325,11 +335,15 @@ export function useEditOrder(slug: string) {
 export function useRecordGiveBack(slug: string) {
   const { ownerOrders } = useAdapters();
   const qc = useQueryClient();
+  const sameSend = useSameSend();
   return useMutation({
-    mutationFn: (input: { orderId: string }) =>
-      ownerOrders.recordGiveBack({ slug, orderId: input.orderId }),
+    mutationFn: ({ orderId, paidSoFar }: { orderId: string; paidSoFar: number }) =>
+      sameSend(`${orderId} ${paidSoFar}`, (requestKey) =>
+        ownerOrders.recordGiveBack({ slug, orderId, requestKey }),
+      ),
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
+      qc.invalidateQueries({ queryKey: ownerHomeQk.all });
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }

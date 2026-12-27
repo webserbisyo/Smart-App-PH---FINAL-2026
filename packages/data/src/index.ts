@@ -70,6 +70,7 @@ export {
   type ApiOwnerSettingsOptions,
 } from './adapters/api/owner-settings';
 export { createApiOwnerHomeAdapter, type ApiOwnerHomeOptions } from './adapters/api/owner-home';
+export { createApiOwnerTeamAdapter, type ApiOwnerTeamOptions } from './adapters/api/owner-team';
 export {
   createApiOwnerEditorAdapter,
   type ApiOwnerEditorOptions,
@@ -83,6 +84,7 @@ export * from './hooks/owner-offline/index';
 export * from './hooks/owner-news/index';
 export * from './hooks/owner-settings/index';
 export * from './hooks/owner-home/index';
+export * from './hooks/owner-team/index';
 export * from './hooks/owner-editor/index';
 export * from './hooks/onboarding/index';
 export * from './hooks/platform/index';

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  accountLog,
   distanceRowProblems,
   hoursProblems,
   facebookPageUrl,
@@ -29,6 +30,7 @@ import {
 } from '@smartapp/core';
 import { and, asc, count, eq, gte, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { CallerUser } from '../auth/caller.js';
+import { ShopLog } from '../activity/shop-log.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { Db } from '../db/db.service.js';
@@ -89,6 +91,7 @@ export class SettingsService {
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly pages: StorefrontCache,
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
+    @Inject(ShopLog) private readonly log: ShopLog,
   ) {}
 
   async getSettings(): Promise<OwnerSettings> {
@@ -430,6 +433,7 @@ export class SettingsService {
     }
     if (badQr.length > 0) throw new ApiFailure('invalid_input', 400, fieldErrors(badQr));
 
+    const before = await this.getSettings();
     const current = await this.db.tx
       .select({ id: paymentAccounts.id })
       .from(paymentAccounts)
@@ -469,9 +473,12 @@ export class SettingsService {
         updatedAt: sql`now()`,
       })
       .where(eq(shopSettings.tenantId, shopId));
+    const after = await this.getSettings();
+    // Where customers send money is what a thief would change first (T226).
+    await this.log.add(accountLog(before.payments.payments, after.payments.payments));
     // What customers see changed (hours, delivery, ways to pay...): the storefront reads it again (R8).
     await this.pages.shopChanged();
-    return this.getSettings();
+    return after;
   }
 
   // ---------- the owner ----------

@@ -20,6 +20,7 @@ import {
   type PublicShop,
 } from '@smartapp/core';
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { Actors } from '../activity/actors.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import {
@@ -33,6 +34,7 @@ import {
   orders,
 } from '../db/generated/schema.js';
 import { OrderBook } from '../orders/order-book.js';
+import { OrderMoney } from '../orders/order-money.js';
 import { OrderSteps } from '../orders/order-steps.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
@@ -103,6 +105,8 @@ export class OfflineSalesService {
     @Inject(ShopReader) private readonly shops: ShopReader,
     @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
     @Inject(PackSigner) private readonly signer: PackSigner,
+    @Inject(OrderMoney) private readonly money: OrderMoney,
+    @Inject(Actors) private readonly actors: Actors,
   ) {}
 
   async upload(
@@ -243,9 +247,10 @@ export class OfflineSalesService {
       tenantId: shopId,
       orderId: order.id,
       status: 'placed',
-      by: 'shop',
       at: placed,
+      ...(await this.actors.onOrder()),
     });
+    await this.money.taken({ orderId: order.id, method: 'cash', amount: totals.total, at: placed });
     if (who.memberId) await this.subscriptions.linkMemberPhones(order.id, who.memberId);
     // Handed over at the counter: Completed at the sale time, the stamp counted in the sale's own period.
     await this.steps.completeAtCounter(order.id, placed, {

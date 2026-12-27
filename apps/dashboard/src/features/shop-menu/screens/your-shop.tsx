@@ -4,6 +4,7 @@ import {
   BellIcon,
   ChevronRightIcon,
   ExternalLinkIcon,
+  IdCardIcon,
   LayoutDashboardIcon,
   LogOutIcon,
   MoonIcon,
@@ -36,6 +37,7 @@ import { useShareShop } from '@/app/shell/share-shop';
 import { ShopMark, ShopStatusLine } from '@/app/shell/shop-status';
 import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/shop-link';
+import { useIsPro } from '@/app/use-is-pro';
 
 const W = shopMenuWords;
 
@@ -125,6 +127,7 @@ export function YourShopScreen() {
   const sound = useToggleSound();
   const installGuide = useInstallGuide();
   const { claims } = useRouteContext({ from: '/shell' });
+  const { pro } = useIsPro();
   const ownerName = useOwnerProfile().data?.name ?? claims.fullName ?? claims.email;
   const items = (useOwnerItems().data ?? []).filter((i) => i.status !== 'archived');
   const hasDraft = (useStorefrontDraft().data?.savedAt ?? null) !== null;
@@ -170,6 +173,14 @@ export function YourShopScreen() {
             items.length > 0 ? W.items(items.length, items.filter(isItemSoldOut).length) : undefined
           }
         />
+        {pro ? (
+          <LinkRow
+            link={<Link to="/team/activity" preload="intent" />}
+            icon={<IdCardIcon />}
+            title={words.nav.team}
+            line={W.teamLine}
+          />
+        ) : null}
         <LinkRow
           link={<Link to="/editor" preload="intent" />}
           icon={<RocketIcon />}

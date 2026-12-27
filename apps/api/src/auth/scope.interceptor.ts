@@ -16,7 +16,8 @@ import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { tenantMembers } from '../db/generated/schema.js';
 import { callerOf } from './caller.js';
-import { Can, NO_TRANSACTION_KEY, NOT_IN_HELP_KEY } from './decorators.js';
+import { shopTier } from '../platform/plan-columns.js';
+import { Can, NEEDS_PRO_KEY, NO_TRANSACTION_KEY, NOT_IN_HELP_KEY } from './decorators.js';
 import { readCookie, supportCookieName } from './session-cookies.js';
 import { secondStepRequired, type ApiEnv } from '../env.js';
 
@@ -41,7 +42,7 @@ function headerOf(request: Request, name: string): string | null {
  * Runs each route inside one database transaction as the caller (decision T116):
  * 1. opens the transaction with app.user_id set and the app_api role (app_admin for the founder's routes),
  * 2. finds the caller's shop in tenant_members (rule 12: never from the URL or body) and sets app.tenant_id,
- * 3. checks the role allows the route's permission,
+ * 3. checks the role allows the route's permission, and the shop's plan has it (`@NeedsPro`),
  * 4. runs the handler, and commits before the answer is sent.
  * No shop, or the founder's routes for anyone else, answers Not found (rule 12).
  *
@@ -147,6 +148,7 @@ export class ScopeInterceptor implements NestInterceptor {
       }
       await this.db.useShop(help.tenant_id);
       caller.shop = { id: help.tenant_id, role: 'owner' };
+      await this.checkPlan(targets, help.tenant_id);
       const result: unknown = await lastValueFrom(next.handle(), { defaultValue: undefined });
       if (WRITES.has(request.method)) {
         const route: unknown = Reflect.get(request, 'route');
@@ -170,8 +172,14 @@ export class ScopeInterceptor implements NestInterceptor {
       if (!roleAllows(role, permission)) throw new ApiFailure('not_allowed', 403);
       await this.db.useShop(member.tenantId);
       caller.shop = { id: member.tenantId, role };
+      await this.checkPlan(targets, member.tenantId);
     }
     return lastValueFrom(next.handle(), { defaultValue: undefined });
+  }
+
+  private async checkPlan(targets: Parameters<Reflector['getAllAndOverride']>[1], shopId: string) {
+    if (this.reflector.getAllAndOverride<boolean>(NEEDS_PRO_KEY, targets) !== true) return;
+    if ((await shopTier(this.db, shopId)) !== 'pro') throw new ApiFailure('plan_needed', 403);
   }
 
   /** The caller's own open support session from its cookie, or null (an ended or someone else's is ignored). */

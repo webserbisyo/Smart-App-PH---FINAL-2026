@@ -17,6 +17,7 @@ export const API_AREAS = [
   'ownerMembers',
   'ownerNews',
   'ownerHome',
+  'ownerTeam',
   'platform',
   'storefront',
   'customerAuth',

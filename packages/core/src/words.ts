@@ -297,6 +297,8 @@ export const words = {
     messages: 'Messages',
     catalog: (kind: ShopKind) => vocab(kind).catalog,
     members: 'Members',
+    // Who works in the shop and what was done (T226), for shops on Pro.
+    team: 'Team',
     // The shop's own app, the main thing we sell (T113: was Editor).
     editor: 'My App',
     insights: 'Insights',
@@ -3099,6 +3101,8 @@ export const shopMenuWords = {
   shareQr: 'Share QR',
   items: (n: number, soldOut: number) =>
     `${n} ${n === 1 ? 'item' : 'items'}${soldOut > 0 ? ` · ${soldOut} sold out` : ''}`,
+  // Team (T226), for shops on Pro.
+  teamLine: 'What was done in your shop',
   appLine: 'Logo, colours and home page',
   appDraft: 'Changes not live yet',
   settingsLine: 'Hours, delivery, payments',
@@ -3285,6 +3289,12 @@ export const planEmailWords = {
     subject: (job: string, date: string) => `Smart App PH: ${job} skipped some shops on ${date}`,
     line: (count: number) =>
       `${count} ${count === 1 ? 'shop was' : 'shops were'} skipped because of an error. The other shops went through. Check the API logs in Railway; the job tries again tomorrow.`,
+  },
+  // The nightly look at money (T226): an order says something else than its payments.
+  paymentsCheck: {
+    subject: (_job: string, date: string) => `Smart App PH: some payments do not add up on ${date}`,
+    line: (count: number) =>
+      `${count} ${count === 1 ? 'order says' : 'orders say'} another amount than ${count === 1 ? 'its' : 'their'} payments. Nothing was changed. Send this email to whoever looks after the code.`,
   },
 } as const;
 
@@ -7179,6 +7189,7 @@ export const previewWords = {
     'pro-checking': 'Pro: payment waiting',
     pro: 'Pro: on Pro',
     'pro-leaving': 'Pro: going back to Starter',
+    'pro-new': 'Pro: a new shop',
     'storage-full': 'Storage full',
     'export-fail': 'Export fails',
     'stage-setting-up': 'Shop still setting up',

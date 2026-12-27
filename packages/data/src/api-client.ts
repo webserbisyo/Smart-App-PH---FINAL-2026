@@ -30,6 +30,11 @@ export function newRequestKey(): string {
   return crypto.randomUUID();
 }
 
+/** The header that carries the key; without a key, no header. */
+export function sendOnce(requestKey: string | undefined): Record<string, string> {
+  return requestKey ? { 'Idempotency-Key': requestKey } : {};
+}
+
 export async function fetchApi<T>(
   url: string,
   schema: z.ZodType<T>,

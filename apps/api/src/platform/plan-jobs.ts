@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { Db, type TxScope } from '../db/db.service.js';
 import { EmailCounter } from '../email/email-counter.js';
 import { EmailSender } from '../email/email-sender.js';
+import { FounderAlert } from '../email/founder-alert.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminService } from './admin.service.js';
@@ -67,6 +68,7 @@ export class PlanJobs {
     @Inject(AdminService) private readonly admin: AdminService,
     @Inject(EmailSender) private readonly sender: EmailSender,
     @Inject(EmailCounter) private readonly emailCount: EmailCounter,
+    @Inject(FounderAlert) private readonly founder: FounderAlert,
     @Inject(StorefrontCache) private readonly cache: StorefrontCache,
     @Inject(ConfigService) config: ConfigService,
   ) {
@@ -173,16 +175,7 @@ export class PlanJobs {
 
   /** Tells the founder by email that a job skipped shops (S11). */
   private async alert(job: string, count: number, now: Date): Promise<void> {
-    const to = this.adminEmail;
-    if (!to) return;
-    const date = manilaDate(now);
-    const w = planEmailWords.jobFailed;
-    const text = w.line(count);
-    const result = await this.sender.send(
-      { to, subject: w.subject(job, date), text, html: `<p>${text}</p>` },
-      `smartapp-job-${job.toLowerCase().replace(/\W+/g, '-')}-${date}`,
-    );
-    if (result !== 'sent') this.logger.warn(`Job alert not sent: ${result}`);
+    await this.founder.send(job, planEmailWords.jobFailed, count, now);
   }
 
   @Cron('5 0 * * *', { name: 'plan-close-on', timeZone: 'Asia/Manila' })

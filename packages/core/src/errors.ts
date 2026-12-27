@@ -74,6 +74,7 @@ export const ErrorCode = [
   'not_allowed',
   // Starter and Pro (T225): a payment is still being checked, the bill or plan moved on, and (Super Admin) a
   // payment whose days a later move to Pro already used.
+  'plan_needed',
   'plan_payment_waiting',
   'plan_changed',
   'plan_void_newer',

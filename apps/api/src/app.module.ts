@@ -3,6 +3,7 @@ import { ConditionalModule, ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
+import { ActivityModule } from './activity/activity.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -59,6 +60,7 @@ import { StorefrontCacheModule } from './public/pages-cache.module.js';
     JobsModule,
     StorefrontCacheModule,
     AuthModule,
+    ActivityModule,
     PushModule,
     HealthModule,
     ShopModule,

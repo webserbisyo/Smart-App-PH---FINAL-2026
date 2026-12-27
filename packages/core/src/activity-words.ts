@@ -1,0 +1,127 @@
+// Words for Team › Activity and the payments on an order (T226). Their own file, so only the screens that use
+// them load them.
+import type { ActivityGroup, GiveBackCause } from './schemas/enums.js';
+import type { ActivityLine } from './schemas/activity.js';
+
+const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
+const stamps = (n: number) => `${n} ${n === 1 ? 'stamp' : 'stamps'}`;
+
+export const activityWords = {
+  team: 'Team',
+  tab: 'Activity',
+  title: 'Team activity',
+  tabsAria: 'Team',
+  // Who did it. In help mode our support reads the same list, so there "You" is the owner.
+  you: 'You',
+  owner: 'The owner',
+  support: 'Smart App PH',
+  supportTag: 'Our support',
+  kindAria: 'Kind',
+  groups: {
+    all: 'All',
+    money: 'Money',
+    orders: 'Orders',
+    members: 'Members',
+    menu: 'Menu',
+  } satisfies Record<ActivityGroup, string>,
+  now: 'Now',
+  minutesAgo: (n: number) => `${n} min ago`,
+  today: 'Today',
+  yesterday: 'Yesterday',
+  older: 'Show older',
+  safe: 'Nobody can delete or change this list, not even you.',
+  end: 'That is everything.',
+  none: { title: 'Nothing here yet', body: 'Pick another kind.' },
+  errorTitle: 'Can’t open the activity',
+  start: {
+    title: 'Everything gets written down here',
+    body: 'Money given back, prices, stamps and who did it.',
+    steps: [
+      { title: 'Work as usual', body: 'You don’t need to write anything.' },
+      { title: 'Look when something is off', body: 'See the order, the time and who did it.' },
+      { title: 'Nobody can erase it', body: 'Not even you.' },
+    ],
+  },
+  out: {
+    title: 'Money that went out today',
+    giveBack: 'Given back',
+    cancelled: 'Cancelled orders',
+    none: 'None',
+    times,
+  },
+  byHand: {
+    title: 'Stamps by hand today',
+    line: 'One member gets 3 by hand a day at most, each with a reason.',
+  },
+  rules: {
+    title: 'How your money stays safe',
+    list: [
+      { title: 'Every peso is written down', line: 'Money in and money back, with the time.' },
+      { title: 'It goes back the way it came', line: 'Cash in cash, GCash to GCash.' },
+      { title: 'We count again every night', line: 'Payments and orders must match.' },
+    ],
+  },
+  // One line reads "You gave money back ₱189": who, then this, then the amount.
+  line: {
+    give_back: 'gave money back',
+    cancelled: (order: string) => `cancelled ${order}`,
+    cancelledPaid: (order: string) => `cancelled ${order} and gave back`,
+    photo_approved: 'approved a payment photo',
+    photo_refused: 'refused a payment photo',
+    order_changed: (order: string) => `changed ${order}`,
+    stampsGiven: (n: number, name: string) => `gave ${name} ${stamps(n)}`,
+    stampsTaken: (n: number, name: string) => `took ${stamps(n)} from ${name}`,
+    stampsUndone: (name: string) => `undid a stamp change of ${name}`,
+    prize_given: (name: string) => `gave ${name} a prize`,
+    member: {
+      added: (name: string) => `added ${name} as a member`,
+      addedMany: (n: number) => `added ${n} members`,
+      name: (name: string) => `changed the name of ${name}`,
+      phone: (name: string) => `changed the mobile number of ${name}`,
+      email: (name: string) => `changed the email of ${name}`,
+      starter_pin: (name: string) => `gave ${name} a starter PIN`,
+    },
+    price_changed: (item: string) => `changed the price of ${item}`,
+    item_sold_out: (item: string) => `marked ${item} sold out`,
+    item_back: (item: string) => `put ${item} back on sale`,
+    account_added: 'added a way to pay',
+    account_changed: 'changed a way to pay',
+    account_removed: 'removed a way to pay',
+  },
+  order: (no: string) => `Order ${no}`,
+  // Inside a sentence.
+  theOrder: (no: string) => `order ${no}`,
+  by: (method: string) => `By ${method}`,
+  fromTo: (before: string, after: string) => `${before} to ${after}`,
+  menuPrize: 'From the menu',
+} as const;
+
+/** "GCash ending 4821". */
+export const accountWithEnding = (name: string, ending: string) => `${name} ending ${ending}`;
+
+/** The rows behind an order's money, on its panel. */
+export const orderPaymentWords = {
+  title: 'Money on this order',
+  paid: 'Paid',
+  photo: 'From a payment photo',
+  copied: 'From before we kept each payment',
+  bySupport: 'By Smart App PH',
+  cause: {
+    smaller_order: 'The order got smaller',
+    cancelled: 'The order was cancelled',
+  } satisfies Record<GiveBackCause, string>,
+  gaveBack: 'Given back',
+} as const;
+
+/** Lines whose amount is shown big, beside the words. */
+export function activityAmount(line: ActivityLine): number | null {
+  switch (line.kind) {
+    case 'give_back':
+    case 'photo_approved':
+      return line.amount;
+    case 'cancelled':
+      return line.amount > 0 ? line.amount : null;
+    default:
+      return null;
+  }
+}
