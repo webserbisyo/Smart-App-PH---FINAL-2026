@@ -291,7 +291,7 @@ export function BasketPanel({ onBrowse }: BasketPanelProps) {
           {/* Lines that can't be ordered sit on top with one Remove (T127). */}
           <FlaggedBanner basket={basket} rows={flaggedRows} />
 
-          <ul className="flex flex-col divide-y divide-border/70">
+          <ul aria-label={words.basket.title} className="flex flex-col divide-y divide-border/70">
             {rows.map((row) => (
               <li key={row.identity} className="py-3 first:pt-0">
                 <BasketLine row={row} basket={basket} onEdit={handleEdit} />
