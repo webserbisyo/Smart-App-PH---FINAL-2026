@@ -281,7 +281,7 @@ function ChoicesBody({
                         <CheckboxGroupItem
                           value={o.id}
                           disabled={(o.soldOut && !chosen.includes(o.id)) || atMax}
-                          className="flex size-5 items-center justify-center rounded-md"
+                          className="flex size-5 items-center justify-center rounded-sm"
                         >
                           <span>{o.name}</span>
                           <span className="ml-auto text-xs font-semibold text-muted-foreground">

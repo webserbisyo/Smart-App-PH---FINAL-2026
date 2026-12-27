@@ -67,6 +67,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 import { copyText } from '@smartapp/ui/lib/copy-text';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { useStepBack } from '@/app/back';
 import { Notice } from '@/app/notice';
@@ -271,14 +272,14 @@ function SavedStart({ shop }: { shop: PublicShop }) {
   );
   const pending = plan.kind === 'resend' || plan.kind === 'expired' ? plan.saved : null;
   // "+ Schedule" on a Calendar day (T190) starts a fresh order for later on that day.
-  const { day: startDay } = useSearch({ strict: false });
+  const { day: startDay, from: startFrom } = useSearch({ strict: false });
   const laterType = shop.storefront.orderTypes.includes('pickup') ? 'pickup' : 'delivery';
   const canLater =
     shop.storefront.orderTypes.includes('pickup') ||
     shop.storefront.orderTypes.includes('delivery');
   const [start, setStart] = React.useState<ComposerStart>(() => {
     if (plan.kind === 'fresh') {
-      return startDay && canLater ? scheduledStart(startDay, laterType) : freshStart();
+      return startDay && canLater ? scheduledStart(startDay, laterType, startFrom) : freshStart();
     }
     const { saved } = plan;
     const keep = plan.kind !== 'restore' || plan.keepKey;
@@ -916,6 +917,7 @@ function Composer({
                 loading={schedule.isPending}
                 today={today}
                 startDay={start?.startDay}
+                startFrom={start?.startFrom}
               />
             </section>
           ) : null}
@@ -1063,9 +1065,10 @@ function Composer({
             <div className="shrink-0 border-b px-3 pt-3 pb-2">
               <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />
             </div>
-            <div className="scrollbar-fine min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+            {/* The bottom fades while more waits below, so nobody misses the customer or the note. */}
+            <ScrollHint key={shown} className="min-h-24 px-4 py-4">
               {shown === 'final' ? finalFields : cartStep}
-            </div>
+            </ScrollHint>
             <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
               {totals()}
               {problemList}

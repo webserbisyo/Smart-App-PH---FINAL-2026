@@ -2303,6 +2303,9 @@ export const ordersWords = {
     hintWeek: 'Drag an order to another day or time.',
     parts: { morning: 'Morning', lunch: 'Lunch', afternoon: 'Afternoon', evening: 'Evening' },
     partHours: (from: string, to: string) => `${from} to ${to}`,
+    // The column and the row already say which part of which day; the long one is read out.
+    moreShort: (n: number) => `+${n} more`,
+    showLess: 'Show less',
     morePart: (n: number, part: string) => `+${n} more in the ${part}`,
     moreLunch: (n: number) => `+${n} more at lunch`,
     dayLine: (open: number, done: number, total: string) =>
@@ -3589,6 +3592,7 @@ export const newOrderWords = {
     empty: 'No items yet. Tap an item to add it.',
     remove: (name: string) => `Remove ${name}`,
     edit: (name: string) => `Change ${name}`,
+    editShort: 'Edit',
     qtyLabel: (name: string) => `How many ${name}`,
     less: (name: string) => `One less ${name}`,
     more: (name: string) => `One more ${name}`,

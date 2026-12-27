@@ -44,6 +44,7 @@ import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { groupByStage } from '../board-columns.js';
 import { Board } from '../board.js';
+import { CalendarSkeleton } from '../calendar-skeleton.js';
 import { matchesFilter } from '../list-groups.js';
 import { ListView } from '../list-view.js';
 import { OrderPanel, type PanelTab } from '../order-panel.js';
@@ -417,7 +418,7 @@ export function OrdersScreen() {
         )}
       >
         {view === 'bookings' && sf ? (
-          <React.Suspense fallback={<Skeleton className="h-160 w-full rounded-xl md:h-176" />}>
+          <React.Suspense fallback={<CalendarSkeleton />}>
             <BookingsView
               slug={shop.slug}
               today={today}

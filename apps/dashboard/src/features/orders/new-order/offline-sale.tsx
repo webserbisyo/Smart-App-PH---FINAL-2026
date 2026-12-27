@@ -43,6 +43,7 @@ import {
   ThermalReceiptCard,
   type ThermalReceiptItem,
 } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { useStepBack } from '@/app/back';
 import { Notice } from '@/app/notice';
@@ -524,9 +525,9 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
             <div className="shrink-0 border-b px-3 pt-3 pb-2">
               <StepBar step={shown} final="charge" canMove={hasItems} subs={subs} onStep={goTo} />
             </div>
-            <div className="scrollbar-fine min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+            <ScrollHint key={shown} className="min-h-24 px-4 py-4">
               {shown === 'final' ? chargeStep : cartStep}
-            </div>
+            </ScrollHint>
             <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
               {problemNotice}
               {primary('h-11 w-full text-base font-semibold')}

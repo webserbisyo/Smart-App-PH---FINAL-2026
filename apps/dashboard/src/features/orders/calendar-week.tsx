@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   CheckIcon,
   ChevronDownIcon,
+  ChevronUpIcon,
   ChevronRightIcon,
   ClipboardListIcon,
   PlusIcon,
@@ -150,7 +151,12 @@ export function WeekBoard({
   const hold = (next: Cells) => setHeld({ cells: next, base: grouped });
   // Cells showing every order, and yesterday when Show was tapped.
   const [unfolded, setUnfolded] = React.useState<ReadonlySet<string>>(() => new Set());
-  const unfold = (key: string) => setUnfolded((prev) => new Set(prev).add(key));
+  const toggle = (key: string) =>
+    setUnfolded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
 
   const find = (id: string) => {
     for (const list of Object.values(grouped)) {
@@ -260,7 +266,7 @@ export function WeekBoard({
                     day={day}
                     today={today}
                     orders={facts.byDay.get(day) ?? []}
-                    onShow={() => unfold(day)}
+                    onShow={() => toggle(day)}
                   />
                 );
               }
@@ -287,6 +293,7 @@ export function WeekBoard({
                     busy={dayBusy(rules, facts, day, busiest)}
                     onOpenDay={onOpenDay}
                     onWhatToMake={onWhatToMake}
+                    onHide={day < today && days.includes(today) ? () => toggle(day) : undefined}
                   />
                   {parts.map(({ part }) => {
                     const id = cellId(day, part);
@@ -308,7 +315,7 @@ export function WeekBoard({
                         }
                         closedWord={closed && count === 0 && part === parts[0]?.part}
                         open={unfolded.has(id)}
-                        onOpenCell={() => unfold(id)}
+                        onToggle={() => toggle(id)}
                         dropping={target === id && origin !== id}
                         canDrag={online}
                         activeId={activeId}
@@ -383,6 +390,7 @@ function DayCell({
   busy,
   onOpenDay,
   onWhatToMake,
+  onHide,
 }: {
   day: string;
   today: string;
@@ -391,6 +399,8 @@ function DayCell({
   busy: ReturnType<typeof dayBusy>;
   onOpenDay: (date: string) => void;
   onWhatToMake: (date: string) => void;
+  // Yesterday, once it was opened with Show: folds it back to one line.
+  onHide?: (() => void) | undefined;
 }) {
   const chip = dayChipLabel(day, today);
   const long = dayLong(day);
@@ -427,6 +437,17 @@ function DayCell({
           {W.whatToMake}
         </Button>
       ) : null}
+      {onHide ? (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onHide}
+          className="h-11 gap-1 px-1.5 font-semibold text-primary md:h-8"
+        >
+          {ordersWords.list.old.hide}
+          <ChevronUpIcon aria-hidden="true" />
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -441,7 +462,7 @@ function Cell({
   bookable,
   closedWord,
   open,
-  onOpenCell,
+  onToggle,
   dropping,
   canDrag,
   activeId,
@@ -457,18 +478,19 @@ function Cell({
   bookable: boolean;
   closedWord: boolean;
   open: boolean;
-  onOpenCell: () => void;
+  onToggle: () => void;
   dropping: boolean;
   canDrag: boolean;
   activeId: string | null;
   onOpen: (order: BoardOrder) => void;
-  onSchedule: (date: string) => void;
+  onSchedule: (date: string, part: DayPart) => void;
 }) {
   const long = dayLong(day);
   const word = W.parts[part];
   // The card in hand always shows in the cell it is over, also past the fourth place.
   const shown = open ? orders : orders.filter((o, i) => i < CELL_MAX || o.id === activeId);
   const more = orders.length - shown.length;
+  const folds = more > 0 || (open && orders.length > CELL_MAX);
   const minutes = clockOf(now);
   // Above the first order still ahead, or under the last one.
   const ahead = shown.findIndex((o) => clockOf(o.dueAt) >= minutes);
@@ -509,31 +531,52 @@ function Cell({
           );
         })}
         {nowAt === shown.length ? <NowLine now={now} className="px-1" /> : null}
-        {more > 0 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onOpenCell}
-            className="h-11 gap-1 text-sm font-semibold text-primary md:h-9"
-          >
-            {part === 'lunch' ? W.moreLunch(more) : W.morePart(more, word.toLowerCase())}
-            <ChevronDownIcon aria-hidden="true" />
-          </Button>
-        ) : null}
         {closedWord ? (
           <p className="flex flex-1 items-center px-1 text-sm text-muted-foreground">{W.closed}</p>
         ) : null}
-        {orders.length === 0 && bookable ? (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={W.bookAria(long, word.toLowerCase())}
-            title={W.bookAria(long, word.toLowerCase())}
-            onClick={() => onSchedule(day)}
-            className="h-auto min-h-10 w-full flex-1 text-muted-foreground/60 hover:text-primary"
-          >
-            <PlusIcon aria-hidden="true" />
-          </Button>
+        {/* The last row of every part: more or less of its orders, and + to book one more (also when it
+            already has customers). The + takes whatever room is left, so it is easy to hit. */}
+        {folds || bookable ? (
+          <div className="flex min-h-10 flex-1 items-stretch gap-1">
+            {folds ? (
+              <Button
+                type="button"
+                variant="ghost"
+                aria-expanded={open}
+                aria-label={
+                  open
+                    ? W.showLess
+                    : part === 'lunch'
+                      ? W.moreLunch(more)
+                      : W.morePart(more, word.toLowerCase())
+                }
+                onClick={onToggle}
+                className="h-11 min-w-0 flex-1 gap-1 px-2 text-sm font-semibold text-primary md:h-9"
+              >
+                <span className="truncate">{open ? W.showLess : W.moreShort(more)}</span>
+                {open ? (
+                  <ChevronUpIcon aria-hidden="true" />
+                ) : (
+                  <ChevronDownIcon aria-hidden="true" />
+                )}
+              </Button>
+            ) : null}
+            {bookable ? (
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={W.bookAria(long, word.toLowerCase())}
+                title={W.bookAria(long, word.toLowerCase())}
+                onClick={() => onSchedule(day, part)}
+                className={cn(
+                  'text-muted-foreground/60 hover:text-primary',
+                  folds ? 'h-11 w-11 shrink-0 md:h-9' : 'h-auto min-h-10 flex-1',
+                )}
+              >
+                <PlusIcon aria-hidden="true" />
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </KanbanColumnContent>
     </KanbanColumn>
