@@ -50,6 +50,23 @@ async function openOrderChat(page: Page) {
   }).toPass({ timeout: 15_000 });
 }
 
+// Checkout opens with one button per order type (T220). Walk-in and pickup for now need one tap; delivery and
+// anything booked open the "How and where" sheet on that type.
+async function chooseHow(page: Page, type: 'Walk-in' | 'Pickup' | 'Delivery') {
+  await page
+    .getByRole('group', { name: 'How you’ll get it' })
+    .getByRole('button', { name: type })
+    .click({ timeout: 20_000 });
+}
+
+// The basket lines only: "Goes well with" is a list too.
+function basketLines(page: Page) {
+  return page
+    .getByRole('dialog', { name: 'Your basket' })
+    .getByRole('list', { name: 'Your basket' })
+    .getByRole('listitem');
+}
+
 async function layoutProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
@@ -104,7 +121,7 @@ test.describe('scenarios (dev server, ?mock=)', () => {
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Your basket' });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('listitem')).toHaveCount(3);
+    await expect(basketLines(page)).toHaveCount(3);
     if (isMobile) await expect(page.locator('[data-slot="storefront-dock"]')).toBeVisible();
     expect(problems).toEqual([]);
   });
@@ -135,9 +152,9 @@ test.describe('remembered on the phone', () => {
       .getByRole('button', { name: /^Remove / })
       .first()
       .click();
-    await expect(sheet.getByRole('listitem')).toHaveCount(2);
+    await expect(basketLines(page)).toHaveCount(2);
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(sheet.getByRole('listitem')).toHaveCount(3);
+    await expect(basketLines(page)).toHaveCount(3);
     await page.goto(urlFor('dev', '/kanto-smash'));
     await expect(page.getByRole('button', { name: /^Basket, 3 items/ })).toBeVisible({
       timeout: 15_000,
@@ -582,11 +599,10 @@ test.describe('basket (T08)', () => {
     await page.goto(urlFor('dev', '/kanto-smash/menu?now=2026-10-25T12:00:00%2B08:00'));
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
 
-    // Switch to walk-in
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-walk_in"]').click();
-    await page.locator('#how-where-save').click();
-    await expect(page.locator('#how-where-save')).not.toBeVisible({ timeout: 10_000 });
+    // Walk-in is one tap while the shop is open: no sheet, and Change takes the buttons' place.
+    await chooseHow(page, 'Walk-in');
+    await expect(page.locator('#checkout-change-location')).toBeVisible();
+    await expect(page.locator('#how-where-save')).toHaveCount(0);
 
     // Fill customer info
     await page.locator('#checkout-name').fill('Juan dela Cruz');
@@ -628,9 +644,8 @@ test.describe('basket (T08)', () => {
     // Sunday noon, shop open: a closed shop can't take the order.
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
 
-    // Switch to delivery
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-delivery"]').click();
+    // Delivery opens the sheet at the address
+    await chooseHow(page, 'Delivery');
     await page.locator('#rider-address').fill('123 Kalayaan Ave');
     await page.locator('#rider-landmark').fill('Near Barangay Hall');
     await page.locator('#how-where-save').click();
@@ -671,9 +686,8 @@ test.describe('basket (T08)', () => {
     // Sunday noon, shop open: a closed shop can't take the order.
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
 
-    // Switch to delivery
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-delivery"]').click();
+    // Delivery opens the sheet at the address
+    await chooseHow(page, 'Delivery');
     await page.locator('#rider-address').fill('123 Kalayaan Ave');
     await page.locator('#rider-landmark').fill('Near Barangay Hall');
     await page.locator('#how-where-save').click();
@@ -709,8 +723,7 @@ test.describe('basket (T08)', () => {
     });
     await page.goto(urlFor('dev', '/kanto-smash/checkout'));
 
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-delivery"]').click();
+    await chooseHow(page, 'Delivery');
 
     // Input coordinates near Makati within range (14.5547, 121.0244)
     await page.locator('#maps-link-input').fill('https://maps.google.com/?q=14.5547,121.0244');
@@ -970,8 +983,7 @@ test.describe('scheduling (O6)', () => {
     await page.goto(urlFor('dev', `/lola-remy/menu${now}`));
     await page.goto(urlFor('dev', `/lola-remy/checkout${now}`));
 
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-pickup"]').click();
+    await chooseHow(page, 'Pickup');
     const sheet = page.getByRole('dialog', { name: 'How and where' });
     await expect(page.locator('#when-asap')).toBeDisabled();
     await expect(sheet.getByText(/needs 2 days’ notice/).first()).toBeVisible();
@@ -1032,8 +1044,9 @@ test.describe('scheduling (O6)', () => {
       );
     });
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
+    // Pickup for now is one tap; Change opens the sheet to book a time.
+    await chooseHow(page, 'Pickup');
     await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-pickup"]').click();
     await expect(page.locator('#when-asap')).toBeEnabled();
     await page.locator('label[for="when-schedule"]').click();
     const sheet = page.getByRole('dialog', { name: 'How and where' });
@@ -1125,9 +1138,7 @@ test.describe('A member changes their own details (T217)', () => {
     await page.goto(
       urlFor('dev', '/kanto-smash/checkout?as=member&now=2026-10-25T12:00:00%2B08:00'),
     );
-    await page.locator('#checkout-change-location').click({ timeout: 20_000 });
-    await page.locator('label[for="how-pickup"]').click();
-    await page.locator('#how-where-save').click();
+    await chooseHow(page, 'Pickup');
     await page.locator('#checkout-edit-details').click();
     await expect(page.locator('#checkout-keep')).toHaveCount(0);
     await page.locator('#checkout-name').fill('Juan M. Reyes');
