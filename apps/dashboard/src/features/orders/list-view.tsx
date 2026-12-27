@@ -757,7 +757,7 @@ function DaySection({
   );
 }
 
-function ListSkeleton() {
+export function ListSkeleton() {
   return (
     <div className="flex flex-col gap-3" aria-hidden="true">
       <Skeleton className="h-11 w-full rounded-2xl" />

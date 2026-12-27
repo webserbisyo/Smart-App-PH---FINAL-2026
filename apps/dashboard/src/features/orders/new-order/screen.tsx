@@ -2,12 +2,15 @@ import * as React from 'react';
 import { Link, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
   ArrowRightIcon,
+  BanknoteIcon,
   CircleAlertIcon,
   CirclePauseIcon,
   HistoryIcon,
   LockIcon,
   PackageOpenIcon,
   PlusIcon,
+  ShoppingBasketIcon,
+  StampIcon,
   UserRoundPlusIcon,
   WifiOffIcon,
 } from 'lucide-react';
@@ -27,6 +30,7 @@ import {
   type OwnerOrderCreated,
   type PublicShop,
   type Quote,
+  startWords,
 } from '@smartapp/core';
 import {
   browserTabId,
@@ -77,6 +81,7 @@ import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { receiptLink } from '@/app/orders/print-ticket';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { StartPage } from '@/app/start-page';
 import { useShop } from '@/app/shop';
 import { useOfflineSales } from '@/app/offline/offline-context';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -216,22 +221,31 @@ export function EditOrderScreen() {
   return <ShopGate key={detail.data.id} shop={shop.data} editing={detail.data} />;
 }
 
+const SELL_ICONS = [ShoppingBasketIcon, BanknoteIcon, StampIcon] as const;
+
 function ShopGate({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | null }) {
   const { kind } = useShop();
   if (shop.catalog.items.length === 0) {
     const catalogName = words.screens.catalog.title(kind);
     return (
-      <PageEmpty
-        variant="box"
-        icon={<PackageOpenIcon />}
-        title={W.items.emptyTitle}
-        description={W.items.emptyBody}
+      <StartPage
+        picture="sell"
+        page={words.nav.newOrder}
+        title={startWords.sell.title}
+        body={startWords.sell.body}
+        steps={startWords.sell.steps}
+        icons={SELL_ICONS}
         action={
-          <Button className="h-11 md:h-9" nativeButton={false} render={<Link to="/catalog" />}>
+          <Button
+            className="h-11 gap-2 font-bold"
+            nativeButton={false}
+            render={<Link to="/catalog" />}
+          >
+            <PackageOpenIcon aria-hidden="true" />
             {W.items.openMenu(catalogName)}
           </Button>
         }
-        className="m-4 md:m-6"
+        className="p-4 md:p-6"
       />
     );
   }

@@ -47,8 +47,11 @@ export default function ProgressChart({ progress, goal, selected, onPick }: Prog
   });
 
   return (
-    <figure className="flex flex-col gap-1">
-      <ChartContainer config={config} className="aspect-auto h-40 w-full md:h-44">
+    <figure className="flex flex-1 flex-col gap-1">
+      <ChartContainer
+        config={config}
+        className="aspect-auto h-40 w-full md:h-44 lg:h-auto lg:min-h-44 lg:flex-1"
+      >
         <BarChart
           accessibilityLayer
           data={data}

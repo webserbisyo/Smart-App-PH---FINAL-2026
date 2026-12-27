@@ -8,9 +8,10 @@ export const HOME_REFRESH_MS = 15_000;
 // The 7 or 30 days change slowly; 5 minutes is fresh enough.
 export const HOME_TRENDS_STALE_MS = 5 * 60_000;
 
-export function useHome() {
+export function useHome({ enabled = true }: { enabled?: boolean } = {}) {
   const { ownerHome } = useAdapters();
   return useQuery({
+    enabled,
     queryKey: ownerHomeQk.summary(),
     queryFn: () => ownerHome.getHome(),
     refetchInterval: HOME_REFRESH_MS,

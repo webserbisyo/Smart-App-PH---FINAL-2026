@@ -1463,7 +1463,7 @@ export const words = {
       phone_in_use: 'This number is already used by another member. Use your own number.',
       slot_unavailable: "That time isn't open. Pick another.",
       stamps_insufficient: 'Not enough stamps yet. Keep ordering to fill your card.',
-      preview_expired: 'This preview link expired. Open a new preview from the Editor.',
+      preview_expired: 'This preview link expired. Open a new preview from My App.',
       thread_rate_limited: 'Too many messages. Wait a minute and try again.',
       not_found: 'We could not find it. It may have been removed.',
       invalid_transition: 'This order already moved on. Refresh to see its status.',
@@ -1872,7 +1872,6 @@ export const catalogWords = {
   versionCount: (count: number) => `${count} ${count === 1 ? 'version' : 'versions'}`,
   noFilterMatch: 'Nothing here right now. Pick another filter.',
   showAll: 'Show all',
-  emptyItemsHint: 'Add your first one, or start with samples you can edit later.',
   loadFailed: 'We could not load this page.',
   itemNotFound: 'This item is gone',
   itemNotFoundHint: 'It may have been deleted. Go back to see the rest.',
@@ -2966,8 +2965,8 @@ export const ordersWords = {
     memberStamps: (have: number, goal: number) => `Member ${have}/${goal}`,
   },
   states: {
-    emptyBoard: 'No orders yet. New orders show here as soon as customers place them.',
-    emptyBoardTitle: 'No orders yet',
+    emptyBoard: 'New orders show here as soon as customers place them.',
+    emptyTodayTitle: 'No orders yet today',
     noMatches: 'No orders match',
     clearFilters: 'Clear filters',
     // A Board search also looks through earlier and finished orders (T126).
@@ -3771,7 +3770,7 @@ export const membersWords = {
   stats: {
     label: 'Members at a glance',
     members: 'Members',
-    joined: (n: number) => (n > 0 ? `+${n} in 30 days` : 'None new in 30 days'),
+    joined: (n: number) => (n > 0 ? `${n} new in 30 days` : 'None new in 30 days'),
     ready: 'Rewards ready',
     readyNote: (n: number) => (n > 0 ? 'Use them at the counter' : 'None waiting'),
     almost: 'Almost there',
@@ -3810,7 +3809,6 @@ export const membersWords = {
     body: 'Show your join QR at the counter.',
     see: 'See guests',
   },
-  insightsEmpty: 'Your numbers show here once your first member joins.',
   pick: 'Pick a member',
   pickHint: 'Their stamp card, notes and orders show here.',
   // Member sales, the week ring, Top suki and the feed (T63).
@@ -3828,7 +3826,7 @@ export const membersWords = {
   },
   week: {
     title: 'Stamps this week',
-    of: (n: number) => `of ${n} last week`,
+    of: (n: number, now: number) => (now >= n ? `${n} last week` : `of ${n} last week`),
     hint: (left: number) =>
       left > 0 ? `${left} more to beat last week` : 'You beat last week. Nice work.',
     firstWeek: 'Last 7 days',
@@ -4304,7 +4302,7 @@ export const settingsWords = {
   title: 'Settings',
   sections: 'Settings sections',
   groups: { shop: 'Your shop', you: 'You', plan: 'Smart App' },
-  elsewhere: 'The look of your shop, the stamp card and Busy live in Editor, Members and Orders.',
+  elsewhere: 'The look of your shop, the stamp card and Busy live in My App, Members and Orders.',
   unsaved: 'Unsaved changes',
   unsavedShort: 'Unsaved',
   discard: 'Discard',
@@ -4369,7 +4367,7 @@ export const settingsWords = {
     app: 'Get the app',
   },
   lines: {
-    shop: 'The facts customers use to find and reach you. Your look and words are in the Editor.',
+    shop: 'The facts customers use to find and reach you. Your look and words are in My App.',
     hours: 'When customers can order. Busy and Pause are on the Orders page.',
     ordering:
       "How customers can order and how far ahead. The Orders page's Order times opens this same form.",
@@ -5218,13 +5216,14 @@ export const homeWords = {
     steps: {
       items: { title: 'Add 5 items', hint: (n: number) => `${Math.min(n, 5)} of 5 added` },
       look: { title: 'Logo and colour', hint: () => 'Customers know it’s you' },
-      hours: { title: 'Opening hours', hint: () => 'So customers know when to order' },
+      hours: { title: 'Opening hours', hint: () => 'When people can order' },
       payments: { title: 'How customers pay', hint: () => 'GCash, Maya, cash' },
       stamp_card: { title: 'Turn on the stamp card', hint: () => 'Members come back for it' },
       alerts: { title: 'Get order alerts on your phone', hint: () => 'So no order waits unseen' },
       first_order: { title: 'Get your first order', hint: () => 'Share your link or the QR' },
     },
     go: 'Open',
+    next: 'Do this next',
     doneAria: 'Done',
     todoAria: 'Not done yet',
   },
@@ -5464,7 +5463,12 @@ export const homeWords = {
   },
   empty: {
     title: 'Your numbers start here',
-    body: 'Share your shop link. Sales, best sellers and busy hours fill in as orders come in.',
+    body: 'Share your shop link. This page fills itself in as orders come in.',
+    steps: [
+      { title: 'What needs you', body: 'A payment to check, an order that is late.' },
+      { title: 'Sales today', body: 'Cash, GCash and Maya, each on its own line.' },
+      { title: 'Your best sellers', body: 'With photos, for any day you pick.' },
+    ],
   },
   states: {
     errorTitle: 'Couldn’t load Home.',
@@ -6093,7 +6097,7 @@ export const editorWords = {
     frameTitle: 'Live preview of your shop',
   },
   load: {
-    error: 'Couldn’t open the Editor.',
+    error: 'Couldn’t open My App.',
     tryAgain: 'Try again',
   },
   saveFailed: 'Couldn’t save your change. We kept it here and will try again.',
@@ -6176,7 +6180,7 @@ export const signupWords = {
     facebookPlaceholder: 'facebook.com/yourshop',
     facebookHelp: 'Helps us check your shop faster.',
     colour: 'Pick a colour',
-    colourHelp: 'Your app takes this colour. You can change it later in Editor.',
+    colourHelp: 'Your app takes this colour. You can change it later in My App.',
     colourName: (n: number) => `Colour ${n}`,
     password: 'Make a password',
     passwordHelp: 'At least 8 characters. You log in with your email and this.',
@@ -7558,8 +7562,65 @@ export const samplesWords = {
   start: (days: number) => `Start ${days} days free`,
 };
 
-// A page before it has anything in it: what it will do and the first steps.
+export interface StartStep {
+  title: string;
+  body: string;
+}
+
+// A page before its first order, member or item: what it will do, in three steps, beside an example of it.
 export const startWords = {
+  example: 'Example',
+  exampleOf: (page: string) => `An example of ${page} once it fills up`,
+  orders: {
+    title: 'Your orders land here',
+    body: 'Share your shop once. Every order then shows here by itself.',
+    steps: [
+      { title: 'A customer orders', body: 'In your app. You type nothing.' },
+      { title: 'Your phone rings', body: 'Even when the dashboard is closed.' },
+      { title: 'Tap to move it along', body: 'They see each step on their phone.' },
+    ],
+    share: 'Share my shop',
+    own: 'Make one yourself',
+  },
+  messages: {
+    title: 'Payment photos come here',
+    body: 'Every order has its own chat, so nothing gets lost in Messenger.',
+    steps: [
+      { title: 'They send a photo', body: 'Of the GCash or Maya payment.' },
+      { title: 'You check the amount', body: 'It sits right beside the order.' },
+      { title: 'Tap Approve', body: 'The customer knows right away.' },
+    ],
+  },
+  insights: {
+    title: 'See who comes back',
+    body: 'This page fills in once your first member joins.',
+    steps: [
+      { title: 'Who is new', body: 'And who already ordered twice.' },
+      { title: 'Who is close to a prize', body: 'One more visit fills their card.' },
+      { title: 'Who has gone quiet', body: 'So you can invite them back.' },
+    ],
+  },
+  members: {
+    label: 'Your member list',
+  },
+  items: {
+    title: (catalog: string) => `Build your ${catalog.toLowerCase()}`,
+    body: 'Customers can order as soon as the first item is in.',
+    steps: [
+      { title: 'Add a photo', body: 'From your phone. We crop it for you.' },
+      { title: 'Name it and set the price', body: 'Sizes and add-ons can wait.' },
+      { title: 'It shows in your app', body: 'Change it any time.' },
+    ],
+  },
+  sell: {
+    title: 'Sell at the counter',
+    body: 'Add your items first. Then every one is a photo you can tap.',
+    steps: [
+      { title: 'Tap what they buy', body: 'The total adds itself up.' },
+      { title: 'Pick how they pay', body: 'Cash shows the change.' },
+      { title: 'Give the stamp', body: 'Members get it on the same screen.' },
+    ],
+  },
   categories: {
     title: 'Group your items',
     body: 'Customers tap a group instead of scrolling a long list.',

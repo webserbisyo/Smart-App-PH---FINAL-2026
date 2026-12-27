@@ -454,7 +454,7 @@ export function MembersScreen() {
         actions={
           isPhone ? undefined : (
             <>
-              <span className="hidden xl:inline-flex">{statusChip}</span>
+              <span className="hidden 2xl:inline-flex">{statusChip}</span>
               <Button
                 variant="outline"
                 className="h-11 gap-2 font-bold md:h-10"
@@ -462,7 +462,7 @@ export function MembersScreen() {
               >
                 <QrCodeIcon aria-hidden="true" />
                 {/* A tablet's top row has room for the icon only. */}
-                <span className="max-lg:sr-only">{W.shareJoin}</span>
+                <span className="max-xl:sr-only">{W.shareJoin}</span>
               </Button>
               <Button
                 className="h-11 gap-2 font-bold md:h-10"

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { QrCodeIcon, SparklesIcon, WifiOffIcon } from 'lucide-react';
+import { BanknoteIcon, QrCodeIcon, ShieldCheckIcon, TrophyIcon, WifiOffIcon } from 'lucide-react';
 import { errorWords, formatClock, homeWords, words } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -14,7 +14,8 @@ import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
-import { PageEmpty, PageError } from '@/app/page-state';
+import { PageError } from '@/app/page-state';
+import { StartPage } from '@/app/start-page';
 import { useShareShop } from '@/app/shell/share-shop';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -237,17 +238,21 @@ function PeriodError({
   );
 }
 
-/** A new shop's first day: one calm card instead of empty charts. */
+const FIRST_DAY_ICONS = [ShieldCheckIcon, BanknoteIcon, TrophyIcon] as const;
+
+/** A new shop's first day: what this page will show, beside an example of it, instead of empty charts. */
 function FirstDay() {
   const share = useShareShop();
   return (
-    <PageEmpty
-      variant="box"
-      icon={<SparklesIcon className="size-8 text-muted-foreground" />}
+    <StartPage
+      picture="home"
+      page={words.screens.home.title}
       title={W.empty.title}
-      description={W.empty.body}
+      body={W.empty.body}
+      steps={W.empty.steps}
+      icons={FIRST_DAY_ICONS}
       action={
-        <Button className="h-11 gap-1.5 md:h-9" onClick={() => share()}>
+        <Button className="h-11 gap-1.5" onClick={() => share()}>
           <QrCodeIcon aria-hidden="true" />
           {W.hello.shareShop}
         </Button>
