@@ -471,6 +471,16 @@ Shared by Stamp card, News, New order and Menu. All are on `/kit/dashboard`.
 
 `ImageUploadRow` has a `cover` look (T200): the photo at full width with its buttons on it.
 
+## Dashboard choice pages (T221)
+
+Built from installed parts (Toggle Group, Scroller, Avatar, Alert Dialog, Responsive Sheet); no new install.
+
+| Part                                             | What it is                                                                                       | Used on                               |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `apps/dashboard/src/app/number-tiles.tsx`        | A row of number tiles that filter a list: tinted icon, number, word; one swipeable line on phone | Menu › Add-ons, Menu › Variants       |
+| `apps/dashboard/src/app/item-pic.tsx`            | An item's photo at any size, its initials when there is none                                     | Add-ons, Variants                     |
+| `apps/dashboard/src/features/catalog/try-it.tsx` | A set as the customer sees it; a tap moves the price                                             | Add-ons and Variants, the picked side |
+
 ## Blocks
 
 | Block        | Command                                                             | Lives in                                                                                                                                                    | Added |

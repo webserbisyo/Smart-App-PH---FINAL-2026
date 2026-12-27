@@ -8,12 +8,12 @@ import {
   ChevronUpIcon,
   ChevronDownIcon,
   WifiOffIcon,
-  FolderIcon,
 } from 'lucide-react';
 import {
   CATEGORY_ICON_STYLES,
   catalogWords,
   errorWords,
+  startWords,
   type Category,
   type CategoryIconStyle,
 } from '@smartapp/core';
@@ -36,10 +36,11 @@ import { Sortable, SortableItem, SortableItemHandle } from '@smartapp/ui/compone
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { Notice } from '@/app/notice';
-import { PageEmpty, PageError } from '@/app/page-state';
+import { PageError } from '@/app/page-state';
 
 import { CatalogPhoto } from '../catalog-photo.js';
 import { PhoneAddButton } from '../phone-add-button.js';
+import { ReadyCategories } from '../ready-categories.js';
 import { shopIconStyle } from '@/app/catalog/icon-style';
 import { useCatalogTabs } from '../tabs.js';
 import { CategorySheet } from '@/app/catalog/category-sheet';
@@ -96,6 +97,10 @@ export function CatalogCategoriesScreen() {
     }
   }
 
+  // A shop that starts from nothing keeps the ready-made groups in view while it adds the first few.
+  const none = !catsLoading && !catsError && categories.length === 0;
+  const [starting, setStarting] = React.useState(none);
+  if (none && !starting) setStarting(true);
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [selectedCat, setSelectedCat] = React.useState<Category | null>(null);
   const [isReordering, setIsReordering] = React.useState(false);
@@ -276,18 +281,10 @@ export function CatalogCategoriesScreen() {
             onRetry={() => void refetchCats()}
           />
         ) : categories.length === 0 ? (
-          <PageEmpty
-            variant="box"
-            icon={<FolderIcon />}
-            title={catalogWords.emptyCategories}
-            description={catalogWords.categoriesHint}
-            action={
-              <Button className="h-11 gap-1.5 font-semibold md:h-9" onClick={handleOpenAdd}>
-                <PlusIcon className="size-4" />
-                {catalogWords.addCategory}
-              </Button>
-            }
-          />
+          <div className="flex flex-col items-start gap-1">
+            <h2 className="text-2xl leading-tight font-extrabold">{startWords.categories.title}</h2>
+            <p className="text-muted-foreground">{startWords.categories.body}</p>
+          </div>
         ) : (
           <>
             {/* One list (T200): a laptop always has the drag handles; Reorder adds the arrows, and the handles on a phone. */}
@@ -319,6 +316,14 @@ export function CatalogCategoriesScreen() {
             </p>
           </>
         )}
+        {starting && !catsLoading && !catsError && !isReordering ? (
+          <ReadyCategories
+            categories={categories}
+            iconStyle={iconStyle}
+            disabled={!isOnline}
+            onAdded={setHighlightId}
+          />
+        ) : null}
       </div>
 
       <CategorySheet
@@ -328,7 +333,7 @@ export function CatalogCategoriesScreen() {
         onSaved={(saved) => setHighlightId(saved.id)}
       />
 
-      {categories.length > 0 && !isReordering ? (
+      {!catsLoading && !isReordering ? (
         <PhoneAddButton label={catalogWords.addCategory} onClick={handleOpenAdd} />
       ) : null}
     </div>

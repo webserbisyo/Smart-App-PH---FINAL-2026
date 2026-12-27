@@ -130,6 +130,134 @@ export const VARIANT_DEFAULTS: Record<ShopKind, readonly VariantDefault[]> = {
   ],
 };
 
+// The add-ons a shop can add in one tap. The prices are a first guess the owner changes.
+export interface AddOnDefault {
+  key: string;
+  name: string;
+  min: number;
+  max: number;
+  // Added to the item's price, in centavos.
+  options: readonly { name: string; plus: number }[];
+}
+
+export const ADD_ON_DEFAULTS: Record<ShopKind, readonly AddOnDefault[]> = {
+  food: [
+    {
+      key: 'extras',
+      name: 'Extras',
+      min: 0,
+      max: 3,
+      options: [
+        { name: 'Cheese', plus: 2_000 },
+        { name: 'Egg', plus: 2_000 },
+        { name: 'Bacon', plus: 3_500 },
+      ],
+    },
+    {
+      key: 'sauce',
+      name: 'Sauce',
+      min: 0,
+      max: 2,
+      options: [
+        { name: 'Ketchup', plus: 0 },
+        { name: 'Garlic mayo', plus: 0 },
+        { name: 'Hot sauce', plus: 0 },
+      ],
+    },
+    {
+      key: 'spice',
+      name: 'How spicy?',
+      min: 1,
+      max: 1,
+      options: [
+        { name: 'Not spicy', plus: 0 },
+        { name: 'Mild', plus: 0 },
+        { name: 'Very spicy', plus: 0 },
+      ],
+    },
+    {
+      key: 'drink',
+      name: 'Add a drink',
+      min: 0,
+      max: 1,
+      options: [
+        { name: 'Iced tea', plus: 3_500 },
+        { name: 'Soda in can', plus: 4_500 },
+        { name: 'Bottled water', plus: 2_000 },
+      ],
+    },
+    {
+      key: 'without',
+      name: 'Leave out',
+      min: 0,
+      max: 3,
+      options: [
+        { name: 'No onions', plus: 0 },
+        { name: 'No pickles', plus: 0 },
+        { name: 'No mayo', plus: 0 },
+      ],
+    },
+  ],
+  retail: [
+    {
+      key: 'wrap',
+      name: 'Gift wrap',
+      min: 0,
+      max: 1,
+      options: [
+        { name: 'Box and ribbon', plus: 6_000 },
+        { name: 'Paper bag', plus: 2_000 },
+      ],
+    },
+    {
+      key: 'card',
+      name: 'Message card',
+      min: 0,
+      max: 1,
+      options: [
+        { name: 'Happy birthday', plus: 2_500 },
+        { name: 'Thank you', plus: 2_500 },
+        { name: 'Blank card', plus: 1_500 },
+      ],
+    },
+    {
+      key: 'care',
+      name: 'Finishing',
+      min: 0,
+      max: 2,
+      options: [
+        { name: 'Ironed', plus: 3_000 },
+        { name: 'Shorten the hem', plus: 8_000 },
+      ],
+    },
+  ],
+};
+
+// The groups a new shop can add in one tap; owners can rename, edit or delete them.
+export interface CategoryDefault {
+  name: string;
+  icon: IconKey;
+}
+
+export const CATEGORY_DEFAULTS: Record<ShopKind, readonly CategoryDefault[]> = {
+  food: [
+    { name: 'Best sellers', icon: 'bestseller' },
+    { name: 'Meals', icon: 'rice' },
+    { name: 'Snacks', icon: 'fries' },
+    { name: 'Drinks', icon: 'soda' },
+    { name: 'Coffee', icon: 'coffee' },
+    { name: 'Desserts', icon: 'cake' },
+  ],
+  retail: [
+    { name: 'New in', icon: 'new' },
+    { name: 'Tops', icon: 'tshirt' },
+    { name: 'Bottoms', icon: 'trousers' },
+    { name: 'Dresses', icon: 'dress' },
+    { name: 'Shoes', icon: 'sneakers' },
+    { name: 'Bags', icon: 'backpack' },
+  ],
+};
+
 // The only place that looks at the shop kind.
 export function vocab(kind: ShopKind): ShopVocab {
   return kind === 'retail' ? RETAIL_VOCAB : FOOD_VOCAB;
@@ -1974,6 +2102,77 @@ export const catalogWords = {
   itemShown: (name: string) => `${name} is back on your shop`,
   reorderFailed: 'Could not save the new order. Check your connection and try again.',
   duplicatedCategory: (name: string) => `Copied ${name}`,
+} as const;
+
+// Menu › Add-ons and Variants (T221): one page design for both.
+export const choiceWords = {
+  add: { addOn: 'Add an add-on', variant: 'Add a variant' },
+  intro: {
+    addOn: {
+      title: 'Small extras, bigger orders',
+      line: 'Cheese, sauce, a drink, gift wrap. Make it once, then put it on any item.',
+    },
+    variant: {
+      title: 'One item, many sizes',
+      line: 'Small or large, hot or iced, black or white. Make it once, then pick it on any item.',
+    },
+  },
+  makeOwn: 'Make my own',
+  show: 'Show',
+  tiles: {
+    all: 'All',
+    must: 'Must pick',
+    may: 'Up to them',
+    used: 'On items',
+    unused: 'Not used',
+  },
+  nothingHere: 'Nothing here',
+  // "Must pick 1", "Pick up to 2": short enough for a tag.
+  pick: ({ min, max, options }: { min: number; max: number; options: number }) => {
+    if (min > 0) return min === max ? `Must pick ${min}` : `Must pick ${min} to ${max}`;
+    if (max === 1) return 'Pick 1 or none';
+    return max >= options ? 'Pick any' : `Pick up to ${max}`;
+  },
+  onItems: (n: number) =>
+    n === 0 ? 'Not on any item yet' : `On ${n} ${n === 1 ? 'item' : 'items'}`,
+  itemsWithThis: 'Items with this',
+  pickedOne: 'The picked one',
+  edit: (name: string) => `Edit ${name}`,
+  more: (name: string) => `More for ${name}`,
+  makeCopy: 'Make a copy',
+  delete: 'Delete',
+  variantHint:
+    'To use it on an item, open the item and tap Variants. Each item keeps its own prices.',
+  ready: {
+    title: 'Ready-made, add in one tap',
+    titleFirst: 'Ready-made. Tap one to try it',
+    add: (name: string) => `Add ${name}`,
+    changeLater: 'Change the names and prices anytime after you add it.',
+    added: (name: string) => `${name} added`,
+    addedAddOn: 'Next, choose the items it goes on.',
+    chooseItems: 'Choose items',
+    addedVariant: 'Pick it on any item, then set the prices there.',
+  },
+  tryIt: {
+    label: 'What customers see',
+    title: 'Customers see this. Tap to try it',
+    yourItem: 'Your item',
+    soldOut: 'Sold out',
+    free: 'Free',
+    pickMore: (n: number) => `Pick ${n} more`,
+    add: (price: string) => `Add to basket · ${price}`,
+  },
+  remove: {
+    title: (name: string) => `Delete ${name}?`,
+    addOnUsed: (n: number) => (n === 1 ? '1 item loses it.' : `${n} items lose it.`),
+    keep: 'Keep it',
+    done: (name: string) => `${name} deleted`,
+    undo: 'Undo',
+    back: (name: string) => `${name} is back`,
+    // The set came back but some items did not take it again.
+    backPart: (name: string, n: number) =>
+      `${name} is back, but not on ${n} ${n === 1 ? 'item' : 'items'}. Tap Edit to choose them again.`,
+  },
 } as const;
 
 // The demo's sample receipt picture (T87): never a real app's look, and it says so. Its own export, so
@@ -7354,3 +7553,12 @@ export const samplesWords = {
   readyLine: (days: number) => `Your own link, stamp card and dashboard. ${days} days free.`,
   start: (days: number) => `Start ${days} days free`,
 };
+
+// A page before it has anything in it: what it will do and the first steps.
+export const startWords = {
+  categories: {
+    title: 'Group your items',
+    body: 'Customers tap a group instead of scrolling a long list.',
+    ready: 'Ready-made, add in one tap',
+  },
+} as const;

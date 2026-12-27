@@ -281,6 +281,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [ ] 8. A privacy page per shop is linked from checkout, account and the footer; marketing opt-ins unticked
 - [x] Outside tap closes every dialog, even one opened from another; no strip kept free for scrollbars; a fade above a sheet's Save; page tabs keep the open one in the middle (T219, 2026-12-27)
 - [x] Shop app basket and checkout: tidy lines, the stamp line on top, Goes well with as photos, one tap on Walk-in or Pickup, order beside the steps on a laptop (T220, 2026-12-27)
+- [x] Menu › Add-ons and Variants: one page design with number tiles, item photos, a preview to tap, ready-made sets and Undo; ready-made categories for a new shop (T221, 2026-12-27)
 
 ### 5.3 First paying shop
 
