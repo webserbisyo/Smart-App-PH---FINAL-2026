@@ -1,12 +1,14 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Put, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   SendBillingNoteInputSchema,
   SendBillingPhotoInputSchema,
+  SetPlanNextInputSchema,
   SubmitPlanPaymentInputSchema,
   type Plan,
   type SendBillingNoteInput,
   type SendBillingPhotoInput,
+  type SetPlanNextInput,
   type SubmitPlanPaymentInput,
 } from '@smartapp/core';
 import type { Request } from 'express';
@@ -43,6 +45,14 @@ export class OwnerPlanController {
       { ip: req.ip ?? null, ua: userAgentOf(req.headers['user-agent']) },
       body,
     );
+  }
+
+  /** After the paid days: back to Starter, or keep Pro (T225). */
+  @Put('next')
+  @NotInHelp()
+  @Can('settings:manage')
+  setNext(@Body({ schema: SetPlanNextInputSchema }) body: SetPlanNextInput): Promise<Plan> {
+    return this.plan.setNext(body);
   }
 
   @Post('notes')

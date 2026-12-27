@@ -2074,6 +2074,10 @@ export const planPayments = pgTable(
     voidReason: text('void_reason'),
     voidedAt: timestamp('voided_at', { withTimezone: true, mode: 'string' }),
     voidedBy: uuid('voided_by'),
+    tier: text().default('starter').notNull(),
+    credit: integer().default(0).notNull(),
+    coversFrom: date('covers_from'),
+    tierBefore: text('tier_before'),
   },
   (table) => [
     check('plan_payments_amount_check', sql`amount > 0`),
@@ -2083,12 +2087,19 @@ export const planPayments = pgTable(
       'plan_payments_check2',
       sql`(method = ANY (ARRAY['gcash'::text, 'maya'::text])) OR (recorded_by IS NOT NULL)`,
     ),
+    check('plan_payments_covers', sql`(covers_from IS NULL) OR (covers_from <= covers_until)`),
+    check('plan_payments_credit_check', sql`credit >= 0`),
+    check('plan_payments_credit_on_move', sql`(credit = 0) OR (tier <> 'starter'::text)`),
     check('plan_payments_kept_name', sql`(tenant_id IS NOT NULL) OR (shop_name IS NOT NULL)`),
     check(
       'plan_payments_method_check',
       sql`method = ANY (ARRAY['gcash'::text, 'maya'::text, 'bank'::text, 'cash'::text])`,
     ),
     check('plan_payments_months_check', sql`months = ANY (ARRAY[1, 3, 6])`),
+    check(
+      'plan_payments_moved',
+      sql`(tier_before IS NULL) OR ((tier_before <> tier) AND (status = ANY (ARRAY['approved'::text, 'voided'::text])))`,
+    ),
     check('plan_payments_receipt_no_check', sql`receipt_no ~ '^SA-[0-9]{4}-[0-9]{4,}$'::text`),
     check(
       'plan_payments_reference_check',
@@ -2105,6 +2116,14 @@ export const planPayments = pgTable(
     check(
       'plan_payments_status_check',
       sql`status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'voided'::text])`,
+    ),
+    check(
+      'plan_payments_tier_before_check',
+      sql`tier_before = ANY (ARRAY['starter'::text, 'pro'::text, 'business'::text])`,
+    ),
+    check(
+      'plan_payments_tier_check',
+      sql`tier = ANY (ARRAY['starter'::text, 'pro'::text, 'business'::text])`,
     ),
     check(
       'plan_payments_void_reason_check',
@@ -2721,7 +2740,7 @@ export const shopActivity = pgTable(
     ),
     check(
       'shop_activity_kind_check',
-      sql`kind = ANY (ARRAY['signed_up'::text, 'asked'::text, 'approved'::text, 'payment_sent'::text, 'payment_approved'::text, 'payment_rejected'::text, 'payment_recorded'::text, 'payment_undone'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'closed'::text, 'reopened'::text, 'created_by_admin'::text, 'not_yet'::text, 'payment_voided'::text, 'close_cancelled'::text])`,
+      sql`kind = ANY (ARRAY['signed_up'::text, 'asked'::text, 'approved'::text, 'payment_sent'::text, 'payment_approved'::text, 'payment_rejected'::text, 'payment_recorded'::text, 'payment_undone'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'closed'::text, 'reopened'::text, 'created_by_admin'::text, 'not_yet'::text, 'payment_voided'::text, 'close_cancelled'::text, 'moved_to_pro'::text, 'starter_planned'::text, 'kept_pro'::text, 'back_to_starter'::text])`,
     ),
     check('shop_activity_minutes_check', sql`minutes >= 1`),
     check('shop_activity_note_check', sql`char_length(note) <= 300`),
@@ -3270,6 +3289,10 @@ export const tenants = pgTable(
       .notNull(),
     isTest: boolean('is_test').default(false).notNull(),
     offlineSales: boolean('offline_sales').default(false).notNull(),
+    planTier: text('plan_tier').default('starter').notNull(),
+    proPriceMonthly: integer('pro_price_monthly'),
+    nextTier: text('next_tier'),
+    nextTierFrom: date('next_tier_from'),
   },
   (table) => [
     check('tenants_campaign_check', sql`char_length(campaign) <= 100`),
@@ -3294,8 +3317,26 @@ export const tenants = pgTable(
     check('tenants_facebook_page_check', sql`char_length(facebook_page) <= 200`),
     check('tenants_kind_check', sql`kind = ANY (ARRAY['food'::text, 'retail'::text])`),
     check('tenants_name_check', sql`(char_length(name) >= 1) AND (char_length(name) <= 60)`),
+    check(
+      'tenants_next_tier_check',
+      sql`next_tier = ANY (ARRAY['starter'::text, 'pro'::text, 'business'::text])`,
+    ),
+    check(
+      'tenants_next_tier_down',
+      sql`(next_tier IS NULL) OR ((next_tier = 'starter'::text) AND (plan_tier = 'pro'::text))`,
+    ),
+    check('tenants_next_tier_whole', sql`(next_tier IS NULL) = (next_tier_from IS NULL)`),
     check('tenants_offline_sales_test_only', sql`(NOT offline_sales) OR is_test OR is_demo`),
+    check(
+      'tenants_plan_tier_check',
+      sql`plan_tier = ANY (ARRAY['starter'::text, 'pro'::text, 'business'::text])`,
+    ),
     check('tenants_price_monthly_check', sql`price_monthly >= 100`),
+    check(
+      'tenants_pro_has_price',
+      sql`(plan_tier <> 'pro'::text) OR (pro_price_monthly IS NOT NULL)`,
+    ),
+    check('tenants_pro_price_monthly_check', sql`pro_price_monthly >= 100`),
     check(
       'tenants_slug_check',
       sql`(slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text) AND ((char_length(slug) >= 3) AND (char_length(slug) <= 40))`,

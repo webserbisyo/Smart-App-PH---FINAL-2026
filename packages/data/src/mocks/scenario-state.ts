@@ -33,6 +33,11 @@ export const MOCK_PLAN_STATES = [
   'checking',
   'held',
   'rejected',
+  // T225: a shop that may move to Pro, its payment waiting, on Pro, and on Pro until its paid days end.
+  'pro-open',
+  'pro-checking',
+  'pro',
+  'pro-leaving',
 ] as const;
 export const MOCK_STORAGE_STATES = ['default', 'full'] as const;
 export const DEMO_CUSTOMER_STATES = [

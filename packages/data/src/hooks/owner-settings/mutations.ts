@@ -13,6 +13,7 @@ import type {
   SendBillingPhotoInput,
   ShopFacts,
   StoredFileIdsInput,
+  SetPlanNextInput,
   SubmitPlanPaymentInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
@@ -149,6 +150,16 @@ export function useSubmitPlanPayment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: SubmitPlanPaymentInput) => ownerSettings.submitPlanPayment(input),
+    onSuccess: (plan) => qc.setQueryData(ownerSettingsQk.plan(), plan),
+  });
+}
+
+/** Back to Starter after the paid days, or keep Pro (T225). */
+export function useSetPlanNext() {
+  const { ownerSettings } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SetPlanNextInput) => ownerSettings.setPlanNext(input),
     onSuccess: (plan) => qc.setQueryData(ownerSettingsQk.plan(), plan),
   });
 }

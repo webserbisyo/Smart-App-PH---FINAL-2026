@@ -274,9 +274,12 @@ describe('pushes and owner emails (phase 5)', () => {
       .expect(200);
     await shop.agent.post(`/owner/orders/${placed.orderId}/recall`).send({}).expect(200);
     await dueNow(shop.shopId);
-    const beforeUndo = pushes.sent.length;
+    // This customer's phone only: another test file's push can come due in the same moment.
+    const sentToCustomer = () =>
+      pushes.sent.filter((p) => p.target.endpoint === customer.endpoint).length;
+    const beforeUndo = sentToCustomer();
     await delivery.sendDue();
-    expect(pushes.sent.length).toBe(beforeUndo);
+    expect(sentToCustomer()).toBe(beforeUndo);
     const rows = await outbox(shop.shopId);
     expect(rows.map((r) => [r.kind, r.status])).toEqual([
       ['owner_new_order', 'sent'],

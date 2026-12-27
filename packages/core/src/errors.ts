@@ -72,6 +72,11 @@ export const ErrorCode = [
   'slug_invalid',
   'already_has_shop',
   'not_allowed',
+  // Starter and Pro (T225): a payment is still being checked, the bill or plan moved on, and (Super Admin) a
+  // payment whose days a later move to Pro already used.
+  'plan_payment_waiting',
+  'plan_changed',
+  'plan_void_newer',
   // Settings, storage and plan (owner)
   'storage_full',
   'file_not_image',

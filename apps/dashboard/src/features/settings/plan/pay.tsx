@@ -1,16 +1,14 @@
 import * as React from 'react';
-import { DownloadIcon, SendIcon, WalletIcon, XIcon } from 'lucide-react';
+import { SendIcon, WalletIcon, XIcon } from 'lucide-react';
 import {
   PLAN_MONTH_CHOICES,
-  PLAN_PAY_METHODS,
   billingWords,
   errorWords,
   formatPeso,
-  payQrWords,
   planAmount,
   planCoversUntil,
+  proWords,
   settingsWords,
-  words,
   type Plan,
   type PlanMonths,
   type PlanPayMethod,
@@ -24,28 +22,20 @@ import {
   CardHeader,
   CardTitle,
 } from '@smartapp/ui/components/card';
-import { Field, FieldError, FieldLabel } from '@smartapp/ui/components/field';
-import { Input } from '@smartapp/ui/components/input';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
-import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
-import { saveQr } from '@smartapp/ui/lib/save-qr';
 import { cn } from 'cn';
 import { CHOICE_CHIP } from '@/app/choice-chips';
-import { ImageUploadRow, type UploadedImage } from '@/app/image-upload-row';
-import { orderPhotoSrc } from '@/app/orders/order-photo';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { dayLabel } from '../status.js';
+import { PayMethodPick, ProofFields, SendTo, useProof } from '../pay-parts.js';
 
 const W = settingsWords.plan;
-// A receipt screenshot is kept readable (T65).
-const PROOF_SIDE = 1600;
 
 // Pay 6 months, get 1 free (T92), when the founder has it on.
 const priceOf = (plan: Plan, months: number) =>
@@ -110,7 +100,9 @@ export function PayAheadCard({
     <Card className="shrink-0 py-5">
       <CardHeader className="md:px-5">
         <CardTitle className="text-base font-bold">{calm ? W.aheadTitle : W.payPlan}</CardTitle>
-        {calm ? (
+        {plan.payFor !== plan.name ? (
+          <CardDescription>{proWords.plan.paysFor(W.tier[plan.payFor])}</CardDescription>
+        ) : calm ? (
           <CardDescription>
             {plan.status === 'trial' ? W.trialPayLine : W.aheadLine}
           </CardDescription>
@@ -164,21 +156,13 @@ function usePayment({ plan, now, months, onMonths, onSent }: MonthsProps & { onS
   const action = useAsyncAction();
   const online = useOnlineStatus();
   const [method, setMethod] = React.useState<PlanPayMethod>('gcash');
-  const [reference, setReference] = React.useState('');
-  const [proof, setProof] = React.useState<UploadedImage | null>(null);
-  const [tried, setTried] = React.useState(false);
-
-  // Needed again since T134 (audit S12): the founder checks it, and the same number is refused twice.
-  const refProblem = tried && reference.trim().length < 6 ? W.referenceBad : null;
-  const proofProblem = tried && !proof ? W.proofRequired : null;
+  const proof = useProof();
 
   const send = async () => {
-    setTried(true);
-    if (reference.trim().length < 6 || !proof) return;
+    const shown = proof.check();
+    if (!shown) return;
     try {
-      await action.run(() =>
-        submit.mutateAsync({ months, method, reference: reference.trim(), proofPath: proof.ref }),
-      );
+      await action.run(() => submit.mutateAsync({ months, method, ...shown }));
       notify({ title: W.submitted, tone: 'success' });
       onSent();
     } catch (err) {
@@ -198,59 +182,12 @@ function usePayment({ plan, now, months, onMonths, onSent }: MonthsProps & { onS
       </PayStep>
 
       <PayStep step={2} title={W.sendMoney}>
-        <ToggleGroup
-          aria-label={W.method}
-          value={[method]}
-          onValueChange={(value) => {
-            const next = PLAN_PAY_METHODS.find((m) => m === value[0]);
-            if (next) setMethod(next);
-          }}
-          spacing={2}
-          className="grid w-full grid-cols-2"
-        >
-          {PLAN_PAY_METHODS.map((m) => (
-            <ToggleGroupItem key={m} value={m} className={cn(CHOICE_CHIP, 'h-13 gap-2.5')}>
-              <PayMethodBadge method={m} className="size-9 rounded-lg" />
-              {words.shop.paymentMethod[m]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <PayMethodPick method={method} onMethod={setMethod} />
         <SendTo plan={plan} method={method} amount={priceOf(plan, months)} />
       </PayStep>
 
       <PayStep step={3} title={W.showPaid}>
-        <div className="flex flex-col gap-1.5">
-          <ImageUploadRow
-            id="pay-proof"
-            kind="plan_proof"
-            maxSide={PROOF_SIDE}
-            label={billingWords.photo}
-            pickLabel={W.addProof}
-            src={proof?.preview ?? null}
-            onUploaded={setProof}
-            onRemove={() => setProof(null)}
-            cover
-          />
-          {proofProblem ? (
-            <p role="alert" className="text-sm font-medium text-destructive-text">
-              {proofProblem}
-            </p>
-          ) : null}
-        </div>
-        <Field data-invalid={refProblem ? true : undefined}>
-          <FieldLabel htmlFor="pay-reference">{W.reference}</FieldLabel>
-          <Input
-            id="pay-reference"
-            className="h-11"
-            autoComplete="off"
-            maxLength={40}
-            placeholder={W.referencePlaceholder}
-            value={reference}
-            aria-invalid={refProblem ? true : undefined}
-            onChange={(e) => setReference(e.target.value)}
-          />
-          {refProblem ? <FieldError>{refProblem}</FieldError> : null}
-        </Field>
+        <ProofFields id="pay" proof={proof} />
       </PayStep>
     </div>
   );
@@ -333,67 +270,5 @@ function PayDialogForm(props: PayProps) {
       {pay.steps}
       <ResponsiveDialogFooter>{pay.button}</ResponsiveDialogFooter>
     </form>
-  );
-}
-
-/** Where the money goes: our QR (T156), the exact amount and the number to copy. */
-function SendTo({ plan, method, amount }: { plan: Plan; method: PlanPayMethod; amount: string }) {
-  const [saving, setSaving] = React.useState(false);
-  const [failed, setFailed] = React.useState<string | null>(null);
-  const name = words.shop.paymentMethod[method];
-  const number = method === 'gcash' ? plan.payTo.gcash : plan.payTo.maya;
-  const src = orderPhotoSrc(method === 'gcash' ? plan.payTo.gcashQr : plan.payTo.mayaQr, 640);
-  const qr = src !== null && src !== failed ? src : null;
-
-  const save = (from: string) => {
-    setSaving(true);
-    saveQr(from, payQrWords.fileName(`Smart App PH ${name}`))
-      .then((result) => {
-        if (result === 'saved') notify({ title: payQrWords.saved, tone: 'success' });
-      })
-      .catch(() => notify({ title: payQrWords.saveFailed, tone: 'error' }))
-      .finally(() => setSaving(false));
-  };
-
-  return (
-    <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
-      {qr ? (
-        <span className="shrink-0 rounded-xl bg-paper p-2 ring-1 ring-foreground/8">
-          <img
-            src={qr}
-            alt={payQrWords.alt(name)}
-            className="size-24 object-contain sm:size-30"
-            onError={() => setFailed(qr)}
-          />
-        </span>
-      ) : null}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm text-muted-foreground">{W.sendExactly}</span>
-        <span className="text-2xl font-extrabold tabular-nums">{amount}</span>
-        <span className="text-base font-bold tabular-nums">{number ?? W.numberNotSet}</span>
-        <span className="text-xs text-muted-foreground">{plan.payTo.accountName}</span>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {number ? (
-            <CopyButton
-              value={number.replace(/\s/g, '')}
-              label={W.copyNumber}
-              className="h-11 md:h-10"
-            />
-          ) : null}
-          {qr ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 gap-1.5 md:h-10"
-              disabled={saving}
-              onClick={() => save(qr)}
-            >
-              <DownloadIcon aria-hidden="true" />
-              {payQrWords.save}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </div>
   );
 }

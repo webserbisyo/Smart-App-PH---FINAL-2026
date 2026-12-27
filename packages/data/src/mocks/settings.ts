@@ -25,6 +25,7 @@ import {
   SaveProfileInputSchema,
   SendBillingNoteInputSchema,
   SendBillingPhotoInputSchema,
+  SetPlanNextInputSchema,
   SendCodeResultSchema,
   ShopFactsSchema,
   StorageSummarySchema,
@@ -54,6 +55,7 @@ import {
   type NotificationPrefs,
   type OwnerProfile,
   type OwnerSettings,
+  type PlanMove,
   type PlanPayment,
   type PlanPayTo,
   type FileLock,
@@ -62,9 +64,18 @@ import {
   type StorageSummary,
   type UploadKind,
   orderEmailsIncluded,
-  planTierOf,
+  planBackFrom,
 } from '@smartapp/core';
 import type { OwnerSettingsAdapter } from '../adapters/types';
+import {
+  isProState,
+  moveBill,
+  newShopPlan,
+  paymentFacts,
+  planView,
+  showProState,
+  type ShopPlan,
+} from './plan-book';
 import type { MockScenario } from './scenario-state';
 import { mulberry32, token as makeToken, type Rng } from './rng';
 import { addMinutes, type ShopState } from './state';
@@ -93,14 +104,6 @@ export interface SettingsMockDeps {
   helping: () => boolean;
 }
 
-/** One shop's plan book, shared with Super Admin so an approval there shows on the owner's Plan at once. */
-export interface PlanBook {
-  trialEndsAt: string | null;
-  paidUntil: string | null;
-  history: PlanPayment[];
-  thread: BillingMessage[];
-}
-
 interface StoredFile {
   id: string;
   kind: StorageKind;
@@ -113,16 +116,13 @@ interface StoredFile {
   exportIds: string[];
 }
 
-interface OwnerState {
+// The plan book (ShopPlan) is shared with Super Admin, so an approval there shows on the owner's Plan at once.
+interface OwnerState extends ShopPlan {
   slug: string;
   profile: OwnerProfile;
   prefs: NotificationPrefs;
   // Sample data has no push key: "this device" is one switch kept here.
   deviceAlerts: boolean;
-  trialEndsAt: string | null;
-  paidUntil: string | null;
-  history: PlanPayment[];
-  thread: BillingMessage[];
   files: StoredFile[];
   // Uploads never attached to anything; they clear by themselves every night.
   unused: { id: string; bytes: number; at: string }[];
@@ -355,6 +355,9 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         proofUrl: null,
         receiptNo: null,
         voidReason: null,
+        tier: 'starter',
+        credit: 0,
+        coversFrom: addDays(covers, -30),
       });
     }
     // The Billing chat so far: each past payment and its approval, oldest first.
@@ -377,6 +380,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       );
     });
     const state: OwnerState = {
+      ...newShopPlan(),
       slug,
       profile: OwnerProfileSchema.parse({ name, email, avatar: startingAvatar(name) }),
       prefs: {
@@ -385,7 +389,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         storage: true,
         planPayment: true,
         email,
-        orderEmails: orderEmailsIncluded(planTierOf()),
+        orderEmails: false,
       },
       deviceAlerts: false,
       trialEndsAt:
@@ -790,10 +794,32 @@ export function createSettingsMock(deps: SettingsMockDeps) {
 
   // ---------- plan ----------
 
+  /** The Pro preview states (T225) set the shop's own book up once; what the owner does then stays. */
+  function proState(o: OwnerState) {
+    const setup = deps.setup();
+    const { plan } = scenario();
+    if (isProState(plan))
+      showProState(
+        o,
+        plan,
+        { slug: o.slug, priceMonthly: setup.priceMonthly, bonus: setup.sixMonthBonus },
+        now(),
+        billingLine,
+      );
+  }
+
+  /** The plan decides the order emails (T139), never the save. */
+  function prefsOf(o: OwnerState): NotificationPrefs {
+    proState(o);
+    const { tier } = planView(o, deps.setup().priceMonthly, now());
+    return { ...o.prefs, orderEmails: orderEmailsIncluded(tier) };
+  }
+
   function planOf(o: OwnerState) {
     const t = now();
     const today = manilaDate(t);
     const setup = deps.setup();
+    proState(o);
     // A payment waits until the founder approves it in Super Admin (T88).
     let trialEndsAt = o.trialEndsAt;
     let paidUntil = o.paidUntil;
@@ -831,7 +857,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         paidUntil = addDays(today, -2);
         extra = { status: 'rejected', at: new Date(t.getTime() - 5 * 3_600_000) };
         break;
-      case 'default':
+      default:
         break;
     }
     markSeenByUs(o, t);
@@ -851,6 +877,9 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         proofUrl: null,
         receiptNo: null,
         voidReason: null,
+        tier: 'starter',
+        credit: 0,
+        coversFrom: null,
       };
       history = [...history, shown];
       thread = [
@@ -873,9 +902,19 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     }
     const pending = history.find((p) => p.status === 'pending') ?? null;
     const end = paidUntil ?? (trialEndsAt ? manilaDate(trialEndsAt) : null);
+    const view = planView(o, setup.priceMonthly, t);
+    const open = o.proOpen || view.tier !== 'starter';
     return PlanSchema.parse({
-      name: planTierOf(),
-      priceMonthly: setup.priceMonthly,
+      name: view.tier,
+      payFor: view.payFor,
+      priceMonthly: view.priceMonthly,
+      prices: view.prices,
+      next: view.next,
+      proOpen: open,
+      move:
+        open && !pending && view.tier === 'starter'
+          ? moveBill({ ...o, trialEndsAt, paidUntil }, setup.priceMonthly, setup.sixMonthBonus, t)
+          : null,
       sixMonthBonus: setup.sixMonthBonus,
       storageLimitBytes: STARTER_STORAGE_BYTES,
       status: planStatus(
@@ -1059,7 +1098,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
 
     getNotificationPrefs: async () => {
       const { o } = await current();
-      return run('settings', () => o.prefs);
+      return run('settings', () => prefsOf(o));
     },
 
     getOwnerPushKey: async () => {
@@ -1103,8 +1142,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         const parsed = NotificationPrefsSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400, { email: ['invalid'] });
         // The plan decides the order emails (T139), never the save.
-        o.prefs = { ...parsed.data, orderEmails: orderEmailsIncluded(planTierOf()) };
-        return o.prefs;
+        o.prefs = parsed.data;
+        return prefsOf(o);
       });
     },
 
@@ -1144,17 +1183,30 @@ export function createSettingsMock(deps: SettingsMockDeps) {
           fail('duplicate_reference', 409);
         if (o.history.some((p) => p.status === 'pending')) fail('payment_not_pending', 409);
         const setup = deps.setup();
-        const amount = planAmount(parsed.data.months, setup.priceMonthly, setup.sixMonthBonus);
+        const { months, moveAsOf } = parsed.data;
+        const view = planView(o, setup.priceMonthly, now());
+        // A move pays the bill of its day: today's, or yesterday's just after midnight (T225).
+        let move: PlanMove | null = null;
+        let billAt = now();
+        if (moveAsOf) {
+          if (moveAsOf !== manilaDate(billAt)) billAt = new Date(billAt.getTime() - DAY);
+          if (moveAsOf !== manilaDate(billAt) || !o.proOpen || view.tier !== 'starter')
+            fail('plan_changed', 409);
+          move = moveBill(o, setup.priceMonthly, setup.sixMonthBonus, billAt);
+        }
+        const amount = move
+          ? (move.choices.find((c) => c.months === months)?.amount ?? fail('plan_changed', 409))
+          : planAmount(months, view.priceMonthly, setup.sixMonthBonus);
         const at = now().toISOString();
         const payment: PlanPayment = {
           id: id('plan'),
-          months: parsed.data.months,
+          months,
           amount,
           method: parsed.data.method,
           reference: parsed.data.reference,
           status: 'pending',
           submittedAt: at,
-          coversUntil: planCoversUntil(o.paidUntil, parsed.data.months, now(), o.trialEndsAt),
+          ...paymentFacts(o, setup.priceMonthly, months, billAt, move),
           rejectReason: null,
           receiptNo: null,
           voidReason: null,
@@ -1168,6 +1220,28 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         };
         o.history.push(payment);
         o.thread.push(billingLine('owner', 'payment', at, { paymentId: payment.id }));
+        return planOf(o);
+      });
+    },
+
+    setPlanNext: async (input) => {
+      const { o } = await current();
+      return run('settings', () => {
+        locked();
+        proState(o);
+        const parsed = SetPlanNextInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const view = planView(o, deps.setup().priceMonthly, now());
+        if (view.tier !== 'pro') fail('plan_changed', 409);
+        if (o.history.some((p) => p.status === 'pending')) fail('plan_payment_waiting', 409);
+        if (parsed.data.tier === 'starter' && !view.next) {
+          o.nextTier = 'starter';
+          o.nextTierFrom = planBackFrom(o, now());
+        } else if (parsed.data.tier === 'pro' && view.next) {
+          if (o.paidUntil && o.paidUntil >= view.next.from) fail('plan_changed', 409);
+          o.nextTier = null;
+          o.nextTierFrom = null;
+        }
         return planOf(o);
       });
     },
@@ -1356,7 +1430,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
   return {
     adapter,
     /** The plan book Super Admin reads and changes (T88). */
-    book: (slug: string): Promise<PlanBook> => owner(slug),
+    book: (slug: string): Promise<ShopPlan> => owner(slug),
     billingLine,
     /**
      * The owner's devices with order alerts on, for Home's nudge (T139). Sample shops are set up, so their

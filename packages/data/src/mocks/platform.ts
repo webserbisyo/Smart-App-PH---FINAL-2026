@@ -26,6 +26,7 @@ import {
   RegisterShopInputSchema,
   ReviewPlanPaymentInputSchema,
   SetOfflineSalesInputSchema,
+  SetShopPlanInputSchema,
   SetTestShopInputSchema,
   TestPlanInputSchema,
   SetTrackingInputSchema,
@@ -49,7 +50,6 @@ import {
   manilaToDate,
   maskPhone,
   metaEventId,
-  planApprovalCoversUntil,
   planCoversUntil,
   planGraceUntil,
   planManualReminderStage,
@@ -65,11 +65,11 @@ import {
   type AdminShopDetail,
   type AdminShopFilter,
   type AdminShopRow,
-  type BillingMessage,
   type CloseReason,
   type ErrorCode,
   type OnboardingStep,
   type OwnerOnboarding,
+  type PlanMove,
   type PlanPayment,
   type PlanStatus,
   type ShopActivity,
@@ -81,13 +81,24 @@ import {
   type TrackEventName,
   type TrackStatus,
   type TrackVia,
-  planTierOf,
   AdminOfflineDevicesSchema,
   offlineDeviceAlarm,
   type AdminOfflineDevice,
 } from '@smartapp/core';
 import type { OnboardingAdapter, PlatformAdapter } from '../adapters/types';
-import type { PlanBook } from './settings';
+import {
+  approvedDays,
+  isProState,
+  moveBill,
+  newShopPlan,
+  paymentFacts,
+  planView,
+  setDates,
+  setTier,
+  showProState,
+  type BillingLine,
+  type ShopPlan,
+} from './plan-book';
 import type { MockScenario } from './scenario-state';
 import { mulberry32 } from './rng';
 import { setMockOwnerPassword } from './owner-auth';
@@ -114,13 +125,8 @@ export interface PlatformMockDeps {
   setup: PlatformSetupState;
   ownerShop: () => Promise<string>;
   ownerClaims: () => Promise<{ email: string; fullName?: string | undefined } | null>;
-  book: (slug: string) => Promise<PlanBook>;
-  billingLine: (
-    from: BillingMessage['from'],
-    kind: BillingMessage['kind'],
-    at: string,
-    extra?: Partial<Omit<BillingMessage, 'from' | 'kind' | 'at' | 'id'>>,
-  ) => BillingMessage;
+  book: (slug: string) => Promise<ShopPlan>;
+  billingLine: BillingLine;
   storageUsed: (slug: string) => Promise<number>;
   shopFacts: (slug: string) => ShopFacts;
   support: { get: () => SupportSession | null; set: (s: SupportSession | null) => void };
@@ -159,7 +165,7 @@ interface PShop {
   isTest: boolean;
   // Offline New order (T177): only a test or sample shop, like the database CHECK.
   offlineSales: boolean;
-  book: PlanBook;
+  book: ShopPlan;
 }
 
 // What one approval changed, so Undo approval can put it back within 10 minutes (T118 Q4).
@@ -601,6 +607,16 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     const ownerSlug = await deps.ownerShop().catch(() => null);
     for (const [i, d] of DEMO_SHOPS.entries()) {
       const book = await deps.book(d.slug);
+      const { plan } = deps.scenario();
+      const shown = d.slug === ownerSlug && isProState(plan);
+      if (shown)
+        showProState(
+          book,
+          plan,
+          { slug: d.slug, priceMonthly: setup.priceMonthly, bonus: setup.sixMonthBonus },
+          now(),
+          deps.billingLine,
+        );
       const facts = deps.shopFacts(d.slug);
       const firstPay = [...book.history].sort((a, b) =>
         a.submittedAt.localeCompare(b.submittedAt),
@@ -638,7 +654,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         activity: [],
         remindedAt: null,
         demo: true,
-        isTest: false,
+        // Pro is open to test shops only until it is sold (T225).
+        isTest: shown,
         // The first sample shop sells offline (T182), so Super Admin's Offline phones has rows to show.
         offlineSales: i === 0,
         book,
@@ -647,6 +664,11 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       activity(s, 'asked', 'owner', s.askedAt ?? s.createdAt, { events: ['SubmitApplication'] });
       activity(s, 'approved', 'admin', liveAt, { events: ['StartTrial'] });
       for (const p of book.history) {
+        if (p.status === 'pending') {
+          meta.set(p.id, { reviewedAt: null, recorded: false, note: null });
+          activity(s, 'payment_sent', 'owner', p.submittedAt, { amount: p.amount });
+          continue;
+        }
         meta.set(p.id, {
           reviewedAt: new Date(new Date(p.submittedAt).getTime() + 3 * HOUR).toISOString(),
           recorded: false,
@@ -678,7 +700,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     for (const [i, l] of LIGHT.entries()) {
       const createdAt = ago(l.age * DAY + (i % 5) * HOUR);
       const liveAt = l.stage === 'live' || l.stage === 'closed' ? ago((l.age - 1) * DAY) : null;
-      const book: PlanBook = { trialEndsAt: null, paidUntil: null, history: [], thread: [] };
+      const book = newShopPlan();
       if (l.trialLeft !== undefined)
         book.trialEndsAt = new Date(t + l.trialLeft * DAY).toISOString();
       if (l.paidDays !== undefined) {
@@ -703,6 +725,9 @@ export function createPlatformMock(deps: PlatformMockDeps) {
             proofUrl: null,
             receiptNo: receiptNo(),
             voidReason: null,
+            tier: 'starter',
+            credit: 0,
+            coversFrom: addDays(book.paidUntil, -30 * m - 30 * span),
           };
           book.history.push(p);
           // The dates its approval changed (T134), so a sample payment can be voided like a real one.
@@ -745,6 +770,9 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           proofUrl: null,
           receiptNo: null,
           voidReason: null,
+          tier: 'starter',
+          credit: 0,
+          coversFrom: null,
         };
         book.history.push(p);
         meta.set(p.id, { reviewedAt: null, recorded: false, note: null });
@@ -888,6 +916,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       s.orders7d = facts.orders7d;
       s.members = facts.members;
     }
+    const view = planView(s.book, s.priceMonthly, now());
     const end = s.book.paidUntil ?? (s.book.trialEndsAt ? manilaDate(s.book.trialEndsAt) : null);
     const flags: AdminFlag[] = adminFlags(
       {
@@ -913,8 +942,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       trialEndsAt: s.book.trialEndsAt,
       paidUntil: s.book.paidUntil,
       graceUntil: planGraceUntil(end, pendingOf(s)?.submittedAt ?? null),
-      planTier: planTierOf(),
-      priceMonthly: s.priceMonthly,
+      planTier: view.tier,
+      planNext: view.next,
+      payFor: view.payFor,
+      priceMonthly: view.priceMonthly,
       storageUsedBytes: s.storageUsedBytes,
       storageLimitBytes: STARTER_STORAGE_BYTES,
       orders7d: s.orders7d,
@@ -934,6 +965,21 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     };
   }
 
+  /** What moving this Starter shop to Pro costs today, or null when it can't move (T225). */
+  function moveOf(s: PShop): PlanMove | null {
+    const { tier } = planView(s.book, s.priceMonthly, now());
+    if (s.stage !== 'live' || tier !== 'starter' || pendingOf(s)) return null;
+    return moveBill(s.book, s.priceMonthly, setup.sixMonthBonus, now());
+  }
+
+  /** A waiting payment for the move to Pro, or any waiting payment (T225): both count the same unused days. */
+  function waitingFor(s: PShop, what: 'any' | 'move'): boolean {
+    const p = pendingOf(s);
+    if (!p) return false;
+    const { tier } = planView(s.book, s.priceMonthly, now());
+    return what === 'any' || (p.tier !== 'starter' && tier === 'starter');
+  }
+
   function detailOf(s: PShop): AdminShopDetail {
     return AdminShopDetailSchema.parse({
       ...rowOf(s),
@@ -945,6 +991,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       activity: [...s.activity].sort((a, b) => b.at.localeCompare(a.at)),
       remindedAt: s.remindedAt,
       undo: undoOf(s),
+      move: moveOf(s),
       // Sample data is never live money: the Test tools card shows on any live test shop (T140).
       testTools: s.isTest && s.stage === 'live',
       offlineSales: s.offlineSales,
@@ -1255,7 +1302,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           demo: false,
           isTest: false,
           offlineSales: false,
-          book: { trialEndsAt: null, paidUntil: null, history: [], thread: [] },
+          book: newShopPlan(),
         };
         events.push({
           id: id('ev'),
@@ -1518,7 +1565,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         }
         p.status = 'approved';
         // T162 (audit M1): counts from the send day when it was sent before the pause, like the API.
-        p.coversUntil = planApprovalCoversUntil(s.book, p.months, p.submittedAt, now());
+        // Paying for Pro while on Starter is what moves the shop up (T225).
+        const { moves, days } = approvedDays(s.book, p, now());
+        p.coversFrom = days.from;
+        p.coversUntil = days.until;
         p.receiptNo = receiptNo();
         changed.set(p.id, {
           paidUntilBefore: s.book.paidUntil,
@@ -1527,6 +1577,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         });
         s.book.paidUntil = p.coversUntil;
         s.book.trialEndsAt = null;
+        if (moves) {
+          s.book.tierBefore[p.id] = 'starter';
+          setTier(s.book, p.tier);
+        }
         keepOpen(s, at);
         const line = deps.billingLine('admin', 'approved', at, { paymentId: p.id, text: m.note });
         s.book.thread.push(line);
@@ -1546,6 +1600,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           note: m.note,
           events: sent,
         });
+        if (moves) activity(s, 'moved_to_pro', 'admin', at);
         return detailOf(s);
       });
     },
@@ -1572,9 +1627,13 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         p.status = 'pending';
         p.amount = u.amount;
         p.receiptNo = null;
-        p.coversUntil = planApprovalCoversUntil(next, p.months, p.submittedAt, now());
-        s.book.paidUntil = next.paidUntil;
-        s.book.trialEndsAt = next.trialEndsAt;
+        const before = s.book.tierBefore[p.id];
+        setDates(s.book, next, p.tier === 'starter' ? 'starter' : 'pro', now());
+        if (before) setTier(s.book, before);
+        delete s.book.tierBefore[p.id];
+        const { days } = approvedDays(s.book, p, now());
+        p.coversFrom = days.from;
+        p.coversUntil = days.until;
         s.book.thread = s.book.thread.filter((l) => l.id !== u.lineId);
         const m = meta.get(p.id);
         if (m) {
@@ -1600,11 +1659,32 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         if (!p) fail('not_found', 404);
         const dates = changed.get(p.id);
         if (p.status !== 'approved' || !dates) fail('invalid_transition', 409);
+        // Its unused days already came off a later move to Pro: that payment is voided first (T225).
+        if (
+          s.book.history.some(
+            (x) =>
+              x.id !== p.id &&
+              x.status === 'approved' &&
+              x.credit > 0 &&
+              x.submittedAt >= p.submittedAt,
+          )
+        )
+          fail('plan_void_newer', 409);
         const next = planWithoutPayment(s.book, dates);
-        s.book.paidUntil = next.paidUntil;
-        s.book.trialEndsAt = next.trialEndsAt;
+        setDates(s.book, next, p.tier === 'starter' ? 'starter' : 'pro', now());
         p.status = 'voided';
         p.voidReason = d.reason;
+        // The move goes back too, unless the shop paid for Pro again since.
+        const before = s.book.tierBefore[p.id];
+        if (
+          before &&
+          !s.book.history.some((x) => x.status === 'approved' && x.tier !== 'starter')
+        ) {
+          setTier(s.book, before);
+          activity(s, 'back_to_starter', 'admin', now().toISOString(), {
+            reason: 'payment_voided',
+          });
+        }
         undos.delete(s.id);
         for (const e of events)
           if (
@@ -1630,6 +1710,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         if (!parsed.success) fail('invalid_input', 400);
         const s = shopById(parsed.data.shopId);
         s.isTest = parsed.data.isTest;
+        s.book.proOpen = s.isTest;
         s.offlineSales = s.offlineSales && (s.isTest || s.demo);
         return detailOf(s);
       });
@@ -1667,16 +1748,16 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           s.book.history.push({
             id,
             months: 1,
-            amount: s.priceMonthly,
+            amount: planView(s.book, s.priceMonthly, now()).priceMonthly,
             method: 'gcash',
             reference: `TEST${String(s.book.history.length + 1).padStart(6, '0')}`,
             status: 'pending',
             submittedAt: at.toISOString(),
-            coversUntil: planCoversUntil(s.book.paidUntil, 1, at, s.book.trialEndsAt),
             rejectReason: null,
             proofUrl: null,
             receiptNo: null,
             voidReason: null,
+            ...paymentFacts(s.book, s.priceMonthly, 1, at, null),
           });
           s.book.thread.push(
             deps.billingLine('owner', 'payment', at.toISOString(), { paymentId: id }),
@@ -1745,6 +1826,11 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           )
         )
           fail('duplicate_reference', 409);
+        const moves = d.move === true;
+        if (moves && planView(s.book, s.priceMonthly, now()).tier !== 'starter')
+          fail('plan_changed', 409);
+        if (waitingFor(s, moves ? 'any' : 'move')) fail('plan_payment_waiting', 409);
+        const move = moves ? moveBill(s.book, s.priceMonthly, setup.sixMonthBonus, now()) : null;
         const at = now().toISOString();
         const first = !s.book.history.some((x) => x.status === 'approved');
         const p: PlanPayment = {
@@ -1755,11 +1841,11 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           reference: d.reference,
           status: 'approved',
           submittedAt: at,
-          coversUntil: planCoversUntil(s.book.paidUntil, d.months, now(), s.book.trialEndsAt),
           rejectReason: null,
           proofUrl: null,
           receiptNo: receiptNo(),
           voidReason: null,
+          ...paymentFacts(s.book, s.priceMonthly, d.months, now(), move),
         };
         s.book.history.push(p);
         meta.set(p.id, { reviewedAt: at, recorded: true, note: d.note });
@@ -1770,6 +1856,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         });
         s.book.paidUntil = p.coversUntil;
         s.book.trialEndsAt = null;
+        if (moves) {
+          s.book.tierBefore[p.id] = 'starter';
+          setTier(s.book, p.tier);
+        }
         keepOpen(s, at);
         s.book.thread.push(
           deps.billingLine('admin', 'approved', at, { paymentId: p.id, text: d.note }),
@@ -1783,6 +1873,31 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           note: d.note,
           events: sent,
         });
+        if (moves) activity(s, 'moved_to_pro', 'admin', at);
+        return detailOf(s);
+      });
+    },
+
+    setShopPlan: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = SetShopPlanInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const s = shopById(parsed.data.shopId);
+        const { tier } = parsed.data;
+        if (s.stage === 'closed') fail('invalid_transition', 409);
+        if (waitingFor(s, 'any')) fail('plan_payment_waiting', 409);
+        const view = planView(s.book, s.priceMonthly, now());
+        // Pro for a shop that planned to leave calls the plan off.
+        if (view.tier !== tier || (tier === 'pro' && view.next)) {
+          setTier(s.book, tier);
+          activity(
+            s,
+            tier === 'starter' ? 'back_to_starter' : view.next ? 'kept_pro' : 'moved_to_pro',
+            'admin',
+            now().toISOString(),
+          );
+        }
         return detailOf(s);
       });
     },
@@ -1796,8 +1911,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const s = shopById(d.shopId);
         if (s.stage !== 'live') fail('invalid_transition', 409);
         const next = extendPlan(s.book, d.days, now());
-        s.book.trialEndsAt = next.trialEndsAt;
-        s.book.paidUntil = next.paidUntil;
+        setDates(s.book, next, 'extra', now());
         // A planned close moves with the extra days (audit S4).
         if (s.closesOn !== null)
           s.closesOn =
@@ -1950,7 +2064,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           demo: false,
           isTest: false,
           offlineSales: false,
-          book: { trialEndsAt: null, paidUntil: null, history: [], thread: [] },
+          book: newShopPlan(),
         };
         activity(s, 'created_by_admin', 'admin', at);
         shops.set(s.id, s);

@@ -15,11 +15,14 @@ import {
   XCircleIcon,
 } from 'lucide-react';
 import {
+  adminPlanWords,
   adminWords,
   offlineWords,
+  settingsWords,
   type AdminFlag,
   type OfflineDeviceAlarm,
   type AdminShopRow,
+  type PlanPayment,
   type PlanPaymentStatus,
   type PlanStatus,
   type ShopStage,
@@ -29,6 +32,14 @@ import { Badge } from '@smartapp/ui/components/reui/badge';
 import { cn } from 'cn';
 
 const S = adminWords.shops;
+
+/** "1 month", or "Pro, 1 month": Starter is what every shop pays for, so only another plan is named (T225). */
+export function paidForText(p: Pick<PlanPayment, 'tier' | 'months'>): string {
+  const length = adminWords.payments.months(p.months);
+  return p.tier === 'starter'
+    ? length
+    : adminPlanWords.payment(settingsWords.plan.tier[p.tier], length);
+}
 
 // ReUI Badge everywhere in Super Admin (T132): one variant per tone, icon + word + colour.
 type Tone = NonNullable<React.ComponentProps<typeof Badge>['variant']>;

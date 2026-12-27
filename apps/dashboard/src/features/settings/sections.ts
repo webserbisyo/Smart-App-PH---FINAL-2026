@@ -7,12 +7,13 @@ import {
   MonitorDownIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
+  SparklesIcon,
   StoreIcon,
   TruckIcon,
   UserIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { offlineWords, settingsWords } from '@smartapp/core';
+import { offlineWords, proWords, settingsWords } from '@smartapp/core';
 
 const t = settingsWords.sectionTitles;
 const l = settingsWords.lines;
@@ -77,6 +78,15 @@ export const SETTINGS_SECTIONS = [
     label: offlineWords.devices.sectionTitle,
     line: offlineWords.devices.sectionLine,
     icon: SmartphoneIcon,
+  },
+  // Both plans side by side (T225): listed only where the shop can move to Pro or is on it (useSections).
+  {
+    id: 'pro',
+    group: 'plan',
+    to: '/settings/pro',
+    label: proWords.title,
+    line: proWords.line,
+    icon: SparklesIcon,
   },
   { id: 'plan', group: 'plan', to: '/settings/plan', label: t.plan, line: l.plan, icon: GemIcon },
   {

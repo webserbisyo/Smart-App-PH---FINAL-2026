@@ -18,7 +18,7 @@ import { EmailSender } from '../email/email-sender.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminService } from './admin.service.js';
-import { day, iso } from './plan-reader.js';
+import { day, iso } from './plan-columns.js';
 
 const ADMIN: TxScope = { userId: null, shopId: null, role: 'admin' };
 // D6: a sign-up that stopped after step 1 is deleted after 180 days.
@@ -51,6 +51,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  *   payment waiting for the founder gets none.
  * - 0:05 Manila: shops set to close at the end of their paid time close, and the pages of shops whose plan
  *   paused overnight are read again, so customers see Paused at once (T140).
+ * - 0:05 Manila: a planned move back to Starter whose day came is written down (T225). The plan already counts
+ *   from that day by itself, so a late run changes nothing for the shop.
  * - 3:00 Manila: sign-ups that stopped after step 1 for 180 days are deleted (D6).
  * - 8:00 Manila: the founder's "all good" summary email (Q17).
  */
@@ -201,6 +203,20 @@ export class PlanJobs {
       }
     });
     if (failed > 0) await this.alert('Closing shops', failed, now);
+  }
+
+  @Cron('5 0 * * *', { name: 'plan-next-tier', timeZone: 'Asia/Manila' })
+  async nextTiers(now: Date = new Date()): Promise<void> {
+    let failed = 0;
+    await this.jobs.runLocked('plan-next-tier', async () => {
+      const due = await this.db.tx.execute(sql`
+        select id from public.tenants where next_tier_from <= ${manilaDate(now)}::date`);
+      for (const { id } of z.array(z.object({ id: z.string() })).parse(due.rows)) {
+        const ok = await this.oneShop(id, () => this.admin.applyNext(id, now));
+        if (!ok) failed += 1;
+      }
+    });
+    if (failed > 0) await this.alert('Back to Starter', failed, now);
   }
 
   @Cron('0 3 * * *', { name: 'stale-leads', timeZone: 'Asia/Manila' })

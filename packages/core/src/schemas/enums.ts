@@ -674,6 +674,11 @@ export const SHOP_ACTIVITY_KINDS = [
   'not_yet',
   'payment_voided',
   'close_cancelled',
+  // T225: moved to Pro, planned to go back, called that off, back on Starter.
+  'moved_to_pro',
+  'starter_planned',
+  'kept_pro',
+  'back_to_starter',
 ] as const;
 export const ShopActivityKindEnum = z.enum(SHOP_ACTIVITY_KINDS);
 export type ShopActivityKind = z.infer<typeof ShopActivityKindEnum>;

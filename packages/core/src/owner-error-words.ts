@@ -6,6 +6,9 @@ import { shopErrorWords, type ShopErrorCode } from './shop-error-words.js';
 const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   not_paid: 'This order is not paid yet. Record or approve the payment first.',
   payment_not_pending: 'This payment was already checked. Refresh to see it.',
+  plan_payment_waiting: 'We are still checking your payment. You can change your plan right after.',
+  plan_changed: 'Your plan changed. Refresh, then check the amount again.',
+  plan_void_newer: 'A later move to Pro used these days. Void that payment first, then this one.',
   stamp_cap_reached: 'You already changed this member’s stamps 3 times today. Try again tomorrow.',
   stamp_recent:
     'This member got a stamp less than 2 minutes ago. Give another only if they bought again.',

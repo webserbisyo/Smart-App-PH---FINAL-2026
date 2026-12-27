@@ -71,6 +71,7 @@ export function createApiOwnerSettingsAdapter({
     testDeviceAlert: (input) => call('/owner/push/test', SentSchema, 'POST', input),
     getPlan: () => call('/owner/plan', PlanSchema, 'GET'),
     submitPlanPayment: (input) => call('/owner/plan/payments', PlanSchema, 'POST', input),
+    setPlanNext: (input) => call('/owner/plan/next', PlanSchema, 'PUT', input),
     sendPlanNote: (input) => call('/owner/plan/notes', PlanSchema, 'POST', input),
     sendPlanPhoto: (input) => call('/owner/plan/photos', PlanSchema, 'POST', input),
     markPlanChatSeen: () => call('/owner/plan/seen', PlanSchema, 'POST', {}),

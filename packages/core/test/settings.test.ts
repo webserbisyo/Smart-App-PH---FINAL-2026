@@ -16,7 +16,6 @@ import {
   nextDistanceRow,
   ownerAvatarFile,
   personInitials,
-  planApprovalCoversUntil,
   planCoversUntil,
   planGraceUntil,
   planLastRejected,
@@ -277,30 +276,6 @@ describe('the data export (phase 6)', () => {
     expect(csvCell('-5')).toBe(`"'-5"`);
     expect(csvCell('Say "hi"')).toBe('"Say ""hi"""');
     expect(csv([['a', 1]])).toBe('﻿"a","1"\r\n');
-  });
-});
-
-describe('approving a payment (T162, audit M1)', () => {
-  // Paid until Dec 1: grace to Dec 8, pauses Dec 9.
-  const plan = { trialEndsAt: null, paidUntil: '2026-12-01' };
-
-  it('counts from the paid-until day when sent before the pause, however late we check', () => {
-    const sent = mnl('2026-12-08 21:00');
-    expect(planApprovalCoversUntil(plan, 1, sent, mnl('2026-12-08 22:00'))).toBe('2027-01-01');
-    // Approved 2 days later: still Jan 1, so the wait adds no free days.
-    expect(planApprovalCoversUntil(plan, 1, sent, mnl('2026-12-10 10:00'))).toBe('2027-01-01');
-  });
-
-  it('counts from the approval day when sent after the pause', () => {
-    const sent = mnl('2026-12-09 10:00');
-    expect(planApprovalCoversUntil(plan, 1, sent, mnl('2026-12-11 10:00'))).toBe('2027-01-11');
-  });
-
-  it('keeps the trial days on a payment sent during the trial', () => {
-    const trial = { trialEndsAt: '2026-12-12T07:00:00.000Z', paidUntil: null };
-    expect(
-      planApprovalCoversUntil(trial, 1, mnl('2026-12-05 10:00'), mnl('2026-12-13 10:00')),
-    ).toBe('2027-01-12');
   });
 });
 

@@ -4786,7 +4786,7 @@ export const settingsWords = {
     deviceTurnedOff: 'Alerts turned off',
   },
   plan: {
-    // The plan names (T136); every shop is on Starter until Pro and Business are built.
+    // The plan names (T136).
     tier: { starter: 'Starter', pro: 'Pro', business: 'Business' },
     perMonth: (price: string) => `${price} a month`,
     state: {
@@ -4860,7 +4860,7 @@ export const settingsWords = {
       "We already have a payment from you waiting for our check. We'll answer within 1 working day.",
     seePlan: 'See plan',
     seeIncluded: (tier: string) => `See what is in ${tier}`,
-    // What each plan includes (T162). Pro and Business are not sold yet, so they list nothing here.
+    // What each plan includes (T162). Pro names what works today (T225); Business is not built, so it lists nothing.
     included: {
       starter: [
         'Your own ordering app and dashboard',
@@ -4870,7 +4870,7 @@ export const settingsWords = {
         'Order alerts on your phone',
         '500 MB for photos and payment proofs',
       ],
-      pro: [],
+      pro: ['Everything in Starter', 'New orders by email too'],
       business: [],
     },
     historyCard: 'Your payments',
@@ -6992,6 +6992,7 @@ export const adminWords = {
       'Recorded by you',
       'Note',
       'Receipt',
+      'Plan',
     ],
   },
   tracking: {
@@ -7174,6 +7175,10 @@ export const previewWords = {
     'plan-checking': 'Plan: payment being checked',
     'plan-held': 'Plan: paused, payment waiting',
     'plan-rejected': 'Plan: payment rejected',
+    'pro-open': 'Pro: can move up',
+    'pro-checking': 'Pro: payment waiting',
+    pro: 'Pro: on Pro',
+    'pro-leaving': 'Pro: going back to Starter',
     'storage-full': 'Storage full',
     'export-fail': 'Export fails',
     'stage-setting-up': 'Shop still setting up',

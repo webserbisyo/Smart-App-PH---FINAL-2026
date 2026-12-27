@@ -37,14 +37,6 @@ export const PLAN_CATALOG: Record<PlanTier, PlanTierFacts> = {
   business: { priceMonthly: 299_900, sold: false, includes: ['order_emails'] },
 };
 
-/**
- * A shop's plan. Every shop is on Starter until a second plan is sold; then a `plan_tier` column comes with
- * its own migration (default `starter`, so every shop before it stays Starter) and this reads it (T162).
- */
-export function planTierOf(): PlanTier {
-  return 'starter';
-}
-
 export function planIncludes(tier: PlanTier, feature: PlanFeature): boolean {
   return PLAN_CATALOG[tier].includes.includes(feature);
 }
@@ -520,6 +512,7 @@ export function planWithoutPayment(
     payment.paidUntilBefore ??
     (payment.trialEndsBefore ? manilaDate(payment.trialEndsBefore) : null);
   if (current.paidUntil === null || from === null) return current;
-  const added = Math.max(0, daysBetween(from, payment.paidUntilAfter));
+  // A move to Pro can end sooner than the Starter days it used, so this may give days back (T225).
+  const added = daysBetween(from, payment.paidUntilAfter);
   return { paidUntil: addDays(current.paidUntil, -added), trialEndsAt: current.trialEndsAt };
 }

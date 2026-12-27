@@ -23,7 +23,6 @@ import {
   planReminderOf,
   planReminderStage,
   planReminderText,
-  planTierOf,
   trackingBlock,
   type AdminShopRow,
 } from '../src/index.js';
@@ -99,11 +98,10 @@ describe('plan reminders (T118 Q9)', () => {
 });
 
 describe('emails and plans (T139)', () => {
-  it('sends order emails only on Pro and Business, and Starter is every shop for now', () => {
+  it('sends order emails only on Pro and Business', () => {
     expect(orderEmailsIncluded('starter')).toBe(false);
     expect(orderEmailsIncluded('pro')).toBe(true);
     expect(orderEmailsIncluded('business')).toBe(true);
-    expect(orderEmailsIncluded(planTierOf())).toBe(false);
   });
 
   it('warns at 80 of the 100 a day and is full at 100', () => {
@@ -126,8 +124,7 @@ describe('emails and plans (T139)', () => {
 });
 
 describe('Starter and later plans (T162)', () => {
-  it('sells only Starter at ₱399, and every shop is on it', () => {
-    expect(planTierOf()).toBe('starter');
+  it('sells only Starter at ₱399 until Pro is ready', () => {
     expect(PLAN_CATALOG.starter).toMatchObject({ priceMonthly: 39_900, sold: true });
     expect(PLAN_CATALOG.starter.priceMonthly).toBe(STARTER_PRICE_MONTHLY);
     expect(Object.values(PLAN_CATALOG).filter((p) => p.sold)).toHaveLength(1);

@@ -75,6 +75,13 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
   },
   { path: '/settings/plan', open: '/settings/plan', label: 'Plan', scan: true },
   {
+    path: '/settings/pro',
+    open: '/settings/pro?mock=pro-open',
+    label: 'Starter and Pro',
+    scan: true,
+    note: 'Only a shop that can move to Pro: opens Plan without ?mock=pro-open',
+  },
+  {
     path: '/settings/devices',
     open: '/settings/devices',
     label: 'Devices',

@@ -100,31 +100,38 @@ Checked against the code on `main` @ 900b366 on 2026-12-14 (T164). Lines marked 
 
 ### Launch MVP B (after launch)
 
-Each module ships switched off per shop and turns on when ready, so live shops never break. Scope: [`docs/blueprints/B-full.md`](docs/blueprints/B-full.md).
+Each module ships switched off per shop and turns on when ready, so live shops never break. Scope: [`docs/blueprints/B-full.md`](docs/blueprints/B-full.md). **Pro** = in the ₱999 plan, **Business** = kept for the ₱2,999 plan, no word = not decided yet (T225).
+
+#### Plans
+
+- [x] **B · Pro** Starter and Pro: one page that shows both, Move to Pro (unused Starter days taken off), Go back to Starter, and the same for a pilot shop in Super Admin (T225)
 
 #### Selling at the counter and in the back
 
-- [ ] **B** POS: counter sell screen, cash with change, senior and PWD discount, order slip printing
-- [ ] **B** Cash shifts: open, cash in and out, blind count at close
-- [ ] **B** Voids and approvals with an owner PIN
-- [ ] **B** Kitchen or Packing board (prep screen)
-- [ ] **B** Dine-in with table QR codes
-- [ ] **B** Bluetooth receipt printers and a native dashboard app (Capacitor)
+- [ ] **B · Pro** POS: counter sell screen, cash with change, senior and PWD discount, order slip printing
+- [ ] **B · Pro** Cash shifts: open, cash in and out, blind count at close
+- [ ] **B · Pro** Voids and approvals with an owner PIN
+- [ ] **B · Pro** Kitchen or Packing board (prep screen)
+- [ ] **B · Business** Dine-in with table QR codes
+- [ ] **B · Pro** Receipt with the shop's own look, and Bluetooth receipt printers
+- [ ] **B · Business** The shop's own app in the stores (Capacitor)
 
 #### Stock and catalog
 
-- [ ] **B** Inventory: stock movements with reasons, restock, low-stock list, stock value
-- [ ] **B** Add-ons and combo choices linked to real products and their stock
-- [ ] **B** Barcode scan for retail items
+- [ ] **B · Pro** Stock per product: movements with reasons, restock, low-stock list, stock value
+- [ ] **B · Business** Stock per ingredient (recipes)
+- [ ] **B · Business** Add-ons and combo choices linked to real products and their stock
+- [ ] **B · Pro** Barcode scan for retail items
 
 #### Team
 
-- [ ] **B** Staff and roles: cashier and Kitchen or Packer logins, named permissions
-- [ ] **B** Account security and activity log screens
+- [ ] **B · Pro** Staff and roles: cashier and Kitchen or Packer logins, named permissions
+- [ ] **B · Pro** Account security and activity log screens
 
 #### Customers and marketing
 
-- [ ] **B** Promotions and vouchers (percent, peso, free item, free delivery, members only)
+- [ ] **B · Pro** Promotions and vouchers (percent, peso, free item, free delivery, members only)
+- [ ] **B · Pro** Points beside the stamp card, earned per peso and paid with at checkout
 - [ ] **B** Stamp card extras: several reward tiers, stamps per peso spent, stamp expiry, double-stamp days
 - [ ] **B** Basket and favourites saved to the member account across devices
 - [ ] **B** Google sign-in for owners and customers (T01b, moved from A by T164)
@@ -139,10 +146,10 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 
 #### Insights and platform
 
-- [ ] **B** Full reports: breakdowns, comparisons, cohorts, Google Sheets
+- [ ] **B · Pro** Full reports: breakdowns, comparisons, cohorts, Google Sheets
 - [ ] **B** AI insights and an AI brand assistant (tagline, palette names, banner text)
 - [ ] **B** Online payments (PayMongo)
-- [ ] **B** Custom domains per shop
+- [ ] **B · Business** Custom domains per shop
 
 ---
 

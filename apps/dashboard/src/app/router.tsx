@@ -15,6 +15,7 @@ import {
   newOrderWords,
   newsWords,
   offlineWords,
+  proWords,
   settingsWords,
   words,
 } from '@smartapp/core';
@@ -190,6 +191,10 @@ const OrderingSettingsScreen = lazyRouteComponent(
 const PaymentsSettingsScreen = lazyRouteComponent(
   () => import('../features/settings/screens/payments.js'),
   'PaymentsSettingsScreen',
+);
+const StarterAndProScreen = lazyRouteComponent(
+  () => import('../features/settings/pro/screen.js'),
+  'StarterAndProScreen',
 );
 const PlanSettingsScreen = lazyRouteComponent(
   () => import('../features/settings/plan/screen.js'),
@@ -609,6 +614,7 @@ const settingsChildren = [
   settingsPage('/account', AccountSettingsScreen, st.account),
   settingsPage('/notifications', NotificationsSettingsScreen, st.notifications),
   settingsPage('/devices', DevicesSettingsScreen, offlineWords.devices.sectionTitle),
+  settingsPage('/pro', StarterAndProScreen, proWords.title),
   settingsPage('/plan', PlanSettingsScreen, st.plan),
   settingsPage('/storage', StorageSettingsScreen, st.storage),
   settingsPage('/app', GetAppSettingsScreen, st.app),

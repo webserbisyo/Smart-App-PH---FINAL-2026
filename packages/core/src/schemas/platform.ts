@@ -28,7 +28,13 @@ import {
   TrackStatusEnum,
   TrackViaEnum,
 } from './enums.js';
-import { BillingMessageSchema, PlanPaymentSchema, PlanPayToSchema } from './settings.js';
+import {
+  BillingMessageSchema,
+  PlanMoveSchema,
+  PlanNextSchema,
+  PlanPaymentSchema,
+  PlanPayToSchema,
+} from './settings.js';
 
 const NameSchema = z.string().trim().min(2).max(80);
 const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
@@ -170,9 +176,11 @@ export const AdminShopRowSchema = z.object({
   trialEndsAt: IsoDateTimeSchema.nullable(),
   paidUntil: IsoDateSchema.nullable(),
   graceUntil: IsoDateSchema.nullable(),
-  // The shop's plan (T162): Starter for every shop until a second plan is sold.
+  // The plan the shop is on today, and a planned move back to Starter (T162, T225).
   planTier: PlanTierEnum.default('starter'),
-  // The price this shop signed up at; a later price change never touches it (T92).
+  planNext: PlanNextSchema.nullable().default(null),
+  // What its next payment pays for, and the price it was promised; a later price change never touches it (T92).
+  payFor: PlanTierEnum.default('starter'),
   priceMonthly: CentavosSchema,
   storageUsedBytes: z.number().int().min(0),
   storageLimitBytes: z.number().int().positive(),
@@ -227,6 +235,8 @@ export const AdminShopDetailSchema = AdminShopRowSchema.extend({
   testTools: z.boolean().default(false),
   // Selling without internet (decision 14A, T177): only a test or sample shop may have it on until the pilot.
   offlineSales: z.boolean().default(false),
+  // The bill for moving this shop to Pro today, or null (already on Pro, a payment is waiting, not live).
+  move: PlanMoveSchema.nullable().default(null),
 });
 export type AdminShopDetail = z.infer<typeof AdminShopDetailSchema>;
 
@@ -307,6 +317,13 @@ export type TestPlanInput = z.infer<typeof TestPlanInputSchema>;
 export const SetTestShopInputSchema = z.object({ shopId: IdSchema, isTest: z.boolean() });
 export type SetTestShopInput = z.infer<typeof SetTestShopInputSchema>;
 
+// Move a shop to Pro or back now, without a payment (T225): its paid days stay as they are. For a pilot shop.
+export const SetShopPlanInputSchema = z.object({
+  shopId: IdSchema,
+  tier: z.enum(['starter', 'pro']),
+});
+export type SetShopPlanInput = z.infer<typeof SetShopPlanInputSchema>;
+
 // Offline New order for a test or sample shop only (T177): real shops are refused.
 export const SetOfflineSalesInputSchema = z.object({ shopId: IdSchema, on: z.boolean() });
 export type SetOfflineSalesInput = z.infer<typeof SetOfflineSalesInputSchema>;
@@ -319,8 +336,10 @@ export const RecordPlanPaymentInputSchema = z.object({
   reference: z.string().trim().min(4).max(40),
   amount: CentavosSchema,
   note: z.string().trim().max(120).nullable(),
+  // True when the money moves the shop to Pro (T225), else it pays for `payFor`.
+  move: z.boolean().default(false),
 });
-export type RecordPlanPaymentInput = z.infer<typeof RecordPlanPaymentInputSchema>;
+export type RecordPlanPaymentInput = z.input<typeof RecordPlanPaymentInputSchema>;
 
 // Void a payment (T134, audit S16): an approved payment that should not count (a mistake, money sent back).
 // Its days come off the shop's plan; the receipt number stays, marked voided.

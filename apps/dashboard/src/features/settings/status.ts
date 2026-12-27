@@ -5,6 +5,7 @@ import {
   manilaToDate,
   maxDistanceKm,
   offlineWords,
+  proWords,
   settingsWords,
   storageLevel,
   todayHoursText,
@@ -141,6 +142,15 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
       return { line: S.app, tone: 'ok' };
     case 'plan':
       return plan ? planStatusLine(plan) : null;
+    case 'pro':
+      return plan
+        ? {
+            line: plan.next
+              ? proWords.leaving.title(dayLabel(plan.next.from))
+              : proWords.status[plan.name],
+            tone: 'ok',
+          }
+        : null;
     case 'storage':
       return storage
         ? {

@@ -141,6 +141,8 @@ import type {
   RegisterShopInput,
   ReviewPlanPaymentInput,
   SetOfflineSalesInput,
+  SetPlanNextInput,
+  SetShopPlanInput,
   SetTestShopInput,
   TestPlanInput,
   UndoApprovalInput,
@@ -469,6 +471,8 @@ export interface OwnerSettingsAdapter {
   testDeviceAlert(input: { endpoint: string }): Promise<{ sent: boolean }>;
   getPlan(): Promise<Plan>;
   submitPlanPayment(input: SubmitPlanPaymentInput): Promise<Plan>;
+  // Back to Starter after the paid days, or keep Pro (T225).
+  setPlanNext(input: SetPlanNextInput): Promise<Plan>;
   // The Billing chat (T88): a short note to Smart App PH.
   sendPlanNote(input: SendBillingNoteInput): Promise<Plan>;
   // A photo (payment proof or reference) with an optional reference number (T107).
@@ -544,6 +548,8 @@ export interface PlatformAdapter {
   setTestShop(input: SetTestShopInput): Promise<AdminShopDetail>;
   // Offline New order for a test or sample shop (T177); off turns every phone of the shop off.
   setOfflineSales(input: SetOfflineSalesInput): Promise<AdminShopDetail>;
+  // Moves a shop to Pro or back to Starter now, with no payment (T225): a pilot shop, or a fix.
+  setShopPlan(input: SetShopPlanInput): Promise<AdminShopDetail>;
   // Billing Test tools on a test shop (T140): staging and sample data only.
   testPlan(input: TestPlanInput): Promise<AdminShopDetail>;
   recordPlanPayment(input: RecordPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;

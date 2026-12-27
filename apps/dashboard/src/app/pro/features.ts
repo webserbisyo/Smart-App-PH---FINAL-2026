@@ -1,0 +1,42 @@
+import { MailIcon, type LucideIcon } from 'lucide-react';
+import { proWords } from '@smartapp/core';
+
+const F = proWords.features;
+
+export const PRO_GROUPS = ['trust', 'counter', 'know', 'back'] as const;
+export type ProGroup = (typeof PRO_GROUPS)[number];
+export type ProFeatureId = keyof typeof proWords.features;
+
+export interface ProFeature {
+  id: ProFeatureId;
+  group: ProGroup;
+  icon: LucideIcon;
+  tone: string;
+  name: string;
+  line: string;
+  points: readonly string[];
+  // Where it lives, and the word on its button.
+  where: string;
+  open: string;
+  to: '/settings/notifications';
+}
+
+/**
+ * What Pro adds (T225), one entry for each part that works today: a part joins this list in the same pull
+ * request that builds it, so the page never promises something the shop can't open.
+ */
+export const PRO_FEATURES: readonly ProFeature[] = [
+  {
+    ...F.emails,
+    id: 'emails',
+    group: 'counter',
+    icon: MailIcon,
+    tone: 'bg-chart-1/15 text-chart-1',
+    to: '/settings/notifications',
+  },
+];
+
+/** The picture of a part: its real page, in public/pro. */
+export function proPicture(id: ProFeatureId): string {
+  return `${import.meta.env.BASE_URL}pro/${id}.webp`;
+}

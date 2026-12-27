@@ -4,14 +4,21 @@ import { ConfigService } from '@nestjs/config';
 import {
   metaEventId,
   planAmount,
+  planBackFrom,
+  planCoversFrom,
   planCoversUntil,
   planGraceUntil,
+  planMove,
+  planPrices,
+  planProOpen,
   planStatus,
   PlanSchema,
   manilaDate,
   type Plan,
+  type PlanTier,
   type SendBillingNoteInput,
   type SendBillingPhotoInput,
+  type SetPlanNextInput,
   type SubmitPlanPaymentInput,
   type TrackEventName,
 } from '@smartapp/core';
@@ -22,7 +29,7 @@ import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { EmailOutbox } from '../email/email-outbox.service.js';
 import { MediaService } from '../media/media.service.js';
-import { PlanReader } from './plan-reader.js';
+import { PlanReader, type PlanBookRow } from './plan-reader.js';
 import { TrackWriter } from './track-writer.js';
 
 /** The owner's request that sends a payment: Meta's client_ip_address and client_user_agent (T118 Q2). */
@@ -41,6 +48,15 @@ const LeadSchema = z.object({
   fbc: z.string().nullable(),
 });
 const CountSchema = z.object({ n: z.coerce.number() });
+const DAY_MS = 86_400_000;
+
+interface PaymentFacts {
+  tier: PlanTier;
+  amount: number;
+  credit: number;
+  from: string;
+  until: string;
+}
 
 /**
  * The owner's Plan (api.md "Settings › Plan", T67, T88, T107, T118). Sending a payment writes, in one
@@ -77,7 +93,8 @@ export class OwnerPlanService {
   ): Promise<Plan> {
     if (this.db.helping) throw new ApiFailure('support_locked', 403);
     const shopId = this.db.shopId;
-    const book = await this.reader.book(shopId);
+    // Locked: a payment and a change of plan in another tab run one after the other (T225).
+    const book = await this.reader.book(shopId, true);
     const setup = await this.reader.setup();
     const proof = await this.media.fileOf(input.proofPath, ['plan_proof']);
     if (!proof) throw new ApiFailure('invalid_input', 400, { proofPath: ['invalid'] });
@@ -87,15 +104,24 @@ export class OwnerPlanService {
 
     const now = new Date();
     const months = input.months;
-    const amount = planAmount(months, book.priceMonthly, setup.sixMonthBonus);
+    const facts = input.moveAsOf
+      ? await this.moveFacts(book, months, setup.sixMonthBonus, input.moveAsOf, now)
+      : {
+          tier: book.payFor,
+          amount: planAmount(months, book.priceMonthly, setup.sixMonthBonus),
+          credit: 0,
+          from: planCoversFrom(book, now),
+          until: planCoversUntil(book.paidUntil, months, now, book.trialEndsAt),
+        };
+    const amount = facts.amount;
     const paymentId = randomUUID();
     // The id is made here: the API's role may add a payment but the unique keys answer duplicates.
     await this.db.tx.execute(sql`
       insert into public.plan_payments (id, tenant_id, months, amount, method, reference, proof_media_id,
-        covers_until, created_at)
+        tier, credit, covers_from, covers_until, created_at)
       values (${paymentId}::uuid, ${shopId}::uuid, ${months}, ${amount}, ${input.method},
-        ${input.reference ?? null}, ${proof.id}::uuid, ${planCoversUntil(book.paidUntil, months, now, book.trialEndsAt)}::date,
-        ${now.toISOString()}::timestamptz)`);
+        ${input.reference ?? null}, ${proof.id}::uuid, ${facts.tier}, ${facts.credit}, ${facts.from}::date,
+        ${facts.until}::date, ${now.toISOString()}::timestamptz)`);
     await this.db.tx.execute(sql`
       insert into public.billing_messages (tenant_id, "from", kind, payment_id)
       values (${shopId}::uuid, 'owner', 'payment', ${paymentId}::uuid)`);
@@ -138,6 +164,74 @@ export class OwnerPlanService {
         this.adminEmail,
       );
     return this.planOf(shopId);
+  }
+
+  /**
+   * The bill of a move to Pro, worked out here again from the shop's own payments (T225). The owner's bill may be
+   * from yesterday: they opened it before midnight and sent the money it said.
+   */
+  private async moveFacts(
+    book: PlanBookRow,
+    months: number,
+    bonus: boolean,
+    asOf: string,
+    now: Date,
+  ): Promise<PaymentFacts> {
+    if (!this.mayMove(book)) throw new ApiFailure('plan_changed', 409);
+    const today = manilaDate(now);
+    const at = asOf === today ? now : new Date(now.getTime() - DAY_MS);
+    if (manilaDate(at) !== asOf) throw new ApiFailure('plan_changed', 409);
+    const bill = planMove(book.plan, await this.reader.paidParts(book.id), bonus, at);
+    const choice = bill.choices.find((c) => c.months === months);
+    if (!choice) throw new ApiFailure('plan_changed', 409);
+    const running = book.paidUntil !== null && book.paidUntil >= asOf;
+    return {
+      tier: bill.tier,
+      amount: choice.amount,
+      credit: bill.credit,
+      from: running ? asOf : planCoversFrom(book, at),
+      until: choice.coversUntil,
+    };
+  }
+
+  /** Whether the owner may pay for Pro now: a live shop on Starter that Pro is open for. */
+  private mayMove(book: PlanBookRow): boolean {
+    return book.stage === 'live' && book.tier === 'starter' && planProOpen(book);
+  }
+
+  /**
+   * After the paid days: back to Starter, or keep Pro (T225). Nothing changes today and nothing is refunded; the
+   * owner can change their mind until Starter is paid.
+   */
+  async setNext(input: SetPlanNextInput): Promise<Plan> {
+    const shopId = this.db.shopId;
+    const book = await this.reader.book(shopId, true);
+    if (book.stage !== 'live' || book.tier !== 'pro') throw new ApiFailure('plan_changed', 409);
+    if (await this.reader.waiting(shopId)) throw new ApiFailure('plan_payment_waiting', 409);
+    if (input.tier === 'starter' && !book.next) {
+      await this.writeNext(shopId, planBackFrom(book, new Date()), 'starter_planned');
+    } else if (input.tier === 'pro' && book.next) {
+      // Starter is already paid for after that day.
+      if (book.paidUntil && book.paidUntil >= book.next.from)
+        throw new ApiFailure('plan_changed', 409);
+      await this.writeNext(shopId, null, 'kept_pro');
+    }
+    return this.planOf(shopId);
+  }
+
+  private async writeNext(
+    shopId: string,
+    from: string | null,
+    kind: 'starter_planned' | 'kept_pro',
+  ): Promise<void> {
+    await this.db.tx.execute(sql`
+      update public.tenants set next_tier = ${from ? 'starter' : null}, next_tier_from = ${from}::date,
+        updated_at = now()
+      where id = ${shopId}::uuid`);
+    // The note keeps the day, so Super Admin's activity can say when.
+    await this.db.tx.execute(sql`
+      insert into public.shop_activity (tenant_id, kind, by, note)
+      values (${shopId}::uuid, ${kind}, 'owner', ${from})`);
   }
 
   async sendNote(input: SendBillingNoteInput): Promise<Plan> {
@@ -185,7 +279,15 @@ export class OwnerPlanService {
     const end = book.paidUntil ?? (book.trialEndsAt ? manilaDate(book.trialEndsAt) : null);
     return PlanSchema.parse({
       name: book.tier,
+      payFor: book.payFor,
       priceMonthly: book.priceMonthly,
+      prices: planPrices(book.plan),
+      next: book.next,
+      proOpen: book.tier !== 'starter' || planProOpen(book),
+      move:
+        !pending && this.mayMove(book)
+          ? planMove(book.plan, payments, setup.sixMonthBonus, now)
+          : null,
       sixMonthBonus: setup.sixMonthBonus,
       storageLimitBytes: book.storageLimitBytes,
       // Before go-live the free days have not started, so nothing is due yet: never "paused, unpaid".

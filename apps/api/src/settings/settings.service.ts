@@ -9,7 +9,6 @@ import {
   normalisePhPhone,
   NotificationPrefsSchema,
   orderEmailsIncluded,
-  planTierOf,
   OrderTypeEnum,
   OwnerAvatarSchema,
   OwnerProfileSchema,
@@ -46,6 +45,7 @@ import {
   tenants,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
+import { shopTier } from '../platform/plan-columns.js';
 import { downpaymentColumns, downpaymentOf } from '../public/downpayment-columns.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 
@@ -537,7 +537,7 @@ export class SettingsService {
       storage: m.notifyStorage,
       planPayment: m.notifyPlanPayment,
       email,
-      orderEmails: orderEmailsIncluded(planTierOf()),
+      orderEmails: orderEmailsIncluded(await shopTier(this.db, this.db.shopId)),
     });
   }
 

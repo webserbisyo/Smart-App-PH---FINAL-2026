@@ -813,6 +813,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     setOfflineSales: async (input) => (await loadPlatform()).platform.setOfflineSales(input),
     testPlan: async (input) => (await loadPlatform()).platform.testPlan(input),
     recordPlanPayment: async (input) => (await loadPlatform()).platform.recordPlanPayment(input),
+    setShopPlan: async (input) => (await loadPlatform()).platform.setShopPlan(input),
     extendPlan: async (input) => (await loadPlatform()).platform.extendPlan(input),
     sendPlanReminder: async (input) => (await loadPlatform()).platform.sendPlanReminder(input),
     sendOwnerCode: async (input) => (await loadPlatform()).platform.sendOwnerCode(input),

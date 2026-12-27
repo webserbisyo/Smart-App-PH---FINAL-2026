@@ -13,7 +13,9 @@ import {
   RocketIcon,
   RotateCcwIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   StoreIcon,
+  UndoDotIcon,
   FlaskConicalIcon,
   Trash2Icon,
   WalletIcon,
@@ -21,6 +23,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import {
+  adminPlanWords,
   adminWords,
   offlineWords,
   billingWords,
@@ -100,14 +103,25 @@ import {
   NotYetDialog,
   OpenAsOwnerDialog,
   RecordPaymentDialog,
+  SetPlanDialog,
   VoidPaymentDialog,
 } from './dialogs.js';
-import { agoText, FlagBadge, PaymentBadge, ShopStateBadge, sourceText, TestBadge } from './look.js';
+import {
+  agoText,
+  FlagBadge,
+  paidForText,
+  PaymentBadge,
+  ShopStateBadge,
+  sourceText,
+  TestBadge,
+} from './look.js';
 import { PANEL_TABS, type PanelTab } from './search.js';
 
 const A = adminWords;
 const P = A.panel;
 const B = billingWords;
+const T = adminPlanWords;
+const TIER = settingsWords.plan.tier;
 
 const failed = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
 
@@ -262,7 +276,7 @@ function PanelHeader({ row, onClose }: { row: AdminShopRow | undefined; onClose:
 
 // ---------------------------------------------------------------- overview
 
-type Ask = 'extra' | 'record' | 'close' | 'delete' | 'owner' | 'not_yet' | null;
+type Ask = 'extra' | 'record' | 'pro' | 'starter' | 'close' | 'delete' | 'owner' | 'not_yet' | null;
 
 /**
  * The panel's sticky footer on Overview (Shops A, U6): the one or two steps the founder takes most, always
@@ -381,8 +395,21 @@ function Overview({
     {
       id: 'plan',
       label: P.plan,
-      value: P.planValue(settingsWords.plan.tier[shop.planTier], formatPeso(shop.priceMonthly)),
+      // With a planned move the price is the next plan's, so it stands on that line (T225).
+      value: shop.planNext
+        ? TIER[shop.planTier]
+        : P.planValue(TIER[shop.planTier], formatPeso(shop.priceMonthly)),
     },
+    ...(shop.planNext
+      ? [
+          {
+            id: 'next',
+            label: T.next,
+            description: P.planValue(TIER[shop.planNext.tier], formatPeso(shop.priceMonthly)),
+            value: dayText(shop.planNext.from),
+          },
+        ]
+      : []),
     {
       id: 'until',
       label: shop.paidUntil ? P.paidUntil : P.trialUntil,
@@ -522,6 +549,7 @@ function Overview({
               </AsyncButton>
             </>
           ) : null}
+          {closed || shop.planTier === 'business' ? null : <PlanMoves shop={shop} onAsk={setAsk} />}
           {closed || closing ? (
             <Button
               variant="outline"
@@ -574,6 +602,11 @@ function Overview({
         open={ask === 'record'}
         onOpenChange={(o) => setAsk(o ? 'record' : null)}
       />
+      <SetPlanDialog
+        shop={shop}
+        tier={ask === 'pro' || ask === 'starter' ? ask : null}
+        onOpenChange={(o) => (o ? undefined : setAsk(null))}
+      />
       <CloseShopDialog
         shop={shop}
         open={ask === 'close'}
@@ -596,6 +629,37 @@ function Overview({
         onOpenChange={(o) => setAsk(o ? 'not_yet' : null)}
       />
     </div>
+  );
+}
+
+/** Moving a shop with no payment (T225): a pilot shop up, or back down. A waiting payment comes first. */
+function PlanMoves({ shop, onAsk }: { shop: AdminShopDetail; onAsk: (ask: Ask) => void }) {
+  const up = shop.planTier === 'starter';
+  return (
+    <>
+      {up || shop.planNext ? (
+        <Button
+          variant="outline"
+          className="h-11 justify-start md:h-9"
+          disabled={shop.pending !== null}
+          onClick={() => onAsk('pro')}
+        >
+          <SparklesIcon aria-hidden="true" />
+          {up ? T.toPro : T.keepPro}
+        </Button>
+      ) : null}
+      {up ? null : (
+        <Button
+          variant="outline"
+          className="h-11 justify-start md:h-9"
+          disabled={shop.pending !== null}
+          onClick={() => onAsk('starter')}
+        >
+          <UndoDotIcon aria-hidden="true" />
+          {T.toStarter}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -821,17 +885,18 @@ function PaymentList({
             <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="truncate text-sm font-semibold tabular-nums">
-                  {P.paymentLine(
-                    formatPeso(p.amount),
-                    A.payments.months(p.months),
-                    dayText(p.coversUntil),
-                  )}
+                  {P.paymentLine(formatPeso(p.amount), paidForText(p), dayText(p.coversUntil))}
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   <PaymentBadge status={p.status} />
                   {formatManila(p.submittedAt, 'date')}
                   {p.receiptNo ? ` · ${B.receipt(p.receiptNo)}` : ''}
                 </span>
+                {p.credit > 0 ? (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {T.credit(formatPeso(p.credit))}
+                  </span>
+                ) : null}
                 {p.voidReason ? (
                   <span className="text-xs text-muted-foreground">{B.voided(p.voidReason)}</span>
                 ) : null}
@@ -940,7 +1005,10 @@ function ReviewBar({ shop, payment }: { shop: AdminShopDetail; payment: PlanPaym
         <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         {B.checkApp}
       </p>
-      <p className="text-xs text-muted-foreground">{P.metaDays(metaDays)}</p>
+      <p className="text-xs text-muted-foreground">
+        {payment.tier !== 'starter' && shop.planTier === 'starter' ? `${T.approveMoves} ` : ''}
+        {P.metaDays(metaDays)}
+      </p>
       {mode === 'amount' ? (
         <div className="grid gap-2 sm:grid-cols-2">
           <Field>
@@ -1042,6 +1110,16 @@ function activityLine(a: ShopActivity): string {
       return L.payment_voided(amount, a.note ?? '');
     case 'close_cancelled':
       return L.close_cancelled;
+    case 'moved_to_pro':
+      return T.activity.moved_to_pro;
+    case 'starter_planned':
+      return T.activity.starter_planned(a.note ? dayText(a.note) : '');
+    case 'kept_pro':
+      return T.activity.kept_pro;
+    case 'back_to_starter':
+      return a.reason === 'payment_voided'
+        ? T.activity.back_to_starter_voided
+        : T.activity.back_to_starter;
   }
 }
 
