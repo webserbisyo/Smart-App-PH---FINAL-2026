@@ -12,6 +12,7 @@ import {
   words,
   type LastAddress,
   type LocationChoice,
+  type OrderType,
   type Storefront,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
@@ -40,6 +41,8 @@ interface CheckoutHowProps {
   askFocus?: 'address' | 'zone' | null | undefined;
   /** The rider details, shown on the card for delivery (T173: the address was never shown). */
   address: LastAddress;
+  /** One tap on Walk-in, Pickup or Delivery while nothing is picked yet. */
+  onPickType: (type: OrderType) => void;
   /** Opens the sheet at a box (the missing address row). */
   onAsk: (focus: 'address' | 'zone' | null) => void;
 }
@@ -57,6 +60,7 @@ export function CheckoutHow({
   askKey = 0,
   askFocus = null,
   address,
+  onPickType,
   onAsk,
 }: CheckoutHowProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -103,6 +107,17 @@ export function CheckoutHow({
 
   const Icon = ORDER_TYPE_ICON[choice.type ?? sf.orderTypes[0] ?? 'pickup'];
 
+  // An order for now needs no other answer, so one tap is enough. Delivery still needs its address, and a
+  // closed shop a time, so those open the sheet.
+  function pick(type: OrderType) {
+    if (state.state === 'closed') {
+      setFocus(null);
+      setSheetOpen(true);
+      return;
+    }
+    onPickType(type);
+  }
+
   return (
     <>
       <CheckoutStep
@@ -110,32 +125,54 @@ export function CheckoutHow({
         id="checkout-how"
         title={words.checkout.howSection}
         action={
-          <Button
-            id="checkout-change-location"
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setFocus(null);
-              setSheetOpen(true);
-            }}
-            className="h-11 rounded-full px-4"
-          >
-            {choice.type ? words.checkout.change : words.checkout.choose}
-          </Button>
+          choice.type ? (
+            <Button
+              id="checkout-change-location"
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setFocus(null);
+                setSheetOpen(true);
+              }}
+              className="h-11 rounded-full px-4"
+            >
+              {words.checkout.change}
+            </Button>
+          ) : undefined
         }
       >
-        <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-shop-10-soft text-shop-10-soft-foreground">
-            <Icon aria-hidden="true" className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-base font-semibold break-words">{label}</span>
-            {detail ? <span className="text-sm text-muted-foreground">{detail}</span> : null}
-            {riderLine && !addressMissing ? (
-              <span className="text-sm break-words text-muted-foreground">{riderLine}</span>
-            ) : null}
+        {choice.type === null ? (
+          <div role="group" aria-label={words.checkout.howSection} className="flex gap-2">
+            {sf.orderTypes.map((type) => {
+              const TypeIcon = ORDER_TYPE_ICON[type];
+              return (
+                <Button
+                  key={type}
+                  type="button"
+                  variant="outline"
+                  onClick={() => pick(type)}
+                  className="h-auto min-h-20 min-w-0 flex-1 flex-col gap-1.5 rounded-2xl px-2 text-sm font-semibold"
+                >
+                  <TypeIcon aria-hidden="true" className="size-6 text-shop-10-text" />
+                  <span className="truncate">{words.shop.orderType[type]}</span>
+                </Button>
+              );
+            })}
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-shop-10-soft text-shop-10-soft-foreground">
+              <Icon aria-hidden="true" className="size-5" />
+            </span>
+            <div className="flex min-w-0 flex-col">
+              <span className="text-base font-semibold break-words">{label}</span>
+              {detail ? <span className="text-sm text-muted-foreground">{detail}</span> : null}
+              {riderLine && !addressMissing ? (
+                <span className="text-sm break-words text-muted-foreground">{riderLine}</span>
+              ) : null}
+            </div>
+          </div>
+        )}
         {addressMissing ? (
           <Button
             type="button"

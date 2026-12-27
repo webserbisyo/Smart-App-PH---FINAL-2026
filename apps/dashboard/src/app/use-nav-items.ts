@@ -25,7 +25,6 @@ import { useOpenOrders, useStorefront } from '@smartapp/data';
 import { calendarLink } from './orders/calendar-link.js';
 import { useNow } from './orders/use-now.js';
 import { CATALOG_ICONS, FOOTER_ICONS, NAV, type NavPath } from './nav.js';
-import { useProFeature } from './pro/features.js';
 import { mayOpen } from './pro/people.js';
 import { usePro } from './pro/store.js';
 import { PRO_ON, useMe } from './pro/use-pro.js';
@@ -138,9 +137,9 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
     countTone: 'alert',
     countText: count > 0 ? `${count} waiting for your yes` : undefined,
   });
-  const salesOn = useProFeature('sales');
-  const teamOn = useProFeature('team');
-  const kitchenOn = useProFeature('kitchen');
+  const salesOn = PRO_ON;
+  const teamOn = PRO_ON;
+  const kitchenOn = PRO_ON;
   const withPro = [
     ...starter.filter((item) => item.id !== 'editor' && item.id !== 'settings'),
     ...(salesOn ? [pro('sales', 'Sales', '/sales', ChartNoAxesColumnIcon)] : []),

@@ -34,9 +34,7 @@ export function BasketTotals({
       : words.basket.deliveryFeeAtCheckout;
 
   return (
-    <div className="flex flex-col gap-2 pt-2 text-sm">
-      <Separator />
-
+    <div className="flex flex-col gap-2 text-sm">
       <dl className="flex items-center justify-between gap-2">
         <dt className="text-muted-foreground">{words.basket.subtotal}</dt>
         <dd className="font-medium whitespace-nowrap text-foreground tabular">
@@ -55,7 +53,7 @@ export function BasketTotals({
 
       <dl className="flex items-center justify-between gap-2">
         <dt className="text-muted-foreground">{words.basket.deliveryFee}</dt>
-        <dd className="text-xs text-muted-foreground tabular sm:text-sm">
+        <dd className="text-muted-foreground tabular">
           {showSkeleton ? <Skeleton className="h-4 w-20" /> : deliveryFeeLabel}
         </dd>
       </dl>

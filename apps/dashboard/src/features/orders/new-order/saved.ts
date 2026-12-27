@@ -11,6 +11,8 @@ export interface ComposerStart {
   restored: boolean;
   // "+ Schedule" on a Calendar day (T190): the day the When sheet opens on.
   startDay?: string | undefined;
+  // The part of that day the + was in, in minutes after midnight.
+  startFrom?: number | undefined;
 }
 
 export function freshStart(): ComposerStart {
@@ -23,7 +25,11 @@ export function freshStart(): ComposerStart {
 }
 
 /** A fresh order for later on `day` (T190): pickup when the shop does pickup, else delivery. */
-export function scheduledStart(day: string, laterType: 'pickup' | 'delivery'): ComposerStart {
+export function scheduledStart(
+  day: string,
+  laterType: 'pickup' | 'delivery',
+  from?: number,
+): ComposerStart {
   const fresh = freshStart();
   return {
     ...fresh,
@@ -32,6 +38,7 @@ export function scheduledStart(day: string, laterType: 'pickup' | 'delivery'): C
       later: true,
     },
     startDay: day,
+    startFrom: from,
   };
 }
 

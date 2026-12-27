@@ -10,7 +10,7 @@ import {
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { cn } from 'cn';
-import { LinePhoto } from '@/app/orders/item-photo';
+import { ItemPic } from '@/app/pro/photo';
 import { QtyField } from './qty-field.js';
 
 const W = newOrderWords.basket;
@@ -68,58 +68,66 @@ export function OrderLines({
         const hasChoices =
           (item?.variants.length ?? 0) > 1 || (item?.optionGroupIds.length ?? 0) > 0;
         return (
-          <li key={lineIdentity(line)} className="flex flex-col gap-2 py-3">
-            <div className="flex items-start justify-between gap-3">
-              <LinePhoto line={{ name, photo: item?.photos[0] ?? null }} className="size-10" />
-              <div className="min-w-0 flex-1">
-                <p className="font-medium break-words">{name}</p>
-                {extras.length > 0 ? (
-                  <p className="text-sm break-words text-muted-foreground">{extras.join(' · ')}</p>
-                ) : null}
-                {line.note ? (
-                  <p className="text-sm break-words text-foreground">{line.note}</p>
-                ) : null}
-                {flagged ? (
-                  <p className="mt-1 flex items-start gap-1.5 text-sm text-destructive">
-                    <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    {newOrderWords.problems.line(name)}
-                  </p>
-                ) : null}
+          <li key={lineIdentity(line)} className="flex gap-3 py-3 first:pt-1">
+            <ItemPic
+              name={name}
+              photo={item?.photos[0] ?? null}
+              width={160}
+              className={cn('size-18 rounded-2xl', flagged && 'opacity-60 grayscale')}
+            />
+            {/* As tall as the photo: the name and price on top, the buttons on its bottom edge. */}
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold break-words">{name}</p>
+                  {extras.length > 0 ? (
+                    <p className="text-xs break-words text-muted-foreground">
+                      {extras.join(' · ')}
+                    </p>
+                  ) : null}
+                  {line.note ? <p className="text-xs break-words italic">“{line.note}”</p> : null}
+                  {flagged ? (
+                    <p className="mt-1 flex items-start gap-1.5 text-sm text-destructive-text">
+                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      {newOrderWords.problems.line(name)}
+                    </p>
+                  ) : null}
+                </div>
+                <span className="text-sm font-extrabold whitespace-nowrap tabular-nums">
+                  {q ? formatPeso(q.lineTotal) : ''}
+                </span>
               </div>
-              <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
-                {q ? formatPeso(q.lineTotal) : ''}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 pl-13">
-              <QtyField
-                value={line.qty}
-                onChange={(qty) => onQty(index, qty)}
-                label={W.qtyLabel(name)}
-                lessLabel={W.less(name)}
-                moreLabel={W.more(name)}
-                min={1}
-              />
-              <div className="flex items-center gap-1">
-                {hasChoices ? (
+              <div className="flex items-center justify-between gap-2">
+                <div className="-ml-2 flex items-center">
+                  {hasChoices ? (
+                    <Button
+                      variant="ghost"
+                      className="h-11 gap-1.5 px-2 text-sm font-semibold text-muted-foreground md:h-9"
+                      aria-label={W.edit(name)}
+                      onClick={() => onEdit(index)}
+                    >
+                      <PencilIcon aria-hidden="true" />
+                      {W.editShort}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-11 md:size-9"
-                    aria-label={W.edit(name)}
-                    onClick={() => onEdit(index)}
+                    className="size-11 text-muted-foreground hover:text-destructive-text md:size-9"
+                    aria-label={W.remove(name)}
+                    onClick={() => onRemove(index)}
                   >
-                    <PencilIcon aria-hidden="true" />
+                    <Trash2Icon aria-hidden="true" />
                   </Button>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-11 text-destructive hover:text-destructive md:size-9"
-                  aria-label={W.remove(name)}
-                  onClick={() => onRemove(index)}
-                >
-                  <Trash2Icon aria-hidden="true" />
-                </Button>
+                </div>
+                <QtyField
+                  value={line.qty}
+                  onChange={(qty) => onQty(index, qty)}
+                  label={W.qtyLabel(name)}
+                  lessLabel={W.less(name)}
+                  moreLabel={W.more(name)}
+                  min={1}
+                />
               </div>
             </div>
           </li>

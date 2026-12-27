@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { z } from 'zod';
 import { catalogWords } from '@smartapp/core';
 import type { NavItem } from '@smartapp/ui/lib/nav';
-import { useProFeature } from '@/app/pro/features';
+import { PRO_ON } from '@/app/pro/use-pro';
 import { usePathTabs, type PathTab } from '@/app/tabs';
 
 const CATALOG_TABS: readonly PathTab[] = [
@@ -16,7 +16,7 @@ const CATALOG_TABS: readonly PathTab[] = [
 ];
 
 export function useCatalogTabs(): NavItem[] {
-  const stock = useProFeature('stock');
+  const stock = PRO_ON;
   return usePathTabs(CATALOG_TABS).filter((tab) => tab.id !== 'stock' || stock);
 }
 

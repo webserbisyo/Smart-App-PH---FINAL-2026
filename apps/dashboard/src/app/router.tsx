@@ -60,7 +60,7 @@ import { SalesSearchSchema } from '../features/sales/search.js';
 import { TeamSearchSchema } from '../features/team/search.js';
 import {
   KitchenScreen,
-  ProFeaturesScreen,
+  PlansScreen,
   ReceiptScreen,
   SalesItemsScreen,
   SalesMoneyScreen,
@@ -512,7 +512,7 @@ const catalogNewRoute = createRoute({
   staticData: page(s.catalog.newTitle, catalog, true),
 });
 // PROTOTYPE of the Pro plan.
-const stockRoute = shellPage('/catalog/stock', StockScreen, page(s.catalog.title));
+const stockRoute = shellPage('/catalog/stock', StockScreen, fromYourShop(s.catalog.title));
 const vouchersRoute = shellPage(
   '/members/vouchers',
   VouchersScreen,
@@ -684,7 +684,7 @@ const settingsChildren = [
   settingsPage('/storage', StorageSettingsScreen, st.storage),
   settingsPage('/app', GetAppSettingsScreen, st.app),
   settingsPage('/receipt', ReceiptScreen, 'Receipt'),
-  settingsPage('/pro', ProFeaturesScreen, 'Pro features'),
+  settingsPage('/pro', PlansScreen, 'Starter and Pro'),
 ] as const;
 
 // Super Admin (decision T88): its own shell, only for the platform admin account.

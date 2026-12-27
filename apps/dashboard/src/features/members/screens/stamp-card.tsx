@@ -48,7 +48,7 @@ import { PesoInput } from '@/app/peso-input';
 import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
 import { ShopLookTheme } from '@/app/shop-look';
-import { useProFeature } from '@/app/pro/features';
+import { PRO_ON } from '@/app/pro/use-pro';
 import { useDockClearance } from '@/app/use-dock-clearance';
 import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -89,7 +89,7 @@ export function StampCardScreen() {
   const roomy = useMediaQuery('(min-width: 1280px)');
   const card = cardQuery.data;
   // PROTOTYPE of the Pro plan: points in place of stamps.
-  const points = useProFeature('points');
+  const points = PRO_ON;
   const [loyalty, setLoyalty] = React.useState<LoyaltyKind>('stamps');
   const status = card ? <StatusSwitch status={card.status} online={online} /> : null;
 

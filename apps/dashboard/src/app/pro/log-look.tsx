@@ -2,13 +2,17 @@ import {
   BanknoteIcon,
   CameraIcon,
   CircleXIcon,
+  Clock3Icon,
   EyeIcon,
+  GiftIcon,
   HandCoinsIcon,
   KeyRoundIcon,
   LockIcon,
   LockOpenIcon,
   PackagePlusIcon,
   PackageXIcon,
+  ShieldCheckIcon,
+  StampIcon,
   TagIcon,
   TicketPercentIcon,
   type LucideIcon,
@@ -22,9 +26,10 @@ import { usePro, type LogKind, type LogLine } from './store.js';
 import { whenText } from './time.js';
 import { findPerson } from './use-pro.js';
 
-export type LogGroup = 'money' | 'orders' | 'stock' | 'people';
+export type LogGroup = 'money' | 'orders' | 'stamps' | 'stock' | 'people';
 
 const MONEY = 'bg-warning-soft text-warning-text';
+const MEMBER = 'bg-member-soft text-member-text';
 const QUIET = 'bg-muted text-muted-foreground';
 
 export const LOG_LOOK: Readonly<
@@ -38,6 +43,11 @@ export const LOG_LOOK: Readonly<
   sold_out: { icon: PackageXIcon, tone: QUIET, group: 'stock' },
   stock: { icon: PackagePlusIcon, tone: QUIET, group: 'stock' },
   price: { icon: TagIcon, tone: QUIET, group: 'stock' },
+  stamp: { icon: StampIcon, tone: MEMBER, group: 'stamps' },
+  prize: { icon: GiftIcon, tone: MEMBER, group: 'stamps' },
+  voucher: { icon: TicketPercentIcon, tone: MEMBER, group: 'stamps' },
+  later: { icon: Clock3Icon, tone: MONEY, group: 'money' },
+  limit: { icon: ShieldCheckIcon, tone: QUIET, group: 'people' },
   cancel: { icon: CircleXIcon, tone: QUIET, group: 'orders' },
   photo: { icon: CameraIcon, tone: QUIET, group: 'orders' },
   login: { icon: KeyRoundIcon, tone: QUIET, group: 'people' },

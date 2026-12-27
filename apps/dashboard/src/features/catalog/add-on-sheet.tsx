@@ -79,6 +79,8 @@ export interface AddOnSheetProps {
   group?: OwnerOptionGroup | null | undefined;
   // Called with the saved group, e.g. so the item editor can tick a group it just made.
   onSaved?: ((group: OwnerOptionGroup) => void) | undefined;
+  // Called with the id of the group that was just deleted.
+  onDeleted?: ((id: string) => void) | undefined;
   // Opened from inside the item editor, where the result shows in place: no success toast (ux.md s8).
   quiet?: boolean | undefined;
 }
@@ -115,7 +117,14 @@ function blankOption(): OptionDraft {
 }
 
 // Add-on group form: a dialog on tablet and desktop, a bottom drawer on phone.
-export function AddOnSheet({ open, onOpenChange, group, onSaved, quiet = false }: AddOnSheetProps) {
+export function AddOnSheet({
+  open,
+  onOpenChange,
+  group,
+  onSaved,
+  onDeleted,
+  quiet = false,
+}: AddOnSheetProps) {
   return (
     <ResponsiveDialog
       open={open}
@@ -129,6 +138,7 @@ export function AddOnSheet({ open, onOpenChange, group, onSaved, quiet = false }
           key={group ? group.id : 'new'}
           group={group}
           onSaved={onSaved}
+          onDeleted={onDeleted}
           quiet={quiet}
           onClose={() => onOpenChange(false)}
         />
@@ -171,11 +181,13 @@ function PicksField({
 function AddOnForm({
   group,
   onSaved,
+  onDeleted,
   quiet,
   onClose,
 }: {
   group?: OwnerOptionGroup | null | undefined;
   onSaved?: ((group: OwnerOptionGroup) => void) | undefined;
+  onDeleted?: ((id: string) => void) | undefined;
   quiet: boolean;
   onClose: () => void;
 }) {
@@ -336,6 +348,7 @@ function AddOnForm({
     if (!group) return;
     try {
       await deleteAction.run(() => removeOptionGroup.mutateAsync({ id: group.id }));
+      onDeleted?.(group.id);
       notify({ title: catalogWords.groupDeleted(group.name), tone: 'success' });
       setDeleteConfirmOpen(false);
       onClose();

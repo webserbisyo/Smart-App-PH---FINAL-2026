@@ -1,7 +1,9 @@
 import * as React from 'react';
 import {
+  CameraIcon,
   CheckIcon,
   FlameIcon,
+  ListChecksIcon,
   HourglassIcon,
   PackageIcon,
   PackageXIcon,
@@ -9,10 +11,21 @@ import {
   RefreshCwIcon,
   SendIcon,
   ShoppingBasketIcon,
+  SmartphoneIcon,
+  TagIcon,
   TrendingDownIcon,
 } from 'lucide-react';
-import { catalogWords, formatClock, type OwnerItem, type ShopKind } from '@smartapp/core';
-import { useOwnerItems } from '@smartapp/data';
+import { Link } from '@tanstack/react-router';
+import {
+  catalogWords,
+  formatClock,
+  newOrderWords,
+  startWords,
+  type Category,
+  type OwnerItem,
+  type ShopKind,
+} from '@smartapp/core';
+import { useOwnerCategories, useOwnerItems } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Checkbox } from '@smartapp/ui/components/checkbox';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -35,6 +48,8 @@ import { useMe } from '@/app/pro/use-pro';
 import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
 import { useMediaQuery } from '@/app/use-media-query';
+import { StartPage } from '@/app/start-page';
+import { ItemTiles, StockStart } from '../stock-pick.js';
 import { useCatalogTabs } from '../tabs.js';
 
 type Show = 'all' | 'low' | 'out';
@@ -59,7 +74,25 @@ function steady(text: string): number {
 // Food leaves the shelf by the hour, clothes by the day.
 const SPEED: Readonly<Record<ShopKind, number>> = { food: 1, retail: 0.12 };
 
-function rowOf(item: OwnerItem, index: number, added: number, speed: number): StockRow {
+function rowOf(
+  item: OwnerItem,
+  index: number,
+  added: number,
+  speed: number,
+  counted: number | undefined,
+): StockRow {
+  // Counted by hand on the first day: a full shelf is that number, and nothing sold yet to know the speed.
+  if (counted !== undefined) {
+    const left = counted + added;
+    const full = Math.max(counted, 10);
+    return {
+      item,
+      left,
+      full,
+      perHour: 0,
+      level: left === 0 ? 'out' : left < full * 0.2 ? 'low' : 'ok',
+    };
+  }
   const luck = steady(item.id);
   const full = 20 + Math.round(luck * 8) * 10;
   // Every fifth item runs low and one is out, so every state shows.
@@ -77,6 +110,7 @@ const LOOK: Readonly<Record<Level, { bar: string; text: string }>> = {
 
 function lastsText(row: StockRow, now: Date): string {
   if (row.left === 0) return 'Sold out in your app';
+  if (row.perHour === 0) return 'Every sale takes one off';
   const hours = row.left / row.perHour;
   const at = new Date(now.getTime() + hours * 3_600_000);
   if (hours < 9) return `Enough until about ${formatClock(at)}`;
@@ -98,12 +132,19 @@ export function CatalogStockScreen() {
   const now = useNow(60_000);
   const wide = useMediaQuery('(min-width: 1024px)');
   const items = useOwnerItems();
+  const categories = useOwnerCategories().data ?? [];
   const added = usePro((s) => s.added);
+  const counting = usePro((s) => s.counting);
+  const counts = usePro((s) => s.counts);
+  const setCounting = usePro((s) => s.setCounting);
+  const [choosing, setChoosing] = React.useState(false);
   const [show, setShow] = React.useState<Show>('all');
   const [filling, setFilling] = React.useState<StockRow | null>(null);
-  const rows = (items.data ?? [])
-    .filter((i) => i.status === 'active')
-    .map((item, i) => rowOf(item, i, added[item.id] ?? 0, SPEED[shop.kind]));
+  const active = (items.data ?? []).filter((i) => i.status === 'active');
+  const rows = active
+    .map((item, i) => rowOf(item, i, added[item.id] ?? 0, SPEED[shop.kind], counts[item.id]))
+    .filter((r) => counting === null || counting.includes(r.item.id));
+  const starting = items.isSuccess && active.length > 0 && rows.length === 0;
   const order: Record<Level, number> = { out: 0, low: 1, ok: 2 };
   const sorted = [...rows].sort((a, b) => order[a.level] - order[b.level] || a.left - b.left);
   const low = rows.filter((r) => r.level === 'low');
@@ -142,102 +183,218 @@ export function CatalogStockScreen() {
 
   return (
     <div className={cn('flex flex-col', wide ? 'h-pane' : 'min-h-full pb-24')}>
-      <PageHead title={catalogWords.title(shop.kind)} tabs={tabs} />
-      <main
-        className={cn(
-          'flex flex-1 gap-4 px-4 pt-3 max-lg:flex-col md:px-6',
-          wide && 'min-h-0 pb-4',
-        )}
-      >
-        <div className={cn('flex min-w-0 flex-1 flex-col gap-3', wide && 'min-h-0')}>
-          <Tiles tiles={tiles} value={show} onChange={setShow} label="Show" />
-          {wide ? null : <BuyList rows={buy} onFill={setFilling} />}
-          <section
-            aria-label="Stock"
-            className={cn(
-              'overflow-hidden rounded-2xl border bg-card shadow-xs',
-              wide && 'flex min-h-0 flex-1 flex-col',
-            )}
-          >
-            {items.isPending ? (
-              <Skeleton className="h-96" />
-            ) : (
-              <ScrollHint>
-                <ul className="divide-y">
-                  {list.map((r, i) => (
-                    <li
-                      key={r.item.id}
-                      className={cn('flex items-center gap-3.5 px-3.5 py-2.5', staggerIn(i))}
-                    >
-                      <ItemPic
-                        name={r.item.name}
-                        photo={r.item.photos[0] ?? null}
-                        width={128}
-                        className={cn('size-14', r.level === 'out' && 'opacity-50 grayscale')}
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="truncate text-sm font-bold">{r.item.name}</span>
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-full max-w-md overflow-hidden rounded-full bg-muted"
-                        >
-                          <span
-                            style={cssVars({
-                              '--left': `${Math.min(100, Math.round((r.left / r.full) * 100))}%`,
-                            })}
-                            className={cn(
-                              'block h-full w-(--left) rounded-full transition-all duration-slow',
-                              LOOK[r.level].bar,
-                            )}
-                          />
-                        </span>
-                        <span
-                          className={cn(
-                            'truncate text-xs',
-                            r.level === 'ok'
-                              ? 'text-muted-foreground'
-                              : cn('font-semibold', LOOK[r.level].text),
-                          )}
-                        >
-                          {lastsText(r, now)}
-                        </span>
-                      </span>
-                      <span className="flex w-14 flex-col items-end">
-                        <span
-                          className={cn(
-                            'text-xl leading-tight font-extrabold tabular-nums',
-                            LOOK[r.level].text,
-                          )}
-                        >
-                          {r.left}
-                        </span>
-                        <span className="text-xs text-muted-foreground">left</span>
-                      </span>
-                      <Button
-                        variant="outline"
-                        className="size-11 gap-1.5 font-bold sm:w-auto sm:px-3.5 md:h-10"
-                        aria-label={`Add ${r.item.name}`}
-                        onClick={() => setFilling(r)}
+      <PageHead
+        title={catalogWords.title(shop.kind)}
+        tabs={tabs}
+        actions={
+          rows.length > 0 ? (
+            <Button
+              variant="outline"
+              className="h-11 gap-2 font-bold max-md:w-full md:h-10"
+              onClick={() => setChoosing(true)}
+            >
+              <ListChecksIcon aria-hidden="true" />
+              Choose items
+            </Button>
+          ) : undefined
+        }
+      />
+      {starting ? (
+        <main className="flex flex-1 flex-col px-4 pt-3 md:px-6 md:pb-4">
+          <StockStart
+            items={active}
+            categories={categories}
+            onDone={(first) => {
+              setCounting(Object.keys(first), first);
+              const n = Object.keys(first).length;
+              notify({ title: `${n} ${n === 1 ? 'item' : 'items'} counted`, tone: 'success' });
+            }}
+          />
+        </main>
+      ) : items.isSuccess && active.length === 0 ? (
+        <ItemsFirst />
+      ) : (
+        <main
+          className={cn(
+            'flex flex-1 gap-4 px-4 pt-3 max-lg:flex-col md:px-6',
+            wide && 'min-h-0 pb-4',
+          )}
+        >
+          <div className={cn('flex min-w-0 flex-1 flex-col gap-3', wide && 'min-h-0')}>
+            <Tiles tiles={tiles} value={show} onChange={setShow} label="Show" />
+            {wide || buy.length === 0 ? null : <BuyList rows={buy} onFill={setFilling} />}
+            <section
+              aria-label="Stock"
+              className={cn(
+                'overflow-hidden rounded-2xl border bg-card shadow-xs',
+                wide && 'flex min-h-0 flex-1 flex-col',
+              )}
+            >
+              {items.isPending ? (
+                <Skeleton className="h-96" />
+              ) : (
+                <ScrollHint>
+                  <ul className="divide-y">
+                    {list.map((r, i) => (
+                      <li
+                        key={r.item.id}
+                        className={cn('flex items-center gap-3.5 px-3.5 py-2.5', staggerIn(i))}
                       >
-                        <PlusIcon aria-hidden="true" />
-                        <span className="max-sm:hidden">Add</span>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </ScrollHint>
-            )}
-          </section>
-        </div>
-        {wide ? (
-          <aside className="flex w-80 shrink-0 flex-col gap-4 xl:w-96">
-            <BuyList rows={buy} onFill={setFilling} fill />
-            <FastList rows={rows} />
-          </aside>
-        ) : null}
-      </main>
+                        <ItemPic
+                          name={r.item.name}
+                          photo={r.item.photos[0] ?? null}
+                          width={128}
+                          className={cn('size-14', r.level === 'out' && 'opacity-50 grayscale')}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="truncate text-sm font-bold">{r.item.name}</span>
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-full max-w-md overflow-hidden rounded-full bg-muted"
+                          >
+                            <span
+                              style={cssVars({
+                                '--left': `${Math.min(100, Math.round((r.left / r.full) * 100))}%`,
+                              })}
+                              className={cn(
+                                'block h-full w-(--left) rounded-full transition-all duration-slow',
+                                LOOK[r.level].bar,
+                              )}
+                            />
+                          </span>
+                          <span
+                            className={cn(
+                              'truncate text-xs',
+                              r.level === 'ok'
+                                ? 'text-muted-foreground'
+                                : cn('font-semibold', LOOK[r.level].text),
+                            )}
+                          >
+                            {lastsText(r, now)}
+                          </span>
+                        </span>
+                        <span className="flex w-14 flex-col items-end">
+                          <span
+                            className={cn(
+                              'text-xl leading-tight font-extrabold tabular-nums',
+                              LOOK[r.level].text,
+                            )}
+                          >
+                            {r.left}
+                          </span>
+                          <span className="text-xs text-muted-foreground">left</span>
+                        </span>
+                        <Button
+                          variant="outline"
+                          className="size-11 gap-1.5 font-bold sm:w-auto sm:px-3.5 md:h-10"
+                          aria-label={`Add ${r.item.name}`}
+                          onClick={() => setFilling(r)}
+                        >
+                          <PlusIcon aria-hidden="true" />
+                          <span className="max-sm:hidden">Add</span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </ScrollHint>
+              )}
+            </section>
+          </div>
+          {wide ? (
+            <aside className="flex w-80 shrink-0 flex-col gap-4 xl:w-96">
+              <BuyList rows={buy} onFill={setFilling} fill />
+              <FastList rows={rows} />
+            </aside>
+          ) : null}
+        </main>
+      )}
+      <ChooseItems
+        open={choosing}
+        onClose={() => setChoosing(false)}
+        items={active}
+        categories={categories}
+        counting={rows.map((r) => r.item.id)}
+        onSave={setCounting}
+      />
       <FillSheet row={filling} onClose={() => setFilling(null)} />
     </div>
+  );
+}
+
+const ITEM_ICONS = [CameraIcon, TagIcon, SmartphoneIcon] as const;
+
+/** Nothing on the menu yet, so nothing to count. */
+function ItemsFirst() {
+  const { kind } = useShop();
+  const W = startWords.items;
+  return (
+    <main className="flex flex-1 flex-col px-4 pt-3 md:px-6 md:pb-4">
+      <StartPage
+        picture="items"
+        page={catalogWords.title(kind)}
+        title={W.title(catalogWords.title(kind))}
+        body="Then pick here what to count."
+        steps={W.steps}
+        icons={ITEM_ICONS}
+        action={
+          <Button
+            className="h-11 gap-2 font-bold"
+            nativeButton={false}
+            render={<Link to="/catalog" />}
+          >
+            {newOrderWords.items.openMenu(catalogWords.title(kind))}
+          </Button>
+        }
+      />
+    </main>
+  );
+}
+
+/** Which items are counted, any time later. What is taken off keeps its last number. */
+function ChooseItems({
+  open,
+  onClose,
+  items,
+  categories,
+  counting,
+  onSave,
+}: {
+  open: boolean;
+  onClose: () => void;
+  items: readonly OwnerItem[];
+  categories: readonly Category[];
+  counting: readonly string[];
+  onSave: (ids: readonly string[]) => void;
+}) {
+  const [picked, setPicked] = React.useState<ReadonlySet<string>>(new Set());
+  const [was, setWas] = React.useState(open);
+  if (open !== was) {
+    setWas(open);
+    if (open) setPicked(new Set(counting));
+  }
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title="Choose items to count"
+      scroll
+    >
+      <div className="flex flex-col gap-5">
+        <ItemTiles items={items} categories={categories} picked={picked} onChange={setPicked} />
+        <ResponsiveDialogFooter>
+          <Button
+            className="h-12 w-full text-base font-bold"
+            disabled={picked.size === 0}
+            onClick={() => {
+              onSave([...picked]);
+              onClose();
+            }}
+          >
+            Count {picked.size} {picked.size === 1 ? 'item' : 'items'}
+          </Button>
+        </ResponsiveDialogFooter>
+      </div>
+    </ResponsiveDialog>
   );
 }
 
@@ -275,6 +432,9 @@ function BuyList({
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
           <CheckIcon aria-hidden="true" className="size-8 text-success-text" />
           <p className="text-sm font-bold">Everything is full</p>
+          <p className="max-w-56 text-sm text-muted-foreground">
+            What runs low writes itself here, with how many to buy.
+          </p>
         </div>
       ) : (
         <ScrollHint>
@@ -300,7 +460,7 @@ function BuyList({
                         });
                         if (on) onFill(r);
                       }}
-                      className="size-6 rounded-lg"
+                      className="size-6 rounded-sm"
                     />
                     <ItemPic
                       name={r.item.name}
@@ -342,7 +502,10 @@ function BuyList({
 
 /** What leaves the shelf fastest right now, so the owner knows what to never run out of. */
 function FastList({ rows }: { rows: readonly StockRow[] }) {
-  const top = [...rows].sort((a, b) => b.perHour - a.perHour).slice(0, 3);
+  const top = rows
+    .filter((r) => r.perHour > 0)
+    .sort((a, b) => b.perHour - a.perHour)
+    .slice(0, 3);
   const most = top[0]?.perHour ?? 1;
   if (top.length === 0) return null;
   return (

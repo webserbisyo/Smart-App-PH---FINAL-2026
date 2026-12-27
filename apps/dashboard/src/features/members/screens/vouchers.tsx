@@ -13,7 +13,7 @@ import {
   WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { formatPeso, words } from '@smartapp/core';
+import { formatPeso, startWords, words } from '@smartapp/core';
 import { useOpenOrders, useOwnerItems } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Input } from '@smartapp/ui/components/input';
@@ -30,6 +30,7 @@ import { cn } from 'cn';
 import { ChoiceChips } from '@/app/choice-chips';
 import { CustomerFace } from '@/app/owner-avatar';
 import { useNow } from '@/app/orders/use-now';
+import { PRO_FRESH } from '@/app/pro/fresh';
 import { whenText } from '@/app/pro/time';
 import { Tiles, type Tile } from '@/app/pro/tiles';
 import { PageHead } from '@/app/shell/page-bar';
@@ -98,54 +99,58 @@ export function VouchersScreen() {
   const [mine, setMine] = React.useState<readonly Voucher[]>([]);
   const [off, setOff] = React.useState<ReadonlySet<string>>(new Set(['old']));
   const [draft, setDraft] = React.useState<Draft | null>(null);
+  const picks = items.slice(1, 4).map((i) => ({ name: i.name, photo: i.photos[0] ?? null }));
   const free = items[1];
-  const sample: Voucher[] = [
-    {
-      id: 'suki',
-      kind: 'pesos',
-      gives: '₱50 off',
-      photo: null,
-      code: 'SUKI50',
-      rule: 'Orders from ₱300 · Members',
-      who: 'Members',
-      used: 41,
-      limit: 100,
-      sales: 1_824_000,
-      cost: 205_000,
-      ends: 'Until 31 Dec',
-      on: true,
-    },
-    {
-      id: 'free',
-      kind: 'item',
-      gives: `Free ${free?.name ?? 'item'}`,
-      photo: free?.photos[0] ?? null,
-      code: 'LIBRE',
-      rule: 'First order · 1 each',
-      who: 'First order',
-      used: 23,
-      limit: 50,
-      sales: 962_000,
-      cost: 78_000,
-      ends: 'Until 15 Jan',
-      on: true,
-    },
-    {
-      id: 'old',
-      kind: 'percent',
-      gives: '10% off',
-      photo: null,
-      code: 'PASKO10',
-      rule: 'Everyone · from ₱500',
-      who: 'Everyone',
-      used: 60,
-      limit: 60,
-      sales: 3_410_000,
-      cost: 341_000,
-      ends: 'All used',
-      on: false,
-    },
-  ];
+  // A shop on its first day has no vouchers; the ready ones below are the way to start.
+  const sample: Voucher[] = PRO_FRESH
+    ? []
+    : [
+        {
+          id: 'suki',
+          kind: 'pesos',
+          gives: '₱50 off',
+          photo: null,
+          code: 'SUKI50',
+          rule: 'Orders from ₱300 · Members',
+          who: 'Members',
+          used: 41,
+          limit: 100,
+          sales: 1_824_000,
+          cost: 205_000,
+          ends: 'Until 31 Dec',
+          on: true,
+        },
+        {
+          id: 'free',
+          kind: 'item',
+          gives: `Free ${free?.name ?? 'item'}`,
+          photo: free?.photos[0] ?? null,
+          code: 'LIBRE',
+          rule: 'First order · 1 each',
+          who: 'First order',
+          used: 23,
+          limit: 50,
+          sales: 962_000,
+          cost: 78_000,
+          ends: 'Until 15 Jan',
+          on: true,
+        },
+        {
+          id: 'old',
+          kind: 'percent',
+          gives: '10% off',
+          photo: null,
+          code: 'PASKO10',
+          rule: 'Everyone · from ₱500',
+          who: 'Everyone',
+          used: 60,
+          limit: 60,
+          sales: 3_410_000,
+          cost: 341_000,
+          ends: 'All used',
+          on: false,
+        },
+      ];
   const all = [...mine, ...sample].map((v) => ({ ...v, on: !off.has(v.id) }));
   const sum = (pick: (v: Voucher) => number) => all.reduce((n, v) => n + pick(v), 0);
   const list =
@@ -205,8 +210,10 @@ export function VouchersScreen() {
         }
       />
       <main className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6">
-        <Tiles tiles={tiles} value={show} onChange={setShow} label="Show" />
-        <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+        {all.length === 0 ? null : (
+          <Tiles tiles={tiles} value={show} onChange={setShow} label="Show" />
+        )}
+        <ul className="grid gap-3 empty:hidden md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {list.map((v, i) => (
             <li
               key={v.id}
@@ -215,7 +222,7 @@ export function VouchersScreen() {
                 staggerIn(i),
               )}
             >
-              <VoucherTicket voucher={v} />
+              <VoucherTicket voucher={v} className="flex-1" />
               <div className="flex items-center gap-3 px-1.5">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <p className="flex justify-between gap-2 text-sm">
@@ -257,41 +264,45 @@ export function VouchersScreen() {
             </li>
           ))}
         </ul>
-        <UsedLately codes={all.filter((v) => v.on).map((v) => v.code)} />
-        <section aria-labelledby="ideas" className="flex flex-col gap-3 pt-1">
-          <h2 id="ideas" className="flex items-center gap-2 text-base font-bold">
-            <BadgePercentIcon aria-hidden="true" className="size-5 text-highlight" />
-            Ready to use
-          </h2>
-          <ul className="grid gap-3 md:grid-cols-3 md:gap-4">
-            {IDEAS.map((idea) => (
-              <li key={idea.title}>
-                <button
-                  type="button"
-                  onClick={() => setDraft({ ...BLANK, ...idea.draft })}
-                  className="flex h-full w-full items-center gap-3.5 rounded-2xl border border-dashed bg-card p-4 text-left transition-colors outline-none hover:border-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted"
+        {PRO_FRESH ? null : <UsedLately codes={all.filter((v) => v.on).map((v) => v.code)} />}
+        {all.length === 0 ? (
+          <FirstVoucher picks={picks} onUse={(idea) => setDraft({ ...BLANK, ...idea.draft })} />
+        ) : (
+          <section aria-labelledby="ideas" className="flex flex-col gap-3 pt-1">
+            <h2 id="ideas" className="flex items-center gap-2 text-base font-bold">
+              <BadgePercentIcon aria-hidden="true" className="size-5 text-highlight" />
+              Ready to use
+            </h2>
+            <ul className="grid gap-3 md:grid-cols-3 md:gap-4">
+              {IDEAS.map((idea) => (
+                <li key={idea.title}>
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...BLANK, ...idea.draft })}
+                    className="flex h-full w-full items-center gap-3.5 rounded-2xl border border-dashed bg-card p-4 text-left transition-colors outline-none hover:border-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <idea.icon className="size-6" />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-base font-bold">{idea.title}</span>
-                    <span className="text-sm text-muted-foreground">{idea.line}</span>
-                  </span>
-                  <PlusIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                    <span
+                      aria-hidden="true"
+                      className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted"
+                    >
+                      <idea.icon className="size-6" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-base font-bold">{idea.title}</span>
+                      <span className="text-sm text-muted-foreground">{idea.line}</span>
+                    </span>
+                    <PlusIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
       <VoucherMaker
         draft={draft}
         onChange={setDraft}
-        items={items.slice(1, 4).map((i) => ({ name: i.name, photo: i.photos[0] ?? null }))}
+        items={picks}
         onSave={(v) => {
           setMine((b) => [v, ...b]);
           setDraft(null);
@@ -345,6 +356,82 @@ function UsedLately({ codes }: { codes: readonly string[] }) {
   );
 }
 
+type PickItem = { name: string; photo: string | null };
+
+function voucherOf(d: Draft, items: readonly PickItem[]): Voucher {
+  const item = items[Number(d.amount)] ?? items[0];
+  const gives =
+    d.kind === 'pesos'
+      ? `₱${d.amount} off`
+      : d.kind === 'percent'
+        ? `${d.amount}% off`
+        : d.kind === 'item'
+          ? `Free ${item?.name ?? 'item'}`
+          : 'Free delivery';
+  const min = Number(d.min);
+  return {
+    id: `mine-${d.code}`,
+    kind: d.kind,
+    gives,
+    photo: d.kind === 'item' ? (item?.photo ?? null) : null,
+    code: d.code || 'CODE',
+    rule: `${d.who} · ${min === 0 ? 'any order' : `from ${formatPeso(min * 100)}`}`,
+    who: d.who,
+    used: 0,
+    limit: 50,
+    sales: 0,
+    cost: 0,
+    ends: 'Until 31 Jan',
+    on: true,
+  };
+}
+
+/** No voucher yet: the ready ones as real tickets, so the owner picks by looking. */
+function FirstVoucher({
+  picks,
+  onUse,
+}: {
+  picks: readonly PickItem[];
+  onUse: (idea: Idea) => void;
+}) {
+  return (
+    <section aria-labelledby="first-voucher" className="flex flex-col gap-4 md:pt-2">
+      <div className="flex flex-col gap-1">
+        <h2 id="first-voucher" className="text-2xl leading-tight font-extrabold">
+          {startWords.vouchers.title}
+        </h2>
+        <p className="text-muted-foreground">{startWords.vouchers.body}</p>
+      </div>
+      <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+        {IDEAS.map((idea, i) => (
+          <li
+            key={idea.title}
+            className={cn(
+              'flex min-w-0 flex-col gap-3 rounded-3xl border bg-card p-3 shadow-xs',
+              staggerIn(i),
+            )}
+          >
+            <VoucherTicket
+              voucher={voucherOf({ ...BLANK, ...idea.draft }, picks)}
+              className="flex-1"
+            />
+            <div className="flex min-h-16 items-start gap-3 px-1.5">
+              <idea.icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+              <span className="flex min-w-0 flex-col">
+                <span className="font-bold">{idea.title}</span>
+                <span className="text-sm text-muted-foreground">{idea.line}</span>
+              </span>
+            </div>
+            <Button className="h-11 font-bold" onClick={() => onUse(idea)}>
+              Use this one
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Make a voucher: the ticket on top changes with every tap, so you see what the customer gets. */
 function VoucherMaker({
   draft,
@@ -361,31 +448,7 @@ function VoucherMaker({
   if (draft && draft !== last) setLast(draft);
   const d = draft ?? last;
   const set = (patch: Partial<Draft>) => onChange({ ...d, ...patch });
-  const item = items[Number(d.amount)] ?? items[0];
-  const gives =
-    d.kind === 'pesos'
-      ? `₱${d.amount} off`
-      : d.kind === 'percent'
-        ? `${d.amount}% off`
-        : d.kind === 'item'
-          ? `Free ${item?.name ?? 'item'}`
-          : 'Free delivery';
-  const min = Number(d.min);
-  const voucher: Voucher = {
-    id: `mine-${d.code}`,
-    kind: d.kind,
-    gives,
-    photo: d.kind === 'item' ? (item?.photo ?? null) : null,
-    code: d.code || 'CODE',
-    rule: `${d.who} · ${min === 0 ? 'any order' : `from ${formatPeso(min * 100)}`}`,
-    who: d.who,
-    used: 0,
-    limit: 50,
-    sales: 0,
-    cost: 0,
-    ends: 'Until 31 Jan',
-    on: true,
-  };
+  const voucher = voucherOf(d, items);
   const label = 'text-base font-bold';
   return (
     <ResponsiveDialog

@@ -39,11 +39,13 @@ import { useStepChange } from '@/app/orders/use-step-change';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { paidTo, placeNameOf } from '@/app/pay-place';
 import { useMediaQuery } from '@/app/use-media-query';
+import { useNoOrdersYet } from '@/app/use-no-orders-yet';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { groupByStage } from '../board-columns.js';
 import { Board } from '../board.js';
+import { CalendarSkeleton } from '../calendar-skeleton.js';
 import { matchesFilter } from '../list-groups.js';
 import { ListView } from '../list-view.js';
 import { OrderPanel, type PanelTab } from '../order-panel.js';
@@ -55,6 +57,7 @@ import {
   useSetOrdersSearch,
   type OrderView,
 } from '../search.js';
+import { OrdersStart } from '../orders-start.js';
 import { TypeCards, type TypeTotals } from '../type-cards.js';
 
 // The Event Calendar (and date-fns) loads only when Bookings opens.
@@ -252,6 +255,8 @@ export function OrdersScreen() {
   const clearFilters = () =>
     setSearch({ filter: undefined, q: undefined, pay: undefined }, { replace: true });
 
+  // Before the first order the Board and the List say what they are for; the calendar keeps its days.
+  const noOrdersYet = useNoOrdersYet();
   let boardBody: React.ReactNode;
   if (open.isPending) {
     boardBody = <BoardSkeleton isPhone={isPhone} />;
@@ -288,11 +293,13 @@ export function OrdersScreen() {
           }
         />
       );
+  } else if (live.length === 0 && done.count === 0 && noOrdersYet) {
+    boardBody = <OrdersStart onShare={() => void handleShare()} />;
   } else if (live.length === 0 && done.count === 0) {
     boardBody = (
       <PageEmpty
         icon={<ReceiptTextIcon className="size-8 text-muted-foreground" />}
-        title={ordersWords.states.emptyBoardTitle}
+        title={ordersWords.states.emptyTodayTitle}
         description={ordersWords.states.emptyBoard}
         action={
           <Button
@@ -417,7 +424,7 @@ export function OrdersScreen() {
         )}
       >
         {view === 'bookings' && sf ? (
-          <React.Suspense fallback={<Skeleton className="h-160 w-full rounded-xl md:h-176" />}>
+          <React.Suspense fallback={<CalendarSkeleton />}>
             <BookingsView
               slug={shop.slug}
               today={today}
@@ -444,6 +451,8 @@ export function OrdersScreen() {
               onChangeTime={openChangeTime}
             />
           </React.Suspense>
+        ) : view === 'list' && noOrdersYet && live.length === 0 && !hasFilters ? (
+          <OrdersStart onShare={() => void handleShare()} />
         ) : view === 'list' ? (
           <ListView
             slug={shop.slug}

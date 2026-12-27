@@ -19,7 +19,8 @@ import {
   UserPlusIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { OwnerAvatar, ShopKind } from '@smartapp/core';
+import { formatPeso, type OwnerAvatar, type ShopKind } from '@smartapp/core';
+import { PRO_FRESH } from './fresh.js';
 
 // PROTOTYPE of the Pro plan (claude/project-thread-uix7kg). Sample people and rules, so the founder can click
 // through every role on sample data. In the real build the words move to packages/core, the people come from the
@@ -212,7 +213,7 @@ const STAFF: Readonly<Record<ShopKind, readonly StaffPerson[]>> = { food: FOOD, 
 
 /** Everyone except the owner, who comes from their own profile. */
 export function staffOf(kind: ShopKind): readonly StaffPerson[] {
-  return STAFF[kind];
+  return PRO_FRESH ? [] : STAFF[kind];
 }
 
 /** Logins a Pro shop can have, the owner not counted. */
@@ -241,6 +242,8 @@ const all = (
   cashier: Access,
   kitchen: Access,
 ): Readonly<Record<StaffRole, Access>> => ({ owner, manager, cashier, kitchen });
+
+const ABILITY_ALONE = all('yes', 'yes', 'yes', 'no');
 
 export const ABILITIES: readonly AbilityGroup[] = [
   {
@@ -290,7 +293,7 @@ export const ABILITIES: readonly AbilityGroup[] = [
       {
         id: 'discount',
         icon: TicketPercentIcon,
-        label: 'Discount over ₱100',
+        label: 'Give a special discount',
         access: all('yes', 'yes', 'ask', 'no'),
       },
       {
@@ -343,6 +346,35 @@ export const ABILITIES: readonly AbilityGroup[] = [
     ],
   },
 ];
+
+/** What the owner's money limit changes for a cashier: small amounts alone, bigger ones with a yes. */
+export function abilityRows(
+  role: StaffRole,
+  // Centavos alone at one time: 0 always asks, null never does.
+  each: number | null,
+): readonly Ability[] {
+  const rows = ABILITIES.flatMap((g) => g.rows);
+  if (role !== 'cashier' || each === 0) return rows;
+  if (each === null)
+    return rows.map((r) =>
+      r.access.cashier === 'ask' ? { ...r, access: { ...r.access, cashier: 'yes' } } : r,
+    );
+  return rows.flatMap((r) => {
+    if (r.id === 'giveback')
+      return [
+        {
+          ...r,
+          id: 'giveback-small',
+          label: `Give back up to ${formatPeso(each)}`,
+          access: ABILITY_ALONE,
+        },
+        { ...r, label: 'Give back more' },
+      ];
+    if (r.id === 'discount') return [{ ...r, label: 'A bigger discount' }];
+    if (r.id === 'cashout') return [{ ...r, label: 'Take more cash out' }];
+    return [r];
+  });
+}
 
 // Pages each role can open. Anything else sends them to their first page.
 const PAGES: Readonly<Record<Exclude<StaffRole, 'owner'>, readonly string[]>> = {

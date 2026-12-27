@@ -1,7 +1,7 @@
 import { membersWords } from '@smartapp/core';
 import { useMembersOverview, useStampCard } from '@smartapp/data';
 import type { NavItem } from '@smartapp/ui/lib/nav';
-import { useProFeature } from '@/app/pro/features';
+import { PRO_ON } from '@/app/pro/use-pro';
 import { useSeesTotals } from '@/app/pro/use-pro';
 import { usePathTabs, type PathTab } from '@/app/tabs';
 
@@ -26,7 +26,7 @@ export function useMembersTabs(): NavItem[] {
   const toGive = useMembersOverview().data?.prizesToGive ?? 0;
   const kind = useStampCard().data?.reward.kind;
   const showPrizes = kind === 'custom' || toGive > 0;
-  const vouchers = useProFeature('vouchers');
+  const vouchers = PRO_ON;
   // A cashier finds and stamps members; the card, vouchers and News are the owner's.
   const all = useSeesTotals();
   return tabs

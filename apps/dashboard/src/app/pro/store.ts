@@ -1,4 +1,8 @@
+import type { BoardOrder } from '@smartapp/core';
 import { create } from 'zustand';
+import { orderNoLabel } from '../orders/order-ticket-label.js';
+import type { LimitId } from './limit.js';
+import { PRO_FRESH } from './fresh.js';
 import { STAFF_ROLES, type StaffPerson, type StaffRole } from './people.js';
 
 // PROTOTYPE state for the Pro plan: who is using this screen, asks waiting for a yes, the activity list and
@@ -9,6 +13,9 @@ export type Why = (typeof WHYS)[number];
 export const HOWS = ['cash', 'gcash', 'next'] as const;
 export type How = (typeof HOWS)[number];
 
+/** The order something is about, with what its face needs. */
+export type AboutOrder = Pick<BoardOrder, 'customerName' | 'customerAvatar' | 'type' | 'orderNo'>;
+
 export interface Ask {
   id: string;
   kind: 'give_back' | 'discount' | 'cash_out';
@@ -17,12 +24,14 @@ export interface Ask {
   amount: number;
   what: string;
   photo: string | null;
-  orderNo: string | null;
-  customer: string | null;
+  order: AboutOrder | null;
   why: string;
   how: string;
   at: number;
-  state: 'waiting' | 'yes' | 'no';
+  // stopped: the person who asked took it back, or promised it for later.
+  state: 'waiting' | 'yes' | 'no' | 'stopped';
+  // Said with a no: what to do instead.
+  reply: string | null;
   // Who answered, and from where.
   answeredBy: string | null;
   via: 'pin' | 'phone' | null;
@@ -40,6 +49,11 @@ export const LOG_KINDS = [
   'stock',
   'login',
   'price',
+  'stamp',
+  'prize',
+  'voucher',
+  'later',
+  'limit',
 ] as const;
 export type LogKind = (typeof LOG_KINDS)[number];
 
@@ -87,7 +101,33 @@ export interface Back {
   at: number;
 }
 
+/** Nobody could say yes in time: no cash leaves, and the owner settles it later. */
+export interface Later {
+  id: string;
+  order: AboutOrder;
+  amount: number;
+  what: string;
+  why: string;
+  photo: string | null;
+  // Where the money goes.
+  phone: string;
+  // Staff id of who promised it.
+  by: string;
+  at: number;
+  state: 'waiting' | 'sent' | 'no';
+}
+
 interface Shared {
+  laters: readonly Later[];
+  // How much a cashier may let out alone, and what each one let out this shift (centavos by staff id).
+  limit: LimitId;
+  // The owner has looked at the money limit once (the first-day card).
+  limitSeen: boolean;
+  // Which menu items are counted. Null = the sample shop counts everything.
+  counting: readonly string[] | null;
+  // The first count the owner wrote down, by item id. An item without one has the sample shop's number.
+  counts: Readonly<Record<string, number>>;
+  alone: Readonly<Record<string, number>>;
   backs: readonly Back[];
   asks: readonly Ask[];
   log: readonly LogLine[];
@@ -99,18 +139,33 @@ interface Shared {
   hired: readonly StaffPerson[];
   // This week's sales goal in centavos; null: the one we suggest.
   weekGoal: number | null;
-  // Pro parts the owner switched off (features.ts).
-  off: readonly string[];
 }
 
 export interface ProState extends Shared {
+  // Moving between plans: a payment for Pro is being checked, or the plan goes back to Starter when it ends.
+  moving: 'no' | 'up' | 'down';
+  setMoving: (moving: ProState['moving']) => void;
   role: StaffRole;
   personId: string;
   locked: boolean;
   enter: (role: StaffRole, personId: string) => void;
   lock: () => void;
-  ask: (ask: Omit<Ask, 'id' | 'at' | 'state' | 'answeredBy' | 'via'>) => string;
-  answer: (id: string, yes: boolean, by: string, via: 'pin' | 'phone') => void;
+  ask: (ask: Omit<Ask, 'id' | 'at' | 'state' | 'reply' | 'answeredBy' | 'via'>) => string;
+  answer: (
+    id: string,
+    yes: boolean,
+    by: string,
+    via: 'pin' | 'phone',
+    reply?: string | null,
+  ) => void;
+  stopAsk: (id: string) => void;
+  giveLater: (later: Omit<Later, 'id' | 'at' | 'state'>) => void;
+  settleLater: (id: string, sent: boolean, by: string) => void;
+  setLimit: (limit: LimitId, by: string) => void;
+  seeLimit: () => void;
+  setCounting: (ids: readonly string[], counts?: Readonly<Record<string, number>>) => void;
+  // Money a cashier let out without asking.
+  gaveAlone: (personId: string, centavos: number) => void;
   addLog: (line: Omit<LogLine, 'id' | 'at'>) => void;
   looked: (id: string) => void;
   openDrawer: (who: string, start: number) => void;
@@ -121,13 +176,18 @@ export interface ProState extends Shared {
   addStock: (itemId: string, qty: number) => void;
   hire: (person: StaffPerson) => void;
   setGoal: (centavos: number) => void;
-  switchOn: (id: string, on: boolean) => void;
 }
 
 const MIN = 60_000;
 const ago = (minutes: number) => Date.now() - minutes * MIN;
 
 const SEED: Shared = {
+  laters: [],
+  limit: 'small',
+  limitSeen: true,
+  counting: null,
+  counts: {},
+  alone: {},
   backs: [],
   asks: [],
   open: [{ who: 'cashier', start: 100_000, cash: 486_000, since: ago(4 * 60 + 40) }],
@@ -222,10 +282,32 @@ const SEED: Shared = {
       who: 'manager',
       kind: 'give_back',
       text: 'gave money back alone',
-      detail: 'Order #018 · Wrong order',
+      detail: `Order ${orderNoLabel(18)} · Wrong order`,
       amount: 18_900,
       photo: null,
       look: true,
+    },
+    {
+      id: 's1',
+      at: ago(64),
+      who: 'cashier',
+      kind: 'stamp',
+      text: 'gave 1 stamp by hand',
+      detail: 'Lea Santos · Forgot her phone · 3rd one today',
+      amount: null,
+      photo: null,
+      look: true,
+    },
+    {
+      id: 's2',
+      at: ago(82),
+      who: 'manager',
+      kind: 'prize',
+      text: 'gave a prize',
+      detail: 'Marco Dizon · Full card used',
+      amount: null,
+      photo: null,
+      look: false,
     },
     {
       id: 'l4',
@@ -233,8 +315,19 @@ const SEED: Shared = {
       who: 'cashier',
       kind: 'discount',
       text: 'gave a discount',
-      detail: 'Order #014 · Senior',
+      detail: `Order ${orderNoLabel(14)} · Senior`,
       amount: 5_800,
+      photo: null,
+      look: false,
+    },
+    {
+      id: 's3',
+      at: ago(112),
+      who: 'cashier',
+      kind: 'stamp',
+      text: 'gave 1 stamp by hand',
+      detail: 'Lea Santos · Order before joining',
+      amount: null,
       photo: null,
       look: false,
     },
@@ -250,12 +343,23 @@ const SEED: Shared = {
       look: false,
     },
     {
+      id: 's4',
+      at: ago(171),
+      who: 'cashier',
+      kind: 'stamp',
+      text: 'gave 1 stamp by hand',
+      detail: 'Lea Santos · Forgot her phone',
+      amount: null,
+      photo: null,
+      look: false,
+    },
+    {
       id: 'l6',
       at: ago(205),
       who: 'cashier',
       kind: 'cancel',
       text: 'cancelled an order',
-      detail: 'Order #007 · Customer asked',
+      detail: `Order ${orderNoLabel(7)} · Customer asked`,
       amount: 24_500,
       photo: null,
       look: false,
@@ -286,7 +390,23 @@ const SEED: Shared = {
   added: {},
   hired: [],
   weekGoal: null,
-  off: [],
+};
+
+const EMPTY: Shared = {
+  backs: [],
+  asks: [],
+  log: [],
+  drawers: [],
+  open: [],
+  laters: [],
+  limit: 'small',
+  limitSeen: false,
+  counting: [],
+  counts: {},
+  alone: {},
+  added: {},
+  hired: [],
+  weekGoal: null,
 };
 
 const ROLE_KEY = 'smartapp:pro-role';
@@ -305,7 +425,8 @@ let n = 0;
 const nextId = (letter: string) => `${letter}${Date.now().toString(36)}${(n += 1)}`;
 
 export const usePro = create<ProState>((set, get) => ({
-  ...SEED,
+  ...(PRO_FRESH ? EMPTY : SEED),
+  moving: 'no',
   role: firstRole(),
   // The first person of the role until someone picks a face.
   personId: '',
@@ -323,18 +444,26 @@ export const usePro = create<ProState>((set, get) => ({
     const id = nextId('a');
     set((s) => ({
       asks: [
-        { ...ask, id, at: Date.now(), state: 'waiting', answeredBy: null, via: null },
+        {
+          ...ask,
+          id,
+          at: Date.now(),
+          state: 'waiting',
+          reply: null,
+          answeredBy: null,
+          via: null,
+        },
         ...s.asks,
       ],
     }));
     return id;
   },
-  answer: (id, yes, by, via) => {
+  answer: (id, yes, by, via, reply = null) => {
     const found = get().asks.find((a) => a.id === id);
     if (!found || found.state !== 'waiting') return;
     set((s) => ({
       asks: s.asks.map((a) =>
-        a.id === id ? { ...a, state: yes ? 'yes' : 'no', answeredBy: by, via } : a,
+        a.id === id ? { ...a, state: yes ? 'yes' : 'no', reply, answeredBy: by, via } : a,
       ),
     }));
     if (yes)
@@ -347,7 +476,7 @@ export const usePro = create<ProState>((set, get) => ({
             : found.kind === 'discount'
               ? 'gave a discount'
               : 'took cash from the drawer',
-        detail: [found.orderNo ? `Order ${found.orderNo}` : null, found.why]
+        detail: [found.order ? `Order ${orderNoLabel(found.order.orderNo)}` : null, found.why]
           .filter(Boolean)
           .join(' · '),
         amount: found.amount,
@@ -355,6 +484,63 @@ export const usePro = create<ProState>((set, get) => ({
         look: false,
       });
   },
+  stopAsk: (id) =>
+    set((s) => ({
+      asks: s.asks.map((a) =>
+        a.id === id && a.state === 'waiting' ? { ...a, state: 'stopped' } : a,
+      ),
+    })),
+  giveLater: (later) => {
+    set((s) => ({
+      laters: [...s.laters, { ...later, id: nextId('g'), at: Date.now(), state: 'waiting' }],
+    }));
+    get().addLog({
+      who: later.by,
+      kind: 'later',
+      text: `promised ${later.order.customerName} money for later`,
+      detail: `Nobody could say yes in time · ${later.why}`,
+      amount: later.amount,
+      photo: later.photo,
+      look: false,
+    });
+  },
+  settleLater: (id, sent, by) => {
+    const found = get().laters.find((l) => l.id === id);
+    if (!found || found.state !== 'waiting') return;
+    set((s) => ({
+      laters: s.laters.map((l) => (l.id === id ? { ...l, state: sent ? 'sent' : 'no' } : l)),
+    }));
+    get().addLog({
+      who: by,
+      kind: 'give_back',
+      text: sent
+        ? `sent ${found.order.customerName} the money`
+        : `did not send ${found.order.customerName} the money`,
+      detail: found.why,
+      amount: found.amount,
+      photo: found.photo,
+      look: false,
+    });
+  },
+  seeLimit: () => {
+    if (!get().limitSeen) set({ limitSeen: true });
+  },
+  setCounting: (counting, counts) => set((s) => ({ counting, counts: { ...s.counts, ...counts } })),
+  setLimit: (limit, by) => {
+    if (get().limit === limit) return;
+    set({ limit });
+    get().addLog({
+      who: by,
+      kind: 'limit',
+      text: 'changed the money limit',
+      detail: null,
+      amount: null,
+      photo: null,
+      look: false,
+    });
+  },
+  gaveAlone: (personId, centavos) =>
+    set((s) => ({ alone: { ...s.alone, [personId]: (s.alone[personId] ?? 0) + centavos } })),
   addLog: (line) => set((s) => ({ log: [{ ...line, id: nextId('l'), at: Date.now() }, ...s.log] })),
   looked: (id) =>
     set((s) => ({
@@ -417,10 +603,7 @@ export const usePro = create<ProState>((set, get) => ({
     set((s) => ({ added: { ...s.added, [itemId]: (s.added[itemId] ?? 0) + qty } })),
   hire: (person) => set((s) => ({ hired: [...s.hired, person] })),
   setGoal: (weekGoal) => set({ weekGoal }),
-  switchOn: (id, on) =>
-    set((s) => ({
-      off: on ? s.off.filter((x) => x !== id) : [...s.off.filter((x) => x !== id), id],
-    })),
+  setMoving: (moving) => set({ moving }),
 }));
 
 // Two screens of the demo side by side (the counter tablet and the owner's phone) share what happens: the
@@ -438,7 +621,12 @@ function shared(s: ProState): Shared {
     added: s.added,
     hired: s.hired,
     weekGoal: s.weekGoal,
-    off: s.off,
+    laters: s.laters,
+    limit: s.limit,
+    limitSeen: s.limitSeen,
+    counting: s.counting,
+    counts: s.counts,
+    alone: s.alone,
   };
 }
 
@@ -459,7 +647,12 @@ export function shareProDemo(): void {
       next.added === before.added &&
       next.hired === before.hired &&
       next.weekGoal === before.weekGoal &&
-      next.off === before.off
+      next.laters === before.laters &&
+      next.limit === before.limit &&
+      next.limitSeen === before.limitSeen &&
+      next.counting === before.counting &&
+      next.counts === before.counts &&
+      next.alone === before.alone
     )
       return;
     window.parent.postMessage({ channel: CHANNEL, shared: shared(next) }, '*');

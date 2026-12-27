@@ -1,12 +1,11 @@
 import * as React from 'react';
-import { DownloadIcon, SendIcon, WalletIcon, XIcon } from 'lucide-react';
+import { SendIcon, WalletIcon, XIcon } from 'lucide-react';
 import {
   PLAN_MONTH_CHOICES,
   PLAN_PAY_METHODS,
   billingWords,
   errorWords,
   formatPeso,
-  payQrWords,
   planAmount,
   planCoversUntil,
   settingsWords,
@@ -28,19 +27,18 @@ import { Field, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
-import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
-import { saveQr } from '@smartapp/ui/lib/save-qr';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { CHOICE_CHIP } from '@/app/choice-chips';
 import { ImageUploadRow, type UploadedImage } from '@/app/image-upload-row';
-import { orderPhotoSrc } from '@/app/orders/order-photo';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { SendTo } from '../send-to.js';
 import { dayLabel } from '../status.js';
 
 const W = settingsWords.plan;
@@ -136,7 +134,7 @@ export function PayAheadCard({
   );
 }
 
-function PayStep({
+export function PayStep({
   step,
   title,
   children,
@@ -289,24 +287,26 @@ export function PayPanel({ onClose, ...props }: PayProps & { onClose: (() => voi
   return (
     <Card className="min-h-0 flex-1 gap-0 py-0">
       <form noValidate onSubmit={pay.onSubmit} className="flex min-h-0 flex-1 flex-col">
-        <div className="scrollbar-fine flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5">
-          <div className="flex min-h-9 items-center justify-between gap-3">
-            <h3 className="text-lg font-extrabold">{W.payPlan}</h3>
-            {onClose ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="-mr-2 size-9 pointer-coarse:size-11"
-                aria-label={W.closePay}
-                onClick={onClose}
-              >
-                <XIcon />
-              </Button>
-            ) : null}
+        <ScrollHint className="p-5">
+          <div className="flex flex-col gap-5">
+            <div className="flex min-h-9 items-center justify-between gap-3">
+              <h3 className="text-lg font-extrabold">{W.payPlan}</h3>
+              {onClose ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="-mr-2 size-9 pointer-coarse:size-11"
+                  aria-label={W.closePay}
+                  onClick={onClose}
+                >
+                  <XIcon />
+                </Button>
+              ) : null}
+            </div>
+            {pay.steps}
           </div>
-          {pay.steps}
-        </div>
+        </ScrollHint>
         <div className="shrink-0 border-t px-5 py-3.5">{pay.button}</div>
       </form>
     </Card>
@@ -333,67 +333,5 @@ function PayDialogForm(props: PayProps) {
       {pay.steps}
       <ResponsiveDialogFooter>{pay.button}</ResponsiveDialogFooter>
     </form>
-  );
-}
-
-/** Where the money goes: our QR (T156), the exact amount and the number to copy. */
-function SendTo({ plan, method, amount }: { plan: Plan; method: PlanPayMethod; amount: string }) {
-  const [saving, setSaving] = React.useState(false);
-  const [failed, setFailed] = React.useState<string | null>(null);
-  const name = words.shop.paymentMethod[method];
-  const number = method === 'gcash' ? plan.payTo.gcash : plan.payTo.maya;
-  const src = orderPhotoSrc(method === 'gcash' ? plan.payTo.gcashQr : plan.payTo.mayaQr, 640);
-  const qr = src !== null && src !== failed ? src : null;
-
-  const save = (from: string) => {
-    setSaving(true);
-    saveQr(from, payQrWords.fileName(`Smart App PH ${name}`))
-      .then((result) => {
-        if (result === 'saved') notify({ title: payQrWords.saved, tone: 'success' });
-      })
-      .catch(() => notify({ title: payQrWords.saveFailed, tone: 'error' }))
-      .finally(() => setSaving(false));
-  };
-
-  return (
-    <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
-      {qr ? (
-        <span className="shrink-0 rounded-xl bg-paper p-2 ring-1 ring-foreground/8">
-          <img
-            src={qr}
-            alt={payQrWords.alt(name)}
-            className="size-24 object-contain sm:size-30"
-            onError={() => setFailed(qr)}
-          />
-        </span>
-      ) : null}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm text-muted-foreground">{W.sendExactly}</span>
-        <span className="text-2xl font-extrabold tabular-nums">{amount}</span>
-        <span className="text-base font-bold tabular-nums">{number ?? W.numberNotSet}</span>
-        <span className="text-xs text-muted-foreground">{plan.payTo.accountName}</span>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {number ? (
-            <CopyButton
-              value={number.replace(/\s/g, '')}
-              label={W.copyNumber}
-              className="h-11 md:h-10"
-            />
-          ) : null}
-          {qr ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 gap-1.5 md:h-10"
-              disabled={saving}
-              onClick={() => save(qr)}
-            >
-              <DownloadIcon aria-hidden="true" />
-              {payQrWords.save}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </div>
   );
 }

@@ -23,6 +23,7 @@ import { cn } from 'cn';
 import { ChoiceChips } from '../choice-chips.js';
 import { PesoInput } from '../peso-input.js';
 import { AskWait } from './ask-wait.js';
+import { useMoneyRule } from './limit.js';
 import { usePro } from './store.js';
 import { findPerson, useMe, usePeople } from './use-pro.js';
 
@@ -48,9 +49,6 @@ const VOUCHERS = [
   { code: 'SUKI50', gives: '₱50 off', off: 5_000, percent: 0, min: 30_000 },
   { code: 'PASKO10', gives: '10% off', off: 0, percent: 10, min: 50_000 },
 ] as const;
-
-/** A cashier gives up to this alone. More needs a yes. */
-const ALONE_MAX = 10_000;
 
 export function discountOff(discount: Discount | null, total: number): number {
   if (!discount) return 0;
@@ -140,6 +138,8 @@ function DiscountSheet({
   const ask = usePro((s) => s.ask);
   const addLog = usePro((s) => s.addLog);
   const asks = usePro((s) => s.asks);
+  const stopAsk = usePro((s) => s.stopAsk);
+  const gaveAlone = usePro((s) => s.gaveAlone);
   const [kind, setKind] = React.useState<Kind>('senior');
   const [idNo, setIdNo] = React.useState('');
   const [code, setCode] = React.useState<string>(VOUCHERS[0].code);
@@ -160,7 +160,8 @@ function DiscountSheet({
         ? { kind, label: `Given by ${me.person.first}`, percent: 0, off }
         : { kind, label: `20% off · ID ${idNo}`, percent: 20, off: 0 };
   const amount = discountOff(made, total);
-  const mustAsk = me.role === 'cashier' && kind === 'pesos' && off > ALONE_MAX;
+  const rule = useMoneyRule(me.role, me.person.id, amount);
+  const mustAsk = kind === 'pesos' && rule.asks;
   const ready =
     kind === 'pesos'
       ? off > 0 && off <= total
@@ -174,6 +175,7 @@ function DiscountSheet({
     setKind('senior');
   };
   const close = () => {
+    if (askId) stopAsk(askId);
     onClose();
     window.setTimeout(reset, 300);
   };
@@ -188,14 +190,14 @@ function DiscountSheet({
           amount,
           what: `Off an order of ${formatPeso(total)}`,
           photo: null,
-          orderNo: null,
-          customer: 'Walk-in',
+          order: null,
           why: 'Special price',
           how: 'Discount',
         }),
       );
       return;
     }
+    if (me.role === 'cashier' && kind === 'pesos') gaveAlone(me.person.id, amount);
     addLog({
       who: me.person.id,
       kind: 'discount',
@@ -238,7 +240,13 @@ function DiscountSheet({
           </Button>
         </div>
       ) : mine ? (
-        <AskWait ask={mine} onStop={() => setAskId(null)} />
+        <AskWait
+          ask={mine}
+          onStop={() => {
+            stopAsk(mine.id);
+            setAskId(null);
+          }}
+        />
       ) : (
         <div className="flex flex-col gap-5">
           <ToggleGroup
@@ -332,10 +340,10 @@ function DiscountSheet({
                   label: formatPeso(v),
                 }))}
               />
-              {me.role === 'cashier' ? (
+              {rule.line ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
-                  Up to {formatPeso(ALONE_MAX)} is yours to give. More needs a yes.
+                  {rule.line}
                 </p>
               ) : null}
             </div>

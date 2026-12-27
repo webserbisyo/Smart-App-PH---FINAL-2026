@@ -24,11 +24,11 @@ import { Button } from '@smartapp/ui/components/button';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { staggerIn } from '@smartapp/ui/lib/stagger';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { ChoiceChips } from '@/app/choice-chips';
 import { useNow } from '@/app/orders/use-now';
 import { useStepChange } from '@/app/orders/use-step-change';
-import { PageEmpty } from '@/app/page-state';
 import { LockScreen } from '@/app/pro/lock-screen';
 import { ItemPic } from '@/app/pro/photo';
 import { StaffFace } from '@/app/pro/staff-face';
@@ -241,7 +241,7 @@ export function KitchenScreen() {
               </span>
             ) : null}
           </div>
-          <div className="scrollbar-fine min-h-0 flex-1 overflow-y-auto p-3 md:p-5 md:pt-3">
+          <ScrollHint className="p-3 md:p-5 md:pt-3">
             {query.isPending ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {[0, 1, 2].map((i) => (
@@ -249,11 +249,23 @@ export function KitchenScreen() {
                 ))}
               </div>
             ) : list.length === 0 ? (
-              <PageEmpty
-                icon={<CheckCheckIcon />}
-                title={show === 'todo' ? W.clear : 'Nothing here'}
-                description="New orders show here by themselves, with a sound."
-              />
+              // Read from across the kitchen, so big.
+              <div className="flex min-h-120 flex-col items-center justify-center gap-4 p-6 text-center">
+                <span
+                  aria-hidden="true"
+                  className="flex size-28 items-center justify-center rounded-full bg-success-soft text-success-text"
+                >
+                  <CheckCheckIcon className="size-14" />
+                </span>
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-3xl font-extrabold">
+                    {show === 'todo' ? W.clear : 'Nothing here'}
+                  </h2>
+                  <p className="text-lg text-muted-foreground">
+                    New orders show here by themselves, with a sound.
+                  </p>
+                </div>
+              </div>
             ) : (
               <ul className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {list.map((o, i) => (
@@ -270,7 +282,7 @@ export function KitchenScreen() {
                 ))}
               </ul>
             )}
-          </div>
+          </ScrollHint>
         </main>
       </div>
       <SoldOutSheet open={soldOut} onOpenChange={setSoldOut} who={me.person.id} />

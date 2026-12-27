@@ -11,6 +11,7 @@ import {
   ShieldCheckIcon,
   ShoppingBasketIcon,
   ShuffleIcon,
+  StampIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { formatPeso, type BoardOrder, type OwnerOrder } from '@smartapp/core';
@@ -25,8 +26,11 @@ import {
 } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
 import { ChoiceChips } from '../choice-chips.js';
+import { CustomerAvatar, customerTitle, OrderMeta } from '../orders/customer-avatar.js';
 import { orderNoLabel } from '../orders/order-ticket-label.js';
 import { AskWait } from './ask-wait.js';
+import { GiveLaterForm } from './give-later.js';
+import { useMoneyRule } from './limit.js';
 import { ItemPic } from './photo.js';
 import { usePro } from './store.js';
 import { Track, type TrackStep } from './track.js';
@@ -71,9 +75,9 @@ function linesOf(order: BoardOrder, detail: OwnerOrder | undefined): Line[] {
 }
 
 /**
- * Give money back (the first rule that stops estafa: money that goes back out needs a yes). Pick what came
- * back, say why, and it goes to the owner's phone; the cashier can only hand over the cash after the yes. The
- * owner and the manager skip the middle step.
+ * Give money back. Pick what came back and say why. Small amounts are the cashier's own to give, up to the
+ * owner's money limit; above it the question goes to the owner's phone and the cash waits for the yes. When
+ * nobody can answer, it is promised for later, so no cash leaves and no customer is left standing.
  */
 export function GiveBack({
   order,
@@ -93,6 +97,9 @@ export function GiveBack({
   const moveCash = usePro((s) => s.moveCash);
   const addBack = usePro((s) => s.addBack);
   const asks = usePro((s) => s.asks);
+  const stopAsk = usePro((s) => s.stopAsk);
+  const giveLater = usePro((s) => s.giveLater);
+  const gaveAlone = usePro((s) => s.gaveAlone);
   const lines = linesOf(order, detail);
   const only = lines.length === 1 ? lines[0] : undefined;
   const [picked, setPicked] = React.useState<Readonly<Record<string, number>>>({});
@@ -100,8 +107,7 @@ export function GiveBack({
   const wallet = order.paymentMethod === 'gcash' || order.paymentMethod === 'maya';
   const [how, setHow] = React.useState<'cash' | 'wallet'>(wallet ? 'wallet' : 'cash');
   const [askId, setAskId] = React.useState<string | null>(null);
-  const [step, setStep] = React.useState<'pick' | 'wait' | 'give'>('pick');
-  const mustAsk = me.role === 'cashier';
+  const [step, setStep] = React.useState<'pick' | 'wait' | 'later' | 'give'>('pick');
   const mine = asks.find((a) => a.id === askId);
   // The yes moves the cashier's screen on by itself.
   if (step === 'wait' && mine?.state === 'yes') setStep('give');
@@ -111,6 +117,10 @@ export function GiveBack({
   const chosen = lines.filter((l) => qtyOf(l) > 0);
   const what = chosen.map((l) => (qtyOf(l) > 1 ? `${qtyOf(l)} ${l.name}` : l.name)).join(', ');
   const why = REASONS.find((r) => r.id === reason)?.label ?? '';
+  // Judged while picking; once asked, the answer decides.
+  const rule = useMoneyRule(me.role, me.person.id, amount);
+  const mustAsk = askId !== null || (amount > 0 && rule.asks);
+  const whole = lines.length > 0 && lines.every((l) => qtyOf(l) === l.qty);
   const howText = how === 'cash' ? 'Cash' : order.paymentMethod === 'maya' ? 'Maya' : 'GCash';
 
   const reset = () => {
@@ -120,6 +130,7 @@ export function GiveBack({
     setStep('pick');
   };
   const close = () => {
+    if (askId) stopAsk(askId);
     onOpenChange(false);
     window.setTimeout(reset, 300);
   };
@@ -135,8 +146,7 @@ export function GiveBack({
         amount,
         what,
         photo: chosen[0]?.photo ?? null,
-        orderNo: orderNoLabel(order.orderNo),
-        customer: order.customerName,
+        order,
         why,
         how: howText,
       }),
@@ -145,16 +155,18 @@ export function GiveBack({
   };
   const done = () => {
     // The owner's own give back has no ask, so it writes its own line.
-    if (!mustAsk)
+    if (!mustAsk) {
+      if (me.role === 'cashier') gaveAlone(me.person.id, amount);
       addLog({
         who: me.person.id,
         kind: 'give_back',
-        text: 'gave money back',
+        text: me.role === 'owner' ? 'gave money back' : 'gave money back alone',
         detail: `Order ${orderNoLabel(order.orderNo)} · ${why}`,
         amount,
         photo: chosen[0]?.photo ?? null,
         look: me.role === 'manager',
       });
+    }
     addBack({
       orderNo: orderNoLabel(order.orderNo),
       amount,
@@ -168,17 +180,31 @@ export function GiveBack({
     close();
   };
   const track = mustAsk ? ASKING : ALONE;
-  const at = step === 'pick' ? 0 : step === 'wait' ? 1 : track.length - 1;
+  const at = step === 'pick' ? 0 : step === 'give' ? track.length - 1 : 1;
 
   return (
     <ResponsiveDialog
       open={open}
       onOpenChange={(o) => (o ? onOpenChange(true) : close())}
       title="Give money back"
-      description={`Order ${orderNoLabel(order.orderNo)} · ${order.customerName}`}
       scroll
     >
       <div className="flex flex-col gap-5">
+        {/* Whose money it is: the same face, order type and number as on the board. */}
+        <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3">
+          <CustomerAvatar order={order} size="lg" withType />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-base font-bold">{customerTitle(order)}</span>
+            <OrderMeta order={order} />
+          </span>
+          <span className="flex shrink-0 flex-col items-end">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <PayMethodIcon method={order.paymentMethod} />
+              Paid
+            </span>
+            <span className="text-base font-extrabold tabular-nums">{formatPeso(order.total)}</span>
+          </span>
+        </div>
         <Track steps={track} at={at} />
         {step === 'pick' ? (
           <>
@@ -306,6 +332,16 @@ export function GiveBack({
               </section>
             ) : null}
             <ResponsiveDialogFooter>
+              {rule.line && amount > 0 ? (
+                <p className="flex items-center justify-center gap-1.5 pb-2 text-center text-sm text-muted-foreground">
+                  {mustAsk ? (
+                    <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+                  ) : (
+                    <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-success" />
+                  )}
+                  {rule.line}
+                </p>
+              ) : null}
               <Button
                 className="h-12 w-full gap-2 text-base font-bold tabular-nums"
                 disabled={amount === 0 || reason === null}
@@ -327,7 +363,40 @@ export function GiveBack({
             </ResponsiveDialogFooter>
           </>
         ) : null}
-        {step === 'wait' && mine ? <AskWait ask={mine} onStop={close} /> : null}
+        {step === 'wait' && mine ? (
+          <AskWait
+            ask={mine}
+            onStop={close}
+            onAgain={() => {
+              setAskId(null);
+              setStep('pick');
+            }}
+            onLater={() => {
+              stopAsk(mine.id);
+              setStep('later');
+            }}
+          />
+        ) : null}
+        {step === 'later' ? (
+          <GiveLaterForm
+            order={order}
+            amount={amount}
+            phone={detail?.customerPhone ?? null}
+            onSave={(phone) => {
+              giveLater({
+                order,
+                amount,
+                what,
+                why,
+                photo: chosen[0]?.photo ?? null,
+                phone,
+                by: me.person.id,
+              });
+              notify({ title: `${formatPeso(amount)} promised for later`, tone: 'success' });
+              close();
+            }}
+          />
+        ) : null}
         {step === 'give' ? (
           <div className="flex flex-col items-center gap-4 py-2 text-center">
             {mine?.answeredBy ? (
@@ -360,6 +429,12 @@ export function GiveBack({
             <p className="text-sm text-muted-foreground">
               {what} · {why}
             </p>
+            {whole && order.memberStamps !== null ? (
+              <p className="flex items-center gap-2 rounded-full bg-member-soft px-3.5 py-1.5 text-sm font-semibold text-member-text">
+                <StampIcon aria-hidden="true" className="size-4" />
+                The stamp from this order goes back too
+              </p>
+            ) : null}
             <Button className="h-14 w-full gap-2 text-base font-bold" onClick={done}>
               <CheckIcon aria-hidden="true" />
               {how === 'cash' ? 'I gave the cash' : 'I sent it'}

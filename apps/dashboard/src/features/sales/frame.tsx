@@ -1,19 +1,31 @@
 import type * as React from 'react';
 import { Link } from '@tanstack/react-router';
 import { useRouterState } from '@tanstack/react-router';
-import { ChartNoAxesColumnIcon, TrophyIcon, UsersIcon, WalletIcon } from 'lucide-react';
+import {
+  ChartNoAxesColumnIcon,
+  FlameIcon,
+  PlusIcon,
+  Share2Icon,
+  TrophyIcon,
+  UsersIcon,
+  WalletIcon,
+} from 'lucide-react';
 import {
   addDays,
   homeWords,
   HOME_PERIOD_MAX_DAYS,
   periodDates,
+  startWords,
   type HomePeriod,
 } from '@smartapp/core';
+import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { cn } from 'cn';
 import { PageError } from '@/app/page-state';
 import { PeriodPicker, rangeText, type PeriodPick } from '@/app/period-picker';
 import { PageHead, type PageTab } from '@/app/shell/page-bar';
+import { useShareShop } from '@/app/shell/share-shop';
+import { StartPage } from '@/app/start-page';
 import type { SalesSearch } from './search.js';
 import type { Sales } from './use-sales.js';
 
@@ -45,6 +57,7 @@ function useSalesTabs(): PageTab[] {
           to: before.to,
         })}
         preload="intent"
+        activeOptions={{ exact: true, includeSearch: false }}
       />
     ),
     active: pathname === tab.to,
@@ -77,24 +90,26 @@ export function SalesFrame({
         tabs={tabs}
         tabsLabel="Sales"
         actions={
-          <PeriodPicker
-            picks={PICKS}
-            picked={sales.period === 'custom' ? null : sales.period}
-            dates={sales.dates}
-            label={salesPeriodLabel(sales)}
-            words={W}
-            earliest={addDays(today, -(HOME_PERIOD_MAX_DAYS - 1))}
-            latest={today}
-            maxDays={HOME_PERIOD_MAX_DAYS}
-            onPick={(p) => sales.setPeriod(p)}
-            onRange={(picked) => {
-              const quick = QUICK.find((p) => {
-                const d = periodDates(p, today);
-                return d.from === picked.from && d.to === picked.to;
-              });
-              sales.setPeriod(quick ?? 'custom', quick ? undefined : picked);
-            }}
-          />
+          sales.never ? undefined : (
+            <PeriodPicker
+              picks={PICKS}
+              picked={sales.period === 'custom' ? null : sales.period}
+              dates={sales.dates}
+              label={salesPeriodLabel(sales)}
+              words={W}
+              earliest={addDays(today, -(HOME_PERIOD_MAX_DAYS - 1))}
+              latest={today}
+              maxDays={HOME_PERIOD_MAX_DAYS}
+              onPick={(p) => sales.setPeriod(p)}
+              onRange={(picked) => {
+                const quick = QUICK.find((p) => {
+                  const d = periodDates(p, today);
+                  return d.from === picked.from && d.to === picked.to;
+                });
+                sales.setPeriod(quick ?? 'custom', quick ? undefined : picked);
+              }}
+            />
+          )
         }
       />
       <div
@@ -112,11 +127,48 @@ export function SalesFrame({
           />
         ) : sales.pending ? (
           <SalesSkeleton />
+        ) : sales.never ? (
+          <SalesStart />
         ) : (
           children
         )}
       </div>
     </div>
+  );
+}
+
+const START_ICONS = [TrophyIcon, FlameIcon, WalletIcon] as const;
+
+/** Every Sales tab before the first order: what the page will answer, not a wall of zeros. */
+function SalesStart() {
+  const share = useShareShop();
+  const W = startWords.sales;
+  return (
+    <StartPage
+      picture="sales"
+      page="Sales"
+      title={W.title}
+      body={W.body}
+      steps={W.steps}
+      icons={START_ICONS}
+      action={
+        <>
+          <Button className="h-11 gap-2 font-bold" onClick={() => share()}>
+            <Share2Icon aria-hidden="true" />
+            {startWords.orders.share}
+          </Button>
+          <Button
+            variant="outline"
+            className="h-11 gap-2 font-bold"
+            nativeButton={false}
+            render={<Link to="/orders/new" />}
+          >
+            <PlusIcon aria-hidden="true" />
+            {startWords.orders.own}
+          </Button>
+        </>
+      }
+    />
   );
 }
 

@@ -1,6 +1,8 @@
 import { CheckIcon, EyeIcon, EyeOffIcon, HandIcon, type LucideIcon } from 'lucide-react';
 import { cn } from 'cn';
-import { ABILITIES, type Access, type StaffRole } from './people.js';
+import { limitOf } from './limit.js';
+import { abilityRows, type Access, type StaffRole } from './people.js';
+import { usePro } from './store.js';
 
 export const ACCESS_LOOK: Readonly<
   Record<Access, { icon: LucideIcon; label: string; tone: string }>
@@ -14,7 +16,8 @@ const SHOWN: readonly Access[] = ['yes', 'ask', 'see', 'no'];
 
 /** What one job can do, in four short groups of icon chips: alone, with a yes, only looking, and hidden. */
 export function CanDo({ role, className }: { role: StaffRole; className?: string | undefined }) {
-  const rows = ABILITIES.flatMap((g) => g.rows);
+  const limit = limitOf(usePro((s) => s.limit));
+  const rows = abilityRows(role, limit.each);
   return (
     <div className={cn('flex flex-col gap-3.5', className)}>
       {SHOWN.map((access) => {

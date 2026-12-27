@@ -14,7 +14,7 @@ export interface BasketHeaderProps {
 // toast (decision T45), so there is no menu and no confirm dialog.
 export function BasketHeader({ count, onClear }: BasketHeaderProps) {
   return (
-    <div className="flex items-center justify-between pb-3">
+    <div className="flex items-center justify-between">
       <div className="flex items-center gap-2">
         <h2 className="text-base font-semibold text-foreground">{words.basket.title}</h2>
         {count > 0 ? (

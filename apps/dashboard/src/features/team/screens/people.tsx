@@ -6,11 +6,14 @@ import {
   ChevronRightIcon,
   EyeIcon,
   HandIcon,
+  IdCardIcon,
   PlusIcon,
+  QrCodeIcon,
   RadioIcon,
   UserPlusIcon,
   UsersIcon,
 } from 'lucide-react';
+import { startWords } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
@@ -27,6 +30,7 @@ import { usePro } from '@/app/pro/store';
 import { Tiles, type Tile } from '@/app/pro/tiles';
 import { useMe, usePeople } from '@/app/pro/use-pro';
 import { PageHead } from '@/app/shell/page-bar';
+import { StartPage } from '@/app/start-page';
 import { useShop } from '@/app/shop';
 import { useMediaQuery } from '@/app/use-media-query';
 import { AddPerson } from '../add-person.js';
@@ -219,7 +223,7 @@ export function TeamPeopleScreen() {
         title="Team"
         tabs={tabs}
         actions={
-          mayAdd ? (
+          mayAdd && staff.length > 0 ? (
             <Button
               className="h-11 gap-2 font-bold max-md:hidden md:h-10"
               onClick={() => setAdding(true)}
@@ -231,70 +235,78 @@ export function TeamPeopleScreen() {
         }
       />
       <main className={cn('flex flex-1 gap-4 px-4 pt-3 md:px-6', wide && 'min-h-0 pb-4')}>
-        <div className={cn('flex min-w-0 flex-1 flex-col gap-3', wide && 'min-h-0')}>
-          <Tiles
-            tiles={tiles}
-            value={show}
-            onChange={(id) => setSearch({ show: id === 'all' ? undefined : id, person: undefined })}
-            label="Show"
-          />
-          <section
-            aria-label="Team"
-            className={cn(
-              'overflow-hidden rounded-2xl border bg-card shadow-xs',
-              wide && !listed && 'flex min-h-0 flex-1 flex-col',
-            )}
-          >
-            {wide && !listed ? <ScrollHint>{body}</ScrollHint> : body}
-          </section>
-          {listed ? (
-            <section
-              aria-labelledby="just-now"
-              className={cn(
-                'overflow-hidden rounded-2xl border bg-card shadow-xs',
-                wide && 'flex min-h-36 flex-1 flex-col',
-              )}
-            >
-              <div className="flex items-center justify-between gap-2 px-3.5 pt-3">
-                <h2 id="just-now" className="text-base font-bold">
-                  Just now
-                </h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="-my-1.5 -mr-2 h-11 gap-1 font-bold text-primary md:h-8"
-                  nativeButton={false}
-                  render={<Link to="/team/activity" preload="intent" />}
+        {staff.length === 0 ? (
+          <TeamStart onAdd={() => setAdding(true)} />
+        ) : (
+          <>
+            <div className={cn('flex min-w-0 flex-1 flex-col gap-3', wide && 'min-h-0')}>
+              <Tiles
+                tiles={tiles}
+                value={show}
+                onChange={(id) =>
+                  setSearch({ show: id === 'all' ? undefined : id, person: undefined })
+                }
+                label="Show"
+              />
+              <section
+                aria-label="Team"
+                className={cn(
+                  'overflow-hidden rounded-2xl border bg-card shadow-xs',
+                  wide && !listed && 'flex min-h-0 flex-1 flex-col',
+                )}
+              >
+                {wide && !listed ? <ScrollHint>{body}</ScrollHint> : body}
+              </section>
+              {listed ? (
+                <section
+                  aria-labelledby="just-now"
+                  className={cn(
+                    'overflow-hidden rounded-2xl border bg-card shadow-xs',
+                    wide && 'flex min-h-36 flex-1 flex-col',
+                  )}
                 >
-                  All activity
-                  <ArrowRightIcon aria-hidden="true" />
-                </Button>
-              </div>
-              <ScrollHint className="px-3.5">
-                <ul className="divide-y">
-                  {all.slice(0, 6).map((l) => (
-                    <LogRow
-                      key={l.id}
-                      line={{ ...l, look: false }}
-                      people={people}
-                      now={now.getTime()}
-                    />
-                  ))}
-                </ul>
-              </ScrollHint>
-            </section>
-          ) : null}
-        </div>
-        {wide ? (
-          <aside
-            aria-label="The picked person"
-            className="flex w-96 shrink-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-xs 2xl:w-104"
-          >
-            {open ? (
-              <PersonDock key={open.id} person={open} people={people} now={now.getTime()} />
+                  <div className="flex items-center justify-between gap-2 px-3.5 pt-3">
+                    <h2 id="just-now" className="text-base font-bold">
+                      Just now
+                    </h2>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="-my-1.5 -mr-2 h-11 gap-1 font-bold text-primary md:h-8"
+                      nativeButton={false}
+                      render={<Link to="/team/activity" preload="intent" />}
+                    >
+                      All activity
+                      <ArrowRightIcon aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <ScrollHint className="px-3.5">
+                    <ul className="divide-y">
+                      {all.slice(0, 6).map((l) => (
+                        <LogRow
+                          key={l.id}
+                          line={{ ...l, look: false }}
+                          people={people}
+                          now={now.getTime()}
+                        />
+                      ))}
+                    </ul>
+                  </ScrollHint>
+                </section>
+              ) : null}
+            </div>
+            {wide ? (
+              <aside
+                aria-label="The picked person"
+                className="flex w-96 shrink-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-xs 2xl:w-104"
+              >
+                {open ? (
+                  <PersonDock key={open.id} person={open} people={people} now={now.getTime()} />
+                ) : null}
+              </aside>
             ) : null}
-          </aside>
-        ) : null}
+          </>
+        )}
       </main>
       {wide ? null : (
         <ResponsiveSheet
@@ -320,5 +332,38 @@ export function TeamPeopleScreen() {
         onAdded={(id) => (wide ? setSearch({ person: id }) : undefined)}
       />
     </div>
+  );
+}
+
+const START_ICONS = [IdCardIcon, QrCodeIcon, EyeIcon] as const;
+
+/** Nobody on the team yet: what adding someone means, and the button. */
+function TeamStart({ onAdd }: { onAdd: () => void }) {
+  const W = startWords.team;
+  return (
+    <StartPage
+      picture="team"
+      page="Team"
+      title={W.title}
+      body={W.body}
+      steps={W.steps}
+      icons={START_ICONS}
+      action={
+        <>
+          <Button className="h-11 gap-2 font-bold" onClick={onAdd}>
+            <UserPlusIcon aria-hidden="true" />
+            {W.add}
+          </Button>
+          <Button
+            variant="outline"
+            className="h-11 font-bold"
+            nativeButton={false}
+            render={<Link to="/team/jobs" />}
+          >
+            {W.jobs}
+          </Button>
+        </>
+      }
+    />
   );
 }

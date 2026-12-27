@@ -19,7 +19,7 @@ export function useTeamTabs(): PageTab[] {
     id: tab.id,
     label: tab.label,
     icon: <tab.icon aria-hidden="true" />,
-    link: <Link to={tab.to} preload="intent" />,
+    link: <Link to={tab.to} preload="intent" activeOptions={{ exact: true }} />,
     active: pathname === tab.to,
     count: tab.id === 'activity' ? activity : tab.id === 'drawers' ? drawers : undefined,
   }));

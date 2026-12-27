@@ -18,6 +18,8 @@ import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
+import { usePro } from '@/app/pro/store';
+import { PRO_ON, useMe } from '@/app/pro/use-pro';
 
 const W = membersWords.adjust;
 const DIRECTIONS = ['add', 'remove'] as const;
@@ -35,6 +37,8 @@ export function AdjustDialog({
 }) {
   const adjust = useAdjustStamps();
   const action = useAsyncAction();
+  const me = useMe();
+  const addLog = usePro((s) => s.addLog);
   const [direction, setDirection] = React.useState<Direction>('add');
   const [reason, setReason] = React.useState<ManualReason>('correction');
   const [note, setNote] = React.useState('');
@@ -59,6 +63,18 @@ export function AdjustDialog({
           note: note.trim() ? note.trim() : null,
         }),
       );
+      // Pro: a stamp by hand is worth a prize, so it is written down like money (who, for whom, why).
+      if (PRO_ON) {
+        addLog({
+          who: me.person.id,
+          kind: 'stamp',
+          text: direction === 'add' ? 'gave 1 stamp by hand' : 'took 1 stamp back by hand',
+          detail: `${member.name} · ${note.trim() || words.rewards.reason[reason]}`,
+          amount: null,
+          photo: null,
+          look: me.person.role !== 'owner',
+        });
+      }
       notify({
         title: direction === 'add' ? membersWords.toast.added : membersWords.toast.removed,
         tone: 'success',

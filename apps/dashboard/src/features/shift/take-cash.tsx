@@ -19,6 +19,7 @@ import {
 } from '@smartapp/ui/compositions/responsive-dialog';
 import { ChoiceChips } from '@/app/choice-chips';
 import { AskWait } from '@/app/pro/ask-wait';
+import { useMoneyRule } from '@/app/pro/limit';
 import { usePro } from '@/app/pro/store';
 import { Track } from '@/app/pro/track';
 import { useMe } from '@/app/pro/use-pro';
@@ -35,8 +36,12 @@ const STEPS = [
   { icon: ShieldCheckIcon, label: 'Get a yes' },
   { icon: HandCoinsIcon, label: 'Take' },
 ] as const;
+const ALONE_STEPS = [
+  { icon: BanknoteArrowUpIcon, label: 'How much' },
+  { icon: HandCoinsIcon, label: 'Take' },
+] as const;
 
-/** Cash that leaves the drawer for the shop's own needs: the same three steps as giving money back. */
+/** Cash that leaves the drawer for the shop's own needs: the same steps and the same money limit as giving money back. */
 export function TakeCash({
   open,
   onOpenChange,
@@ -51,16 +56,26 @@ export function TakeCash({
   const [amount, setAmount] = React.useState<(typeof AMOUNTS)[number] | null>(null);
   const [why, setWhy] = React.useState<(typeof FOR)[number]['id'] | null>(null);
   const [askId, setAskId] = React.useState<string | null>(null);
+  const [alone, setAlone] = React.useState(false);
+  const stopAsk = usePro((s) => s.stopAsk);
+  const gaveAlone = usePro((s) => s.gaveAlone);
+  const addLog = usePro((s) => s.addLog);
   const mine = asks.find((a) => a.id === askId);
   const centavos = Number(amount ?? 0);
   const reason = FOR.find((f) => f.id === why)?.label ?? '';
-  const at = !mine ? 0 : mine.state === 'yes' ? 2 : 1;
+  const rule = useMoneyRule(me.role, me.person.id, centavos);
+  const mustAsk = mine !== undefined || (centavos > 0 && rule.asks);
+  const steps = mustAsk ? STEPS : ALONE_STEPS;
+  const take = alone || mine?.state === 'yes';
+  const at = take ? steps.length - 1 : mine ? 1 : 0;
   const close = () => {
+    if (askId) stopAsk(askId);
     onOpenChange(false);
     window.setTimeout(() => {
       setAmount(null);
       setWhy(null);
       setAskId(null);
+      setAlone(false);
     }, 300);
   };
   return (
@@ -71,8 +86,8 @@ export function TakeCash({
       scroll
     >
       <div className="flex flex-col gap-5">
-        <Track steps={STEPS} at={at} />
-        {!mine ? (
+        <Track steps={steps} at={at} />
+        {!mine && !alone ? (
           <>
             <section className="flex flex-col gap-2">
               <h3 className="text-base font-bold">How much?</h3>
@@ -107,10 +122,17 @@ export function TakeCash({
               </ToggleGroup>
             </section>
             <ResponsiveDialogFooter>
+              {rule.line && centavos > 0 ? (
+                <p className="pb-2 text-center text-sm text-muted-foreground">{rule.line}</p>
+              ) : null}
               <Button
                 className="h-12 w-full gap-2 text-base font-bold tabular-nums"
                 disabled={!amount || !why}
-                onClick={() =>
+                onClick={() => {
+                  if (!mustAsk) {
+                    setAlone(true);
+                    return;
+                  }
                   setAskId(
                     ask({
                       kind: 'cash_out',
@@ -118,20 +140,27 @@ export function TakeCash({
                       amount: centavos,
                       what: reason,
                       photo: null,
-                      orderNo: null,
-                      customer: null,
+                      order: null,
                       why: 'From the drawer',
                       how: 'Cash',
                     }),
-                  )
-                }
+                  );
+                }}
               >
-                <ShieldCheckIcon aria-hidden="true" />
-                {amount ? `Ask for a yes · ${formatPeso(centavos)}` : 'Pick an amount'}
+                {mustAsk ? (
+                  <ShieldCheckIcon aria-hidden="true" />
+                ) : (
+                  <HandCoinsIcon aria-hidden="true" />
+                )}
+                {!amount
+                  ? 'Pick an amount'
+                  : mustAsk
+                    ? `Ask for a yes · ${formatPeso(centavos)}`
+                    : `Take ${formatPeso(centavos)}`}
               </Button>
             </ResponsiveDialogFooter>
           </>
-        ) : mine.state === 'yes' ? (
+        ) : take ? (
           <div className="flex flex-col items-center gap-4 py-2 text-center">
             <p className="text-base font-bold text-muted-foreground">Take from the drawer</p>
             <p className="text-6xl leading-none font-extrabold tabular-nums">
@@ -142,6 +171,18 @@ export function TakeCash({
               className="h-14 w-full gap-2 text-base font-bold"
               onClick={() => {
                 moveCash(-centavos);
+                if (alone) {
+                  gaveAlone(me.person.id, centavos);
+                  addLog({
+                    who: me.person.id,
+                    kind: 'cash_out',
+                    text: 'took cash from the drawer alone',
+                    detail: reason,
+                    amount: centavos,
+                    photo: null,
+                    look: false,
+                  });
+                }
                 notify({ title: `${formatPeso(centavos)} taken out`, tone: 'success' });
                 close();
               }}
@@ -149,9 +190,9 @@ export function TakeCash({
               <CheckIcon aria-hidden="true" />I took it
             </Button>
           </div>
-        ) : (
-          <AskWait ask={mine} onStop={close} />
-        )}
+        ) : mine ? (
+          <AskWait ask={mine} onStop={close} onAgain={() => setAskId(null)} />
+        ) : null}
       </div>
     </ResponsiveDialog>
   );

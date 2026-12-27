@@ -142,7 +142,7 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
     case 'receipt':
       return { line: 'Logo, message, QR and printer', tone: 'ok' };
     case 'pro':
-      return { line: 'Turn on only what you need', tone: 'ok' };
+      return { line: 'What each plan does for you', tone: 'ok' };
     case 'app':
       return { line: S.app, tone: 'ok' };
     case 'plan':

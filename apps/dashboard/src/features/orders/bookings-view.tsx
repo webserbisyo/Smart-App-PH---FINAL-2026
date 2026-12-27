@@ -25,7 +25,6 @@ import { errorCodeOf, useScheduledOrders } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Calendar } from '@smartapp/ui/components/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@smartapp/ui/components/popover';
-import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Toggle } from '@smartapp/ui/components/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
@@ -47,7 +46,9 @@ import {
   weekStartOf,
   type ScheduleRules,
 } from './calendar-facts.js';
+import { PART_STARTS, type DayPart } from './week-parts.js';
 import { MonthView, monthTotals } from './calendar-month.js';
+import { CalendarSkeleton } from './calendar-skeleton.js';
 import { WhatToMakeDialog } from './calendar-order.js';
 import { CalendarKey } from './calendar-signals.js';
 import { WeekBoard, WeekList } from './calendar-week.js';
@@ -140,7 +141,7 @@ export default function BookingsView({
   const weekRows =
     start === today && (facts.byDay.get(yesterday) ?? []).length > 0 ? [yesterday, ...days] : days;
 
-  if (query.isPending) return <Skeleton className="h-160 w-full rounded-xl md:h-176" />;
+  if (query.isPending) return <CalendarSkeleton />;
   if (query.isError) {
     return (
       <PageError
@@ -244,7 +245,12 @@ export default function BookingsView({
         : weekRows.includes(day);
   });
   const totals = view === 'month' ? monthTotals(date, facts, firstDay, lastDay) : null;
-  const schedule = (day: string) => void navigate({ to: '/orders/new', search: { day } });
+  // The + of a part of the day also says from when, so the time sheet opens on its first free time.
+  const schedule = (day: string, part?: DayPart) =>
+    void navigate({
+      to: '/orders/new',
+      search: part ? { day, from: PART_STARTS[part] } : { day },
+    });
 
   const bar = (
     <CalendarBar
@@ -327,6 +333,7 @@ export default function BookingsView({
           today={today}
           now={now}
           onOpen={onOpen}
+          onSchedule={schedule}
           onPickDay={go}
           onWhatToMake={setWhatDay}
         />
@@ -493,7 +500,7 @@ function CalendarBar({
           <ToggleGroupItem
             key={v}
             value={v}
-            className="h-9 min-w-0 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:font-bold aria-pressed:text-primary aria-pressed:shadow-xs md:h-8"
+            className="relative h-9 min-w-0 rounded-lg px-2 text-sm font-semibold text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-transparent hover:text-foreground aria-pressed:bg-card aria-pressed:font-bold aria-pressed:text-primary aria-pressed:shadow-xs md:h-8 md:px-3"
           >
             {isPhone ? null : <Icon aria-hidden="true" />}
             {W.views[v]}
@@ -532,9 +539,9 @@ function CalendarBar({
             <ChevronRightIcon aria-hidden="true" />
           </Button>
         </div>
-        <div className="flex min-w-0 items-center justify-between gap-2 px-2.5">
+        <div className="flex min-w-0 items-center justify-between gap-1 ps-2.5 pe-1">
           {views}
-          <div className="flex shrink-0 items-center gap-1">{trailing}</div>
+          <div className="flex shrink-0 items-center">{trailing}</div>
         </div>
       </div>
     );

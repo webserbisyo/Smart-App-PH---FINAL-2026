@@ -14,6 +14,7 @@ import { cn } from 'cn';
 import { CARD, HomeCard } from '../home/home-card.js';
 import { useShop } from '../shop.js';
 import { AskCard } from './ask-card.js';
+import { GiveLaterList } from './give-later.js';
 import { drawerDay } from './drawer-row.js';
 import { roleLook } from './people.js';
 import { StaffFace } from './staff-face.js';
@@ -29,6 +30,8 @@ export function ProHome({ now }: { now: Date }) {
   const short = usePro((s) => s.drawers).find((d) => !d.looked && d.counted < d.expected);
   const week = useWeekGoal(manilaDate(now));
   const on = people.filter((p) => p.shift?.on);
+  // Nobody on the team yet: the first-day card at the top of Home says what to do.
+  if (people.length < 2) return null;
   return (
     <div className="grid gap-3 md:gap-4 lg:grid-cols-8">
       <HomeCard
@@ -56,6 +59,7 @@ export function ProHome({ now }: { now: Date }) {
             className="rounded-2xl border border-warning/50 p-3.5"
           />
         ))}
+        <GiveLaterList now={now.getTime()} />
         <ul className="grid grid-cols-3 gap-2">
           {on.map((p) => (
             <li key={p.id}>

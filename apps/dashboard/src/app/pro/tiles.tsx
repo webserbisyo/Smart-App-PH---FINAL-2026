@@ -71,7 +71,7 @@ export function Tiles<Id extends string>({
             <span
               aria-hidden="true"
               className={cn(
-                'flex size-10 shrink-0 items-center justify-center rounded-xl md:max-lg:hidden',
+                'flex size-10 shrink-0 items-center justify-center rounded-xl md:@max-2xl:hidden',
                 t.tone,
               )}
             >
@@ -93,7 +93,8 @@ export function Tiles<Id extends string>({
       })}
     </ToggleGroup>
   );
-  if (!phone) return group;
+  // Side by side with another panel the tiles get narrow: the words stay, the icon goes.
+  if (!phone) return <div className="@container">{group}</div>;
   return (
     <Scroller ref={scroller} orientation="horizontal" hideScrollbar className="-mx-4 px-4">
       {group}

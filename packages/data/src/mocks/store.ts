@@ -509,6 +509,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     return fresh;
   }
 
+  // What was added in this visit: with the Empty switch on, a new shop still shows what its owner just made.
+  const made = new Set<string>();
+  const shownIn = (id: string) => !scenario().empty || made.has(id);
+
   function requireShop(slug: string): ShopState {
     const s = shopState(slug);
     if (!s) fail('shop_not_found', 404);
@@ -2701,8 +2705,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       return run('catalog', () => {
         const s = requireShop(slug);
         // The dev Empty switch shows the first-run screens (decision T45).
-        if (scenario().empty) return [];
         return s.shop.catalog.categories
+          .filter((c) => shownIn(c.id))
           .map((c) => CategorySchema.parse(c))
           .sort((a, b) => a.sort - b.sort);
       });
@@ -2727,6 +2731,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           icon: draft.icon,
           sort: maxSort + 1,
         };
+        made.add(newCat.id);
         s.shop.catalog.categories.push(newCat);
         return CategorySchema.parse(newCat);
       });
@@ -2749,11 +2754,14 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       return run('catalog', () => {
         const s = requireShop(slug);
         // The dev Empty switch shows the first-run screens (decision T45).
-        if (scenario().empty) return [];
-        return s.shop.catalog.items.map((item) => {
-          const hasOrders = s.orders.some((o) => o.receipt.lines.some((l) => l.itemId === item.id));
-          return OwnerItemSchema.parse({ ...item, hasOrders });
-        });
+        return s.shop.catalog.items
+          .filter((i) => shownIn(i.id))
+          .map((item) => {
+            const hasOrders = s.orders.some((o) =>
+              o.receipt.lines.some((l) => l.itemId === item.id),
+            );
+            return OwnerItemSchema.parse({ ...item, hasOrders });
+          });
       });
     },
 
@@ -2818,6 +2826,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           status: parsed.status,
           sample: false,
         };
+        made.add(newItem.id);
         s.shop.catalog.items.push(newItem);
         return OwnerItemSchema.parse({ ...newItem, hasOrders: false });
       });
@@ -2874,13 +2883,14 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       return run('catalog', () => {
         const s = requireShop(slug);
         // The dev Empty switch shows the first-run screens (decision T45).
-        if (scenario().empty) return [];
-        return s.shop.catalog.optionGroups.map((group) => {
-          const usedBy = s.shop.catalog.items.filter((i) =>
-            i.optionGroupIds.includes(group.id),
-          ).length;
-          return OwnerOptionGroupSchema.parse({ ...group, usedBy });
-        });
+        return s.shop.catalog.optionGroups
+          .filter((g) => shownIn(g.id))
+          .map((group) => {
+            const usedBy = s.shop.catalog.items.filter((i) =>
+              i.optionGroupIds.includes(group.id),
+            ).length;
+            return OwnerOptionGroupSchema.parse({ ...group, usedBy });
+          });
       });
     },
 
@@ -2912,6 +2922,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           max: parsed.max,
           options,
         };
+        made.add(newGroup.id);
         s.shop.catalog.optionGroups.push(newGroup);
         return OwnerOptionGroupSchema.parse({ ...newGroup, usedBy: 0 });
       });
@@ -2932,8 +2943,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       const slug = await resolveOwnerShopSlug();
       return run('catalog', () => {
         const s = requireShop(slug);
-        if (scenario().empty) return [];
-        return templatesOf(s).map((t) => ownerTemplate(s, t));
+        return templatesOf(s)
+          .filter((t) => shownIn(t.id))
+          .map((t) => ownerTemplate(s, t));
       });
     },
 
@@ -2963,6 +2975,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
             options,
             sample: false,
           };
+          made.add(created.id);
           templates.push(created);
           return SaveVariantTemplateResultSchema.parse({
             ...result,

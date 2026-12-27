@@ -40,7 +40,7 @@ interface Step {
   id: string;
   icon: LucideIcon;
   tone: string;
-  fill: string;
+  bar: string;
   label: string;
   note: string;
   amount: number;
@@ -58,7 +58,7 @@ function Path({ path }: { path: MoneyPath }) {
       id: 'menu',
       icon: TagIcon,
       tone: 'bg-muted text-muted-foreground',
-      fill: 'bg-muted-foreground/40',
+      bar: 'bg-muted-foreground/40',
       label: 'Menu price',
       note: 'What the orders were worth',
       amount: path.menu,
@@ -69,7 +69,7 @@ function Path({ path }: { path: MoneyPath }) {
       id: 'discounts',
       icon: TicketPercentIcon,
       tone: 'bg-chart-5/15 text-chart-5',
-      fill: 'bg-chart-5',
+      bar: 'bg-chart-5',
       label: 'Discounts',
       note: 'Senior, PWD, vouchers and rewards',
       amount: path.discounts,
@@ -81,7 +81,7 @@ function Path({ path }: { path: MoneyPath }) {
       id: 'back',
       icon: Undo2Icon,
       tone: 'bg-chart-4/15 text-chart-4',
-      fill: 'bg-chart-4',
+      bar: 'bg-chart-4',
       label: 'Given back',
       note: 'Every one had a yes',
       amount: path.givenBack,
@@ -93,7 +93,7 @@ function Path({ path }: { path: MoneyPath }) {
       id: 'sales',
       icon: WalletIcon,
       tone: 'bg-chart-1/15 text-chart-1',
-      fill: 'bg-chart-1',
+      bar: 'bg-chart-1',
       label: 'Sales',
       note: 'The same total as Home',
       amount: path.sales,
@@ -105,7 +105,7 @@ function Path({ path }: { path: MoneyPath }) {
       id: 'cost',
       icon: ShoppingBasketIcon,
       tone: 'bg-muted text-muted-foreground',
-      fill: 'bg-muted-foreground/40',
+      bar: 'bg-muted-foreground/40',
       label: 'Cost of the items',
       note: 'From the cost you typed on each item',
       amount: path.cost,
@@ -117,7 +117,7 @@ function Path({ path }: { path: MoneyPath }) {
       id: 'left',
       icon: PiggyBankIcon,
       tone: 'bg-chart-2/15 text-chart-2',
-      fill: 'bg-chart-2',
+      bar: 'bg-chart-2',
       label: 'Left for you, about',
       note: 'Before rent, pay and bills',
       amount: path.left,
@@ -160,7 +160,7 @@ function Path({ path }: { path: MoneyPath }) {
               />
               <span
                 style={cssVars({ '--part': `${((s.to - s.from) / max) * 100}%` })}
-                className={cn('w-(--part) min-w-1.5 shrink-0 rounded-full', s.fill)}
+                className={cn('w-(--part) min-w-1.5 shrink-0 rounded-full', s.bar)}
               />
             </span>
           </span>

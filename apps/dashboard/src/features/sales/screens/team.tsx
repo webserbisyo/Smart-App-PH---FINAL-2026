@@ -43,7 +43,7 @@ interface Seller {
   name: string;
   sales: number;
   orders: number;
-  fill: string;
+  bar: string;
 }
 
 /** Sales › Team: who took the money, with faces, and what each person did well. */
@@ -81,7 +81,7 @@ function Team({ data }: { data: HomePeriodData }) {
       name: p.first,
       sales: Math.round((total * part) / 100) * 100,
       orders: Math.round(count * part),
-      fill: FILL[i] ?? 'bg-chart-6',
+      bar: FILL[i] ?? 'bg-chart-6',
     }));
   const taken = sellers.reduce((sum, s) => sum + s.sales, 0);
   const takenOrders = sellers.reduce((sum, s) => sum + s.orders, 0);
@@ -93,7 +93,7 @@ function Team({ data }: { data: HomePeriodData }) {
       name: 'Your app',
       sales: total - taken,
       orders: count - takenOrders,
-      fill: 'bg-chart-6',
+      bar: 'bg-chart-6',
     },
   ];
   const kitchen = people.find((p) => p.role === 'kitchen');
@@ -116,7 +116,7 @@ function Team({ data }: { data: HomePeriodData }) {
               key={s.key}
               aria-hidden="true"
               style={cssVars({ '--part': `${(s.sales / Math.max(1, total)) * 100}%` })}
-              className={cn('w-(--part)', s.fill)}
+              className={cn('w-(--part)', s.bar)}
             />
           ))}
         </div>
@@ -135,7 +135,7 @@ function Team({ data }: { data: HomePeriodData }) {
               )}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-1.5 text-sm font-bold">
-                  <span aria-hidden="true" className={cn('size-2.5 rounded-full', s.fill)} />
+                  <span aria-hidden="true" className={cn('size-2.5 rounded-full', s.bar)} />
                   {s.name}
                 </span>
                 <span className="text-sm text-muted-foreground tabular-nums">

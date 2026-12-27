@@ -49,9 +49,9 @@ export const ReceiptScreen = lazyRouteComponent(
   () => import('../../features/settings/pro/receipt-screen.js'),
   'ReceiptSettingsScreen',
 );
-export const ProFeaturesScreen = lazyRouteComponent(
-  () => import('../../features/settings/pro/pro-screen.js'),
-  'ProFeaturesScreen',
+export const PlansScreen = lazyRouteComponent(
+  () => import('../../features/settings/pro/plans-screen.js'),
+  'PlansScreen',
 );
 export const KitchenScreen = lazyRouteComponent(
   () => import('../../features/kitchen/screen.js'),

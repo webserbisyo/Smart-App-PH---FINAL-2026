@@ -2,12 +2,15 @@ import * as React from 'react';
 import { Link, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
   ArrowRightIcon,
+  BanknoteIcon,
   CircleAlertIcon,
   CirclePauseIcon,
   HistoryIcon,
   LockIcon,
   PackageOpenIcon,
   PlusIcon,
+  ShoppingBasketIcon,
+  StampIcon,
   UserRoundPlusIcon,
   WifiOffIcon,
 } from 'lucide-react';
@@ -27,6 +30,7 @@ import {
   type OwnerOrderCreated,
   type PublicShop,
   type Quote,
+  startWords,
 } from '@smartapp/core';
 import {
   browserTabId,
@@ -67,6 +71,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 import { copyText } from '@smartapp/ui/lib/copy-text';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { useStepBack } from '@/app/back';
 import { Notice } from '@/app/notice';
@@ -76,6 +81,7 @@ import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { receiptLink } from '@/app/orders/print-ticket';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { StartPage } from '@/app/start-page';
 import { DiscountRow, discountOff, type Discount } from '@/app/pro/discount';
 import { PRO_ON } from '@/app/pro/use-pro';
 import { useShop } from '@/app/shop';
@@ -217,22 +223,31 @@ export function EditOrderScreen() {
   return <ShopGate key={detail.data.id} shop={shop.data} editing={detail.data} />;
 }
 
+const SELL_ICONS = [ShoppingBasketIcon, BanknoteIcon, StampIcon] as const;
+
 function ShopGate({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | null }) {
   const { kind } = useShop();
   if (shop.catalog.items.length === 0) {
     const catalogName = words.screens.catalog.title(kind);
     return (
-      <PageEmpty
-        variant="box"
-        icon={<PackageOpenIcon />}
-        title={W.items.emptyTitle}
-        description={W.items.emptyBody}
+      <StartPage
+        picture="sell"
+        page={words.nav.newOrder}
+        title={startWords.sell.title}
+        body={startWords.sell.body}
+        steps={startWords.sell.steps}
+        icons={SELL_ICONS}
         action={
-          <Button className="h-11 md:h-9" nativeButton={false} render={<Link to="/catalog" />}>
+          <Button
+            className="h-11 gap-2 font-bold"
+            nativeButton={false}
+            render={<Link to="/catalog" />}
+          >
+            <PackageOpenIcon aria-hidden="true" />
             {W.items.openMenu(catalogName)}
           </Button>
         }
-        className="m-4 md:m-6"
+        className="p-4 md:p-6"
       />
     );
   }
@@ -273,14 +288,14 @@ function SavedStart({ shop }: { shop: PublicShop }) {
   );
   const pending = plan.kind === 'resend' || plan.kind === 'expired' ? plan.saved : null;
   // "+ Schedule" on a Calendar day (T190) starts a fresh order for later on that day.
-  const { day: startDay } = useSearch({ strict: false });
+  const { day: startDay, from: startFrom } = useSearch({ strict: false });
   const laterType = shop.storefront.orderTypes.includes('pickup') ? 'pickup' : 'delivery';
   const canLater =
     shop.storefront.orderTypes.includes('pickup') ||
     shop.storefront.orderTypes.includes('delivery');
   const [start, setStart] = React.useState<ComposerStart>(() => {
     if (plan.kind === 'fresh') {
-      return startDay && canLater ? scheduledStart(startDay, laterType) : freshStart();
+      return startDay && canLater ? scheduledStart(startDay, laterType, startFrom) : freshStart();
     }
     const { saved } = plan;
     const keep = plan.kind !== 'restore' || plan.keepKey;
@@ -925,6 +940,7 @@ function Composer({
                 loading={schedule.isPending}
                 today={today}
                 startDay={start?.startDay}
+                startFrom={start?.startFrom}
               />
             </section>
           ) : null}
@@ -1072,9 +1088,10 @@ function Composer({
             <div className="shrink-0 border-b px-3 pt-3 pb-2">
               <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />
             </div>
-            <div className="scrollbar-fine min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+            {/* The bottom fades while more waits below, so nobody misses the customer or the note. */}
+            <ScrollHint key={shown} className="min-h-24 px-4 py-4">
               {shown === 'final' ? finalFields : cartStep}
-            </div>
+            </ScrollHint>
             <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
               {totals()}
               {problemList}

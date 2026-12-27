@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CoffeeIcon } from 'lucide-react';
+import { CoffeeIcon, PlusIcon } from 'lucide-react';
 import {
   formatClock,
   ordersWords,
@@ -76,6 +76,7 @@ export function DayView({
   today,
   now,
   onOpen,
+  onSchedule,
   onPickDay,
   onWhatToMake,
 }: {
@@ -87,6 +88,7 @@ export function DayView({
   today: string;
   now: Date;
   onOpen: (order: BoardOrder) => void;
+  onSchedule: (date: string) => void;
   onPickDay: (date: string) => void;
   onWhatToMake: (date: string) => void;
 }) {
@@ -167,7 +169,23 @@ export function DayView({
             </div>
             {/* Under lg the item totals open in their own sheet, so the orders start higher. */}
             {list.length > 0 ? (
-              <WhatToMakeButton onClick={() => onWhatToMake(date)} className="shrink-0 lg:hidden" />
+              <WhatToMakeButton
+                compact
+                onClick={() => onWhatToMake(date)}
+                className="shrink-0 lg:hidden"
+              />
+            ) : null}
+            {!closed && date >= today ? (
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={W.scheduleDayAria(long)}
+                onClick={() => onSchedule(date)}
+                className="h-11 shrink-0 gap-1 rounded-xl border-primary font-bold text-primary hover:text-primary md:h-9"
+              >
+                <PlusIcon aria-hidden="true" />
+                {W.scheduleDay}
+              </Button>
             ) : null}
           </div>
           {list.length === 0 ? (

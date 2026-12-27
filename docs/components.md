@@ -411,6 +411,17 @@ Written by us only where no chosen library has the part, each with the founder's
 | `apps/dashboard/src/features/editor/style-card.tsx`               | One of the 8 styles drawn as a small page, card and button in its own colours; our tokens can't draw a colour the owner hasn't picked yet                                                                                                                                                                                         |
 | `packages/core/src/rules/style-designer.ts`                       | "Pick a style": reads the logo with Material Color Utilities (quantizer, Score, Hct, DislikeAnalyzer) and builds and scores 8 styles with our palette rules; the package gives the colour science, the styles and scores are ours                                                                                                 | T76      |
 
+### Installed files with a small edit (Pro prototype, round 3)
+
+On the prototype branch only. Four one-line edits that a use site cannot make; put them back after a reinstall.
+
+| File                                      | Edit                                                                 | Why                                                                                                                                        |
+| ----------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `components/dialog`, `sheet` and `drawer` | The overlay gets `forceRender`                                       | A dialog opened from another dialog had no backdrop (Base UI hides nested ones), so a click outside went nowhere and it looked see-through |
+| `components/avatar`                       | The hairline border is `rounded-[inherit]` instead of `rounded-full` | Square item photos (Best sellers) showed a circle drawn inside them                                                                        |
+
+Our own small code from the same round: `packages/ui/src/lib/quiet-scrollbars.ts` now draws a thin bar over the list instead of leaving a strip free beside it (no library in the stack does this for a page's own scroll boxes); `apps/dashboard/src/app/start-page.tsx` is the one page for a shop with nothing in it yet (built from Button and pictures in `public/start/`).
+
 ### Installed parts that ship raw colours
 
 The brand guard (`tooling/brand-guard.test.ts`, decision T99) skips `packages/ui/src/components/` because those files stay as installed. These ship their own colours, so where a screen uses one, give it token classes at the use site (for example `Status` with `bg-warning-soft text-warning-text`) and look at it in dark mode:

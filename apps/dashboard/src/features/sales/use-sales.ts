@@ -2,6 +2,7 @@ import * as React from 'react';
 import { manilaDate, type HomePeriod, type PeriodDates } from '@smartapp/core';
 import { useHomePeriod, useOwnerItems } from '@smartapp/data';
 import { useNow } from '@/app/orders/use-now';
+import { useNoOrdersYet } from '@/app/use-no-orders-yet';
 import { daysBefore, itemRows, moneyPath } from './numbers.js';
 import { useSalesPeriod, useSetSalesSearch } from './search.js';
 
@@ -11,6 +12,7 @@ export function useSales() {
   const today = manilaDate(now);
   const { period, dates } = useSalesPeriod(today);
   const setSearch = useSetSalesSearch();
+  const never = useNoOrdersYet();
   const query = useHomePeriod(dates, today);
   const beforeQuery = useHomePeriod(daysBefore(dates), today);
   const items = useOwnerItems();
@@ -40,6 +42,8 @@ export function useSales() {
     before,
     rows,
     path,
+    // Not one order yet: the tabs say what they are for instead of showing zeros.
+    never,
     pending: query.isPending || items.isPending,
     failed: query.isError,
     retry: () => void query.refetch(),

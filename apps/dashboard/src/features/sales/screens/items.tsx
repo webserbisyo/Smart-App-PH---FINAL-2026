@@ -89,7 +89,9 @@ function Items({
             </span>
             <ItemPic name={r.name} photo={r.photo} width={128} className="size-13 rounded-xl" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="truncate text-sm font-bold md:text-base">{r.name}</span>
+              <span className="line-clamp-2 text-sm leading-snug font-bold md:text-base">
+                {r.name}
+              </span>
               <span className="h-2 overflow-hidden rounded-full bg-muted">
                 <span
                   style={cssVars({ '--share': `${Math.round((r.qty / most) * 100)}%` })}
@@ -97,7 +99,11 @@ function Items({
                 />
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {formatPeso(r.sales)} · you earn {formatPeso((r.price - r.cost) * r.qty)}
+                {formatPeso(r.sales)}
+                <span className="max-sm:block">
+                  <span className="max-sm:hidden"> · </span>you earn{' '}
+                  {formatPeso((r.price - r.cost) * r.qty)}
+                </span>
               </span>
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1">

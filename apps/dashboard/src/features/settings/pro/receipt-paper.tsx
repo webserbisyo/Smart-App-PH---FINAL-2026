@@ -1,6 +1,7 @@
 import { formatPeso } from '@smartapp/core';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { cn } from 'cn';
+import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { ShopMark } from '@/app/shell/shop-status';
 import { useShop } from '@/app/shop';
 
@@ -61,7 +62,7 @@ export function ReceiptPaper({
         {look.address ? <p className="text-xs">{address}</p> : null}
       </div>
       <div className={cn(rule, 'flex justify-between pt-3 text-xs')}>
-        <span>Order #042 · Walk-in</span>
+        <span>Order {orderNoLabel(42)} · Walk-in</span>
         <span>1:05 PM</span>
       </div>
       {look.cashier ? <p className="-mt-2 text-xs">Served by {cashier}</p> : null}

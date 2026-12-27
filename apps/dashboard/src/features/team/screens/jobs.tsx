@@ -1,4 +1,6 @@
+import * as React from 'react';
 import {
+  CheckIcon,
   ChefHatIcon,
   HouseIcon,
   LayoutListIcon,
@@ -18,12 +20,16 @@ import {
   TableHeader,
   TableRow,
 } from '@smartapp/ui/components/table';
+import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
+import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import { CARD } from '@/app/home/home-card';
 import { ACCESS_LOOK, CanDo } from '@/app/pro/can-do';
-import { ABILITIES, roleLook, STAFF_ROLES, type StaffRole } from '@/app/pro/people';
+import { limitOf, LIMITS, type LimitId } from '@/app/pro/limit';
+import { abilityRows, roleLook, STAFF_ROLES, type StaffRole } from '@/app/pro/people';
 import { StaffFace } from '@/app/pro/staff-face';
-import { usePeople } from '@/app/pro/use-pro';
+import { usePro } from '@/app/pro/store';
+import { useMe, usePeople } from '@/app/pro/use-pro';
 import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
 import { useTeamTabs } from '../tabs.js';
@@ -56,11 +62,13 @@ export function TeamJobsScreen() {
   const tabs = useTeamTabs();
   const shop = useShop();
   const people = usePeople();
+  const each = limitOf(usePro((s) => s.limit)).each;
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
       <PageHead title="Jobs" tabs={tabs} tabsLabel="Team" />
       <main className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6">
-        <div className="grid gap-3 md:gap-4 lg:grid-cols-3">
+        <MoneyLimit />
+        <div className="grid gap-3 md:gap-4 xl:grid-cols-3">
           {JOBS.map((job) => {
             const look = roleLook(job, shop.kind);
             const who = people.filter((p) => p.role === job);
@@ -127,7 +135,7 @@ export function TeamJobsScreen() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {ABILITIES.flatMap((g) => g.rows).map((a) => (
+              {abilityRows('cashier', each).map((a) => (
                 <TableRow key={a.id}>
                   <TableCell className="pl-4 font-semibold">{a.label}</TableCell>
                   {STAFF_ROLES.map((r) => {
@@ -165,5 +173,87 @@ export function TeamJobsScreen() {
         </section>
       </main>
     </div>
+  );
+}
+
+/** The one money question a shop answers: how much may a cashier let out without asking? */
+function MoneyLimit() {
+  const people = usePeople();
+  const me = useMe();
+  const limit = usePro((s) => s.limit);
+  const setLimit = usePro((s) => s.setLimit);
+  const cashiers = people.filter((p) => p.role === 'cashier');
+  // The first-day card on Home ticks "Pick the money limit" once the owner has been here.
+  const seeLimit = usePro((s) => s.seeLimit);
+  React.useEffect(() => seeLimit(), [seeLimit]);
+  return (
+    <section aria-labelledby="limit-title" className={cn(CARD, 'gap-3.5 rounded-2xl')}>
+      <div className="flex items-center gap-3">
+        <span className="flex shrink-0 -space-x-2">
+          {cashiers.map((p) => (
+            <StaffFace key={p.id} person={p} badge={false} className="ring-2 ring-card" />
+          ))}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="limit-title" className="text-base leading-tight font-extrabold">
+            How much can a cashier give back alone?
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Bigger amounts ring your phone and your manager’s.
+          </p>
+        </div>
+      </div>
+      <RadioGroup
+        value={limit}
+        aria-labelledby="limit-title"
+        disabled={me.role !== 'owner'}
+        onValueChange={(value) => {
+          const next = LIMITS.find((l) => l.id === value);
+          if (!next) return;
+          setLimit(next.id, me.person.id);
+          notify({ title: `Saved: ${next.name.toLowerCase()}`, tone: 'success' });
+        }}
+        className="grid grid-cols-2 gap-2 lg:grid-cols-4"
+      >
+        {LIMITS.map((l) => (
+          <LimitChoice key={l.id} id={l.id} on={l.id === limit} />
+        ))}
+      </RadioGroup>
+    </section>
+  );
+}
+
+function LimitChoice({ id, on }: { id: LimitId; on: boolean }) {
+  const look = LIMITS.find((l) => l.id === id);
+  if (!look) return null;
+  return (
+    <label
+      className={cn(
+        'relative flex min-h-24 cursor-pointer flex-col gap-2 rounded-2xl border p-3 transition-colors hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+        on && 'border-primary bg-primary-soft hover:bg-primary-soft',
+      )}
+    >
+      <RadioGroupItem value={id} className="sr-only" />
+      <span className="flex items-center justify-between">
+        <look.icon
+          aria-hidden="true"
+          className={cn('size-6', on ? 'text-primary' : 'text-muted-foreground')}
+        />
+        {on ? (
+          <span
+            aria-hidden="true"
+            className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"
+          >
+            <CheckIcon className="size-3.5" strokeWidth={3} />
+          </span>
+        ) : id === 'small' ? (
+          <span className="text-xs font-semibold text-muted-foreground">Good start</span>
+        ) : null}
+      </span>
+      <span className="flex flex-col">
+        <span className="text-sm font-extrabold">{look.name}</span>
+        <span className="text-xs text-muted-foreground">{look.line}</span>
+      </span>
+    </label>
   );
 }

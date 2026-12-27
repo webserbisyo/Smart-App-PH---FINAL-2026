@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { artPath, words, type MenuSection } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { EmptyState } from '@smartapp/ui/compositions/empty-state';
@@ -74,12 +75,30 @@ export function MenuFavouritesEmpty({
 }
 
 /** A shop with nothing on its menu yet (a new shop, or the samples cleared). */
-export function MenuCatalogEmpty({ catalogName }: { catalogName: string }) {
+export function MenuCatalogEmpty({
+  catalogName,
+  rewardsHref,
+}: {
+  catalogName: string;
+  // On the menu page: somewhere to go meanwhile. Home already shows the stamp card itself.
+  rewardsHref?: string | undefined;
+}) {
   return (
     <EmptyState
       art={artPath('placed')}
       title={words.storefrontShell.menu.emptyTitle(catalogName)}
       description={words.storefrontShell.menu.emptyDescription}
+      action={
+        rewardsHref ? (
+          <Button
+            className="h-11 rounded-full px-6"
+            nativeButton={false}
+            render={<Link href={rewardsHref} />}
+          >
+            {words.storefrontShell.home.stampCard.view}
+          </Button>
+        ) : undefined
+      }
       className="mt-6"
     />
   );

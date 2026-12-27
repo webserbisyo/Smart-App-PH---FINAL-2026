@@ -9,8 +9,9 @@ import {
   ReceiptTextIcon,
   SearchXIcon,
   ShieldCheckIcon,
+  StampIcon,
 } from 'lucide-react';
-import { formatPeso } from '@smartapp/core';
+import { formatPeso, startWords } from '@smartapp/core';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { cn } from 'cn';
@@ -23,7 +24,10 @@ import type { StaffPerson } from '@/app/pro/people';
 import { usePro, type LogKind, type LogLine } from '@/app/pro/store';
 import { findPerson, usePeople } from '@/app/pro/use-pro';
 import { PageHead } from '@/app/shell/page-bar';
+import { StartPage } from '@/app/start-page';
 import { useTeamTabs } from '../tabs.js';
+
+const START_ICONS = [KeyRoundIcon, ShieldCheckIcon, LockIcon] as const;
 
 type Pick = 'all' | Exclude<LogGroup, 'people'>;
 
@@ -49,67 +53,80 @@ export function TeamActivityScreen() {
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
       <PageHead title="Team activity" tabs={tabs} tabsLabel="Team" />
-      <main className="grid w-full gap-3 px-4 pt-3 md:gap-4 md:px-6 lg:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
-          <Scroller orientation="horizontal" hideScrollbar className="-mx-4 px-4">
-            <ToggleGroup
-              value={who ? [who] : []}
-              onValueChange={(next) => setWho(next[0] ?? null)}
-              aria-label="Who"
-              spacing={2}
-              className="w-max"
-            >
-              {people.map((p) => (
-                <ToggleGroupItem
-                  key={p.id}
-                  value={p.id}
-                  className="group/face h-auto w-18 flex-col gap-1.5 rounded-2xl px-1 py-2 aria-pressed:bg-primary-soft"
-                >
-                  <StaffFace
-                    person={p}
-                    className={cn(
-                      'size-13 transition-opacity',
-                      who !== null && who !== p.id && 'opacity-45',
-                    )}
-                  />
-                  <span className="w-full truncate text-xs font-semibold">{p.first}</span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </Scroller>
-          <ChoiceChips<Pick>
-            label="Kind"
-            value={kind}
-            onChange={setKind}
-            choices={[
-              { value: 'all', label: chip(ActivityIcon, 'All') },
-              { value: 'money', label: chip(HandCoinsIcon, 'Money') },
-              { value: 'orders', label: chip(ReceiptTextIcon, 'Orders') },
-              { value: 'stock', label: chip(PackageIcon, 'Stock') },
-            ]}
-          />
-          <section className="rounded-2xl border bg-card px-3.5 shadow-xs">
-            {rows.length === 0 ? (
-              <PageEmpty
-                icon={<SearchXIcon />}
-                title="Nothing here today"
-                description="Pick another face or kind."
-              />
-            ) : (
-              <ul className="divide-y">
-                {rows.map((l) => (
-                  <LogRow key={l.id} line={l} people={people} now={now} />
+      {log.length === 0 ? (
+        <StartPage
+          className="px-4 pt-3 md:px-6"
+          picture="activity"
+          page="Activity"
+          title={startWords.activity.title}
+          body={startWords.activity.body}
+          steps={startWords.activity.steps}
+          icons={START_ICONS}
+        />
+      ) : (
+        <main className="grid w-full gap-3 px-4 pt-3 md:gap-4 md:px-6 lg:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
+            <Scroller orientation="horizontal" hideScrollbar className="-mx-4 px-4">
+              <ToggleGroup
+                value={who ? [who] : []}
+                onValueChange={(next) => setWho(next[0] ?? null)}
+                aria-label="Who"
+                spacing={2}
+                className="w-max"
+              >
+                {people.map((p) => (
+                  <ToggleGroupItem
+                    key={p.id}
+                    value={p.id}
+                    className="group/face h-auto w-18 flex-col gap-1.5 rounded-2xl px-1 py-2 aria-pressed:bg-primary-soft"
+                  >
+                    <StaffFace
+                      person={p}
+                      className={cn(
+                        'size-13 transition-opacity',
+                        who !== null && who !== p.id && 'opacity-45',
+                      )}
+                    />
+                    <span className="w-full truncate text-xs font-semibold">{p.first}</span>
+                  </ToggleGroupItem>
                 ))}
-              </ul>
-            )}
-          </section>
-          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-            <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
-            Nobody can delete or change this list, not even you.
-          </p>
-        </div>
-        <MoneyOut log={log} people={people} />
-      </main>
+              </ToggleGroup>
+            </Scroller>
+            <ChoiceChips<Pick>
+              label="Kind"
+              value={kind}
+              onChange={setKind}
+              choices={[
+                { value: 'all', label: chip(ActivityIcon, 'All') },
+                { value: 'money', label: chip(HandCoinsIcon, 'Money') },
+                { value: 'orders', label: chip(ReceiptTextIcon, 'Orders') },
+                { value: 'stamps', label: chip(StampIcon, 'Stamps') },
+                { value: 'stock', label: chip(PackageIcon, 'Stock') },
+              ]}
+            />
+            <section className="rounded-2xl border bg-card px-3.5 shadow-xs">
+              {rows.length === 0 ? (
+                <PageEmpty
+                  icon={<SearchXIcon />}
+                  title="Nothing here today"
+                  description="Pick another face or kind."
+                />
+              ) : (
+                <ul className="divide-y">
+                  {rows.map((l) => (
+                    <LogRow key={l.id} line={l} people={people} now={now} />
+                  ))}
+                </ul>
+              )}
+            </section>
+            <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+              <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              Nobody can delete or change this list, not even you.
+            </p>
+          </div>
+          <MoneyOut log={log} people={people} />
+        </main>
+      )}
     </div>
   );
 }
@@ -164,21 +181,24 @@ function MoneyOut({ log, people }: { log: readonly LogLine[]; people: readonly S
             );
           })}
         </ul>
-        <ul className="flex flex-col gap-2 border-t pt-3 max-lg:hidden">
-          {names.map((n) => (
-            <li key={n.person.id} className="flex items-center gap-3">
-              <StaffFace person={n.person} size="sm" badge={false} />
-              <span className="flex-1 text-sm font-semibold">{n.person.first}</span>
-              <span className="text-xs text-muted-foreground">
-                {n.times} {n.times === 1 ? 'time' : 'times'}
-              </span>
-              <span className="w-16 text-right text-sm font-extrabold tabular-nums">
-                {formatPeso(n.amount)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {names.length === 0 ? null : (
+          <ul className="flex flex-col gap-2 border-t pt-3 max-lg:hidden">
+            {names.map((n) => (
+              <li key={n.person.id} className="flex items-center gap-3">
+                <StaffFace person={n.person} size="sm" badge={false} />
+                <span className="flex-1 text-sm font-semibold">{n.person.first}</span>
+                <span className="text-xs text-muted-foreground">
+                  {n.times} {n.times === 1 ? 'time' : 'times'}
+                </span>
+                <span className="w-16 text-right text-sm font-extrabold tabular-nums">
+                  {formatPeso(n.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
+      <StampsByHand log={log} people={people} />
       <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs max-lg:hidden">
         <h2 className="text-sm font-bold">How your money stays safe</h2>
         <ol className="flex flex-col gap-3">
@@ -210,8 +230,8 @@ const RULES = [
   },
   {
     icon: ShieldCheckIcon,
-    title: 'Money going back needs a yes',
-    line: 'From you or your manager.',
+    title: 'Big amounts need a yes',
+    line: 'From you or your manager. Small ones are written down.',
   },
   {
     icon: EyeOffIcon,
@@ -219,3 +239,51 @@ const RULES = [
     line: 'The right amount stays hidden.',
   },
 ] as const;
+
+/** Stamps nobody bought: who gave them by hand today, and to whom. A stamp is money too. */
+function StampsByHand({
+  log,
+  people,
+}: {
+  log: readonly LogLine[];
+  people: readonly StaffPerson[];
+}) {
+  const rows = log.filter((l) => l.kind === 'stamp');
+  const names = [...new Set(rows.map((l) => findPerson(people, l.who).id))].map((id) => ({
+    person: findPerson(people, id),
+    times: rows.filter((l) => findPerson(people, l.who).id === id).length,
+  }));
+  return (
+    <section
+      aria-labelledby="stamps-title"
+      className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs max-lg:hidden"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-9 items-center justify-center rounded-lg bg-member-soft text-member-text"
+        >
+          <StampIcon className="size-4.5" />
+        </span>
+        <h2 id="stamps-title" className="flex-1 text-sm font-bold">
+          Stamps by hand today
+        </h2>
+        <span className="text-xl font-extrabold tabular-nums">{rows.length}</span>
+      </div>
+      {names.length === 0 ? null : (
+        <ul className="flex flex-col gap-2">
+          {names.map((n) => (
+            <li key={n.person.id} className="flex items-center gap-3">
+              <StaffFace person={n.person} size="sm" badge={false} />
+              <span className="flex-1 text-sm font-semibold">{n.person.first}</span>
+              <span className="text-sm font-extrabold tabular-nums">{n.times}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="border-t pt-3 text-xs text-muted-foreground">
+        One member gets 3 by hand a day at most, each with a reason.
+      </p>
+    </section>
+  );
+}

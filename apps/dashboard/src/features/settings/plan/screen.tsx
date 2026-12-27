@@ -19,6 +19,7 @@ import {
   settingsWords,
   type Plan,
   type PlanMonths,
+  PLAN_CATALOG,
 } from '@smartapp/core';
 import { PLANS_PATH, planWords } from '@smartapp/core/plan-words.js';
 import { errorCodeOf, useNow, usePlan, useStorage } from '@smartapp/data';
@@ -29,9 +30,11 @@ import {
   CollapsibleTrigger,
 } from '@smartapp/ui/components/collapsible';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { env } from '@/app/env';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
+import { PRO_ON } from '@/app/pro/use-pro';
 import { PageHead } from '@/app/shell/page-bar';
 import { useSupport } from '@/app/support';
 import { SupportLockedNotice } from '@/app/support-locked';
@@ -58,7 +61,20 @@ export function PlanSettingsScreen() {
         onRetry={() => void plan.refetch()}
       />
     );
-  return <PlanView plan={plan.data} />;
+  return <PlanView plan={PRO_ON ? asPro(plan.data) : plan.data} />;
+}
+
+// PROTOTYPE: the sample shop pays for Starter, so on Pro its plan and newest payment show Pro's price.
+function asPro(plan: Plan): Plan {
+  const newest = plan.history.find((p) => p.status === 'approved');
+  return {
+    ...plan,
+    name: 'pro',
+    priceMonthly: PLAN_CATALOG.pro.priceMonthly,
+    history: plan.history.map((p) =>
+      p === newest ? { ...p, amount: PLAN_CATALOG.pro.priceMonthly } : p,
+    ),
+  };
 }
 
 /**
@@ -155,8 +171,10 @@ function PlanView({ plan }: { plan: Plan }) {
               slot,
             )
           : null}
-        <main className="scrollbar-fine flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-px">
-          {main}
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ScrollHint className="p-px">
+            <div className="flex flex-col gap-4">{main}</div>
+          </ScrollHint>
         </main>
         <aside className="flex w-5/12 max-w-lg shrink-0 flex-col p-px 2xl:max-w-xl">
           {paying ? (

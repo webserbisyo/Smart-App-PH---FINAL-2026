@@ -111,7 +111,7 @@ export function CheckoutExtras({
               <dt className="text-muted-foreground">{words.checkout.totals.deliveryFee}</dt>
               <dd className="font-medium tabular">
                 {deliveryFeeCentavos === null
-                  ? words.basket.deliveryFeeAtCheckout
+                  ? words.checkout.deliveryFeeNoAddress
                   : deliveryFeeCentavos === 0
                     ? words.shop.free
                     : formatPeso(deliveryFeeCentavos)}

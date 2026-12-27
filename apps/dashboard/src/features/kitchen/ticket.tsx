@@ -1,6 +1,5 @@
 import { CheckIcon, MessageSquareTextIcon } from 'lucide-react';
 import {
-  formatClock,
   nextStatus,
   ordersWords,
   statusStage,
@@ -15,7 +14,7 @@ import { CustomerAvatar, customerTitle } from '@/app/orders/customer-avatar';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { StageIcon } from '@/app/orders/stage-icon';
 import { stepLabels } from '@/app/orders/step-labels';
-import { TimeChip } from '@/app/orders/time-chip';
+import { TimeTile } from './time-tile';
 import { TYPE_LOOK } from '@/app/orders/type-look';
 import { ItemPic } from '@/app/pro/photo';
 
@@ -24,8 +23,8 @@ export function lineKey(order: BoardOrder, index: number): string {
 }
 
 /**
- * One order on the kitchen wall: read from two metres away. The top bar turns amber, then red, as its time
- * runs out. Tap a line when it is done; the last tap makes the button ready.
+ * One order on the kitchen wall: read from two metres away. Its head warms up to amber, then red, as its
+ * time runs out, and the minutes are the biggest thing on it. Tap a line when it is done; the last tap makes the button ready.
  */
 export function KitchenTicket({
   order,
@@ -51,21 +50,15 @@ export function KitchenTicket({
   return (
     <article
       aria-label={`${orderNoLabel(order.orderNo)}, ${customerTitle(order)}`}
-      className={cn(
-        'flex flex-col overflow-hidden rounded-2xl border bg-card shadow-xs',
-        time === 'late' && 'border-destructive',
-        time === 'soon' && 'border-warning',
-      )}
+      className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-xs"
     >
-      <span
-        aria-hidden="true"
+      <header
         className={cn(
-          'h-1.5 w-full',
-          time === 'late' ? 'bg-destructive' : time === 'soon' ? 'bg-warning' : 'bg-stage-new',
-          time !== 'late' && time !== 'soon' && cooking && 'bg-stage-preparing',
+          'flex items-center gap-3 border-b px-3.5 py-3 transition-colors',
+          time === 'late' && 'border-transparent bg-destructive-soft',
+          time === 'soon' && 'border-transparent bg-warning-soft',
         )}
-      />
-      <header className="flex items-center gap-3 border-b px-3.5 py-3">
+      >
         <CustomerAvatar order={order} size="lg" withType />
         <div className="min-w-0 flex-1">
           <p className="text-2xl leading-none font-extrabold tabular-nums">
@@ -78,12 +71,7 @@ export function KitchenTicket({
             · {customerTitle(order)}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <TimeChip order={order} now={now} beside />
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {formatClock(order.dueAt)}
-          </span>
-        </div>
+        <TimeTile order={order} now={now} />
       </header>
       <ul className="flex flex-1 flex-col divide-y">
         {order.lines.map((l, i) => {

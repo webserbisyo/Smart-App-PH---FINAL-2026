@@ -7,7 +7,7 @@ import { openMinutes, type DayFacts, type ScheduleRules, clockOf } from './calen
 export const DAY_PARTS = ['morning', 'lunch', 'afternoon', 'evening'] as const;
 export type DayPart = (typeof DAY_PARTS)[number];
 
-const PART_STARTS: Record<DayPart, number> = {
+export const PART_STARTS: Record<DayPart, number> = {
   morning: 0,
   lunch: 11 * 60,
   afternoon: 14 * 60,
