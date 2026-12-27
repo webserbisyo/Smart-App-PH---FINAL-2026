@@ -350,6 +350,7 @@ github.com › the repo › **Settings** › left **Environments** › **New env
 3. Put the tables in the live database: **Actions** › left **Apply migrations to live** › **Run workflow** › branch `main`, type `APPLY` › **Run workflow**. When it waits, open it › **Review deployments** › tick `production` › **Approve and deploy**. It refuses if the Check run on that commit was not green.
 4. **Actions** › **Restore drill** › **Run workflow**. Read its summary: every table shows the same rows. It runs by itself at 3:00 AM Manila on the 1st of each month after this.
 5. From now on, when I tell you a new migration is on `main`, repeat step 3.
+6. Order does not matter any more (T224): new code that needs a migration waits for it up to 4 minutes and Railway keeps the old version running. If the deploy shows **Failed** and its log says `Waiting for migration`, do step 3, then Railway › the failed deploy › **⋮** › **Redeploy**.
 
 ### G3. Live API (Railway)
 

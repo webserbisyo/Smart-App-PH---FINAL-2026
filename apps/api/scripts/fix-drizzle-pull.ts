@@ -50,6 +50,20 @@ const header =
 
 writeFileSync(schemaPath, header + text);
 
+// The newest migration's number, which the API waits for before it takes requests (T224).
+const migrations = readdirSync(
+  join(import.meta.dirname, '..', '..', '..', 'supabase', 'migrations'),
+);
+const latest = migrations
+  .flatMap((name) => /^(\d{14})_.+\.sql$/.exec(name)?.[1] ?? [])
+  .sort()
+  .at(-1);
+if (!latest) throw new Error('No migration found in supabase/migrations.');
+writeFileSync(
+  join(dir, 'latest-migration.ts'),
+  `${header}export const LATEST_MIGRATION = '${latest}';\n`,
+);
+
 function canonical(source: string): string {
   const [imports = '', ...tables] = source.split(/\n(?=export const )/);
   const body = tables

@@ -284,6 +284,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Menu › Add-ons and Variants: one page design with number tiles, item photos, a preview to tap, ready-made sets and Undo; ready-made categories for a new shop (T221, 2026-12-27)
 - [x] New order cart with bigger photos; Orders calendar: Show less, + on every part of a day, Schedule on the Day view, one loading shape (T222, 2026-12-27)
 - [x] Start pages for a new shop: Home, Orders, Messages, Members, Insights, Items and New order show three steps beside an example; setup checklist with icons and Do this next (T223, 2026-12-27)
+- [x] The API waits for its migration before it takes requests (T224, 2026-12-27)
 
 ### 5.3 First paying shop
 
