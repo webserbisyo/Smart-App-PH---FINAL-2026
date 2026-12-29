@@ -27,8 +27,26 @@ function watch(page: Page, expectedStatus: 200 | 404 = 200): string[] {
   return problems;
 }
 
+// What each page is still loading, so a page that never goes quiet says which request kept it busy.
+const loading = new WeakMap<Page, Set<string>>();
+
+test.beforeEach(({ page }) => {
+  const open = new Set<string>();
+  loading.set(page, open);
+  page.on('request', (request) => open.add(request.url()));
+  page.on('requestfinished', (request) => open.delete(request.url()));
+  page.on('requestfailed', (request) => open.delete(request.url()));
+});
+
+async function quiet(page: Page) {
+  await page.waitForLoadState('networkidle', { timeout: 45_000 }).catch(() => {
+    const open = [...(loading.get(page) ?? [])].join(', ') || 'no request';
+    throw new Error(`The page never went quiet. Still open: ${open}`);
+  });
+}
+
 async function settle(page: Page) {
-  await page.waitForLoadState('networkidle');
+  await quiet(page);
   // Scroll through once so lazy images load before they are checked.
   await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
@@ -37,7 +55,7 @@ async function settle(page: Page) {
     }
     window.scrollTo(0, 0);
   });
-  await page.waitForLoadState('networkidle');
+  await quiet(page);
 }
 
 // Opens the order chat from the pay card. A tap that lands before the page is ready does nothing, so tap
