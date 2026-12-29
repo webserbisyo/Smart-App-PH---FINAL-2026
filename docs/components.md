@@ -497,15 +497,19 @@ Built from installed parts (Toggle Group, Scroller, Avatar, Alert Dialog, Respon
 
 ## Team parts (T227)
 
-Shared by the lock screen, Team, Activity and the staff menu; on `/kit/dashboard` › Team. Built from installed parts (Avatar, Input OTP, Button, Responsive Dialog); no new install. The kitchen screen (T228, `features/kitchen`) is built the same way: Button, AsyncButton, Toggle Group (`ChoiceChips`), Skeleton, ScrollHint and the shared order parts; its page is on `/kit/routes`.
+Shared by the lock screen, Team, Activity and the staff menu; on `/kit/dashboard` › Team. Built from installed parts (Avatar, Input OTP, Button, Toggle Group, Alert Dialog, Responsive Dialog, Copy button); no new install. The kitchen screen (T228, `features/kitchen`) is built the same way: Button, AsyncButton, Toggle Group (`ChoiceChips`), Skeleton, ScrollHint and the shared order parts; its page is on `/kit/routes`.
 
-| Part                                                | What it is                                                                                       | Used on                                              |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `apps/dashboard/src/app/team/staff-face.tsx`        | `StaffFace`: a person's face with their job on the corner. `JobTag`: the job with its icon       | Lock screen, Team, Activity, staff menu              |
-| `apps/dashboard/src/app/team/pin-pad.tsx`           | `PinPad`: four dots and a big number pad. The phone's keyboard never opens; a laptop's keys work | Lock screen, first PIN, the owner's own PIN          |
-| `apps/dashboard/src/app/team/can-do.tsx`            | `CanDo`: what one job does alone, with a manager's PIN, only looks at, and never sees            | Team › Jobs, Add a person                            |
-| `apps/dashboard/src/app/catalog/sold-out-sheet.tsx` | `SoldOutSheet`: "What ran out?", the menu as photos; a tap marks it, sizes one by one (T228)     | Kitchen screen, staff menu                           |
-| `apps/dashboard/src/app/use-leave-guard.ts`         | `useLeaveGuard`: the "Leave without saving?" question, which always lets the lock through        | Item editor, My App, Settings, Write news, New order |
+| Part                                                | What it is                                                                                                       | Used on                                                  |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `apps/dashboard/src/app/team/staff-face.tsx`        | `StaffFace`: a person's face with their job on the corner. `JobTag`: the job with its icon                       | Lock screen, Team, Activity, staff menu                  |
+| `apps/dashboard/src/app/team/pin-pad.tsx`           | `PinPad`: four dots and a big number pad. The phone's keyboard never opens; a laptop's keys work                 | Lock screen, first PIN, the owner's own PIN              |
+| `apps/dashboard/src/app/team/can-do.tsx`            | `CanDo`: what one job does alone, with a manager's PIN, only looks at, and never sees                            | Team › Jobs, Add a person                                |
+| `apps/dashboard/src/app/catalog/sold-out-sheet.tsx` | `SoldOutSheet`: "What ran out?", the menu as photos; a tap marks it, sizes one by one (T228)                     | Kitchen screen, staff menu                               |
+| `apps/dashboard/src/app/use-leave-guard.ts`         | `useLeaveGuard`: the "Leave without saving?" question, which always lets the lock through                        | Item editor, My App, Settings, Write news, New order     |
+| `apps/dashboard/src/app/asks/ask-card.tsx`          | `AskCard`: "Can I give back ₱350?" with the face of who asks, the order, the item and why, and No or Yes (T230)  | The question that opens by itself, Home, kit             |
+| `apps/dashboard/src/app/asks/ask-flow.tsx`          | `AskFlow`: from the question to the money: waiting (faces, PIN beside), a no, Give it back later, the yes (T230) | Give money back, Cancel order, change of a smaller order |
+| `apps/dashboard/src/app/asks/give-step.tsx`         | `GiveStep`: how much, to whom and which way, with one button that says it is done (T230)                         | Give money back, `AskFlow`, kit                          |
+| `apps/dashboard/src/app/asks/promises.tsx`          | `PromiseCard`: money still to send, with the number to copy, I sent it and Not this one (T230)                   | Home, kit                                                |
 
 ## Blocks
 

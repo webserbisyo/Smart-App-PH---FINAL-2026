@@ -2,7 +2,7 @@
 -- that is used once for that very money, and money promised for later.
 begin;
 grant usage on schema extensions to app_api, app_admin;
-select plan(46);
+select plan(48);
 
 insert into auth.users (id, email) values
   ('11111111-0000-0000-0000-000000000001', 'kanto@test.local'),
@@ -143,6 +143,20 @@ select is(
 with changed as (update public.asks set send_to = null returning 1) select is((select count(*)::integer from changed), 0, 'and changes nothing');
 select throws_ok(pg_temp.ask('9', '2', 'smaller_order', ''), '42501', null, 'and asks nothing');
 reset role;
+
+-- ---- The stamp goes back once ----------------------------------------------------------------
+insert into public.members (id, tenant_id, email, name, member_code) values
+  ('4e000000-0000-0000-0000-000000000001', 'aaaaaaaa-1111-0000-0000-000000000000', 'maya@test.local', 'Maya Santos', 'KS-4100');
+insert into public.stamp_entries (tenant_id, member_id, kind, delta, order_id) values
+  ('aaaaaaaa-1111-0000-0000-000000000000', '4e000000-0000-0000-0000-000000000001', 'earned', 1, '0de50000-0000-0000-0000-000000000001');
+select lives_ok(
+  $$ insert into public.stamp_entries (tenant_id, member_id, kind, delta, order_id) values
+     ('aaaaaaaa-1111-0000-0000-000000000000', '4e000000-0000-0000-0000-000000000001', 'reversed', -1, '0de50000-0000-0000-0000-000000000001') $$,
+  'an order that came back whole takes its stamp back');
+select throws_ok(
+  $$ insert into public.stamp_entries (tenant_id, member_id, kind, delta, order_id) values
+     ('aaaaaaaa-1111-0000-0000-000000000000', '4e000000-0000-0000-0000-000000000001', 'reversed', -1, '0de50000-0000-0000-0000-000000000001') $$,
+  '23505', null, 'and only once');
 
 -- ---- The nightly check ----------------------------------------------------------------------
 select is((select count(*)::integer from private.order_payment_differences('-infinity')), 0, 'every order matches its rows');

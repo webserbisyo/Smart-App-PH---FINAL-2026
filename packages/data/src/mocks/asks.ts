@@ -170,6 +170,10 @@ export interface AsksMock {
 
 let nextId = 0;
 
+/** The change itself: its request key only stops a double tap, and the strict schemas refuse it. */
+const withoutKey = (input: object): unknown =>
+  Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'requestKey'));
+
 export const actorFace = (person: StaffFaceData): Actor =>
   person.role === 'owner' ? { kind: 'owner' } : { kind: 'staff', person };
 
@@ -414,8 +418,7 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
     ask: (input) =>
       at(({ s }) => {
         const me = cashier() ?? deps.fail('not_allowed', 403);
-        const { requestKey: _key, ...body } = input;
-        const parsed = AskInputSchema.safeParse(body);
+        const parsed = AskInputSchema.safeParse(withoutKey(input));
         if (!parsed.success) return deps.fail('invalid_input', 422);
         const o = orderOf(s, parsed.data.orderId);
         check(s, o, parsed.data);
@@ -506,9 +509,9 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
         return shown(s, a);
       });
     },
-    returnItems: ({ orderId, requestKey: _key, ...body }) =>
+    returnItems: ({ orderId, ...body }) =>
       at(({ s, slug }) => {
-        const parsed = ReturnItemsInputSchema.safeParse(body);
+        const parsed = ReturnItemsInputSchema.safeParse(withoutKey(body));
         if (!parsed.success) return deps.fail('invalid_input', 422);
         const o = orderOf(s, orderId);
         const input = { cause: 'returned' as const, orderId, ...parsed.data };

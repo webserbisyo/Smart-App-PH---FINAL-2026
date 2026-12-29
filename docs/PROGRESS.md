@@ -290,6 +290,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T227 Pro step 3: staff logins. Up to 5 people with a face, a job and a 4-number PIN on a shared tablet or their own phone; a money limit for cashiers; Activity with a name on every line; one migration (needs a yes)
 - [x] T228 Pro step 4: the Kitchen screen (Packing in a retail shop) with its own login. Only what to make, ticks, Start and Mark ready, what ran out, a sound for each new order; cashiers may say what ran out too; one migration (needs a yes)
 - [x] T229 Settings "Customers see" previews draw the shop's own parts, so they always match the shop: Shop, Hours, Ordering, Delivery and Payments. A hidden address stays on the server, and pickup receipts show the pickup note (no migration)
+- [x] T230 Pro step 5a: a yes for big money. Give money back for items of a finished order, a cashier's question over their limit, the answer on the owner's or a manager's phone or by PIN, Give it back later, all in Activity and on the receipt; one migration (needs a yes)
 
 ### 5.3 First paying shop
 

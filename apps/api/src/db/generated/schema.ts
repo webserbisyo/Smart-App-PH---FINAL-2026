@@ -3596,6 +3596,9 @@ export const stampEntries = pgTable(
     uniqueIndex('stamp_entries_earned')
       .using('btree', table.orderId.asc().nullsLast())
       .where(sql`(kind = 'earned'::text)`),
+    uniqueIndex('stamp_entries_reversed')
+      .using('btree', table.orderId.asc().nullsLast())
+      .where(sql`(kind = 'reversed'::text)`),
     uniqueIndex('stamp_entries_undoes')
       .using('btree', table.undoesId.asc().nullsLast())
       .where(sql`(undoes_id IS NOT NULL)`),

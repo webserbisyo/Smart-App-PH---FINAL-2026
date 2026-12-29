@@ -31,7 +31,7 @@ async function asCashier({ store }: Open) {
 }
 
 /** The newest finished and paid order nothing came back of yet, with more than a cashier may give back alone. */
-async function finished({ store }: Open, least = 20_000): Promise<OwnerOrder> {
+async function finished({ store }: Pick<Open, 'store'>, least = 20_000): Promise<OwnerOrder> {
   const orders = await store.ownerOrders.listOrders({ slug, from: '2026-12-01', to: '2026-12-29' });
   const found = orders.find(
     (o) =>
@@ -185,7 +185,7 @@ describe('a yes for big money on sample data (T230)', () => {
 
   it('Starter keeps its promises, and asks nothing new', async () => {
     const { store } = shop({ plan: 'default' });
-    const order = await finished({ ...open, store } as Open);
+    const order = await finished({ store });
     expect(
       await errorCode(
         store.ownerAsks.returnItems({

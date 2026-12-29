@@ -324,7 +324,6 @@ function OrderChat({
   const shop = useShop();
   const open = useOpenOrders(shop.slug);
   const detail = useOrderDetail(shop.slug, orderId);
-  const summary = chats.find((c) => c.orderId === orderId);
   const card = open.data?.find((o) => o.id === orderId);
   const order: BoardOrder | null = card ?? (detail.data ? boardShape(detail.data) : null);
 
