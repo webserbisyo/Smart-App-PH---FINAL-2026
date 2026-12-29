@@ -63,10 +63,21 @@ export const proWords = {
       points: [
         'They tap their face and type 4 numbers, on your tablet or their phone',
         'A cashier sells, a manager runs the day, prices and settings stay yours',
-        'Giving back more than your limit needs a manager or you',
+        'You pick how much a cashier may give back alone',
       ],
       where: 'Team',
       open: 'Open Team',
+    },
+    approvals: {
+      name: 'A yes for big money',
+      line: 'Money back over your limit waits for your yes',
+      points: [
+        'Your phone rings with the amount, the item and who asks',
+        'A manager beside the cashier can type their PIN instead',
+        'Nobody can answer? The cashier promises it, and you send it later',
+      ],
+      where: 'Team, Jobs',
+      open: 'Set the limit',
     },
     activity: {
       name: 'Activity',

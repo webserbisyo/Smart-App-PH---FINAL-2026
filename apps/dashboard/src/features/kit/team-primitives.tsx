@@ -4,8 +4,21 @@ import { Button } from '@smartapp/ui/components/button';
 import { CanDo } from '@/app/team/can-do';
 import { PinPad } from '@/app/team/pin-pad';
 import { JobTag, StaffFace } from '@/app/team/staff-face';
+import { AskPrimitiveSections } from './ask-primitives.js';
 import { KitSection } from './kit-section.js';
 
+const MANAGER: StaffFaceData = {
+  id: 'kit-manager',
+  name: 'Mika Ramos',
+  role: 'manager',
+  avatar: { kind: 'face', style: 'bright', face: 4, theme: 'blush' },
+};
+const CASHIER: StaffFaceData = {
+  id: 'kit-cashier',
+  name: 'Jen Flores',
+  role: 'cashier',
+  avatar: { kind: 'initials', theme: 'sun' },
+};
 const PEOPLE: StaffFaceData[] = [
   {
     id: 'kit-owner',
@@ -13,18 +26,8 @@ const PEOPLE: StaffFaceData[] = [
     role: 'owner',
     avatar: { kind: 'face', style: 'people', face: 2, theme: 'sky' },
   },
-  {
-    id: 'kit-manager',
-    name: 'Mika Ramos',
-    role: 'manager',
-    avatar: { kind: 'face', style: 'bright', face: 4, theme: 'blush' },
-  },
-  {
-    id: 'kit-cashier',
-    name: 'Jen Flores',
-    role: 'cashier',
-    avatar: { kind: 'initials', theme: 'sun' },
-  },
+  MANAGER,
+  CASHIER,
   {
     id: 'kit-kitchen',
     name: 'Carlo Cruz',
@@ -96,6 +99,7 @@ export function TeamPrimitiveSections() {
           <CanDo job="kitchen" limit="small" />
         </div>
       </KitSection>
+      <AskPrimitiveSections cashier={CASHIER} manager={MANAGER} />
     </>
   );
 }

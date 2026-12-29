@@ -1,4 +1,11 @@
-import { ActivityIcon, ChefHatIcon, IdCardIcon, MailIcon, type LucideIcon } from 'lucide-react';
+import {
+  ActivityIcon,
+  ChefHatIcon,
+  IdCardIcon,
+  MailIcon,
+  ShieldCheckIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { proWords } from '@smartapp/core';
 
 const F = proWords.features;
@@ -18,7 +25,7 @@ export interface ProFeature {
   // Where it lives, and the word on its button.
   where: string;
   open: string;
-  to: '/settings/notifications' | '/team' | '/team/activity' | '/kitchen';
+  to: '/settings/notifications' | '/team' | '/team/jobs' | '/team/activity' | '/kitchen';
 }
 
 /**
@@ -33,6 +40,14 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     icon: IdCardIcon,
     tone: 'bg-chart-3/15 text-chart-3',
     to: '/team',
+  },
+  {
+    ...F.approvals,
+    id: 'approvals',
+    group: 'trust',
+    icon: ShieldCheckIcon,
+    tone: 'bg-chart-5/15 text-chart-5',
+    to: '/team/jobs',
   },
   {
     ...F.activity,

@@ -48,6 +48,13 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
     note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
   },
   {
+    path: '/',
+    open: '/?mock=pro-ask',
+    label: 'Home while a cashier waits for a yes (T230)',
+    scan: true,
+    note: 'The question opens by itself; Home keeps it, and the money to send, under it',
+  },
+  {
     path: '/kitchen',
     open: '/kitchen?mock=pro',
     label: 'Kitchen or packing screen (T228)',

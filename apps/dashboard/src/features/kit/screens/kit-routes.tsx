@@ -38,7 +38,7 @@ function RouteList({
       <ul className="divide-y overflow-hidden rounded-lg border bg-card">
         {routes.map((route) => (
           <li
-            key={route.path}
+            key={route.label}
             className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
           >
             <div className="min-w-0 flex-1">
