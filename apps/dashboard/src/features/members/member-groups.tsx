@@ -101,10 +101,7 @@ export function MemberGroups({ view, value, smallCard, onChange, phone }: Member
           >
             <span
               aria-hidden="true"
-              className={cn(
-                'flex size-9 shrink-0 items-center justify-center rounded-xl md:max-lg:hidden',
-                tone,
-              )}
+              className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', tone)}
             >
               <Icon className="size-4.5" />
             </span>
@@ -117,11 +114,14 @@ export function MemberGroups({ view, value, smallCard, onChange, phone }: Member
               </span>
             ) : (
               <span className="flex min-w-0 flex-col">
-                <span className="flex min-w-0 items-baseline gap-1">
+                {/* Beside an open member the four are narrow: the word goes under its number and the note waits. */}
+                <span className="flex min-w-0 flex-col @2xl:flex-row @2xl:items-baseline @2xl:gap-1">
                   <span className="text-xl leading-tight font-extrabold tabular-nums">{n}</span>
-                  <span className="truncate text-sm font-semibold">{W.groups[f].label(n)}</span>
+                  <span className="truncate text-sm leading-tight font-semibold">
+                    {W.groups[f].label(n)}
+                  </span>
                 </span>
-                <span className="truncate text-xs font-normal text-muted-foreground">
+                <span className="hidden truncate text-xs font-normal text-muted-foreground @2xl:block">
                   {noteOf(f)}
                 </span>
               </span>
@@ -131,7 +131,7 @@ export function MemberGroups({ view, value, smallCard, onChange, phone }: Member
       })}
     </ToggleGroup>
   );
-  if (!phone) return group;
+  if (!phone) return <div className="@container shrink-0">{group}</div>;
   return (
     <Scroller ref={scrollerRef} orientation="horizontal" hideScrollbar className="-mx-4 px-4">
       {group}

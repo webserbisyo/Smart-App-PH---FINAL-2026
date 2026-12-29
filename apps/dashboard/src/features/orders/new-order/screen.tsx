@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
   ArrowRightIcon,
   BanknoteIcon,
@@ -73,9 +73,11 @@ import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 import { copyText } from '@smartapp/ui/lib/copy-text';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
+import { useLeaveGuard } from '@/app/use-leave-guard';
 import { useStepBack } from '@/app/back';
 import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
+import { useOverLimit } from '@/app/orders/use-over-limit';
 import { PhotoStack } from '@/app/orders/item-photo';
 import { ORDER_TYPE_ICON as TYPE_ICON } from '@/app/orders/order-type-icons';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
@@ -132,10 +134,10 @@ const W = newOrderWords;
 function ComposerSkeleton() {
   return (
     <div
-      className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:grid lg:grid-cols-5 lg:gap-6"
+      className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:grid lg:grid-cols-2 lg:gap-6 xl:grid-cols-5"
       aria-busy="true"
     >
-      <div className="flex flex-col gap-3 lg:col-span-3">
+      <div className="flex flex-col gap-3 xl:col-span-3">
         <Skeleton className="h-11 w-full rounded-xl" />
         <Skeleton className="h-9 w-2/3 rounded-full" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -144,7 +146,7 @@ function ComposerSkeleton() {
           ))}
         </div>
       </div>
-      <Skeleton className="hidden h-96 w-full rounded-2xl lg:col-span-2 lg:block" />
+      <Skeleton className="hidden h-96 w-full rounded-2xl lg:block xl:col-span-2" />
     </div>
   );
 }
@@ -532,11 +534,7 @@ function Composer({
   const hasItems = draft.lines.length > 0;
   const shown: Step = desktop && step === 'items' && hasItems ? 'cart' : step;
 
-  const blocker = useBlocker({
-    shouldBlockFn: () => dirty && !leaving.current,
-    enableBeforeUnload: () => dirty && !leaving.current,
-    withResolver: true,
-  });
+  const blocker = useLeaveGuard(() => dirty && !leaving.current, editing === null);
 
   // New order keeps a copy on this phone as it changes (T175), so a reload brings it back with its key.
   React.useEffect(() => {
@@ -561,6 +559,7 @@ function Composer({
 
   // An unpaid plan paused the shop (T174): no New orders until the owner pays. Edit order still works.
   const paysPlan = useCan('settings:manage');
+  const overLimit = useOverLimit();
   const planPaused = editing === null && storefront.pause.plan === true;
   const lineProblems = (quote?.lines ?? []).some((l) => l.problems.length > 0);
   const quoteProblems = problemWords(quote);
@@ -675,6 +674,10 @@ function Composer({
         })
         .catch((err: unknown) => {
           const code = errorCodeOf(err);
+          if (code === 'over_limit') {
+            overLimit.say(err, editing.id);
+            return;
+          }
           notify({
             title: errorWords(code),
             tone: 'error',
@@ -1011,6 +1014,23 @@ function Composer({
       </Button>
     );
 
+  // Above the items on a laptop, not above both sides: the cart then still ends at the bottom of the screen.
+  const keptNotice =
+    start?.restored && onStartOver ? (
+      <Notice
+        tone="info"
+        icon={<HistoryIcon className="size-4" />}
+        className="mb-4"
+        action={
+          <Button variant="outline" className="h-11 w-full sm:w-auto md:h-8" onClick={onStartOver}>
+            {W.saved.startOver}
+          </Button>
+        }
+      >
+        {W.saved.restored}
+      </Notice>
+    ) : null;
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-6 md:px-6 md:pt-6">
       <h1 className="sr-only">{editing ? W.editTitle(orderNoLabel(editing.orderNo)) : W.title}</h1>
@@ -1026,24 +1046,7 @@ function Composer({
         />
       )}
 
-      {start?.restored && onStartOver ? (
-        <Notice
-          tone="info"
-          icon={<HistoryIcon className="size-4" />}
-          className="mb-4"
-          action={
-            <Button
-              variant="outline"
-              className="h-11 w-full sm:w-auto md:h-8"
-              onClick={onStartOver}
-            >
-              {W.saved.startOver}
-            </Button>
-          }
-        >
-          {W.saved.restored}
-        </Notice>
-      ) : null}
+      {desktop ? null : keptNotice}
 
       {planPaused ? (
         <Notice
@@ -1066,13 +1069,14 @@ function Composer({
         </Notice>
       ) : null}
 
-      <div className="lg:grid lg:grid-cols-5 lg:items-start lg:gap-6">
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:grid-cols-5">
         <div
           className={cn(
             desktop || step === 'items' ? 'flex' : 'hidden',
-            'min-w-0 flex-col lg:col-span-3',
+            'min-w-0 flex-col xl:col-span-3',
           )}
         >
+          {desktop ? keptNotice : null}
           <ItemGrid
             catalog={catalog}
             now={now}
@@ -1086,7 +1090,7 @@ function Composer({
              and the total with the next button at the bottom. */
           <aside
             aria-label={W.basket.title}
-            className="sticky top-20 col-span-2 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm"
+            className="sticky top-20 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm xl:col-span-2"
           >
             <div className="shrink-0 border-b px-3 pt-3 pb-2">
               <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />

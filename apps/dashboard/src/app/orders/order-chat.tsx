@@ -222,6 +222,7 @@ function CustomerPhoto({
   at: string;
   onZoom: (src: string) => void;
 }) {
+  const mayCheck = useCan('payments:check');
   const state = PHOTO_STATE[proof.status];
   const StateIcon = state.icon;
   return (
@@ -243,7 +244,9 @@ function CustomerPhoto({
         </Bubble>
         <MessageFooter className="gap-1.5 tabular-nums">
           <StateIcon aria-hidden="true" className={cn('size-3.5', state.className)} />
-          <span>{W.photoState[proof.status]}</span>
+          <span>
+            {proof.status === 'pending' && !mayCheck ? W.photoWaits : W.photoState[proof.status]}
+          </span>
           <span aria-hidden="true">·</span>
           <span>{at}</span>
         </MessageFooter>

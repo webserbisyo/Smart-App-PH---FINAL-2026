@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
+  ArrowLeftRightIcon,
   ArrowLeftIcon,
   CalendarClockIcon,
   ChevronDownIcon,
@@ -20,6 +21,7 @@ import {
   editBlock,
   newOrderWords,
   canReschedule,
+  doorWords,
   errorWords,
   formatClock,
   formatPeso,
@@ -98,6 +100,7 @@ import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { cardAction } from '@/app/orders/step-button';
+import { useOverLimit } from '@/app/orders/use-over-limit';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { boardShape } from '@/app/orders/board-shape';
 import { CustomerAvatar, OrderMeta, customerTitle } from '@/app/orders/customer-avatar';
@@ -879,6 +882,8 @@ function PanelFooter({
   const step = useAsyncAction();
   const printer = usePrintTicket(slug);
   const cancel = useCancelOrder(slug);
+  const overLimit = useOverLimit();
+  const tooMuch = overLimit.sure(order);
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const [reasonKey, setReasonKey] = React.useState<CancelReasonKey>('sold_out');
   const [otherText, setOtherText] = React.useState('');
@@ -957,7 +962,7 @@ function PanelFooter({
         notify({ title: w.orderCancelled, tone: 'info' });
         onClose();
       })
-      .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
+      .catch((err: unknown) => overLimit.say(err, order.id));
   };
 
   const more = (
@@ -1068,28 +1073,30 @@ function PanelFooter({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{w.cancelDialogTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{w.cancelDialogDesc}</AlertDialogDescription>
+            <AlertDialogDescription>{tooMuch ?? w.cancelDialogDesc}</AlertDialogDescription>
           </AlertDialogHeader>
-          <RadioGroup
-            value={reasonKey}
-            onValueChange={(value) => {
-              const key = CANCEL_REASON_KEYS.find((k) => k === value);
-              if (key) setReasonKey(key);
-            }}
-            className="gap-2"
-          >
-            {CANCEL_REASON_KEYS.map((key) => (
-              <label
-                key={key}
-                htmlFor={`cancel-${key}`}
-                className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm font-medium"
-              >
-                <RadioGroupItem value={key} id={`cancel-${key}`} />
-                {w.cancelReasons[key]}
-              </label>
-            ))}
-          </RadioGroup>
-          {reasonKey === 'other' ? (
+          {tooMuch ? null : (
+            <RadioGroup
+              value={reasonKey}
+              onValueChange={(value) => {
+                const key = CANCEL_REASON_KEYS.find((k) => k === value);
+                if (key) setReasonKey(key);
+              }}
+              className="gap-2"
+            >
+              {CANCEL_REASON_KEYS.map((key) => (
+                <label
+                  key={key}
+                  htmlFor={`cancel-${key}`}
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm font-medium"
+                >
+                  <RadioGroupItem value={key} id={`cancel-${key}`} />
+                  {w.cancelReasons[key]}
+                </label>
+              ))}
+            </RadioGroup>
+          )}
+          {!tooMuch && reasonKey === 'other' ? (
             <Textarea
               value={otherText}
               onChange={(e) => setOtherText(e.target.value)}
@@ -1102,9 +1109,16 @@ function PanelFooter({
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>{w.keepOrder}</AlertDialogCancel>
-            <Button variant="destructive" disabled={cancel.isPending} onClick={confirmCancel}>
-              {w.cancelOrder}
-            </Button>
+            {tooMuch ? (
+              <Button onClick={() => overLimit.callManager(order.id)}>
+                <ArrowLeftRightIcon aria-hidden="true" />
+                {doorWords.switchPerson}
+              </Button>
+            ) : (
+              <Button variant="destructive" disabled={cancel.isPending} onClick={confirmCancel}>
+                {w.cancelOrder}
+              </Button>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

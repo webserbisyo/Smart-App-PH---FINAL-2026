@@ -265,13 +265,21 @@ const st = settingsWords.sectionTitles;
 // A wrong link, and every Super Admin page for anyone else (rule 12), shows the same Not found.
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFoundPage });
 
+/** A page around a lazy screen: the router loads the screen's file before it shows the page, as it does without one. */
+function around(
+  screen: { preload?: () => Promise<void> | undefined },
+  page: () => React.ReactNode,
+) {
+  return Object.assign(page, { preload: () => screen.preload?.() });
+}
+
 // Outside the shell.
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
   validateSearch: LoginSearchSchema,
   beforeLoad: ({ search }) => requireGuest(search.sample, search.next),
-  component: LoginPage,
+  component: around(LoginScreen, LoginPage),
 });
 
 function LoginPage() {
@@ -283,7 +291,7 @@ const signupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/signup',
   beforeLoad: () => requireSignupOpen(),
-  component: SignupPage,
+  component: around(SignupScreen, SignupPage),
 });
 
 function SignupPage() {
@@ -305,7 +313,7 @@ const secondStepRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/second-step',
   beforeLoad: async () => ({ claims: await requireSecondStepOwed() }),
-  component: SecondStepPage,
+  component: around(SecondStepScreen, SecondStepPage),
 });
 
 function SecondStepPage() {
@@ -334,8 +342,7 @@ const lockRoute = createRoute({
   beforeLoad: ({ search, preload }) => {
     if (!search.out && !preload) setLockWanted(true);
   },
-  // The router loads the page's code before it shows it, as it does for a lazy page without a wrapper.
-  component: Object.assign(LockPage, { preload: () => LockScreen.preload?.() }),
+  component: around(LockScreen, LockPage),
 });
 
 function LockPage() {
@@ -360,7 +367,7 @@ const editorRoute = createRoute({
     if (here.kind === 'staff') throw redirect({ to: '/' });
     return { shop: await resolveShop(here.claims) };
   },
-  component: Object.assign(EditorPage, { preload: () => EditorScreen.preload?.() }),
+  component: around(EditorScreen, EditorPage),
 });
 
 function EditorPage() {

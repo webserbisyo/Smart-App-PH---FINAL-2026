@@ -265,6 +265,9 @@ export const doorWords = {
     body: 'Ask the owner to set it up again in Team.',
   },
   switchPerson: 'Switch person',
+  // Money back over a cashier's limit: the manager taps their own face on the same tablet.
+  overLimit: (back: string, alone: string) =>
+    `${back} goes back to the customer. You can give back up to ${alone} alone, so a manager or the owner cancels this one.`,
   lock: 'Lock now',
   notShown: 'Settings, prices and My App open with the owner’s email login.',
   locked: 'Locked',

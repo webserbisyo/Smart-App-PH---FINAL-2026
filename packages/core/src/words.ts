@@ -2472,6 +2472,8 @@ export const ordersWords = {
       approved: 'Approved',
       rejected: 'Not approved',
     },
+    // The same photo for a cashier, who doesn't check it (T227).
+    photoWaits: 'Waiting for a check',
     approve: (amount: string) => `Approve ${amount}`,
     approving: 'Approving…',
     approved: 'Payment approved',
@@ -2722,7 +2724,7 @@ export const ordersWords = {
     itemsSection: 'Items',
     customerSection: 'Customer',
     deliverySection: 'Delivery',
-    noteSection: 'Your note',
+    noteSection: 'Shop note',
     activitySection: 'Activity',
     subtotal: 'Subtotal',
     discount: 'Discount',
@@ -2837,7 +2839,7 @@ export const ordersWords = {
     trackingUrl: 'Tracking link',
     trackingUrlPlaceholder: 'https://',
     trackDelivery: 'Track delivery',
-    ownerNotePlaceholder: 'Only you see this',
+    ownerNotePlaceholder: 'Customers don’t see this',
     saveOwnerNote: 'Save note',
     savingOwnerNote: 'Saving…',
     ownerNoteSaved: 'Note saved',
@@ -4095,7 +4097,7 @@ export const membersWords = {
     remove: 'Remove one',
     reason: 'Reason',
     note: 'Private note',
-    notePlaceholder: 'Only you see this',
+    notePlaceholder: 'Customers don’t see this',
     save: 'Save',
     saving: 'Saving',
     saved: 'Saved',
@@ -7622,6 +7624,12 @@ export const startWords = {
       { title: 'They send a photo', body: 'Of the GCash or Maya payment.' },
       { title: 'You check the amount', body: 'It sits right beside the order.' },
       { title: 'Tap Approve', body: 'The customer knows right away.' },
+    ],
+    // A cashier looks at the photo; the money is the manager's or the owner's to check (T227).
+    teamSteps: [
+      { title: 'They send a photo', body: 'Of the GCash or Maya payment.' },
+      { title: 'It waits here', body: 'It sits right beside the order.' },
+      { title: 'It gets approved', body: 'By the manager or the owner.' },
     ],
   },
   insights: {

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useNavigate, useBlocker } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import {
   ArchiveIcon,
   BanIcon,
@@ -36,6 +36,7 @@ import {
   useOwnerItems,
   errorCodeOf,
 } from '@smartapp/data';
+import { useLeaveGuard } from '@/app/use-leave-guard';
 import { env } from '@/app/env';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -245,11 +246,7 @@ function ItemEditorForm({
     JSON.stringify(toDraft(form, form.categoryId)) !==
       JSON.stringify(toDraft(initial, initial.categoryId));
 
-  const blocker = useBlocker({
-    shouldBlockFn: () => isDirty && !leaving.current,
-    enableBeforeUnload: () => isDirty && !leaving.current,
-    withResolver: true,
-  });
+  const blocker = useLeaveGuard(() => isDirty && !leaving.current);
 
   const showError = (message: string) => {
     setErrorMsg(message);

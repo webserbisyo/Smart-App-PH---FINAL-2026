@@ -172,13 +172,14 @@ const START_ICONS = [ImageIcon, SearchCheckIcon, CheckCheckIcon] as const;
 
 /** Before the first chat: what comes here and what to do with it. */
 function MessagesStart({ className }: { className?: string }) {
+  const mayCheck = useCan('payments:check');
   return (
     <StartPage
       picture="messages"
       page={words.nav.messages}
       title={startWords.messages.title}
       body={startWords.messages.body}
-      steps={startWords.messages.steps}
+      steps={mayCheck ? startWords.messages.steps : startWords.messages.teamSteps}
       icons={START_ICONS}
       className={className}
     />

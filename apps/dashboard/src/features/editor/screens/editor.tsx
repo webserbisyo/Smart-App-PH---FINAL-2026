@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { useBlocker } from '@tanstack/react-router';
 import {
   CircleAlertIcon,
   LayersIcon,
@@ -27,6 +26,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
+import { useLeaveGuard } from '@/app/use-leave-guard';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
 import { useShop } from '@/app/shop';
@@ -234,11 +234,7 @@ function EditorWorkspace({
     },
     [edit],
   );
-  const blocker = useBlocker({
-    shouldBlockFn: () => edit !== null,
-    enableBeforeUnload: () => edit !== null,
-    withResolver: true,
-  });
+  const blocker = useLeaveGuard(() => edit !== null);
 
   const phone = formFactor === 'phone';
   const select = React.useCallback(

@@ -107,7 +107,7 @@ export function StaffMenu({
           </>
         ) : null}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="min-h-11 font-bold" onClick={lock}>
+        <DropdownMenuItem className="min-h-11 font-bold" onClick={() => lock()}>
           {own ? <LockIcon aria-hidden="true" /> : <ArrowLeftRightIcon aria-hidden="true" />}
           {own ? doorWords.lock : doorWords.switchPerson}
         </DropdownMenuItem>

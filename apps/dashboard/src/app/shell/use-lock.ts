@@ -9,18 +9,26 @@ import { forgetShellSession } from '../shell-session.js';
 const OWNER_ON_TEAM_DEVICE_MINUTES = 15;
 const CHECK_MS = 5000;
 
-/** Locks the screen now, for the staff menu and the clock below. The lock screen itself logs the person out. */
-export function useLock(): () => void {
+/**
+ * Locks the screen now, for the staff menu and the clock below. The lock screen itself logs the person out. The
+ * clock marks the lock first, so no "Leave this page?" question can keep a tablet open that nobody is at
+ * (useLeaveGuard); somebody who taps Switch person still gets the question for work that is not saved. `page` is
+ * what the next person should find open, when it isn't the page on the screen.
+ */
+export function useLock(): (how?: { byClock?: boolean; page?: string }) => void {
   const navigate = useNavigate();
   const router = useRouter();
   const staff = useStaff();
   const person = staff?.person ?? null;
-  return React.useCallback(() => {
-    rememberPage(person, router.state.location.href);
-    setLockWanted(true);
-    forgetShellSession();
-    void navigate({ to: '/lock', replace: true });
-  }, [navigate, router, person]);
+  return React.useCallback(
+    ({ byClock = false, page = router.state.location.href } = {}) => {
+      rememberPage(person, page);
+      if (byClock) setLockWanted(true);
+      forgetShellSession();
+      void navigate({ to: '/lock', replace: true });
+    },
+    [navigate, router, person],
+  );
 }
 
 /**
@@ -40,11 +48,11 @@ export function useAutoLock(teamDevice: boolean): void {
     let last = Date.now();
     const over = () => navigator.onLine && Date.now() - last > minutes * 60_000;
     const check = () => {
-      if (over()) lock();
+      if (over()) lock({ byClock: true });
     };
     // The first tap on a tablet that was asleep must not count as somebody being here all along.
     const touched = () => {
-      if (over()) lock();
+      if (over()) lock({ byClock: true });
       else last = Date.now();
     };
     const timer = window.setInterval(check, CHECK_MS);
