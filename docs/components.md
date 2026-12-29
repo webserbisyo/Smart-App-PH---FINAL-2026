@@ -485,6 +485,17 @@ Built from installed parts (Toggle Group, Scroller, Avatar, Alert Dialog, Respon
 | `apps/dashboard/src/app/start-page.tsx`              | A page before its first order, member or item: title, three steps with icons, one action, beside a picture of the same page once full (`public/start/<shop kind>/<page>.webp` and `-dark`) | Home, Orders, Messages, Members, Insights, Items, New order |
 | `apps/dashboard/src/features/catalog/try-it.tsx`     | A set as the customer sees it; a tap moves the price                                                                                                                                       | Add-ons and Variants, the picked side                       |
 
+## Team parts (T227)
+
+Shared by the lock screen, Team, Activity and the staff menu; on `/kit/dashboard` › Team. Built from installed parts (Avatar, Input OTP, Button, Responsive Dialog); no new install.
+
+| Part                                         | What it is                                                                                       | Used on                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `apps/dashboard/src/app/team/staff-face.tsx` | `StaffFace`: a person's face with their job on the corner. `JobTag`: the job with its icon       | Lock screen, Team, Activity, staff menu              |
+| `apps/dashboard/src/app/team/pin-pad.tsx`    | `PinPad`: four dots and a big number pad. The phone's keyboard never opens; a laptop's keys work | Lock screen, first PIN, the owner's own PIN          |
+| `apps/dashboard/src/app/team/can-do.tsx`     | `CanDo`: what one job does alone, with a manager's PIN, only looks at, and never sees            | Team › Jobs, Add a person                            |
+| `apps/dashboard/src/app/use-leave-guard.ts`  | `useLeaveGuard`: the "Leave without saving?" question, which always lets the lock through        | Item editor, My App, Settings, Write news, New order |
+
 ## Blocks
 
 | Block        | Command                                                             | Lives in                                                                                                                                                    | Added |
@@ -500,7 +511,7 @@ Five pages in the dashboard app (decision T98), on when `import.meta.env.DEV` or
 | Page              | Shows                                                                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `/kit`            | Base: the installed components both apps use, the app frame (dock, nav drawer, page header), ReUI parts                           |
-| `/kit/dashboard`  | Owner screens' parts, area by area (Home, Orders, Menu, Members, Settings, Admin, Editor)                                         |
+| `/kit/dashboard`  | Owner screens' parts, area by area (Home, Orders, Menu, Members, Team, Settings, Admin, Editor)                                   |
 | `/kit/storefront` | Customer screens' parts in each demo shop's colours, hard shop colours (bright yellow, near black, dark page), library references |
 | `/kit/tokens`     | Surface layers, every colour token, edges, and each demo shop's 60 / 30 / 10 palette                                              |
 | `/kit/routes`     | Every page of both apps from `apps/dashboard/src/features/kit/route-catalog.ts`, the list the UI scan opens                       |

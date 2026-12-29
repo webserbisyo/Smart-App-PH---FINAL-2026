@@ -1,4 +1,4 @@
-import { ActivityIcon, MailIcon, type LucideIcon } from 'lucide-react';
+import { ActivityIcon, IdCardIcon, MailIcon, type LucideIcon } from 'lucide-react';
 import { proWords } from '@smartapp/core';
 
 const F = proWords.features;
@@ -18,7 +18,7 @@ export interface ProFeature {
   // Where it lives, and the word on its button.
   where: string;
   open: string;
-  to: '/settings/notifications' | '/team/activity';
+  to: '/settings/notifications' | '/team' | '/team/activity';
 }
 
 /**
@@ -26,6 +26,14 @@ export interface ProFeature {
  * request that builds it, so the page never promises something the shop can't open.
  */
 export const PRO_FEATURES: readonly ProFeature[] = [
+  {
+    ...F.team,
+    id: 'team',
+    group: 'trust',
+    icon: IdCardIcon,
+    tone: 'bg-chart-3/15 text-chart-3',
+    to: '/team',
+  },
   {
     ...F.activity,
     id: 'activity',

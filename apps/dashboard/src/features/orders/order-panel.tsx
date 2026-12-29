@@ -965,6 +965,17 @@ function PanelFooter({
       .catch((err: unknown) => overLimit.say(err, order.id));
   };
 
+  const cancelButton = tooMuch ? (
+    <Button onClick={() => overLimit.callManager(order.id)}>
+      <ArrowLeftRightIcon aria-hidden="true" />
+      {doorWords.switchPerson}
+    </Button>
+  ) : (
+    <Button variant="destructive" disabled={cancel.isPending} onClick={confirmCancel}>
+      {w.cancelOrder}
+    </Button>
+  );
+
   const more = (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -1109,16 +1120,7 @@ function PanelFooter({
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>{w.keepOrder}</AlertDialogCancel>
-            {tooMuch ? (
-              <Button onClick={() => overLimit.callManager(order.id)}>
-                <ArrowLeftRightIcon aria-hidden="true" />
-                {doorWords.switchPerson}
-              </Button>
-            ) : (
-              <Button variant="destructive" disabled={cancel.isPending} onClick={confirmCancel}>
-                {w.cancelOrder}
-              </Button>
-            )}
+            {cancelButton}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

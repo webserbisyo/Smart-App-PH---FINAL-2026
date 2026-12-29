@@ -175,7 +175,7 @@ export function YourShopScreen() {
         />
         {pro ? (
           <LinkRow
-            link={<Link to="/team/activity" preload="intent" />}
+            link={<Link to="/team" preload="intent" />}
             icon={<IdCardIcon />}
             title={words.nav.team}
             line={W.teamLine}

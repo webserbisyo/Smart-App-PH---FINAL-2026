@@ -32,7 +32,14 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
     scan: false,
     note: 'Needs an open order id; a laptop opens the first one by itself',
   },
-  { path: '/team', label: 'Team (opens Activity)', scan: false, note: 'Redirect' },
+  {
+    path: '/team',
+    open: '/team?mock=pro',
+    label: 'Team: people and devices (T227)',
+    scan: true,
+    note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
+  },
+  { path: '/team/jobs', open: '/team/jobs?mock=pro', label: 'Team: jobs (T227)', scan: true },
   {
     path: '/team/activity',
     open: '/team/activity?mock=pro',
@@ -122,6 +129,19 @@ export const GUEST_ROUTES: readonly CatalogRoute[] = [
   { path: '/login', open: '/login', label: 'Sign in', scan: true },
   { path: '/signup', open: '/signup', label: 'Sign up', scan: true },
   { path: '/forgot', open: '/forgot', label: 'Forgot password', scan: true },
+  {
+    path: '/lock',
+    label: 'Lock screen (T227)',
+    scan: false,
+    note: 'Team › Devices › Use this device on a Pro shop',
+  },
+  {
+    path: '/join',
+    open: '/join',
+    label: 'A new device’s link (T227)',
+    scan: true,
+    note: 'Without a code it says the link is over',
+  },
   { path: '/logout', label: 'Sign out', scan: false, note: 'Signs out, then opens Sign in' },
 ];
 

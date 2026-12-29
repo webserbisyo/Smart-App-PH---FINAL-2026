@@ -57,6 +57,17 @@ export const proWords = {
     back: 'Bring customers back',
   },
   features: {
+    team: {
+      name: 'Staff logins',
+      line: 'Up to 5 people, each with their own PIN',
+      points: [
+        'They tap their face and type 4 numbers, on your tablet or their phone',
+        'A cashier sells, a manager runs the day, prices and settings stay yours',
+        'Giving back more than your limit needs a manager or you',
+      ],
+      where: 'Team',
+      open: 'Open Team',
+    },
     activity: {
       name: 'Activity',
       line: 'Who did what, with every peso that went out',

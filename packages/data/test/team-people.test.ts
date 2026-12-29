@@ -108,7 +108,9 @@ describe('sample lock screen (T227)', () => {
     const mine = await team.listActivity({ group: 'all', who: person.id, cursor: null });
     expect(mine.lines.map((l) => l.kind)).toEqual(['item_sold_out']);
     const { people: today } = await team.getActivityToday();
-    expect(today.map((p) => actorKey(p.by))).toEqual(['owner', person.id]);
+    // Everyone who did something today, the owner first; the sample team has its own day behind it.
+    expect(actorKey(today[0]?.by ?? { kind: 'support' })).toBe('owner');
+    expect(today.map((p) => actorKey(p.by))).toContain(person.id);
     const people = await team.listActivity({ group: 'team', cursor: null });
     expect(people.lines.map((l) => l.kind)).toContain('person_added');
     expect(people.lines[0]?.by).toEqual({ kind: 'owner' });
