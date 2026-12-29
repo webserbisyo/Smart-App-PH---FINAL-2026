@@ -46,6 +46,7 @@ import {
   normalisePhPhone,
   phoneSearchText,
   openState,
+  pauseLog,
   OrderPayloadSchema,
   OrderRatingSchema,
   OrderReceiptSchema,
@@ -166,7 +167,7 @@ import { getDeviceStorage } from '../device-storage';
 import { createEditorMock } from './editor';
 import { createHomeMock } from './home';
 import { addGiveBack, addPayment, paymentsOf } from './order-payments';
-import { createTeamMock, logOrderChange, logTeam, sampleLog, watchMenu } from './team';
+import { createTeamMock, logOrderChange, logPause, logTeam, sampleLog, watchMenu } from './team';
 import { createTeamPeopleMock } from './team-people';
 import { mockTeamBrowser } from './team-browser';
 import { readSampleTeamFrom } from './team-sample';
@@ -756,7 +757,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       };
     },
     owner: (slug) => settingsMock.ownerNow(slug),
-    newOrders: (slug) => requireShop(slug).orders.filter((o) => o.seenAt === null).length,
+    newOrders: (slug) =>
+      requireShop(slug).orders.filter(
+        (o) => o.receipt.status === 'placed' && o.seenAt === null && o.source !== 'owner',
+      ).length,
     logOutOwner: () => void mockOwnerAuth.signOut(),
     log: (slug, entry) => logTeam(requireShop(slug), entry, now().toISOString()),
     now: () => now(),
@@ -2688,6 +2692,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       run('orders', () => {
         const s = requireShop(slug);
         const t = now();
+        logPause(s, pauseLog(mode, s.shop.storefront.pause, t), t.toISOString());
         switch (mode) {
           case 'busy_15':
             s.shop.storefront.pause.paused = false;

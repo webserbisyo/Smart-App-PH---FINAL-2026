@@ -235,5 +235,16 @@ alter table public.shop_log
     'order_changed', 'price_changed', 'item_sold_out', 'item_back',
     'account_added', 'account_changed', 'account_removed',
     'person_added', 'job_changed', 'person_off', 'person_on', 'pin_new', 'device_added', 'device_off',
-    'limit_changed'
-  ));
+    'limit_changed', 'shop_busy', 'shop_paused', 'shop_opened'
+  )),
+  -- The same rule as before, and stopping or opening the shop is about nothing else, so it has no subject.
+  drop constraint shop_log_shape,
+  add constraint shop_log_shape check (
+    (action = 'order_changed') = (order_id is not null)
+    and (action in ('order_changed', 'shop_busy', 'shop_paused', 'shop_opened')) = (subject is null)
+    and (action in ('order_changed', 'price_changed'))
+      = (amount_before is not null and amount_after is not null)
+    and (amount_before is null) = (amount_after is null)
+    and (action <> 'price_changed' or amount_before <> amount_after)
+    and (item_id is null or action in ('price_changed', 'item_sold_out', 'item_back'))
+  );

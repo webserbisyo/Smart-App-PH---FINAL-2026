@@ -32,13 +32,14 @@ const SOURCES = [
   'log_menu',
   'log_account',
   'log_team',
+  'log_shop',
 ] as const;
 type Source = (typeof SOURCES)[number];
 
 const GROUPS: Readonly<Record<ActivityGroup, readonly Source[]>> = {
   all: SOURCES,
   money: ['give_back', 'cancelled', 'log_account'],
-  orders: ['cancelled', 'photo', 'log_order'],
+  orders: ['cancelled', 'photo', 'log_order', 'log_shop'],
   members: ['stamps', 'prize', 'member'],
   menu: ['log_menu'],
   team: ['log_team'],
@@ -321,6 +322,7 @@ export class ActivityReader {
       case 'log_menu':
       case 'log_account':
       case 'log_team':
+      case 'log_shop':
         return {
           rows: sql`select l.id, l.at, ${byStaff('l')}, l.action as what, l.item_id as ref_id,
               null::integer as ref_no, l.subject, ${none('method', 'amount')}, l.amount_before as before,
@@ -337,6 +339,7 @@ const LOG_ACTIONS = {
   log_account: sql`('account_added', 'account_changed', 'account_removed')`,
   log_team: sql`('person_added', 'job_changed', 'person_off', 'person_on', 'pin_new', 'device_added',
     'device_off', 'limit_changed')`,
+  log_shop: sql`('shop_busy', 'shop_paused', 'shop_opened')`,
 } as const;
 
 const NULLS: Readonly<Record<string, string>> = {

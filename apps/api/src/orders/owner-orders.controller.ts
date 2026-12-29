@@ -126,7 +126,7 @@ type ScheduleInput = z.infer<typeof ScheduleInputSchema>;
 
 /**
  * api.md "Orders (owner)" (launch phase 5, T117). Reads need `orders:view`, the counter's work `orders:sell`,
- * a payment photo `payments:check`, booking rules and pausing `orders:rules` (T227). An id
+ * a payment photo `payments:check`, pausing `orders:pause`, booking rules `orders:rules` (T227). An id
  * from another shop, or not an id at all, is Not found (rule 12).
  */
 @Controller('owner')
@@ -334,7 +334,7 @@ export class OwnerOrdersController {
 
   @Post('pause')
   @HttpCode(200)
-  @Can('orders:rules')
+  @Can('orders:pause')
   setPause(@Body({ schema: PauseInputSchema }) body: PauseInput): Promise<OpenState> {
     return this.orders.setPause(body.mode);
   }

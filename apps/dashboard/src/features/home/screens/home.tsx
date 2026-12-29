@@ -13,6 +13,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
+import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
 import { StartPage } from '@/app/start-page';
@@ -57,10 +58,12 @@ export function HomeScreen() {
   const view = useHomeView();
   const storefront = useStorefront(shop.slug);
   // Going live (T89): until the founder approves, the go-live card leads the page.
-  const onboarding = useOnboarding();
+  // Setting up, the plan and News are the owner's (T227).
+  const owner = useCan('settings:manage');
+  const onboarding = useOnboarding(owner);
   // News that waits for the owner is one of the Needs you cards; Home waits for it so nothing is pushed
   // down after the page shows (T110). If News fails, the card is simply left out.
-  const news = useNewsOverview();
+  const news = useNewsOverview(owner);
   const { summary, home, now, needs, live, today } = view;
   const { period, dates } = useHomePeriodSearch(today);
   const setPeriod = useSetHomePeriod();
@@ -76,7 +79,7 @@ export function HomeScreen() {
   const updated = home.dataUpdatedAt > 0 ? formatClock(new Date(home.dataUpdatedAt)) : null;
 
   let body: React.ReactNode;
-  if (home.isPending || news.isPending) {
+  if (home.isPending || (owner && news.isPending)) {
     body = <HomeSkeleton />;
   } else if (home.isError && !summary) {
     body = (
@@ -100,7 +103,7 @@ export function HomeScreen() {
       <div className="flex flex-col gap-3 md:gap-4">
         {onboarding.data && onboarding.data.stage !== 'live' ? (
           <GoLiveCard onboarding={onboarding.data} />
-        ) : summary.setup ? (
+        ) : summary.setup && owner ? (
           <SetupCard steps={summary.setup} activeItems={activeItems} />
         ) : null}
         {fresh ? (
@@ -176,7 +179,7 @@ export function HomeScreen() {
                 className={booked ? 'md:max-xl:col-span-2' : undefined}
               />
             </div>
-            <NewsHomeCard now={now} />
+            {owner ? <NewsHomeCard now={now} /> : null}
             {data ? (
               <SalesDetails
                 data={data}
@@ -198,7 +201,7 @@ export function HomeScreen() {
       <PageHead title={words.screens.home.title} />
       <div className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6 md:pt-4">
         <HomeHello name={ownerName} now={now} summary={summary} open={view.open} />
-        <PlanBanner now={now} />
+        {owner ? <PlanBanner now={now} /> : null}
         <OfflineHomeRow />
         <PauseNotice slug={shop.slug} open={view.open} online={online} />
         {!online ? (

@@ -7,6 +7,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { cn } from 'cn';
 import { HomeCard } from '@/app/home/home-card';
+import { useCan } from '@/app/me';
 import { MemberAvatar } from '@/app/members/member-avatar';
 import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { StampDots } from '@/app/members/stamp-dots';
@@ -32,19 +33,22 @@ export function MembersCard({
 }) {
   const overview = useMembersOverview();
   const counter = useCounterActions();
+  const manage = useCan('members:manage');
   if (!members.cardOn) {
     return (
       <HomeCard id="members" title={W.title} className={className}>
         <p className="text-sm text-muted-foreground">{W.off}</p>
-        <Button
-          variant="outline"
-          className="h-11 gap-1.5 self-start md:h-9"
-          nativeButton={false}
-          render={<Link to="/members/stamp-card" />}
-        >
-          <StampIcon aria-hidden="true" />
-          {W.turnOn}
-        </Button>
+        {manage ? (
+          <Button
+            variant="outline"
+            className="h-11 gap-1.5 self-start md:h-9"
+            nativeButton={false}
+            render={<Link to="/members/stamp-card" />}
+          >
+            <StampIcon aria-hidden="true" />
+            {W.turnOn}
+          </Button>
+        ) : null}
       </HomeCard>
     );
   }

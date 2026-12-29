@@ -2,7 +2,6 @@ import {
   addDays,
   formatClock,
   formatManila,
-  formatPeso,
   intervalsForDate,
   manilaDate,
   manilaParts,
@@ -110,15 +109,23 @@ export function sumOf(orders: readonly BoardOrder[]): number {
   return orders.reduce((sum, o) => sum + o.total, 0);
 }
 
-/** "3 orders · ₱1,240". */
-export function dayTotal(orders: readonly BoardOrder[]): string {
-  return W.dayTotal(orders.length, formatPeso(sumOf(orders)));
+/** Words a total for whoever is on, or null when they may not see what the shop makes (useTotalText). */
+export type TotalText = (centavos: number) => string | null;
+
+/** "3 orders · ₱1,240", or "3 orders" for a cashier. */
+export function dayTotal(orders: readonly BoardOrder[], totalText: TotalText): string {
+  return W.dayTotal(orders.length, totalText(sumOf(orders)));
 }
 
 /** "Closed", "No orders" or "3 orders · ₱1,240" under a day's name. */
-export function daySummary(rules: ScheduleRules, facts: DayFacts, date: string): string {
+export function daySummary(
+  rules: ScheduleRules,
+  facts: DayFacts,
+  date: string,
+  totalText: TotalText,
+): string {
   const list = facts.byDay.get(date) ?? [];
-  if (list.length > 0) return dayTotal(list);
+  if (list.length > 0) return dayTotal(list, totalText);
   return isClosedDay(rules, date) ? W.closed : W.noOrders;
 }
 

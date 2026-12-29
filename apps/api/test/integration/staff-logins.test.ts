@@ -14,6 +14,7 @@ import {
   TeamPersonSchema,
   TeamSchema,
   type FirstPin,
+  type PauseMode,
   type PersonInput,
   type StaffDoor,
   type StaffRole,
@@ -465,6 +466,32 @@ describe('staff logins (T227)', () => {
     expect(await linesOf('support')).toEqual([]);
     expect(await linesOf(randomUUID())).toEqual([]);
     await shop.agent.get('/owner/activity').query({ who: 'x' }).expect(400);
+  });
+
+  it('a manager slows or stops the orders in a rush, a cashier can not, and Activity says who', async () => {
+    const shop = await proShop('staff-pause');
+    const [jen, marco] = [await add(shop, JEN), await add(shop, MARCO)];
+    const device = await tablet(shop);
+    await firstLogin(device, marco);
+    const press = (agent: Agent, mode: PauseMode) => agent.post('/owner/pause').send({ mode });
+    // Opened while open and paused twice change nothing, so they write nothing.
+    for (const mode of ['resume', 'busy_15', 'pause', 'pause'] as const)
+      await press(device, mode).expect(200);
+    // The shop as customers see it is what New order, the shop's name and "Closed" read.
+    await device.get('/owner/storefront').expect(200);
+    await device.get('/owner/storefront/draft').expect(403);
+    await press(shop.agent, 'resume').expect(200);
+    await firstLogin(device, jen);
+    await press(device, 'pause').expect(403);
+    await device.get('/owner/storefront').expect(200);
+    const { lines } = ActivityPageSchema.parse(
+      (await shop.agent.get('/owner/activity').query({ group: 'orders' }).expect(200)).body,
+    );
+    expect(lines.map((l) => [l.kind, actorKey(l.by)])).toEqual([
+      ['shop_opened', 'owner'],
+      ['shop_paused', marco.person.id],
+      ['shop_busy', marco.person.id],
+    ]);
   });
 
   it('one tap sent twice by a person counts once', async () => {

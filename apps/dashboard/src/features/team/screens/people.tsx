@@ -427,8 +427,10 @@ function PersonRow({
           {owner && !person.onNow ? null : (
             <PersonLine person={person} now={now} className="text-xs" />
           )}
+          {/* Beside the name there is no room for it on a phone. */}
+          <PinTag person={person} className="mt-0.5 self-start sm:hidden" />
         </span>
-        <PinTag person={person} />
+        <PinTag person={person} className="max-sm:hidden" />
         {chevron ? (
           <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         ) : null}
@@ -438,7 +440,7 @@ function PersonRow({
 }
 
 /** Only when the owner has something to do about it. */
-function PinTag({ person }: { person: TeamPerson }) {
+function PinTag({ person, className }: { person: TeamPerson; className: string }) {
   if (person.offAt || person.pin === 'own' || person.pin === 'none') return null;
   const alarm = person.pin !== 'starter';
   return (
@@ -446,6 +448,7 @@ function PinTag({ person }: { person: TeamPerson }) {
       className={cn(
         'flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
         alarm ? 'bg-warning-soft text-warning-text' : 'bg-info-soft text-info-text',
+        className,
       )}
     >
       <KeyRoundIcon aria-hidden="true" className="size-3.5" />

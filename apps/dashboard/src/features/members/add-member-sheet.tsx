@@ -17,6 +17,7 @@ import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-but
 import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { MemberAvatar } from '@/app/members/member-avatar';
+import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import {
   checkMemberFields,
@@ -60,7 +61,9 @@ export function AddMemberSheet(props: AddMemberSheetProps) {
 function AddMember({ open, onOpenChange, online, onOpenMember, onAddList }: AddMemberSheetProps) {
   const add = useAddMember();
   const action = useAsyncAction();
-  const settings = usePinSettings();
+  // A whole list, stamps from an old card and the starter PIN's rules are the owner's (T227).
+  const manage = useCan('members:manage');
+  const settings = usePinSettings(manage);
   const [step, setStep] = React.useState<'form' | 'settings'>('form');
   const [values, setValues] = React.useState(EMPTY);
   const [stamps, setStamps] = React.useState('');
@@ -167,21 +170,23 @@ function AddMember({ open, onOpenChange, online, onOpenMember, onAddList }: AddM
               if (sharedPhone === null) void save(false);
             }}
           >
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-14 w-full justify-start gap-3 px-3 py-2 text-left whitespace-normal"
-              onClick={onAddList}
-            >
-              <ClipboardListIcon aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{memberListWords.open}</span>
-                <span className="block text-sm font-normal text-muted-foreground">
-                  {memberListWords.openHint}
+            {manage ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-14 w-full justify-start gap-3 px-3 py-2 text-left whitespace-normal"
+                onClick={onAddList}
+              >
+                <ClipboardListIcon aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{memberListWords.open}</span>
+                  <span className="block text-sm font-normal text-muted-foreground">
+                    {memberListWords.openHint}
+                  </span>
                 </span>
-              </span>
-              <ChevronRightIcon className="text-muted-foreground" aria-hidden="true" />
-            </Button>
+                <ChevronRightIcon className="text-muted-foreground" aria-hidden="true" />
+              </Button>
+            ) : null}
             <MemberFields
               id="add-member"
               values={values}
@@ -201,24 +206,26 @@ function AddMember({ open, onOpenChange, online, onOpenMember, onAddList }: AddM
                 onAdd={() => void save(true)}
               />
             ) : null}
-            <Field>
-              <FieldLabel htmlFor="add-member-stamps">{W.stamps}</FieldLabel>
-              <Input
-                id="add-member-stamps"
-                inputMode="numeric"
-                autoComplete="off"
-                value={stamps}
-                placeholder="0"
-                onChange={(e) => {
-                  const typed = e.target.value.replace(/\D/g, '').slice(0, 2);
-                  setStamps(
-                    Number(typed) > ADD_MEMBER_MAX_STAMPS ? String(ADD_MEMBER_MAX_STAMPS) : typed,
-                  );
-                }}
-                className="h-11 w-24 text-base"
-              />
-              <FieldDescription>{W.stampsHint}</FieldDescription>
-            </Field>
+            {manage ? (
+              <Field>
+                <FieldLabel htmlFor="add-member-stamps">{W.stamps}</FieldLabel>
+                <Input
+                  id="add-member-stamps"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={stamps}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const typed = e.target.value.replace(/\D/g, '').slice(0, 2);
+                    setStamps(
+                      Number(typed) > ADD_MEMBER_MAX_STAMPS ? String(ADD_MEMBER_MAX_STAMPS) : typed,
+                    );
+                  }}
+                  className="h-11 w-24 text-base"
+                />
+                <FieldDescription>{W.stampsHint}</FieldDescription>
+              </Field>
+            ) : null}
             <Field data-invalid={errors.agreed ? true : undefined}>
               <label
                 htmlFor="add-member-agreed"
@@ -241,7 +248,9 @@ function AddMember({ open, onOpenChange, online, onOpenMember, onAddList }: AddM
                 <FieldError id="add-member-agreed-error">{errors.agreed}</FieldError>
               ) : null}
             </Field>
-            <StarterLine settings={pin} online={online} onChange={() => setStep('settings')} />
+            {manage ? (
+              <StarterLine settings={pin} online={online} onChange={() => setStep('settings')} />
+            ) : null}
           </form>
         )}
       </div>

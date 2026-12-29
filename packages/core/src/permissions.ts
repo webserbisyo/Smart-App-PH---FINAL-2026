@@ -23,7 +23,9 @@ export const PERMISSIONS = [
   'orders:view',
   // New order, Edit order, steps, payments, give backs and cancels.
   'orders:sell',
-  // Booking rules and pausing the shop.
+  // Busy for a while, pause and open again: whoever runs the day has to stop orders in a rush (T227).
+  'orders:pause',
+  // Booking rules.
   'orders:rules',
   // Say yes or no to a payment photo.
   'payments:check',
@@ -53,6 +55,7 @@ const CASHIER = [
 
 const MANAGER = [
   ...CASHIER,
+  'orders:pause',
   'payments:check',
   'sales:view',
 ] as const satisfies readonly Permission[];

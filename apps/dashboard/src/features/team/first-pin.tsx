@@ -3,7 +3,6 @@ import { QrCodeIcon, SmartphoneIcon, TabletIcon } from 'lucide-react';
 import {
   callName,
   errorWords,
-  receiptDate,
   teamWords,
   type DeviceLink,
   type FirstPin,
@@ -13,6 +12,7 @@ import { errorCodeOf, useLinkDevice } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { ResponsiveDialogFooter } from '@smartapp/ui/compositions/responsive-dialog';
 import { Spinner } from '@smartapp/ui/components/spinner';
+import { dayInLine } from '@/app/team/when';
 import { StaffFace } from '@/app/team/staff-face';
 import { DeviceQr } from './device-qr.js';
 
@@ -57,7 +57,7 @@ export function FirstPinView({
         </div>
       </div>
       <p className="text-sm text-balance text-muted-foreground">
-        {W.until(receiptDate(until, now))} {W.once}
+        {W.until(dayInLine(until, now))} {W.once}
       </p>
       <section className="flex items-start gap-3 rounded-2xl border p-3.5">
         <Tile icon={TabletIcon} />

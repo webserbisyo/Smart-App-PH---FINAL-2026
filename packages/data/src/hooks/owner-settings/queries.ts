@@ -53,12 +53,13 @@ export function useNotificationPrefs() {
 }
 
 /** The plan and its Billing chat; while a payment waits to be checked it looks again every 10 s, else every minute. */
-export function usePlan() {
+export function usePlan(enabled = true) {
   const { ownerSettings } = useAdapters();
   return useQuery({
     queryKey: ownerSettingsQk.plan(),
     queryFn: () => ownerSettings.getPlan(),
     refetchInterval: (query) => (query.state.data?.pending ? 10_000 : 60_000),
+    enabled,
   });
 }
 
@@ -79,13 +80,14 @@ export function useShopTier(options: { enabled?: boolean } = {}) {
 }
 
 /** Used storage, cleanups and the last export; while an export is being made it looks every 2 s. */
-export function useStorage() {
+export function useStorage(enabled = true) {
   const { ownerSettings } = useAdapters();
   return useQuery({
     queryKey: ownerSettingsQk.storage(),
     queryFn: () => ownerSettings.getStorage(),
     refetchInterval: (query) =>
       query.state.data?.lastExport?.status === 'preparing' ? 2_000 : false,
+    enabled,
   });
 }
 

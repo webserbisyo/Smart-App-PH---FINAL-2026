@@ -31,6 +31,7 @@ import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { billingPreview } from '@/app/billing-preview';
+import { useCan } from '@/app/me';
 import { boardShape } from '@/app/orders/board-shape';
 import { whenAnyDay } from '@/app/orders/calendar-days';
 import { LinePhoto } from '@/app/orders/item-photo';
@@ -292,7 +293,8 @@ function byWait(a: ChatSummary, b: ChatSummary): number {
 
 /** Our chat with the shop about its plan sits with the rest, so every message has one home. */
 function PlanChatRow() {
-  const plan = usePlan();
+  // Only the owner pays the plan and talks about it (T227).
+  const plan = usePlan(useCan('settings:manage'));
   const now = useNow(60_000);
   const newest = plan.data?.thread.at(-1);
   if (!plan.data || !newest) return null;

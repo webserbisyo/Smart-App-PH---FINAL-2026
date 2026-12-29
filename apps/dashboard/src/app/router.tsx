@@ -334,7 +334,8 @@ const lockRoute = createRoute({
   beforeLoad: ({ search, preload }) => {
     if (!search.out && !preload) setLockWanted(true);
   },
-  component: LockPage,
+  // The router loads the page's code before it shows it, as it does for a lazy page without a wrapper.
+  component: Object.assign(LockPage, { preload: () => LockScreen.preload?.() }),
 });
 
 function LockPage() {
@@ -359,7 +360,7 @@ const editorRoute = createRoute({
     if (here.kind === 'staff') throw redirect({ to: '/' });
     return { shop: await resolveShop(here.claims) };
   },
-  component: EditorPage,
+  component: Object.assign(EditorPage, { preload: () => EditorScreen.preload?.() }),
 });
 
 function EditorPage() {

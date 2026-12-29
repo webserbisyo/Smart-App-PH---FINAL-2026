@@ -13,7 +13,6 @@ import type { BoardOrder, OrderStage, OrderType, PeriodDates, ShopKind } from '@
 import {
   addDays,
   errorWords,
-  formatPeso,
   manilaDate,
   needsProofCheck,
   ordersWords,
@@ -42,6 +41,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
+import { useTotalText } from '@/app/me';
 import { dayLong } from '@/app/orders/calendar-days';
 import { StageIcon } from '@/app/orders/stage-icon';
 import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
@@ -231,6 +231,7 @@ export function ListView({
 }: ListViewProps) {
   const search = useOrdersSearch();
   const setSearch = useSetOrdersSearch();
+  const totalText = useTotalText();
   const isPhone = useFormFactor() === 'phone';
   const today = manilaDate(now);
   // A search with no dates picked looks through every day (T126): done and cancelled orders too.
@@ -490,7 +491,7 @@ export function ListView({
           </Button>
         ) : null}
         <p className="pb-2 text-center text-sm text-muted-foreground tabular-nums">
-          {L.footer(rows.length, formatPeso(salesTotal(rows, now)))}
+          {L.footer(rows.length, totalText(salesTotal(rows, now)))}
         </p>
       </div>
     );
@@ -716,16 +717,17 @@ function DaySection({
   onToggle: () => void;
   children: React.ReactNode;
 }) {
+  const totalText = useTotalText();
   const { day, open, over } = group;
   const all = [...open, ...over];
   const line =
     all.length === 0
       ? L.dayEmpty
       : day === today && open.length > 0
-        ? L.dayOpen(open.length, formatPeso(sum(open)))
+        ? L.dayOpen(open.length, totalText(sum(open)))
         : day > today
-          ? L.dayBooked(all.length, formatPeso(sum(all)))
-          : L.dayAll(all.length, formatPeso(salesTotal(all, now)));
+          ? L.dayBooked(all.length, totalText(sum(all)))
+          : L.dayAll(all.length, totalText(salesTotal(all, now)));
   const done = over.every((o) => o.status === 'completed');
   return (
     <section

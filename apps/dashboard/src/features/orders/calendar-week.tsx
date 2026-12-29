@@ -10,7 +10,6 @@ import {
 import {
   canReschedule,
   formatClock,
-  formatPeso,
   isFinal,
   manilaDate,
   ordersWords,
@@ -31,6 +30,7 @@ import {
 } from '@smartapp/ui/components/reui/kanban';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
+import { useTotalText } from '@/app/me';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { BusyBar, BusyLine } from './calendar-signals.js';
@@ -41,6 +41,7 @@ import {
   dayBusy,
   closedWords,
   daySummary,
+  type TotalText,
   hasRoom,
   isClosedDay,
   isOpenAt,
@@ -112,11 +113,18 @@ function sorted(value: Cells): Cells {
 }
 
 /** "10 open · 3 done · ₱10,819" today and before; "7 orders · ₱8,165" for days still to come. */
-function dayLine(rules: ScheduleRules, facts: DayFacts, day: string, today: string): string {
+function dayLine(
+  rules: ScheduleRules,
+  facts: DayFacts,
+  day: string,
+  today: string,
+  totalText: TotalText,
+): string {
   const list = facts.byDay.get(day) ?? [];
   const done = list.filter((o) => isFinal(o.status)).length;
-  if (list.length === 0 || day > today || done === 0) return daySummary(rules, facts, day);
-  return W.dayLine(list.length - done, done, formatPeso(salesTotal(list, new Date())));
+  if (list.length === 0 || day > today || done === 0)
+    return daySummary(rules, facts, day, totalText);
+  return W.dayLine(list.length - done, done, totalText(salesTotal(list, new Date())));
 }
 
 /**
@@ -140,6 +148,7 @@ export function WeekBoard({
   onWhatToMake,
   onSchedule,
 }: WeekProps) {
+  const totalText = useTotalText();
   const move = useMoveOrder(slug, today);
   const parts = React.useMemo(() => dayParts(days, rules, facts), [days, rules, facts]);
   const grouped = React.useMemo(() => toCells(days, parts, facts), [days, parts, facts]);
@@ -289,7 +298,7 @@ export function WeekBoard({
                     day={day}
                     today={today}
                     count={count}
-                    summary={dayLine(rules, facts, day, today)}
+                    summary={dayLine(rules, facts, day, today, totalText)}
                     busy={dayBusy(rules, facts, day, busiest)}
                     onOpenDay={onOpenDay}
                     onWhatToMake={onWhatToMake}
@@ -359,7 +368,7 @@ function FoldedDay({
 }) {
   const left = orders.filter((o) => !isFinal(o.status)).length;
   const label = dayChipLabel(day, today);
-  const total = formatPeso(salesTotal(orders, new Date()));
+  const total = useTotalText()(salesTotal(orders, new Date()));
   return (
     <div className="flex min-h-11 items-center gap-2.5 px-3 text-sm md:min-h-10">
       {left > 0 ? (
@@ -600,6 +609,7 @@ export function WeekList({
   onOpenDay,
   onWhatToMake,
 }: Omit<WeekProps, 'slug' | 'online' | 'onChangeTime' | 'picked' | 'onSchedule'>) {
+  const totalText = useTotalText();
   const busiest = busiestOf(facts, days);
   return (
     <div className="flex flex-col gap-4">
@@ -614,14 +624,14 @@ export function WeekList({
               type="button"
               data-slot="calendar-day-line"
               onClick={() => onOpenDay(day)}
-              aria-label={`${W.openDay(long)}, ${daySummary(rules, facts, day)}`}
+              aria-label={`${W.openDay(long)}, ${daySummary(rules, facts, day, totalText)}`}
               className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed px-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className={cn('font-semibold', isToday && 'text-primary')}>
                 {dayChipLabel(day, today)}
               </span>
               <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                {daySummary(rules, facts, day)}
+                {daySummary(rules, facts, day, totalText)}
               </span>
               <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
             </button>
@@ -646,7 +656,7 @@ export function WeekList({
                   {isToday ? `${dayChipLabel(day, today)} · ${long}` : long}
                 </span>
                 <span className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
-                  {daySummary(rules, facts, day)}
+                  {daySummary(rules, facts, day, totalText)}
                   <BusyLine {...dayBusy(rules, facts, day, busiest)} />
                 </span>
               </button>

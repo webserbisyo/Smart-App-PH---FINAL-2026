@@ -42,6 +42,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { useCan } from '@/app/me';
 import { PageHead } from '@/app/shell/page-bar';
 import {
   ResponsiveDialog,
@@ -72,6 +73,7 @@ export function PrizeClaimsScreen() {
   const claimsQuery = useRewardClaims();
   const [filter, setFilter] = React.useState<ClaimStatus>('pending');
   const [cancelling, setCancelling] = React.useState<OwnerClaim | null>(null);
+  const manage = useCan('members:manage');
   const [adding, setAdding] = React.useState(false);
 
   const card = cardQuery.data;
@@ -102,14 +104,16 @@ export function PrizeClaimsScreen() {
         title={W.notCustomTitle}
         description={W.notCustomBody}
         action={
-          <Button
-            variant="outline"
-            className="h-11 md:h-9"
-            nativeButton={false}
-            render={<Link to="/members/stamp-card" />}
-          >
-            {W.openCard}
-          </Button>
+          manage ? (
+            <Button
+              variant="outline"
+              className="h-11 md:h-9"
+              nativeButton={false}
+              render={<Link to="/members/stamp-card" />}
+            >
+              {W.openCard}
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -117,7 +121,11 @@ export function PrizeClaimsScreen() {
     body = (
       <div className="flex flex-col gap-3">
         {card.reward.kind === 'custom' ? (
-          <PiecesCard card={card} online={online} onAdd={() => setAdding(true)} />
+          <PiecesCard
+            card={card}
+            online={online}
+            onAdd={manage ? () => setAdding(true) : undefined}
+          />
         ) : null}
         <ToggleGroup
           value={[filter]}
@@ -191,7 +199,8 @@ function PiecesCard({
 }: {
   card: StampCardSettings;
   online: boolean;
-  onAdd: () => void;
+  // More pieces are the owner's to add (T227).
+  onAdd: (() => void) | undefined;
 }) {
   const { quantityTotal: total, quantityLeft: left, title, onePerCustomer } = card.reward;
   const limited = total !== null && left !== null;
@@ -213,7 +222,7 @@ function PiecesCard({
         <p className="text-sm text-muted-foreground">
           {limited && left === 0 ? W.allClaimed(total) : W.piecesHint(onePerCustomer)}
         </p>
-        {limited ? (
+        {limited && onAdd ? (
           <Button
             variant="outline"
             className="h-11 gap-1.5 md:h-9"

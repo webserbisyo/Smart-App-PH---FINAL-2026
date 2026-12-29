@@ -11,6 +11,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { DayChips, type SlotChip } from '@smartapp/ui/compositions/slot-chips';
 import { cn } from 'cn';
+import { useTotalText } from '@/app/me';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
 import { TYPE_LOOK } from '@/app/orders/type-look';
@@ -92,6 +93,7 @@ export function DayView({
   onPickDay: (date: string) => void;
   onWhatToMake: (date: string) => void;
 }) {
+  const totalText = useTotalText();
   const list = facts.byDay.get(date) ?? [];
   const closed = isClosedDay(rules, date);
   const long = dayLong(date);
@@ -164,7 +166,7 @@ export function DayView({
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-lg font-extrabold">{long}</h3>
               <p className="text-sm text-muted-foreground tabular-nums">
-                {closed && list.length === 0 ? W.closed : dayTotal(list)}
+                {closed && list.length === 0 ? W.closed : dayTotal(list, totalText)}
               </p>
             </div>
             {/* Under lg the item totals open in their own sheet, so the orders start higher. */}

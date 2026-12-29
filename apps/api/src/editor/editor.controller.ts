@@ -25,8 +25,9 @@ export class EditorController {
    * The owner's own shop as customers see it, for the dashboard (New order, Home, the nav, Members). Works
    * before the shop is live and in help mode, where the public `/s/:slug` answers Not found (audit F-39).
    */
+  // The same facts any customer reads, so the whole team may: hours, ways to pay and the menu for New order (T227).
   @Get()
-  @Can('shop:view')
+  @Can('menu:view')
   getMine(): Promise<PublicShop> {
     return this.shops.readForCustomers();
   }

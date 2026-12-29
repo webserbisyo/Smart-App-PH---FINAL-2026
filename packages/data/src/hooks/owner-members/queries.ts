@@ -51,11 +51,12 @@ export function useMember(customerId: string | null) {
 }
 
 /** How this shop gives PINs (T216): the length, and one starter PIN for everyone or a random one each. */
-export function usePinSettings() {
+export function usePinSettings(enabled = true) {
   const { ownerMembers } = useAdapters();
   return useQuery({
     queryKey: ownerMembersQk.pinSettings(),
     queryFn: () => ownerMembers.getPinSettings(),
+    enabled,
   });
 }
 

@@ -19,6 +19,7 @@ import {
   type MenuLogLine,
   type OwnerItem,
   type OwnerOptionGroup,
+  type PauseLogAction,
   type PlanTier,
   type StaffFaceData,
 } from '@smartapp/core';
@@ -33,7 +34,15 @@ const PAGE = 20;
 
 const GROUP_KINDS: Readonly<Record<Exclude<ActivityGroup, 'all'>, readonly ActivityKind[]>> = {
   money: ['give_back', 'cancelled', 'account_added', 'account_changed', 'account_removed'],
-  orders: ['cancelled', 'photo_approved', 'photo_refused', 'order_changed'],
+  orders: [
+    'cancelled',
+    'photo_approved',
+    'photo_refused',
+    'order_changed',
+    'shop_busy',
+    'shop_paused',
+    'shop_opened',
+  ],
   members: ['stamps', 'stamps_undone', 'prize_given', 'member_changed'],
   menu: ['price_changed', 'item_sold_out', 'item_back'],
   team: [
@@ -70,6 +79,9 @@ export type ShopLogEntry = Extract<
       | 'account_added'
       | 'account_changed'
       | 'account_removed'
+      | 'shop_busy'
+      | 'shop_paused'
+      | 'shop_opened'
       | TeamKind;
   }
 >;
@@ -124,6 +136,12 @@ export type TeamLogEntry =
 export function logTeam(s: ShopState, entry: TeamLogEntry, at: string): void {
   s.log ??= [];
   s.log.push({ ...newLine(at), ...entry });
+}
+
+export function logPause(s: ShopState, kind: PauseLogAction | null, at: string): void {
+  if (!kind) return;
+  s.log ??= [];
+  s.log.push({ ...newLine(at), kind });
 }
 
 /** Runs a menu save and writes down each price and sold-out mark it left different. */
@@ -373,9 +391,7 @@ function partsOf(
       by,
       out: mine.reduce((n, l) => n + l.amount, 0),
       outTimes: new Set(mine.map((l) => l.order.id)).size,
-      stamps: given
-        .filter((l) => actorKey(l.by) === actorKey(by))
-        .reduce((n, l) => n + l.count, 0),
+      stamps: given.filter((l) => actorKey(l.by) === actorKey(by)).reduce((n, l) => n + l.count, 0),
     };
   });
 }

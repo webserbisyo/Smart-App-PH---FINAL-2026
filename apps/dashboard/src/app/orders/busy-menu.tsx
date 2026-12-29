@@ -20,6 +20,7 @@ import {
 } from '@smartapp/ui/components/dropdown-menu';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
+import { useCan } from '@/app/me';
 import { useNow } from '@/app/orders/use-now';
 
 /** What customers now see, in the same words as Home's notice. */
@@ -58,6 +59,7 @@ export function BusyMenu({
   const isPaused = openState?.paused === true;
   // The unpaid plan paused the shop (T140): Busy and Resume cannot change that, so the button opens Plan.
   const planPaused = sf?.pause.plan === true;
+  const paysPlan = useCan('settings:manage');
   const isBusy = Boolean(openState?.busyUntil);
   const busyUntilText = openState?.busyUntil ? formatClock(openState.busyUntil) : null;
 
@@ -66,6 +68,19 @@ export function BusyMenu({
       .mutateAsync({ mode })
       .then((open) => notify({ title: pauseToast(open), tone: 'success' }))
       .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
+
+  if (planPaused && !paysPlan)
+    return (
+      <span
+        className={cn(
+          'inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 text-xs font-semibold text-destructive md:h-9 md:min-w-0',
+          className,
+        )}
+      >
+        <PauseCircleIcon className="size-3.5" aria-hidden="true" />
+        <span className={label}>{ordersWords.states.busyMenu.planPaused}</span>
+      </span>
+    );
 
   if (planPaused)
     return (

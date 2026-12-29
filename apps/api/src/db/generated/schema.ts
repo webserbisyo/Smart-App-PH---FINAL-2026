@@ -2998,14 +2998,14 @@ export const shopLog = pgTable(
   (table) => [
     check(
       'shop_log_action_check',
-      sql`action = ANY (ARRAY['order_changed'::text, 'price_changed'::text, 'item_sold_out'::text, 'item_back'::text, 'account_added'::text, 'account_changed'::text, 'account_removed'::text, 'person_added'::text, 'job_changed'::text, 'person_off'::text, 'person_on'::text, 'pin_new'::text, 'device_added'::text, 'device_off'::text, 'limit_changed'::text])`,
+      sql`action = ANY (ARRAY['order_changed'::text, 'price_changed'::text, 'item_sold_out'::text, 'item_back'::text, 'account_added'::text, 'account_changed'::text, 'account_removed'::text, 'person_added'::text, 'job_changed'::text, 'person_off'::text, 'person_on'::text, 'pin_new'::text, 'device_added'::text, 'device_off'::text, 'limit_changed'::text, 'shop_busy'::text, 'shop_paused'::text, 'shop_opened'::text])`,
     ),
     check('shop_log_amount_after_check', sql`amount_after >= 0`),
     check('shop_log_amount_before_check', sql`amount_before >= 0`),
     check('shop_log_by_check', sql`by = ANY (ARRAY['staff'::text, 'support'::text])`),
     check(
       'shop_log_shape',
-      sql`((action = 'order_changed'::text) = (order_id IS NOT NULL)) AND ((action = 'order_changed'::text) = (subject IS NULL)) AND ((action = ANY (ARRAY['order_changed'::text, 'price_changed'::text])) = ((amount_before IS NOT NULL) AND (amount_after IS NOT NULL))) AND ((amount_before IS NULL) = (amount_after IS NULL)) AND ((action <> 'price_changed'::text) OR (amount_before <> amount_after)) AND ((item_id IS NULL) OR (action = ANY (ARRAY['price_changed'::text, 'item_sold_out'::text, 'item_back'::text])))`,
+      sql`((action = 'order_changed'::text) = (order_id IS NOT NULL)) AND ((action = ANY (ARRAY['order_changed'::text, 'shop_busy'::text, 'shop_paused'::text, 'shop_opened'::text])) = (subject IS NULL)) AND ((action = ANY (ARRAY['order_changed'::text, 'price_changed'::text])) = ((amount_before IS NOT NULL) AND (amount_after IS NOT NULL))) AND ((amount_before IS NULL) = (amount_after IS NULL)) AND ((action <> 'price_changed'::text) OR (amount_before <> amount_after)) AND ((item_id IS NULL) OR (action = ANY (ARRAY['price_changed'::text, 'item_sold_out'::text, 'item_back'::text])))`,
     ),
     check(
       'shop_log_subject_check',

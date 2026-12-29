@@ -140,7 +140,7 @@ export const teamWords = {
     useThisLine: 'This tablet or laptop, right now',
     useOther: 'Set up another device',
     useOtherLine: 'Scan a QR with the tablet',
-    seen: (when: string) => `Open ${when}`,
+    seen: (when: string) => `Last used ${when}`,
     neverSeen: 'Not opened yet',
     usedBy: (name: string) => `${name} is on it`,
     locked: 'Locked',
@@ -204,7 +204,8 @@ export const abilityWords = {
   cancel: 'Cancel a paid order',
   sales: 'Home, sales and activity',
   prices: 'Items and prices',
-  rules: 'Booking rules and pausing the shop',
+  pause: 'Busy and pausing the shop',
+  rules: 'Order times and booking rules',
   people: 'Team and PINs',
   settings: 'My App, Settings and plan',
 } as const;

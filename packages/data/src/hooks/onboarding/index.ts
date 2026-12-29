@@ -9,12 +9,13 @@ export const onboardingQk = {
 };
 
 /** The owner's shop stage and go-live checklist; while asked, it looks again every 30 s. */
-export function useOnboarding() {
+export function useOnboarding(enabled = true) {
   const { onboarding } = useAdapters();
   return useQuery({
     queryKey: onboardingQk.status(),
     queryFn: () => onboarding.getOnboarding(),
     refetchInterval: (query) => (query.state.data?.stage === 'asked' ? 30_000 : false),
+    enabled,
   });
 }
 

@@ -2,14 +2,17 @@ import {
   BadgeCheckIcon,
   CameraIcon,
   CircleXIcon,
+  CoffeeIcon,
   GiftIcon,
   HandCoinsIcon,
   KeyRoundIcon,
   PackageCheckIcon,
   PackageXIcon,
+  PauseCircleIcon,
   PencilIcon,
   SmartphoneIcon,
   StampIcon,
+  StoreIcon,
   TagIcon,
   Undo2Icon,
   UserCheckIcon,
@@ -67,6 +70,9 @@ const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   limit_changed: { icon: HandCoinsIcon, tone: MONEY },
   device_added: { icon: SmartphoneIcon, tone: TEAM },
   device_off: { icon: SmartphoneIcon, tone: QUIET },
+  shop_busy: { icon: CoffeeIcon, tone: QUIET },
+  shop_paused: { icon: PauseCircleIcon, tone: MONEY },
+  shop_opened: { icon: StoreIcon, tone: QUIET },
 };
 
 export function lineLook(line: ActivityLine): LineLook {
@@ -140,6 +146,10 @@ export function lineWords(line: ActivityLine): LineWords {
     case 'device_added':
     case 'device_off':
       return { text: L[line.kind](line.subject), detail: null };
+    case 'shop_busy':
+    case 'shop_paused':
+    case 'shop_opened':
+      return { text: L[line.kind], detail: null };
     case 'limit_changed':
       return { text: L.limit_changed, detail: teamWords.limit.options[line.limit].name };
     default:

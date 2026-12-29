@@ -13,7 +13,6 @@ import {
 import {
   addDays,
   errorWords,
-  formatPeso,
   manilaDate,
   needsProofCheck,
   ordersWords,
@@ -30,6 +29,7 @@ import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-gro
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { dateFromKey, keyFromDate } from '@/app/day-key';
+import { useTotalText } from '@/app/me';
 import { CustomerLegend } from '@/app/orders/customer-kind';
 import { TypeLegend } from '@/app/orders/type-legend';
 import { PageError } from '@/app/page-state';
@@ -105,6 +105,7 @@ export default function BookingsView({
   onOpen: (order: BoardOrder) => void;
   onChangeTime: (order: BoardOrder, date: string) => void;
 }) {
+  const totalText = useTotalText();
   const formFactor = useFormFactor();
   const navigate = useNavigate();
   const isPhone = formFactor === 'phone';
@@ -273,7 +274,7 @@ export default function BookingsView({
         isPhone
           ? undefined
           : totals
-            ? W.monthLine(totals.orders, totals.booked, formatPeso(totals.pesos))
+            ? W.monthLine(totals.orders, totals.booked, totalText(totals.pesos))
             : hint
       }
     />

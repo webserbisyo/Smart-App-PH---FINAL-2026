@@ -74,6 +74,7 @@ import { copyText } from '@smartapp/ui/lib/copy-text';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { useStepBack } from '@/app/back';
+import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { PhotoStack } from '@/app/orders/item-photo';
 import { ORDER_TYPE_ICON as TYPE_ICON } from '@/app/orders/order-type-icons';
@@ -226,6 +227,7 @@ const SELL_ICONS = [ShoppingBasketIcon, BanknoteIcon, StampIcon] as const;
 
 function ShopGate({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | null }) {
   const { kind } = useShop();
+  const mayEditMenu = useCan('menu:manage');
   if (shop.catalog.items.length === 0) {
     const catalogName = words.screens.catalog.title(kind);
     return (
@@ -237,14 +239,16 @@ function ShopGate({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | n
         steps={startWords.sell.steps}
         icons={SELL_ICONS}
         action={
-          <Button
-            className="h-11 gap-2 font-bold"
-            nativeButton={false}
-            render={<Link to="/catalog" />}
-          >
-            <PackageOpenIcon aria-hidden="true" />
-            {W.items.openMenu(catalogName)}
-          </Button>
+          mayEditMenu ? (
+            <Button
+              className="h-11 gap-2 font-bold"
+              nativeButton={false}
+              render={<Link to="/catalog" />}
+            >
+              <PackageOpenIcon aria-hidden="true" />
+              {W.items.openMenu(catalogName)}
+            </Button>
+          ) : undefined
         }
         className="p-4 md:p-6"
       />
@@ -556,6 +560,7 @@ function Composer({
   });
 
   // An unpaid plan paused the shop (T174): no New orders until the owner pays. Edit order still works.
+  const paysPlan = useCan('settings:manage');
   const planPaused = editing === null && storefront.pause.plan === true;
   const lineProblems = (quote?.lines ?? []).some((l) => l.problems.length > 0);
   const quoteProblems = problemWords(quote);
@@ -727,7 +732,7 @@ function Composer({
           title: errorWords(code),
           tone: 'error',
           action:
-            code === 'plan_paused'
+            code === 'plan_paused' && paysPlan
               ? {
                   label: W.planPaused.pay,
                   onClick: () => void navigate({ to: '/settings/plan' }),
@@ -746,7 +751,9 @@ function Composer({
       ? W.edit.save(formatPeso(editing.totals.total), formatPeso(quote.total))
       : W.edit.saveSame
     : planPaused
-      ? W.planPaused.button
+      ? paysPlan
+        ? W.planPaused.button
+        : W.planPaused.buttonTeam
       : !hasItems
         ? W.problems.empty_basket
         : final === 'charge'
@@ -1044,16 +1051,18 @@ function Composer({
           icon={<CirclePauseIcon className="size-4" />}
           className="mb-4"
           action={
-            <Button
-              className="h-11 w-full sm:w-auto md:h-8"
-              nativeButton={false}
-              render={<Link to="/settings/plan" />}
-            >
-              {W.planPaused.pay}
-            </Button>
+            paysPlan ? (
+              <Button
+                className="h-11 w-full sm:w-auto md:h-8"
+                nativeButton={false}
+                render={<Link to="/settings/plan" />}
+              >
+                {W.planPaused.pay}
+              </Button>
+            ) : undefined
           }
         >
-          {W.planPaused.body}
+          {paysPlan ? W.planPaused.body : W.planPaused.bodyTeam}
         </Notice>
       ) : null}
 

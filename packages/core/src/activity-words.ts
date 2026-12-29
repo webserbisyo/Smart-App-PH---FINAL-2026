@@ -98,6 +98,9 @@ export const activityWords = {
     device_added: (name: string) => `let ${name} in`,
     device_off: (name: string) => `logged ${name} out`,
     limit_changed: 'changed how much a cashier can give back',
+    shop_busy: 'set the shop to Busy',
+    shop_paused: 'paused the shop',
+    shop_opened: 'opened the shop for orders again',
   },
   order: (no: string) => `Order ${no}`,
   // Inside a sentence.

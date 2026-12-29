@@ -146,6 +146,7 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     subject: z.string().min(1),
   }),
   z.object({ ...line, kind: z.literal('limit_changed'), limit: CashierLimitEnum }),
+  z.object({ ...line, kind: z.enum(['shop_busy', 'shop_paused', 'shop_opened']) }),
 ]);
 export type ActivityLine = z.infer<typeof ActivityLineSchema>;
 export type ActivityKind = ActivityLine['kind'];

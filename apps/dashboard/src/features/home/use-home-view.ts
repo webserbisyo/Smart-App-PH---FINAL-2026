@@ -20,6 +20,7 @@ import {
   useStorefront,
 } from '@smartapp/data';
 import { isPhoneDevice } from '@/app/install';
+import { useCan } from '@/app/me';
 import { useNow } from '@/app/orders/use-now';
 import { useAlertsHere } from '@/app/use-alerts-here';
 import { useShop } from '@/app/shop';
@@ -54,10 +55,12 @@ export function useHomeView(): HomeView {
   // Due today (T194), the same orders the List shows for today.
   const todaysQuery = useScheduledOrders(shop.slug, today, today);
   const storefront = useStorefront(shop.slug);
-  const plan = usePlan();
-  const storage = useStorage();
+  // The plan, the storage, the menu and the alerts are the owner's to fix, so a manager isn't asked to (T227).
+  const owner = useCan('settings:manage');
+  const plan = usePlan(owner);
+  const storage = useStorage(owner);
   const summary = home.data;
-  const here = useAlertsHere();
+  const here = useAlertsHere(owner);
   const [phone] = React.useState(() => isPhoneDevice());
   // A phone without alerts gets the row even when the laptop has them on: the phone is what's in the pocket.
   const offHere = phone && here.known && !here.on;
@@ -76,16 +79,16 @@ export function useHomeView(): HomeView {
         orders: live,
         now,
         prizesToGive: summary?.members.prizesToGive ?? 0,
-        soldOut: summary?.soldOut.length ?? 0,
+        soldOut: owner ? (summary?.soldOut.length ?? 0) : 0,
         noticeTomorrow: summary?.noticeTomorrow ?? 0,
         // A payment waiting for our check is not a need: the plan notice says we're checking (T140).
         plan: plan.data ? PLAN_NEEDS.has(plan.data.status) && !plan.data.pending : false,
         storage: storage.data
           ? STORAGE_NEEDS.has(storageLevel(storage.data.usedBytes, storage.data.limitBytes))
           : false,
-        alertsOff: noneOn || offHere,
+        alertsOff: owner && (noneOn || offHere),
       }),
-    [live, now, summary, plan.data, storage.data, noneOn, offHere],
+    [live, now, summary, plan.data, storage.data, noneOn, offHere, owner],
   );
 
   return {

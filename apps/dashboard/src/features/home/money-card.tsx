@@ -25,6 +25,7 @@ import { cssVars } from '@smartapp/ui/lib/css-vars';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { BrandMark } from '@smartapp/ui/compositions/brand-mark';
+import { useCan } from '@/app/me';
 import { PLACE_ICON, placeName, placeTone, type PlaceTone } from '@/app/pay-place';
 import { HomeCard } from '@/app/home/home-card';
 import { OrderBars } from './order-bars.js';
@@ -353,18 +354,21 @@ function PlaceRow({
 
 /** A shop that only takes cash sees where GCash, Maya or a bank would show. */
 function OnlyCash() {
+  const canSet = useCan('settings:manage');
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted/50 p-3">
       <WalletIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <p className="min-w-0 flex-1 text-xs text-muted-foreground">{W.onlyCash}</p>
-      <Button
-        variant="outline"
-        className="h-11 md:h-8"
-        nativeButton={false}
-        render={<Link to="/settings/payments" />}
-      >
-        {W.addPayments}
-      </Button>
+      {canSet ? (
+        <Button
+          variant="outline"
+          className="h-11 md:h-8"
+          nativeButton={false}
+          render={<Link to="/settings/payments" />}
+        >
+          {W.addPayments}
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // What a save changed that the shop wants to remember (T226): prices, sold out and back, and the accounts
 // customers pay to. Pure functions, so the mock and NestJS write the same lines.
 import type { OwnerItem, OwnerOptionGroup } from '../schemas/catalog.js';
-import type { ShopLogAction } from '../schemas/enums.js';
+import type { PauseMode, ShopLogAction } from '../schemas/enums.js';
 import type { PaymentAccount } from '../schemas/storefront.js';
 import { accountWithEnding } from '../activity-words.js';
 import { words } from '../words.js';
@@ -132,4 +132,27 @@ export function accountLog(
       out.push({ action: 'account_changed', subject: subject(now) });
   }
   return out;
+}
+
+export type PauseLogAction = 'shop_busy' | 'shop_paused' | 'shop_opened';
+
+/**
+ * The line for a tap on Busy, Pause or Open (T227). Null when the tap changed nothing: pausing a paused shop, or
+ * opening one that already takes orders.
+ */
+export function pauseLog(
+  mode: PauseMode,
+  before: { paused: boolean; busyUntil: string | null },
+  now: Date,
+): PauseLogAction | null {
+  const busy = before.busyUntil !== null && new Date(before.busyUntil) > now;
+  switch (mode) {
+    case 'busy_15':
+    case 'busy_30':
+      return 'shop_busy';
+    case 'pause':
+      return before.paused ? null : 'shop_paused';
+    case 'resume':
+      return before.paused || busy ? 'shop_opened' : null;
+  }
 }

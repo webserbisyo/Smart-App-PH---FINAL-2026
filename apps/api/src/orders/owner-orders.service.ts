@@ -40,6 +40,7 @@ import {
   type PublicShop,
   type Quote,
   type Schedule,
+  pauseLog,
 } from '@smartapp/core';
 import {
   and,
@@ -502,6 +503,11 @@ export class OwnerOrdersService {
   async setPause(mode: PauseMode): Promise<OpenState> {
     const now = new Date();
     const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
+    const [before] = await this.db.tx
+      .select({ paused: shopSettings.paused, busyUntil: shopSettings.busyUntil })
+      .from(shopSettings)
+      .where(eq(shopSettings.tenantId, this.db.shopId))
+      .for('update');
     const change =
       mode === 'busy_15'
         ? { paused: false, busyUntil: later(15) }
@@ -514,6 +520,8 @@ export class OwnerOrdersService {
       .update(shopSettings)
       .set(change)
       .where(eq(shopSettings.tenantId, this.db.shopId));
+    const action = before ? pauseLog(mode, before, now) : null;
+    if (action) await this.log.add([{ action }]);
     await this.storefront.shopChanged();
     const shop = await this.shops.read();
     return OpenStateSchema.parse(openState(shop.storefront, now));

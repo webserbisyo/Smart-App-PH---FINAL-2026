@@ -273,6 +273,10 @@ function stampCapReached(rule: {
   return `You already earned ${when} ${rule.maxEarned === 1 ? 'stamp' : 'stamps'}`;
 }
 
+/** A count with what it adds up to, or only the count for someone who doesn't see the shop's totals (T227). */
+const withTotal = (line: string, total: string | null): string =>
+  total === null ? line : `${line} · ${total}`;
+
 export const words = {
   appName: 'Smart App PH',
   dashboard: 'dashboard',
@@ -2256,8 +2260,8 @@ export const ordersWords = {
     keyBarNote: 'Bar = how busy (orange), red = Full',
     keyStruck: 'Struck number = Closed',
     // T190: the month in one line beside its name on a laptop.
-    monthLine: (orders: number, booked: number, pesos: string) =>
-      `${orders} ${orders === 1 ? 'order' : 'orders'} · ${booked} booked · ${pesos}`,
+    monthLine: (orders: number, booked: number, pesos: string | null) =>
+      withTotal(`${orders} ${orders === 1 ? 'order' : 'orders'} · ${booked} booked`, pesos),
     // T190: book an order for the picked day straight from the Calendar.
     scheduleDay: 'Schedule',
     // T190: a long day shows its first 4 orders; the rest are a tap away in the Day view.
@@ -2309,13 +2313,14 @@ export const ordersWords = {
     showLess: 'Show less',
     morePart: (n: number, part: string) => `+${n} more in the ${part}`,
     moreLunch: (n: number) => `+${n} more at lunch`,
-    dayLine: (open: number, done: number, total: string) =>
-      [open > 0 ? `${open} open` : '', done > 0 ? `${done} done` : '', total]
+    dayLine: (open: number, done: number, total: string | null) =>
+      [open > 0 ? `${open} open` : '', done > 0 ? `${done} done` : '', total ?? '']
         .filter(Boolean)
         .join(' · '),
-    foldedDone: (day: string, n: number, total: string) =>
-      `${day} · ${n} ${n === 1 ? 'order' : 'orders'} done · ${total}`,
-    foldedOpen: (day: string, n: number, total: string) => `${day} · ${n} still open · ${total}`,
+    foldedDone: (day: string, n: number, total: string | null) =>
+      withTotal(`${day} · ${n} ${n === 1 ? 'order' : 'orders'} done`, total),
+    foldedOpen: (day: string, n: number, total: string | null) =>
+      withTotal(`${day} · ${n} still open`, total),
     bookAria: (day: string, part: string) => `Book an order for ${day}, ${part}`,
     cellAria: (day: string, part: string) => `${day}, ${part}`,
     midnight: 'midnight',
@@ -2362,7 +2367,8 @@ export const ordersWords = {
     },
     viewLabel: 'Calendar view',
     dayStrip: 'Pick a day',
-    dayTotal: (n: number, total: string) => `${n} ${n === 1 ? 'order' : 'orders'} · ${total}`,
+    dayTotal: (n: number, total: string | null) =>
+      withTotal(`${n} ${n === 1 ? 'order' : 'orders'}`, total),
     dayCount: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'}`,
     noOrdersDay: (day: string) => `No orders on ${day} yet.`,
     closedDay: (day: string) => `Closed on ${day}.`,
@@ -2477,6 +2483,8 @@ export const ordersWords = {
     sending: 'Sending…',
     sent: 'Sent. The customer can send a new photo.',
     back: 'Back',
+    // A cashier sees the photo, the manager or the owner says if the money came (T227).
+    teamChecks: 'The manager or the owner checks this payment.',
     locked: 'Photos and your answers only, for now. For anything else, open Messenger.',
     lockedClosed: 'This order is finished. Its chat stays here to look back on.',
     used: (n: number, max: number) => `${n} of ${max} photos used`,
@@ -2496,6 +2504,7 @@ export const ordersWords = {
     label: 'Filter by order type',
     toCheck: (n: number) => `${n} ${plural(n, 'photo', 'photos')} to check`,
     toCheckHint: 'Approve or say why not',
+    toCheckHintTeam: 'The manager or owner checks them',
     openCount: (count: number) => `${count} open`,
     // Booked for later, not on today's Board (T95).
     booked: (count: number) => `+${count} booked`,
@@ -2675,6 +2684,7 @@ export const ordersWords = {
     completed: 'Done',
     paidAndDone: 'Cash received',
     checkPhoto: 'Check photo',
+    seePhoto: 'See photo',
     // A List row whose payment photo has not come: nothing to check yet, so it only opens.
     seeOrder: 'See order',
   },
@@ -2684,8 +2694,8 @@ export const ordersWords = {
       `${count} scheduled ${count === 1 ? 'order' : 'orders'} later. Open the list.`,
     doneToday: 'Done today',
     dropToFinish: 'Drop here to finish',
-    doneAria: (count: number, total: string) =>
-      `Done today: ${count} ${count === 1 ? 'order' : 'orders'}, ${total}. Open the list.`,
+    doneAria: (count: number, total: string | null) =>
+      `Done today: ${count} ${count === 1 ? 'order' : 'orders'}${total ? `, ${total}` : ''}. Open the list.`,
     emptyStage: 'Nothing here right now.',
     columnTotal: (total: string) => total,
   },
@@ -2881,9 +2891,11 @@ export const ordersWords = {
     sortLabel: 'Sort by',
     sorts: { time: 'Time', order: 'Order number', total: 'Biggest total' },
     // The list's groups (T193), by the day each order is due.
-    dayOpen: (open: number, total: string) => (open > 0 ? `${open} open · ${total}` : 'All done'),
-    dayBooked: (n: number, total: string) => `${n} booked · ${total}`,
-    dayAll: (n: number, total: string) => `${n} ${n === 1 ? 'order' : 'orders'} · ${total}`,
+    dayOpen: (open: number, total: string | null) =>
+      open > 0 ? withTotal(`${open} open`, total) : 'All done',
+    dayBooked: (n: number, total: string | null) => withTotal(`${n} booked`, total),
+    dayAll: (n: number, total: string | null) =>
+      withTotal(`${n} ${n === 1 ? 'order' : 'orders'}`, total),
     dayEmpty: 'Nothing to make right now.',
     showDone: (n: number) => `Show ${n} done`,
     showFinished: (n: number) => `Show ${n} finished`,
@@ -2931,8 +2943,8 @@ export const ordersWords = {
     // A search with no dates picked looks through every day (T126).
     allDays: 'All days',
     itemCount: (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`,
-    footer: (count: number, total: string) =>
-      `${count} ${count === 1 ? 'order' : 'orders'} · ${total}`,
+    footer: (count: number, total: string | null) =>
+      withTotal(`${count} ${count === 1 ? 'order' : 'orders'}`, total),
   },
   print: {
     due: (time: string) => `Due ${time}`,
@@ -3558,6 +3570,8 @@ export const newOrderWords = {
     body: 'Your plan is paused, so new orders are off. Orders you already have still work.',
     pay: 'Pay plan',
     button: 'Pay your plan first',
+    bodyTeam: 'New orders are off for now. Tell the owner. Orders you already have still work.',
+    buttonTeam: 'New orders are off',
   },
   items: {
     search: 'Search items',
@@ -3977,6 +3991,9 @@ export const membersWords = {
     linkCopied: 'Shop link copied',
     offTitle: 'Turn on your stamp card to reward your suki',
     offBody: 'Members collect a stamp with each order and get a reward when the card is full.',
+    // What the counter's team reads: only the owner turns the card on (T227).
+    offTitleTeam: 'The stamp card is off',
+    offBodyTeam: 'The owner can turn it on.',
     turnOn: 'Turn on',
     offline: 'You’re offline. Stamps and prizes wait until you’re back.',
     paused: 'Paused. New stamps stop; ready rewards still work.',

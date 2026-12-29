@@ -17,7 +17,6 @@ import {
   callName,
   formatClock,
   jobWords,
-  receiptDate,
   teamWords,
   type StaffJob,
   type Team,
@@ -30,7 +29,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { CanDo } from '@/app/team/can-do';
 import { StaffFace, staffName } from '@/app/team/staff-face';
-import { sinceText } from '@/app/team/when';
+import { dayInLine, sinceText } from '@/app/team/when';
 import { ActivityRow } from './activity-row.js';
 import { PersonLine } from './person-line.js';
 
@@ -153,7 +152,10 @@ function PinCard({
   const mine = person.role === 'owner';
   const said = {
     none: P.none,
-    starter: { title: P.starter.title, line: P.starter.line(receiptDate(until || now, now)) },
+    starter: {
+      title: P.starter.title,
+      line: P.starter.line(dayInLine(until || now.toISOString(), now)),
+    },
     ended: P.ended,
     own: mine ? P.mine : P.own,
     waiting: { title: P.waiting.title, line: P.waiting.line(formatClock(until || now)) },
@@ -231,7 +233,7 @@ function PhoneCard({
 
 function phoneLine(phone: TeamDevice, now: Date): string {
   if (phone.waitingUntil) return W.device.waiting(formatClock(phone.waitingUntil));
-  return phone.lastSeenAt ? W.device.seen(receiptDate(phone.lastSeenAt, now)) : W.device.neverSeen;
+  return phone.lastSeenAt ? W.device.seen(dayInLine(phone.lastSeenAt, now)) : W.device.neverSeen;
 }
 
 function LoginCard({

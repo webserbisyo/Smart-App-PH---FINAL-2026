@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AccountLogLine, CashierLimit, MenuLogLine } from '@smartapp/core';
+import type { AccountLogLine, CashierLimit, MenuLogLine, PauseLogAction } from '@smartapp/core';
 import { Db } from '../db/db.service.js';
 import { shopLog } from '../db/generated/schema.js';
 import { Actors } from './actors.js';
@@ -23,7 +23,8 @@ export type LogEntry =
   | { action: 'order_changed'; orderId: string; before: number; after: number }
   | MenuLogLine
   | AccountLogLine
-  | TeamLogEntry;
+  | TeamLogEntry
+  | { action: PauseLogAction };
 
 const SUBJECT_MAX = 120;
 

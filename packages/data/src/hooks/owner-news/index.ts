@@ -17,13 +17,14 @@ function newsChanged(qc: QueryClient, news: OwnerNews | null): void {
 }
 
 /** The News tab: phones, this week's limit, the automatic switches and every news. Refreshes while one sends. */
-export function useNewsOverview() {
+export function useNewsOverview(enabled = true) {
   const { ownerNews } = useAdapters();
   return useQuery({
     queryKey: ownerNewsQk.overview(),
     queryFn: () => ownerNews.getNewsOverview(),
     refetchInterval: (query) =>
       query.state.data?.news.some((n) => n.status === 'sending') ? 1500 : false,
+    enabled,
   });
 }
 

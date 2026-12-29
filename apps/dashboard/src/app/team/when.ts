@@ -1,4 +1,11 @@
-import { formatClock, formatManila, manilaDate, teamWords } from '@smartapp/core';
+import {
+  formatClock,
+  formatManila,
+  manilaDate,
+  receiptDate,
+  receiptDateWords,
+  teamWords,
+} from '@smartapp/core';
 
 const MINUTE = 60_000;
 
@@ -13,3 +20,12 @@ export function sinceText(at: string, now: Date): string {
 /** The clock for today, the day for anything older. */
 export const dayOrClock = (at: string, now: Date): string =>
   manilaDate(at) === manilaDate(now) ? formatClock(at) : formatManila(at, 'date');
+
+/** The day and the clock inside a sentence: "until tomorrow, 9 PM". */
+export function dayInLine(at: string, now: Date): string {
+  const said = receiptDate(at, now);
+  const { today, tomorrow } = receiptDateWords;
+  return said.startsWith(today) || said.startsWith(tomorrow)
+    ? said.charAt(0).toLowerCase() + said.slice(1)
+    : said;
+}

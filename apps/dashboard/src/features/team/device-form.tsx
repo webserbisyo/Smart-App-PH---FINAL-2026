@@ -31,7 +31,9 @@ export function DeviceForm({
 }) {
   const id = React.useId();
   const navigate = useNavigate();
-  const [name, setName] = React.useState<string>(W.names[0]);
+  const [name, setName] = React.useState<string>(
+    () => W.names.find((n) => !team.devices.some((d) => d.name === n)) ?? '',
+  );
   const [made, setMade] = React.useState<DeviceLink | null>(null);
   const [problem, setProblem] = React.useState<string | null>(null);
   const useHere = useThisDeviceForTeam();

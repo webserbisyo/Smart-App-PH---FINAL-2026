@@ -2,7 +2,7 @@
 -- another's, a login never points at two people, and every "who did it" is one person or one login.
 begin;
 grant usage on schema extensions to app_api, app_admin;
-select plan(58);
+select plan(60);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-0000-0000-0000-000000000001', 'kanto@test.local', '{"full_name":"Kiko Reyes"}'),
@@ -215,6 +215,16 @@ select throws_ok(
   $$ insert into public.shop_log (tenant_id, by, staff_id, action, subject)
     select 'aaaaaaaa-1111-0000-0000-000000000000', 'staff', private.owner_staff_id(), 'person_deleted', 'Jen Flores' $$,
   '23514', null, 'and nothing it has no words for'
+);
+select lives_ok(
+  $$ insert into public.shop_log (tenant_id, by, staff_id, action)
+    select 'aaaaaaaa-1111-0000-0000-000000000000', 'staff', private.owner_staff_id(), 'shop_paused' $$,
+  'who paused the shop, about nothing else'
+);
+select throws_ok(
+  $$ insert into public.shop_log (tenant_id, by, staff_id, action, subject)
+    select 'aaaaaaaa-1111-0000-0000-000000000000', 'staff', private.owner_staff_id(), 'shop_busy', 'x' $$,
+  '23514', 'new row for relation "shop_log" violates check constraint "shop_log_shape"', 'so it never carries a subject'
 );
 select throws_ok($$ delete from public.shop_log $$, '42501', null, 'nobody at the shop can clean the log');
 

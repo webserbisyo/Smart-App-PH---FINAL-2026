@@ -107,6 +107,10 @@ export const SHOP_LOG_ACTIONS = [
   'device_added',
   'device_off',
   'limit_changed',
+  // Whoever stopped or slowed the orders.
+  'shop_busy',
+  'shop_paused',
+  'shop_opened',
 ] as const;
 export const ShopLogActionEnum = z.enum(SHOP_LOG_ACTIONS);
 export type ShopLogAction = z.infer<typeof ShopLogActionEnum>;

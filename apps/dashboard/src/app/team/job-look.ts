@@ -1,5 +1,6 @@
 import {
   BadgeDollarSignIcon,
+  CalendarClockIcon,
   CameraIcon,
   ChartNoAxesColumnIcon,
   CrownIcon,
@@ -81,7 +82,8 @@ export function abilities(limit: CashierLimit): readonly Ability[] {
     row('photos', CameraIcon, A.photos, 'yes', 'see'),
     row('prices', TagIcon, A.prices, 'see', 'see'),
     row('sales', ChartNoAxesColumnIcon, A.sales, 'yes', 'no'),
-    row('rules', PauseIcon, A.rules, 'no', 'no'),
+    row('pause', PauseIcon, A.pause, 'yes', 'no'),
+    row('rules', CalendarClockIcon, A.rules, 'no', 'no'),
     row('people', UserPlusIcon, A.people, 'no', 'no'),
     row('settings', SettingsIcon, A.settings, 'no', 'no'),
   ];

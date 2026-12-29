@@ -26,7 +26,7 @@ function Step({
 }: {
   done: boolean;
   title: string;
-  body?: string;
+  body?: string | undefined;
   children?: React.ReactNode;
 }) {
   return (
@@ -71,7 +71,8 @@ export function MembersStart({
   slug: string;
   online: boolean;
   turningOn: boolean;
-  onTurnOn: () => void;
+  // Only the owner turns the card on (T227).
+  onTurnOn: (() => void) | undefined;
   onAdd: () => void;
 }) {
   return (
@@ -92,8 +93,12 @@ export function MembersStart({
           </div>
         </div>
         <ol className="flex flex-col gap-5">
-          <Step done={cardOn} title={cardOn ? W.start.stepCardDone : W.start.stepCard}>
-            {cardOn ? null : (
+          <Step
+            done={cardOn}
+            title={cardOn ? W.start.stepCardDone : W.start.stepCard}
+            body={cardOn || onTurnOn ? undefined : W.states.offBodyTeam}
+          >
+            {cardOn || !onTurnOn ? null : (
               <Button
                 className="h-11 self-start md:h-10"
                 disabled={!online || turningOn}

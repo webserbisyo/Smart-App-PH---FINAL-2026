@@ -1,5 +1,6 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 import {
+  formatPeso,
   pinRole,
   roleAllows,
   type CashierLimit,
@@ -45,4 +46,13 @@ export function useStaff(): StaffHere | null {
  */
 export function useCan(permission: Permission): boolean {
   return roleAllows(jobOf(useStaff()), permission);
+}
+
+/**
+ * What a day or a stage adds up to, or null for a cashier (T227): each order shows its price, but how much the
+ * shop makes, and how much cash the drawer should hold, is for the owner and the manager.
+ */
+export function useTotalText(): (centavos: number) => string | null {
+  const may = useCan('sales:view');
+  return useCallback((centavos: number) => (may ? formatPeso(centavos) : null), [may]);
 }
