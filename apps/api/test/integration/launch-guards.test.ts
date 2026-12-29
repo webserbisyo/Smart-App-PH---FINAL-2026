@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
+  AskSchema,
   ArmedDeviceSchema,
   DeviceLinkSchema,
   FirstPinSchema,
@@ -274,6 +275,15 @@ describe('launch guards (T136)', () => {
         ).body,
       ).device.id;
 
+      // A question of B's cashier that waits (T230).
+      const asked = await db.run({ userId: null, shopId: null, role: 'admin' }, () =>
+        db.tx.execute(sql`
+          insert into public.asks (tenant_id, order_id, cause, amount, asked_by)
+          values (${b.shopId}::uuid, ${order.orderId}::uuid, 'smaller_order', 5000, ${ids['team']}::uuid)
+          returning id`),
+      );
+      ids['asks'] = z.array(IdSchema).parse(asked.rows)[0]?.id ?? '';
+
       for (const [kind, id] of Object.entries(ids)) expect(id, kind).not.toBe('');
       return { shop: b, ids };
     }
@@ -339,6 +349,15 @@ describe('launch guards (T136)', () => {
             override: false,
           },
         },
+        'POST /owner/orders/:id/returns': {
+          picks: [{ lineId: randomUUID(), qty: 1 }],
+          why: 'wrong',
+          method: 'cash',
+          amount: 100,
+        },
+        'POST /owner/asks/:id/answer': { yes: true, reply: null },
+        'POST /owner/asks/:id/later': { sendTo: '09171234567' },
+        'POST /owner/asks/:id/sent': { method: 'cash' },
         'POST /owner/payments/:id/review': { approve: true },
         'POST /owner/orders/:id/payments': { method: 'cash' },
         'POST /owner/orders/:id/advance': { toStatus: 'preparing' },
@@ -427,6 +446,8 @@ describe('launch guards (T136)', () => {
       const team = TeamSchema.parse((await b.agent.get('/owner/team').expect(200)).body);
       expect(team.people[1]).toMatchObject({ id: ids['team'], pin: 'starter', offAt: null });
       expect(team.devices.map((d) => d.id)).toEqual([ids['teamDevices']]);
+      const waits = z.array(AskSchema).parse((await b.agent.get('/owner/asks').expect(200)).body);
+      expect(waits.map((w) => [w.id, w.status])).toEqual([[ids['asks'], 'waiting']]);
     });
   });
 

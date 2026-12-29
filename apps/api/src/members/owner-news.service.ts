@@ -434,7 +434,7 @@ export class OwnerNewsService {
       sql`
       select x.campaign_id, count(*)::int as ordered, coalesce(sum(x.total), 0)::int as sales
       from (
-        select distinct d.campaign_id, o.id, o.total
+        select distinct d.campaign_id, o.id, o.total - o.returned_amount as total
         from public.push_deliveries d
         join public.orders o on o.tenant_id = d.tenant_id
           and o.placed_at >= d.opened_at and o.placed_at < d.opened_at + interval '24 hours'

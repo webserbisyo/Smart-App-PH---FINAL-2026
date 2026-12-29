@@ -20,7 +20,7 @@ import { StaffDoors, type OpenedLogin, type TeamBrowser } from './staff-door.ser
 export const DEVICE_COOKIE_MS = 400 * 24 * 60 * 60 * 1000;
 
 // Behind one shop's address several people log in at the start of a shift.
-const PIN_LIMIT = { default: { limit: 30, ttl: 60_000 } };
+export const PIN_LIMIT = { default: { limit: 30, ttl: 60_000 } };
 const LINK_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 
 /**

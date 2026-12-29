@@ -25,6 +25,113 @@ import {
 import { authUsers } from 'drizzle-orm/supabase';
 import { sql } from 'drizzle-orm';
 
+export const asks = pgTable(
+  'asks',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    cause: text().notNull(),
+    amount: integer().notNull(),
+    returnId: uuid('return_id'),
+    method: text(),
+    reason: text(),
+    askedBy: uuid('asked_by').notNull(),
+    askedAt: timestamp('asked_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    state: text().default('waiting').notNull(),
+    answeredBy: uuid('answered_by'),
+    answeredAt: timestamp('answered_at', { withTimezone: true, mode: 'string' }),
+    way: text(),
+    reply: text(),
+    usedAt: timestamp('used_at', { withTimezone: true, mode: 'string' }),
+    promisedAt: timestamp('promised_at', { withTimezone: true, mode: 'string' }),
+    sendTo: text('send_to'),
+  },
+  (table) => [
+    check(
+      'asks_about',
+      sql`((cause = 'returned'::text) = (return_id IS NOT NULL)) AND ((cause = 'returned'::text) = (method IS NOT NULL)) AND ((cause = 'cancelled'::text) = (reason IS NOT NULL))`,
+    ),
+    check('asks_amount_check', sql`amount > 0`),
+    check(
+      'asks_answer',
+      sql`((state = ANY (ARRAY['yes'::text, 'no'::text])) = (answered_by IS NOT NULL)) AND ((answered_by IS NULL) = (answered_at IS NULL)) AND ((answered_by IS NULL) = (way IS NULL)) AND ((reply IS NULL) OR (state = 'no'::text))`,
+    ),
+    check(
+      'asks_cause_check',
+      sql`cause = ANY (ARRAY['returned'::text, 'smaller_order'::text, 'cancelled'::text])`,
+    ),
+    check(
+      'asks_method_check',
+      sql`method = ANY (ARRAY['cash'::text, 'cod'::text, 'gcash'::text, 'maya'::text, 'bank'::text, 'qr_ph'::text])`,
+    ),
+    check(
+      'asks_promise',
+      sql`((promised_at IS NOT NULL) OR (send_to IS NULL)) AND ((promised_at IS NULL) OR (cause = ANY (ARRAY['returned'::text, 'cancelled'::text]))) AND ((promised_at IS NULL) OR (state = ANY (ARRAY['waiting'::text, 'yes'::text, 'no'::text]))) AND ((promised_at IS NULL) OR (state <> 'waiting'::text) OR (send_to IS NOT NULL)) AND ((promised_at IS NULL) OR (state <> 'yes'::text) OR (used_at IS NOT NULL))`,
+    ),
+    check('asks_reason_check', sql`(char_length(reason) >= 1) AND (char_length(reason) <= 200)`),
+    check(
+      'asks_reply_check',
+      sql`reply = ANY (ARRAY['change_item'::text, 'check_item'::text, 'was_used'::text, 'call_me'::text])`,
+    ),
+    check('asks_send_to_check', sql`(char_length(send_to) >= 1) AND (char_length(send_to) <= 20)`),
+    check(
+      'asks_state_check',
+      sql`state = ANY (ARRAY['waiting'::text, 'yes'::text, 'no'::text, 'stopped'::text, 'ended'::text])`,
+    ),
+    check('asks_two_people', sql`answered_by <> asked_by`),
+    check('asks_used', sql`(used_at IS NULL) OR (state = 'yes'::text)`),
+    check('asks_way_check', sql`way = ANY (ARRAY['login'::text, 'pin'::text])`),
+    foreignKey({
+      columns: [table.answeredBy, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'asks_tenant_id_answered_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.askedBy, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'asks_tenant_id_asked_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.orderId, table.returnId],
+      foreignColumns: [orderReturns.id, orderReturns.orderId],
+      name: 'asks_order_id_return_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.orderId, table.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: 'asks_tenant_id_order_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'asks_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('asks_answered_by')
+      .using('btree', table.answeredBy.asc().nullsLast())
+      .where(sql`(answered_by IS NOT NULL)`),
+    index('asks_asked_by').using('btree', table.askedBy.asc().nullsLast()),
+    index('asks_order').using('btree', table.orderId.asc().nullsLast()),
+    index('asks_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.askedAt.desc().nullsFirst(),
+    ),
+    index('asks_waiting')
+      .using('btree', table.tenantId.asc().nullsLast(), table.askedAt.asc().nullsLast())
+      .where(sql`(state = 'waiting'::text)`),
+    unique('asks_id_return_id_key').on(table.id, table.returnId),
+    unique('asks_order_id_id_key').on(table.id, table.orderId),
+    unique('asks_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('asks_one_waiting')
+      .using('btree', table.orderId.asc().nullsLast())
+      .where(sql`((state = 'waiting'::text) AND (promised_at IS NULL))`),
+    uniqueIndex('asks_return')
+      .using('btree', table.returnId.asc().nullsLast())
+      .where(sql`(return_id IS NOT NULL)`),
+  ],
+);
+
 export const auditLog = pgTable(
   'audit_log',
   {
@@ -1533,16 +1640,19 @@ export const orderPayments = pgTable(
     by: text().notNull(),
     staffId: uuid('staff_id'),
     at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    returnId: uuid('return_id'),
+    askId: uuid('ask_id'),
   },
   (table) => [
     check('order_payments_amount_check', sql`amount > 0`),
+    check('order_payments_ask', sql`(ask_id IS NULL) OR (kind = 'give_back'::text)`),
     check(
       'order_payments_by_check',
       sql`by = ANY (ARRAY['staff'::text, 'support'::text, 'copied'::text])`,
     ),
     check(
       'order_payments_cause_check',
-      sql`cause = ANY (ARRAY['smaller_order'::text, 'cancelled'::text])`,
+      sql`cause = ANY (ARRAY['smaller_order'::text, 'cancelled'::text, 'returned'::text])`,
     ),
     check('order_payments_cause', sql`(kind = 'give_back'::text) = (cause IS NOT NULL)`),
     check('order_payments_kind_check', sql`kind = ANY (ARRAY['payment'::text, 'give_back'::text])`),
@@ -1551,6 +1661,10 @@ export const orderPayments = pgTable(
       sql`method = ANY (ARRAY['cash'::text, 'cod'::text, 'gcash'::text, 'maya'::text, 'bank'::text, 'qr_ph'::text])`,
     ),
     check('order_payments_photo', sql`(proof_id IS NULL) OR (kind = 'payment'::text)`),
+    check(
+      'order_payments_return',
+      sql`(NOT (cause IS DISTINCT FROM 'returned'::text)) = (return_id IS NOT NULL)`,
+    ),
     check(
       'order_payments_transfer',
       sql`((account_id IS NULL) AND (proof_id IS NULL)) OR (method = ANY (ARRAY['gcash'::text, 'maya'::text, 'bank'::text, 'qr_ph'::text]))`,
@@ -1561,6 +1675,21 @@ export const orderPayments = pgTable(
       foreignColumns: [paymentAccounts.id, paymentAccounts.tenantId],
       name: 'order_payments_tenant_id_account_id_fkey',
     }),
+    foreignKey({
+      columns: [table.askId, table.orderId],
+      foreignColumns: [asks.id, asks.orderId],
+      name: 'order_payments_ask_fk',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.askId, table.returnId],
+      foreignColumns: [asks.id, asks.returnId],
+      name: 'order_payments_ask_return_fk',
+    }),
+    foreignKey({
+      columns: [table.orderId, table.returnId],
+      foreignColumns: [orderReturns.id, orderReturns.orderId],
+      name: 'order_payments_return_fk',
+    }).onDelete('cascade'),
     foreignKey({
       columns: [table.orderId, table.tenantId],
       foreignColumns: [orders.id, orders.tenantId],
@@ -1584,6 +1713,9 @@ export const orderPayments = pgTable(
     index('order_payments_account')
       .using('btree', table.accountId.asc().nullsLast())
       .where(sql`(account_id IS NOT NULL)`),
+    index('order_payments_ask')
+      .using('btree', table.askId.asc().nullsLast())
+      .where(sql`(ask_id IS NOT NULL)`),
     index('order_payments_order').using(
       'btree',
       table.orderId.asc().nullsLast(),
@@ -1600,6 +1732,9 @@ export const orderPayments = pgTable(
     uniqueIndex('order_payments_proof')
       .using('btree', table.proofId.asc().nullsLast())
       .where(sql`(proof_id IS NOT NULL)`),
+    uniqueIndex('order_payments_return')
+      .using('btree', table.returnId.asc().nullsLast())
+      .where(sql`(return_id IS NOT NULL)`),
   ],
 );
 
@@ -1657,6 +1792,69 @@ export const orderRatings = pgTable(
       name: 'order_ratings_tenant_id_fkey',
     }).onDelete('cascade'),
     index('order_ratings_tenant').using('btree', table.tenantId.asc().nullsLast()),
+  ],
+);
+
+export const orderReturnLines = pgTable(
+  'order_return_lines',
+  {
+    returnId: uuid('return_id').notNull(),
+    lineId: uuid('line_id').notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    qty: integer().notNull(),
+  },
+  (table) => [
+    check('order_return_lines_qty_check', sql`(qty >= 1) AND (qty <= 99)`),
+    foreignKey({
+      columns: [table.lineId, table.tenantId],
+      foreignColumns: [orderLines.id, orderLines.tenantId],
+      name: 'order_return_lines_tenant_id_line_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.returnId, table.tenantId],
+      foreignColumns: [orderReturns.id, orderReturns.tenantId],
+      name: 'order_return_lines_tenant_id_return_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'order_return_lines_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('order_return_lines_line').using('btree', table.lineId.asc().nullsLast()),
+    index('order_return_lines_tenant').using('btree', table.tenantId.asc().nullsLast()),
+    primaryKey({ columns: [table.lineId, table.returnId], name: 'order_return_lines_pkey' }),
+  ],
+);
+
+export const orderReturns = pgTable(
+  'order_returns',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    why: text().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check(
+      'order_returns_why_check',
+      sql`why = ANY (ARRAY['wrong'::text, 'bad'::text, 'mind'::text, 'long'::text])`,
+    ),
+    foreignKey({
+      columns: [table.orderId, table.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: 'order_returns_tenant_id_order_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'order_returns_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('order_returns_tenant').using('btree', table.tenantId.asc().nullsLast()),
+    unique('order_returns_order_id_id_key').on(table.id, table.orderId),
+    unique('order_returns_tenant_id_id_key').on(table.id, table.tenantId),
   ],
 );
 
@@ -1728,6 +1926,7 @@ export const orders = pgTable(
     payloadHash: text('payload_hash'),
     downpayment: integer(),
     balanceMethod: text('balance_method'),
+    returnedAmount: integer('returned_amount').default(0).notNull(),
   },
   (table) => [
     check(
@@ -1828,6 +2027,11 @@ export const orders = pgTable(
     check(
       'orders_refund_within_paid',
       sql`(refund_amount IS NULL) OR (refund_amount <= GREATEST(total, paid_amount))`,
+    ),
+    check('orders_returned_finished', sql`(returned_amount = 0) OR (status = 'completed'::text)`),
+    check(
+      'orders_returned_within',
+      sql`(returned_amount >= 0) AND (returned_amount <= (subtotal - discount))`,
     ),
     check('orders_reward_title_check', sql`char_length(reward_title) <= 60`),
     check(
@@ -2508,7 +2712,7 @@ export const pushOutbox = pgTable(
     ),
     check(
       'push_outbox_kind_check',
-      sql`kind = ANY (ARRAY['order_status'::text, 'owner_new_order'::text, 'owner_payment'::text, 'stamp_added'::text, 'reward_ready'::text])`,
+      sql`kind = ANY (ARRAY['order_status'::text, 'owner_new_order'::text, 'owner_payment'::text, 'stamp_added'::text, 'reward_ready'::text, 'owner_ask'::text, 'money_back'::text])`,
     ),
     check(
       'push_outbox_payload_check',

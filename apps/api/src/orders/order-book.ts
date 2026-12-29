@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   manilaDate,
   pickupCode,
+  prizeLine,
   type BasketLine,
   type PublicShop,
   type Quote,
@@ -191,6 +192,11 @@ export class OrderBook {
     const options = new Map(
       shop.catalog.optionGroups.flatMap((g) => g.options).map((o) => [o.id, o]),
     );
+    const prize = prizeLine(
+      q.lines.filter((l) => l.problems.length === 0),
+      q.discount,
+      shop.storefront.stampCard.reward,
+    );
     for (const [sort, line] of q.lines.entries()) {
       if (line.problems.length > 0) continue;
       const made = ticks.get(line);
@@ -207,6 +213,8 @@ export class OrderBook {
           qty: line.qty,
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
+          // The discount is this line's price, so money back for the others is never too little (T230).
+          isReward: line === prize,
           sort,
           madeAt: made?.at ?? null,
           madeByStaff: made?.by ?? null,

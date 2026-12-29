@@ -5,6 +5,7 @@ import {
   isTransfer,
   paymentAccount,
   PaymentMethodEnum,
+  returnWays,
   type GiveBackCause,
   type OrderPaymentKind,
   type PaymentMethod,
@@ -27,9 +28,9 @@ export interface MoneyIn {
 }
 
 /**
- * The only writer of an order's money (T226): each amount gets its own row, and the order's two copies
- * (`paid_amount`, `refund_amount`) change in the same transaction. The callers hold the order's lock, so two
- * phones never record the same peso twice. A nightly check compares the copies with the rows.
+ * The only writer of an order's money (T226): each amount gets its own row, and the order's three copies
+ * (`paid_amount`, `refund_amount`, `returned_amount`) change in the same transaction. The callers hold the order's
+ * lock, so two phones never record the same peso twice. A nightly check compares the copies with the rows.
  */
 @Injectable()
 export class OrderMoney {
@@ -86,9 +87,12 @@ export class OrderMoney {
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
   }
 
-  /** Change handed back after an edit made a paid order smaller: the order is paid exactly again. */
-  async giveChange(view: OrderView, amount: number): Promise<void> {
-    await this.goesBack(view, amount, 'smaller_order');
+  /**
+   * Change handed back after an edit made a paid order smaller: the order is paid exactly again. `yes` is the
+   * question it was asked with (T230); without one it counts against the person's own limit.
+   */
+  async giveChange(view: OrderView, amount: number, yes: string | null = null): Promise<void> {
+    await this.goesBack(view, amount, 'smaller_order', yes);
     await this.db.tx
       .update(orders)
       .set({ paidAmount: view.row.paidAmount - amount })
@@ -96,15 +100,96 @@ export class OrderMoney {
   }
 
   /** A cancelled order gives back everything that was paid, also change that was still owed. */
-  async refund(view: OrderView, reason: string, at: string): Promise<void> {
-    const paid = view.row.paidAmount;
-    if (paid <= 0) return;
-    await this.goesBack(view, paid, 'cancelled', at);
+  async refund(
+    view: OrderView,
+    reason: string,
+    at: string,
+    yes: string | null = null,
+  ): Promise<void> {
+    if (view.row.paidAmount <= 0) return;
+    await this.goesBack(view, view.row.paidAmount, 'cancelled', yes, at);
+    await this.refunded(view, reason, at);
+  }
+
+  /** Money of a cancelled order that was promised for later, sent now in one go (T230). */
+  async sendRefund(
+    view: OrderView,
+    sent: { reason: string; method: PaymentMethod; at: string; yes: string },
+  ): Promise<void> {
+    await this.write([
+      {
+        orderId: view.id,
+        kind: 'give_back',
+        cause: 'cancelled',
+        method: sent.method,
+        amount: view.row.paidAmount,
+        accountId: await this.accountOf(view, sent.method),
+        at: sent.at,
+        askId: sent.yes,
+      },
+    ]);
+    await this.refunded(view, sent.reason, sent.at);
+  }
+
+  /** Money for items of a finished order (T230). What was paid stays as it was; what came back is kept beside it. */
+  async giveItems(
+    view: OrderView,
+    back: { returnId: string; method: PaymentMethod; amount: number; yes: string | null },
+  ): Promise<void> {
+    if (back.yes === null) await this.limit.check(back.amount);
+    await this.write([
+      {
+        orderId: view.id,
+        kind: 'give_back',
+        cause: 'returned',
+        method: back.method,
+        amount: back.amount,
+        accountId: await this.accountOf(view, back.method),
+        returnId: back.returnId,
+        askId: back.yes,
+      },
+    ]);
+    await this.db.tx
+      .update(orders)
+      .set({ returnedAmount: view.row.returnedAmount + back.amount })
+      .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+  }
+
+  /** The ways this order's money can go back: how it was paid, and cash. */
+  async waysBack(view: OrderView): Promise<PaymentMethod[]> {
+    const rows = await this.rows(view.id);
+    return returnWays(
+      rows.map((r) => ({
+        kind: r.kind === 'payment' ? 'payment' : 'give_back',
+        method: PaymentMethodEnum.parse(r.method),
+      })),
+      { paymentMethod: view.receipt.paymentMethod },
+    );
+  }
+
+  /** The shop's account the customer paid to that way, last; null when they never did. */
+  private async accountOf(view: OrderView, method: PaymentMethod): Promise<string | null> {
+    if (!isTransfer(method)) return null;
+    const rows = await this.rows(view.id);
+    return (
+      rows.filter((r) => r.kind === 'payment' && r.method === method).at(-1)?.accountId ?? null
+    );
+  }
+
+  private rows(orderId: string) {
+    return this.db.tx
+      .select()
+      .from(orderPayments)
+      .where(and(eq(orderPayments.tenantId, this.db.shopId), eq(orderPayments.orderId, orderId)))
+      .orderBy(asc(orderPayments.at));
+  }
+
+  private async refunded(view: OrderView, reason: string, at: string): Promise<void> {
     await this.db.tx
       .update(orders)
       .set({
         paymentStatus: 'refunded',
-        refundAmount: paid,
+        refundAmount: view.row.paidAmount,
         refundReason: reason,
         refundedAt: at,
       })
@@ -116,14 +201,11 @@ export class OrderMoney {
     view: OrderView,
     amount: number,
     cause: GiveBackCause,
+    yes: string | null,
     at?: string,
   ): Promise<void> {
-    await this.limit.check(amount);
-    const rows = await this.db.tx
-      .select()
-      .from(orderPayments)
-      .where(and(eq(orderPayments.tenantId, this.db.shopId), eq(orderPayments.orderId, view.id)))
-      .orderBy(asc(orderPayments.at));
+    if (yes === null) await this.limit.check(amount);
+    const rows = await this.rows(view.id);
     const parts = giveBackParts(
       rows.map((r) => ({
         kind: r.kind === 'payment' ? 'payment' : 'give_back',
@@ -143,13 +225,19 @@ export class OrderMoney {
         method: part.method,
         amount: part.amount,
         accountId: part.accountId,
+        askId: yes,
         ...(at ? { at } : {}),
       })),
     );
   }
 
   private async write(
-    rows: readonly (MoneyIn & { kind: OrderPaymentKind; cause: GiveBackCause | null })[],
+    rows: readonly (MoneyIn & {
+      kind: OrderPaymentKind;
+      cause: GiveBackCause | null;
+      returnId?: string;
+      askId?: string | null;
+    })[],
   ): Promise<void> {
     if (rows.length === 0) return;
     const who = await this.actors.current();
@@ -163,6 +251,8 @@ export class OrderMoney {
         amount: r.amount,
         accountId: paymentAccount(r.method, r.accountId ?? null),
         proofId: r.proofId ?? null,
+        returnId: r.returnId ?? null,
+        askId: r.askId ?? null,
         ...who,
         ...(r.at ? { at: r.at } : {}),
       })),

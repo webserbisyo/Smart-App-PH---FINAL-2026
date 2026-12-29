@@ -6,6 +6,7 @@ import {
   itemLog,
   addOnLog,
   accountLog,
+  askStatus,
   isTransfer,
   manilaDate,
   type AccountLogLine,
@@ -26,6 +27,7 @@ import {
 import type { OwnerTeamAdapter } from '../adapters/types';
 import { mockActor, mockActorAt } from './team-browser';
 import { sampleWho } from './team-sample';
+import { actorFace } from './asks';
 import { paymentsOf } from './order-payments';
 import { addMinutes, memberId, type OrderRecord, type ShopState } from './state';
 
@@ -33,7 +35,7 @@ import { addMinutes, memberId, type OrderRecord, type ShopState } from './state'
 const PAGE = 20;
 
 const GROUP_KINDS: Readonly<Record<Exclude<ActivityGroup, 'all'>, readonly ActivityKind[]>> = {
-  money: ['give_back', 'cancelled', 'account_added', 'account_changed', 'account_removed'],
+  money: ['give_back', 'cancelled', 'asked', 'account_added', 'account_changed', 'account_removed'],
   orders: [
     'cancelled',
     'photo_approved',
@@ -213,7 +215,7 @@ export function sampleLog(s: ShopState, now: Date): void {
   const extra = r.lines[0]?.unitPrice ?? 5000;
   const changed = addMinutes(r.placedAt, 4);
   const by = sampleWho(smaller.slug, smaller.id, 'anyone');
-  const paid = { method: r.paymentMethod, by, photo: false };
+  const paid = { method: r.paymentMethod, by, photo: false, yes: null, back: null };
   smaller.payments = [
     {
       ...paid,
@@ -243,8 +245,11 @@ function linesOf(s: ShopState, opened: string, now: string): ActivityLine[] {
   for (const o of s.orders) {
     const order = { id: o.id, orderNo: o.receipt.orderNo };
     const rows = paymentsOf(o);
+    const asks = (s.asks ?? []).filter((a) => a.input.orderId === o.id);
+    // A cancelled order whose money somebody sent later (T230): the sending is a line of its own.
+    const sentLater = asks.some((a) => a.input.cause === 'cancelled' && a.promisedAt !== null);
     for (const row of rows)
-      if (row.cause === 'smaller_order')
+      if (row.kind === 'give_back' && (row.cause !== 'cancelled' || sentLater))
         out.push({
           id: `give_back-${row.id}`,
           at: row.at,
@@ -253,17 +258,37 @@ function linesOf(s: ShopState, opened: string, now: string): ActivityLine[] {
           order,
           amount: row.amount,
           method: row.method,
+          yes: row.yes,
+          subject:
+            row.back?.items.map((i) => (i.qty > 1 ? `${i.qty} × ${i.name}` : i.name)).join(', ') ??
+            null,
+          why: row.back?.why ?? null,
+        });
+    for (const a of asks)
+      if (a.usedAt === null)
+        out.push({
+          id: `asked-${a.id}`,
+          at: a.askedAt,
+          by: { kind: 'staff', person: a.by },
+          kind: 'asked',
+          order,
+          amount: a.input.amount,
+          status: askStatus({ ...a, answeredAt: a.answer?.at ?? null }, new Date(now)),
+          reply: a.answer?.reply ?? null,
+          answer: a.answer ? actorFace(a.answer.by) : null,
         });
     const cancelled = o.receipt.events.find((e) => e.status === 'cancelled');
+    const gone = rows.find((r) => r.cause === 'cancelled');
     if (cancelled)
       out.push({
         id: `cancelled-${o.id}`,
         at: cancelled.at,
-        by: rows.find((r) => r.cause === 'cancelled')?.by ?? who(cancelled.at, o.id, 'manager'),
+        by: (sentLater ? null : gone?.by) ?? who(cancelled.at, o.id, 'manager'),
         kind: 'cancelled',
         order,
-        amount: o.receipt.refund?.amount ?? 0,
+        amount: sentLater ? 0 : (o.receipt.refund?.amount ?? 0),
         note: o.receipt.cancelReason,
+        yes: sentLater ? null : (gone?.yes ?? null),
       });
     for (const p of o.proofs) {
       if (p.status === 'pending') continue;

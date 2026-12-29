@@ -4,6 +4,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { ActivityModule } from './activity/activity.module.js';
+import { AsksModule } from './asks/asks.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BoardModule } from './board/board.module.js';
@@ -72,6 +73,7 @@ import { TeamModule } from './team/team.module.js';
     EditorModule,
     CatalogModule,
     OrdersModule,
+    AsksModule,
     BoardModule,
     OfflineModule,
     PublicModule,

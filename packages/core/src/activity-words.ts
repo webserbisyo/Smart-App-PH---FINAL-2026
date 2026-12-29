@@ -123,6 +123,7 @@ export const orderPaymentWords = {
   cause: {
     smaller_order: 'The order got smaller',
     cancelled: 'The order was cancelled',
+    returned: 'Items came back',
   } satisfies Record<GiveBackCause, string>,
   gaveBack: 'Given back',
 } as const;

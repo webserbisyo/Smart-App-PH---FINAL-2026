@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ActivityLineSchema,
   ActivityTodaySchema,
+  ASK_ENDS_MINUTES,
   manilaDate,
   type ActivityGroup,
   type ActivityLine,
@@ -24,6 +25,7 @@ const PAGE = 40;
 const SOURCES = [
   'give_back',
   'cancelled',
+  'asked',
   'photo',
   'stamps',
   'prize',
@@ -38,7 +40,7 @@ type Source = (typeof SOURCES)[number];
 
 const GROUPS: Readonly<Record<ActivityGroup, readonly Source[]>> = {
   all: SOURCES,
-  money: ['give_back', 'cancelled', 'log_account'],
+  money: ['give_back', 'cancelled', 'asked', 'log_account'],
   orders: ['cancelled', 'photo', 'log_order', 'log_shop'],
   members: ['stamps', 'prize', 'member'],
   menu: ['log_menu'],
@@ -70,6 +72,8 @@ const RowSchema = z.object({
   after: z.number().nullable(),
   reason: z.string().nullable(),
   note: z.string().nullable(),
+  // The second person (T230): who said yes, or no.
+  yes_id: z.string().nullable(),
 });
 type Row = z.infer<typeof RowSchema>;
 
@@ -112,16 +116,16 @@ export class ActivityReader {
         select id from public.staff where tenant_id = ${this.db.shopId}::uuid and role = 'owner'
       )
       select source, id, to_char(at at time zone 'UTC', ${TIME}) as at, who, staff_id, what, ref_id, ref_no, subject, method,
-        amount, before, after, reason, note
+        amount, before, after, reason, note, yes_id
       from (${sql.join(parts, sql` union all `)}) lines
       order by lines.at desc, lines.rank, lines.id desc
       limit ${PAGE + 1}`);
     const rows = z.array(RowSchema).parse(result.rows);
     const shown = rows.slice(0, PAGE);
     const last = shown.at(-1);
-    const people = await this.faces.byId(shown.map((row) => row.staff_id));
+    const people = await this.faces.byId(shown.flatMap((row) => [row.staff_id, row.yes_id]));
     return {
-      lines: shown.map((row) => lineOf(row, people.get(row.staff_id ?? ''))),
+      lines: shown.map((row) => lineOf(row, people)),
       next:
         rows.length > PAGE && last
           ? writeCursor({ at: last.at, source: last.source, id: last.id })
@@ -144,20 +148,20 @@ export class ActivityReader {
     const shop = this.db.shopId;
     const result = await this.db.tx.execute(sql`
       with money as (
-        select cause, sum(amount)::integer as amount, count(distinct order_id)::integer as times
+        select cause = 'cancelled' as cancelled, sum(amount)::integer as amount, count(distinct order_id)::integer as times
         from public.order_payments
         where tenant_id = ${shop}::uuid and at >= ${start}::timestamptz and kind = 'give_back'
-        group by cause
+        group by 1
       ), stamps as (
         select e.delta from public.stamp_entries e
         where e.tenant_id = ${shop}::uuid and e.created_at >= ${start}::timestamptz and e.kind = 'given'
           and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
       )
       select
-        coalesce((select amount from money where cause = 'smaller_order'), 0) as "gaveBack",
-        coalesce((select times from money where cause = 'smaller_order'), 0) as "gaveBackTimes",
-        coalesce((select amount from money where cause = 'cancelled'), 0) as cancelled,
-        coalesce((select times from money where cause = 'cancelled'), 0) as "cancelledTimes",
+        coalesce((select amount from money where not cancelled), 0) as "gaveBack",
+        coalesce((select times from money where not cancelled), 0) as "gaveBackTimes",
+        coalesce((select amount from money where cancelled), 0) as cancelled,
+        coalesce((select times from money where cancelled), 0) as "cancelledTimes",
         coalesce((select sum(delta) from stamps), 0)::integer as "stampsByHand"`);
     return ActivityTodaySchema.parse({ ...result.rows[0], people: await this.partsToday(start) });
   }
@@ -249,22 +253,54 @@ export class ActivityReader {
       sql.raw(columns.map((c) => `null::${NULLS[c] ?? 'text'} as ${c}`).join(', '));
     switch (source) {
       case 'give_back':
+        // Change after an order got smaller, items that came back, and a cancelled order's money that was sent later.
         return {
           rows: sql`select p.id, p.at, ${byStaff('p')}, 'give_back' as what, o.id as ref_id,
-              o.order_no as ref_no, null::text as subject, p.method, p.amount, ${none('before', 'after', 'reason', 'note')}
+              o.order_no as ref_no,
+              (select string_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || i.name, ', ' order by i.sort, i.id)
+                from public.order_return_lines l join public.order_lines i on i.id = l.line_id
+                where l.return_id = p.return_id) as subject,
+              p.method, p.amount, ${none('before', 'after')}, r.why as reason, null::text as note, a.answered_by as yes_id
             from public.order_payments p
             join public.orders o on o.tenant_id = p.tenant_id and o.id = p.order_id
-            where p.tenant_id = ${shop} and p.cause = 'smaller_order'`,
+            left join public.order_returns r on r.id = p.return_id
+            left join public.asks a on a.id = p.ask_id
+            where p.tenant_id = ${shop} and p.kind = 'give_back'
+              and (p.cause <> 'cancelled' or a.promised_at is not null)`,
         };
       case 'cancelled':
         return {
           rows: sql`select e.id, e.at, ${byStaff('e')}, 'cancelled' as what, o.id as ref_id,
               o.order_no as ref_no, null::text as subject, null::text as method,
-              coalesce(o.refund_amount, 0) as amount, ${none('before', 'after', 'reason')}, o.cancel_reason as note
+              coalesce(back.amount, 0)::integer as amount, ${none('before', 'after', 'reason')}, o.cancel_reason as note,
+              back.yes_id
             from public.order_events e
             join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
+            -- The money that went back with it; what is sent another day is a line of its own.
+            cross join lateral (
+              select sum(p.amount) as amount, (array_agg(a.answered_by))[1] as yes_id
+              from public.order_payments p
+              left join public.asks a on a.id = p.ask_id
+              where p.order_id = o.id and p.cause = 'cancelled' and a.promised_at is null
+            ) back
             where e.tenant_id = ${shop} and e.status = 'cancelled' and e.undone_at is null
-              and e.by in ('shop', 'support') ${moneyOnly ? sql`and o.refund_amount > 0` : sql``}`,
+              and e.by in ('shop', 'support') ${moneyOnly ? sql`and back.amount > 0` : sql``}`,
+        };
+      case 'asked':
+        // Questions no money followed. The same times as askStatus in core.
+        return {
+          rows: sql`select a.id, a.asked_at as at, 'shop' as who, a.asked_by as staff_id, 'asked' as what, o.id as ref_id,
+              o.order_no as ref_no, null::text as subject, null::text as method, a.amount, ${none('before', 'after')},
+              case
+                when a.promised_at is not null then case a.state when 'waiting' then 'promised' else 'refused' end
+                when a.state in ('waiting', 'yes')
+                  and coalesce(a.answered_at, a.asked_at) <= now() - make_interval(mins => ${ASK_ENDS_MINUTES}) then 'ended'
+                else a.state
+              end as reason,
+              a.reply as note, a.answered_by as yes_id
+            from public.asks a
+            join public.orders o on o.tenant_id = a.tenant_id and o.id = a.order_id
+            where a.tenant_id = ${shop} and a.used_at is null`,
         };
       case 'photo':
         return {
@@ -272,7 +308,7 @@ export class ActivityReader {
               case p.status when 'approved' then 'photo_approved' else 'photo_refused' end as what,
               o.id as ref_id, o.order_no as ref_no, null::text as subject, null::text as method,
               (select m.amount from public.order_payments m where m.proof_id = p.id) as amount,
-              ${none('before', 'after', 'reason')}, p.reject_reason as note
+              ${none('before', 'after', 'reason')}, p.reject_reason as note, ${NOBODY}
             from public.payment_proofs p
             join public.orders o on o.tenant_id = p.tenant_id and o.id = p.order_id
             where p.tenant_id = ${shop} and p.decided_at is not null and p.status in ('approved', 'rejected')`,
@@ -282,7 +318,7 @@ export class ActivityReader {
           rows: sql`select s.id, s.created_at as at, ${byLogin('s.by_user_id', 's.staff_id')},
               case s.kind when 'undone' then 'stamps_undone' when 'used' then 'prize_given' else 'stamps' end as what,
               m.id as ref_id, null::integer as ref_no, m.name as subject, null::text as method, s.delta as amount,
-              ${none('before', 'after')}, s.reason_category as reason, s.private_note as note
+              ${none('before', 'after')}, s.reason_category as reason, s.private_note as note, ${NOBODY}
             from public.stamp_entries s
             join public.members m on m.tenant_id = s.tenant_id and m.id = s.member_id
             where s.tenant_id = ${shop}
@@ -292,7 +328,7 @@ export class ActivityReader {
         return {
           rows: sql`select c.id, c.given_at as at, ${byLogin('c.given_by', 'c.given_by_staff')}, 'prize_given' as what,
               m.id as ref_id, null::integer as ref_no, m.name as subject, ${none('method', 'amount', 'before', 'after', 'reason')},
-              c.title as note
+              c.title as note, ${NOBODY}
             from public.reward_claims c
             join public.members m on m.tenant_id = c.tenant_id and m.id = c.member_id
             where c.tenant_id = ${shop} and c.given_at is not null`,
@@ -304,7 +340,7 @@ export class ActivityReader {
               ${byLogin('c.by_user_id', 'c.staff_id')}, 'member_changed' as what,
               case when count(*) = 1 then (array_agg(m.id))[1] end as ref_id, null::integer as ref_no,
               case when count(*) = 1 then min(m.name) end as subject, null::text as method,
-              count(*)::integer as amount, ${none('before', 'after')}, c.what as reason, null::text as note
+              count(*)::integer as amount, ${none('before', 'after')}, c.what as reason, null::text as note, ${NOBODY}
             from public.member_changes c
             join public.members m on m.tenant_id = c.tenant_id and m.id = c.member_id
             where c.tenant_id = ${shop} and c.by_kind = 'shop' and c.what <> 'own_pin'
@@ -314,7 +350,7 @@ export class ActivityReader {
         return {
           rows: sql`select l.id, l.at, ${byStaff('l')}, l.action as what, o.id as ref_id,
               o.order_no as ref_no, ${none('subject', 'method', 'amount')}, l.amount_before as before,
-              l.amount_after as after, ${none('reason', 'note')}
+              l.amount_after as after, ${none('reason', 'note')}, ${NOBODY}
             from public.shop_log l
             join public.orders o on o.tenant_id = l.tenant_id and o.id = l.order_id
             where l.tenant_id = ${shop} and l.action = 'order_changed'`,
@@ -326,13 +362,16 @@ export class ActivityReader {
         return {
           rows: sql`select l.id, l.at, ${byStaff('l')}, l.action as what, l.item_id as ref_id,
               null::integer as ref_no, l.subject, ${none('method', 'amount')}, l.amount_before as before,
-              l.amount_after as after, ${none('reason', 'note')}
+              l.amount_after as after, ${none('reason', 'note')}, ${NOBODY}
             from public.shop_log l
             where l.tenant_id = ${shop} and l.action in ${LOG_ACTIONS[source]}`,
         };
     }
   }
 }
+
+// Nobody had to say yes to it.
+const NOBODY = sql`null::uuid as yes_id`;
 
 const LOG_ACTIONS = {
   log_menu: sql`('price_changed', 'item_sold_out', 'item_back')`,
@@ -349,13 +388,14 @@ const NULLS: Readonly<Record<string, string>> = {
 };
 
 /** The row in the words of the contract; the schema checks every part. */
-function lineOf(row: Row, person: StaffFaceData | undefined): ActivityLine {
+function lineOf(row: Row, people: ReadonlyMap<string, StaffFaceData>): ActivityLine {
+  const yes = row.yes_id === null ? null : actorOf(false, people.get(row.yes_id));
   const order = { id: row.ref_id, orderNo: row.ref_no };
   const member = row.ref_id === null ? null : { id: row.ref_id, name: row.subject };
   return ActivityLineSchema.parse({
     id: `${row.source}-${row.id}`,
     at: row.at,
-    by: actorOf(row.who === 'support', person),
+    by: actorOf(row.who === 'support', people.get(row.staff_id ?? '')),
     kind: row.what,
     order,
     member,
@@ -368,7 +408,12 @@ function lineOf(row: Row, person: StaffFaceData | undefined): ActivityLine {
     after: row.after,
     reason: row.reason,
     what: row.reason,
+    why: row.reason,
+    status: row.reason,
     note: row.note,
+    reply: row.note,
+    yes,
+    answer: yes,
     limit: row.subject,
   });
 }

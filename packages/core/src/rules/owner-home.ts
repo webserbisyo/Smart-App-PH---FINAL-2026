@@ -43,6 +43,7 @@ import {
   statusStage,
 } from './order-rules.js';
 import { balanceWay } from './downpayment.js';
+import { soldFor } from './order-money.js';
 import { ticketTime } from './order-timing.js';
 import { ordersWords, words } from '../words.js';
 import { addDays, clockMinutes, manilaDate, manilaParts, weekdayOf } from './time.js';
@@ -86,12 +87,12 @@ export function countsAsSale(order: SaleCheck, now: string | Date): boolean {
   return !payWindowOver(order, now);
 }
 
-/** The Orders list footer and Home's Sales: one total for one list of orders (H2). */
+/** The Orders list footer and Home's Sales: one total for one list of orders (H2), less what came back (T230). */
 export function salesTotal(
-  orders: readonly (SaleCheck & { total: number })[],
+  orders: readonly (SaleCheck & { total: number; returnedAmount: number })[],
   now: string | Date,
 ): number {
-  return orders.reduce((sum, o) => (countsAsSale(o, now) ? sum + o.total : sum), 0);
+  return orders.reduce((sum, o) => (countsAsSale(o, now) ? sum + soldFor(o) : sum), 0);
 }
 
 /** The customer sent a transfer and the proof needs the owner's look ("To check"). */
@@ -255,7 +256,10 @@ export interface HomeSaleLine {
 /** One counted order (H2), as Home reads it. It counts on the day it is due (T194), the same day the List shows it. */
 export interface HomeSale {
   dueAt: string;
+  // What it sold for: the order's total less the items that came back (T230). So are the lines.
   total: number;
+  // The money for those items, from the place it left; that place holds less now.
+  returned: readonly { method: PaymentMethod; accountId: string | null; amount: number }[];
   type: OrderType;
   method: PaymentMethod;
   // Paid, a photo to check, or not paid yet (T84).
@@ -782,11 +786,13 @@ function partOf(s: HomeSale): MoneyPart {
 
 /** T195: a GCash downpayment and cash for the rest sit in two places, so an order can have two parts. */
 function partsOf(s: HomeSale): (MoneyPart & Pick<HomeSale, 'method' | 'accountId'>)[] {
-  const all = partOf(s);
-  if (s.downpayment === null || s.downpayment >= s.total)
+  // The money came in for the whole order first; what went back left from its own place.
+  const total = s.total + s.returned.reduce((n, r) => n + r.amount, 0);
+  const all = partOf({ ...s, total });
+  if (s.downpayment === null || s.downpayment >= total)
     return [{ ...all, method: s.method, accountId: s.accountId }];
   const first = s.downpayment;
-  const rest = s.total - first;
+  const rest = total - first;
   const paidFirst = Math.min(all.paid, first);
   const paidRest = all.paid - paidFirst;
   return [
@@ -807,6 +813,35 @@ function partsOf(s: HomeSale): (MoneyPart & Pick<HomeSale, 'method' | 'accountId
       notPaid: rest - paidRest,
     },
   ];
+}
+
+const NOTHING: MoneyPart = { sales: 0, paid: 0, toCheck: 0, notPaid: 0 };
+
+function sumOf(a: MoneyPart, b: MoneyPart): MoneyPart {
+  return {
+    sales: a.sales + b.sales,
+    paid: a.paid + b.paid,
+    toCheck: a.toCheck + b.toCheck,
+    notPaid: a.notPaid + b.notPaid,
+  };
+}
+
+/**
+ * A place never shows less than nothing: cash given back for an order paid by GCash, on a day without enough cash
+ * sales, came out of money from another day, so it comes off the place that took the most. The total stays right.
+ */
+function evenOut(places: readonly Split[]): void {
+  for (const short of places) {
+    while (short.paid < 0) {
+      const most = places.reduce((a, b) => (b.paid > a.paid ? b : a), short);
+      if (most.paid <= 0) return;
+      const move = Math.min(most.paid, -short.paid);
+      most.paid -= move;
+      most.sales -= move;
+      short.paid += move;
+      short.sales += move;
+    }
+  }
 }
 
 function addPart(m: Split, part: MoneyPart): void {
@@ -863,21 +898,29 @@ export function moneyOf(sales: readonly HomeSale[], accounts: readonly HomeAccou
         : accounts.some((a) => a.id === s.accountId && a.method === s.method)
           ? s.accountId
           : null;
+  const splitOf = (key: string | null): Split =>
+    (key === null ? undefined : splits.get(key)) ?? (other ??= emptySplit());
   for (const s of sales) {
-    const whole = partOf(s);
-    addPart(total, whole);
+    addPart(total, partOf(s));
     const parts = partsOf(s).map((part) => ({ part, key: placeOf(part) }));
+    const own = parts[0]?.key ?? null;
     // Both halves in one place are one order there, not two.
-    const same = parts.every((p) => p.key === parts[0]?.key);
-    for (const { part, key } of same ? [{ part: whole, key: parts[0]?.key ?? null }] : parts) {
-      const split = key === null ? undefined : splits.get(key);
-      if (split) addPart(split, part);
-      else {
-        other ??= emptySplit();
-        addPart(other, part);
-      }
+    if (parts.every((p) => p.key === own))
+      addPart(
+        splitOf(own),
+        parts.reduce((sum, { part }) => sumOf(sum, part), NOTHING),
+      );
+    else for (const { part, key } of parts) addPart(splitOf(key), part);
+    // Money for items that came back left the place it was given from (T230): a shop that takes no cash has no
+    // drawer to take it from, so there it comes off the order's own place.
+    for (const back of s.returned) {
+      const key = placeOf(back);
+      const from = splitOf(key === 'drawer' && !splits.has('drawer') ? own : key);
+      from.sales -= back.amount;
+      from.paid -= back.amount;
     }
   }
+  evenOut([...splits.values(), ...(other ? [other] : [])]);
 
   const places: HomePlace[] = own.map((d, slot) => ({
     ...d,

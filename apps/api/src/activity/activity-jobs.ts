@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { planEmailWords } from '@smartapp/core';
+import { planEmailWords, SEND_TO_KEEP_DAYS } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../db/db.service.js';
@@ -17,7 +17,8 @@ const CountSchema = z.array(z.object({ n: z.coerce.number() }));
  * - 3:50 AM Manila: an order's paid and refunded amounts must equal its payment rows. Money taken by an older
  *   copy of the API while a new one went live has no row yet; it is copied. Anything still different is a bug,
  *   so the founder gets an email. Only a count is logged, never an order or a customer.
- * - 3:55 AM Manila: activity lines older than a year are deleted.
+ * - 3:55 AM Manila: activity lines older than a year are deleted, and the number a customer left for money we owed
+ *   them (T230) 30 days after it was sent or refused.
  */
 @Injectable()
 export class ActivityJobs {
@@ -56,6 +57,10 @@ export class ActivityJobs {
       await this.db.tx.execute(
         sql`delete from public.shop_log where at < now() - make_interval(months => ${LOG_KEEP_MONTHS})`,
       );
+      await this.db.tx.execute(sql`
+        update public.asks set send_to = null
+        where send_to is not null and state <> 'waiting'
+          and answered_at < now() - make_interval(days => ${SEND_TO_KEEP_DAYS})`);
     });
   }
 }

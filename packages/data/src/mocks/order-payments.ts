@@ -1,5 +1,5 @@
 // The rows behind an order's money on sample data (T226): the same rows NestJS keeps in order_payments.
-import type { GiveBackCause, OrderPayment, PaymentMethod } from '@smartapp/core';
+import type { Actor, GiveBackCause, OrderPayment, PaymentMethod } from '@smartapp/core';
 import { giveBackParts, isTransfer } from '@smartapp/core';
 import { paidOf, type OrderRecord } from './state';
 import { mockActor } from './team-browser';
@@ -26,6 +26,8 @@ export function paymentsOf(o: OrderRecord): OrderPayment[] {
       at: photo?.uploadedAt ?? (isTransfer(r.paymentMethod) ? null : done?.at) ?? r.placedAt,
       by: sampleWho(o.slug, o.id, photo ? 'manager' : 'anyone'),
       photo: photo !== undefined,
+      yes: null,
+      back: null,
     });
   }
   if (r.refund)
@@ -38,6 +40,8 @@ export function paymentsOf(o: OrderRecord): OrderPayment[] {
       at: r.refund.at,
       by: sampleWho(o.slug, o.id, 'manager'),
       photo: false,
+      yes: null,
+      back: null,
     });
   return rows;
 }
@@ -59,21 +63,32 @@ export function addPayment(
       at: row.at,
       by: mockActor(),
       photo: row.photo ?? false,
+      yes: null,
+      back: null,
     },
   ];
 }
 
-/** Money that goes back, the way it came. Call it before the order's own numbers change. */
+/** Money that goes back, the way it came, or the one way somebody picked (T230). Call it before the order changes. */
 export function addGiveBack(
   o: OrderRecord,
-  row: { cause: GiveBackCause; amount: number; at: string },
+  row: {
+    cause: GiveBackCause;
+    amount: number;
+    at: string;
+    method?: PaymentMethod;
+    yes?: Actor | null;
+    back?: OrderPayment['back'];
+  },
 ): void {
   const rows = paymentsOf(o);
-  const parts = giveBackParts(
-    rows.map((r) => ({ ...r, accountId: null })),
-    row.amount,
-    o.receipt,
-  );
+  const parts = row.method
+    ? [{ method: row.method, amount: row.amount }]
+    : giveBackParts(
+        rows.map((r) => ({ ...r, accountId: null })),
+        row.amount,
+        o.receipt,
+      );
   o.payments = [
     ...rows,
     ...parts.map((p, i) => ({
@@ -85,6 +100,8 @@ export function addGiveBack(
       at: row.at,
       by: mockActor(),
       photo: false,
+      yes: row.yes ?? null,
+      back: row.back ?? null,
     })),
   ];
 }

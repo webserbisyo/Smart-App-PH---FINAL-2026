@@ -1,5 +1,6 @@
 // Mock server state and the one builder that turns basket lines into an order record.
 import {
+  prizeLine,
   formatPeso,
   isTransfer,
   paymentAccountFor,
@@ -39,6 +40,7 @@ import {
   dueTimes,
   pickupCode,
 } from '@smartapp/core';
+import type { AskRecord, ReturnRecord } from './asks';
 import type { ShopLogEntry } from './team';
 
 export interface OrderRecord {
@@ -71,7 +73,18 @@ export interface OrderRecord {
   payments?: OrderPayment[] | undefined;
   // The kitchen's tick on each line, in the order of the receipt's lines (T228).
   made?: (Tick | null)[] | undefined;
+  // Items that came back and were paid for (T230).
+  returns?: ReturnRecord[] | undefined;
 }
+
+/** A line's id: the same on the kitchen's screen and in the order. */
+export const lineIdOf = (o: OrderRecord, index: number) => `${o.id}:${o.version ?? 1}:${index}`;
+
+/** The line whose one piece was the member's free prize. */
+export const prizeLineOf = (s: ShopState, { receipt: r }: OrderRecord): ReceiptLine | undefined =>
+  r.rewardTitle === null
+    ? undefined
+    : prizeLine(r.lines, r.totals.discount, s.shop.storefront.stampCard.reward);
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */
 export function paidOf(o: Pick<OrderRecord, 'paidAmount' | 'receipt'>): number {
@@ -179,6 +192,8 @@ export interface ShopState {
   variantTemplates?: VariantTemplate[];
   // What only the shop's log keeps (T226): menu, ways to pay and changed orders.
   log?: ShopLogEntry[];
+  // Questions for big money, and money promised for later (T230).
+  asks?: AskRecord[];
 }
 
 export interface CodeRecord {
@@ -423,6 +438,7 @@ export function buildOrder(shop: PublicShop, spec: OrderSpec): OrderRecord {
     downpayment: spec.downpayment ?? null,
     balanceMethod: null,
     rewardTitle: spec.rewardTitle ?? null,
+    returnedAmount: 0,
     payment: isTransfer(spec.paymentMethod)
       ? {
           method: spec.paymentMethod,

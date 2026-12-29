@@ -48,7 +48,7 @@ export interface HomeMockDeps {
 
 const UPCOMING_MAX = 5;
 
-const STAMP_KINDS = new Set(['earned', 'given']);
+const STAMP_KINDS = new Set(['earned', 'given', 'reversed']);
 
 function homeItems(shop: PublicShop, now: Date): HomeItem[] {
   return shop.catalog.items.map((i) => ({
@@ -76,7 +76,7 @@ function membersToday(
   for (const m of s.members) {
     for (const e of m.ledger) {
       if ((e.undone ?? false) || !isToday(e.at)) continue;
-      if (STAMP_KINDS.has(e.kind) && e.delta > 0) stamps += e.delta;
+      if (STAMP_KINDS.has(e.kind)) stamps += e.delta;
       if (e.kind === 'used') rewardsUsed += 1;
     }
     for (const c of m.claims)
@@ -87,7 +87,7 @@ function membersToday(
   return {
     cardOn: shop.storefront.stampCard.status !== 'off',
     joined: s.members.filter((m) => isToday(m.joinedAt)).length,
-    stamps,
+    stamps: Math.max(0, stamps),
     rewardsUsed,
     ready: overview.counts.ready ?? 0,
     prizesToGive: overview.prizesToGive,
@@ -104,7 +104,9 @@ export function createHomeMock(deps: HomeMockDeps): {
   const cache = new Map<string, HomeSale[]>();
 
   function history(s: ShopState, shop: PublicShop, now: Date): HomeSale[] {
-    const key = `${shop.storefront.slug}|${manilaDate(now)}`;
+    // Items of an earlier day's order can still come back (T230).
+    const returned = s.orders.reduce((n, o) => n + o.receipt.returnedAmount, 0);
+    const key = `${shop.storefront.slug}|${manilaDate(now)}|${returned}`;
     let past = cache.get(key);
     if (!past) {
       past = pastSales(s, shop, deps.seed, now);

@@ -41,6 +41,9 @@ export const MOCK_PLAN_STATES = [
   'pro-leaving',
 ] as const;
 export const MOCK_STORAGE_STATES = ['default', 'full'] as const;
+// Who answers a cashier's question on sample data (T230): the manager after a few seconds, with a no, or nobody.
+// `waiting`: a question waits for the owner right now.
+export const MOCK_ASK_STATES = ['yes', 'no', 'quiet', 'waiting'] as const;
 export const DEMO_CUSTOMER_STATES = [
   'guest',
   'member',
@@ -70,6 +73,7 @@ export const MockScenarioSchema = z.object({
   stage: z.enum(['live', 'setting_up', 'asked']).default('live'),
   // Offline New order is on for the sample shop (T180), so its screens can be seen on sample data.
   offlineSales: z.boolean().default(false),
+  ask: z.enum(MOCK_ASK_STATES).default('yes'),
 });
 export type MockScenario = z.infer<typeof MockScenarioSchema>;
 
@@ -88,6 +92,7 @@ export const DEFAULT_SCENARIO: MockScenario = {
   exportFails: false,
   stage: 'live',
   offlineSales: false,
+  ask: 'yes',
 };
 
 let current: MockScenario = DEFAULT_SCENARIO;

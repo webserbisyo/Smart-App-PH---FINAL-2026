@@ -1,5 +1,5 @@
-// The rows behind an order's money (T226): one for each amount that came in or went back. The order keeps two
-// copies (paid so far, given back) for its lists; these rules say what the rows add up to.
+// The rows behind an order's money (T226): one for each amount that came in or went back. The order keeps three
+// copies (paid so far, refunded, given back for items) for its lists; these rules say what the rows add up to.
 import type { GiveBackCause, OrderPaymentKind, PaymentMethod } from '../schemas/enums.js';
 import { isTransfer } from './order-rules.js';
 
@@ -13,19 +13,27 @@ export interface MoneyRow {
   accountId: string | null;
 }
 
-/** What the rows say was paid so far, and what went back when the order was cancelled. */
+/** What the rows say was paid so far, what went back with a cancel, and what went back for returned items. */
 export function paidFromRows(rows: readonly Pick<MoneyRow, 'kind' | 'cause' | 'amount'>[]): {
   paid: number;
   refunded: number;
+  returned: number;
 } {
   let paid = 0;
   let refunded = 0;
+  let returned = 0;
   for (const row of rows) {
     if (row.kind === 'payment') paid += row.amount;
     else if (row.cause === 'cancelled') refunded += row.amount;
+    else if (row.cause === 'returned') returned += row.amount;
     else paid -= row.amount;
   }
-  return { paid, refunded };
+  return { paid, refunded, returned };
+}
+
+/** What an order sold for: items that came back are no sale (T230). */
+export function soldFor(order: { total: number; returnedAmount: number }): number {
+  return order.total - order.returnedAmount;
 }
 
 export interface MoneyPart {

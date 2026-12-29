@@ -321,7 +321,7 @@ export class ExportsService {
             concat_ws(', ', nullif(o.house_no, ''), nullif(o.floor, ''), nullif(o.address_line, ''),
               nullif(o.landmark, '')) as address,
             o.subtotal, o.discount, o.delivery_fee, o.total, o.payment_method, o.payment_status,
-            o.paid_amount, o.refund_amount, o.note, o.reward_title, coalesce(i.items, '') as items
+            o.paid_amount, coalesce(o.refund_amount, nullif(o.returned_amount, 0)) as refund_amount, o.note, o.reward_title, coalesce(i.items, '') as items
           from public.orders o
           left join items i on i.order_id = o.id
           left join public.members m on m.tenant_id = o.tenant_id and m.id = o.member_id

@@ -19,7 +19,7 @@ import {
   type PlanTier,
 } from '@smartapp/core';
 import type { OwnerBoardAdapter } from '../adapters/types';
-import type { OrderRecord, ShopState } from './state';
+import { lineIdOf, type OrderRecord, type ShopState } from './state';
 import { mockTeamBrowser } from './team-browser';
 
 export interface BoardMockDeps {
@@ -39,7 +39,6 @@ export interface BoardMockDeps {
 }
 
 const MAKING: readonly OrderStatus[] = ['placed', 'preparing', 'ready'];
-const lineId = (o: OrderRecord, index: number) => `${o.id}:${o.version ?? 1}:${index}`;
 const eventAt = (o: OrderRecord, status: OrderStatus) =>
   o.receipt.events.filter((e) => e.status === status).at(-1)?.at ?? null;
 
@@ -85,7 +84,7 @@ export function createBoardMock(deps: BoardMockDeps): OwnerBoardAdapter {
             changedAt: o.editedAt ?? null,
             note: o.receipt.note ?? '',
             lines: o.receipt.lines.map((l, i) => ({
-              id: lineId(o, i),
+              id: lineIdOf(o, i),
               itemId: l.itemId,
               name: l.name,
               variantLabel: l.variantLabel,
@@ -144,9 +143,9 @@ export function createBoardMock(deps: BoardMockDeps): OwnerBoardAdapter {
       withShop('orders', (s) => {
         const { made } = LineMadeInputSchema.parse(input);
         const order =
-          s.orders.find((o) => o.receipt.lines.some((_, i) => lineId(o, i) === id)) ??
+          s.orders.find((o) => o.receipt.lines.some((_, i) => lineIdOf(o, i) === id)) ??
           deps.fail('not_found', 404);
-        tick(making(s, order.id), (i) => lineId(order, i) === id, made);
+        tick(making(s, order.id), (i) => lineIdOf(order, i) === id, made);
         deps.persist();
         return board(s);
       }),

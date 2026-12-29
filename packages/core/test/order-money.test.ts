@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { giveBackParts, paidFromRows, paymentAccount, type MoneyRow } from '../src/index.js';
+import {
+  giveBackParts,
+  paidFromRows,
+  paymentAccount,
+  soldFor,
+  type MoneyRow,
+} from '../src/index.js';
 
 const row = (over: Partial<MoneyRow> & Pick<MoneyRow, 'method' | 'amount'>): MoneyRow => ({
   kind: 'payment',
@@ -16,7 +22,7 @@ describe('what the rows of an order add up to (T226)', () => {
       row({ method: 'gcash', amount: 10000 }),
       row({ kind: 'give_back', cause: 'smaller_order', method: 'gcash', amount: 5000 }),
     ];
-    expect(paidFromRows(rows)).toEqual({ paid: 25000, refunded: 0 });
+    expect(paidFromRows(rows)).toEqual({ paid: 25000, refunded: 0, returned: 0 });
   });
 
   it('keeps what was paid and shows the refund of a cancelled order beside it', () => {
@@ -24,11 +30,20 @@ describe('what the rows of an order add up to (T226)', () => {
       row({ method: 'cash', amount: 20000 }),
       row({ kind: 'give_back', cause: 'cancelled', method: 'cash', amount: 20000 }),
     ];
-    expect(paidFromRows(rows)).toEqual({ paid: 20000, refunded: 20000 });
+    expect(paidFromRows(rows)).toEqual({ paid: 20000, refunded: 20000, returned: 0 });
+  });
+
+  it('keeps what was paid beside the money for items that came back (T230)', () => {
+    const rows = [
+      row({ method: 'gcash', amount: 50000 }),
+      row({ kind: 'give_back', cause: 'returned', method: 'cash', amount: 15000 }),
+    ];
+    expect(paidFromRows(rows)).toEqual({ paid: 50000, refunded: 0, returned: 15000 });
+    expect(soldFor({ total: 50000, returnedAmount: 15000 })).toBe(35000);
   });
 
   it('is zero without rows', () => {
-    expect(paidFromRows([])).toEqual({ paid: 0, refunded: 0 });
+    expect(paidFromRows([])).toEqual({ paid: 0, refunded: 0, returned: 0 });
   });
 });
 

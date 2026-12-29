@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { pushWords, type OrderStatus, type OrderType } from '@smartapp/core';
+import { ASK_ENDS_MINUTES, pushWords, type OrderStatus, type OrderType } from '@smartapp/core';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../db/db.service.js';
@@ -31,7 +31,13 @@ export interface PushOrder {
 }
 
 type PushKind =
-  'order_status' | 'owner_new_order' | 'owner_payment' | 'stamp_added' | 'reward_ready';
+  | 'order_status'
+  | 'owner_new_order'
+  | 'owner_payment'
+  | 'owner_ask'
+  | 'stamp_added'
+  | 'reward_ready'
+  | 'money_back';
 
 const IdsSchema = z.array(z.object({ id: z.string() }));
 
@@ -97,6 +103,23 @@ export class PushOutbox {
   }
 
   /**
+   * Money went back for a finished or cancelled order, or is promised (T230). The customer hears it at once: money
+   * that never reached them can't stay between the counter and the drawer.
+   */
+  async moneyBack(order: PushOrder, body: string, about: string): Promise<void> {
+    await this.toCustomer(order, body, `money:${about}`, undefined, 'money_back', about);
+  }
+
+  /** "Ana asks: give back 350 pesos?" to every device the owner turned on (T230); how many it went to. */
+  async ask(
+    order: PushOrder,
+    words: { title: string; body: string },
+    askId: string,
+  ): Promise<number> {
+    return this.ring('owner_ask', order, words, `ask:${askId}`, ASK_ENDS_MINUTES * 60);
+  }
+
+  /**
    * A new storefront order or a payment photo to check, to every device the shop's owner turned on (Q2).
    * `holdUntil`: an order placed while the shop is closed waits for the opening (T129), so the owner's
    * phone doesn't buzz at 1:30 AM; it still lives an hour after it is sent.
@@ -108,8 +131,18 @@ export class PushOutbox {
     holdUntil: string | null = null,
   ): Promise<void> {
     const heldMs = holdUntil ? Math.max(0, new Date(holdUntil).getTime() - Date.now()) : 0;
-    const ttl = HOUR + Math.ceil(heldMs / 1000);
     const words = kind === 'owner_new_order' ? ownerNewOrder(order) : ownerPayment(order);
+    await this.ring(kind, order, words, key, HOUR + Math.ceil(heldMs / 1000), heldMs);
+  }
+
+  private async ring(
+    kind: PushKind,
+    order: PushOrder,
+    words: { title: string; body: string },
+    key: string,
+    ttl: number,
+    heldMs = 0,
+  ): Promise<number> {
     const payload: OutboxPayload = {
       message: {
         ...pushMessage({
@@ -132,6 +165,7 @@ export class PushOutbox {
       returning id`);
     // A held push is sent by the 30-second outbox sweep once its time comes.
     if (heldMs === 0) this.sendAfterCommit(result.rows, 0);
+    return result.rows.length;
   }
 
   private async toCustomer(
@@ -140,6 +174,8 @@ export class PushOutbox {
     key: string,
     eventId: string | undefined,
     kind: PushKind = 'order_status',
+    // What it is about. A newer push about the same thing takes the older one's place on the phone.
+    about = order.id,
   ): Promise<void> {
     const shop = await this.shop();
     const payload: OutboxPayload = {
@@ -149,7 +185,7 @@ export class PushOutbox {
             title: shop.name,
             body,
             navigate: this.receiptUrl(shop.slug, order.token),
-            tag: `order-${topicOf(order.id)}`,
+            tag: `order-${topicOf(about)}`,
           },
           this.shopPictures(shop.slug),
         ),
@@ -160,7 +196,7 @@ export class PushOutbox {
       insert into public.push_outbox
         (tenant_id, subscription_id, kind, payload, dedupe_key, topic, ttl_seconds, urgency, send_after)
       select p.tenant_id, p.subscription_id, ${kind}, ${JSON.stringify(payload)}::jsonb, ${key},
-        ${topicOf(order.id)}, ${HOUR}, 'high',
+        ${topicOf(about)}, ${HOUR}, 'high',
         now() + make_interval(secs => ${eventId ? STEP_PUSH_DELAY_MS / 1000 : 0})
       from public.order_push p
       where p.tenant_id = ${this.db.shopId} and p.order_id = ${order.id}::uuid

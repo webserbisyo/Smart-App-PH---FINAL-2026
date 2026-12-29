@@ -1,6 +1,15 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  AnswerAskInput,
+  Ask,
+  AskHelper,
+  AskInput,
+  GiveBackLimitNow,
+  GiveLaterInput,
+  MoneySentInput,
+  PinYesInput,
+  ReturnItemsInput,
   BoardItem,
   BoardSoldOutInput,
   BoardStepInput,
@@ -551,6 +560,31 @@ export interface OwnerTeamAdapter {
   getActivityToday(): Promise<ActivityToday>;
 }
 
+// A yes for big money, and money back for items of a finished order (T230).
+export interface OwnerAsksAdapter {
+  // For the owner and the managers: what waits for an answer, then money promised for later.
+  listAsks(): Promise<Ask[]>;
+  // What this person may still give back alone today.
+  getLimit(): Promise<GiveBackLimitNow>;
+  // Who can say yes, and whose PIN can be typed on this device.
+  listHelpers(): Promise<AskHelper[]>;
+  getAsk(input: { id: string }): Promise<Ask>;
+  ask(input: AskInput & RequestKeyed): Promise<Ask>;
+  // The first answer counts; whoever is second gets the question as it stands.
+  answer(input: AnswerAskInput & { id: string }): Promise<Ask>;
+  // The owner's or a manager's PIN, typed on the device of the person who asks.
+  pinYes(input: PinYesInput & { id: string }): Promise<Ask>;
+  stop(input: { id: string }): Promise<Ask>;
+  // Nobody could answer: the customer leaves their number.
+  later(input: GiveLaterInput & { id: string }): Promise<Ask>;
+  // The money goes now, with the yes. Answers the order as it is after it.
+  use(input: { id: string } & RequestKeyed): Promise<OwnerOrder>;
+  // "I sent it": promised money.
+  sent(input: MoneySentInput & { id: string } & RequestKeyed): Promise<Ask>;
+  // Money back for items, without a yes: `over_limit` when a cashier has to ask.
+  returnItems(input: ReturnItemsInput & { orderId: string } & RequestKeyed): Promise<OwnerOrder>;
+}
+
 // The kitchen and packing screen (T228), part of Pro. Every change answers the whole board as it is after it.
 export interface OwnerBoardAdapter {
   getBoard(): Promise<KitchenBoard>;
@@ -656,6 +690,7 @@ export interface DataAdapters {
   ownerSettings: OwnerSettingsAdapter;
   ownerHome: OwnerHomeAdapter;
   ownerTeam: OwnerTeamAdapter;
+  ownerAsks: OwnerAsksAdapter;
   ownerBoard: OwnerBoardAdapter;
   ownerEditor: OwnerEditorAdapter;
   onboarding: OnboardingAdapter;

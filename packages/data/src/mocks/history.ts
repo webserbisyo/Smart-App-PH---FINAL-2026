@@ -22,7 +22,7 @@ import {
   methodsFor,
 } from '@smartapp/core';
 import { int, mulberry32, type Rng } from './rng';
-import { paidOf, type ArchivedOrder, type OrderRecord, type ShopState } from './state';
+import { lineIdOf, paidOf, type ArchivedOrder, type OrderRecord, type ShopState } from './state';
 
 // A past order, paid all at once.
 const paidAtOnce = (total: number) => ({
@@ -69,9 +69,19 @@ function sellable(shop: PublicShop): Item[] {
 /** A real order as Home reads it. */
 export function saleOfOrder(o: OrderRecord): HomeSale {
   const r = o.receipt;
+  const back = new Map<string, number>();
+  for (const { lineId, qty } of (o.returns ?? []).flatMap((x) => x.picks))
+    back.set(lineId, (back.get(lineId) ?? 0) + qty);
   return {
     dueAt: r.dueAt,
-    total: r.totals.total,
+    total: r.totals.total - r.returnedAmount,
+    returned: (o.payments ?? [])
+      .filter((p) => p.cause === 'returned')
+      .map((p) => ({
+        method: p.method,
+        accountId: isTransfer(p.method) ? (r.payment?.accountId ?? null) : null,
+        amount: p.amount,
+      })),
     type: r.type,
     method: r.paymentMethod,
     pay: homePayState(r.paymentStatus, r.paymentMethod),
@@ -80,12 +90,11 @@ export function saleOfOrder(o: OrderRecord): HomeSale {
     downpayment: r.downpayment,
     balanceMethod: r.balanceMethod,
     member: o.memberEmail !== null,
-    lines: r.lines.map((l) => ({
-      itemId: l.itemId,
-      name: l.name,
-      qty: l.qty,
-      lineTotal: l.lineTotal,
-    })),
+    lines: r.lines.flatMap((l, i) => {
+      const qty = l.qty - (back.get(lineIdOf(o, i)) ?? 0);
+      const lineTotal = Math.round((l.lineTotal * qty) / l.qty);
+      return qty > 0 ? [{ itemId: l.itemId, name: l.name, qty, lineTotal }] : [];
+    }),
   };
 }
 
@@ -145,6 +154,7 @@ function saleOfArchive(
   return {
     dueAt: a.placedAt,
     total: a.total,
+    returned: [],
     type,
     method,
     pay: 'paid',
@@ -207,6 +217,7 @@ function lightOrder(
   return {
     dueAt: manilaToDate(date, clock).toISOString(),
     total,
+    returned: [],
     ...paidAtOnce(total),
     type,
     method,

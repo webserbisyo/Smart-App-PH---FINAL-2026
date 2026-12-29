@@ -10,6 +10,7 @@ import { OrderBook } from './order-book.js';
 import { OrderJobs } from './order-jobs.js';
 import { OrderMoney } from './order-money.js';
 import { OrderReader } from './order-reader.js';
+import { OrderReturns } from './order-returns.js';
 import { OrderSteps } from './order-steps.service.js';
 import { OwnerOrdersController } from './owner-orders.controller.js';
 import { OwnerOrdersService } from './owner-orders.service.js';
@@ -27,6 +28,7 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OrderReader,
     OrderMoney,
     GiveBackLimit,
+    OrderReturns,
     OrderSteps,
     OwnerOrdersService,
     OrderJobs,
@@ -39,6 +41,8 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OrderBook,
     OrderReader,
     OrderMoney,
+    GiveBackLimit,
+    OrderReturns,
     OrderSteps,
     MemberAccounts,
     MemberPins,

@@ -123,7 +123,9 @@ export class StampLedger {
       left join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
       where e.tenant_id = ${this.db.shopId} and e.member_id = ${memberId}::uuid and e.kind = 'earned'
         and (case when o.origin = 'offline' then o.placed_at else e.created_at end) >= ${from}::timestamptz
-        and (case when o.origin = 'offline' then o.placed_at else e.created_at end) < ${until}::timestamptz`);
+        and (case when o.origin = 'offline' then o.placed_at else e.created_at end) < ${until}::timestamptz
+        and not exists (select 1 from public.stamp_entries r
+          where r.order_id = e.order_id and r.kind = 'reversed')`);
     const count = counted.rows[0];
     if (!earnsStamp(card.rule, order.subtotal, Number(count?.n ?? 0)).earns) {
       return { earned: false, memberId };
@@ -154,5 +156,27 @@ export class StampLedger {
       }
     }
     return gave;
+  }
+
+  /**
+   * A finished order came back whole, so its stamp goes too (T230), once. A stamp that was used for a prize already
+   * can't be taken: the card never goes below zero.
+   */
+  async takeBackEarned(orderId: string): Promise<void> {
+    const [earned] = await this.db.tx
+      .select({ memberId: stampEntries.memberId, delta: stampEntries.delta })
+      .from(stampEntries)
+      .where(
+        and(
+          eq(stampEntries.tenantId, this.db.shopId),
+          eq(stampEntries.orderId, orderId),
+          eq(stampEntries.kind, 'earned'),
+        ),
+      );
+    if (!earned) return;
+    const balance = await this.lock(earned.memberId);
+    if (balance < earned.delta) return;
+    const { memberId, delta } = earned;
+    await this.add({ memberId, kind: 'reversed', delta: -delta, orderId }, balance);
   }
 }

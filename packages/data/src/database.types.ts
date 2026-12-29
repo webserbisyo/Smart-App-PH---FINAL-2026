@@ -23,7 +23,51 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "audit_log": {
+            "asks": {
+                  Row: {
+                    "amount": number,"answered_at": string | null,"answered_by": string | null,"asked_at": string,"asked_by": string,"cause": string,"id": string,"method": string | null,"order_id": string,"promised_at": string | null,"reason": string | null,"reply": string | null,"return_id": string | null,"send_to": string | null,"state": string,"tenant_id": string,"used_at": string | null,"way": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by": string,"cause": string,"id"?: string,"method"?: string | null,"order_id": string,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id": string,"used_at"?: string | null,"way"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by"?: string,"cause"?: string,"id"?: string,"method"?: string | null,"order_id"?: string,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id"?: string,"used_at"?: string | null,"way"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "asks_order_id_return_id_fkey"
+      columns: ["order_id","return_id"]
+isOneToOne: false
+      referencedRelation: "order_returns"
+      referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "asks_tenant_id_answered_by_fkey"
+      columns: ["tenant_id","answered_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "asks_tenant_id_asked_by_fkey"
+      columns: ["tenant_id","asked_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "asks_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asks_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"audit_log": {
                   Row: {
                     "action": string,"actor_user_id": string | null,"at": string,"details": NonNullable<Json>,"id": number,"support_session_id": string | null,"target": string | null,"tenant_id": string | null
                   }
@@ -921,17 +965,35 @@ isOneToOne: false
                   ]
                 },"order_payments": {
                   Row: {
-                    "account_id": string | null,"amount": number,"at": string,"by": string,"cause": string | null,"id": string,"kind": string,"method": string,"order_id": string,"proof_id": string | null,"staff_id": string | null,"tenant_id": string
+                    "account_id": string | null,"amount": number,"ask_id": string | null,"at": string,"by": string,"cause": string | null,"id": string,"kind": string,"method": string,"order_id": string,"proof_id": string | null,"return_id": string | null,"staff_id": string | null,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"amount": number,"at"?: string,"by": string,"cause"?: string | null,"id"?: string,"kind": string,"method": string,"order_id": string,"proof_id"?: string | null,"staff_id"?: string | null,"tenant_id": string
+                    "account_id"?: string | null,"amount": number,"ask_id"?: string | null,"at"?: string,"by": string,"cause"?: string | null,"id"?: string,"kind": string,"method": string,"order_id": string,"proof_id"?: string | null,"return_id"?: string | null,"staff_id"?: string | null,"tenant_id": string
                   }
                   Update: {
-                    "account_id"?: string | null,"amount"?: number,"at"?: string,"by"?: string,"cause"?: string | null,"id"?: string,"kind"?: string,"method"?: string,"order_id"?: string,"proof_id"?: string | null,"staff_id"?: string | null,"tenant_id"?: string
+                    "account_id"?: string | null,"amount"?: number,"ask_id"?: string | null,"at"?: string,"by"?: string,"cause"?: string | null,"id"?: string,"kind"?: string,"method"?: string,"order_id"?: string,"proof_id"?: string | null,"return_id"?: string | null,"staff_id"?: string | null,"tenant_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "order_payments_ask_fk"
+      columns: ["order_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "order_payments_ask_return_fk"
+      columns: ["ask_id","return_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["id","return_id"]
+    },{
+      foreignKeyName: "order_payments_return_fk"
+      columns: ["order_id","return_id"]
+isOneToOne: false
+      referencedRelation: "order_returns"
+      referencedColumns: ["order_id","id"]
+    },{
       foreignKeyName: "order_payments_tenant_id_account_id_fkey"
       columns: ["tenant_id","account_id"]
 isOneToOne: false
@@ -1021,16 +1083,74 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
-                },"orders": {
+                },"order_return_lines": {
                   Row: {
-                    "address_line": string | null,"balance_method": string | null,"business_date": string,"cancel_reason": string | null,"client_key": string | null,"client_placed_at": string | null,"created_at": string,"customer_email": string | null,"customer_name": string,"customer_phone": string | null,"delivery_fee": number,"device_id": string | null,"device_seq": number | null,"discount": number,"distance_m": number | null,"downpayment": number | null,"due_at": string,"edited_at": string | null,"floor": string | null,"house_no": string | null,"id": string,"landmark": string | null,"last_step_at": string,"lat": number | null,"lng": number | null,"member_id": string | null,"note": string | null,"offline_flags": (string)[],"offline_label": string | null,"order_no": number,"origin": string,"owner_note": string | null,"paid_amount": number,"pay_by": string | null,"payload_hash": string | null,"payment_account_id": string | null,"payment_method": string,"payment_status": string,"pickup_code": string,"placed_at": string,"refund_amount": number | null,"refund_reason": string | null,"refunded_at": string | null,"reward_title": string | null,"rider_name": string | null,"rider_phone": string | null,"rider_provider": string | null,"scheduled_at": string | null,"seen_at": string | null,"source": string,"start_by": string,"status": string,"subtotal": number,"synced_at": string | null,"tenant_id": string,"token": string,"total": number,"tracking_url": string | null,"type": string,"version": number,"zone_id": string | null
+                    "line_id": string,"qty": number,"return_id": string,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line"?: string | null,"balance_method"?: string | null,"business_date": string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name": string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at": string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no": number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method": string,"payment_status"?: string,"pickup_code": string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by": string,"status"?: string,"subtotal": number,"synced_at"?: string | null,"tenant_id": string,"token": string,"total": number,"tracking_url"?: string | null,"type": string,"version"?: number,"zone_id"?: string | null
+                    "line_id": string,"qty": number,"return_id": string,"tenant_id": string
                   }
                   Update: {
-                    "address_line"?: string | null,"balance_method"?: string | null,"business_date"?: string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name"?: string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at"?: string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no"?: number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_code"?: string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by"?: string,"status"?: string,"subtotal"?: number,"synced_at"?: string | null,"tenant_id"?: string,"token"?: string,"total"?: number,"tracking_url"?: string | null,"type"?: string,"version"?: number,"zone_id"?: string | null
+                    "line_id"?: string,"qty"?: number,"return_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_return_lines_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_return_lines_tenant_id_line_id_fkey"
+      columns: ["tenant_id","line_id"]
+isOneToOne: false
+      referencedRelation: "order_lines"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_return_lines_tenant_id_return_id_fkey"
+      columns: ["tenant_id","return_id"]
+isOneToOne: false
+      referencedRelation: "order_returns"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"order_returns": {
+                  Row: {
+                    "created_at": string,"id": string,"order_id": string,"tenant_id": string,"why": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"order_id": string,"tenant_id": string,"why": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"order_id"?: string,"tenant_id"?: string,"why"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_returns_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_returns_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"orders": {
+                  Row: {
+                    "address_line": string | null,"balance_method": string | null,"business_date": string,"cancel_reason": string | null,"client_key": string | null,"client_placed_at": string | null,"created_at": string,"customer_email": string | null,"customer_name": string,"customer_phone": string | null,"delivery_fee": number,"device_id": string | null,"device_seq": number | null,"discount": number,"distance_m": number | null,"downpayment": number | null,"due_at": string,"edited_at": string | null,"floor": string | null,"house_no": string | null,"id": string,"landmark": string | null,"last_step_at": string,"lat": number | null,"lng": number | null,"member_id": string | null,"note": string | null,"offline_flags": (string)[],"offline_label": string | null,"order_no": number,"origin": string,"owner_note": string | null,"paid_amount": number,"pay_by": string | null,"payload_hash": string | null,"payment_account_id": string | null,"payment_method": string,"payment_status": string,"pickup_code": string,"placed_at": string,"refund_amount": number | null,"refund_reason": string | null,"refunded_at": string | null,"returned_amount": number,"reward_title": string | null,"rider_name": string | null,"rider_phone": string | null,"rider_provider": string | null,"scheduled_at": string | null,"seen_at": string | null,"source": string,"start_by": string,"status": string,"subtotal": number,"synced_at": string | null,"tenant_id": string,"token": string,"total": number,"tracking_url": string | null,"type": string,"version": number,"zone_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_line"?: string | null,"balance_method"?: string | null,"business_date": string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name": string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at": string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no": number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method": string,"payment_status"?: string,"pickup_code": string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by": string,"status"?: string,"subtotal": number,"synced_at"?: string | null,"tenant_id": string,"token": string,"total": number,"tracking_url"?: string | null,"type": string,"version"?: number,"zone_id"?: string | null
+                  }
+                  Update: {
+                    "address_line"?: string | null,"balance_method"?: string | null,"business_date"?: string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name"?: string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at"?: string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no"?: number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_code"?: string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by"?: string,"status"?: string,"subtotal"?: number,"synced_at"?: string | null,"tenant_id"?: string,"token"?: string,"total"?: number,"tracking_url"?: string | null,"type"?: string,"version"?: number,"zone_id"?: string | null
                   }
                   Relationships: [
                     {

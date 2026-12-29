@@ -251,6 +251,8 @@ export const OrderReceiptSchema = z.object({
   paidAmount: CentavosSchema.default(0),
   downpayment: CentavosSchema.nullable().default(null),
   balanceMethod: PaymentMethodEnum.nullable().default(null),
+  // T230: money that went back for items after the order was finished.
+  returnedAmount: CentavosSchema.default(0),
   rewardTitle: z.string().nullable(),
   payment: PaymentInstructionsSchema.nullable(),
   rider: RiderSchema.nullable(),

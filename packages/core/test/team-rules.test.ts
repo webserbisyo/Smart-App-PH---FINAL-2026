@@ -34,6 +34,7 @@ describe('what each job may do (T227)', () => {
       'board:work',
       'orders:pause',
       'payments:check',
+      'asks:answer',
       'sales:view',
     ] satisfies Permission[]);
   });

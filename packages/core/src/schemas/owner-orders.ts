@@ -18,7 +18,9 @@ import {
   OrderMessageSchema,
   OrderReceiptSchema,
   ProofSchema,
+  ReceiptLineSchema,
 } from './order.js';
+import { MoneyPromiseSchema } from './returns.js';
 
 // One line on the kitchen / packing ticket (up to 8 on the card).
 export const TicketLineSchema = z.object({
@@ -75,12 +77,26 @@ export const BoardOrderSchema = z.object({
   // T195: the part paid ahead (null = one payment) and how the rest was paid.
   downpayment: CentavosSchema.nullable().default(null),
   balanceMethod: PaymentMethodEnum.nullable().default(null),
+  // T230: money that went back for items after the order was finished; it is no sale any more.
+  returnedAmount: CentavosSchema.default(0),
 });
 export type BoardOrder = z.infer<typeof BoardOrderSchema>;
+
+/** A line of the order with what "Give money back" needs of it (T230). */
+export const OwnerLineSchema = ReceiptLineSchema.extend({
+  id: IdSchema,
+  photo: MediaRefSchema.nullable(),
+  // One of these was the member's free prize, so the order's discount is its price.
+  isReward: z.boolean(),
+  // How many came back already, or are promised for later.
+  back: z.number().int().min(0),
+});
+export type OwnerLine = z.infer<typeof OwnerLineSchema>;
 
 // The owner's view of one order: the receipt plus who ordered and every proof.
 export const OwnerOrderSchema = OrderReceiptSchema.extend({
   id: IdSchema,
+  lines: z.array(OwnerLineSchema).min(1),
   // A walk-in the owner made without a mobile number has none (T111).
   customerPhone: z.string().min(1).nullable(),
   customerEmail: z.string().nullable(),
@@ -101,6 +117,10 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   offline: OwnerOfflineInfoSchema.nullable().default(null),
   // T226: every amount that came in or went back, oldest first.
   payments: z.array(OrderPaymentSchema).default([]),
+  // T230: money of this order somebody still has to send, and the question this person is waiting on, so the
+  // screen goes on after a reload.
+  promises: z.array(MoneyPromiseSchema).default([]),
+  askId: IdSchema.nullable().default(null),
 });
 export type OwnerOrder = z.infer<typeof OwnerOrderSchema>;
 

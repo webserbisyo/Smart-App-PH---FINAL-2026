@@ -137,6 +137,7 @@ import {
   type Quote,
   methodsFor,
   quote,
+  type Actor,
 } from '@smartapp/core';
 import { ApiRequestError } from '../api-client';
 import { currentMockOwner, mockOwnerAuth } from './owner-auth';
@@ -168,6 +169,15 @@ import { getDeviceStorage } from '../device-storage';
 import { createEditorMock } from './editor';
 import { createHomeMock } from './home';
 import { addGiveBack, addPayment, paymentsOf } from './order-payments';
+import {
+  backOf,
+  createAsksMock,
+  openAskOf,
+  promisesOf,
+  sampleAsks,
+  soldLines,
+  type GoesBack,
+} from './asks';
 import { createTeamMock, logOrderChange, logPause, logTeam, sampleLog, watchMenu } from './team';
 import { createBoardMock } from './board';
 import { createTeamPeopleMock } from './team-people';
@@ -516,6 +526,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       if (left !== undefined) fresh.shop.storefront.stampCard.reward.quantityLeft = left;
     }
     sampleLog(fresh, now());
+    sampleAsks(fresh, now(), scenario());
     state.shops.set(slug, fresh);
     return fresh;
   }
@@ -766,6 +777,27 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     logOutOwner: () => void mockOwnerAuth.signOut(),
     log: (slug, entry) => logTeam(requireShop(slug), entry, now().toISOString()),
     now: () => now(),
+    fail,
+  });
+
+  // A yes for big money, and items that come back (T230).
+  const asksMock = createAsksMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    requireShop: (slug) => requireShop(slug),
+    tier: (slug) => settingsMock.tierNow(slug),
+    helpers: (slug) => peopleMock.helpers(slug),
+    rings: async (slug) => (await settingsMock.alertDevices(slug)) > 0,
+    limit: (slug) => peopleMock.limit(slug),
+    checkPin: (slug, staffId, pin) => peopleMock.checkPin(slug, staffId, pin),
+    boardOrder: (s, o) => toBoardOrder(s, o),
+    ownerOrder: (s, o) => ownerOrder(s, o),
+    cancel: cancelNow,
+    giveChange,
+    takeStampBack,
+    persist: () => persist(),
+    now: () => now(),
+    scenario: () => scenario(),
     fail,
   });
 
@@ -1027,6 +1059,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       hasReward: o.receipt.rewardTitle !== null,
       itemsSummary: o.receipt.lines.map((l) => `${l.qty} × ${l.name}`).join(', '),
       total: o.receipt.totals.total,
+      returnedAmount: o.receipt.returnedAmount,
       dueAt: o.receipt.dueAt,
       startBy: o.receipt.startBy,
       pickupCode: o.receipt.pickupCode,
@@ -1077,9 +1110,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   function ownerOrder(s: ShopState, o: OrderRecord) {
     const lastStepAt = o.receipt.events[o.receipt.events.length - 1]?.at ?? o.receipt.placedAt;
     const member = memberOf(s, o.memberEmail ?? o.customerEmail);
+    const back = backOf(s, o);
     return OwnerOrderSchema.parse({
       ...o.receipt,
       id: o.id,
+      lines: soldLines(s, o).map((l) => ({
+        ...l,
+        photo: s.shop.catalog.items.find((i) => i.id === l.itemId)?.photos[0] ?? null,
+        back: back.get(l.id) ?? 0,
+      })),
+      promises: promisesOf(s, o),
+      askId: openAskOf(s, o, now())?.id ?? null,
       // A walk-in made without a mobile number has none (T111).
       customerPhone: o.customerPhone || null,
       customerEmail: o.customerEmail,
@@ -1159,6 +1200,61 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     });
   }
 
+  /** Change of an order that got smaller, given back; `yes` names who allowed it (T230). */
+  function giveChange(order: OrderRecord, yes: Actor | null): void {
+    const { total } = order.receipt.totals;
+    const { back } = balanceOf({ total, paidAmount: paidOf(order) });
+    if (back <= 0) fail('invalid_input', 422);
+    addGiveBack(order, { cause: 'smaller_order', amount: back, at: now().toISOString(), yes });
+    savePaid(order, { ...order.receipt, paidAmount: total });
+  }
+
+  /**
+   * Cancels an open order. Whatever was paid goes back, a part payment too (T111), or somebody sends it later (T230):
+   * then the order is cancelled and its money still counts as paid.
+   */
+  function cancelNow(s: ShopState, order: OrderRecord, why: string, money: GoesBack | 'later') {
+    const r = order.receipt;
+    const at = now().toISOString();
+    addStatus(order, 'cancelled', at);
+    r.cancelReason = why;
+    const amount = money === 'later' ? 0 : paidOf(order);
+    if (money !== 'later' && amount > 0) {
+      addGiveBack(order, { cause: 'cancelled', amount, at, yes: money.yes });
+      r.paymentStatus = 'refunded';
+      r.refund = { amount, reason: why, at };
+    }
+    r.messages.push({
+      id: `${order.id}-${amount > 0 ? 'refund' : 'cancel'}`,
+      kind: 'status',
+      at,
+      status: null,
+      proof: null,
+      text:
+        amount > 0
+          ? words.shop.thread.refunded(formatPeso(amount), why)
+          : words.shop.thread.cancelled(why),
+      from: 'shop',
+      via: 'app',
+      seenAt: null,
+    });
+    giveBackRedeemed(s, order, at);
+  }
+
+  /** A finished order came back whole, so its stamp goes too, unless it was used for a prize already. */
+  function takeStampBack(s: ShopState, order: OrderRecord, at: string): void {
+    const member = memberOf(s, order.memberEmail);
+    if (!member || order.stamp !== 'earned' || memberBalance(member) < 1) return;
+    member.ledger.push({
+      kind: 'reversed',
+      delta: -1,
+      reasonCategory: null,
+      orderNo: order.receipt.orderNo,
+      at,
+    });
+    order.stamp = 'reversed';
+  }
+
   /** One step forward, with the shop's rules (the Orders board and the kitchen screen). */
   function stepTo(s: ShopState, order: OrderRecord, to: OrderStatus): void {
     const check = canAdvance(order.receipt, to);
@@ -1169,9 +1265,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   /** Takes back the last step within 10 seconds. */
-  function stepBack({ receipt: r }: OrderRecord): void {
+  function stepBack({ receipt: r, returns }: OrderRecord): void {
     const lastStepAt = r.events.at(-1)?.at ?? r.placedAt;
-    if (!canRecall({ status: r.status, lastStepAt }, now())) fail('recall_expired', 409);
+    if (!canRecall({ status: r.status, lastStepAt }, now()) || returns) fail('recall_expired', 409);
     const before = r.events.at(-2);
     if (!before) fail('invalid_transition', 409);
     r.events.pop();
@@ -2285,8 +2381,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           paidAmount: paidOf(order),
         });
         if (back <= 0) fail('invalid_input', 422);
-        addGiveBack(order, { cause: 'smaller_order', amount: back, at: now().toISOString() });
-        savePaid(order, { ...order.receipt, paidAmount: order.receipt.totals.total });
+        asksMock.mayGo(s, slug, back);
+        giveChange(order, null);
         persist();
         return payment(order);
       }),
@@ -2601,40 +2697,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         if (!canCancel(r.status)) fail('invalid_transition', 409);
         const why = reason.trim();
         if (!why) fail('invalid_input', 422, { reason: [errorWords('invalid_input')] });
-        const at = now().toISOString();
-        addStatus(order, 'cancelled', at);
-        r.cancelReason = why;
-        // Whatever was paid goes back, a part payment too (T111).
-        const paidSoFar = paidOf(order);
-        if (paidSoFar > 0) {
-          addGiveBack(order, { cause: 'cancelled', amount: paidSoFar, at });
-          r.paymentStatus = 'refunded';
-          r.refund = { amount: paidSoFar, reason: why, at };
-          r.messages.push({
-            id: `${order.id}-refund`,
-            kind: 'status',
-            at,
-            status: null,
-            proof: null,
-            text: words.shop.thread.refunded(formatPeso(paidSoFar), why),
-            from: 'shop',
-            via: 'app',
-            seenAt: null,
-          });
-        } else {
-          r.messages.push({
-            id: `${order.id}-cancel`,
-            kind: 'status',
-            at,
-            status: null,
-            proof: null,
-            text: words.shop.thread.cancelled(why),
-            from: 'shop',
-            via: 'app',
-            seenAt: null,
-          });
-        }
-        giveBackRedeemed(s, order, at);
+        asksMock.mayGo(s, slug, paidOf(order));
+        cancelNow(s, order, why, { yes: null });
         persist();
         return ownerOrder(s, order);
       }),
@@ -3791,6 +3855,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerSettings: settingsMock.adapter,
     ownerHome: homeMock.adapter,
     ownerTeam: { ...teamMock, ...peopleMock.adapter },
+    ownerAsks: asksMock.adapter,
     ownerBoard: boardMock,
     staffDoor: peopleMock.door,
     ownerEditor: editorMock.adapter,

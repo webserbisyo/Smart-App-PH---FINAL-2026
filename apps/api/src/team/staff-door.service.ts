@@ -132,6 +132,23 @@ export class StaffDoors {
     return this.read(device, staffToken);
   }
 
+  /**
+   * Runs `work` as the person who is logged in on this device, in a transaction of its own (T230). For the few things
+   * that need a second person's PIN on it.
+   */
+  async asPerson<T>(browser: TeamBrowser, work: (staffId: string) => Promise<T>): Promise<T> {
+    const { device: card } = browser;
+    const token = this.staffToken(browser);
+    if (!card || !token) throw notSignedIn();
+    return this.inShop(card.shopId, async () => {
+      const device = await this.openDevice(card);
+      const login = await this.sessions.find(token, 'in');
+      if (!login || login.deviceId !== device.id) throw notSignedIn();
+      await this.db.useStaff({ id: login.staffId, role: login.role });
+      return work(login.staffId);
+    });
+  }
+
   // ---- Inside ----------------------------------------------------------------------------------
 
   private inShop<T>(shopId: string, work: () => Promise<T>): Promise<T> {

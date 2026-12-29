@@ -1,6 +1,8 @@
 // The mock back end for the team (T227): people, their PINs, the shop's devices and the staff login, with the same
 // answers NestJS gives. Sample people log in with any four numbers except 0000, so anyone can try the sample shop.
 import {
+  type AskHelper,
+  type CashierLimit,
   boardNames,
   callName,
   CashierLimitEnum,
@@ -155,6 +157,11 @@ export interface TeamPeopleMock {
   door: StaffDoorClient;
   // Who can log in now, for the faces above Activity.
   people: (slug: string) => readonly StaffFaceData[];
+  // Who may say yes to big money (T230): the owner first, then the managers.
+  helpers: (slug: string) => Promise<Omit<AskHelper, 'rings'>[]>;
+  limit: (slug: string) => CashierLimit;
+  // Someone's PIN beside the person who is on. A wrong one is counted, like at the login.
+  checkPin: (slug: string, staffId: string, pin: string) => void;
   reset: () => void;
 }
 
@@ -510,6 +517,20 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
     };
   }
 
+  /** Counts the try and refuses a wrong PIN. Answers whether it is their own or the first one. */
+  function tryPin(slug: string, staffId: string, pin: string): Pin['kind'] {
+    const holder = pinHolder(teamOf(slug), staffId);
+    const own = holder?.pin;
+    if (!holder || !own || pinState(own).pin === 'ended') deps.fail('staff_pin_wrong', 401);
+    const next = countPinTry(own.tries, deps.now());
+    if (!next) deps.fail(own.tries.offAt ? 'staff_pin_blocked' : 'staff_waiting', 429);
+    const right = own.value === ANY_PIN ? pin !== WRONG_SAMPLE : pin === own.value;
+    holder.pin = { ...own, tries: right ? noTries : next };
+    keep(slug);
+    if (!right) deps.fail('staff_pin_wrong', 401);
+    return own.kind;
+  }
+
   const door: StaffDoorClient = {
     door: () => look(mockTeamBrowser()),
     login: async ({ staffId, pin }) => {
@@ -520,21 +541,13 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
         const team = teamOf(browser.slug);
         const device = team.devices.find((d) => d.id === browser.device.id);
         if (!device) deps.fail('device_unlinked', 401);
-        const holder = pinHolder(team, staffId);
-        const own = holder?.pin;
-        const mine = device.kind === 'shared' || device.staffId === staffId;
-        if (!holder || !own || !mine || pinState(own).pin === 'ended')
+        if (device.kind !== 'shared' && device.staffId !== staffId)
           deps.fail('staff_pin_wrong', 401);
-        const next = countPinTry(own.tries, deps.now());
-        if (!next) deps.fail(own.tries.offAt ? 'staff_pin_blocked' : 'staff_waiting', 429);
-        const right = own.value === ANY_PIN ? pin !== WRONG_SAMPLE : pin === own.value;
-        holder.pin = { ...own, tries: right ? noTries : next };
-        keep(browser.slug);
-        if (!right) deps.fail('staff_pin_wrong', 401);
+        const kind = tryPin(browser.slug, staffId, pin);
         const who = team.people.find((p) => p.id === staffId) ?? ownerPerson(owner, team);
         setBrowser({
           ...browser,
-          login: { kind: own.kind === 'starter' ? 'setup' : 'in', person: faceOf(who) },
+          login: { kind: kind === 'starter' ? 'setup' : 'in', person: faceOf(who) },
         });
       });
       return look(mockTeamBrowser());
@@ -599,6 +612,22 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
       teamOf(slug)
         .people.filter((p) => !p.offAt)
         .map(faceOf),
+    helpers: async (slug) => {
+      const team = teamOf(slug);
+      const owner = ownerPerson(await deps.owner(slug), team);
+      const managers = team.people.filter((p) => !p.offAt && p.role === 'manager');
+      return [owner, ...managers].map((p) => {
+        const { pin } = pinState(p.pin);
+        return {
+          ...faceOf(p),
+          pin: pin === 'own' ? 'ready' : pin === 'waiting' ? 'waiting' : 'none',
+        };
+      });
+    },
+    limit: (slug) => teamOf(slug).limit,
+    checkPin: (slug, staffId, pin) => {
+      if (tryPin(slug, staffId, pin) !== 'own') deps.fail('staff_pin_wrong', 401);
+    },
     reset: () => {
       teams.clear();
       resetMockTeamBrowser();

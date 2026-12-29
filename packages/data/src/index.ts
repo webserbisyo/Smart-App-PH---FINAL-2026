@@ -79,6 +79,7 @@ export {
 } from './adapters/api/owner-settings';
 export { createApiOwnerHomeAdapter, type ApiOwnerHomeOptions } from './adapters/api/owner-home';
 export { createApiOwnerBoardAdapter, type ApiOwnerBoardOptions } from './adapters/api/owner-board';
+export { createApiOwnerAsksAdapter, type ApiOwnerAsksOptions } from './adapters/api/owner-asks';
 export { createApiOwnerTeamAdapter, type ApiOwnerTeamOptions } from './adapters/api/owner-team';
 export {
   createApiOwnerEditorAdapter,
@@ -93,6 +94,7 @@ export * from './hooks/owner-offline/index';
 export * from './hooks/owner-news/index';
 export * from './hooks/owner-settings/index';
 export * from './hooks/owner-home/index';
+export * from './hooks/owner-asks/index';
 export * from './hooks/owner-team/index';
 export * from './hooks/owner-board/index';
 export * from './hooks/owner-editor/index';

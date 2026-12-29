@@ -1,0 +1,598 @@
+// The mock back end for a yes for big money and for items that come back (T230): the same rules from core as NestJS,
+// on the sample orders. On sample data nobody holds the other phone, so the manager answers by themselves after a few
+// seconds; `?mock=pro-ask-no` and `?mock=pro-ask-quiet` show the other two endings.
+import {
+  askStatus,
+  AskHelperSchema,
+  AskInputSchema,
+  AskSchema,
+  balanceOf,
+  canCancel,
+  canReturnItems,
+  customerMoneyWords,
+  formatPeso,
+  GiveBackLimitSchema,
+  isWholeOrder,
+  manilaDate,
+  mayGiveBack,
+  normalisePhPhone,
+  returnAmount,
+  ReturnItemsInputSchema,
+  returnWays,
+  type Actor,
+  type Ask,
+  type AskHelper,
+  type AskInput,
+  type AskReply,
+  type AskState,
+  type BoardOrder,
+  type CashierLimit,
+  type ErrorCode,
+  type MoneyPromise,
+  type OwnerOrder,
+  type PaymentMethod,
+  type PlanTier,
+  type ReturnedItem,
+  type ReturnPick,
+  type ReturnReason,
+  type StaffFaceData,
+} from '@smartapp/core';
+import type { OwnerAsksAdapter } from '../adapters/types';
+import { addGiveBack, paymentsOf } from './order-payments';
+import type { MockScenario } from './scenario-state';
+import {
+  addMinutes,
+  lineIdOf,
+  paidOf,
+  prizeLineOf,
+  type OrderRecord,
+  type ShopState,
+} from './state';
+import { mockActor } from './team-browser';
+import { hasSampleTeam, SAMPLE_PEOPLE } from './team-sample';
+
+/** How long the sample manager takes to answer. */
+const ANSWERS_AFTER_MS = 6_000;
+
+export interface AskRecord {
+  id: string;
+  input: AskInput;
+  by: StaffFaceData;
+  askedAt: string;
+  state: AskState;
+  answer: { by: StaffFaceData; at: string; way: 'login' | 'pin'; reply: AskReply | null } | null;
+  usedAt: string | null;
+  promisedAt: string | null;
+  sendTo: string | null;
+}
+
+/** Items that came back and were paid for, on the order they came from. */
+export interface ReturnRecord {
+  id: string;
+  picks: ReturnPick[];
+  why: ReturnReason;
+}
+
+const statusOf = (a: AskRecord, now: Date) =>
+  askStatus({ ...a, answeredAt: a.answer?.at ?? null }, now);
+
+/** The order's lines as the money rules need them. */
+export function soldLines(s: ShopState, o: OrderRecord) {
+  const prize = prizeLineOf(s, o);
+  return o.receipt.lines.map((l, i) => ({ ...l, id: lineIdOf(o, i), isReward: l === prize }));
+}
+
+/** How many of each line came back already, or are promised. */
+export function backOf(s: ShopState, o: OrderRecord, except?: AskRecord): Map<string, number> {
+  const promised = (s.asks ?? []).flatMap((a) =>
+    a !== except &&
+    a.input.cause === 'returned' &&
+    a.input.orderId === o.id &&
+    a.promisedAt !== null &&
+    a.state === 'waiting'
+      ? [a.input]
+      : [],
+  );
+  const out = new Map<string, number>();
+  for (const { picks } of [...(o.returns ?? []), ...promised])
+    for (const p of picks) out.set(p.lineId, (out.get(p.lineId) ?? 0) + p.qty);
+  return out;
+}
+
+export function itemsOf(
+  s: ShopState,
+  o: OrderRecord,
+  picks: readonly ReturnPick[],
+): ReturnedItem[] {
+  return soldLines(s, o).flatMap((l) => {
+    const qty = picks.find((p) => p.lineId === l.id)?.qty ?? 0;
+    if (qty === 0) return [];
+    const photo = s.shop.catalog.items.find((i) => i.id === l.itemId)?.photos[0] ?? null;
+    return [{ name: l.name, variantLabel: l.variantLabel, qty, photo }];
+  });
+}
+
+export function promisesOf(s: ShopState, o: OrderRecord): MoneyPromise[] {
+  return (s.asks ?? []).flatMap((a) =>
+    a.input.orderId === o.id && a.promisedAt !== null && a.state === 'waiting'
+      ? [
+          {
+            askId: a.id,
+            cause: a.input.cause,
+            amount: a.input.amount,
+            at: a.promisedAt,
+            by: a.by,
+            why: a.input.cause === 'returned' ? a.input.why : null,
+            items: a.input.cause === 'returned' ? itemsOf(s, o, a.input.picks) : [],
+          },
+        ]
+      : [],
+  );
+}
+
+/** The question at the counter about this order right now. */
+export const openAskOf = (s: ShopState, o: OrderRecord, now: Date): AskRecord | undefined =>
+  s.asks?.find((a) => a.input.orderId === o.id && ['waiting', 'yes'].includes(statusOf(a, now)));
+
+export interface AsksMockDeps {
+  run: <T>(area: 'orders', fn: () => T) => Promise<T>;
+  ownerShop: () => Promise<string>;
+  requireShop: (slug: string) => ShopState;
+  tier: (slug: string) => Promise<PlanTier>;
+  // The owner and the managers, with the state of their PIN.
+  helpers: (slug: string) => Promise<Omit<AskHelper, 'rings'>[]>;
+  rings: (slug: string) => Promise<boolean>;
+  limit: (slug: string) => CashierLimit;
+  // Counts the try and refuses a wrong one, like the staff login.
+  checkPin: (slug: string, staffId: string, pin: string) => void;
+  boardOrder: (s: ShopState, o: OrderRecord) => BoardOrder;
+  ownerOrder: (s: ShopState, o: OrderRecord) => OwnerOrder;
+  cancel: (s: ShopState, o: OrderRecord, reason: string, money: GoesBack | 'later') => void;
+  // Change of an order that got smaller.
+  giveChange: (o: OrderRecord, yes: Actor | null) => void;
+  takeStampBack: (s: ShopState, o: OrderRecord, at: string) => void;
+  persist: () => void;
+  now: () => Date;
+  scenario: () => MockScenario;
+  fail: (code: ErrorCode, status: number) => never;
+}
+
+/** How a payment row says it went back: with whose yes, and sent which way when it was promised first. */
+export interface GoesBack {
+  yes: Actor | null;
+}
+
+export interface AsksMock {
+  adapter: OwnerAsksAdapter;
+  /** Refuses what a cashier may not give back alone, as the API does. */
+  mayGo: (s: ShopState, slug: string, amount: number) => void;
+}
+
+let nextId = 0;
+
+export const actorFace = (person: StaffFaceData): Actor =>
+  person.role === 'owner' ? { kind: 'owner' } : { kind: 'staff', person };
+
+export function createAsksMock(deps: AsksMockDeps): AsksMock {
+  const iso = () => deps.now().toISOString();
+
+  /** What this person gave back today without anybody's yes. */
+  function givenAlone(s: ShopState, staffId: string): number {
+    const today = manilaDate(deps.now());
+    return s.orders
+      .flatMap((o) => o.payments ?? [])
+      .filter(
+        (p) =>
+          p.kind === 'give_back' &&
+          p.yes === null &&
+          p.by?.kind === 'staff' &&
+          p.by.person.id === staffId &&
+          manilaDate(p.at) === today,
+      )
+      .reduce((n, p) => n + p.amount, 0);
+  }
+
+  const cashier = (): StaffFaceData | null => {
+    const me = mockActor();
+    return me.kind === 'staff' && me.person.role === 'cashier' ? me.person : null;
+  };
+
+  function mayGo(s: ShopState, slug: string, amount: number): void {
+    const me = cashier();
+    if (me && !mayGiveBack('cashier', deps.limit(slug), amount, givenAlone(s, me.id)))
+      deps.fail('over_limit', 403);
+  }
+
+  const orderOf = (s: ShopState, id: string): OrderRecord =>
+    s.orders.find((o) => o.id === id) ?? deps.fail('not_found', 404);
+
+  /** Whether the act is possible on this order right now, for exactly this money. */
+  function check(s: ShopState, o: OrderRecord, input: AskInput, except?: AskRecord): void {
+    const { receipt: r } = o;
+    if (input.cause === 'returned') {
+      const lines = soldLines(s, o);
+      const lastStepAt = r.events.at(-1)?.at ?? r.placedAt;
+      const back = backOf(s, o, except);
+      const left = lines.map((l) => ({ qty: l.qty, back: 0 }));
+      if (!canReturnItems({ ...r, lastStepAt, lines: left }, deps.now()))
+        deps.fail('invalid_transition', 409);
+      if (returnAmount(lines, r.totals.discount, back, input.picks) !== input.amount)
+        deps.fail('order_changed', 409);
+      return;
+    }
+    if (input.cause === 'cancelled' && !canCancel(r.status)) deps.fail('invalid_transition', 409);
+    const paidAmount = paidOf(o);
+    const back =
+      input.cause === 'cancelled'
+        ? paidAmount
+        : balanceOf({ total: r.totals.total, paidAmount }).back;
+    if (back !== input.amount) deps.fail('order_changed', 409);
+  }
+
+  function tell(o: OrderRecord, id: string, text: string): void {
+    o.receipt.messages.push({
+      id: `${o.id}-${id}`,
+      kind: 'status',
+      at: iso(),
+      status: null,
+      proof: null,
+      text,
+      from: 'shop',
+      via: 'app',
+      seenAt: null,
+    });
+  }
+
+  function giveForItems(
+    s: ShopState,
+    o: OrderRecord,
+    input: Extract<AskInput, { cause: 'returned' }>,
+    method: PaymentMethod,
+    yes: Actor | null,
+    except?: AskRecord,
+  ): void {
+    const whole = isWholeOrder(soldLines(s, o), backOf(s, o, except), input.picks);
+    const id = `return-${o.id}-${(o.returns?.length ?? 0) + 1}`;
+    addGiveBack(o, {
+      cause: 'returned',
+      amount: input.amount,
+      at: iso(),
+      method,
+      yes,
+      back: { why: input.why, items: itemsOf(s, o, input.picks) },
+    });
+    o.returns = [...(o.returns ?? []), { id, picks: input.picks, why: input.why }];
+    o.receipt.returnedAmount += input.amount;
+    if (whole) deps.takeStampBack(s, o, iso());
+    tell(o, id, customerMoneyWords.givenBack(formatPeso(input.amount), method));
+  }
+
+  function shown(s: ShopState, a: AskRecord): Ask {
+    const o = orderOf(s, a.input.orderId);
+    const start = manilaDate(deps.now());
+    const { input } = a;
+    const phone = a.sendTo ? normalisePhPhone(a.sendTo) : null;
+    const theirs = o.customerPhone ? normalisePhPhone(o.customerPhone) : null;
+    return AskSchema.parse({
+      id: a.id,
+      order: deps.boardOrder(s, o),
+      cause: input.cause,
+      amount: input.amount,
+      items: input.cause === 'returned' ? itemsOf(s, o, input.picks) : [],
+      why: input.cause === 'returned' ? input.why : null,
+      method: input.cause === 'returned' ? input.method : null,
+      reason: input.cause === 'cancelled' ? input.reason : null,
+      by: a.by,
+      askedAt: a.askedAt,
+      status: statusOf(a, deps.now()),
+      answer: a.answer,
+      earlier: {
+        gave: s.orders
+          .flatMap((r) => r.payments ?? [])
+          .filter(
+            (p) =>
+              p.kind === 'give_back' &&
+              p.by?.kind === 'staff' &&
+              p.by.person.id === a.by.id &&
+              manilaDate(p.at) === start,
+          ).length,
+        asked: (s.asks ?? []).filter(
+          (b) => b.by.id === a.by.id && b.askedAt < a.askedAt && manilaDate(b.askedAt) === start,
+        ).length,
+      },
+      promisedAt: a.promisedAt,
+      sendTo: a.sendTo,
+      sendToIs: !phone?.ok
+        ? null
+        : !theirs?.ok
+          ? 'none'
+          : theirs.e164 === phone.e164
+            ? 'same'
+            : 'other',
+    });
+  }
+
+  /** The sample manager (or the owner) looks at their phone by themselves. */
+  async function maybeAnswer(slug: string): Promise<StaffFaceData | null> {
+    const how = deps.scenario().ask;
+    if (how === 'quiet' || cashier() === null) return null;
+    const [owner, manager] = await deps.helpers(slug);
+    return manager ?? owner ?? null;
+  }
+  function answerOf(a: AskRecord, boss: StaffFaceData | null): void {
+    const waited = deps.now().getTime() - Date.parse(a.askedAt);
+    if (!boss || statusOf(a, deps.now()) !== 'waiting' || waited < ANSWERS_AFTER_MS) return;
+    const no = deps.scenario().ask === 'no';
+    a.state = no ? 'no' : 'yes';
+    a.answer = { by: boss, at: iso(), way: 'login', reply: no ? 'was_used' : null };
+  }
+
+  interface Turn {
+    s: ShopState;
+    slug: string;
+    find: (id: string) => AskRecord;
+  }
+  async function at<T>(fn: (turn: Turn) => T, pro = false): Promise<T> {
+    const slug = await deps.ownerShop();
+    const tier = await deps.tier(slug);
+    const boss = tier === 'pro' ? await maybeAnswer(slug) : null;
+    return deps.run('orders', () => {
+      if (pro && tier !== 'pro') deps.fail('plan_needed', 403);
+      const s = deps.requireShop(slug);
+      for (const a of s.asks ?? []) answerOf(a, boss);
+      const me = cashier();
+      const find = (id: string) => {
+        const a = s.asks?.find((x) => x.id === id);
+        return a && (!me || a.by.id === me.id) ? a : deps.fail('not_found', 404);
+      };
+      const answer = fn({ s, slug, find });
+      deps.persist();
+      return answer;
+    });
+  }
+
+  const boss = async (): Promise<StaffFaceData> => {
+    const me = mockActor();
+    if (me.kind === 'staff') return me.person;
+    const [owner] = await deps.helpers(await deps.ownerShop());
+    return owner ?? deps.fail('not_allowed', 403);
+  };
+
+  async function answered(
+    id: string,
+    yes: boolean,
+    reply: AskReply | null,
+    by: StaffFaceData,
+    way: 'login' | 'pin',
+  ): Promise<Ask> {
+    return at(({ s, find }) => {
+      const a = find(id);
+      const status = statusOf(a, deps.now());
+      if (status !== 'waiting' && status !== 'promised') return shown(s, a);
+      if (status === 'promised' && yes) deps.fail('invalid_transition', 409);
+      a.state = yes ? 'yes' : 'no';
+      a.answer = { by, at: iso(), way, reply: yes ? null : reply };
+      if (status === 'promised')
+        tell(
+          orderOf(s, a.input.orderId),
+          `${a.id}-refused`,
+          customerMoneyWords.refused(formatPeso(a.input.amount)),
+        );
+      return shown(s, a);
+    });
+  }
+
+  const adapter: OwnerAsksAdapter = {
+    listAsks: () =>
+      at(({ s }) =>
+        (s.asks ?? [])
+          .filter((a) => ['waiting', 'promised'].includes(statusOf(a, deps.now())))
+          .sort(
+            (a, b) =>
+              Number(a.promisedAt !== null) - Number(b.promisedAt !== null) ||
+              a.askedAt.localeCompare(b.askedAt),
+          )
+          .map((a) => shown(s, a)),
+      ),
+    getLimit: () =>
+      at(({ s, slug }) => {
+        const me = cashier();
+        return GiveBackLimitSchema.parse(
+          me
+            ? { limit: deps.limit(slug), givenAlone: givenAlone(s, me.id) }
+            : { limit: 'open', givenAlone: 0 },
+        );
+      }),
+    listHelpers: async () => {
+      const slug = await deps.ownerShop();
+      const rings = await deps.rings(slug);
+      return (await deps.helpers(slug)).map((h) =>
+        AskHelperSchema.parse({ ...h, rings: h.role === 'owner' && rings }),
+      );
+    },
+    getAsk: ({ id }) => at(({ s, find }) => shown(s, find(id))),
+    ask: (input) =>
+      at(({ s }) => {
+        const me = cashier() ?? deps.fail('not_allowed', 403);
+        const { requestKey: _key, ...body } = input;
+        const parsed = AskInputSchema.safeParse(body);
+        if (!parsed.success) return deps.fail('invalid_input', 422);
+        const o = orderOf(s, parsed.data.orderId);
+        check(s, o, parsed.data);
+        const before = openAskOf(s, o, deps.now());
+        if (before && before.by.id !== me.id) deps.fail('ask_waiting', 409);
+        if (before?.state === 'waiting') before.state = 'stopped';
+        const a: AskRecord = {
+          id: `ask-${Date.now().toString(36)}-${++nextId}`,
+          input: parsed.data,
+          by: me,
+          askedAt: iso(),
+          state: 'waiting',
+          answer: null,
+          usedAt: null,
+          promisedAt: null,
+          sendTo: null,
+        };
+        s.asks = [...(s.asks ?? []), a];
+        return shown(s, a);
+      }, true),
+    answer: async ({ id, yes, reply }) => answered(id, yes, reply, await boss(), 'login'),
+    pinYes: async ({ id, staffId, pin }) => {
+      const slug = await deps.ownerShop();
+      const helper = (await deps.helpers(slug)).find((h) => h.id === staffId);
+      await at(({ find }) => {
+        if (statusOf(find(id), deps.now()) !== 'waiting') deps.fail('ask_ended', 409);
+        if (!helper) deps.fail('staff_pin_wrong', 401);
+        deps.checkPin(slug, staffId, pin);
+      });
+      return answered(id, true, null, helper ?? deps.fail('staff_pin_wrong', 401), 'pin');
+    },
+    stop: ({ id }) =>
+      at(({ s, find }) => {
+        const a = find(id);
+        if (statusOf(a, deps.now()) === 'waiting') a.state = 'stopped';
+        return shown(s, a);
+      }),
+    later: ({ id, sendTo }) =>
+      at(({ s, find }) => {
+        const a = find(id);
+        const phone = normalisePhPhone(sendTo);
+        if (!phone.ok) return deps.fail('invalid_input', 422);
+        if (a.state !== 'waiting' || a.promisedAt !== null) return shown(s, a);
+        if (a.input.cause === 'smaller_order') deps.fail('invalid_transition', 409);
+        const o = orderOf(s, a.input.orderId);
+        check(s, o, a.input);
+        a.promisedAt = iso();
+        a.sendTo = phone.e164;
+        if (a.input.cause === 'cancelled') deps.cancel(s, o, a.input.reason, 'later');
+        const amount = formatPeso(a.input.amount);
+        tell(o, `${a.id}-later`, customerMoneyWords.promised(amount, phone.e164.slice(-4)));
+        return shown(s, a);
+      }),
+    use: ({ id }) =>
+      at(({ s, find }) => {
+        const a = find(id);
+        if (statusOf(a, deps.now()) !== 'yes') deps.fail('ask_ended', 409);
+        const o = orderOf(s, a.input.orderId);
+        check(s, o, a.input);
+        a.usedAt = iso();
+        const yes = a.answer ? actorFace(a.answer.by) : null;
+        if (a.input.cause === 'returned') giveForItems(s, o, a.input, a.input.method, yes);
+        else if (a.input.cause === 'smaller_order') deps.giveChange(o, yes);
+        else deps.cancel(s, o, a.input.reason, { yes });
+        return deps.ownerOrder(s, o);
+      }, true),
+    sent: async ({ id, method }) => {
+      const by = await boss();
+      return at(({ s, find }) => {
+        const a = find(id);
+        if (by.role === 'cashier') deps.fail('not_allowed', 403);
+        if (statusOf(a, deps.now()) !== 'promised') return shown(s, a);
+        const o = orderOf(s, a.input.orderId);
+        const yes = actorFace(by);
+        if (a.input.cause === 'returned') {
+          check(s, o, a.input, a);
+          giveForItems(s, o, a.input, method, yes, a);
+        } else {
+          const amount = paidOf(o);
+          addGiveBack(o, { cause: 'cancelled', amount, at: iso(), method, yes });
+          o.receipt.paymentStatus = 'refunded';
+          o.receipt.refund = { amount, reason: o.receipt.cancelReason ?? '', at: iso() };
+          tell(o, `${a.id}-sent`, customerMoneyWords.givenBack(formatPeso(amount), method));
+        }
+        a.state = 'yes';
+        a.answer = { by, at: iso(), way: 'login', reply: null };
+        a.usedAt = iso();
+        return shown(s, a);
+      });
+    },
+    returnItems: ({ orderId, requestKey: _key, ...body }) =>
+      at(({ s, slug }) => {
+        const parsed = ReturnItemsInputSchema.safeParse(body);
+        if (!parsed.success) return deps.fail('invalid_input', 422);
+        const o = orderOf(s, orderId);
+        const input = { cause: 'returned' as const, orderId, ...parsed.data };
+        if (!returnWays(paymentsOf(o), o.receipt).includes(input.method))
+          deps.fail('invalid_input', 422);
+        check(s, o, input);
+        mayGo(s, slug, input.amount);
+        giveForItems(s, o, input, input.method, null);
+        return deps.ownerOrder(s, o);
+      }, true),
+  };
+
+  return { adapter, mayGo };
+}
+
+/**
+ * A few days of a shop where money already went back with a yes (T230): one order with an item that came back, one
+ * customer who still waits for their money, and, with `?mock=pro-ask`, a question that waits right now.
+ */
+export function sampleAsks(s: ShopState, now: Date, scenario: MockScenario): void {
+  if (!hasSampleTeam()) return;
+  const people = SAMPLE_PEOPLE[s.shop.storefront.info.kind];
+  const helper = people.find((p) => p.role === 'manager');
+  const asker = people.find((p) => p.role === 'cashier');
+  if (!helper || !asker) return;
+  const [, second, third, fourth] = s.orders
+    .filter((o) => o.receipt.status === 'completed' && o.receipt.paymentStatus === 'paid')
+    .sort((a, b) => b.receipt.placedAt.localeCompare(a.receipt.placedAt));
+  const about = (o: OrderRecord, why: ReturnReason, method: PaymentMethod) => {
+    const line = soldLines(s, o).find((l) => !l.isReward && l.lineTotal > 0);
+    if (!line) return null;
+    const picks = [{ lineId: line.id, qty: 1 }];
+    const amount = returnAmount(soldLines(s, o), o.receipt.totals.discount, new Map(), picks);
+    if (amount === null || amount <= 0) return null;
+    return { cause: 'returned' as const, orderId: o.id, picks, amount, why, method };
+  };
+  const doneAt = (o: OrderRecord) => o.receipt.events.at(-1)?.at ?? o.receipt.placedAt;
+  const record = (input: AskInput, askedAt: string): AskRecord => ({
+    id: `ask-sample-${input.orderId}`,
+    input,
+    by: asker,
+    askedAt,
+    state: 'waiting',
+    answer: null,
+    usedAt: null,
+    promisedAt: null,
+    sendTo: null,
+  });
+  s.asks = [];
+  const came = second && about(second, 'wrong', 'cash');
+  if (second && came) {
+    const at = addMinutes(doneAt(second), 3);
+    const yes = actorFace(helper);
+    second.payments = [
+      ...paymentsOf(second),
+      {
+        id: `${second.id}-back-sample`,
+        kind: 'give_back',
+        cause: 'returned',
+        method: came.method,
+        amount: came.amount,
+        at,
+        by: actorFace(asker),
+        photo: false,
+        yes,
+        back: { why: came.why, items: itemsOf(s, second, came.picks) },
+      },
+    ];
+    second.returns = [{ id: `return-${second.id}-1`, picks: came.picks, why: came.why }];
+    second.receipt.returnedAmount = came.amount;
+    s.asks.push({
+      ...record(came, addMinutes(at, -1)),
+      state: 'yes',
+      answer: { by: helper, at, way: 'login', reply: null },
+      usedAt: at,
+    });
+  }
+  const owed = third && about(third, 'bad', 'cash');
+  if (third && owed)
+    s.asks.push({
+      ...record(owed, addMinutes(doneAt(third), 4)),
+      promisedAt: addMinutes(doneAt(third), 7),
+      sendTo: '+639175550142',
+    });
+  const live = fourth && about(fourth, 'wrong', 'cash');
+  if (scenario.ask === 'waiting' && live) s.asks.push(record(live, addMinutes(now, -0.2)));
+}

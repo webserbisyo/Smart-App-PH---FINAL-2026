@@ -137,6 +137,9 @@ export const ErrorCode = [
   'link_ended',
   'over_limit',
   'email_login_needed',
+  // A yes for big money (T230)
+  'ask_waiting',
+  'ask_ended',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

@@ -11,5 +11,6 @@ import { TeamService } from './team.service.js';
 @Module({
   controllers: [TeamController, StaffDoorController],
   providers: [TeamService, StaffDoors, ShopDevices, StaffPins, TeamJobs],
+  exports: [StaffDoors, StaffPins],
 })
 export class TeamModule {}

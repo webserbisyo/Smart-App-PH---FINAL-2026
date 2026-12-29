@@ -549,6 +549,12 @@ export class OwnerMembersService {
     await this.db.tx.execute(sql`
       delete from public.member_addresses
       where tenant_id = ${this.db.shopId} and member_id = ${member.id}::uuid`);
+    // The number they left for money that went back (T230). One we still owe them stays until it is sent.
+    await this.db.tx.execute(sql`
+      update public.asks a set send_to = null
+      from public.orders o
+      where o.tenant_id = a.tenant_id and o.id = a.order_id and o.member_id = ${member.id}::uuid
+        and a.tenant_id = ${this.db.shopId} and a.state <> 'waiting' and a.send_to is not null`);
     await this.pins.forget(member.id);
     return { ok: true };
   }
@@ -679,11 +685,11 @@ export class OwnerMembersService {
         case when o.member_id is null then o.customer_phone end as phone,
         (array_agg(o.customer_name order by o.placed_at desc))[1] as name,
         count(*) filter (where o.status = 'completed')::int as visits,
-        coalesce(sum(o.total) filter (where o.status = 'completed'), 0)::int as spent,
+        coalesce(sum(o.total - o.returned_amount) filter (where o.status = 'completed'), 0)::int as spent,
         max(o.placed_at) filter (where o.status = 'completed') as last_at,
         min(o.placed_at) filter (where o.status = 'completed') as first_at,
         count(*) filter (where o.status = 'completed' and o.placed_at > ${recent}::timestamptz)::int as recent_visits,
-        coalesce(sum(o.total) filter (where o.status = 'completed' and o.placed_at > ${recent}::timestamptz), 0)::int as recent_spent
+        coalesce(sum(o.total - o.returned_amount) filter (where o.status = 'completed' and o.placed_at > ${recent}::timestamptz), 0)::int as recent_spent
       from public.orders o
       where o.tenant_id = ${shopId} and (o.member_id is not null or o.customer_phone is not null)
         ${orderWhere}
@@ -794,7 +800,7 @@ export class OwnerMembersService {
       total: number;
       summary: string | null;
     }>(sql`
-      select o.id, o.order_no, o.placed_at, o.status, o.total,
+      select o.id, o.order_no, o.placed_at, o.status, o.total - o.returned_amount as total,
         (select string_agg(l.qty || ' × ' || l.name, ', ' order by l.sort, l.id)
            from public.order_lines l where l.order_id = o.id) as summary
       from public.orders o
@@ -990,20 +996,20 @@ export class OwnerMembersService {
           and m.joined_at > ${before}::timestamptz and m.joined_at <= ${end}::timestamptz)::int as joined,
         (select count(*) from public.members m where m.tenant_id = ${shopId} and m.erased_at is null
           and m.joined_at > ${twoBefore}::timestamptz and m.joined_at <= ${before}::timestamptz)::int as joined_before,
-        (select coalesce(sum(e.delta), 0) from public.stamp_entries e
-          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given')
+        (select greatest(coalesce(sum(e.delta), 0), 0) from public.stamp_entries e
+          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given', 'reversed')
             and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
             and e.created_at > ${week}::timestamptz and e.created_at <= ${end}::timestamptz)::int as stamps,
-        (select coalesce(sum(e.delta), 0) from public.stamp_entries e
-          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given')
+        (select greatest(coalesce(sum(e.delta), 0), 0) from public.stamp_entries e
+          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given', 'reversed')
             and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
             and e.created_at > ${twoWeeks}::timestamptz and e.created_at <= ${week}::timestamptz)::int as stamps_before`);
     const n = nums.rows[0] ?? {};
     const sales = async (from: string, to: string): Promise<MemberSales> => {
       const result = await this.db.tx.execute<Record<string, number>>(sql`
         select
-          coalesce(sum(total) filter (where member_id is not null), 0)::int as members,
-          coalesce(sum(total) filter (where member_id is null), 0)::int as guests,
+          coalesce(sum(total - returned_amount) filter (where member_id is not null), 0)::int as members,
+          coalesce(sum(total - returned_amount) filter (where member_id is null), 0)::int as guests,
           count(*) filter (where member_id is not null)::int as member_orders,
           count(*) filter (where member_id is null)::int as guest_orders
         from public.orders

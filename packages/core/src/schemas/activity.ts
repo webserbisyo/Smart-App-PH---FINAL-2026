@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
 import {
+  AskReplyEnum,
+  AskStatusEnum,
   CashierLimitEnum,
   GiveBackCauseEnum,
   ManualReasonEnum,
   OrderPaymentKindEnum,
   PaymentMethodEnum,
+  ReturnReasonEnum,
 } from './enums.js';
+import { ReturnedItemSchema } from './returns.js';
 import { StaffFaceSchema } from './team.js';
 
 // Who did something in the shop (T226). `support` is Smart App PH in help mode; `staff` is one of the team (T227),
@@ -36,12 +40,20 @@ export const OrderPaymentSchema = z.object({
   by: ActorSchema.nullable(),
   // It came from a payment photo we approved.
   photo: z.boolean(),
+  // T230: who said yes when it was more than the person may give back alone, and what came back and why.
+  yes: ActorSchema.nullable().default(null),
+  back: z
+    .object({ why: ReturnReasonEnum, items: z.array(ReturnedItemSchema) })
+    .nullable()
+    .default(null),
 });
 export type OrderPayment = z.infer<typeof OrderPaymentSchema>;
 
 const line = { id: z.string().min(1), at: IsoDateTimeSchema, by: ActorSchema };
 const onOrder = z.object({ id: IdSchema, orderNo: z.number().int().min(1) });
 const onMember = z.object({ id: IdSchema, name: z.string().min(1) });
+// Who said yes to it (T230); null when nobody had to.
+const yes = ActorSchema.nullable().default(null);
 
 /**
  * One line of Activity (T226). Each kind is read from the table that already keeps it, so a line can never say
@@ -54,14 +66,29 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     order: onOrder,
     amount: CentavosSchema,
     method: PaymentMethodEnum,
+    yes,
+    // Items that came back (T230): "Smash Classic, 2 Fries" and why. Null for change and a cancel sent later.
+    subject: z.string().nullable().default(null),
+    why: ReturnReasonEnum.nullable().default(null),
   }),
-  // `amount` is what went back to the customer; 0 when nothing was paid yet.
+  // `amount` is what went back to the customer; 0 when nothing was paid yet, or when it is sent later.
   z.object({
     ...line,
     kind: z.literal('cancelled'),
     order: onOrder,
     amount: CentavosSchema,
     note: z.string().nullable(),
+    yes,
+  }),
+  // A question no money followed: a no, no answer, taken back, or promised for later and not sent yet (T230).
+  z.object({
+    ...line,
+    kind: z.literal('asked'),
+    order: onOrder,
+    amount: CentavosSchema,
+    status: AskStatusEnum,
+    reply: AskReplyEnum.nullable(),
+    answer: ActorSchema.nullable(),
   }),
   z.object({
     ...line,

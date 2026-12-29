@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   'orders:rules',
   // Say yes or no to a payment photo.
   'payments:check',
+  // Say yes or no when a cashier asks to give back more than they may alone (T230).
+  'asks:answer',
   // Find or add a member, stamps and prizes at the counter.
   'members:serve',
   // The card's settings, News, a member's details and PIN, removing a member (phase 6, T117).
@@ -66,6 +68,7 @@ const MANAGER = [
   'board:work',
   'orders:pause',
   'payments:check',
+  'asks:answer',
   'sales:view',
 ] as const satisfies readonly Permission[];
 
