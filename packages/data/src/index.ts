@@ -1,10 +1,18 @@
 export * from './owner-auth';
+export * from './staff-door';
 export * from './api-client';
 export * from './hooks/auth';
+export * from './hooks/staff-door';
 export * from './device-storage';
 export * from './saved-new-order';
 export * from './adapters/types';
-export { createAdapters, createOwnerAuth, planOf, type AdapterOptions } from './adapters/create';
+export {
+  createAdapters,
+  createOwnerAuth,
+  createStaffDoor,
+  planOf,
+  type AdapterOptions,
+} from './adapters/create';
 export { createShopAdapters, type ShopAdapterOptions } from './adapters/create-shop';
 export {
   DataProvider,

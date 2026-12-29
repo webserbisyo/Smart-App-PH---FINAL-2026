@@ -236,6 +236,17 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
   };
 
   const ownerTeam: OwnerTeamAdapter = {
+    getTeam: async () => (await real()).ownerTeam.getTeam(),
+    addPerson: async (input) => (await real()).ownerTeam.addPerson(input),
+    changePerson: async (input) => (await real()).ownerTeam.changePerson(input),
+    newPin: async (input) => (await real()).ownerTeam.newPin(input),
+    turnOffPerson: async (input) => (await real()).ownerTeam.turnOffPerson(input),
+    turnOnPerson: async (input) => (await real()).ownerTeam.turnOnPerson(input),
+    setMyPin: async (input) => (await real()).ownerTeam.setMyPin(input),
+    setCashierLimit: async (input) => (await real()).ownerTeam.setCashierLimit(input),
+    useThisDevice: async (input) => (await real()).ownerTeam.useThisDevice(input),
+    linkDevice: async (input) => (await real()).ownerTeam.linkDevice(input),
+    unlinkDevice: async (input) => (await real()).ownerTeam.unlinkDevice(input),
     listActivity: async (input) => (await real()).ownerTeam.listActivity(input),
     getActivityToday: async () => (await real()).ownerTeam.getActivityToday(),
   };

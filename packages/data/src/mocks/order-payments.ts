@@ -2,8 +2,8 @@
 import type { GiveBackCause, OrderPayment, PaymentMethod } from '@smartapp/core';
 import { giveBackParts, isTransfer } from '@smartapp/core';
 import { paidOf, type OrderRecord } from './state';
-
-const OWNER = { kind: 'owner' } as const;
+import { mockActor } from './team-browser';
+import { sampleWho } from './team-sample';
 
 /**
  * The order's rows, oldest first. A sample order without any reads them from its own numbers, the way the
@@ -24,7 +24,7 @@ export function paymentsOf(o: OrderRecord): OrderPayment[] {
       method: r.paymentMethod,
       amount: paid,
       at: photo?.uploadedAt ?? (isTransfer(r.paymentMethod) ? null : done?.at) ?? r.placedAt,
-      by: OWNER,
+      by: sampleWho(o.slug, o.id, photo ? 'manager' : 'anyone'),
       photo: photo !== undefined,
     });
   }
@@ -36,7 +36,7 @@ export function paymentsOf(o: OrderRecord): OrderPayment[] {
       method: r.paymentMethod,
       amount: r.refund.amount,
       at: r.refund.at,
-      by: OWNER,
+      by: sampleWho(o.slug, o.id, 'manager'),
       photo: false,
     });
   return rows;
@@ -57,7 +57,7 @@ export function addPayment(
       method: row.method,
       amount: row.amount,
       at: row.at,
-      by: OWNER,
+      by: mockActor(),
       photo: row.photo ?? false,
     },
   ];
@@ -83,7 +83,7 @@ export function addGiveBack(
       method: p.method,
       amount: p.amount,
       at: row.at,
-      by: OWNER,
+      by: mockActor(),
       photo: false,
     })),
   ];

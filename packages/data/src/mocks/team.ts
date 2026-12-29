@@ -9,6 +9,8 @@ import {
   isTransfer,
   manilaDate,
   type AccountLogLine,
+  type CashierLimit,
+  type Actor,
   type ActivityGroup,
   type ActivityKind,
   type ActivityLine,
@@ -18,21 +20,42 @@ import {
   type PlanTier,
 } from '@smartapp/core';
 import type { OwnerTeamAdapter } from '../adapters/types';
+import { mockActor, mockActorAt } from './team-browser';
+import { sampleWho } from './team-sample';
 import { paymentsOf } from './order-payments';
 import { addMinutes, memberId, type OrderRecord, type ShopState } from './state';
 
 // Smaller than the real 40, so sample data shows "Show older" too.
 const PAGE = 20;
-const OWNER = { kind: 'owner' } as const;
 
 const GROUP_KINDS: Readonly<Record<Exclude<ActivityGroup, 'all'>, readonly ActivityKind[]>> = {
   money: ['give_back', 'cancelled', 'account_added', 'account_changed', 'account_removed'],
   orders: ['cancelled', 'photo_approved', 'photo_refused', 'order_changed'],
   members: ['stamps', 'stamps_undone', 'prize_given', 'member_changed'],
   menu: ['price_changed', 'item_sold_out', 'item_back'],
+  team: [
+    'person_added',
+    'job_changed',
+    'person_off',
+    'person_on',
+    'pin_new',
+    'limit_changed',
+    'device_added',
+    'device_off',
+  ],
 };
 
-/** What only the shop's log keeps: menu, ways to pay and changed orders. */
+type TeamKind =
+  | 'person_added'
+  | 'job_changed'
+  | 'person_off'
+  | 'person_on'
+  | 'pin_new'
+  | 'device_added'
+  | 'device_off'
+  | 'limit_changed';
+
+/** What only the shop's log keeps: menu, ways to pay, changed orders and the team. */
 export type ShopLogEntry = Extract<
   ActivityLine,
   {
@@ -43,27 +66,33 @@ export type ShopLogEntry = Extract<
       | 'item_back'
       | 'account_added'
       | 'account_changed'
-      | 'account_removed';
+      | 'account_removed'
+      | TeamKind;
   }
 >;
 
 let nextId = 0;
-const newLine = (at: string) => ({ id: `log-${++nextId}`, at, by: OWNER });
+const newLine = (at: string, by: Actor = mockActor()) => ({ id: `log-${++nextId}`, at, by });
 
-export function logMenu(s: ShopState, lines: readonly MenuLogLine[], at: string): void {
+export function logMenu(s: ShopState, lines: readonly MenuLogLine[], at: string, by?: Actor): void {
   s.log ??= [];
   for (const { action, ...rest } of lines) {
     if (action === 'price_changed' && 'before' in rest)
-      s.log.push({ ...newLine(at), kind: action, ...rest });
+      s.log.push({ ...newLine(at, by), kind: action, ...rest });
     else if (action !== 'price_changed')
-      s.log.push({ ...newLine(at), kind: action, itemId: rest.itemId, subject: rest.subject });
+      s.log.push({ ...newLine(at, by), kind: action, itemId: rest.itemId, subject: rest.subject });
   }
 }
 
-export function logAccounts(s: ShopState, lines: readonly AccountLogLine[], at: string): void {
+export function logAccounts(
+  s: ShopState,
+  lines: readonly AccountLogLine[],
+  at: string,
+  by?: Actor,
+): void {
   s.log ??= [];
   for (const line of lines)
-    s.log.push({ ...newLine(at), kind: line.action, subject: line.subject });
+    s.log.push({ ...newLine(at, by), kind: line.action, subject: line.subject });
 }
 
 export function logOrderChange(
@@ -72,16 +101,26 @@ export function logOrderChange(
   before: number,
   after: number,
   at: string,
+  by?: Actor,
 ): void {
   if (before === after) return;
   s.log ??= [];
   s.log.push({
-    ...newLine(at),
+    ...newLine(at, by),
     kind: 'order_changed',
     order: { id: o.id, orderNo: o.receipt.orderNo },
     before,
     after,
   });
+}
+
+export type TeamLogEntry =
+  | { kind: Exclude<TeamKind, 'limit_changed'>; subject: string }
+  | { kind: 'limit_changed'; limit: CashierLimit };
+
+export function logTeam(s: ShopState, entry: TeamLogEntry, at: string): void {
+  s.log ??= [];
+  s.log.push({ ...newLine(at), ...entry });
 }
 
 /** Runs a menu save and writes down each price and sold-out mark it left different. */
@@ -112,6 +151,7 @@ export function watchMenu<T>(s: ShopState, now: Date, save: () => T): T {
  * GCash number and one order that got smaller with its change given back.
  */
 export function sampleLog(s: ShopState, now: Date): void {
+  const owner: Actor = { kind: 'owner' };
   const at = (minutesAgo: number) => addMinutes(now, -minutesAgo);
   const [first, second] = s.shop.catalog.items.filter((i) => i.status === 'active');
   if (first) {
@@ -128,16 +168,22 @@ export function sampleLog(s: ShopState, now: Date): void {
         },
       ],
       at(150),
+      owner,
     );
   }
   if (second) {
     const line = { itemId: second.id, subject: second.name };
-    logMenu(s, [{ action: 'item_sold_out', ...line }], at(95));
-    logMenu(s, [{ action: 'item_back', ...line }], at(14));
+    logMenu(s, [{ action: 'item_sold_out', ...line }], at(95), owner);
+    logMenu(s, [{ action: 'item_back', ...line }], at(14), owner);
   }
   const account = s.shop.storefront.payments.find((p) => isTransfer(p.method) && p.accountNumber);
   if (account)
-    logAccounts(s, accountLog([{ ...account, accountNumber: null }], [account]), at(51 * 60));
+    logAccounts(
+      s,
+      accountLog([{ ...account, accountNumber: null }], [account]),
+      at(51 * 60),
+      owner,
+    );
   const smaller = s.orders
     .filter((o) => o.receipt.status === 'completed' && o.receipt.paymentStatus === 'paid')
     .sort((a, b) => b.receipt.placedAt.localeCompare(a.receipt.placedAt))[0];
@@ -145,7 +191,8 @@ export function sampleLog(s: ShopState, now: Date): void {
   const r = smaller.receipt;
   const extra = r.lines[0]?.unitPrice ?? 5000;
   const changed = addMinutes(r.placedAt, 4);
-  const paid = { method: r.paymentMethod, by: OWNER, photo: false };
+  const by = sampleWho(smaller.slug, smaller.id, 'anyone');
+  const paid = { method: r.paymentMethod, by, photo: false };
   smaller.payments = [
     {
       ...paid,
@@ -164,10 +211,13 @@ export function sampleLog(s: ShopState, now: Date): void {
       at: addMinutes(changed, 1),
     },
   ];
-  logOrderChange(s, smaller, r.totals.total + extra, r.totals.total, changed);
+  logOrderChange(s, smaller, r.totals.total + extra, r.totals.total, changed, by);
 }
 
-function linesOf(s: ShopState, now: string): ActivityLine[] {
+function linesOf(s: ShopState, opened: string, now: string): ActivityLine[] {
+  // In this visit: whoever was on then. Before it: a person of the sample team.
+  const who = (at: string, key: string, job: 'anyone' | 'manager' | 'owner'): Actor =>
+    at >= opened ? mockActorAt(at) : sampleWho(s.shop.storefront.slug, key, job);
   const out: ActivityLine[] = [...(s.log ?? [])];
   for (const o of s.orders) {
     const order = { id: o.id, orderNo: o.receipt.orderNo };
@@ -177,7 +227,7 @@ function linesOf(s: ShopState, now: string): ActivityLine[] {
         out.push({
           id: `give_back-${row.id}`,
           at: row.at,
-          by: row.by ?? OWNER,
+          by: row.by ?? { kind: 'owner' },
           kind: 'give_back',
           order,
           amount: row.amount,
@@ -188,7 +238,7 @@ function linesOf(s: ShopState, now: string): ActivityLine[] {
       out.push({
         id: `cancelled-${o.id}`,
         at: cancelled.at,
-        by: OWNER,
+        by: rows.find((r) => r.cause === 'cancelled')?.by ?? who(cancelled.at, o.id, 'manager'),
         kind: 'cancelled',
         order,
         amount: o.receipt.refund?.amount ?? 0,
@@ -196,12 +246,13 @@ function linesOf(s: ShopState, now: string): ActivityLine[] {
       });
     for (const p of o.proofs) {
       if (p.status === 'pending') continue;
-      const line = { id: `photo-${o.id}-${p.id}`, by: OWNER, order };
+      const line = { id: `photo-${o.id}-${p.id}`, order };
       if (p.status === 'approved') {
         const paid = rows.find((r) => r.photo && r.at >= p.uploadedAt);
         out.push({
           ...line,
           at: paid?.at ?? p.uploadedAt,
+          by: paid?.by ?? who(p.uploadedAt, o.id, 'manager'),
           kind: 'photo_approved',
           amount: paid?.amount ?? null,
         });
@@ -212,6 +263,7 @@ function linesOf(s: ShopState, now: string): ActivityLine[] {
         out.push({
           ...line,
           at: answer?.at ?? p.uploadedAt,
+          by: who(answer?.at ?? p.uploadedAt, o.id, 'manager'),
           kind: 'photo_refused',
           note: p.rejectReason,
         });
@@ -221,7 +273,8 @@ function linesOf(s: ShopState, now: string): ActivityLine[] {
   for (const m of s.members) {
     const member = { id: memberId(m), name: m.name };
     m.ledger.forEach((e, i) => {
-      const line = { id: `stamps-${member.id}-${i}`, at: e.at, by: OWNER, member };
+      const id = `stamps-${member.id}-${i}`;
+      const line = { id, at: e.at, by: who(e.at, id, 'anyone'), member };
       if (e.kind === 'given' || e.kind === 'removed')
         out.push({
           ...line,
@@ -239,7 +292,7 @@ function linesOf(s: ShopState, now: string): ActivityLine[] {
         out.push({
           id: `prize-${member.id}-${i}`,
           at: c.givenAt,
-          by: OWNER,
+          by: who(c.givenAt, member.id, 'anyone'),
           kind: 'prize_given',
           member,
           subject: c.title,
@@ -250,7 +303,7 @@ function linesOf(s: ShopState, now: string): ActivityLine[] {
         out.push({
           id: `member-${member.id}-${i}`,
           at: c.at,
-          by: OWNER,
+          by: who(c.at, member.id, c.what === 'added' ? 'anyone' : 'owner'),
           kind: 'member_changed',
           member,
           count: 1,
@@ -297,14 +350,16 @@ export interface TeamMockDeps {
   fail: (code: 'plan_needed' | 'invalid_input', status: number) => never;
 }
 
-export function createTeamMock(deps: TeamMockDeps): OwnerTeamAdapter {
+export function createTeamMock(
+  deps: TeamMockDeps,
+): Pick<OwnerTeamAdapter, 'listActivity' | 'getActivityToday'> {
   const opened = deps.now().toISOString();
   async function read<T>(fn: (lines: ActivityLine[]) => T): Promise<T> {
     const slug = await deps.ownerShop();
     const tier = await deps.tier(slug);
     return deps.run('team', () => {
       if (tier === 'starter') deps.fail('plan_needed', 403);
-      const lines = linesOf(deps.requireShop(slug), deps.now().toISOString());
+      const lines = linesOf(deps.requireShop(slug), opened, deps.now().toISOString());
       return fn(deps.empty() ? lines.filter((l) => l.at >= opened) : lines);
     });
   }

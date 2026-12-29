@@ -1,6 +1,15 @@
-// The Team adapter for NestJS (T226). Same rows as docs/api.md "Team (owner)"; the shop comes from the owner's
-// login, never from the address (T34).
-import { ActivityPageSchema, ActivityTodaySchema } from '@smartapp/core';
+// The Team adapter for NestJS (T226, T227). Same rows as docs/api.md "Team (owner)"; the shop comes from the
+// owner's login, never from the address (T34).
+import {
+  ActivityPageSchema,
+  ActivityTodaySchema,
+  DeviceLinkSchema,
+  FirstPinSchema,
+  OkSchema,
+  StaffDoorSchema,
+  TeamPersonSchema,
+  TeamSchema,
+} from '@smartapp/core';
 import type { z } from 'zod';
 import { fetchApi } from '../../api-client';
 import type { OwnerTeamAdapter } from '../types';
@@ -14,19 +23,41 @@ export function createApiOwnerTeamAdapter({
   baseUrl,
   getToken,
 }: ApiOwnerTeamOptions): OwnerTeamAdapter {
-  const get = async <T>(path: string, schema: z.ZodType<T>): Promise<T> => {
+  const call = async <T>(
+    path: string,
+    schema: z.ZodType<T>,
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' = 'GET',
+    body?: object,
+  ): Promise<T> => {
     const token = await getToken();
     return fetchApi(`${baseUrl}/owner${path}`, schema, {
-      method: 'GET',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      method,
+      headers: {
+        ...(method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(method === 'GET' ? {} : { body: JSON.stringify(body ?? {}) }),
     });
   };
+  const person = (id: string, rest = '') => `/team/${encodeURIComponent(id)}${rest}`;
 
   return {
     listActivity: ({ group, cursor }) => {
       const query = new URLSearchParams({ group, ...(cursor === null ? {} : { cursor }) });
-      return get(`/activity?${query.toString()}`, ActivityPageSchema);
+      return call(`/activity?${query.toString()}`, ActivityPageSchema);
     },
-    getActivityToday: () => get('/activity/today', ActivityTodaySchema),
+    getActivityToday: () => call('/activity/today', ActivityTodaySchema),
+    getTeam: () => call('/team', TeamSchema),
+    addPerson: (input) => call('/team', FirstPinSchema, 'POST', input),
+    changePerson: ({ id, ...input }) => call(person(id), TeamPersonSchema, 'PATCH', input),
+    newPin: ({ id }) => call(person(id, '/pin'), FirstPinSchema, 'POST'),
+    turnOffPerson: ({ id }) => call(person(id, '/off'), TeamPersonSchema, 'POST'),
+    turnOnPerson: ({ id }) => call(person(id, '/on'), FirstPinSchema, 'POST'),
+    setMyPin: (input) => call('/team/my-pin', OkSchema, 'PUT', input),
+    setCashierLimit: (input) => call('/team/limit', OkSchema, 'PUT', input),
+    useThisDevice: (input) => call('/team/devices', StaffDoorSchema, 'POST', input),
+    linkDevice: (input) => call('/team/devices/link', DeviceLinkSchema, 'POST', input),
+    unlinkDevice: ({ id }) =>
+      call(`/team/devices/${encodeURIComponent(id)}/unlink`, OkSchema, 'POST'),
   };
 }

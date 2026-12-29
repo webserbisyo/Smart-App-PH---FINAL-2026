@@ -1454,6 +1454,11 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       proState(o);
       return planView(o, deps.setup().priceMonthly, now()).tier;
     },
+    /** The owner's name and face, beside the team's (T227). */
+    async ownerNow(slug: string): Promise<Pick<OwnerProfile, 'name' | 'avatar'>> {
+      const { name, avatar } = (await owner(slug)).profile;
+      return { name, avatar };
+    },
     /** Bytes the shop keeps, for the admin's storage column. */
     async storageUsed(slug: string): Promise<number> {
       return summaryOf(await owner(slug)).usedBytes;

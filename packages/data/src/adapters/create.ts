@@ -4,6 +4,7 @@
 import { dataPlan, usesApi, type ApiArea, type DataPlan } from '../api-areas';
 import type { AppEnv, DataSource } from '../env';
 import type { OwnerAuth } from '../owner-auth';
+import type { StaffDoorClient } from '../staff-door';
 import { createApiOnboardingAdapter } from './api/onboarding';
 import { createApiOwnerAuth } from './api/owner-auth';
 import { createApiOwnerCatalogAdapter } from './api/owner-catalog';
@@ -16,6 +17,7 @@ import { createApiOwnerSamplesAdapter } from './api/owner-samples';
 import { createApiOwnerOfflineAdapter } from './api/owner-offline';
 import { createApiOwnerSettingsAdapter } from './api/owner-settings';
 import { createApiOwnerTeamAdapter } from './api/owner-team';
+import { createApiStaffDoor } from './api/staff-door';
 import { createApiPlatformAdapter } from './api/platform';
 import { createApiUploadsAdapter } from './api/uploads';
 import { lazyAdapters, loadMockStore } from './lazy';
@@ -106,6 +108,7 @@ export function createOwnerAuth(source: DataSource, options: AdapterOptions = {}
   const mock = () => import('../mocks/owner-auth').then((m) => m.mockOwnerAuth);
   return {
     getSession: async () => (await mock()).getSession(),
+    getLogin: async () => (await mock()).getLogin(),
     signIn: async (input) => (await mock()).signIn(input),
     signOut: async () => (await mock()).signOut(),
     signUp: async (input) => (await mock()).signUp(input),
@@ -115,5 +118,19 @@ export function createOwnerAuth(source: DataSource, options: AdapterOptions = {}
     resetPassword: async (input) => (await mock()).resetPassword(input),
     startSecondStep: async () => (await mock()).startSecondStep(),
     verifySecondStep: async (input) => (await mock()).verifySecondStep(input),
+  };
+}
+
+/** The team's login on a shared device (T227): NestJS, or the sample-data mock. */
+export function createStaffDoor(source: DataSource, options: AdapterOptions = {}): StaffDoorClient {
+  const plan = planOf(source, options);
+  if (usesApi(plan, 'ownerTeam')) return createApiStaffDoor(apiUrlOf(options));
+  const mock = async () => (await loadMockStore()).staffDoor;
+  return {
+    door: async () => (await mock()).door(),
+    login: async (input) => (await mock()).login(input),
+    setPin: async (input) => (await mock()).setPin(input),
+    lock: async () => (await mock()).lock(),
+    openLink: async (input) => (await mock()).openLink(input),
   };
 }

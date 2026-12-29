@@ -137,7 +137,7 @@ import {
   quote,
 } from '@smartapp/core';
 import { ApiRequestError } from '../api-client';
-import { currentMockOwner } from './owner-auth';
+import { currentMockOwner, mockOwnerAuth } from './owner-auth';
 import type { DataAdapters } from '../adapters/types';
 import {
   DEMO_CUSTOMER,
@@ -166,7 +166,11 @@ import { getDeviceStorage } from '../device-storage';
 import { createEditorMock } from './editor';
 import { createHomeMock } from './home';
 import { addGiveBack, addPayment, paymentsOf } from './order-payments';
-import { createTeamMock, logOrderChange, sampleLog, watchMenu } from './team';
+import { createTeamMock, logOrderChange, logTeam, sampleLog, watchMenu } from './team';
+import { createTeamPeopleMock } from './team-people';
+import { mockTeamBrowser } from './team-browser';
+import { readSampleTeamFrom } from './team-sample';
+import type { StaffDoorClient } from '../staff-door';
 import { createNewsMock } from './news';
 import { createMockOwnerOffline } from './owner-offline';
 import { createSettingsMock } from './settings';
@@ -343,6 +347,7 @@ function normaliseReference(ref: string): string {
 }
 
 export type MockStore = DataAdapters & {
+  staffDoor: StaffDoorClient;
   reset(): void;
   now(): Date;
   /** For tests and the dev panel: the raw state of one shop. */
@@ -364,7 +369,7 @@ export function setMockOwnerSlug(slug: string | null): void {
 
 async function resolveOwnerShopSlug(): Promise<string> {
   if (activeMockOwnerSlug) return activeMockOwnerSlug;
-  return currentMockOwner()?.demoShop ?? 'kanto-smash';
+  return currentMockOwner()?.demoShop ?? mockTeamBrowser()?.slug ?? 'kanto-smash';
 }
 
 export function createMockStore(options: MockStoreOptions = {}): MockStore {
@@ -728,6 +733,32 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     tier: (slug) => settingsMock.tierNow(slug),
     now: () => now(),
     empty: () => scenario().empty,
+    fail,
+  });
+
+  // People, devices and the staff login (T227).
+  readSampleTeamFrom(scenario);
+  const peopleMock = createTeamPeopleMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    tier: (slug) => settingsMock.tierNow(slug),
+    shopOf: (slug, plan) => {
+      const { storefront } = requireShop(slug).shop;
+      return {
+        id: `mock-${slug}`,
+        slug,
+        name: storefront.info.name,
+        kind: storefront.info.kind,
+        stage: 'live',
+        isDemo: true,
+        plan,
+      };
+    },
+    owner: (slug) => settingsMock.ownerNow(slug),
+    newOrders: (slug) => requireShop(slug).orders.filter((o) => o.seenAt === null).length,
+    logOutOwner: () => void mockOwnerAuth.signOut(),
+    log: (slug, entry) => logTeam(requireShop(slug), entry, now().toISOString()),
+    now: () => now(),
     fail,
   });
 
@@ -3727,7 +3758,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerNews: newsMock.adapter,
     ownerSettings: settingsMock.adapter,
     ownerHome: homeMock.adapter,
-    ownerTeam: teamMock,
+    ownerTeam: { ...teamMock, ...peopleMock.adapter },
+    staffDoor: peopleMock.door,
     ownerEditor: editorMock.adapter,
     onboarding,
     platform,
@@ -3739,6 +3771,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       platformSetup = defaultPlatformSetup(STARTER_PRICE_MONTHLY);
       homeMock.reset();
       newsMock.reset();
+      peopleMock.reset();
       if (persistence) editorMock.reset();
       appliedAs = new Map();
       saved = null;

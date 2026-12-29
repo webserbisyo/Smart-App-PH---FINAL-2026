@@ -9,9 +9,13 @@ import {
 } from '@smartapp/core';
 import { z } from 'zod';
 import { errorCodeOf, fetchApi } from '../../api-client';
-import type { OwnerAuth, UserClaims } from '../../owner-auth';
+import type { OwnerAuth, OwnerLogin, UserClaims } from '../../owner-auth';
 
-const SessionAnswerSchema = z.object({ session: OwnerSessionSchema.nullable() });
+const SessionAnswerSchema = z.object({
+  session: OwnerSessionSchema.nullable(),
+  // Left out by an API from before the team's logins (T227).
+  teamDevice: z.boolean().default(false),
+});
 
 function claimsOf(session: OwnerSession): UserClaims {
   return {
@@ -33,17 +37,23 @@ export function createApiOwnerAuth(baseUrl: string): OwnerAuth {
       body: JSON.stringify(body),
     });
 
+  const getLogin = async (): Promise<OwnerLogin> => {
+    try {
+      const answer = await fetchApi(`${baseUrl}/auth/session`, SessionAnswerSchema);
+      return {
+        claims: answer.session ? claimsOf(answer.session) : null,
+        teamDevice: answer.teamDevice,
+      };
+    } catch (error) {
+      // No answer at all is not a sign-out (T158): the dashboard keeps its last session while offline.
+      if (errorCodeOf(error) === 'offline') throw error;
+      return { claims: null, teamDevice: false };
+    }
+  };
+
   return {
-    getSession: async () => {
-      try {
-        const answer = await fetchApi(`${baseUrl}/auth/session`, SessionAnswerSchema);
-        return answer.session ? claimsOf(answer.session) : null;
-      } catch (error) {
-        // No answer at all is not a sign-out (T158): the dashboard keeps its last session while offline.
-        if (errorCodeOf(error) === 'offline') throw error;
-        return null;
-      }
-    },
+    getLogin,
+    getSession: async () => (await getLogin()).claims,
     signIn: async (input) => claimsOf(await post('/sign-in', OwnerSessionSchema, input)),
     signOut: async () => {
       await post('/sign-out', OkSchema);

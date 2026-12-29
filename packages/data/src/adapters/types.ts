@@ -162,6 +162,17 @@ import type {
   AdminOfflineDevices,
   Showcase,
   SupportEnd,
+  CashierLimitInput,
+  DeviceLink,
+  DeviceLinkInput,
+  FirstPin,
+  Ok,
+  PersonInput,
+  PinInput,
+  StaffDoor,
+  Team,
+  TeamPerson,
+  UseHereInput,
 } from '@smartapp/core';
 
 export interface PlacedOrder {
@@ -507,8 +518,23 @@ export interface OwnerHomeAdapter {
   getHomePeriod(input: { from: string; to: string }): Promise<HomePeriodData>;
 }
 
-// Team (T226): who did what in the shop. Pro only: a Starter shop gets `plan_needed`.
+// Team (T226): who did what in the shop. Pro only: a Starter shop gets `plan_needed`. People, their logins and the
+// shop's devices (T227) are for the owner's email login alone.
 export interface OwnerTeamAdapter {
+  getTeam(): Promise<Team>;
+  // The first PIN is in the answer once, to hand over; it is never sent again.
+  addPerson(input: PersonInput): Promise<FirstPin>;
+  changePerson(input: PersonInput & { id: string }): Promise<TeamPerson>;
+  // A new first PIN: the old one stops and they are logged out everywhere.
+  newPin(input: { id: string }): Promise<FirstPin>;
+  turnOffPerson(input: { id: string }): Promise<TeamPerson>;
+  turnOnPerson(input: { id: string }): Promise<FirstPin>;
+  setMyPin(input: PinInput): Promise<Ok>;
+  setCashierLimit(input: CashierLimitInput): Promise<Ok>;
+  // This browser is the team's from now on; the owner is logged out on it.
+  useThisDevice(input: UseHereInput): Promise<StaffDoor>;
+  linkDevice(input: DeviceLinkInput): Promise<DeviceLink>;
+  unlinkDevice(input: { id: string }): Promise<Ok>;
   // Newest first; `cursor` is the last answer's `next`, for older lines.
   listActivity(input: { group: ActivityGroup; cursor: string | null }): Promise<ActivityPage>;
   getActivityToday(): Promise<ActivityToday>;
