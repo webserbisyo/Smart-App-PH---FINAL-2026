@@ -1,5 +1,6 @@
 import {
   ActivityIcon,
+  BadgePercentIcon,
   ChefHatIcon,
   IdCardIcon,
   MailIcon,
@@ -25,7 +26,13 @@ export interface ProFeature {
   // Where it lives, and the word on its button.
   where: string;
   open: string;
-  to: '/settings/notifications' | '/team' | '/team/jobs' | '/team/activity' | '/kitchen';
+  to:
+    | '/settings/notifications'
+    | '/team'
+    | '/team/jobs'
+    | '/team/activity'
+    | '/kitchen'
+    | '/orders/new';
 }
 
 /**
@@ -56,6 +63,14 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     icon: ActivityIcon,
     tone: 'bg-chart-4/15 text-chart-4',
     to: '/team/activity',
+  },
+  {
+    ...F.discounts,
+    id: 'discounts',
+    group: 'counter',
+    icon: BadgePercentIcon,
+    tone: 'bg-chart-3/15 text-chart-3',
+    to: '/orders/new',
   },
   {
     ...F.kitchen,

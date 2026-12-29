@@ -8,7 +8,7 @@ import { InfoList, type InfoRow } from '@smartapp/ui/compositions/info-list';
 
 const W = words.privacy;
 // Change with the text (shown as "Last updated", Manila date).
-const UPDATED_AT = '2026-10-26T09:00:00+08:00';
+const UPDATED_AT = '2026-12-30T09:00:00+08:00';
 
 // The CC BY faces' licence (Toon Head, Big Smile, Adventurer), linked next to their credit.
 const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/';

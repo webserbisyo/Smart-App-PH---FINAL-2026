@@ -11,7 +11,12 @@ import {
   TAKES_CARDS,
 } from '../src/index.js';
 
-const cards = (n: number, people: number) => ({ kind: 'cards' as const, percent: 20, people, cards: n });
+const cards = (n: number, people: number) => ({
+  kind: 'cards' as const,
+  percent: 20,
+  people,
+  cards: n,
+});
 
 describe('what a card takes off (T231)', () => {
   it('is 20% of the whole bill for somebody who eats alone', () => {

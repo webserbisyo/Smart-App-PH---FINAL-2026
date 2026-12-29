@@ -63,7 +63,7 @@ export const proWords = {
       points: [
         'They tap their face and type 4 numbers, on your tablet or their phone',
         'A cashier sells, a manager runs the day, prices and settings stay yours',
-        'You pick how much a cashier may give back alone',
+        'You pick how much a cashier may give alone',
       ],
       where: 'Team',
       open: 'Open Team',
@@ -83,12 +83,23 @@ export const proWords = {
       name: 'Activity',
       line: 'Who did what, with every peso that went out',
       points: [
-        'Money given back, cancelled orders, prices and stamps by hand',
+        'Money given back, discounts, prices and stamps by hand',
         'Tap a line to open its order or member',
         'Nobody can delete or change the list, not even you',
       ],
       where: 'Team, Activity',
       open: 'Open Activity',
+    },
+    discounts: {
+      name: 'Discounts',
+      line: 'Senior, PWD and pesos off, right under the total',
+      points: [
+        'Food shops: 20% off a senior’s or PWD’s own share, worked out for you',
+        'The name and card number are kept, as the law asks',
+        'Pesos off needs a reason, and your yes when it is over your limit',
+      ],
+      where: 'New order',
+      open: 'Open New order',
     },
     kitchen: {
       name: 'Kitchen screen',
@@ -142,7 +153,9 @@ export const proWords = {
     stops: 'These stop',
     stays: 'These stay',
     stopList: [
-      'The Team page. What was done is still written down',
+      'The Team page and staff logins. What was done is still written down',
+      'The Kitchen screen',
+      'New discounts. Orders that have one keep it',
       'Emails for new orders. Alerts on your phone keep working',
     ],
     stayList: [

@@ -90,6 +90,8 @@ import type {
   OwnerOrder,
   OwnerOrderCreated,
   OwnerOrderPayload,
+  OwnerQuote,
+  SetDiscountInput,
   CreateOwnerOrderInput,
   EditOrderInput,
   ChatSummary,
@@ -337,12 +339,18 @@ export interface OwnerOrdersAdapter {
     slug: string;
     payload: OwnerOrderPayload;
     orderId?: string | undefined;
-  }): Promise<Quote>;
+  }): Promise<OwnerQuote>;
   createOwnerOrder(input: {
     slug: string;
     input: CreateOwnerOrderInput;
   }): Promise<OwnerOrderCreated>;
   editOrder(input: { slug: string; orderId: string; input: EditOrderInput }): Promise<OwnerOrder>;
+  // Puts a discount on an open order, or takes it off with null (T231). Pro; taking off works on every plan.
+  setDiscount(input: {
+    slug: string;
+    orderId: string;
+    input: SetDiscountInput;
+  }): Promise<OwnerOrder>;
   // The days and times New order and Edit order can pick (the owner's 60 days, like Change time).
   getOwnerSchedule(input: {
     slug: string;

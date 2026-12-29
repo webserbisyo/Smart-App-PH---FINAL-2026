@@ -3,10 +3,17 @@ import {
   isTransfer,
   type Ask,
   type BoardOrder,
+  type GiveBackCause,
   type OwnerOrder,
   type PaymentMethod,
   type ReturnedItem,
 } from '@smartapp/core';
+
+/** A question about money that goes back: always about an order. Pesos off may be for a sale that is not one yet (T231). */
+export type MoneyAsk = Ask & { order: BoardOrder; cause: GiveBackCause };
+
+export const isMoneyAsk = (ask: Ask): ask is MoneyAsk =>
+  ask.order !== null && ask.cause !== 'discount';
 
 export interface BackPart {
   method: PaymentMethod;
@@ -18,7 +25,7 @@ export const itemsText = (items: readonly Pick<ReturnedItem, 'name' | 'qty'>[]):
   items.map((i) => (i.qty > 1 ? `${i.qty} ${i.name}` : i.name)).join(', ');
 
 /** How the money of a question goes back: the way picked for items, else the way it came in. */
-export function partsOfAsk(ask: Ask, detail: OwnerOrder | undefined): BackPart[] {
+export function partsOfAsk(ask: MoneyAsk, detail: OwnerOrder | undefined): BackPart[] {
   if (ask.method) return [{ method: ask.method, amount: ask.amount }];
   const rows = (detail?.payments ?? []).map((p) => ({ ...p, accountId: null }));
   return giveBackParts(rows, ask.amount, ask.order);

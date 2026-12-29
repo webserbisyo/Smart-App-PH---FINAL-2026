@@ -7,6 +7,7 @@ import {
   CrownIcon,
   EyeIcon,
   HandCoinsIcon,
+  HandHeartIcon,
   PackageCheckIcon,
   PackageXIcon,
   PauseIcon,
@@ -26,6 +27,7 @@ import {
   abilityWords,
   formatPeso,
   GIVE_BACK_LIMITS,
+  TAKES_CARDS,
   type CashierLimit,
   type ShopKind,
   type StaffRole,
@@ -69,7 +71,7 @@ const row = (
 ): Ability => ({ id, icon, label, access: { owner: 'yes', manager, cashier, kitchen } });
 
 /** What each job can do, said the way packages/core/src/permissions.ts and the cashier's limit decide it. */
-export function abilities(limit: CashierLimit): readonly Ability[] {
+export function abilities(limit: CashierLimit, kind: ShopKind): readonly Ability[] {
   const { each } = GIVE_BACK_LIMITS[limit];
   const giveBack =
     each === null
@@ -87,6 +89,7 @@ export function abilities(limit: CashierLimit): readonly Ability[] {
     row('soldOut', PackageXIcon, A.soldOut, 'yes', 'yes', 'yes'),
     row('stamps', StampIcon, A.stamps, 'yes', 'yes'),
     row('addMember', UsersIcon, A.addMember, 'yes', 'yes'),
+    ...(TAKES_CARDS[kind] ? [row('cards', HandHeartIcon, A.cards, 'yes', 'yes')] : []),
     ...giveBack,
     row('photos', CameraIcon, A.photos, 'yes', 'see'),
     row('prices', TagIcon, A.prices, 'see', 'see'),

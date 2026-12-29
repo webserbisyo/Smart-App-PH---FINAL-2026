@@ -1209,6 +1209,7 @@ export const words = {
         'What you ordered, when, how you paid and your rating.',
         'Photos of your payment proof, if you pay by transfer.',
         'Your stamps and prizes, if you are a member.',
+        'The name and number on your senior or PWD card, if you get that discount.',
       ],
     },
     why: {
@@ -1230,6 +1231,7 @@ export const words = {
       items: [
         'Orders are kept as the shop’s sales records.',
         'Payment proof photos are deleted after your order ends.',
+        'Senior and PWD card numbers stay with the order, because the law asks the shop to keep them.',
         'Member details and stamps are kept until you ask the shop to delete them.',
       ],
     },
@@ -5132,6 +5134,8 @@ export const settingsWords = {
     exportLine: 'Orders, payments and photos',
     dates: 'Dates',
     ranges: { this_month: 'This month', last_month: 'Last month', everything: 'Everything' },
+    /** For a shop that gives senior and PWD discounts (T231): the list the law asks a shop to keep. */
+    ordersAndCards: 'Every order, and your list of senior and PWD discounts',
     parts: {
       orders: { label: 'Orders', help: 'A spreadsheet of every order' },
       payments: { label: 'Payments', help: 'Who paid, how much and how' },

@@ -2,7 +2,9 @@ import type { Ask, BoardOrder, ReturnedItem, StaffFaceData } from '@smartapp/cor
 import { useOpenOrders } from '@smartapp/data';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { AskCard } from '@/app/asks/ask-card';
+import { DiscountYes } from '@/app/asks/discount-yes';
 import { GiveStep } from '@/app/asks/give-step';
+import type { MoneyAsk } from '@/app/asks/money-look';
 import { PromiseCard } from '@/app/asks/promises';
 import { KitSection } from './kit-section.js';
 
@@ -14,11 +16,12 @@ function sampleAsk(order: BoardOrder, by: StaffFaceData, now: Date) {
     .slice(0, 2)
     .map((l) => ({ name: l.name, variantLabel: l.variantLabel, qty: l.qty, photo: l.photo }));
   const at = (minutes: number) => new Date(now.getTime() - minutes * MINUTE).toISOString();
-  const waiting: Ask = {
+  const waiting: MoneyAsk = {
     id: 'kit-ask',
     order,
     cause: 'returned',
     amount: order.total,
+    off: null,
     items,
     why: 'wrong',
     method: 'cash',
@@ -32,7 +35,7 @@ function sampleAsk(order: BoardOrder, by: StaffFaceData, now: Date) {
     sendTo: null,
     sendToIs: null,
   };
-  const promised: Ask = {
+  const promised: MoneyAsk = {
     ...waiting,
     id: 'kit-promise',
     status: 'promised',
@@ -40,7 +43,18 @@ function sampleAsk(order: BoardOrder, by: StaffFaceData, now: Date) {
     sendTo: '+639170000000',
     sendToIs: 'other',
   };
-  return { waiting, promised, items };
+  // Pesos off a sale that is not an order yet (T231).
+  const sale: Ask = {
+    ...waiting,
+    id: 'kit-sale',
+    order: null,
+    cause: 'discount',
+    amount: Math.floor(order.total / 400) * 100,
+    off: { from: order.total, why: 'many', member: null },
+    why: null,
+    method: null,
+  };
+  return { waiting, promised, sale, items };
 }
 
 /** The parts of a yes for big money (T230). The buttons only look: nothing here belongs to a real question. */
@@ -55,7 +69,7 @@ export function AskPrimitiveSections({
   const now = new Date();
   const order = orders.find((o) => o.lines.length > 1) ?? orders[0];
   if (!order) return <Skeleton className="h-48 w-full rounded-xl" />;
-  const { waiting, promised, items } = sampleAsk(order, cashier, now);
+  const { waiting, promised, sale, items } = sampleAsk(order, cashier, now);
   return (
     <>
       <KitSection
@@ -89,6 +103,25 @@ export function AskPrimitiveSections({
             status="idle"
             disabled
             onGive={() => undefined}
+          />
+        </div>
+      </KitSection>
+      <KitSection
+        title="Pesos off (T231)"
+        library="composition of shadcn Button (async-button) and the staff faces"
+        path="apps/dashboard/src/app/asks/ask-card.tsx, discount-yes.tsx"
+        usedIn="Discount in New order and on an open order, once it is over the cashier's limit"
+      >
+        <div className="grid gap-4 lg:grid-cols-2">
+          <AskCard ask={sale} now={now} ready={false} />
+          <DiscountYes
+            amount={sale.amount}
+            less={false}
+            yes={manager}
+            button="They pay less"
+            status="idle"
+            disabled
+            onTake={() => undefined}
           />
         </div>
       </KitSection>

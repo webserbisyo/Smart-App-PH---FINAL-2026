@@ -41,6 +41,7 @@ import {
   pickupCode,
 } from '@smartapp/core';
 import type { AskRecord, ReturnRecord } from './asks';
+import type { GivenRecord } from './discounts';
 import type { ShopLogEntry } from './team';
 
 export interface OrderRecord {
@@ -75,16 +76,26 @@ export interface OrderRecord {
   made?: (Tick | null)[] | undefined;
   // Items that came back and were paid for (T230).
   returns?: ReturnRecord[] | undefined;
+  // What the counter took off (T231): the one that is on it now, and the ones it had before.
+  discounts?: GivenRecord[] | undefined;
 }
 
 /** A line's id: the same on the kitchen's screen and in the order. */
 export const lineIdOf = (o: OrderRecord, index: number) => `${o.id}:${o.version ?? 1}:${index}`;
 
+/** The discount from the counter that is on the order now (T231). */
+export const givenOn = (o: OrderRecord): GivenRecord | undefined =>
+  o.discounts?.find((d) => d.ended === null);
+
+/** What the member's prize takes off: the order's discount without the one from the counter. */
+export const prizeOff = (o: OrderRecord): number =>
+  o.receipt.totals.discount - (givenOn(o)?.amount ?? 0);
+
 /** The line whose one piece was the member's free prize. */
-export const prizeLineOf = (s: ShopState, { receipt: r }: OrderRecord): ReceiptLine | undefined =>
-  r.rewardTitle === null
+export const prizeLineOf = (s: ShopState, o: OrderRecord): ReceiptLine | undefined =>
+  o.receipt.rewardTitle === null
     ? undefined
-    : prizeLine(r.lines, r.totals.discount, s.shop.storefront.stampCard.reward);
+    : prizeLine(o.receipt.lines, prizeOff(o), s.shop.storefront.stampCard.reward);
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */
 export function paidOf(o: Pick<OrderRecord, 'paidAmount' | 'receipt'>): number {
@@ -438,6 +449,7 @@ export function buildOrder(shop: PublicShop, spec: OrderSpec): OrderRecord {
     downpayment: spec.downpayment ?? null,
     balanceMethod: null,
     rewardTitle: spec.rewardTitle ?? null,
+    discountLabel: null,
     returnedAmount: 0,
     payment: isTransfer(spec.paymentMethod)
       ? {

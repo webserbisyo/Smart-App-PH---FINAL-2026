@@ -66,7 +66,9 @@ describe('a yes for big money on sample data (T230)', () => {
     const { store } = shop();
     expect((await store.ownerAsks.listAsks()).map((a) => a.status)).toEqual(['promised']);
     const waiting = await shop({ ask: 'waiting' }).store.ownerAsks.listAsks();
-    expect(waiting.map((a) => a.status)).toEqual(['waiting', 'promised']);
+    expect(waiting.map((a) => a.status)).toEqual(['waiting', 'waiting', 'promised']);
+    // One about items that came back, one about pesos off a sale that is not an order yet (T231).
+    expect(new Set(waiting.map((a) => a.cause))).toEqual(new Set(['returned', 'discount']));
     for (const ask of waiting) expect(AskSchema.safeParse(ask).success).toBe(true);
   });
 
@@ -154,7 +156,7 @@ describe('a yes for big money on sample data (T230)', () => {
   it('the owner sends a promise once, and it is in Activity', async () => {
     const { store } = shop();
     const [promise] = await store.ownerAsks.listAsks();
-    if (!promise) throw new Error('no promise');
+    if (!promise?.order) throw new Error('no promise');
     const sent = await store.ownerAsks.sent({ id: promise.id, method: 'gcash' });
     expect(sent.status).toBe('sent');
     expect((await store.ownerAsks.sent({ id: promise.id, method: 'gcash' })).status).toBe('sent');

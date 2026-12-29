@@ -45,6 +45,8 @@ export function emptyDraft(type: OrderType, method: PaymentMethod): Draft {
     paidKind: type === 'walk_in' ? 'paid' : 'unpaid',
     partAmount: 0,
     handedOver: false,
+    discount: null,
+    asking: null,
   };
 }
 
@@ -88,6 +90,8 @@ export function draftFromOrder(order: OwnerOrder, memberName: string | null): Dr
     paidKind: 'unpaid',
     partAmount: 0,
     handedOver: false,
+    discount: null,
+    asking: null,
   };
 }
 
@@ -167,7 +171,16 @@ export function payloadOf(
     useReward:
       draft.customer.kind === 'member' && draft.customer.memberId !== '' && draft.useReward,
     override: draft.override,
+    // Only a new order carries one (T231): Edit order keeps the discount the order has.
+    ...(draft.discount ? { discount: draft.discount } : {}),
   };
+}
+
+/** No items, so nothing to take a discount off: the discount goes too, and a question about one is over (T231). */
+export function emptied(draft: Draft): Draft {
+  return draft.lines.length === 0 && (draft.discount || draft.asking)
+    ? { ...draft, discount: null, asking: null }
+    : draft;
 }
 
 export function payOf(draft: Draft): OwnerPay {

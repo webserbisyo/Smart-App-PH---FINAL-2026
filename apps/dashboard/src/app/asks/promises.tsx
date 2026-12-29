@@ -6,7 +6,6 @@ import {
   formatPeso,
   formatPhPhone,
   giveLaterWords,
-  type Ask,
   type PaymentMethod,
 } from '@smartapp/core';
 import { errorCodeOf, useAnswerAsk, useMoneySent } from '@smartapp/data';
@@ -30,7 +29,7 @@ import { sinceText } from '../team/when.js';
 import { useIsMe } from '../me.js';
 import { useOnlineStatus } from '../use-online-status.js';
 import { firstName, whyText } from './ask-card.js';
-import { itemsText } from './money-look.js';
+import { itemsText, type MoneyAsk } from './money-look.js';
 
 const W = giveLaterWords;
 // Sent to a mobile number, or handed over when they come by.
@@ -40,7 +39,7 @@ const WAYS: readonly PaymentMethod[] = ['gcash', 'maya', 'cash'];
  * Money that was promised while nobody could answer (T230), on the owner's and the manager's side. It stays here
  * until it is sent or refused, with the number to send it to and a warning when that is not the one on the order.
  */
-export function PromiseCard({ ask, now }: { ask: Ask; now: Date }) {
+export function PromiseCard({ ask, now }: { ask: MoneyAsk; now: Date }) {
   const sent = useMoneySent();
   const answer = useAnswerAsk();
   const online = useOnlineStatus();

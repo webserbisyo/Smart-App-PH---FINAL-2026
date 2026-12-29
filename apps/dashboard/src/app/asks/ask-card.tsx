@@ -1,6 +1,8 @@
 import * as React from 'react';
 import {
   ArrowLeftIcon,
+  ArrowRightIcon,
+  BadgePercentIcon,
   CheckIcon,
   CircleXIcon,
   HandCoinsIcon,
@@ -17,19 +19,22 @@ import {
   ASK_REPLIES,
   askWords,
   callName,
+  DISCOUNT_WHY,
   errorWords,
   formatPeso,
   jobText,
+  ordersWords,
   RETURN_WHY,
   type Ask,
+  type AskCause,
   type AskReply,
-  type GiveBackCause,
 } from '@smartapp/core';
 import { errorCodeOf, useAnswerAsk } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import { ItemPic } from '../item-pic.js';
+import { CustomerFace } from '../owner-avatar.js';
 import { CustomerAvatar, customerTitle, OrderMeta } from '../orders/customer-avatar.js';
 import { useShopKind } from '../shop.js';
 import { StaffFace, staffName } from '../team/staff-face.js';
@@ -39,10 +44,11 @@ import { itemsText } from './money-look.js';
 
 const W = askWords;
 
-const CAUSE_ICON: Readonly<Record<GiveBackCause, LucideIcon>> = {
+const CAUSE_ICON: Readonly<Record<AskCause, LucideIcon>> = {
   returned: HandCoinsIcon,
   smaller_order: PencilIcon,
   cancelled: CircleXIcon,
+  discount: BadgePercentIcon,
 };
 
 const REPLY_ICON: Readonly<Record<AskReply, LucideIcon>> = {
@@ -53,16 +59,17 @@ const REPLY_ICON: Readonly<Record<AskReply, LucideIcon>> = {
 };
 
 /** The answers that make sense: only an item can be changed, checked or used up. */
-const repliesFor = (cause: GiveBackCause): readonly AskReply[] =>
+const repliesFor = (cause: AskCause): readonly AskReply[] =>
   cause === 'returned' ? ASK_REPLIES : ['call_me'];
 
 /** The first name, as people call each other in the shop. */
 export const firstName = (person: Parameters<typeof staffName>[0]): string =>
   callName(staffName(person), []);
 
-/** Why the money goes back: the reason that was picked, or what happened to the order. */
-export function whyText(ask: Pick<Ask, 'cause' | 'why' | 'reason'>): string {
+/** Why the money goes back or comes off: the reason that was picked, or what happened to the order. */
+export function whyText(ask: Pick<Ask, 'cause' | 'why' | 'reason' | 'off'>): string {
   if (ask.cause === 'returned') return ask.why ? RETURN_WHY[ask.why] : '';
+  if (ask.cause === 'discount') return ask.off ? DISCOUNT_WHY[ask.off.why] : '';
   return ask.reason ?? W.because[ask.cause];
 }
 
@@ -115,7 +122,7 @@ export function AskCard({
   const name = firstName(ask.by);
   const Icon = CAUSE_ICON[ask.cause];
   const photo = ask.items.find((i) => i.photo)?.photo ?? null;
-  const what = ask.cause === 'returned' ? itemsText(ask.items) : ask.order.itemsSummary;
+  const what = ask.items.length > 0 ? itemsText(ask.items) : (ask.order?.itemsSummary ?? '');
   const { gave, asked } = ask.earlier;
   const off = !ready || !online || answer.isPending;
   const reply = (yes: boolean, instead: AskReply | null = null) => {
@@ -153,17 +160,25 @@ export function AskCard({
 
       <div className="overflow-hidden rounded-2xl border bg-card">
         <div className="flex items-center gap-3 border-b px-3 py-2.5">
-          <CustomerAvatar order={ask.order} withType />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-bold">{customerTitle(ask.order)}</span>
-            <OrderMeta order={ask.order} />
-          </span>
-          <span className="shrink-0 text-xs font-semibold text-muted-foreground">
-            {W.by(ask.method ?? ask.order.paymentMethod)}
-          </span>
+          {ask.order ? (
+            <>
+              <CustomerAvatar order={ask.order} withType />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-bold">{customerTitle(ask.order)}</span>
+                <OrderMeta order={ask.order} />
+              </span>
+            </>
+          ) : (
+            <SaleHead member={ask.off?.member ?? null} />
+          )}
+          {ask.order && ask.cause !== 'discount' ? (
+            <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+              {W.by(ask.method ?? ask.order.paymentMethod)}
+            </span>
+          ) : null}
         </div>
         <div className="flex items-center gap-3 p-3">
-          {ask.cause === 'returned' ? (
+          {ask.items.length > 0 ? (
             <ItemPic name={what} photo={photo} width={128} className="size-14" />
           ) : (
             <span
@@ -180,6 +195,21 @@ export function AskCard({
             </span>
           </span>
         </div>
+        {ask.off ? (
+          <dl className="flex items-center justify-between gap-3 border-t bg-muted/40 px-3 py-2.5 text-sm tabular-nums">
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-muted-foreground">{W.itemsCost}</dt>
+              <dd className="font-semibold">{formatPeso(ask.off.from)}</dd>
+            </div>
+            <ArrowRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-muted-foreground">{W.theyPay}</dt>
+              <dd className="text-base font-extrabold">
+                {formatPeso(Math.max(0, ask.off.from - ask.amount))}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
       </div>
 
       <p
@@ -194,7 +224,7 @@ export function AskCard({
           <CheckIcon aria-hidden="true" className="size-4 shrink-0" />
         )}
         {gave > 0
-          ? W.gaveToday(name, gave)
+          ? (ask.cause === 'discount' ? W.tookOffToday : W.gaveToday)(name, gave)
           : asked > 0
             ? W.askedToday(name, asked)
             : W.firstToday(name)}
@@ -266,5 +296,22 @@ export function AskCard({
         </div>
       )}
     </section>
+  );
+}
+
+/** Whose sale it is while it is not an order yet (T231): a member with their picture, or somebody at the counter. */
+function SaleHead({ member }: { member: NonNullable<Ask['off']>['member'] }) {
+  return (
+    <>
+      <CustomerFace
+        avatar={member?.avatar ?? null}
+        name={member?.name ?? ordersWords.ticket.guestLetter}
+        seed={member ? undefined : W.sale}
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-bold">{member?.name ?? W.walkIn}</span>
+        <span className="text-xs text-muted-foreground">{W.sale}</span>
+      </span>
+    </>
   );
 }

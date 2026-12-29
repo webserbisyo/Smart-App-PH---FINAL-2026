@@ -1,15 +1,18 @@
 import * as React from 'react';
 import {
   ArrowLeftIcon,
+  BadgePercentIcon,
   Clock3Icon,
   KeyRoundIcon,
   MegaphoneIcon,
   RotateCcwIcon,
   SmartphoneIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   ASK_PATIENCE_MINUTES,
   askWords,
+  discountWords,
   errorWords,
   formatPeso,
   ordersWords,
@@ -80,7 +83,7 @@ function PinHere({ ask, person, onBack }: { ask: Ask; person: AskHelper; onBack:
         <div>
           <h3 className="text-lg font-extrabold">{W.typePin(name)}</h3>
           <p className="text-sm text-muted-foreground">
-            {W.toGiveBack}{' '}
+            {ask.cause === 'discount' ? W.toTakeOff : W.toGiveBack}{' '}
             <span className="font-bold text-foreground tabular-nums">{formatPeso(ask.amount)}</span>
           </p>
         </div>
@@ -144,7 +147,9 @@ function NotThisTime({ ask, onAgain, onClose }: EndProps & { ask: Ask }) {
           </p>
         </div>
       ) : null}
-      <p className="text-sm text-muted-foreground">{W.stays(formatPeso(ask.amount))}</p>
+      <p className="text-sm text-muted-foreground">
+        {ask.cause === 'discount' ? W.fullPrice : W.stays(formatPeso(ask.amount))}
+      </p>
       <EndButtons onAgain={onAgain} onClose={onClose} />
     </div>
   );
@@ -176,8 +181,14 @@ function EndButtons({ onAgain, onClose }: EndProps) {
   );
 }
 
-/** "Give it back later": the way out when nobody answers. Stronger once the wait is too long. */
-function LaterRow({ strong, onClick }: { strong: boolean; onClick: () => void }) {
+/** What to do instead of waiting: one tap, stronger once the wait is too long. */
+interface WayOut {
+  icon: LucideIcon;
+  title: string;
+  line: string;
+  onClick: () => void;
+}
+function WayOutRow({ icon: Icon, title, line, onClick, strong }: WayOut & { strong: boolean }) {
   return (
     <button
       type="button"
@@ -191,11 +202,11 @@ function LaterRow({ strong, onClick }: { strong: boolean; onClick: () => void })
         aria-hidden="true"
         className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-text"
       >
-        <Clock3Icon className="size-5" />
+        <Icon className="size-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-bold">{W.later}</span>
-        <span className="text-xs text-muted-foreground">{W.laterLine}</span>
+        <span className="text-sm font-bold tabular-nums">{title}</span>
+        <span className="text-xs text-muted-foreground">{line}</span>
       </span>
     </button>
   );
@@ -205,10 +216,12 @@ function LaterRow({ strong, onClick }: { strong: boolean; onClick: () => void })
 function Helpers({
   helpers,
   left,
+  noPins,
   onPin,
 }: {
   helpers: ReturnType<typeof useAskHelpers>;
   left: number;
+  noPins: string;
   onPin: (id: string) => void;
 }) {
   const people = helpers.data ?? [];
@@ -267,7 +280,7 @@ function Helpers({
           </div>
         </div>
       ) : helpers.data ? (
-        <p className="text-center text-sm text-muted-foreground">{W.noPins}</p>
+        <p className="text-center text-sm text-muted-foreground">{noPins}</p>
       ) : null}
     </>
   );
@@ -284,6 +297,7 @@ export function AskWait({
   onClose,
   onAgain,
   onLater,
+  alone,
 }: {
   ask: Ask;
   // When this device asked; the clock of a cheap tablet can be minutes off from ours.
@@ -294,7 +308,19 @@ export function AskWait({
   onAgain?: (() => void) | undefined;
   // Nobody answered: promise it for later instead.
   onLater?: (() => void) | undefined;
+  // Nobody answered: what this person may take off without anyone (T231).
+  alone?: { amount: number; onTake: () => void } | undefined;
 }) {
+  const discount = ask.cause === 'discount';
+  let out: WayOut | null = null;
+  if (onLater) out = { icon: Clock3Icon, title: W.later, line: W.laterLine, onClick: onLater };
+  else if (alone)
+    out = {
+      icon: BadgePercentIcon,
+      title: discountWords.instead(formatPeso(alone.amount)),
+      line: discountWords.insteadLine,
+      onClick: alone.onTake,
+    };
   const online = useOnlineStatus();
   const now = useNow(1_000).getTime();
   const helpers = useAskHelpers({ enabled: ask.status === 'waiting' });
@@ -313,9 +339,7 @@ export function AskWait({
           <h3 className="text-xl font-extrabold">{title}</h3>
           <p className="text-sm text-muted-foreground">{body}</p>
         </div>
-        {onLater && ask.status === 'ended' && !ask.answer ? (
-          <LaterRow strong onClick={onLater} />
-        ) : null}
+        {out && ask.status === 'ended' && !ask.answer ? <WayOutRow {...out} strong /> : null}
         <EndButtons onAgain={onAgain} onClose={onClose} />
       </div>
     );
@@ -329,10 +353,15 @@ export function AskWait({
           {W.offline}
         </p>
       )}
-      <Helpers helpers={helpers} left={Math.min(100, left)} onPin={setHere} />
-      {onLater ? <LaterRow strong={left === 0} onClick={onLater} /> : null}
+      <Helpers
+        helpers={helpers}
+        left={Math.min(100, left)}
+        noPins={discount ? W.noPinsDiscount : W.noPins}
+        onPin={setHere}
+      />
+      {out ? <WayOutRow {...out} strong={left === 0} /> : null}
       <Button variant="ghost" className="h-11 text-muted-foreground" onClick={onStop}>
-        {W.neverMind}
+        {discount ? discountWords.full : W.neverMind}
       </Button>
     </div>
   );

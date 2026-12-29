@@ -1,4 +1,5 @@
 import {
+  BadgePercentIcon,
   CircleXIcon,
   HandCoinsIcon,
   HashIcon,
@@ -37,7 +38,7 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
           </h2>
           {today ? (
             <p className="text-3xl font-extrabold tabular-nums">
-              {formatPeso(today.gaveBack + today.cancelled)}
+              {formatPeso(today.gaveBack + today.cancelled + today.discounts)}
             </p>
           ) : (
             <Skeleton className="mt-1 h-8 w-32" />
@@ -55,6 +56,12 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
             label={W.out.cancelled}
             amount={today?.cancelled ?? 0}
             times={today?.cancelledTimes ?? 0}
+          />
+          <OutRow
+            icon={BadgePercentIcon}
+            label={W.out.discounts}
+            amount={today?.discounts ?? 0}
+            times={today?.discountsTimes ?? 0}
           />
         </ul>
         <ByPerson

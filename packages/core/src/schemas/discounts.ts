@@ -40,7 +40,10 @@ export const DiscountInputSchema = z.discriminatedUnion('kind', [
       cards: z.array(DiscountCardSchema).min(1).max(DISCOUNT_CARDS_MAX),
     })
     .strict()
-    .refine((d) => d.cards.length <= d.people, { path: ['people'], message: 'More cards than people' })
+    .refine((d) => d.cards.length <= d.people, {
+      path: ['people'],
+      message: 'More cards than people',
+    })
     .refine((d) => new Set(d.cards.map((c) => `${c.kind} ${c.idNo}`)).size === d.cards.length, {
       path: ['cards'],
       message: 'The same card twice',

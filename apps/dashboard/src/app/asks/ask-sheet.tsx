@@ -56,7 +56,10 @@ export function AskSheet() {
       setOpen(true);
     } else if (look === 1) {
       // The first look may still see the last question sliding away.
-      notify({ title: W.note(firstName(next.by), formatPeso(next.amount)), tone: 'info' });
+      notify({
+        title: W.note(next.cause, firstName(next.by), formatPeso(next.amount)),
+        tone: 'info',
+      });
     }
   });
   React.useEffect(() => {

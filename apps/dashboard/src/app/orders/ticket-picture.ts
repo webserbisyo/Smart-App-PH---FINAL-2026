@@ -221,7 +221,7 @@ export async function drawTicketPicture(input: TicketPictureInput): Promise<Blob
   pen.rule();
   pen.split(P.subtotal, formatPeso(order.totals.subtotal + order.totals.deliveryFee), { size: 18 });
   if (order.totals.discount > 0) {
-    pen.split(P.discount, formatPeso(-order.totals.discount), { size: 18 });
+    pen.split(order.discountLabel ?? P.discount, formatPeso(-order.totals.discount), { size: 18 });
   }
   pen.split(P.total, formatPeso(order.totals.total), { size: 24, bold: true });
   if (order.returnedAmount > 0) {

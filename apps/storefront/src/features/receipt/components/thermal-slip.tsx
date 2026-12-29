@@ -35,7 +35,9 @@ export function ThermalSlip({ order, storefront, receiptUrl }: ThermalSlipProps)
   const afterProp = money.after
     ? {
         taxLabel:
-          money.after.kind === 'deliveryFee' ? words.basket.deliveryFee : words.basket.discount,
+          money.after.kind === 'deliveryFee'
+            ? words.basket.deliveryFee
+            : (order.discountLabel ?? words.basket.discount),
         tax: formatPeso(money.after.amount),
       }
     : {};

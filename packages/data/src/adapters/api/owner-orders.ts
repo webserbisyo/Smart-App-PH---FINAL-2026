@@ -6,8 +6,8 @@ import {
   OpenStateSchema,
   OwnerOrderCreatedSchema,
   OwnerOrderSchema,
+  OwnerQuoteSchema,
   PaymentSchema,
-  QuoteSchema,
   ScheduleSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
@@ -145,7 +145,7 @@ export function createApiOwnerOrdersAdapter({
 
     async quoteOwnerOrder(input) {
       const headers = await authHeaders();
-      return fetchApi(`${baseUrl}/owner/orders/quote`, QuoteSchema, {
+      return fetchApi(`${baseUrl}/owner/orders/quote`, OwnerQuoteSchema, {
         method: 'POST',
         headers,
         body: JSON.stringify({ payload: input.payload, orderId: input.orderId }),
@@ -165,6 +165,15 @@ export function createApiOwnerOrdersAdapter({
       const headers = await authHeaders();
       return fetchApi(
         `${baseUrl}/owner/orders/${encodeURIComponent(input.orderId)}`,
+        OwnerOrderSchema,
+        { method: 'PUT', headers, body: JSON.stringify(input.input) },
+      );
+    },
+
+    async setDiscount(input) {
+      const headers = await authHeaders();
+      return fetchApi(
+        `${baseUrl}/owner/orders/${encodeURIComponent(input.orderId)}/discount`,
         OwnerOrderSchema,
         { method: 'PUT', headers, body: JSON.stringify(input.input) },
       );

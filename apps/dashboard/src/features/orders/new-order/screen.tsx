@@ -15,6 +15,8 @@ import {
   WifiOffIcon,
 } from 'lucide-react';
 import {
+  discountLabel,
+  discountWords,
   editBlock,
   errorWords,
   formatClock,
@@ -74,6 +76,7 @@ import { copyText } from '@smartapp/ui/lib/copy-text';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { useLeaveGuard } from '@/app/use-leave-guard';
+import type { SaleCost } from '@/app/asks/ask-flow';
 import { useStepBack } from '@/app/back';
 import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
@@ -87,6 +90,7 @@ import { StartPage } from '@/app/start-page';
 import { useShop } from '@/app/shop';
 import { useOfflineSales } from '@/app/offline/offline-context';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { SaleDiscountRow, useDiscountWaits, useDropAsking } from '../discount-row.js';
 import { CartStep } from './cart-step.js';
 import { ChargeFields } from './charge-fields.js';
 import { ChoicesSheet } from './choices-sheet.js';
@@ -96,6 +100,7 @@ import {
   addLine,
   addressKept,
   draftFromOrder,
+  emptied,
   emptyDraft,
   finalStepOf,
   itemCount,
@@ -347,15 +352,18 @@ function SavedStart({ shop }: { shop: PublicShop }) {
       .catch((err: unknown) => {
         if (refusedForSure(err)) {
           // The server said no, so nothing was made: back to the order to fix it, with the same key.
+          const code = errorCodeOf(err);
+          const ended = code === 'ask_ended' && pending.draft.discount !== null;
           const back = {
             clientKey: pending.clientKey,
-            draft: pending.draft,
+            // The yes to its discount ran out: it comes off, and the owner sees the new total (T231).
+            draft: ended ? withoutDiscount(pending.draft) : pending.draft,
             step: 'final' as const,
           };
           writeSaved(cart, back, 'editing');
           setStart({ ...back, restored: true });
           setPhase('ready');
-          notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+          notify({ title: ended ? discountWords.ended : errorWords(code), tone: 'error' });
           return;
         }
         setPhase('failed');
@@ -464,6 +472,10 @@ function SavedStart({ shop }: { shop: PublicShop }) {
   );
 }
 
+/** The same sale at the full price. */
+const withoutDiscount = (draft: Draft): Draft =>
+  draft.discount ? { ...draft, discount: null, asking: null } : draft;
+
 function problemWords(quote: Quote | undefined): string[] {
   return (quote?.problems ?? []).map((p) => W.problems[p.code]);
 }
@@ -513,7 +525,7 @@ function Composer({
   const edit = useEditOrder(slug);
   const heading = React.useRef<HTMLHeadingElement>(null);
 
-  const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const change = (patch: Partial<Draft>) => setDraft((d) => emptied({ ...d, ...patch }));
   const placedAddress = editing?.deliveryAddress ?? null;
   const payload = payloadOf(draft, placedAddress);
   const quoted = useOwnerQuote(slug, payload, editing?.id);
@@ -521,6 +533,17 @@ function Composer({
   const schedule = useOwnerSchedule(slug, draft.lines, draft.type !== 'walk_in', editing?.id);
   const count = itemCount(draft.lines);
   const total = quote?.total ?? 0;
+  // A discount at the counter (T231): what it comes off, and the question that has to be answered first.
+  const cost: SaleCost = {
+    items: (quote?.subtotal ?? 0) - ((quote?.discount ?? 0) - (quote?.given ?? 0)),
+    fee: quote?.deliveryFee ?? 0,
+  };
+  const discountWaits = useDiscountWaits(draft.asking);
+  const dropAsking = useDropAsking();
+  const from = draft.discount ?? editing?.given;
+  const givenLabel =
+    discountLabel(from?.kind === 'cards' ? from.cards.map((card) => card.kind) : [], 0) ??
+    discountWords.title;
   const summary = quote ? W.basket.summary(count, formatPeso(total)) : W.basket.count(count);
   const startPayload = JSON.stringify(payloadOf(initial, placedAddress));
   const dirty = editing
@@ -587,6 +610,7 @@ function Composer({
     lineProblems ||
     quoteProblems.length > 0 ||
     finalProblem !== null ||
+    discountWaits ||
     (editing !== null && !dirty);
 
   const checkPhone = (): boolean => {
@@ -703,6 +727,7 @@ function Composer({
       handedOver,
       customer: customerName,
       scheduledAt: draft.type !== 'walk_in' && draft.later ? draft.scheduledAt : null,
+      given: quote?.given ? { label: givenLabel, amount: quote.given } : null,
     };
     // Saved as sending before it goes out: a reload now sends this same order again, never a second one.
     sending.current = true;
@@ -723,8 +748,15 @@ function Composer({
         sending.current = false;
         // Refused by the server: nothing was made, so it is back to a copy being made. Otherwise it stays
         // marked sending (it may have been made) and a retry uses the same key.
-        if (refusedForSure(err)) writeSaved(cart, { clientKey, draft, step }, 'editing');
         const code = errorCodeOf(err);
+        // The yes to a discount ran out: it comes off, so the total on the screen is what they pay (T231).
+        const left = code === 'ask_ended' ? withoutDiscount(draft) : draft;
+        if (refusedForSure(err)) writeSaved(cart, { clientKey, draft: left, step }, 'editing');
+        if (left !== draft) {
+          setDraft(left);
+          notify({ title: discountWords.ended, tone: 'error' });
+          return;
+        }
         notify({
           title: errorWords(code),
           tone: 'error',
@@ -753,15 +785,17 @@ function Composer({
         : W.planPaused.buttonTeam
       : !hasItems
         ? W.problems.empty_basket
-        : final === 'charge'
-          ? draft.paidKind === 'paid'
-            ? W.charge.complete(formatPeso(total))
-            : draft.paidKind === 'part'
-              ? W.charge.savePart(formatPeso(draft.partAmount))
-              : W.charge.saveUnpaid(formatPeso(total))
-          : draft.later && !draft.scheduledAt
-            ? W.schedule.pickTime
-            : W.schedule.save(W.how[draft.type], whenWord);
+        : discountWaits
+          ? discountWords.finishFirst
+          : final === 'charge'
+            ? draft.paidKind === 'paid'
+              ? W.charge.complete(formatPeso(total))
+              : draft.paidKind === 'part'
+                ? W.charge.savePart(formatPeso(draft.partAmount))
+                : W.charge.saveUnpaid(formatPeso(total))
+            : draft.later && !draft.scheduledAt
+              ? W.schedule.pickTime
+              : W.schedule.save(W.how[draft.type], whenWord);
   const cartLabel = !hasItems
     ? W.problems.empty_basket
     : final === 'charge'
@@ -794,7 +828,11 @@ function Composer({
       onQty={(index, qty) =>
         change({ lines: draft.lines.map((l, i) => (i === index ? { ...l, qty } : l)) })
       }
-      onRemove={(index) => change({ lines: draft.lines.filter((_, i) => i !== index) })}
+      onRemove={(index) => {
+        const left = draft.lines.filter((_, i) => i !== index);
+        if (left.length === 0) dropAsking(draft.asking);
+        change({ lines: left });
+      }}
       onEdit={(index) => {
         const line = draft.lines[index];
         const item = catalog.items.find((it) => it.id === line?.itemId);
@@ -837,7 +875,10 @@ function Composer({
               variant="ghost"
               size="sm"
               className="h-9 shrink-0 text-muted-foreground"
-              onClick={() => change({ lines: [] })}
+              onClick={() => {
+                dropAsking(draft.asking);
+                change({ lines: [] });
+              }}
             >
               {W.basket.clear}
             </Button>
@@ -881,6 +922,16 @@ function Composer({
       </Button>
     </div>
   );
+  const discountRow =
+    editing === null && payload && quote ? (
+      <SaleDiscountRow
+        value={draft}
+        onChange={change}
+        cost={cost}
+        off={quote.given}
+        sale={{ ...payload, discount: null }}
+      />
+    ) : null;
   const finalFields = (
     <div className="flex flex-col gap-6">
       <h2 ref={desktop ? undefined : heading} tabIndex={-1} className="sr-only outline-none">
@@ -897,6 +948,7 @@ function Composer({
               </span>
             </div>
           ) : null}
+          {discountRow}
           <ChargeFields
             draft={draft}
             onChange={change}
@@ -950,6 +1002,7 @@ function Composer({
               <DeliveryFields draft={draft} onChange={change} storefront={storefront} />
             </section>
           ) : null}
+          {discountRow}
           {final === 'schedule' ? (
             <PaidSoFar draft={draft} onChange={change} total={total} storefront={storefront} />
           ) : null}
@@ -978,7 +1031,13 @@ function Composer({
     ) : null;
   const totals = (className?: string) =>
     shown === 'items' ? null : (
-      <Totals quote={quote} draft={draft} editing={editing !== null} className={className} />
+      <Totals
+        quote={quote}
+        givenLabel={givenLabel}
+        draft={draft}
+        editing={editing !== null}
+        className={className}
+      />
     );
   const primaryButton = (className: string) =>
     shown === 'final' ? (
@@ -1016,7 +1075,14 @@ function Composer({
         icon={<HistoryIcon className="size-4" />}
         className="mb-4"
         action={
-          <Button variant="outline" className="h-11 w-full sm:w-auto md:h-8" onClick={onStartOver}>
+          <Button
+            variant="outline"
+            className="h-11 w-full sm:w-auto md:h-8"
+            onClick={() => {
+              dropAsking(draft.asking);
+              onStartOver();
+            }}
+          >
             {W.saved.startOver}
           </Button>
         }

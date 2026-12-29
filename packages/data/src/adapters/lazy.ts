@@ -101,6 +101,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     quoteOwnerOrder: async (input) => (await real()).ownerOrders.quoteOwnerOrder(input),
     createOwnerOrder: async (input) => (await real()).ownerOrders.createOwnerOrder(input),
     editOrder: async (input) => (await real()).ownerOrders.editOrder(input),
+    setDiscount: async (input) => (await real()).ownerOrders.setDiscount(input),
     getOwnerSchedule: async (input) => (await real()).ownerOrders.getOwnerSchedule(input),
     recordGiveBack: async (input) => (await real()).ownerOrders.recordGiveBack(input),
     advanceOrder: async (input) => (await real()).ownerOrders.advanceOrder(input),

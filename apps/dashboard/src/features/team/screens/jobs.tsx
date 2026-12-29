@@ -200,7 +200,7 @@ function SideBySide({ limit }: { limit: CashierLimit }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {abilities(limit).map((a) => (
+          {abilities(limit, kind).map((a) => (
             <TableRow key={a.id}>
               <TableCell className="pl-4 font-semibold">{a.label}</TableCell>
               {STAFF_ROLES.map((role) => {

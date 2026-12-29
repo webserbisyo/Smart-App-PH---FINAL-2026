@@ -238,7 +238,8 @@ export class AsksService {
     if (row.state !== 'waiting' || row.promisedAt !== null) return this.show(row);
     const input = await this.inputOf(row);
     // Change of a smaller order just stays owed on the order, and a discount is no money to send.
-    if (input.cause === 'smaller_order' || input.cause === 'discount') throw new ApiFailure('invalid_transition', 409);
+    if (input.cause === 'smaller_order' || input.cause === 'discount')
+      throw new ApiFailure('invalid_transition', 409);
     await this.check(view, input);
     const saved = await this.save(row.id, {
       promisedAt: new Date().toISOString(),
@@ -394,7 +395,8 @@ export class AsksService {
     if (row.orderId === null) throw notFound();
     const about = { orderId: row.orderId, amount: row.amount };
     const cause = AskCauseEnum.parse(row.cause);
-    if (cause === 'discount') return { cause, ...about, why: DiscountWhyEnum.parse(row.why), sale: null };
+    if (cause === 'discount')
+      return { cause, ...about, why: DiscountWhyEnum.parse(row.why), sale: null };
     if (cause === 'smaller_order') return { cause, ...about };
     if (cause === 'cancelled') return { cause, ...about, reason: row.reason ?? '' };
     const why = (await this.returns.items([row.returnId], new Map())).get(row.returnId ?? '')?.why;

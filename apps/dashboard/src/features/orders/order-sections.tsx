@@ -22,6 +22,7 @@ import {
   PROOFS_PER_ORDER,
   askWords,
   balanceOf,
+  discountLabel,
   editBlock,
   errorWords,
   formatManila,
@@ -65,6 +66,7 @@ import { ProofCard } from '@/app/orders/proof-card';
 import { useNow } from '@/app/orders/use-now';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { AskDialog } from './ask-dialog.js';
+import { OrderDiscountRow } from './discount-row.js';
 import { GivenBack, StillToSend } from './given-back.js';
 import { hasPaymentStory, OrderPayments } from './order-payments.js';
 import { RecordPayment } from './record-payment.js';
@@ -345,7 +347,13 @@ function ReceiptDialog({
       price: formatPeso(line.lineTotal),
     })),
     ...(slipTotals(detail.totals).discountRow > 0
-      ? [{ key: 'discount', name: P.discount, price: `−${formatPeso(detail.totals.discount)}` }]
+      ? [
+          {
+            key: 'discount',
+            name: detail.discountLabel ?? P.discount,
+            price: `−${formatPeso(detail.totals.discount)}`,
+          },
+        ]
       : []),
   ];
   return (
@@ -363,7 +371,10 @@ function ReceiptDialog({
           items={items}
           subtotalLabel={P.subtotal}
           subtotal={formatPeso(slipTotals(detail.totals).subtotal)}
-          {...slipAfter(detail.totals, P)}
+          {...slipAfter(detail.totals, {
+            discount: detail.discountLabel ?? P.discount,
+            deliveryFee: P.deliveryFee,
+          })}
           totalLabel={P.total}
           total={formatPeso(detail.totals.total)}
           code={
@@ -449,11 +460,30 @@ export function ItemsSection({
     back: detail?.lines[index]?.back ?? 0,
   }));
   const count = lines.reduce((n, l) => n + l.qty, detail ? 0 : order.moreLines);
-  const totals = detail ? slipTotals(detail.totals) : null;
+  // The prize and the discount from the counter (T231) are two rows here; the customer's slip has one.
+  const given = detail?.given?.amount ?? 0;
+  const prize = (detail?.totals.discount ?? 0) - given;
   const extra = detail
     ? [
-        ...(totals && totals.discountRow > 0
-          ? [{ label: P.discount, amount: `−${formatPeso(detail.totals.discount)}` }]
+        ...(prize > 0
+          ? [
+              {
+                label: given > 0 ? newOrderWords.totals.prize : P.discount,
+                amount: `−${formatPeso(prize)}`,
+              },
+            ]
+          : []),
+        ...(given > 0
+          ? [
+              {
+                label:
+                  discountLabel(
+                    detail.given?.kind === 'cards' ? detail.given.cards.map((c) => c.kind) : [],
+                    0,
+                  ) ?? P.discount,
+                amount: `−${formatPeso(given)}`,
+              },
+            ]
           : []),
         ...(detail.totals.deliveryFee > 0
           ? [{ label: P.deliveryFee, amount: formatPeso(detail.totals.deliveryFee) }]
@@ -548,7 +578,7 @@ export function ItemsSection({
         </p>
       ) : null}
       <div className="flex flex-col gap-1.5 border-t border-dashed pt-3">
-        {totals && extra.length > 0 ? (
+        {extra.length > 0 ? (
           <MoneyRow label={P.subtotal} amount={formatPeso(detail?.totals.subtotal ?? 0)} />
         ) : null}
         {extra.map((row) => (
@@ -565,6 +595,9 @@ export function ItemsSection({
           </>
         ) : null}
       </div>
+      {detail ? (
+        <OrderDiscountRow order={order} detail={detail} slug={slug} open={block === null} />
+      ) : null}
       {block === 'proof_waiting' ? (
         <p className="text-xs text-muted-foreground">{E.proofWaiting}</p>
       ) : null}

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, type LinkProps } from '@tanstack/react-router';
-import { StoreIcon } from 'lucide-react';
+import { TriangleAlertIcon, StoreIcon } from 'lucide-react';
 import {
   activityAmount,
   activityWords,
@@ -66,7 +66,9 @@ export function ActorFace({ actor, className }: { actor: Actor; className?: stri
 
 /** What a line is about, so one tap shows the rest of the story; nothing to tap where this job may not go. */
 function lineLink(line: ActivityLine, job: StaffRole): LinkProps | null {
-  if ('order' in line) return { to: '/orders', search: { order: line.order.id } };
+  if ('order' in line)
+    // Pesos off a sale that never became an order has none (T231).
+    return line.order ? { to: '/orders', search: { order: line.order.id } } : null;
   if ('member' in line)
     return line.member ? { to: '/members', search: { member: line.member.id } } : null;
   if ('itemId' in line)
@@ -142,6 +144,12 @@ export const ActivityRow = React.memo(function ActivityRow({
         {said.detail ? (
           <span className="text-xs wrap-anywhere text-muted-foreground tabular-nums">
             {said.detail}
+          </span>
+        ) : null}
+        {said.look ? (
+          <span className="flex items-start gap-1.5 text-xs font-semibold wrap-anywhere text-warning-text">
+            <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            {said.look}
           </span>
         ) : null}
       </span>

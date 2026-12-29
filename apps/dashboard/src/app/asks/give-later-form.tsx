@@ -7,7 +7,6 @@ import {
   formatPhPhone,
   giveLaterWords,
   normalisePhPhone,
-  type Ask,
 } from '@smartapp/core';
 import { errorCodeOf, useGiveLater } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -17,6 +16,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveDialogFooter } from '@smartapp/ui/compositions/responsive-dialog';
 import { customerTitle } from '../orders/customer-avatar.js';
 import { useOnlineStatus } from '../use-online-status.js';
+import type { MoneyAsk } from './money-look.js';
 
 const W = giveLaterWords;
 const PHONE_MAX = 20;
@@ -31,7 +31,7 @@ export function GiveLaterForm({
   onPromised,
   onBack,
 }: {
-  ask: Ask;
+  ask: MoneyAsk;
   // The number on the order, to start from.
   phone: string | null;
   onPromised: () => void;

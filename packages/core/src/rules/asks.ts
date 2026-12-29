@@ -63,3 +63,9 @@ export function giveBackRoom(
   if (amount > left) return { asks: 'day', left };
   return { asks: null, left: left - amount };
 }
+
+/** The most they may let out alone right now; null when there is no limit. "Take ₱200 off instead" (T231). */
+export function mostAlone(limit: CashierLimit, givenAlone: number): number | null {
+  const { each, day } = GIVE_BACK_LIMITS[limit];
+  return each === null || day === null ? null : Math.max(0, Math.min(each, day - givenAlone));
+}

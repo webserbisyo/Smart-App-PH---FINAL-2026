@@ -37,7 +37,7 @@ export const activityWords = {
   errorTitle: 'Can’t open the activity',
   start: {
     title: 'Everything gets written down here',
-    body: 'Money given back, prices, stamps and who did it.',
+    body: 'Money given back, discounts, prices, stamps and who did it.',
     steps: [
       { title: 'Work as usual', body: 'You don’t need to write anything.' },
       { title: 'Look when something is off', body: 'See the order, the time and who did it.' },
@@ -45,9 +45,10 @@ export const activityWords = {
     ],
   },
   out: {
-    title: 'Money that went out today',
+    title: 'Given back or taken off today',
     giveBack: 'Given back',
     cancelled: 'Cancelled orders',
+    discounts: 'Discounts',
     none: 'None',
     times,
   },
@@ -97,7 +98,11 @@ export const activityWords = {
     pin_new: (name: string) => `made a new PIN for ${name}`,
     device_added: (name: string) => `let ${name} in`,
     device_off: (name: string) => `logged ${name} out`,
-    limit_changed: 'changed how much a cashier can give back',
+    limit_changed: 'changed how much a cashier can give alone',
+    // T231: "gave a senior discount on order #012".
+    discount: (what: string, order: string) => `gave ${what} on ${order}`,
+    discountOf: { pesos: 'a discount', senior: 'a senior discount', pwd: 'a PWD discount' },
+    discount_off: (order: string) => `took the discount off ${order}`,
     shop_busy: 'set the shop to Busy',
     shop_paused: 'paused the shop',
     shop_opened: 'opened the shop for orders again',
@@ -106,6 +111,9 @@ export const activityWords = {
   // Inside a sentence.
   theOrder: (no: string) => `order ${no}`,
   by: (method: string) => `By ${method}`,
+  // The same card on more orders of one day (T231): often a family, sometimes a trick.
+  cardAgain: (n: number) =>
+    `This card was used on ${n} other ${n === 1 ? 'order' : 'orders'} that day`,
   fromTo: (before: string, after: string) => `${before} to ${after}`,
   menuPrize: 'From the menu',
 } as const;
@@ -134,6 +142,8 @@ export function activityAmount(line: ActivityLine): number | null {
     case 'give_back':
     case 'asked':
     case 'photo_approved':
+    case 'discount':
+    case 'discount_off':
       return line.amount;
     case 'cancelled':
       return line.amount > 0 ? line.amount : null;

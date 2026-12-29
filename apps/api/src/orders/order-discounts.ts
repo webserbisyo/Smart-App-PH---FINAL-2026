@@ -44,7 +44,11 @@ interface GivenBase {
 export type Given = GivenBase &
   (
     | { kind: 'cards'; percent: number; people: number; cards: DiscountCard[] }
-    | { kind: 'pesos'; why: DiscountWhy; yes: { askId: string; by: string; amount: number; from: number } | null }
+    | {
+        kind: 'pesos';
+        why: DiscountWhy;
+        yes: { askId: string; by: string; amount: number; from: number } | null;
+      }
   );
 
 /** A discount that was checked, on its way to an order. */
@@ -89,7 +93,9 @@ export class OrderDiscounts {
           isNull(orderDiscounts.endedAt),
         ),
       );
-    const cards = await this.cards(rows.flatMap(({ row }) => (row.kind === 'cards' ? [row.id] : [])));
+    const cards = await this.cards(
+      rows.flatMap(({ row }) => (row.kind === 'cards' ? [row.id] : [])),
+    );
     return new Map(
       rows.map(({ row, ask }): [string, Given] => {
         const base = { id: row.id, amount: row.amount, at: row.at, staffId: row.staffId };

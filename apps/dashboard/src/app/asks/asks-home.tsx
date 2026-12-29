@@ -7,6 +7,7 @@ import { useCan } from '../me.js';
 import { useSupport } from '../support.js';
 import { useIsPro } from '../use-is-pro.js';
 import { AskCard } from './ask-card.js';
+import { isMoneyAsk } from './money-look.js';
 import { PromiseCard } from './promises.js';
 
 /**
@@ -31,7 +32,7 @@ export function AsksHome({ now }: { now: Date }) {
       <ul className={cn('grid gap-3', asks.length > 1 && 'lg:grid-cols-2')}>
         {asks.map((ask) => (
           <li key={ask.id} className="min-w-0">
-            {ask.status === 'promised' ? (
+            {ask.status === 'promised' && isMoneyAsk(ask) ? (
               <PromiseCard ask={ask} now={now} />
             ) : (
               <AskCard ask={ask} now={now} className="rounded-2xl border border-warning/50 p-3.5" />

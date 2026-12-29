@@ -8,10 +8,13 @@ import type {
   OrderStatus,
   PauseMode,
   PaymentMethod,
+  SetDiscountInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
+import { ownerAsksQk } from '../owner-asks/qk';
 import { ownerHomeQk } from '../owner-home/qk';
 import { ownerMembersQk } from '../owner-members/qk';
+import { ownerTeamQk } from '../owner-team/qk';
 import { qk as storefrontQk } from '../storefront/qk';
 import { useSameSend } from '../same-send';
 import { ownerOrdersQk } from './qk';
@@ -302,10 +305,15 @@ export function useCreateOwnerOrder(slug: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateOwnerOrderInput) => ownerOrders.createOwnerOrder({ slug, input }),
-    onSettled: () => {
+    onSettled: (_data, _err, input) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
       qc.invalidateQueries({ queryKey: ownerMembersQk.all });
+      // Pesos off count to what a cashier may still give today (T231).
+      if (input.payload.discount) {
+        qc.invalidateQueries({ queryKey: ownerAsksQk.all });
+        qc.invalidateQueries({ queryKey: ownerTeamQk.all });
+      }
     },
   });
 }
@@ -327,6 +335,26 @@ export function useEditOrder(slug: string) {
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
+    },
+  });
+}
+
+/** A discount on an open order, or none (T231). */
+export function useSetDiscount(slug: string) {
+  const { ownerOrders } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { orderId: string; input: SetDiscountInput }) =>
+      ownerOrders.setDiscount({ slug, orderId: input.orderId, input: input.input }),
+    onSuccess: (order) => {
+      qc.setQueryData(ownerOrdersQk.detail(slug, order.id), order);
+    },
+    onSettled: (_data, _err, vars) => {
+      qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
+      qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
+      qc.invalidateQueries({ queryKey: ownerAsksQk.all });
+      qc.invalidateQueries({ queryKey: ownerTeamQk.all });
     },
   });
 }

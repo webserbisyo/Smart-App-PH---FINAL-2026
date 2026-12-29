@@ -39,6 +39,8 @@ export const discountWords = {
   amount: 'Pesos off',
   quick: 'Quick amounts',
   why: 'Why?',
+  howMuch: 'How much comes off?',
+  tellWhy: (amount: string) => `${amount} off · tell us why`,
   tooMuch: (total: string) => `More than the items cost (${total}).`,
   // Every kind.
   theyPay: 'They pay',
@@ -46,16 +48,24 @@ export const discountWords = {
   takeOff: 'Take off',
   remove: 'Take the discount off',
   removed: 'Discount taken off',
+  keep: 'Keep it',
+  // The yes ran out before the order was made.
+  ended: 'The yes ended, so the discount is off. Ask again.',
   saved: (amount: string) => `${amount} taken off`,
   saving: 'Saving',
   // The yes.
   yesPay: (amount: string) => `They pay ${amount}`,
-  yesBody: 'With fewer items, less comes off.',
+  costsNow: (amount: string) => `It costs ${amount} now`,
+  yesBody: 'The sale is smaller than when you asked, so less comes off.',
+  finishFirst: 'Finish the discount first',
   instead: (amount: string) => `Take ${amount} off instead`,
   insteadLine: 'You can give this much alone.',
   full: 'Charge the full price',
   waiting: (amount: string) => `Waiting for a yes · ${amount} off`,
   waitingLine: 'Tap to open it',
+  saidNo: (name: string) => `${name} said no`,
+  noAnswer: 'Nobody answered',
+  seeWhy: 'Tap to see what to do',
   // The row once it is on.
   row: {
     cards: (kinds: readonly CardKind[]) =>

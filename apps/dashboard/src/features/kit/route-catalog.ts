@@ -55,6 +55,13 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
     note: 'The question opens by itself; Home keeps it, and the money to send, under it',
   },
   {
+    path: '/orders',
+    open: '/orders?mock=pro&order=kanto-smash-o-11',
+    label: 'An order with a senior discount (T231)',
+    scan: true,
+    note: 'Only a shop on Pro gives one: opens Starter and Pro without ?mock=pro',
+  },
+  {
     path: '/kitchen',
     open: '/kitchen?mock=pro',
     label: 'Kitchen or packing screen (T228)',

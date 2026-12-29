@@ -1,6 +1,12 @@
 // Words for a yes for big money and for items that came back (T230). Their own file, so only the screens that use
 // them load them.
-import type { AskCause, AskReply, AskStatus, DiscountWhy, ReturnReason } from './schemas/ask-enums.js';
+import type {
+  AskCause,
+  AskReply,
+  AskStatus,
+  DiscountWhy,
+  ReturnReason,
+} from './schemas/ask-enums.js';
 import type { GiveBackCause, PaymentMethod } from './schemas/enums.js';
 import { ordersWords } from './words.js';
 
@@ -61,6 +67,7 @@ export const askWords = {
   by: (method: PaymentMethod) => sentWays[method],
   firstToday: (name: string) => `First time ${name} asks this today.`,
   gaveToday: (name: string, n: number) => `${name} already gave money back ${times(n)} today.`,
+  tookOffToday: (name: string, n: number) => `${name} already gave a discount ${times(n)} today.`,
   askedToday: (name: string, n: number) => `${name} already asked ${times(n)} today.`,
   instead: (name: string) => `What should ${name} do instead?`,
   replies: REPLIES,
@@ -78,8 +85,8 @@ export const askWords = {
   // Pesos off a sale (T231): what the items cost, and what is left to pay.
   sale: 'New order',
   walkIn: 'Not a member',
-  fromTo: (from: string) => `Items ${from}`,
-  theyPay: (amount: string) => `They pay ${amount}`,
+  itemsCost: 'Items',
+  theyPay: 'They pay',
   // The cashier's side.
   steps: { pick: 'Pick', reason: 'Reason', yes: 'Get a yes', give: 'Give' },
   waiting: 'Waiting for a yes',
@@ -218,7 +225,7 @@ export const askPushWords = {
 
 /** Activity: a question no money followed. `name` is who answered it. */
 export const askedWords = {
-  line: (order: string) => `asked to give back money on ${order}`,
+  line: (order: string) => `asked to give money back on ${order}`,
   discount: (order: string | null) =>
     order === null ? 'asked to take money off a sale' : `asked to take money off ${order}`,
   end: {

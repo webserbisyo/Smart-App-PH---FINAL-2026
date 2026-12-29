@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AskInputSchema, askStatus, giveBackRoom, mayGiveBack } from '../src/index.js';
+import { AskInputSchema, askStatus, giveBackRoom, mayGiveBack, mostAlone } from '../src/index.js';
 
 const NOW = new Date('2027-01-05T04:00:00Z');
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -61,6 +61,22 @@ describe('when a cashier has to ask (T230)', () => {
           expect(giveBackRoom('cashier', limit, amount, given).asks === null).toBe(
             mayGiveBack('cashier', limit, amount, given),
           );
+  });
+});
+
+describe('the most a cashier may take off alone (T231)', () => {
+  it('is what is left of the day, up to the limit for one time', () => {
+    expect(mostAlone('small', 0)).toBe(20000);
+    expect(mostAlone('small', 38000)).toBe(12000);
+    expect(mostAlone('small', 60000)).toBe(0);
+    expect(mostAlone('ask', 0)).toBe(0);
+    expect(mostAlone('open', 900000)).toBeNull();
+  });
+
+  it('is always a yes to itself', () => {
+    for (const limit of ['small', 'big'] as const)
+      for (const given of [0, 30000, 49000])
+        expect(mayGiveBack('cashier', limit, mostAlone(limit, given) ?? 0, given)).toBe(true);
   });
 });
 

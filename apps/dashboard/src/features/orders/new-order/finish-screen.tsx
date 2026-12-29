@@ -41,6 +41,8 @@ export interface FinishFacts {
   handedOver: boolean;
   customer: string;
   scheduledAt: string | null;
+  // What the discount at the counter took off (T231), and its name.
+  given: { label: string; amount: number } | null;
 }
 
 /**
@@ -84,6 +86,15 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
 
   const rows: { key: string; label: string; value: string; strong?: boolean }[] = [
     { key: 'total', label: W.done.total, value: formatPeso(facts.total), strong: true },
+    ...(facts.given
+      ? [
+          {
+            key: 'given',
+            label: facts.given.label,
+            value: `−${formatPeso(facts.given.amount)}`,
+          },
+        ]
+      : []),
     ...(paid > 0 ? [{ key: 'method', label: W.done.paidWith, value: facts.method }] : []),
     ...(facts.received > 0
       ? [{ key: 'received', label: W.done.received, value: formatPeso(facts.received) }]

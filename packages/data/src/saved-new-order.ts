@@ -4,6 +4,8 @@
 import { z } from 'zod';
 import {
   BasketLineSchema,
+  DiscountInputSchema,
+  DiscountWhyEnum,
   IsoDateTimeSchema,
   OrderTypeEnum,
   PaidKindEnum,
@@ -62,6 +64,12 @@ export const NewOrderDraftSchema = z.object({
   paidKind: PaidKindEnum,
   partAmount: z.number().int().min(0),
   handedOver: z.boolean(),
+  // The discount from the counter (T231), and a question about one that nobody used yet. A copy from before has none.
+  discount: DiscountInputSchema.nullable().default(null),
+  asking: z
+    .object({ askId: z.string().min(1), amount: z.number().int().min(1), why: DiscountWhyEnum })
+    .nullable()
+    .default(null),
 });
 export type NewOrderDraft = z.infer<typeof NewOrderDraftSchema>;
 

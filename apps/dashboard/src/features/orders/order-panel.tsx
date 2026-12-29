@@ -143,7 +143,7 @@ type CancelReasonKey = (typeof CANCEL_REASON_KEYS)[number];
 
 /** What the board and the full order must agree on: a difference means the panel is behind. */
 function liveKey(o: BoardOrder): string {
-  return [o.status, o.paymentStatus, o.lastStepAt, o.paidAmount].join('|');
+  return [o.status, o.paymentStatus, o.lastStepAt, o.paidAmount, o.total].join('|');
 }
 
 export interface OrderPanelProps {

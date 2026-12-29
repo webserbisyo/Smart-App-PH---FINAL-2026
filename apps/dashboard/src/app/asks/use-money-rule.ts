@@ -3,6 +3,7 @@ import {
   formatPeso,
   GIVE_BACK_LIMITS,
   giveBackRoom,
+  mostAlone,
   type CashierLimit,
 } from '@smartapp/core';
 import { useGiveBackLimit } from '@smartapp/data';
@@ -41,4 +42,13 @@ export function useMoneyRule(amount: number, on: boolean): MoneyRule {
     case null:
       return { asks: false, line: room.left === null ? null : W.left(formatPeso(room.left)) };
   }
+}
+
+/** The most this person may take off alone right now (T231); null for whoever has no limit. */
+export function useMostAlone(on: boolean): number | null {
+  const staff = useStaff();
+  const cashier = staff?.person.role === 'cashier';
+  const now = useGiveBackLimit({ enabled: cashier && on });
+  if (!cashier) return null;
+  return mostAlone(now.data?.limit ?? staff.limit ?? 'ask', now.data?.givenAlone ?? 0);
 }

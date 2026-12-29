@@ -1,5 +1,6 @@
 import {
   BadgeCheckIcon,
+  BadgePercentIcon,
   CameraIcon,
   CircleXIcon,
   CoffeeIcon,
@@ -27,6 +28,8 @@ import {
   activityWords,
   askedWords,
   askWords,
+  DISCOUNT_WHY,
+  discountWords,
   formatPeso,
   RETURN_WHY,
   teamWords,
@@ -55,6 +58,8 @@ const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   give_back: { icon: HandCoinsIcon, tone: MONEY },
   cancelled: { icon: CircleXIcon, tone: MONEY },
   asked: { icon: HandIcon, tone: QUIET },
+  discount: { icon: BadgePercentIcon, tone: MONEY },
+  discount_off: { icon: BadgePercentIcon, tone: QUIET },
   photo_approved: { icon: BadgeCheckIcon, tone: QUIET },
   photo_refused: { icon: CameraIcon, tone: QUIET },
   order_changed: { icon: PencilIcon, tone: QUIET },
@@ -94,6 +99,8 @@ export interface LineWords {
   text: string;
   // Under it: which order, what changed, why.
   detail: string | null;
+  // Something the owner may want to look at.
+  look?: string | null;
 }
 
 /** What a line says, from its facts; the reasons are the shop's own words. `nameOf` is how this reader names someone. */
@@ -120,12 +127,30 @@ export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string):
       };
     case 'asked':
       return {
-        text: askedWords.line(theOrder(line.order)),
+        text:
+          line.cause === 'discount'
+            ? askedWords.discount(line.order && theOrder(line.order))
+            : askedWords.line(line.order ? theOrder(line.order) : ''),
         detail: join(
           askedWords.end[line.status](line.answer ? nameOf(line.answer) : W.owner),
           line.reply ? askWords.replies[line.reply].button : null,
         ),
       };
+    case 'discount': {
+      const [first, ...more] = line.cards;
+      const what = first && more.every((c) => c.kind === first.kind) ? first.kind : 'pesos';
+      return {
+        text: L.discount(L.discountOf[what], theOrder(line.order)),
+        detail: join(
+          ...line.cards.map((c) => discountWords.row.card(c.name, c.ending)),
+          line.why ? DISCOUNT_WHY[line.why] : null,
+          line.yes ? askWords.saidYes(nameOf(line.yes)) : null,
+        ),
+        look: line.again > 0 ? W.cardAgain(line.again) : null,
+      };
+    }
+    case 'discount_off':
+      return { text: L.discount_off(theOrder(line.order)), detail: null };
     case 'photo_approved':
       return { text: L.photo_approved, detail: orderText(line.order) };
     case 'photo_refused':

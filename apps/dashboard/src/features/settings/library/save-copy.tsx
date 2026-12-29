@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   EXPORT_RANGES,
+  TAKES_CARDS,
   errorWords,
   formatStorage,
   settingsWords,
@@ -36,6 +37,8 @@ import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
 import { ChoiceChips } from '@/app/choice-chips';
 import { Notice } from '@/app/notice';
+import { useShopKind } from '@/app/shop';
+import { useIsPro } from '@/app/use-is-pro';
 import { useOnlineStatus } from '@/app/use-online-status';
 
 const W = settingsWords.storage;
@@ -98,6 +101,9 @@ function PickCopy({ last, onMade }: { last: DataExport | null; onMade: () => voi
     payments: true,
     proofs: true,
   });
+  const { pro } = useIsPro();
+  // A food shop on Pro gives senior and PWD discounts, and the law asks it to keep that list (T231).
+  const cards = TAKES_CARDS[useShopKind()] && pro;
   const none = PARTS.every((part) => !parts[part]);
 
   const onMake = async () => {
@@ -141,7 +147,9 @@ function PickCopy({ last, onMade }: { last: DataExport | null; onMade: () => voi
           />
           <span className="flex min-w-0 flex-col">
             <span className="text-sm font-semibold">{W.parts[part].label}</span>
-            <span className="text-xs text-muted-foreground">{W.parts[part].help}</span>
+            <span className="text-xs text-muted-foreground">
+              {part === 'orders' && cards ? W.ordersAndCards : W.parts[part].help}
+            </span>
           </span>
         </label>
       ))}

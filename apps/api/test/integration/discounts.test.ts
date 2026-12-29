@@ -137,7 +137,13 @@ describe('a discount at the counter (T231)', () => {
     const { version } = await order(agent, id);
     return agent.put(`/owner/orders/${id}/discount`).send({ version, discount });
   };
-  const askForSale = (agent: Agent, shop: Shop, amount: number, sale: Partial<OwnerOrderPayload>, qty = 8) =>
+  const askForSale = (
+    agent: Agent,
+    shop: Shop,
+    amount: number,
+    sale: Partial<OwnerOrderPayload>,
+    qty = 8,
+  ) =>
     agent.post('/owner/asks').send({
       cause: 'discount',
       amount,
@@ -184,9 +190,13 @@ describe('a discount at the counter (T231)', () => {
     expect(JSON.stringify(receipt)).not.toMatch(/4567|Maya/);
 
     // All of it back: exactly what was paid.
-    const back = returnAmount(o.lines, o.totals.discount, new Map(), [
-      { lineId: o.lines[0]?.id ?? '', qty: 4 },
-    ], o.given?.amount);
+    const back = returnAmount(
+      o.lines,
+      o.totals.discount,
+      new Map(),
+      [{ lineId: o.lines[0]?.id ?? '', qty: 4 }],
+      o.given?.amount,
+    );
     expect(back).toBe(56000);
   });
 
@@ -224,7 +234,10 @@ describe('a discount at the counter (T231)', () => {
       .put(`/owner/orders/${id}`)
       .send({ version: o.version, payload: payload(shop, 2, { customer }) })
       .expect(200);
-    expect(OwnerOrderSchema.parse(res.body).totals).toMatchObject({ discount: 10000, total: 20000 });
+    expect(OwnerOrderSchema.parse(res.body).totals).toMatchObject({
+      discount: 10000,
+      total: 20000,
+    });
   });
 
   it('pesos off alone: up to the limit each time and in a day, together with money given back', async () => {
@@ -271,9 +284,13 @@ describe('a discount at the counter (T231)', () => {
       'ask_ended',
     );
     // It is not an act on an order, so it is never used by itself.
-    expect(code(await jen.post(`/owner/asks/${ask.id}/use`).expect(409))).toBe('invalid_transition');
+    expect(code(await jen.post(`/owner/asks/${ask.id}/use`).expect(409))).toBe(
+      'invalid_transition',
+    );
     expect(
-      code(await jen.post(`/owner/asks/${ask.id}/later`).send({ sendTo: '09171234567' }).expect(409)),
+      code(
+        await jen.post(`/owner/asks/${ask.id}/later`).send({ sendTo: '09171234567' }).expect(409),
+      ),
     ).toBe('invalid_transition');
 
     // Six instead of eight: 300 of 1,200 is 225 of 900.
@@ -322,9 +339,9 @@ describe('a discount at the counter (T231)', () => {
     expect(code(await making(jen, shop, 8, { discount }).expect(409))).toBe('ask_ended');
     const third = AskSchema.parse((await askForSale(jen, shop, 25000, {}).expect(200)).body);
     await answer(marco, third.id, false);
-    expect(
-      code(await making(jen, shop, 8, { discount: pesos(25000, third.id) }).expect(409)),
-    ).toBe('ask_ended');
+    expect(code(await making(jen, shop, 8, { discount: pesos(25000, third.id) }).expect(409))).toBe(
+      'ask_ended',
+    );
     // More than the items cost, and a manager who has nobody to ask.
     await askForSale(jen, shop, 130000, {}).expect(422);
     await askForSale(marco, shop, 30000, {}).expect(403);
@@ -484,7 +501,9 @@ describe('a discount at the counter (T231)', () => {
       .split(/\r?\n/);
     expect(rows).toHaveLength(3);
     // 600 for three: 200 each, 40 off each.
-    expect(rows[1]).toContain('"Senior","Maya Santos","12-34567","200.00","40.00","160.00","Jen Flores"');
+    expect(rows[1]).toContain(
+      '"Senior","Maya Santos","12-34567","200.00","40.00","160.00","Jen Flores"',
+    );
     expect(rows[2]).toContain('"PWD","Leo Cruz","13-5416-000-0009","200.00","40.00","160.00"');
   });
 });

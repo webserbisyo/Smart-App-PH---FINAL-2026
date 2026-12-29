@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {
   askWords,
+  discountWords,
   formatPeso,
   giveBackWords,
   giveLaterWords,
@@ -120,9 +121,11 @@ export function OpenAsk({ detail }: { detail: OwnerOrder }) {
   const [askId, setAskId] = React.useState(detail.askId);
   if (detail.askId && detail.askId !== askId) setAskId(detail.askId);
   const ask = useAsk(detail.askId).data;
+  const kept = useAsk(askId);
   const yes = ask?.status === 'yes' ? ask.answer : null;
   const show = detail.askId !== null && ask !== undefined && (ask.status === 'waiting' || yes);
   const amount = ask ? formatPeso(ask.amount) : '';
+  const discount = kept.data?.cause === 'discount';
   return (
     <>
       {show ? (
@@ -147,9 +150,19 @@ export function OpenAsk({ detail }: { detail: OwnerOrder }) {
             )}
             <span className="flex min-w-0 flex-1 flex-col" role="status">
               <span className="text-sm font-bold tabular-nums">
-                {yes ? askWords.open.yes(firstName(yes.by), amount) : askWords.open.waiting(amount)}
+                {yes
+                  ? askWords.open.yes(firstName(yes.by), amount)
+                  : discount
+                    ? discountWords.waiting(amount)
+                    : askWords.open.waiting(amount)}
               </span>
-              <span className="text-xs">{yes ? askWords.open.use : askWords.open.line}</span>
+              <span className="text-xs">
+                {yes
+                  ? discount
+                    ? askWords.open.useDiscount
+                    : askWords.open.use
+                  : askWords.open.line}
+              </span>
             </span>
             <ChevronRightIcon aria-hidden="true" className="size-5 shrink-0" />
           </button>
@@ -158,7 +171,7 @@ export function OpenAsk({ detail }: { detail: OwnerOrder }) {
       <AskDialog
         open={open}
         askId={askId}
-        title={W.title}
+        title={discount ? discountWords.title : W.title}
         detail={detail}
         onClose={() => setOpen(false)}
         onDone={() => setOpen(false)}

@@ -85,7 +85,9 @@ export function PrintTicket({
   const who = ticketWho(order, memberStamps);
   const note = order.note?.trim();
   const discountProps =
-    totals.discount > 0 ? { taxLabel: P.discount, tax: formatPeso(-totals.discount) } : {};
+    totals.discount > 0
+      ? { taxLabel: order.discountLabel ?? P.discount, tax: formatPeso(-totals.discount) }
+      : {};
 
   const header = (
     <div data-slot="print-ticket-header">

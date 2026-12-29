@@ -291,6 +291,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T228 Pro step 4: the Kitchen screen (Packing in a retail shop) with its own login. Only what to make, ticks, Start and Mark ready, what ran out, a sound for each new order; cashiers may say what ran out too; one migration (needs a yes)
 - [x] T229 Settings "Customers see" previews draw the shop's own parts, so they always match the shop: Shop, Hours, Ordering, Delivery and Payments. A hidden address stays on the server, and pickup receipts show the pickup note (no migration)
 - [x] T230 Pro step 5a: a yes for big money. Give money back for items of a finished order, a cashier's question over their limit, the answer on the owner's or a manager's phone or by PIN, Give it back later, all in Activity and on the receipt; one migration (needs a yes)
+- [x] T231 Pro step 5b: discounts at the counter. Senior and PWD (20% off the card holder's own share, name and card number kept), pesos off with a reason and the same limit as money back, in New order and on an open order, on receipts, in Activity and in the owner's download; one migration (needs a yes)
 
 ### 5.3 First paying shop
 

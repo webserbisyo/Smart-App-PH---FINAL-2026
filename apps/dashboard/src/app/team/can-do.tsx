@@ -1,4 +1,5 @@
 import { CheckIcon, EyeIcon, EyeOffIcon, HandIcon, type LucideIcon } from 'lucide-react';
+import { useShopKind } from '../shop.js';
 import { teamWords, type CashierLimit, type StaffJob } from '@smartapp/core';
 import { cn } from 'cn';
 import { abilities, ACCESSES, type Access } from './job-look.js';
@@ -22,7 +23,7 @@ export function CanDo({
   limit: CashierLimit;
   className?: string | undefined;
 }) {
-  const rows = abilities(limit);
+  const rows = abilities(limit, useShopKind());
   return (
     <div className={cn('flex flex-col gap-3.5', className)}>
       {ACCESSES.map((access) => {

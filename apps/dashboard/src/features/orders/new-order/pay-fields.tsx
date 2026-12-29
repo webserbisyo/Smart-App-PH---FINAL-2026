@@ -4,7 +4,7 @@ import {
   paymentLabel,
   type OrderType,
   type PaymentMethod,
-  type Quote,
+  type OwnerQuote,
   type Storefront,
 } from '@smartapp/core';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
@@ -116,14 +116,17 @@ export function isTransfer(method: PaymentMethod): boolean {
   return TRANSFER.includes(method);
 }
 
-/** Subtotal, prize, delivery fee, total, and what is paid now or still to collect. */
+/** Subtotal, prize, discount, delivery fee, total, and what is paid now or still to collect. */
 export function Totals({
   quote,
+  givenLabel,
   draft,
   editing,
   className,
 }: {
-  quote: Quote | undefined;
+  quote: OwnerQuote | undefined;
+  // The discount from the counter (T231): "Senior discount", or the plain word.
+  givenLabel: string;
   draft: Draft;
   editing: boolean;
   className?: string | undefined;
@@ -136,6 +139,7 @@ export function Totals({
       : draft.paidKind === 'part'
         ? draft.partAmount
         : 0;
+  const prize = quote.discount - quote.given;
   const row = 'flex items-center justify-between gap-3 text-sm tabular-nums';
   return (
     <dl className={cn('flex flex-col gap-1.5', className)}>
@@ -143,10 +147,16 @@ export function Totals({
         <dt className="text-muted-foreground">{W.totals.subtotal}</dt>
         <dd>{formatPeso(quote.subtotal)}</dd>
       </div>
-      {quote.discount > 0 ? (
+      {prize > 0 ? (
         <div className={row}>
           <dt className="text-muted-foreground">{W.totals.prize}</dt>
-          <dd className="text-member-text">−{formatPeso(quote.discount)}</dd>
+          <dd className="text-member-text">−{formatPeso(prize)}</dd>
+        </div>
+      ) : null}
+      {quote.given > 0 ? (
+        <div className={row}>
+          <dt className="text-muted-foreground">{givenLabel}</dt>
+          <dd>−{formatPeso(quote.given)}</dd>
         </div>
       ) : null}
       {draft.type === 'delivery' ? (

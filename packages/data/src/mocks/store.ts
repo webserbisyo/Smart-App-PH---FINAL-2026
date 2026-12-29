@@ -63,7 +63,10 @@ import {
   periodStart,
   ProofSchema,
   PublicShopSchema,
+  discountOff,
+  OwnerQuoteSchema,
   QuoteSchema,
+  type OwnerQuote,
   RewardClaimSchema,
   SendCodeResultSchema,
   SHOP_PACKS,
@@ -177,9 +180,20 @@ import {
   sampleAsks,
   soldLines,
   type GoesBack,
+  type SaleNow,
 } from './asks';
 import { createTeamMock, logOrderChange, logPause, logTeam, sampleLog, watchMenu } from './team';
 import { createBoardMock } from './board';
+import {
+  createDiscountsMock,
+  labelDiscount,
+  putOn,
+  resizeGiven,
+  sampleDiscounts,
+  shownGiven,
+  sumOf,
+  yesOfDiscount,
+} from './discounts';
 import { createTeamPeopleMock } from './team-people';
 import { mockTeamBrowser } from './team-browser';
 import { readSampleTeamFrom } from './team-sample';
@@ -194,7 +208,9 @@ import { getMockScenario, type DemoCustomerState, type MockScenario } from './sc
 import {
   addMinutes,
   buildOrder,
+  givenOn,
   paidOf,
+  prizeOff,
   savePaid,
   memberBalance,
   memberEmail,
@@ -527,6 +543,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     }
     sampleLog(fresh, now());
     sampleAsks(fresh, now(), scenario());
+    sampleDiscounts(fresh);
     state.shops.set(slug, fresh);
     return fresh;
   }
@@ -795,10 +812,23 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     cancel: cancelNow,
     giveChange,
     takeStampBack,
+    saleNow,
+    changeDiscount: (o, next) => discountsMock.change(o, next),
     persist: () => persist(),
     now: () => now(),
     scenario: () => scenario(),
     fail,
+  });
+
+  // Discounts from the counter (T231).
+  const discountsMock = createDiscountsMock({
+    takeYes: asksMock.takeYes,
+    peekFrom: asksMock.peekFrom,
+    mayGo: asksMock.mayGo,
+    helping,
+    now: () => now(),
+    fail,
+    ownerOrder: (s, o) => ownerOrder(s, o),
   });
 
   // The kitchen and packing screen (T228).
@@ -1138,6 +1168,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       memberId: member ? memberId(member) : null,
       offline: o.offline ?? null,
       payments: paymentsOf(o),
+      given: shownGiven(o),
     });
   }
 
@@ -1976,7 +2007,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
    * daily limits and notice need Allow anyway (P6). An edit keeps lines that were already on the order
    * even if they sold out since, and keeps its prize.
    */
-  function ownerQuote(s: ShopState, body: OwnerOrderPayload, editing: OrderRecord | null): Quote {
+  function ownerQuote(
+    s: ShopState,
+    body: OwnerOrderPayload,
+    editing: OrderRecord | null,
+  ): OwnerQuote {
     const shop = publicShop(s);
     const sf = shop.storefront;
     const member =
@@ -2061,11 +2096,19 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       const zone = sf.delivery.zones.find((z) => z.id === body.delivery?.zoneId);
       fee = body.deliveryFee ?? zone?.fee ?? 0;
     }
-    const discount = editing
-      ? Math.min(editing.receipt.totals.discount, subtotal)
-      : Math.min(base.discount, subtotal);
+    // The prize first, then the discount from the counter on what is left (T231). An edit keeps both.
+    const prize = Math.min(editing ? prizeOff(editing) : base.discount, subtotal);
+    const left = subtotal - prize;
+    const kept = editing && givenOn(editing);
+    const given = kept
+      ? discountOff(sumOf(kept), left)
+      : body.discount && !editing
+        ? discountsMock.off(s, body.discount, left)
+        : 0;
+    const discount = prize + given;
     return {
       ...base,
+      given,
       lines,
       subtotal,
       discount,
@@ -2075,6 +2118,24 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       slots: [],
       readyEstimate: at ?? base.readyEstimate,
       problems,
+    };
+  }
+
+  /** The items of a sale on the screen, for the question about its discount (T231). */
+  function saleNow(s: ShopState, sale: OwnerOrderPayload): SaleNow {
+    const q = ownerQuote(s, sale, null);
+    const { member } = ownerCustomer(s, sale);
+    return {
+      left: q.subtotal - (q.discount - q.given),
+      items: q.lines
+        .filter((l) => l.problems.length === 0)
+        .map((l) => ({
+          name: l.name,
+          variantLabel: l.variantLabel,
+          qty: l.qty,
+          photo: s.shop.catalog.items.find((i) => i.id === l.itemId)?.photos[0] ?? null,
+        })),
+      member: member && { name: member.name, avatar: memberFace(member) },
     };
   }
 
@@ -2382,8 +2443,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           paidAmount: paidOf(order),
         });
         if (back <= 0) fail('invalid_input', 422);
-        asksMock.mayGo(s, slug, back);
-        giveChange(order, null);
+        const yes = yesOfDiscount(order, back);
+        if (!yes) asksMock.mayGo(s, slug, back);
+        giveChange(order, yes);
         persist();
         return payment(order);
       }),
@@ -2394,11 +2456,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const parsed = OwnerOrderPayloadSchema.safeParse(payload);
         if (!parsed.success) fail('invalid_input', 422);
         const editing = orderId ? orderById(s, orderId) : null;
-        return QuoteSchema.parse(ownerQuote(s, parsed.data, editing));
+        return OwnerQuoteSchema.parse(ownerQuote(s, parsed.data, editing));
       }),
 
-    createOwnerOrder: ({ slug, input }) =>
-      run('orders', () => {
+    createOwnerOrder: async ({ slug, input }) => {
+      const tier = input.payload.discount ? await settingsMock.tierNow(slug) : null;
+      return run('orders', () => {
         const s = requireShop(slug);
         const parsed = CreateOwnerOrderInputSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 422);
@@ -2427,8 +2490,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const t = now();
         const iso = t.toISOString();
         const card = s.shop.storefront.stampCard;
-        const redeemed =
-          who.member && body.useReward && q.discount > 0 ? card.rule.stampsNeeded : 0;
+        const prize = q.discount - q.given;
+        const redeemed = who.member && body.useReward && prize > 0 ? card.rule.stampsNeeded : 0;
+        const { discount } = body;
+        const given =
+          tier && discount
+            ? discountsMock.check(s, tier, discount, q.subtotal - prize, null)
+            : null;
         const orderNo = nextOrderNo(s, manilaDate(t));
         const token = makeToken(rng);
         const record = buildOrder(s.shop, {
@@ -2468,6 +2536,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           seenAt: iso,
         });
         record.source = 'owner';
+        if (given) {
+          putOn(record, given, q.given, iso);
+          labelDiscount(record);
+          if (discount?.kind === 'pesos' && discount.askId !== null)
+            asksMock.becameOrder(s, discount.askId, record.id);
+        }
         record.payments = [];
         if (paidAmount > 0)
           addPayment(record, { method: body.paymentMethod, amount: paidAmount, at: iso });
@@ -2494,7 +2568,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         }
         persist();
         return createdOf(record);
-      }),
+      });
+    },
 
     editOrder: ({ slug, orderId, input }) =>
       run('orders', () => {
@@ -2506,6 +2581,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         if (block) fail(block, 409);
         if ((order.version ?? 1) !== parsed.data.version) fail('order_changed', 409);
         const body = parsed.data.payload;
+        // A discount has its own act: an edit only keeps it and works it out again (T231).
+        if (body.discount) fail('invalid_input', 422);
         const q = ownerQuote(s, body, order);
         failOnQuote(q);
         const who = ownerCustomer(s, body);
@@ -2522,6 +2599,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           deliveryFee: q.deliveryFee,
           total: q.total,
         };
+        resizeGiven(order, q.given, at);
+        labelDiscount(order);
         const keptAddress = keepsAddress(order, body) ? r.deliveryAddress : deliveryText(body);
         r.type = body.type;
         r.customerName = who.name;
@@ -2583,6 +2662,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         persist();
         return ownerOrder(s, order);
       }),
+
+    setDiscount: async ({ slug, orderId, input }) => {
+      const tier = await settingsMock.tierNow(slug);
+      return run('orders', () => {
+        const s = requireShop(slug);
+        const order = orderById(s, orderId);
+        const answer = discountsMock.set(s, tier, order, input);
+        persist();
+        return answer;
+      });
+    },
 
     advanceOrder: ({ slug, orderId, toStatus, trackingUrl }) =>
       run('orders', () => {

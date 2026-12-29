@@ -131,6 +131,7 @@ export function GiveBack({
       detail.totals.discount,
       back,
       [...picks].map(([lineId, qty]) => ({ lineId, qty })),
+      detail.given?.amount ?? 0,
     ) ?? 0;
   const chosen = detail.lines.flatMap((l) => {
     const qty = picked.get(l.id) ?? 0;

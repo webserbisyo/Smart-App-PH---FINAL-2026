@@ -15,12 +15,11 @@ import { ReceiptHeader } from './receipt-header';
 import { useWhenIdle } from '../../shell/use-when-idle';
 import { useChatSeen } from '../chat-seen';
 import { ChatHead } from './chat-head';
-import { PaymentCard, paymentOpen } from './payment-card';
 import { ThermalSlip } from './thermal-slip';
 import { MessengerHandoff } from './messenger-handoff';
 import { ReceiptActions } from './receipt-actions';
 import { ReceiptSkeleton } from './receipt-skeleton';
-import { formatManilaTime } from '../receipt-rules';
+import { formatManilaTime, paymentOpen } from '../receipt-rules';
 
 // The order chat (T81) stays out of the page's first JavaScript: it loads once the phone is idle or on a tap.
 const ChatSheet = dynamic(() => import('./chat-sheet').then((m) => m.ChatSheet), { ssr: false });
@@ -28,6 +27,8 @@ const ChatSheet = dynamic(() => import('./chat-sheet').then((m) => m.ChatSheet),
 // The rider card shows only while a delivery is on its way, so most receipts never load it (T171: room in
 // the receipt's first-load budget).
 const RiderCard = dynamic(() => import('./rider-card').then((m) => m.RiderCard));
+// The same for the pay card: only while a transfer still has to be paid (T231).
+const PaymentCard = dynamic(() => import('./payment-card').then((m) => m.PaymentCard));
 
 export interface ReceiptWrapperProps {
   readonly slug: string;
@@ -142,12 +143,14 @@ export function ReceiptWrapper({ slug, token, initialOrder }: ReceiptWrapperProp
         justPlaced={justPlaced}
       />
 
-      <PaymentCard
-        order={currentOrder}
-        shopName={storefront.info.name}
-        onOpenChat={openChat}
-        onWarmChat={loadChat}
-      />
+      {payOpen ? (
+        <PaymentCard
+          order={currentOrder}
+          shopName={storefront.info.name}
+          onOpenChat={openChat}
+          onWarmChat={loadChat}
+        />
+      ) : null}
 
       {currentOrder.rider ? <RiderCard order={currentOrder} /> : null}
 
