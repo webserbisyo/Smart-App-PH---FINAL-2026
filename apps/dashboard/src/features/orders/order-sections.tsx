@@ -17,7 +17,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import type { BoardOrder, OwnerOfflineInfo, OwnerOrder, Totals } from '@smartapp/core';
-import { slipTotals } from '@smartapp/core/rules/order-summary';
+import { slipTotals, splitRows } from '@smartapp/core/rules/order-summary';
 import {
   PROOFS_PER_ORDER,
   askWords,
@@ -336,6 +336,8 @@ function ReceiptDialog({
   shopName: string;
 }) {
   const printer = usePrintTicket(slug);
+  // Paid in parts, or money given back since: the same lines the customer's slip ends with.
+  const split = splitRows(detail);
   const items: ThermalReceiptItem[] = [
     ...detail.lines.map((line, index) => ({
       key: `${index}`,
@@ -353,7 +355,7 @@ function ReceiptDialog({
       title={P.receiptTitle(orderNoLabel(order.orderNo))}
       scroll
     >
-      <div className="px-1 pt-2 pb-5 [&_[data-slot=thermal-receipt-card-divider]]:hidden">
+      <div className="px-1 pt-2 pb-5">
         <ThermalReceiptCard
           storeName={shopName}
           orderId={orderNoLabel(detail.orderNo)}
@@ -364,7 +366,19 @@ function ReceiptDialog({
           {...slipAfter(detail.totals, P)}
           totalLabel={P.total}
           total={formatPeso(detail.totals.total)}
-          code={false}
+          code={
+            split.length > 0 ? (
+              <div className="space-y-1 text-center">
+                {split.map((row) => (
+                  <p key={row.label} className="text-xs tabular-nums">
+                    {words.receipt.paidWith(row.label, row.amount)}
+                  </p>
+                ))}
+              </div>
+            ) : (
+              false
+            )
+          }
         />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -372,7 +386,7 @@ function ReceiptDialog({
           type="button"
           variant="outline"
           onClick={() => printer.print(order.id, order.memberStamps)}
-          className="h-11 flex-1 gap-1.5 font-semibold"
+          className="h-11 gap-1.5 font-semibold sm:flex-1"
         >
           <PrinterIcon aria-hidden="true" />
           {ordersWords.detail.printTicket}
@@ -382,7 +396,7 @@ function ReceiptDialog({
           variant="outline"
           disabled={printer.isPrinting}
           onClick={() => printer.save(order.id, order.memberStamps)}
-          className="h-11 flex-1 gap-1.5 font-semibold"
+          className="h-11 gap-1.5 font-semibold sm:flex-1"
         >
           <ImageDownIcon aria-hidden="true" />
           {ordersWords.detail.saveTicket}
