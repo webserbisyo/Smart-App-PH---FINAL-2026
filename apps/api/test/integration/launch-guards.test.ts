@@ -174,6 +174,16 @@ describe('launch guards (T136)', () => {
       ids['orders'] = order.orderId;
       ids['chats'] = order.orderId;
       ids['payments'] = paid.proofs[0]?.id ?? '';
+      // The kitchen board (T228) names an order, its lines and an item.
+      ids['board-orders'] = order.orderId;
+      ids['board-items'] = b.itemId;
+      const db = app.get(Db);
+      const lines = await db.run({ userId: null, shopId: null, role: 'admin' }, () =>
+        db.tx.execute(
+          sql`select id from public.order_lines where order_id = ${order.orderId}::uuid`,
+        ),
+      );
+      ids['board-lines'] = z.array(IdSchema).parse(lines.rows)[0]?.id ?? '';
       ids['proofPath'] = proof.path;
 
       // A member with a full card and a prize claim.
@@ -238,7 +248,6 @@ describe('launch guards (T136)', () => {
       ).id;
 
       // A phone turned on for offline sales (T177): B is a test shop with the switch on.
-      const db = app.get(Db);
       await db.run({ userId: null, shopId: null, role: 'admin' }, () =>
         db.tx.execute(sql`
           update public.tenants set is_test = true, offline_sales = true where id = ${b.shopId}::uuid`),
@@ -311,6 +320,9 @@ describe('launch guards (T136)', () => {
           draft: { name: 'Mine now', options: [{ name: 'One' }] },
           applyToItems: false,
         },
+        'POST /owner/board/lines/:id': { made: true },
+        'POST /owner/board/orders/:id/step': { to: 'preparing' },
+        'PUT /owner/board/items/:id/sold-out': { soldOut: true },
         'PUT /owner/orders/:id': {
           version: 1,
           payload: {
@@ -370,7 +382,13 @@ describe('launch guards (T136)', () => {
       const leaks: string[] = [];
       for (const { method, path } of routes) {
         const [, , area = '', second = ''] = path.split('/');
-        const kind = area === 'team' && second === 'devices' ? 'teamDevices' : area;
+        // Two areas name more than one kind of thing: a team's devices, and what the kitchen board shows.
+        const kind =
+          area === 'team' && second === 'devices'
+            ? 'teamDevices'
+            : area === 'board'
+              ? `board-${second}`
+              : area;
         const id = ids[kind];
         expect(id, `no shop B id for ${path}: add one to fullShop()`).toBeDefined();
         const url = path.replace(/:[A-Za-z]+/g, id ?? '');

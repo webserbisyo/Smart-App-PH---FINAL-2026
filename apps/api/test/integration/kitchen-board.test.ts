@@ -15,7 +15,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { Db } from '../../src/db/db.service.js';
-import { integrationApp, liveShop, nextPhone, putOnPro, signedIn, type phone } from './support.js';
+import { integrationApp, liveShop, nextPhone, phone, putOnPro, signedIn } from './support.js';
 
 type Shop = Awaited<ReturnType<typeof liveShop>>;
 type Agent = ReturnType<typeof phone>;
@@ -271,10 +271,26 @@ describe('the kitchen and packing screen (T228)', () => {
 
   it('an order that waits for its transfer stays off the board until the money is in', async () => {
     const shop = await proShop('board-transfer');
-    const { orderId } = await newOrder(shop);
-    await change(sql`
-      update public.orders set payment_method = 'gcash', payment_status = 'unpaid', paid_amount = 0
-      where id = ${orderId}::uuid`);
+    // Ordered in the shop's app with GCash, and no payment photo yet.
+    const { orderId } = z.object({ orderId: z.string() }).parse(
+      (
+        await phone(app)
+          .post(`/s/${shop.slug}/orders`)
+          .send({
+            type: 'pickup',
+            scheduledAt: null,
+            lines: payload(shop, [{ qty: 1 }]).lines,
+            customer: { name: 'Ana Cruz', phone: nextPhone(), email: null },
+            delivery: null,
+            paymentMethod: 'gcash',
+            paymentAccountId: null,
+            note: null,
+            useReward: false,
+            clientKey: randomUUID(),
+          })
+          .expect(200)
+      ).body,
+    );
     const lines = await change(
       sql`select id from public.order_lines where order_id = ${orderId}::uuid`,
     );

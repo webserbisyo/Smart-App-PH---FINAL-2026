@@ -68,22 +68,19 @@ export const auditLog = pgTable(
     }).onDelete('set null'),
     index('audit_log_action').using(
       'btree',
-      table.action.asc().nullsLast().op('timestamptz_ops'),
-      table.at.desc().nullsFirst().op('timestamptz_ops'),
+      table.action.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
     ),
     index('audit_log_actor').using(
       'btree',
-      table.actorUserId.asc().nullsLast().op('uuid_ops'),
-      table.at.desc().nullsFirst().op('timestamptz_ops'),
+      table.actorUserId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
     ),
-    index('audit_log_support_session').using(
-      'btree',
-      table.supportSessionId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('audit_log_support_session').using('btree', table.supportSessionId.asc().nullsLast()),
     index('audit_log_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-      table.at.desc().nullsFirst().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
     ),
   ],
 );
@@ -155,18 +152,12 @@ export const billingMessages = pgTable(
       foreignColumns: [tenants.id],
       name: 'billing_messages_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('billing_messages_payment').using(
-      'btree',
-      table.paymentId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('billing_messages_photo_media').using(
-      'btree',
-      table.photoMediaId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('billing_messages_payment').using('btree', table.paymentId.asc().nullsLast()),
+    index('billing_messages_photo_media').using('btree', table.photoMediaId.asc().nullsLast()),
     index('billing_messages_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.asc().nullsLast().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.createdAt.asc().nullsLast(),
     ),
   ],
 );
@@ -205,14 +196,11 @@ export const categories = pgTable(
       foreignColumns: [tenants.id],
       name: 'categories_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('categories_icon_media').using(
-      'btree',
-      table.iconMediaId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('categories_icon_media').using('btree', table.iconMediaId.asc().nullsLast()),
     index('categories_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('int4_ops'),
-      table.sort.asc().nullsLast().op('int4_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.sort.asc().nullsLast(),
     ),
     unique('categories_tenant_id_id_key').on(table.id, table.tenantId),
   ],
@@ -274,11 +262,11 @@ export const consents = pgTable(
     }).onDelete('cascade'),
     index('consents_member').using(
       'btree',
-      table.memberId.asc().nullsLast().op('text_ops'),
-      table.kind.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
+      table.memberId.asc().nullsLast(),
+      table.kind.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
     ),
-    index('consents_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('consents_tenant').using('btree', table.tenantId.asc().nullsLast()),
   ],
 );
 
@@ -346,16 +334,13 @@ export const dataExports = pgTable(
       name: 'data_exports_tenant_id_fkey',
     }).onDelete('cascade'),
     index('data_exports_expiring')
-      .using('btree', table.expiresAt.asc().nullsLast().op('timestamptz_ops'))
+      .using('btree', table.expiresAt.asc().nullsLast())
       .where(sql`(status = 'ready'::text)`),
-    index('data_exports_requested_by').using(
-      'btree',
-      table.requestedBy.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('data_exports_requested_by').using('btree', table.requestedBy.asc().nullsLast()),
     index('data_exports_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
     ),
   ],
 );
@@ -390,8 +375,8 @@ export const deliveryDistanceRows = pgTable(
     }).onDelete('cascade'),
     index('delivery_distance_rows_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('int4_ops'),
-      table.fromM.asc().nullsLast().op('int4_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.fromM.asc().nullsLast(),
     ),
   ],
 );
@@ -465,20 +450,13 @@ export const itemAxes = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_axes_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_axes_template_id').using(
-      'btree',
-      table.templateId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('item_axes_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('item_axes_template_id').using('btree', table.templateId.asc().nullsLast()),
+    index('item_axes_tenant').using('btree', table.tenantId.asc().nullsLast()),
     unique('item_axes_item_id_position_key').on(table.itemId, table.position),
     unique('item_axes_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('item_axes_name').using('btree', sql`item_id`, sql`lower(name)`),
     uniqueIndex('item_axes_template')
-      .using(
-        'btree',
-        table.itemId.asc().nullsLast().op('uuid_ops'),
-        table.templateId.asc().nullsLast().op('uuid_ops'),
-      )
+      .using('btree', table.itemId.asc().nullsLast(), table.templateId.asc().nullsLast())
       .where(sql`(template_id IS NOT NULL)`),
   ],
 );
@@ -516,11 +494,8 @@ export const itemAxisValues = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_axis_values_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_axis_values_media').using('btree', table.mediaId.asc().nullsLast().op('uuid_ops')),
-    index('item_axis_values_tenant').using(
-      'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('item_axis_values_media').using('btree', table.mediaId.asc().nullsLast()),
+    index('item_axis_values_tenant').using('btree', table.tenantId.asc().nullsLast()),
     unique('item_axis_values_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('item_axis_values_label').using('btree', sql`axis_id`, sql`lower(label)`),
   ],
@@ -546,7 +521,7 @@ export const itemDailyCounts = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_daily_counts_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_daily_counts_item').using('btree', table.itemId.asc().nullsLast().op('uuid_ops')),
+    index('item_daily_counts_item').using('btree', table.itemId.asc().nullsLast()),
     primaryKey({
       columns: [table.businessDate, table.itemId, table.tenantId],
       name: 'item_daily_counts_pkey',
@@ -579,14 +554,8 @@ export const itemOptionGroups = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_option_groups_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_option_groups_group').using(
-      'btree',
-      table.groupId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('item_option_groups_tenant').using(
-      'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('item_option_groups_group').using('btree', table.groupId.asc().nullsLast()),
+    index('item_option_groups_tenant').using('btree', table.tenantId.asc().nullsLast()),
     primaryKey({ columns: [table.groupId, table.itemId], name: 'item_option_groups_pkey' }),
   ],
 );
@@ -617,11 +586,8 @@ export const itemPairings = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_pairings_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_pairings_paired').using(
-      'btree',
-      table.pairedItemId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('item_pairings_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('item_pairings_paired').using('btree', table.pairedItemId.asc().nullsLast()),
+    index('item_pairings_tenant').using('btree', table.tenantId.asc().nullsLast()),
     primaryKey({ columns: [table.itemId, table.pairedItemId], name: 'item_pairings_pkey' }),
   ],
 );
@@ -652,11 +618,11 @@ export const itemPhotos = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_photos_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_photos_media').using('btree', table.mediaId.asc().nullsLast().op('uuid_ops')),
-    index('item_photos_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('item_photos_media').using('btree', table.mediaId.asc().nullsLast()),
+    index('item_photos_tenant').using('btree', table.tenantId.asc().nullsLast()),
     primaryKey({ columns: [table.itemId, table.mediaId], name: 'item_photos_pkey' }),
     uniqueIndex('item_photos_one_cover')
-      .using('btree', table.itemId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.itemId.asc().nullsLast())
       .where(sql`is_cover`),
   ],
 );
@@ -705,12 +671,12 @@ export const items = pgTable(
       foreignColumns: [tenants.id],
       name: 'items_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('items_category').using('btree', table.categoryId.asc().nullsLast().op('uuid_ops')),
+    index('items_category').using('btree', table.categoryId.asc().nullsLast()),
     index('items_tenant_status').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('text_ops'),
-      table.status.asc().nullsLast().op('text_ops'),
-      table.sort.asc().nullsLast().op('int4_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.status.asc().nullsLast(),
+      table.sort.asc().nullsLast(),
     ),
     unique('items_tenant_id_id_key').on(table.id, table.tenantId),
   ],
@@ -749,7 +715,7 @@ export const itemVariants = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_variants_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_variants_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('item_variants_tenant').using('btree', table.tenantId.asc().nullsLast()),
     unique('item_variants_item_id_combo_key_key').on(table.itemId, table.comboKey),
     unique('item_variants_tenant_id_id_key').on(table.id, table.tenantId),
     unique('item_variants_tenant_item_id').on(table.id, table.tenantId, table.itemId),
@@ -779,14 +745,8 @@ export const itemVariantValues = pgTable(
       foreignColumns: [tenants.id],
       name: 'item_variant_values_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('item_variant_values_tenant').using(
-      'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('item_variant_values_value').using(
-      'btree',
-      table.axisValueId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('item_variant_values_tenant').using('btree', table.tenantId.asc().nullsLast()),
+    index('item_variant_values_value').using('btree', table.axisValueId.asc().nullsLast()),
     primaryKey({ columns: [table.axisValueId, table.variantId], name: 'item_variant_values_pkey' }),
   ],
 );
@@ -843,19 +803,12 @@ export const mediaFiles = pgTable(
       name: 'media_files_uploaded_by_fkey',
     }).onDelete('set null'),
     index('media_files_tenant_kind')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.kind.asc().nullsLast().op('text_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.kind.asc().nullsLast())
       .where(sql`(deleted_at IS NULL)`),
     index('media_files_unconfirmed')
-      .using('btree', table.createdAt.asc().nullsLast().op('timestamptz_ops'))
+      .using('btree', table.createdAt.asc().nullsLast())
       .where(sql`((confirmed_at IS NULL) AND (deleted_at IS NULL))`),
-    index('media_files_uploaded_by').using(
-      'btree',
-      table.uploadedBy.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('media_files_uploaded_by').using('btree', table.uploadedBy.asc().nullsLast()),
     unique('media_files_path_key').on(table.path),
     unique('media_files_tenant_id_id_key').on(table.id, table.tenantId),
   ],
@@ -916,17 +869,11 @@ export const memberAddresses = pgTable(
       foreignColumns: [tenants.id],
       name: 'member_addresses_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('member_addresses_member').using(
-      'btree',
-      table.memberId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('member_addresses_tenant').using(
-      'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('member_addresses_zone').using('btree', table.zoneId.asc().nullsLast().op('uuid_ops')),
+    index('member_addresses_member').using('btree', table.memberId.asc().nullsLast()),
+    index('member_addresses_tenant').using('btree', table.tenantId.asc().nullsLast()),
+    index('member_addresses_zone').using('btree', table.zoneId.asc().nullsLast()),
     uniqueIndex('member_addresses_one_default')
-      .using('btree', table.memberId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.memberId.asc().nullsLast())
       .where(sql`is_default`),
   ],
 );
@@ -975,19 +922,19 @@ export const memberChanges = pgTable(
       foreignColumns: [tenants.id],
       name: 'member_changes_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('member_changes_by_user').using('btree', table.byUserId.asc().nullsLast().op('uuid_ops')),
+    index('member_changes_by_user').using('btree', table.byUserId.asc().nullsLast()),
     index('member_changes_member').using(
       'btree',
-      table.memberId.asc().nullsLast().op('timestamptz_ops'),
-      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
+      table.memberId.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
     ),
     index('member_changes_shop').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
     ),
     index('member_changes_staff')
-      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.staffId.asc().nullsLast())
       .where(sql`(staff_id IS NOT NULL)`),
   ],
 );
@@ -1026,7 +973,7 @@ export const memberPins = pgTable(
       foreignColumns: [tenants.id],
       name: 'member_pins_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('member_pins_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('member_pins_tenant').using('btree', table.tenantId.asc().nullsLast()),
   ],
 );
 
@@ -1100,44 +1047,25 @@ export const members = pgTable(
       foreignColumns: [authUsers.id],
       name: 'members_user_id_fkey',
     }).onDelete('set null'),
-    index('members_avatar_media').using(
-      'btree',
-      table.avatarMediaId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('members_avatar_media').using('btree', table.avatarMediaId.asc().nullsLast()),
     index('members_phone')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('text_ops'),
-        table.phone.asc().nullsLast().op('text_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.phone.asc().nullsLast())
       .where(sql`(phone IS NOT NULL)`),
-    index('members_user_id').using('btree', table.userId.asc().nullsLast().op('uuid_ops')),
+    index('members_user_id').using('btree', table.userId.asc().nullsLast()),
     unique('members_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('members_code_digits')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('text_ops'),
-        table.memberCodeDigits.asc().nullsLast().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.memberCodeDigits.asc().nullsLast())
       .where(sql`(member_code_digits <> ''::text)`),
     uniqueIndex('members_code').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.memberCodeNorm.asc().nullsLast().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.memberCodeNorm.asc().nullsLast(),
     ),
     uniqueIndex('members_email')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('text_ops'),
-        table.email.asc().nullsLast().op('text_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.email.asc().nullsLast())
       .where(sql`(email IS NOT NULL)`),
     uniqueIndex('members_user')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.userId.asc().nullsLast().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.userId.asc().nullsLast())
       .where(sql`(user_id IS NOT NULL)`),
   ],
 );
@@ -1168,11 +1096,8 @@ export const memberSessions = pgTable(
       foreignColumns: [tenants.id],
       name: 'member_sessions_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('member_sessions_expires').using(
-      'btree',
-      table.expiresAt.asc().nullsLast().op('timestamptz_ops'),
-    ),
-    index('member_sessions_member').using('btree', table.memberId.asc().nullsLast().op('uuid_ops')),
+    index('member_sessions_expires').using('btree', table.expiresAt.asc().nullsLast()),
+    index('member_sessions_member').using('btree', table.memberId.asc().nullsLast()),
     unique('member_sessions_tenant_id_token_hash_key').on(table.tenantId, table.tokenHash),
   ],
 );
@@ -1222,7 +1147,7 @@ export const notificationOutbox = pgTable(
       name: 'notification_outbox_tenant_id_fkey',
     }).onDelete('cascade'),
     index('notification_outbox_queue')
-      .using('btree', table.sendAfter.asc().nullsLast().op('timestamptz_ops'))
+      .using('btree', table.sendAfter.asc().nullsLast())
       .where(sql`(status = 'queued'::text)`),
     unique('notification_outbox_tenant_id_dedupe_key_key').on(table.tenantId, table.dedupeKey),
   ],
@@ -1274,7 +1199,7 @@ export const offlineDevices = pgTable(
       foreignColumns: [authUsers.id],
       name: 'offline_devices_user_id_fkey',
     }).onDelete('cascade'),
-    index('offline_devices_user').using('btree', table.userId.asc().nullsLast().op('uuid_ops')),
+    index('offline_devices_user').using('btree', table.userId.asc().nullsLast()),
     unique('offline_devices_tenant_id_id_key').on(table.id, table.tenantId),
     unique('offline_devices_tenant_id_label_key').on(table.tenantId, table.label),
   ],
@@ -1302,8 +1227,8 @@ export const openingHours = pgTable(
     }).onDelete('cascade'),
     index('opening_hours_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('int2_ops'),
-      table.weekday.asc().nullsLast().op('int2_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.weekday.asc().nullsLast(),
     ),
   ],
 );
@@ -1362,10 +1287,10 @@ export const options = pgTable(
     }).onDelete('cascade'),
     index('options_group').using(
       'btree',
-      table.groupId.asc().nullsLast().op('uuid_ops'),
-      table.sort.asc().nullsLast().op('uuid_ops'),
+      table.groupId.asc().nullsLast(),
+      table.sort.asc().nullsLast(),
     ),
-    index('options_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('options_tenant').using('btree', table.tenantId.asc().nullsLast()),
     unique('options_tenant_id_id_key').on(table.id, table.tenantId),
   ],
 );
@@ -1426,28 +1351,20 @@ export const orderEvents = pgTable(
       name: 'order_events_tenant_id_fkey',
     }).onDelete('cascade'),
     index('order_events_cancelled')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-        table.at.desc().nullsFirst().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.at.desc().nullsFirst())
       .where(sql`(status = 'cancelled'::text)`),
     index('order_events_order').using(
       'btree',
-      table.orderId.asc().nullsLast().op('uuid_ops'),
-      table.at.asc().nullsLast().op('timestamptz_ops'),
+      table.orderId.asc().nullsLast(),
+      table.at.asc().nullsLast(),
     ),
     index('order_events_ready')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.at.desc().nullsFirst().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.at.desc().nullsFirst())
       .where(sql`((status = 'ready'::text) AND (undone_at IS NULL))`),
     index('order_events_staff_id')
-      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.staffId.asc().nullsLast())
       .where(sql`(staff_id IS NOT NULL)`),
-    index('order_events_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('order_events_tenant').using('btree', table.tenantId.asc().nullsLast()),
   ],
 );
 
@@ -1482,14 +1399,8 @@ export const orderLineOptions = pgTable(
       foreignColumns: [tenants.id],
       name: 'order_line_options_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('order_line_options_option').using(
-      'btree',
-      table.optionId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('order_line_options_tenant').using(
-      'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('order_line_options_option').using('btree', table.optionId.asc().nullsLast()),
+    index('order_line_options_tenant').using('btree', table.tenantId.asc().nullsLast()),
     unique('order_line_options_line_option_key').on(table.lineId, table.optionId),
   ],
 );
@@ -1547,17 +1458,17 @@ export const orderLines = pgTable(
       foreignColumns: [tenants.id],
       name: 'order_lines_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('order_lines_item').using('btree', table.itemId.asc().nullsLast().op('uuid_ops')),
+    index('order_lines_item').using('btree', table.itemId.asc().nullsLast()),
     index('order_lines_made_by_staff')
-      .using('btree', table.madeByStaff.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.madeByStaff.asc().nullsLast())
       .where(sql`(made_by_staff IS NOT NULL)`),
     index('order_lines_order').using(
       'btree',
-      table.orderId.asc().nullsLast().op('uuid_ops'),
-      table.sort.asc().nullsLast().op('uuid_ops'),
+      table.orderId.asc().nullsLast(),
+      table.sort.asc().nullsLast(),
     ),
-    index('order_lines_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
-    index('order_lines_variant').using('btree', table.variantId.asc().nullsLast().op('uuid_ops')),
+    index('order_lines_tenant').using('btree', table.tenantId.asc().nullsLast()),
+    index('order_lines_variant').using('btree', table.variantId.asc().nullsLast()),
     unique('order_lines_tenant_id_id_key').on(table.id, table.tenantId),
   ],
 );
@@ -1600,10 +1511,10 @@ export const orderMessages = pgTable(
     }).onDelete('cascade'),
     index('order_messages_order').using(
       'btree',
-      table.orderId.asc().nullsLast().op('timestamptz_ops'),
-      table.createdAt.asc().nullsLast().op('timestamptz_ops'),
+      table.orderId.asc().nullsLast(),
+      table.createdAt.asc().nullsLast(),
     ),
-    index('order_messages_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('order_messages_tenant').using('btree', table.tenantId.asc().nullsLast()),
   ],
 );
 
@@ -1671,23 +1582,23 @@ export const orderPayments = pgTable(
       name: 'order_payments_tenant_id_fkey',
     }).onDelete('cascade'),
     index('order_payments_account')
-      .using('btree', table.accountId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.accountId.asc().nullsLast())
       .where(sql`(account_id IS NOT NULL)`),
     index('order_payments_order').using(
       'btree',
-      table.orderId.asc().nullsLast().op('timestamptz_ops'),
-      table.at.asc().nullsLast().op('timestamptz_ops'),
+      table.orderId.asc().nullsLast(),
+      table.at.asc().nullsLast(),
     ),
     index('order_payments_staff')
-      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.staffId.asc().nullsLast())
       .where(sql`(staff_id IS NOT NULL)`),
     index('order_payments_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.at.desc().nullsFirst().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
     ),
     uniqueIndex('order_payments_proof')
-      .using('btree', table.proofId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.proofId.asc().nullsLast())
       .where(sql`(proof_id IS NOT NULL)`),
   ],
 );
@@ -1715,11 +1626,8 @@ export const orderPush = pgTable(
       foreignColumns: [tenants.id],
       name: 'order_push_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('order_push_subscription').using(
-      'btree',
-      table.subscriptionId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('order_push_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('order_push_subscription').using('btree', table.subscriptionId.asc().nullsLast()),
+    index('order_push_tenant').using('btree', table.tenantId.asc().nullsLast()),
     primaryKey({ columns: [table.orderId, table.subscriptionId], name: 'order_push_pkey' }),
   ],
 );
@@ -1748,7 +1656,7 @@ export const orderRatings = pgTable(
       foreignColumns: [tenants.id],
       name: 'order_ratings_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('order_ratings_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('order_ratings_tenant').using('btree', table.tenantId.asc().nullsLast()),
   ],
 );
 
@@ -1971,64 +1879,49 @@ export const orders = pgTable(
       name: 'orders_tenant_id_fkey',
     }).onDelete('cascade'),
     index('orders_device')
-      .using('btree', table.deviceId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.deviceId.asc().nullsLast())
       .where(sql`(device_id IS NOT NULL)`),
-    index('orders_member').using('btree', table.memberId.asc().nullsLast().op('uuid_ops')),
+    index('orders_member').using('btree', table.memberId.asc().nullsLast()),
     index('orders_offline_flagged')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-        table.placedAt.desc().nullsFirst().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.placedAt.desc().nullsFirst())
       .where(sql`(offline_flags <> '{}'::text[])`),
-    index('orders_payment_account').using(
-      'btree',
-      table.paymentAccountId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('orders_payment_account').using('btree', table.paymentAccountId.asc().nullsLast()),
     index('orders_tenant_day').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.businessDate.asc().nullsLast().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.businessDate.asc().nullsLast(),
     ),
     index('orders_tenant_member')
       .using(
         'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.memberId.asc().nullsLast().op('uuid_ops'),
-        table.placedAt.desc().nullsFirst().op('timestamptz_ops'),
+        table.tenantId.asc().nullsLast(),
+        table.memberId.asc().nullsLast(),
+        table.placedAt.desc().nullsFirst(),
       )
       .where(sql`(member_id IS NOT NULL)`),
     index('orders_tenant_open')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.status.asc().nullsLast().op('text_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.status.asc().nullsLast())
       .where(
         sql`(status = ANY (ARRAY['placed'::text, 'preparing'::text, 'ready'::text, 'out_for_delivery'::text]))`,
       ),
     index('orders_tenant_phone').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('text_ops'),
-      table.customerPhone.asc().nullsLast().op('timestamptz_ops'),
-      table.placedAt.desc().nullsFirst().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.customerPhone.asc().nullsLast(),
+      table.placedAt.desc().nullsFirst(),
     ),
     index('orders_tenant_pickup_code').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('text_ops'),
-      table.pickupCode.asc().nullsLast().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.pickupCode.asc().nullsLast(),
     ),
     index('orders_tenant_scheduled')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.scheduledAt.asc().nullsLast().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.scheduledAt.asc().nullsLast())
       .where(sql`(scheduled_at IS NOT NULL)`),
     index('orders_unpaid_pay_by')
-      .using('btree', table.payBy.asc().nullsLast().op('timestamptz_ops'))
+      .using('btree', table.payBy.asc().nullsLast())
       .where(sql`((payment_status = 'unpaid'::text) AND (status = 'placed'::text))`),
-    index('orders_zone').using('btree', table.zoneId.asc().nullsLast().op('uuid_ops')),
+    index('orders_zone').using('btree', table.zoneId.asc().nullsLast()),
     unique('orders_tenant_id_business_date_order_no_key').on(
       table.tenantId,
       table.businessDate,
@@ -2040,9 +1933,9 @@ export const orders = pgTable(
     uniqueIndex('orders_device_seq')
       .using(
         'btree',
-        table.tenantId.asc().nullsLast().op('int4_ops'),
-        table.deviceId.asc().nullsLast().op('int4_ops'),
-        table.deviceSeq.asc().nullsLast().op('uuid_ops'),
+        table.tenantId.asc().nullsLast(),
+        table.deviceId.asc().nullsLast(),
+        table.deviceSeq.asc().nullsLast(),
       )
       .where(sql`(device_id IS NOT NULL)`),
   ],
@@ -2097,14 +1990,10 @@ export const paymentAccounts = pgTable(
       foreignColumns: [tenants.id],
       name: 'payment_accounts_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('payment_accounts_qr').using('btree', table.qrMediaId.asc().nullsLast().op('uuid_ops')),
+    index('payment_accounts_qr').using('btree', table.qrMediaId.asc().nullsLast()),
     unique('payment_accounts_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('payment_accounts_one_per_method')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.method.asc().nullsLast().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.method.asc().nullsLast())
       .where(sql`((removed_at IS NULL) AND (method <> 'bank'::text))`),
   ],
 );
@@ -2169,35 +2058,24 @@ export const paymentProofs = pgTable(
       name: 'payment_proofs_tenant_id_fkey',
     }).onDelete('cascade'),
     index('payment_proofs_decided_by_staff')
-      .using('btree', table.decidedByStaff.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.decidedByStaff.asc().nullsLast())
       .where(sql`(decided_by_staff IS NOT NULL)`),
-    index('payment_proofs_decided_by').using(
-      'btree',
-      table.decidedBy.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('payment_proofs_decided_by').using('btree', table.decidedBy.asc().nullsLast()),
     index('payment_proofs_decided')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-        table.decidedAt.desc().nullsFirst().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.decidedAt.desc().nullsFirst())
       .where(sql`(decided_at IS NOT NULL)`),
-    index('payment_proofs_media').using('btree', table.mediaId.asc().nullsLast().op('uuid_ops')),
+    index('payment_proofs_media').using('btree', table.mediaId.asc().nullsLast()),
     index('payment_proofs_order').using(
       'btree',
-      table.orderId.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.asc().nullsLast().op('timestamptz_ops'),
+      table.orderId.asc().nullsLast(),
+      table.createdAt.asc().nullsLast(),
     ),
     index('payment_proofs_pending')
-      .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.tenantId.asc().nullsLast())
       .where(sql`(status = 'pending'::text)`),
     unique('payment_proofs_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('payment_proofs_reference')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.referenceNorm.asc().nullsLast().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.referenceNorm.asc().nullsLast())
       .where(sql`((status <> 'rejected'::text) AND (reference_norm IS NOT NULL))`),
   ],
 );
@@ -2316,34 +2194,22 @@ export const planPayments = pgTable(
       foreignColumns: [authUsers.id],
       name: 'plan_payments_voided_by_fkey',
     }).onDelete('set null'),
-    index('plan_payments_decided_by').using(
-      'btree',
-      table.decidedBy.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('plan_payments_proof_media').using(
-      'btree',
-      table.proofMediaId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('plan_payments_recorded_by').using(
-      'btree',
-      table.recordedBy.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('plan_payments_decided_by').using('btree', table.decidedBy.asc().nullsLast()),
+    index('plan_payments_proof_media').using('btree', table.proofMediaId.asc().nullsLast()),
+    index('plan_payments_recorded_by').using('btree', table.recordedBy.asc().nullsLast()),
     index('plan_payments_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.desc().nullsFirst().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
     ),
-    index('plan_payments_voided_by').using(
-      'btree',
-      table.voidedBy.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('plan_payments_voided_by').using('btree', table.voidedBy.asc().nullsLast()),
     unique('plan_payments_receipt_no_key').on(table.receiptNo),
     unique('plan_payments_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('plan_payments_one_pending')
-      .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.tenantId.asc().nullsLast())
       .where(sql`(status = 'pending'::text)`),
     uniqueIndex('plan_payments_reference')
-      .using('btree', table.referenceNorm.asc().nullsLast().op('text_ops'))
+      .using('btree', table.referenceNorm.asc().nullsLast())
       .where(
         sql`((status = ANY (ARRAY['pending'::text, 'approved'::text])) AND (method = ANY (ARRAY['gcash'::text, 'maya'::text])))`,
       ),
@@ -2524,33 +2390,21 @@ export const pushCampaigns = pgTable(
       foreignColumns: [tenants.id],
       name: 'push_campaigns_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('push_campaigns_copied').using(
-      'btree',
-      table.copiedFromId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('push_campaigns_created_by').using(
-      'btree',
-      table.createdBy.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('push_campaigns_copied').using('btree', table.copiedFromId.asc().nullsLast()),
+    index('push_campaigns_created_by').using('btree', table.createdBy.asc().nullsLast()),
     index('push_campaigns_due')
       .using('btree', sql`tenant_id`, sql`COALESCE(sent_at, send_at)`)
       .where(
         sql`(status = ANY (ARRAY['scheduled'::text, 'sending'::text, 'sent'::text, 'waiting'::text]))`,
       ),
-    index('push_campaigns_image').using(
-      'btree',
-      table.imageMediaId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('push_campaigns_item').using('btree', table.linkItemId.asc().nullsLast().op('uuid_ops')),
+    index('push_campaigns_image').using('btree', table.imageMediaId.asc().nullsLast()),
+    index('push_campaigns_item').using('btree', table.linkItemId.asc().nullsLast()),
     index('push_campaigns_list').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.desc().nullsFirst().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
     ),
-    index('push_campaigns_removed_by').using(
-      'btree',
-      table.removedBy.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('push_campaigns_removed_by').using('btree', table.removedBy.asc().nullsLast()),
     unique('push_campaigns_tenant_id_id_key').on(table.id, table.tenantId),
   ],
 );
@@ -2607,18 +2461,15 @@ export const pushDeliveries = pgTable(
     }).onDelete('cascade'),
     index('push_deliveries_campaign').using(
       'btree',
-      table.campaignId.asc().nullsLast().op('text_ops'),
-      table.status.asc().nullsLast().op('uuid_ops'),
+      table.campaignId.asc().nullsLast(),
+      table.status.asc().nullsLast(),
     ),
-    index('push_deliveries_member').using('btree', table.memberId.asc().nullsLast().op('uuid_ops')),
+    index('push_deliveries_member').using('btree', table.memberId.asc().nullsLast()),
     index('push_deliveries_queue')
-      .using('btree', table.createdAt.asc().nullsLast().op('timestamptz_ops'))
+      .using('btree', table.createdAt.asc().nullsLast())
       .where(sql`(status = 'queued'::text)`),
-    index('push_deliveries_subscription').using(
-      'btree',
-      table.subscriptionId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('push_deliveries_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('push_deliveries_subscription').using('btree', table.subscriptionId.asc().nullsLast()),
+    index('push_deliveries_tenant').using('btree', table.tenantId.asc().nullsLast()),
     unique('push_deliveries_campaign_id_subscription_id_key').on(
       table.campaignId,
       table.subscriptionId,
@@ -2681,16 +2532,13 @@ export const pushOutbox = pgTable(
       name: 'push_outbox_tenant_id_fkey',
     }).onDelete('cascade'),
     index('push_outbox_queue')
-      .using('btree', table.sendAfter.asc().nullsLast().op('timestamptz_ops'))
+      .using('btree', table.sendAfter.asc().nullsLast())
       .where(sql`(status = 'queued'::text)`),
-    index('push_outbox_subscription').using(
-      'btree',
-      table.subscriptionId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('push_outbox_subscription').using('btree', table.subscriptionId.asc().nullsLast()),
     index('push_outbox_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.asc().nullsLast().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.createdAt.asc().nullsLast(),
     ),
     unique('push_outbox_tenant_id_subscription_id_dedupe_key_key').on(
       table.tenantId,
@@ -2753,19 +2601,12 @@ export const pushSubscriptions = pgTable(
       foreignColumns: [authUsers.id],
       name: 'push_subscriptions_user_id_fkey',
     }).onDelete('cascade'),
-    index('push_subscriptions_member').using(
-      'btree',
-      table.memberId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('push_subscriptions_member').using('btree', table.memberId.asc().nullsLast()),
     index('push_subscriptions_news')
-      .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.tenantId.asc().nullsLast())
       .where(sql`news`),
     index('push_subscriptions_user')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.userId.asc().nullsLast().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.userId.asc().nullsLast())
       .where(sql`(user_id IS NOT NULL)`),
     unique('push_subscriptions_tenant_id_endpoint_key').on(table.tenantId, table.endpoint),
     unique('push_subscriptions_tenant_id_id_key').on(table.id, table.tenantId),
@@ -2801,10 +2642,7 @@ export const requestKeys = pgTable(
       foreignColumns: [authUsers.id],
       name: 'request_keys_user_id_fkey',
     }).onDelete('cascade'),
-    index('request_keys_created_at').using(
-      'btree',
-      table.createdAt.asc().nullsLast().op('timestamptz_ops'),
-    ),
+    index('request_keys_created_at').using('btree', table.createdAt.asc().nullsLast()),
     unique('request_keys_staff_key').on(table.key, table.staffId),
     unique('request_keys_user_key').on(table.userId, table.key),
   ],
@@ -2873,23 +2711,19 @@ export const rewardClaims = pgTable(
       name: 'reward_claims_tenant_id_fkey',
     }).onDelete('cascade'),
     index('reward_claims_given_by_staff')
-      .using('btree', table.givenByStaff.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.givenByStaff.asc().nullsLast())
       .where(sql`(given_by_staff IS NOT NULL)`),
-    index('reward_claims_given_by').using('btree', table.givenBy.asc().nullsLast().op('uuid_ops')),
+    index('reward_claims_given_by').using('btree', table.givenBy.asc().nullsLast()),
     index('reward_claims_given')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.givenAt.desc().nullsFirst().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.givenAt.desc().nullsFirst())
       .where(sql`(given_at IS NOT NULL)`),
     index('reward_claims_member').using(
       'btree',
-      table.memberId.asc().nullsLast().op('timestamptz_ops'),
-      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
+      table.memberId.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
     ),
     index('reward_claims_pending')
-      .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.tenantId.asc().nullsLast())
       .where(sql`(status = 'pending'::text)`),
     unique('reward_claims_tenant_id_code_key').on(table.tenantId, table.code),
     unique('reward_claims_tenant_id_id_key').on(table.id, table.tenantId),
@@ -2936,8 +2770,8 @@ export const shopActivity = pgTable(
     }).onDelete('cascade'),
     index('shop_activity_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-      table.at.desc().nullsFirst().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
     ),
   ],
 );
@@ -2990,7 +2824,7 @@ END)`,
       name: 'shop_devices_tenant_id_fkey',
     }).onDelete('cascade'),
     index('shop_devices_staff')
-      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.staffId.asc().nullsLast())
       .where(sql`(staff_id IS NOT NULL)`),
     unique('shop_devices_tenant_id_id_key').on(table.id, table.tenantId),
     unique('shop_devices_tenant_id_link_hash_key').on(table.tenantId, table.linkHash),
@@ -3051,18 +2885,18 @@ export const shopLog = pgTable(
       name: 'shop_log_tenant_id_fkey',
     }).onDelete('cascade'),
     index('shop_log_item')
-      .using('btree', table.itemId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.itemId.asc().nullsLast())
       .where(sql`(item_id IS NOT NULL)`),
     index('shop_log_order')
-      .using('btree', table.orderId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.orderId.asc().nullsLast())
       .where(sql`(order_id IS NOT NULL)`),
     index('shop_log_staff')
-      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.staffId.asc().nullsLast())
       .where(sql`(staff_id IS NOT NULL)`),
     index('shop_log_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-      table.at.desc().nullsFirst().op('uuid_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
     ),
   ],
 );
@@ -3207,14 +3041,11 @@ export const signupLeads = pgTable(
       foreignColumns: [tenants.id],
       name: 'signup_leads_tenant_fk',
     }).onDelete('set null'),
-    index('signup_leads_created_at').using(
-      'btree',
-      table.createdAt.asc().nullsLast().op('timestamptz_ops'),
-    ),
-    index('signup_leads_email').using('btree', table.email.asc().nullsLast().op('text_ops')),
-    index('signup_leads_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('signup_leads_created_at').using('btree', table.createdAt.asc().nullsLast()),
+    index('signup_leads_email').using('btree', table.email.asc().nullsLast()),
+    index('signup_leads_tenant').using('btree', table.tenantId.asc().nullsLast()),
     uniqueIndex('signup_leads_open_email')
-      .using('btree', table.email.asc().nullsLast().op('text_ops'))
+      .using('btree', table.email.asc().nullsLast())
       .where(sql`(tenant_id IS NULL)`),
   ],
 );
@@ -3263,7 +3094,7 @@ END)`,
       .using('btree', sql`tenant_id`, sql`lower(name)`)
       .where(sql`(off_at IS NULL)`),
     uniqueIndex('staff_one_owner')
-      .using('btree', table.tenantId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.tenantId.asc().nullsLast())
       .where(sql`(role = 'owner'::text)`),
   ],
 );
@@ -3302,7 +3133,7 @@ export const staffPins = pgTable(
       foreignColumns: [tenants.id],
       name: 'staff_pins_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('staff_pins_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('staff_pins_tenant').using('btree', table.tenantId.asc().nullsLast()),
   ],
 );
 
@@ -3340,15 +3171,15 @@ export const staffSessions = pgTable(
       foreignColumns: [tenants.id],
       name: 'staff_sessions_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('staff_sessions_device').using('btree', table.deviceId.asc().nullsLast().op('uuid_ops')),
+    index('staff_sessions_device').using('btree', table.deviceId.asc().nullsLast()),
     index('staff_sessions_staff').using(
       'btree',
-      table.staffId.asc().nullsLast().op('timestamptz_ops'),
-      table.usedAt.desc().nullsFirst().op('uuid_ops'),
+      table.staffId.asc().nullsLast(),
+      table.usedAt.desc().nullsFirst(),
     ),
     unique('staff_sessions_tenant_id_token_hash_key').on(table.tenantId, table.tokenHash),
     uniqueIndex('staff_sessions_one_open')
-      .using('btree', table.deviceId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.deviceId.asc().nullsLast())
       .where(sql`(ended_at IS NULL)`),
   ],
 );
@@ -3434,18 +3265,9 @@ export const stampCards = pgTable(
       foreignColumns: [tenants.id],
       name: 'stamp_cards_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('stamp_cards_reward_item').using(
-      'btree',
-      table.rewardItemId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('stamp_cards_reward_media').using(
-      'btree',
-      table.rewardMediaId.asc().nullsLast().op('uuid_ops'),
-    ),
-    index('stamp_cards_reward_variant').using(
-      'btree',
-      table.rewardVariantId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('stamp_cards_reward_item').using('btree', table.rewardItemId.asc().nullsLast()),
+    index('stamp_cards_reward_media').using('btree', table.rewardMediaId.asc().nullsLast()),
+    index('stamp_cards_reward_variant').using('btree', table.rewardVariantId.asc().nullsLast()),
   ],
 );
 
@@ -3546,49 +3368,38 @@ export const stampEntries = pgTable(
       name: 'stamp_entries_tenant_id_fkey',
     }).onDelete('cascade'),
     index('stamp_entries_by_hand')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
-        table.createdAt.desc().nullsFirst().op('uuid_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.createdAt.desc().nullsFirst())
       .where(
         sql`((kind = ANY (ARRAY['given'::text, 'removed'::text, 'undone'::text])) OR ((kind = 'used'::text) AND (order_id IS NULL)))`,
       ),
-    index('stamp_entries_by_user').using('btree', table.byUserId.asc().nullsLast().op('uuid_ops')),
-    index('stamp_entries_claim').using('btree', table.claimId.asc().nullsLast().op('uuid_ops')),
-    index('stamp_entries_member_id').using(
-      'btree',
-      table.memberId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('stamp_entries_by_user').using('btree', table.byUserId.asc().nullsLast()),
+    index('stamp_entries_claim').using('btree', table.claimId.asc().nullsLast()),
+    index('stamp_entries_member_id').using('btree', table.memberId.asc().nullsLast()),
     index('stamp_entries_member').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-      table.memberId.asc().nullsLast().op('uuid_ops'),
-      table.createdAt.asc().nullsLast().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.memberId.asc().nullsLast(),
+      table.createdAt.asc().nullsLast(),
     ),
-    index('stamp_entries_order').using('btree', table.orderId.asc().nullsLast().op('uuid_ops')),
+    index('stamp_entries_order').using('btree', table.orderId.asc().nullsLast()),
     index('stamp_entries_staff')
-      .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.staffId.asc().nullsLast())
       .where(sql`(staff_id IS NOT NULL)`),
     unique('stamp_entries_tenant_id_id_key').on(table.id, table.tenantId),
     uniqueIndex('stamp_entries_client_key')
-      .using(
-        'btree',
-        table.tenantId.asc().nullsLast().op('text_ops'),
-        table.clientKey.asc().nullsLast().op('text_ops'),
-      )
+      .using('btree', table.tenantId.asc().nullsLast(), table.clientKey.asc().nullsLast())
       .where(sql`(client_key IS NOT NULL)`),
     uniqueIndex('stamp_entries_earned')
-      .using('btree', table.orderId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.orderId.asc().nullsLast())
       .where(sql`(kind = 'earned'::text)`),
     uniqueIndex('stamp_entries_undoes')
-      .using('btree', table.undoesId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.undoesId.asc().nullsLast())
       .where(sql`(undoes_id IS NOT NULL)`),
     uniqueIndex('stamp_entries_used')
-      .using('btree', table.orderId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.orderId.asc().nullsLast())
       .where(sql`(kind = 'used'::text)`),
     uniqueIndex('stamp_entries_welcome')
-      .using('btree', table.memberId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.memberId.asc().nullsLast())
       .where(sql`(kind = 'welcome'::text)`),
   ],
 );
@@ -3637,7 +3448,7 @@ export const storefrontMedia = pgTable(
       foreignColumns: [tenants.id],
       name: 'storefront_media_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('storefront_media_media').using('btree', table.mediaId.asc().nullsLast().op('uuid_ops')),
+    index('storefront_media_media').using('btree', table.mediaId.asc().nullsLast()),
     primaryKey({ columns: [table.mediaId, table.tenantId], name: 'storefront_media_pkey' }),
   ],
 );
@@ -3677,11 +3488,11 @@ export const supportSessions = pgTable(
     }).onDelete('cascade'),
     index('support_sessions_tenant').using(
       'btree',
-      table.tenantId.asc().nullsLast().op('timestamptz_ops'),
-      table.startedAt.desc().nullsFirst().op('timestamptz_ops'),
+      table.tenantId.asc().nullsLast(),
+      table.startedAt.desc().nullsFirst(),
     ),
     uniqueIndex('support_sessions_one_open')
-      .using('btree', table.adminUserId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.adminUserId.asc().nullsLast())
       .where(sql`(ended_at IS NULL)`),
   ],
 );
@@ -3813,7 +3624,7 @@ export const tenants = pgTable(
       sql`stage = ANY (ARRAY['setting_up'::text, 'asked'::text, 'live'::text, 'closed'::text])`,
     ),
     check('tenants_storage_limit_bytes_check', sql`storage_limit_bytes > 0`),
-    index('tenants_stage').using('btree', table.stage.asc().nullsLast().op('text_ops')),
+    index('tenants_stage').using('btree', table.stage.asc().nullsLast()),
     unique('tenants_slug_key').on(table.slug),
   ],
 );
@@ -3922,21 +3733,15 @@ export const trackEvents = pgTable(
       foreignColumns: [tenants.id],
       name: 'track_events_tenant_id_fkey',
     }).onDelete('set null'),
-    index('track_events_created_at').using(
-      'btree',
-      table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
-    ),
-    index('track_events_lead').using('btree', table.leadId.asc().nullsLast().op('uuid_ops')),
-    index('track_events_plan_payment').using(
-      'btree',
-      table.planPaymentId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('track_events_created_at').using('btree', table.createdAt.desc().nullsFirst()),
+    index('track_events_lead').using('btree', table.leadId.asc().nullsLast()),
+    index('track_events_plan_payment').using('btree', table.planPaymentId.asc().nullsLast()),
     index('track_events_queue')
-      .using('btree', table.sendAfter.asc().nullsLast().op('timestamptz_ops'))
+      .using('btree', table.sendAfter.asc().nullsLast())
       .where(sql`(status = 'queued'::text)`),
-    index('track_events_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
+    index('track_events_tenant').using('btree', table.tenantId.asc().nullsLast()),
     index('track_events_waiting')
-      .using('btree', table.planPaymentId.asc().nullsLast().op('uuid_ops'))
+      .using('btree', table.planPaymentId.asc().nullsLast())
       .where(sql`(status = 'waiting'::text)`),
     unique('track_events_event_id_key').on(table.eventId),
   ],
@@ -3963,10 +3768,7 @@ export const variantTemplates = pgTable(
       foreignColumns: [tenants.id],
       name: 'variant_templates_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('variant_templates_tenant').using(
-      'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('variant_templates_tenant').using('btree', table.tenantId.asc().nullsLast()),
     unique('variant_templates_tenant_id_id_key').on(table.id, table.tenantId),
   ],
 );
@@ -3996,10 +3798,7 @@ export const variantTemplateValues = pgTable(
       foreignColumns: [tenants.id],
       name: 'variant_template_values_tenant_id_fkey',
     }).onDelete('cascade'),
-    index('variant_template_values_tenant').using(
-      'btree',
-      table.tenantId.asc().nullsLast().op('uuid_ops'),
-    ),
+    index('variant_template_values_tenant').using('btree', table.tenantId.asc().nullsLast()),
     uniqueIndex('variant_template_values_label').using(
       'btree',
       sql`template_id`,

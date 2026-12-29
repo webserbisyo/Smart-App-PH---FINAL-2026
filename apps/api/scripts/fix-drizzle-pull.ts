@@ -28,6 +28,10 @@ if (text.includes('[users.id]')) {
 // The bigint identity ceiling is the default anyway and cannot be a JS number without losing precision.
 text = text.replaceAll(/,\s*maxValue:\s*9223372036854775807/g, '');
 
+// drizzle-kit reads an index's operator classes in no fixed order, so it writes a date's class on a shop id and
+// another one on the next pull (T228). The query builder never reads them; the migrations hold the real ones.
+text = text.replaceAll(/\.op\((['"])[a-z0-9_]+\1\)/g, '');
+
 // drizzle-kit prints tables, constraints and composite key columns in whatever order Postgres returns them,
 // and it mixes up same-named policies between tables, so two pulls of one database differ and CI's drift
 // check failed on order alone. The policies go (RLS lives in the migrations and is tested there; the API's
