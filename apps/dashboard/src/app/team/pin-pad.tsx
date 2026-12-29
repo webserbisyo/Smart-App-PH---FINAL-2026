@@ -41,7 +41,10 @@ export function PinPad({
     if (digits.length === STAFF_PIN_LENGTH)
       timer.current = window.setTimeout(() => onDone(digits), LAST_DOT_MS);
   };
-  const key = cn('w-full rounded-2xl text-2xl font-bold tabular-nums', compact ? 'h-12' : 'h-16 short-screen:h-12 md:short-screen:h-14');
+  const key = cn(
+    'w-full rounded-2xl text-2xl font-bold tabular-nums',
+    compact ? 'h-12' : 'h-16 short-screen:h-12 md:short-screen:h-14',
+  );
   return (
     <div className="mx-auto flex w-full max-w-72 flex-col items-center gap-4">
       <InputOTP

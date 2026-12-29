@@ -424,7 +424,13 @@ export class OwnerMembersService {
     if (entry.kind === 'claimed' && entry.claimId) {
       await this.db.tx
         .update(rewardClaims)
-        .set({ status: 'cancelled', cancelReason: 'other', givenAt: null, givenBy: null, givenByStaff: null })
+        .set({
+          status: 'cancelled',
+          cancelReason: 'other',
+          givenAt: null,
+          givenBy: null,
+          givenByStaff: null,
+        })
         .where(and(eq(rewardClaims.tenantId, this.db.shopId), eq(rewardClaims.id, entry.claimId)));
       await this.db.tx.execute(sql`select private.give_back_prize()`);
     }

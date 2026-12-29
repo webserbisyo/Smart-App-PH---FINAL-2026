@@ -51,7 +51,10 @@ describe('owner accounts through NestJS (phase 2)', () => {
       .expect(200);
 
     // Not signed in until the code is typed.
-    expect((await agent.get('/auth/session').expect(200)).body).toEqual({ session: null, teamDevice: false });
+    expect((await agent.get('/auth/session').expect(200)).body).toEqual({
+      session: null,
+      teamDevice: false,
+    });
 
     await agent
       .post('/auth/sign-up/verify')

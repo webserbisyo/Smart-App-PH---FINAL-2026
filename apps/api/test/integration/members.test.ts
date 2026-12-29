@@ -49,7 +49,10 @@ describe('members on the storefront (phase 6)', () => {
     expect(cookies).not.toContain('sa_owner_at');
 
     // A member is not an owner: the dashboard still sees nobody.
-    expect((await agent.get('/auth/session').expect(200)).body).toEqual({ session: null, teamDevice: false });
+    expect((await agent.get('/auth/session').expect(200)).body).toEqual({
+      session: null,
+      teamDevice: false,
+    });
 
     await agent.post('/auth/member/sign-out').send({}).expect(200);
   });

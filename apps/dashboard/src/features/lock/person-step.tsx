@@ -39,9 +39,13 @@ export function PersonFrame({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 flex w-full flex-col items-center gap-5 short-screen:gap-3 motion-safe:duration-300">
+    <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 flex w-full flex-col items-center gap-5 motion-safe:duration-300 short-screen:gap-3">
       <span className="relative">
-        <StaffFace person={person} className="size-24 md:size-28 short-screen:size-16" badge={false} />
+        <StaffFace
+          person={person}
+          className="size-24 md:size-28 short-screen:size-16"
+          badge={false}
+        />
         {done ? (
           <span
             aria-hidden="true"
