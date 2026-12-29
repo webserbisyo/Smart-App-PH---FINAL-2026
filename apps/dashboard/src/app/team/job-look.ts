@@ -2,16 +2,19 @@ import {
   BadgeDollarSignIcon,
   CalendarClockIcon,
   CameraIcon,
+  ChefHatIcon,
   ChartNoAxesColumnIcon,
   CrownIcon,
   EyeIcon,
   HandCoinsIcon,
   PackageCheckIcon,
+  PackageXIcon,
   PauseIcon,
   ReceiptTextIcon,
   ScanBarcodeIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  ShoppingBagIcon,
   StampIcon,
   TagIcon,
   UserPlusIcon,
@@ -24,15 +27,18 @@ import {
   formatPeso,
   GIVE_BACK_LIMITS,
   type CashierLimit,
+  type ShopKind,
   type StaffRole,
 } from '@smartapp/core';
 
 const A = abilityWords;
 
-export const JOB_ICONS: Readonly<Record<StaffRole, LucideIcon>> = {
-  owner: CrownIcon,
-  manager: ShieldCheckIcon,
-  cashier: ScanBarcodeIcon,
+const COUNTER = { owner: CrownIcon, manager: ShieldCheckIcon, cashier: ScanBarcodeIcon } as const;
+
+/** Each job's icon; who makes the orders cooks in a food shop and packs in a retail shop (T228). */
+export const JOB_ICONS: Readonly<Record<ShopKind, Readonly<Record<StaffRole, LucideIcon>>>> = {
+  food: { ...COUNTER, kitchen: ChefHatIcon },
+  retail: { ...COUNTER, kitchen: PackageCheckIcon },
 };
 
 export const LIMIT_ICONS: Readonly<Record<CashierLimit, LucideIcon>> = {
@@ -59,7 +65,8 @@ const row = (
   label: string,
   manager: Access,
   cashier: Access,
-): Ability => ({ id, icon, label, access: { owner: 'yes', manager, cashier } });
+  kitchen: Access = 'no',
+): Ability => ({ id, icon, label, access: { owner: 'yes', manager, cashier, kitchen } });
 
 /** What each job can do, said the way packages/core/src/permissions.ts and the cashier's limit decide it. */
 export function abilities(limit: CashierLimit): readonly Ability[] {
@@ -75,7 +82,9 @@ export function abilities(limit: CashierLimit): readonly Ability[] {
           ];
   return [
     row('orders', ReceiptTextIcon, A.orders, 'yes', 'yes'),
-    row('steps', PackageCheckIcon, A.steps, 'yes', 'yes'),
+    row('ready', PackageCheckIcon, A.ready, 'yes', 'yes', 'yes'),
+    row('steps', ShoppingBagIcon, A.steps, 'yes', 'yes'),
+    row('soldOut', PackageXIcon, A.soldOut, 'yes', 'yes', 'yes'),
     row('stamps', StampIcon, A.stamps, 'yes', 'yes'),
     row('addMember', UsersIcon, A.addMember, 'yes', 'yes'),
     ...giveBack,

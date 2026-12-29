@@ -23,6 +23,10 @@ export const PERMISSIONS = [
   'orders:view',
   // New order, Edit order, steps, payments, give backs and cancels.
   'orders:sell',
+  // The kitchen or packing screen: what to make, ticks and Ready. No money and no phone numbers (T228).
+  'board:work',
+  // "What ran out?": mark an item or a size sold out for today, and bring it back (T228).
+  'menu:sold_out',
   // Busy for a while, pause and open again: whoever runs the day has to stop orders in a rush (T227).
   'orders:pause',
   // Booking rules.
@@ -50,11 +54,16 @@ const CASHIER = [
   'menu:view',
   'orders:view',
   'orders:sell',
+  'menu:sold_out',
   'members:serve',
 ] as const satisfies readonly Permission[];
 
+// Nothing but the board (T228): a kitchen login never gets a price, a mobile number or an address.
+const KITCHEN = ['board:work', 'menu:sold_out'] as const satisfies readonly Permission[];
+
 const MANAGER = [
   ...CASHIER,
+  'board:work',
   'orders:pause',
   'payments:check',
   'sales:view',
@@ -62,6 +71,7 @@ const MANAGER = [
 
 const JOB_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>> = {
   cashier: CASHIER,
+  kitchen: KITCHEN,
   manager: MANAGER,
   owner: [
     ...MANAGER,

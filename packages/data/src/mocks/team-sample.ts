@@ -1,6 +1,12 @@
 // The people of a sample shop on Pro (T227), and who of them did a line of its past: always the same person for the
 // same order, so the order panel and Activity never disagree.
-import { DEMO_SHOPS, type Actor, type ShopKind, type StaffFaceData } from '@smartapp/core';
+import {
+  DEMO_SHOPS,
+  type Actor,
+  type ShopKind,
+  type StaffFaceData,
+  type StaffJob,
+} from '@smartapp/core';
 import { getMockScenario, type MockScenario } from './scenario-state';
 
 let scenarioNow: () => MockScenario = getMockScenario;
@@ -10,7 +16,7 @@ export function readSampleTeamFrom(scenario: () => MockScenario): void {
 }
 
 type SamplePerson = StaffFaceData & {
-  role: 'manager' | 'cashier';
+  role: StaffJob;
   avatar: {
     kind: 'face';
     style: 'bright';
@@ -37,11 +43,12 @@ export const SAMPLE_PEOPLE: Readonly<Record<ShopKind, readonly SamplePerson[]>> 
     person('mika', 'Mika Ramos', 'manager', 12, 'blush'),
     person('jen', 'Jen Flores', 'cashier', 5, 'sun'),
     person('rey', 'Rey Cruz', 'cashier', 3, 'mint'),
+    person('carlo', 'Carlo Diaz', 'kitchen', 1, 'sky'),
   ],
   retail: [
     person('ines', 'Ines Tan', 'manager', 6, 'lilac'),
     person('lia', 'Lia Gomez', 'cashier', 2, 'sun'),
-    person('dan', 'Dan Perez', 'cashier', 8, 'sky'),
+    person('dan', 'Dan Perez', 'kitchen', 8, 'sky'),
   ],
 };
 
@@ -57,7 +64,10 @@ export function sampleWho(slug: string, key: string, job: 'anyone' | 'manager' |
   if (!kind || job === 'owner' || !hasSampleTeam()) return { kind: 'owner' };
   let sum = 0;
   for (const char of key) sum = (sum * 31 + char.charCodeAt(0)) % 9973;
-  const able = SAMPLE_PEOPLE[kind].filter((p) => job === 'anyone' || p.role === 'manager');
+  // Nobody in the kitchen touches money or members.
+  const able = SAMPLE_PEOPLE[kind].filter(
+    (p) => p.role === 'manager' || (job === 'anyone' && p.role === 'cashier'),
+  );
   // One in a few is the owner's own.
   const who = able[sum % (able.length + 1)];
   return who ? { kind: 'staff', person: who } : { kind: 'owner' };

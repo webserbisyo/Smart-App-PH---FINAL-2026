@@ -1,8 +1,8 @@
 import type * as React from 'react';
 import { Navigate } from '@tanstack/react-router';
-import { useIsPro } from '@/app/use-is-pro';
+import { useIsPro } from '../use-is-pro.js';
 
-/** Team is part of Pro: a Starter shop that types the address sees what Pro has instead. */
+/** A page that is part of Pro: a Starter shop that types its address sees what Pro has instead. */
 export function ProOnly({
   waiting,
   children,

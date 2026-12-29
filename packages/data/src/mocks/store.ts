@@ -132,6 +132,7 @@ import {
   amountDueNow,
   awaitsTransfer,
   keptDownpayment,
+  keptTicks,
   type OwnerOrderPayload,
   type Quote,
   methodsFor,
@@ -168,6 +169,7 @@ import { createEditorMock } from './editor';
 import { createHomeMock } from './home';
 import { addGiveBack, addPayment, paymentsOf } from './order-payments';
 import { createTeamMock, logOrderChange, logPause, logTeam, sampleLog, watchMenu } from './team';
+import { createBoardMock } from './board';
 import { createTeamPeopleMock } from './team-people';
 import { mockTeamBrowser } from './team-browser';
 import { readSampleTeamFrom } from './team-sample';
@@ -767,6 +769,22 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     fail,
   });
 
+  // The kitchen and packing screen (T228).
+  const boardMock = createBoardMock({
+    run: (area, fn) => run(area, fn),
+    runMenu,
+    ownerShop: () => resolveOwnerShopSlug(),
+    requireShop: (slug) => requireShop(slug),
+    tier: (slug) => settingsMock.tierNow(slug),
+    boardOrder: (s, o) => toBoardOrder(s, o),
+    advance: stepTo,
+    recall: stepBack,
+    persist: () => persist(),
+    empty: () => scenario().empty || scenario().ordersMode === 'empty',
+    now: () => now(),
+    fail,
+  });
+
   // Push News (T106): sample news per shop, a send that goes out over a few seconds, the phone's news choice.
   const newsMock = createNewsMock({
     run: (area, fn) => run(area, fn),
@@ -1139,6 +1157,27 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       via: 'app',
       seenAt: null,
     });
+  }
+
+  /** One step forward, with the shop's rules (the Orders board and the kitchen screen). */
+  function stepTo(s: ShopState, order: OrderRecord, to: OrderStatus): void {
+    const check = canAdvance(order.receipt, to);
+    if (!check.ok) fail(check.code, 409);
+    const at = now().toISOString();
+    addStatus(order, to, at);
+    if (to === 'completed') awardStamp(s, order, at);
+  }
+
+  /** Takes back the last step within 10 seconds. */
+  function stepBack({ receipt: r }: OrderRecord): void {
+    const lastStepAt = r.events.at(-1)?.at ?? r.placedAt;
+    if (!canRecall({ status: r.status, lastStepAt }, now())) fail('recall_expired', 409);
+    const before = r.events.at(-2);
+    if (!before) fail('invalid_transition', 409);
+    r.events.pop();
+    r.status = before.status;
+    const said = r.messages.map((m) => m.kind).lastIndexOf('status');
+    if (said >= 0) r.messages.splice(said, 1);
   }
 
   function quoteProblemCode(p: QuoteProblem): ErrorCode {
@@ -2421,6 +2460,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
               ? 'pending'
               : 'none';
         }
+        // Lines the edit leaves as they were stay ticked in the kitchen (T228).
+        order.made = keptTicks(
+          beforeLines.map((l, i) => ({ ...l, made: order.made?.[i] ?? null })),
+          r.lines,
+          r.status === 'ready' ? (r.events.at(-1)?.at ?? r.placedAt) : null,
+        );
         order.version = (order.version ?? 1) + 1;
         order.editedAt = at;
         logOrderChange(s, order, beforeTotal, q.total, at);
@@ -2446,13 +2491,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       run('orders', () => {
         const s = requireShop(slug);
         const order = orderById(s, orderId);
-        const r = order.receipt;
-        const check = canAdvance(r, toStatus);
-        if (!check.ok) fail(check.code, 409);
-        const at = now().toISOString();
-        if (trackingUrl) r.trackingUrl = trackingUrl;
-        addStatus(order, toStatus, at);
-        if (toStatus === 'completed') awardStamp(s, order, at);
+        stepTo(s, order, toStatus);
+        if (trackingUrl) order.receipt.trackingUrl = trackingUrl;
         persist();
         return ownerOrder(s, order);
       }),
@@ -2461,21 +2501,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       run('orders', () => {
         const s = requireShop(slug);
         const order = orderById(s, orderId);
-        const lastStepAt =
-          order.receipt.events[order.receipt.events.length - 1]?.at ?? order.receipt.placedAt;
-        if (!canRecall({ status: order.receipt.status, lastStepAt }, now())) {
-          fail('recall_expired', 409);
-        }
-        if (order.receipt.events.length <= 1) {
-          fail('invalid_transition', 409);
-        }
-        order.receipt.events.pop();
-        const prevEvent = order.receipt.events[order.receipt.events.length - 1]!;
-        order.receipt.status = prevEvent.status;
-        const lastStatusMsgIdx = order.receipt.messages.map((m) => m.kind).lastIndexOf('status');
-        if (lastStatusMsgIdx >= 0) {
-          order.receipt.messages.splice(lastStatusMsgIdx, 1);
-        }
+        stepBack(order);
         persist();
         return ownerOrder(s, order);
       }),
@@ -3765,6 +3791,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerSettings: settingsMock.adapter,
     ownerHome: homeMock.adapter,
     ownerTeam: { ...teamMock, ...peopleMock.adapter },
+    ownerBoard: boardMock,
     staffDoor: peopleMock.door,
     ownerEditor: editorMock.adapter,
     onboarding,

@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { CalendarDaysIcon, MonitorDownIcon, PlusIcon, StoreIcon, UserIcon } from 'lucide-react';
 import {
+  boardNames,
   manilaDate,
   needsOwnerNow,
   needsProofCheck,
@@ -15,8 +16,9 @@ import { calendarLink } from './orders/calendar-link.js';
 import { useNow } from './orders/use-now.js';
 import { CATALOG_ICONS, FOOTER_ICONS, NAV, type NavPath } from './nav.js';
 import { useShop } from './shop.js';
-import { mayOpen } from './job-pages.js';
+import { JOB_HOME, mayOpen } from './job-pages.js';
 import { jobOf, useStaff } from './me.js';
+import { JOB_ICONS } from './team/job-look.js';
 import { useIsPro } from './use-is-pro.js';
 
 export function isActivePath(pathname: string, path: string): boolean {
@@ -29,7 +31,14 @@ import { storefrontUrl } from './shop-link.js';
 export { storefrontUrl };
 
 function navLink(
-  to: NavPath | '/team/activity' | '/settings/app' | '/settings/account' | '/orders/new' | '/more',
+  to:
+    | NavPath
+    | '/kitchen'
+    | '/team/activity'
+    | '/settings/app'
+    | '/settings/account'
+    | '/orders/new'
+    | '/more',
 ) {
   return createElement(Link, { to, preload: 'intent' });
 }
@@ -50,6 +59,8 @@ export interface NavItems {
   newOrder: NavItem;
   // Under Orders in the sidebar, for shops that take orders for later days (T85).
   ordersCalendar: NavItem | null;
+  // The kitchen or packing screen, also under Orders, on Pro (T228).
+  board: NavItem | null;
 }
 
 export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
@@ -158,6 +169,16 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       link: navLink('/settings/account'),
       active: isActivePath(pathname, '/settings/account'),
     },
+    board:
+      pro && mayOpen(job, JOB_HOME.kitchen)
+        ? {
+            id: 'board',
+            label: boardNames[shop.kind].screen,
+            icon: createElement(JOB_ICONS[shop.kind].kitchen),
+            link: navLink(JOB_HOME.kitchen),
+            active: false,
+          }
+        : null,
     ordersCalendar: takesLater
       ? {
           id: 'orders-calendar',

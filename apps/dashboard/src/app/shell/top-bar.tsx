@@ -96,7 +96,11 @@ export function TopBar({
             {/* The page's own button (PhoneActions, T194), before the face, which stays in its corner. */}
             <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
             {page.parent ? null : staff ? (
-              <StaffMenu staff={staff} placement="top-bar" more={nav?.more ?? []} />
+              <StaffMenu
+                staff={staff}
+                placement="top-bar"
+                more={nav?.board ? [nav.board, ...nav.more] : (nav?.more ?? [])}
+              />
             ) : (
               <Button
                 variant="ghost"

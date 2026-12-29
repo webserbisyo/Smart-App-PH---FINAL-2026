@@ -6,9 +6,11 @@ import {
   type BasketLine,
   type PublicShop,
   type Quote,
+  type QuoteLine,
   type QuoteProblem,
   type ErrorCode,
   type ScheduleBookingsInput,
+  type Tick,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
@@ -175,14 +177,23 @@ export class OrderBook {
     }
   }
 
-  /** Writes an order's lines and add-ons with the names and prices of this moment (history, not a copy). */
-  async writeLines(orderId: string, shop: PublicShop, q: Quote): Promise<void> {
+  /**
+   * Writes an order's lines and add-ons with the names and prices of this moment (history, not a copy). An edit
+   * hands over the kitchen's ticks to keep (T228).
+   */
+  async writeLines(
+    orderId: string,
+    shop: PublicShop,
+    q: Quote,
+    ticks: ReadonlyMap<QuoteLine, Tick> = new Map(),
+  ): Promise<void> {
     const shopId = this.db.shopId;
     const options = new Map(
       shop.catalog.optionGroups.flatMap((g) => g.options).map((o) => [o.id, o]),
     );
     for (const [sort, line] of q.lines.entries()) {
       if (line.problems.length > 0) continue;
+      const made = ticks.get(line);
       const [written] = await this.db.tx
         .insert(orderLines)
         .values({
@@ -197,6 +208,8 @@ export class OrderBook {
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
           sort,
+          madeAt: made?.at ?? null,
+          madeByStaff: made?.by ?? null,
         })
         .returning({ id: orderLines.id });
       if (!written) throw new ApiFailure('unknown', 500);

@@ -86,6 +86,12 @@ export function formatClock(value: string | Date): string {
   return minute === 0 ? `${h12} ${suffix}` : `${h12}:${pad(minute)} ${suffix}`;
 }
 
+/** A clock on the wall, always with its minutes: "1:00 PM", so it does not change shape on the hour (T228). */
+export function formatWallClock(value: string | Date): string {
+  const { hour, minute } = manilaParts(value);
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
 export type ManilaFormat = 'time' | 'day' | 'date' | 'datetime' | 'long';
 
 /** Display in Manila time: time "3:40 PM", day "Sat", date "Sat 25 Oct", datetime "Sat 25 Oct, 3:40 PM",

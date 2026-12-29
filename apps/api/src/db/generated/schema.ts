@@ -1428,7 +1428,7 @@ export const orderEvents = pgTable(
     index('order_events_cancelled')
       .using(
         'btree',
-        table.tenantId.asc().nullsLast().op('uuid_ops'),
+        table.tenantId.asc().nullsLast().op('timestamptz_ops'),
         table.at.desc().nullsFirst().op('uuid_ops'),
       )
       .where(sql`(status = 'cancelled'::text)`),
@@ -1437,6 +1437,13 @@ export const orderEvents = pgTable(
       table.orderId.asc().nullsLast().op('uuid_ops'),
       table.at.asc().nullsLast().op('timestamptz_ops'),
     ),
+    index('order_events_ready')
+      .using(
+        'btree',
+        table.tenantId.asc().nullsLast().op('uuid_ops'),
+        table.at.desc().nullsFirst().op('uuid_ops'),
+      )
+      .where(sql`((status = 'ready'::text) AND (undone_at IS NULL))`),
     index('order_events_staff_id')
       .using('btree', table.staffId.asc().nullsLast().op('uuid_ops'))
       .where(sql`(staff_id IS NOT NULL)`),
@@ -1503,9 +1510,12 @@ export const orderLines = pgTable(
     lineTotal: integer('line_total').notNull(),
     isReward: boolean('is_reward').default(false).notNull(),
     sort: integer().default(0).notNull(),
+    madeAt: timestamp('made_at', { withTimezone: true, mode: 'string' }),
+    madeByStaff: uuid('made_by_staff'),
   },
   (table) => [
     check('order_lines_check', sql`line_total = (unit_price * qty)`),
+    check('order_lines_made_shape', sql`(made_by_staff IS NULL) OR (made_at IS NOT NULL)`),
     check('order_lines_name_check', sql`(char_length(name) >= 1) AND (char_length(name) <= 80)`),
     check('order_lines_note_check', sql`char_length(note) <= 120`),
     check('order_lines_qty_check', sql`(qty >= 1) AND (qty <= 99)`),
@@ -1517,6 +1527,11 @@ export const orderLines = pgTable(
       foreignColumns: [items.id, items.tenantId],
       name: 'order_lines_tenant_id_item_id_fkey',
     }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.madeByStaff, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'order_lines_made_by_staff_fk',
+    }),
     foreignKey({
       columns: [table.orderId, table.tenantId],
       foreignColumns: [orders.id, orders.tenantId],
@@ -1533,10 +1548,13 @@ export const orderLines = pgTable(
       name: 'order_lines_tenant_id_fkey',
     }).onDelete('cascade'),
     index('order_lines_item').using('btree', table.itemId.asc().nullsLast().op('uuid_ops')),
+    index('order_lines_made_by_staff')
+      .using('btree', table.madeByStaff.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(made_by_staff IS NOT NULL)`),
     index('order_lines_order').using(
       'btree',
-      table.orderId.asc().nullsLast().op('int4_ops'),
-      table.sort.asc().nullsLast().op('int4_ops'),
+      table.orderId.asc().nullsLast().op('uuid_ops'),
+      table.sort.asc().nullsLast().op('uuid_ops'),
     ),
     index('order_lines_tenant').using('btree', table.tenantId.asc().nullsLast().op('uuid_ops')),
     index('order_lines_variant').using('btree', table.variantId.asc().nullsLast().op('uuid_ops')),
@@ -3233,7 +3251,7 @@ END)`,
     ),
     check(
       'staff_role_check',
-      sql`role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text])`,
+      sql`role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text, 'kitchen'::text])`,
     ),
     foreignKey({
       columns: [table.tenantId],

@@ -4,7 +4,7 @@ import {
   actionWords,
   callName,
   errorWords,
-  jobWords,
+  jobText,
   STAFF_JOBS,
   StaffAvatarSchema,
   teamWords,
@@ -23,6 +23,7 @@ import { FacePicker } from '@smartapp/ui/compositions/face-picker';
 import { ResponsiveDialogFooter } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
 import { OwnerAvatarView } from '@/app/owner-avatar';
+import { useShop } from '@/app/shop';
 import { JOB_ICONS } from '@/app/team/job-look';
 
 const W = teamWords;
@@ -51,6 +52,7 @@ export function PersonForm({
   onSave: (input: PersonInput) => Promise<unknown>;
 }) {
   const id = React.useId();
+  const { kind } = useShop();
   const [name, setName] = React.useState(person?.name ?? '');
   const [avatar, setAvatar] = React.useState<StaffAvatar>(() => {
     if (!person) {
@@ -62,7 +64,7 @@ export function PersonForm({
     return own.success ? own.data : FIRST_FACE;
   });
   const [job, setJob] = React.useState<StaffJob>(
-    person?.role === 'manager' ? 'manager' : 'cashier',
+    () => STAFF_JOBS.find((j) => j === person?.role) ?? 'cashier',
   );
   const [more, setMore] = React.useState(false);
   const [problem, setProblem] = React.useState<{ code: string; text: string } | null>(null);
@@ -163,7 +165,7 @@ export function PersonForm({
           className="grid w-full grid-cols-1 gap-2"
         >
           {STAFF_JOBS.map((j) => {
-            const Icon = JOB_ICONS[j];
+            const Icon = JOB_ICONS[kind][j];
             return (
               <ToggleGroupItem
                 key={j}
@@ -177,8 +179,10 @@ export function PersonForm({
                   <Icon className="size-5" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-base font-bold">{jobWords[j].name}</span>
-                  <span className="text-sm font-normal text-muted-foreground">{W.jobLine(j)}</span>
+                  <span className="text-base font-bold">{jobText(j, kind).name}</span>
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {W.jobLine(j, kind)}
+                  </span>
                 </span>
                 <CheckIcon
                   aria-hidden="true"

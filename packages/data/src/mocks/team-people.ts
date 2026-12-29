@@ -1,6 +1,7 @@
 // The mock back end for the team (T227): people, their PINs, the shop's devices and the staff login, with the same
 // answers NestJS gives. Sample people log in with any four numbers except 0000, so anyone can try the sample shop.
 import {
+  boardNames,
   callName,
   CashierLimitEnum,
   countPinTry,
@@ -45,6 +46,7 @@ const ANY_PIN = 'any';
 const WRONG_SAMPLE = '0000';
 export const OWNER_STAFF_ID = 'staff-owner';
 const TABLET = 'device-counter';
+const BOARD_TABLET = 'device-board';
 
 const PinSchema = z.object({
   kind: z.enum(['starter', 'own']),
@@ -86,34 +88,40 @@ type TeamState = z.infer<typeof TeamStateSchema>;
 
 const noTries: PinTries = { fails: 0, lockedUntil: null, dayFails: 0, failsOn: null, offAt: null };
 
-/** A shop at work: a manager and two cashiers, the counter tablet and one own phone. Empty for a new shop. */
+/** A shop at work: a manager, a cashier or two, someone who makes it, their tablets and one own phone. */
 function sampleTeam(kind: ShopKind, now: Date): TeamState {
   if (!hasSampleTeam()) return { people: [], devices: [], limit: 'small', ownerPin: null };
-  const [manager, first] = SAMPLE_PEOPLE[kind];
+  const people = SAMPLE_PEOPLE[kind];
+  const [manager, first] = people;
   const ago = (minutes: number) => addMinutes(now, -minutes);
   const own = { id: 'device-own', kind: 'own' as const, name: null, seenAt: ago(2), link: null };
+  const shared = (id: string, name: string, seenAt: string) => ({
+    id,
+    kind: 'shared' as const,
+    name,
+    staffId: null,
+    seenAt,
+    link: null,
+  });
+  // The manager on their phone, a cashier at the counter and the board's own tablet are on now; anyone else was
+  // here last evening.
+  const seenOf = (p: StaffFaceData, i: number) => {
+    if (p.id === manager?.id) return { device: own.id, at: ago(2) };
+    if (p.role === 'kitchen') return { device: BOARD_TABLET, at: ago(1) };
+    return { device: TABLET, at: p.id === first?.id ? ago(0) : ago(15 * 60 + i * 7) };
+  };
   return {
     limit: 'small',
     ownerPin: null,
-    people: SAMPLE_PEOPLE[kind].map((p, i) => ({
+    people: people.map((p, i) => ({
       ...p,
       offAt: null,
       pin: { kind: 'own', value: ANY_PIN, until: null, tries: noTries },
-      // The manager on their phone and a cashier at the counter are on now; the other one was last evening.
-      seen:
-        p.id === manager?.id
-          ? { device: own.id, at: ago(2) }
-          : { device: TABLET, at: p.id === first?.id ? ago(0) : ago(15 * 60 + i * 7) },
+      seen: seenOf(p, i),
     })),
     devices: [
-      {
-        id: TABLET,
-        kind: 'shared',
-        name: 'Counter tablet',
-        staffId: null,
-        seenAt: ago(0),
-        link: null,
-      },
+      shared(TABLET, 'Counter tablet', ago(0)),
+      shared(BOARD_TABLET, `${boardNames[kind].short} tablet`, ago(1)),
       { ...own, staffId: manager?.id ?? null },
     ],
   };

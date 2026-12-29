@@ -16,6 +16,7 @@ const PAGES: readonly (readonly [path: string, needs: Permission])[] = [
   ['/members/claims', 'members:serve'],
   ['/m/*', 'members:serve'],
   ['/team/activity', 'sales:view'],
+  ['/kitchen', 'board:work'],
 ];
 
 const parts = (path: string) => path.split('/').filter(Boolean);
@@ -37,4 +38,5 @@ export const JOB_HOME = {
   owner: '/',
   manager: '/',
   cashier: '/orders/new',
+  kitchen: '/kitchen',
 } as const satisfies Record<StaffRole, string>;

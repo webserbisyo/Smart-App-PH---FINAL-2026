@@ -16,9 +16,9 @@ import {
 import {
   callName,
   formatClock,
-  jobWords,
+  jobText,
+  STAFF_JOBS,
   teamWords,
-  type StaffJob,
   type Team,
   type TeamDevice,
   type TeamPerson,
@@ -27,6 +27,7 @@ import { useActivity } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
+import { useShop } from '@/app/shop';
 import { CanDo } from '@/app/team/can-do';
 import { StaffFace, staffName } from '@/app/team/staff-face';
 import { dayInLine, sinceText } from '@/app/team/when';
@@ -60,9 +61,10 @@ export function PersonDock({
   actions: PersonActions;
   onClose?: (() => void) | undefined;
 }) {
+  const { kind } = useShop();
   const owner = person.role === 'owner';
   const name = callName(staffName(person), team.people.map(staffName));
-  const job: StaffJob = person.role === 'manager' ? 'manager' : 'cashier';
+  const job = STAFF_JOBS.find((j) => j === person.role) ?? null;
   const phones = team.devices.filter((d) => d.staffId === person.id);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -71,7 +73,7 @@ export function PersonDock({
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-lg font-extrabold">{staffName(person)}</h2>
           <p className="text-sm font-semibold text-muted-foreground">
-            {jobWords[person.role].name}
+            {jobText(person.role, kind).name}
           </p>
           {owner ? null : <PersonLine person={person} now={now} className="text-sm" />}
         </div>
@@ -96,7 +98,7 @@ export function PersonDock({
               {owner ? null : <PhoneCard phones={phones} name={name} now={now} actions={actions} />}
             </section>
           )}
-          {owner ? null : (
+          {job === null ? null : (
             <section className="flex flex-col gap-3">
               <h3 className="text-sm font-bold">{W.can(name)}</h3>
               <CanDo job={job} limit={team.limit} />

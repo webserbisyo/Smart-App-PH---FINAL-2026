@@ -4,6 +4,7 @@ import type { Storefront } from '../src/schemas/storefront.js';
 import { formatPeso, optionPriceLabel, parsePeso, pesoAmountText } from '../src/rules/money.js';
 import {
   formatClock,
+  formatWallClock,
   formatManila,
   manilaDate,
   minutesUntil,
@@ -101,6 +102,10 @@ describe('time', () => {
     expect(formatClock(mnl('2026-10-26 15:40'))).toBe('3:40 PM');
     expect(formatClock(mnl('2026-10-27 00:00'))).toBe('12 MN');
     expect(formatClock(mnl('2026-10-26 12:00'))).toBe('12 NN');
+    // On a wall the minutes always show (T228).
+    expect(formatWallClock(mnl('2026-10-26 13:00'))).toBe('1:00 PM');
+    expect(formatWallClock(mnl('2026-10-26 12:00'))).toBe('12:00 PM');
+    expect(formatWallClock(mnl('2026-10-27 00:05'))).toBe('12:05 AM');
     expect(formatManila(mnl('2026-10-25 15:40'), 'datetime')).toBe('Sun 25 Oct, 3:40 PM');
     expect(manilaDate('2026-10-25T17:00:00Z')).toBe('2026-10-26');
     expect(minutesUntil(mnl('2026-10-26 12:30'), mnl('2026-10-26 12:00'))).toBe(30);

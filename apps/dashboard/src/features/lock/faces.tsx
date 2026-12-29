@@ -3,12 +3,13 @@ import {
   callName,
   doorWords,
   formatClock,
-  jobWords,
+  jobText,
   type DoorPerson,
   type StaffDoorOf,
 } from '@smartapp/core';
 import { staggerIn } from '@smartapp/ui/lib/stagger';
 import { cn } from 'cn';
+import { useShopKind } from '@/app/shop';
 import { StaffFace, staffName } from '@/app/team/staff-face';
 
 const W = doorWords;
@@ -68,6 +69,7 @@ export function Faces({
 }
 
 function FaceNote({ person }: { person: DoorPerson }) {
+  const kind = useShopKind();
   const quiet = 'flex items-center gap-1 text-sm text-muted-foreground';
   if (person.blocked)
     return (
@@ -83,5 +85,5 @@ function FaceNote({ person }: { person: DoorPerson }) {
         {formatClock(person.waitUntil)}
       </span>
     );
-  return <span className="text-sm text-muted-foreground">{jobWords[person.role].name}</span>;
+  return <span className="text-sm text-muted-foreground">{jobText(person.role, kind).name}</span>;
 }

@@ -116,12 +116,12 @@ export const ShopLogActionEnum = z.enum(SHOP_LOG_ACTIONS);
 export type ShopLogAction = z.infer<typeof ShopLogActionEnum>;
 
 // The people of a shop (T227). The owner logs in with an email; everyone else with their face and a PIN.
-export const STAFF_ROLES = ['owner', 'manager', 'cashier'] as const;
+export const STAFF_ROLES = ['owner', 'manager', 'cashier', 'kitchen'] as const;
 export const StaffRoleEnum = z.enum(STAFF_ROLES);
 export type StaffRole = z.infer<typeof StaffRoleEnum>;
 
-// The jobs an owner can give.
-export const STAFF_JOBS = ['cashier', 'manager'] as const satisfies readonly StaffRole[];
+// The jobs an owner can give. `kitchen` is the cook of a food shop and the packer of a retail shop (T228).
+export const STAFF_JOBS = ['cashier', 'kitchen', 'manager'] as const satisfies readonly StaffRole[];
 export const StaffJobEnum = z.enum(STAFF_JOBS);
 export type StaffJob = z.infer<typeof StaffJobEnum>;
 

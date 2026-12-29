@@ -46,6 +46,11 @@ const JEN: PersonInput = {
   role: 'cashier',
   avatar: { kind: 'face', style: 'soft', face: 3, theme: 'sky' },
 };
+const NICO: PersonInput = {
+  name: 'Nico Santos',
+  role: 'kitchen',
+  avatar: { kind: 'initials', theme: 'mint' },
+};
 const MARCO: PersonInput = {
   name: 'Marco Diaz',
   role: 'manager',
@@ -176,7 +181,11 @@ describe('staff logins (T227)', () => {
 
   it('every route of every job: only what the job may do opens, also by typing the address', async () => {
     const shop = await proShop('staff-routes');
-    const [jen, marco] = [await add(shop, JEN), await add(shop, MARCO)];
+    const people = {
+      cashier: await add(shop, JEN),
+      kitchen: await add(shop, NICO),
+      manager: await add(shop, MARCO),
+    };
     await shop.agent.put('/owner/team/my-pin').send({ pin: '7305' }).expect(200);
     const owner = (await team(shop)).people[0];
     if (!owner) throw new Error('no owner');
@@ -186,10 +195,10 @@ describe('staff logins (T227)', () => {
     const enter = async (role: StaffRole): Promise<Agent> => {
       const device = await tablet(shop, role);
       if (role === 'owner') await logIn(device, owner.id, '7305');
-      else await firstLogin(device, role === 'cashier' ? jen : marco);
+      else await firstLogin(device, people[role]);
       return device;
     };
-    for (const role of ['cashier', 'manager', 'owner'] as const) {
+    for (const role of ['cashier', 'kitchen', 'manager', 'owner'] as const) {
       let device = await enter(role);
       const wrong: string[] = [];
       let calls = 0;

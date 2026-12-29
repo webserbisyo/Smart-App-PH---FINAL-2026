@@ -6,6 +6,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { ActivityModule } from './activity/activity.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BoardModule } from './board/board.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { OriginGuard } from './auth/origin.guard.js';
 import { ScopeInterceptor } from './auth/scope.interceptor.js';
@@ -71,6 +72,7 @@ import { TeamModule } from './team/team.module.js';
     EditorModule,
     CatalogModule,
     OrdersModule,
+    BoardModule,
     OfflineModule,
     PublicModule,
     MembersModule,

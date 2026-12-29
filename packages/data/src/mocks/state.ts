@@ -31,6 +31,7 @@ import {
   type ReceiptLine,
   type RewardClaim,
   type Rider,
+  type Tick,
   type OwnerOfflineInfo,
   type VariantTemplate,
   amountDueNow,
@@ -68,6 +69,8 @@ export interface OrderRecord {
   offline?: OwnerOfflineInfo | null | undefined;
   // Each amount that came in or went back (T226); left out, paymentsOf reads them from the numbers above.
   payments?: OrderPayment[] | undefined;
+  // The kitchen's tick on each line, in the order of the receipt's lines (T228).
+  made?: (Tick | null)[] | undefined;
 }
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */

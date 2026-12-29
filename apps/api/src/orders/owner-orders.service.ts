@@ -10,6 +10,7 @@ import {
   formatPeso,
   intervalsForDate,
   keptDownpayment,
+  keptTicks,
   lineIdentity,
   manilaDate,
   methodsFor,
@@ -39,7 +40,9 @@ import {
   type PauseMode,
   type PublicShop,
   type Quote,
+  type QuoteLine,
   type Schedule,
+  type Tick,
   pauseLog,
 } from '@smartapp/core';
 import {
@@ -700,21 +703,22 @@ export class OwnerOrdersService {
     });
     await this.moveCounts(view, body.lines, due.dueAt, body.override);
 
+    const written = q.lines.filter((l) => l.problems.length === 0);
+    const ticks = await this.keptTicks(view, written);
     // The lines again, as they are now.
-    const oldLines = await this.db.tx
-      .select({ id: orderLines.id })
-      .from(orderLines)
-      .where(eq(orderLines.orderId, view.id));
-    if (oldLines.length > 0) {
-      await this.db.tx.delete(orderLineOptions).where(
+    await this.db.tx
+      .delete(orderLineOptions)
+      .where(
         inArray(
           orderLineOptions.lineId,
-          oldLines.map((l) => l.id),
+          this.db.tx
+            .select({ id: orderLines.id })
+            .from(orderLines)
+            .where(eq(orderLines.orderId, view.id)),
         ),
       );
-      await this.db.tx.delete(orderLines).where(eq(orderLines.orderId, view.id));
-    }
-    await this.book.writeLines(view.id, shop, q);
+    await this.db.tx.delete(orderLines).where(eq(orderLines.orderId, view.id));
+    await this.book.writeLines(view.id, shop, q, ticks);
 
     const paid = view.row.paidAmount;
     // Money that came in keeps the way it came (T195: a part paid counts too).
@@ -757,13 +761,36 @@ export class OwnerOrdersService {
         { action: 'order_changed', orderId: view.id, before: view.row.total, after: q.total },
       ]);
     }
-    const after = q.lines.filter((l) => l.problems.length === 0);
     await this.message(
       view.id,
       'changed',
-      orderChangeWords.changedLine(changeSummary(view.receipt.lines, after), formatPeso(q.total)),
+      orderChangeWords.changedLine(changeSummary(view.receipt.lines, written), formatPeso(q.total)),
     );
     return this.steps.fresh(view.id);
+  }
+
+  /** The kitchen's ticks on lines the edit leaves as they were (T228); nobody makes those twice. */
+  private async keptTicks(
+    view: OrderView,
+    after: readonly QuoteLine[],
+  ): Promise<ReadonlyMap<QuoteLine, Tick>> {
+    const rows = await this.db.tx
+      .select({ madeAt: orderLines.madeAt, madeBy: orderLines.madeByStaff })
+      .from(orderLines)
+      .where(and(eq(orderLines.tenantId, this.db.shopId), eq(orderLines.orderId, view.id)))
+      .orderBy(asc(orderLines.sort));
+    const before = view.receipt.lines.map((line, i) => {
+      const row = rows[i];
+      return { ...line, made: row?.madeAt ? { at: row.madeAt, by: row.madeBy } : null };
+    });
+    const readyAt = view.receipt.status === 'ready' ? view.lastStepAt : null;
+    const kept = keptTicks(before, after, readyAt);
+    return new Map(
+      after.flatMap((line, i) => {
+        const tick = kept[i];
+        return tick ? [[line, tick] as const] : [];
+      }),
+    );
   }
 
   // ---- Shared ------------------------------------------------------------------------------------------

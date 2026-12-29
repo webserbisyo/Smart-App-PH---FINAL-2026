@@ -81,6 +81,11 @@ export async function resolveShop(claims: UserClaims): Promise<CurrentShop> {
 
 export const ShopContext = createContext<CurrentShop | null>(null);
 
+/** The words and icons of this kind of shop. Outside a shop (the lock screen while it loads, /kit) it is food. */
+export function useShopKind(): ShopKind {
+  return useContext(ShopContext)?.kind ?? 'food';
+}
+
 export function useShop(): CurrentShop {
   const shop = useContext(ShopContext);
   if (!shop) throw new Error('useShop must be used inside the signed-in shell');

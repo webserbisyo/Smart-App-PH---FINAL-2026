@@ -1,7 +1,8 @@
-import { jobWords, type StaffFaceData, type StaffRole } from '@smartapp/core';
+import { jobText, teamWords, type StaffFaceData, type StaffRole } from '@smartapp/core';
 import { AvatarBadge } from '@smartapp/ui/components/avatar';
 import { cn } from 'cn';
 import { OwnerAvatarView } from '../owner-avatar.js';
+import { useShopKind } from '../shop.js';
 import { JOB_ICONS } from './job-look.js';
 
 const SIZE = {
@@ -12,8 +13,8 @@ const SIZE = {
 } as const;
 
 /** The name to show: an owner whose login has no name yet is "Owner". */
-export const staffName = (person: Pick<StaffFaceData, 'name' | 'role'>): string =>
-  person.name || jobWords[person.role].name;
+export const staffName = (person: Pick<StaffFaceData, 'name'>): string =>
+  person.name || teamWords.owner;
 
 /** A person of the team with their job on the corner, like the order type on a customer's face (T191). */
 export function StaffFace({
@@ -28,7 +29,7 @@ export function StaffFace({
   className?: string | undefined;
 }) {
   const look = SIZE[size];
-  const Icon = JOB_ICONS[person.role];
+  const Icon = JOB_ICONS[useShopKind()][person.role];
   return (
     <OwnerAvatarView
       avatar={person.avatar ?? { kind: 'initials', theme: 'sky' }}
@@ -50,7 +51,8 @@ export function StaffFace({
 
 /** "Cashier" with its icon, on one quiet line. */
 export function JobTag({ job, className }: { job: StaffRole; className?: string | undefined }) {
-  const Icon = JOB_ICONS[job];
+  const kind = useShopKind();
+  const Icon = JOB_ICONS[kind][job];
   return (
     <span
       className={cn(
@@ -59,7 +61,7 @@ export function JobTag({ job, className }: { job: StaffRole; className?: string 
       )}
     >
       <Icon aria-hidden="true" className="size-3.5" />
-      {jobWords[job].name}
+      {jobText(job, kind).name}
     </span>
   );
 }

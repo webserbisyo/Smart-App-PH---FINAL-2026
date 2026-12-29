@@ -1,6 +1,11 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  BoardItem,
+  BoardSoldOutInput,
+  BoardStepInput,
+  KitchenBoard,
+  LineMadeInput,
   ActivityGroup,
   ActivityWho,
   ActivityPage,
@@ -546,6 +551,17 @@ export interface OwnerTeamAdapter {
   getActivityToday(): Promise<ActivityToday>;
 }
 
+// The kitchen and packing screen (T228), part of Pro. Every change answers the whole board as it is after it.
+export interface OwnerBoardAdapter {
+  getBoard(): Promise<KitchenBoard>;
+  setMade(input: LineMadeInput & { lineId: string }): Promise<KitchenBoard>;
+  // Ready on an order that is Ready already ticks what was added to it since.
+  step(input: BoardStepInput & { orderId: string }): Promise<KitchenBoard>;
+  undo(input: { orderId: string }): Promise<KitchenBoard>;
+  listItems(): Promise<BoardItem[]>;
+  setSoldOut(input: BoardSoldOutInput & { itemId: string }): Promise<BoardItem>;
+}
+
 // Owner Editor (decisions T72 to T75): one draft per shop, saved with the version it started from.
 export interface OwnerEditorAdapter {
   getStorefrontDraft(): Promise<StorefrontDraftState>;
@@ -640,6 +656,7 @@ export interface DataAdapters {
   ownerSettings: OwnerSettingsAdapter;
   ownerHome: OwnerHomeAdapter;
   ownerTeam: OwnerTeamAdapter;
+  ownerBoard: OwnerBoardAdapter;
   ownerEditor: OwnerEditorAdapter;
   onboarding: OnboardingAdapter;
   platform: PlatformAdapter;

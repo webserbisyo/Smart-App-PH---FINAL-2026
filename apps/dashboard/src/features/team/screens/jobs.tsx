@@ -3,6 +3,7 @@ import {
   CheckIcon,
   HouseIcon,
   IdCardIcon,
+  LayoutListIcon,
   MessageCircleIcon,
   PlusIcon,
   ReceiptTextIcon,
@@ -12,7 +13,7 @@ import {
 import {
   CASHIER_LIMITS,
   errorWords,
-  jobWords,
+  jobText,
   settingsWords,
   STAFF_ROLES,
   teamWords,
@@ -37,17 +38,21 @@ import { cn } from 'cn';
 import { CARD } from '@/app/home/home-card';
 import { JOB_HOME, mayOpen } from '@/app/job-pages';
 import { PageError } from '@/app/page-state';
+import { ProOnly } from '@/app/pro/pro-only';
 import { PageHead } from '@/app/shell/page-bar';
+import { useShop } from '@/app/shop';
 import { ACCESS_LOOK, CanDo } from '@/app/team/can-do';
 import { abilities, ACCESSES, JOB_ICONS, LIMIT_ICONS } from '@/app/team/job-look';
 import { StaffFace } from '@/app/team/staff-face';
-import { ProOnly } from '../pro-only.js';
 import { useTeamTabs } from '../tabs.js';
 
 const W = teamWords;
 // The most rights first, the way people read a list of jobs.
-const JOBS = ['manager', 'cashier'] as const satisfies readonly StaffJob[];
+const JOBS = ['manager', 'cashier', 'kitchen'] as const satisfies readonly StaffJob[];
 const LIMIT_GOOD: CashierLimit = 'small';
+
+// A kitchen login has no menu at all (T228).
+const ONLY_BOARD = [{ path: JOB_HOME.kitchen, icon: LayoutListIcon, label: W.onlyBoard }] as const;
 
 // The pages a menu can show; each job sees those it may open, its first page first.
 const MENU: readonly { path: string; icon: LucideIcon; label: string }[] = [
@@ -91,7 +96,7 @@ function Jobs() {
   return (
     <>
       <MoneyLimit saved={limit} cashiers={people.filter((p) => p.role === 'cashier')} />
-      <div className="grid gap-3 md:gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 md:gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {JOBS.map((job) => (
           <JobCard key={job} job={job} limit={limit} who={people.filter((p) => p.role === job)} />
         ))}
@@ -121,13 +126,17 @@ function JobCard({
   limit: CashierLimit;
   who: readonly TeamPerson[];
 }) {
-  const Icon = JOB_ICONS[job];
+  const { kind } = useShop();
+  const Icon = JOB_ICONS[kind][job];
+  const text = jobText(job, kind);
   const first = JOB_HOME[job];
-  const menu = MENU.filter((m) => mayOpen(job, m.path)).sort(
+  const own = MENU.filter((m) => mayOpen(job, m.path)).sort(
     (a, b) => Number(b.path === first) - Number(a.path === first),
   );
+  const menu = own.length > 0 ? own : ONLY_BOARD;
   return (
-    <section className={cn(CARD, 'gap-4 rounded-2xl')}>
+    // Two cards side by side leave the third a row of its own.
+    <section className={cn(CARD, 'gap-4 rounded-2xl lg:max-xl:last:col-span-2')}>
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
@@ -136,8 +145,8 @@ function JobCard({
           <Icon className="size-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-tight font-extrabold">{jobWords[job].name}</h2>
-          <p className="text-sm text-muted-foreground">{jobWords[job].line}</p>
+          <h2 className="text-lg leading-tight font-extrabold">{text.name}</h2>
+          <p className="text-sm text-muted-foreground">{text.line}</p>
         </div>
         <Faces people={who} />
       </div>
@@ -146,8 +155,8 @@ function JobCard({
         <ul
           className={cn(
             'justify-around gap-1 rounded-2xl border bg-background px-1 py-2.5',
-            // Six labels do not fit side by side on a phone.
-            menu.length > 4 ? 'grid grid-cols-3 gap-y-3 sm:flex' : 'flex',
+            // Six labels do not fit side by side on a phone, nor in a card that shares its row.
+            menu.length > 4 ? 'grid grid-cols-3 gap-y-3 sm:max-lg:flex' : 'flex',
           )}
         >
           {menu.map((m, i) => (
@@ -170,6 +179,7 @@ function JobCard({
 }
 
 function SideBySide({ limit }: { limit: CashierLimit }) {
+  const { kind } = useShop();
   return (
     <section className="overflow-hidden rounded-2xl border bg-card shadow-xs max-md:hidden">
       <Table>
@@ -177,12 +187,12 @@ function SideBySide({ limit }: { limit: CashierLimit }) {
           <TableRow>
             <TableHead className="pl-4 text-sm font-bold text-foreground">{W.sideBySide}</TableHead>
             {STAFF_ROLES.map((role) => {
-              const Icon = JOB_ICONS[role];
+              const Icon = JOB_ICONS[kind][role];
               return (
                 <TableHead key={role} className="w-36 text-center">
                   <span className="inline-flex items-center gap-1.5 font-bold text-foreground">
                     <Icon aria-hidden="true" className="size-4" />
-                    {jobWords[role].name}
+                    {jobText(role, kind).name}
                   </span>
                 </TableHead>
               );
@@ -312,7 +322,8 @@ function JobsSkeleton() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-3 md:gap-4">
       <Skeleton className="h-44 rounded-2xl" />
-      <div className="grid gap-3 md:gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 md:gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <Skeleton className="h-96 rounded-2xl" />
         <Skeleton className="h-96 rounded-2xl" />
         <Skeleton className="h-96 rounded-2xl" />
       </div>

@@ -7,6 +7,7 @@ import {
   PERMISSIONS,
   pinRole,
   roleAllows,
+  STAFF_ROLES,
   type Permission,
   type StaffRole,
 } from '../src/index.js';
@@ -19,12 +20,18 @@ describe('what each job may do (T227)', () => {
       'menu:view',
       'orders:view',
       'orders:sell',
+      'menu:sold_out',
       'members:serve',
     ] satisfies Permission[]);
   });
 
-  it('a manager adds the day: Busy, payment photos and the numbers', () => {
+  it('a kitchen login has the board and nothing else: no prices, no numbers, no members', () => {
+    expect(allowed('kitchen')).toEqual(['board:work', 'menu:sold_out'] satisfies Permission[]);
+  });
+
+  it('a manager adds the day: the board, Busy, payment photos and the numbers', () => {
     expect(allowed('manager').filter((p) => !roleAllows('cashier', p))).toEqual([
+      'board:work',
       'orders:pause',
       'payments:check',
       'sales:view',
@@ -40,8 +47,7 @@ describe('what each job may do (T227)', () => {
   });
 
   it('no job is ever Super Admin', () => {
-    for (const role of ['cashier', 'manager', 'owner'] as const)
-      expect(roleAllows(role, 'platform:admin')).toBe(false);
+    for (const role of STAFF_ROLES) expect(roleAllows(role, 'platform:admin')).toBe(false);
   });
 });
 
@@ -61,6 +67,8 @@ describe('money a cashier gives back alone (T227)', () => {
     expect(mayGiveBack('cashier', 'ask', 0, 0)).toBe(true);
     expect(mayGiveBack('cashier', 'open', 9_999_999, 9_999_999)).toBe(true);
     expect(mayGiveBack('manager', 'ask', 9_999_999, 0)).toBe(true);
+    // A kitchen login never gets this far; if it ever did, it is not a yes.
+    expect(mayGiveBack('kitchen', 'open', 100, 0)).toBe(false);
   });
 
   it('a day is never smaller than one time', () => {

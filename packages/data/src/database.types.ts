@@ -851,17 +851,23 @@ isOneToOne: false
                   ]
                 },"order_lines": {
                   Row: {
-                    "id": string,"is_reward": boolean,"item_id": string,"line_total": number,"name": string,"note": string,"order_id": string,"qty": number,"sort": number,"tenant_id": string,"unit_price": number,"variant_id": string | null,"variant_label": string | null
+                    "id": string,"is_reward": boolean,"item_id": string,"line_total": number,"made_at": string | null,"made_by_staff": string | null,"name": string,"note": string,"order_id": string,"qty": number,"sort": number,"tenant_id": string,"unit_price": number,"variant_id": string | null,"variant_label": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"is_reward"?: boolean,"item_id": string,"line_total": number,"name": string,"note"?: string,"order_id": string,"qty": number,"sort"?: number,"tenant_id": string,"unit_price": number,"variant_id"?: string | null,"variant_label"?: string | null
+                    "id"?: string,"is_reward"?: boolean,"item_id": string,"line_total": number,"made_at"?: string | null,"made_by_staff"?: string | null,"name": string,"note"?: string,"order_id": string,"qty": number,"sort"?: number,"tenant_id": string,"unit_price": number,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Update: {
-                    "id"?: string,"is_reward"?: boolean,"item_id"?: string,"line_total"?: number,"name"?: string,"note"?: string,"order_id"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string,"unit_price"?: number,"variant_id"?: string | null,"variant_label"?: string | null
+                    "id"?: string,"is_reward"?: boolean,"item_id"?: string,"line_total"?: number,"made_at"?: string | null,"made_by_staff"?: string | null,"name"?: string,"note"?: string,"order_id"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string,"unit_price"?: number,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "order_lines_made_by_staff_fk"
+      columns: ["tenant_id","made_by_staff"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "order_lines_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false

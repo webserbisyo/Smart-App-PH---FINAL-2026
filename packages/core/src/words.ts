@@ -3115,8 +3115,12 @@ export const shopMenuWords = {
   shareQr: 'Share QR',
   items: (n: number, soldOut: number) =>
     `${n} ${n === 1 ? 'item' : 'items'}${soldOut > 0 ? ` · ${soldOut} sold out` : ''}`,
-  // Team (T226), for shops on Pro.
-  teamLine: 'What was done in your shop',
+  // Team (T227) and the kitchen or packing screen (T228), for shops on Pro.
+  teamLine: 'Logins, and who did what',
+  boardLine: {
+    food: 'Only what to cook, for a tablet',
+    retail: 'Only what to pack, for a tablet',
+  } satisfies Record<ShopKind, string>,
   appLine: 'Logo, colours and home page',
   appDraft: 'Changes not live yet',
   settingsLine: 'Hours, delivery, payments',

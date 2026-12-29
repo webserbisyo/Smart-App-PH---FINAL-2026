@@ -25,6 +25,12 @@ const PEOPLE: StaffFaceData[] = [
     role: 'cashier',
     avatar: { kind: 'initials', theme: 'sun' },
   },
+  {
+    id: 'kit-kitchen',
+    name: 'Carlo Cruz',
+    role: 'kitchen',
+    avatar: { kind: 'face', style: 'people', face: 5, theme: 'mint' },
+  },
 ];
 const SIZES = ['sm', 'md', 'lg', 'xl'] as const;
 
@@ -84,9 +90,10 @@ export function TeamPrimitiveSections() {
         path="apps/dashboard/src/app/team/can-do.tsx"
         usedIn="Team › Jobs, Add a person"
       >
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-3">
           <CanDo job="cashier" limit="small" />
           <CanDo job="manager" limit="small" />
+          <CanDo job="kitchen" limit="small" />
         </div>
       </KitSection>
     </>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StaffRole } from '@smartapp/core';
+import { STAFF_ROLES, type StaffRole } from '@smartapp/core';
 import type { StaffHere } from '../src/app/me.js';
 
 vi.mock('../src/app/env.js', () => ({
@@ -24,7 +24,9 @@ const here = (role: StaffRole, id = role): StaffHere => ({
 // Every page inside the dashboard's shell, with its variables filled in.
 const PAGES = Object.keys(router.routesByPath)
   .map((path) => path.replace(/\/$/, '').replace(/\$\w+/g, 'x') || '/')
-  .filter((path) => !/^\/(admin|login|signup|forgot|second-step|lock|join|editor|kit)/.test(path));
+  .filter(
+    (path) => !/^\/(admin|login|signup|forgot|second-step|lock|join|editor|kit(\/|$))/.test(path),
+  );
 
 describe('pages a job may open (T227)', () => {
   it('a cashier: New order, Orders, Messages, Members and nothing else', () => {
@@ -41,23 +43,27 @@ describe('pages a job may open (T227)', () => {
     ]);
   });
 
-  it('a manager: also Home and Activity', () => {
+  it('a manager: also Home, Activity and the kitchen screen', () => {
     expect(
       PAGES.filter((path) => mayOpen('manager', path) && !mayOpen('cashier', path)).sort(),
-    ).toEqual(['/', '/team/activity']);
+    ).toEqual(['/', '/kitchen', '/team/activity']);
+  });
+
+  it('the kitchen: its own screen and nothing else (T228)', () => {
+    expect(PAGES.filter((path) => mayOpen('kitchen', path))).toEqual(['/kitchen']);
   });
 
   it('typing the address of an owner’s page never opens it, however it is written', () => {
     for (const path of ['/settings', '/settings/plan', '/team', '/team/', '/catalog', '/more'])
-      for (const job of ['cashier', 'manager'] as const) expect(mayOpen(job, path)).toBe(false);
+      for (const job of ['cashier', 'manager', 'kitchen'] as const)
+        expect(mayOpen(job, path)).toBe(false);
     expect(mayOpen('cashier', '//')).toBe(false);
     expect(mayOpen('cashier', '/members/news')).toBe(false);
     expect(mayOpen('manager', '/members/stamp-card')).toBe(false);
   });
 
   it('every job’s first page is one it may open', () => {
-    for (const job of ['cashier', 'manager', 'owner'] as const)
-      expect(mayOpen(job, JOB_HOME[job])).toBe(true);
+    for (const job of STAFF_ROLES) expect(mayOpen(job, JOB_HOME[job])).toBe(true);
   });
 });
 

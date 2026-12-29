@@ -47,6 +47,13 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
     scan: true,
     note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
   },
+  {
+    path: '/kitchen',
+    open: '/kitchen?mock=pro',
+    label: 'Kitchen or packing screen (T228)',
+    scan: true,
+    note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
+  },
   { path: '/more', open: '/more', label: 'Your shop (phones)', scan: true },
   { path: '/catalog', open: '/catalog', label: 'Menu', scan: true },
   { path: '/catalog/categories', open: '/catalog/categories', label: 'Categories', scan: true },

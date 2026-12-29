@@ -51,7 +51,9 @@ export function mayGiveBack(
   amount: number,
   givenToday: number,
 ): boolean {
-  if (role !== 'cashier' || amount <= 0) return true;
+  if (amount <= 0) return true;
+  if (role === 'kitchen') return false;
+  if (role !== 'cashier') return true;
   const { each, day } = GIVE_BACK_LIMITS[limit];
   return (each === null || amount <= each) && (day === null || givenToday + amount <= day);
 }

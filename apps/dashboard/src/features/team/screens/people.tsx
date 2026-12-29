@@ -55,7 +55,7 @@ import { Confirm, type Question } from '../confirm.js';
 import { Devices } from '../devices.js';
 import { PersonDock, type PersonActions } from '../person-dock.js';
 import { PersonLine } from '../person-line.js';
-import { ProOnly } from '../pro-only.js';
+import { ProOnly } from '@/app/pro/pro-only';
 import { useTeamSearch, type TeamShow } from '../search.js';
 import { useTeamTabs } from '../tabs.js';
 import { TeamDialog, type TeamFlow } from '../team-dialog.js';

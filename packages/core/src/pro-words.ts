@@ -79,6 +79,17 @@ export const proWords = {
       where: 'Team, Activity',
       open: 'Open Activity',
     },
+    kitchen: {
+      name: 'Kitchen screen',
+      line: 'A tablet that shows only what to make or pack',
+      points: [
+        'New orders arrive by themselves, with a sound',
+        'Late ones stand out from across the room',
+        'Tap what is done, no paper',
+      ],
+      where: 'Orders',
+      open: 'Open the screen',
+    },
     emails: {
       name: 'Order emails',
       line: 'New orders reach your email too',

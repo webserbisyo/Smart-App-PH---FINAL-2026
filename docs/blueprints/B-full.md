@@ -4,14 +4,14 @@ Starts after the MVP has paying shops. Same repo, same NestJS app, same rules (`
 
 ## 1. Who uses it
 
-| Person                | Where                                           | Login                                                                                |
-| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Customer              | Storefront                                      | Guest, or member with a 6-digit email code                                           |
-| Owner                 | Dashboard                                       | Email and password; two-factor later                                                 |
-| Staff (cashier, prep) | Dashboard on a shared device or their own phone | A face and 4 numbers; the first PIN from the owner only opens "pick your own" (T227) |
-| Platform admin        | Dashboard `/admin`                              | The founder                                                                          |
+| Person         | Where                                           | Login                                                                                |
+| -------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Customer       | Storefront                                      | Guest, or member with a 6-digit email code                                           |
+| Owner          | Dashboard                                       | Email and password; two-factor later                                                 |
+| Staff          | Dashboard on a shared device or their own phone | A face and 4 numbers; the first PIN from the owner only opens "pick your own" (T227) |
+| Platform admin | Dashboard `/admin`                              | The founder                                                                          |
 
-Roles: `owner`, `cashier`, `prep` (shown as Kitchen or Packer). Permissions are named (`orders.manage`, `sell.use`, `catalog.manage`...) and checked in Nest (`@Can`) and again in SQL.
+Roles: `owner`, `manager`, `cashier`, `kitchen` (shown as Kitchen or Packer, T228). Permissions are named (`orders.manage`, `sell.use`, `catalog.manage`...) and checked in Nest (`@Can`) and again in SQL.
 
 Anti-fraud, never cut: nothing is deleted (cancel and void keep a reason); voids after payment and manual discounts need the owner's PIN; blind cash count at shift close; audit log.
 
@@ -30,7 +30,7 @@ Each module = one database task, one API task, then one task per screen.
 | M7  | Shifts              | open, cash in and out, blind close                                                                   | Pro                                    |
 | M8  | POS                 | sell screen, senior and PWD discount, slip                                                           | Pro                                    |
 | M9  | Voids and approvals | void with PIN                                                                                        | Pro                                    |
-| M10 | Kitchen and packing | prep board and staff kitchen logins (T54 removed the owner Kitchen view from A)                      | Pro                                    |
+| M10 | Kitchen and packing | the board and its own login, one for food and retail (T228)                                          | Pro (built)                            |
 | M11 | Advance orders      | recurring orders, occasion reminders (days ahead, notice, limits moved to A, T48; downpayment, T195) | open                                   |
 | M12 | Marketing           | vouchers, promotions, announcements                                                                  | Pro (vouchers)                         |
 | M13 | Customers extended  | notes, block, export, anonymize, synced favourites and carts, customer Google sign-in                | open                                   |

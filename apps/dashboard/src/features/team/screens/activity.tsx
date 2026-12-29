@@ -41,7 +41,7 @@ import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
 import { StartPage } from '@/app/start-page';
 import { ActivityRow, ActorFace, EveryoneContext, useActorName } from '../activity-row.js';
-import { ProOnly } from '../pro-only.js';
+import { ProOnly } from '@/app/pro/pro-only';
 import { useActivitySearch } from '../search.js';
 import { useTeamTabs } from '../tabs.js';
 import { TodaySide } from '../today-side.js';

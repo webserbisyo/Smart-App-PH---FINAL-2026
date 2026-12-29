@@ -126,7 +126,7 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 #### Team
 
 - [x] **B · Pro** Staff logins: up to 5 people with a face, a job (manager or cashier) and their own 4-number PIN, on a shared tablet or their own phone; a money limit for cashiers (T227)
-- [ ] **B · Pro** Kitchen or Packer login, with the prep screen
+- [x] **B · Pro** Kitchen or Packer login, with a screen that shows only what to make: ticks, late ones in red, a sound for each new order, and what ran out (T228)
 - [x] **B · Pro** Activity: who did what in the shop, and the money that went out today (T226)
 - [ ] **B · Pro** Account security screen
 

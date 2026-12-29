@@ -39,13 +39,17 @@ afterEach(() => {
 });
 
 describe('sample team (T227)', () => {
-  it.each(['kanto-smash', 'aqualinis', 'tala-apparel'])(
-    '%s has the owner first, a manager, two cashiers and two devices',
-    async (slug) => {
+  it.each([
+    ['kanto-smash', ['owner', 'manager', 'cashier', 'cashier', 'kitchen'], 'Kitchen tablet'],
+    ['tala-apparel', ['owner', 'manager', 'cashier', 'kitchen'], 'Packing tablet'],
+  ])(
+    '%s has the owner first, then every job, and a tablet for the board',
+    async (slug, jobs, tablet) => {
       const team = TeamSchema.parse(await shop(slug).team.getTeam());
-      expect(team.people.map((p) => p.role)).toEqual(['owner', 'manager', 'cashier', 'cashier']);
-      expect(team.people.filter((p) => p.onNow)).toHaveLength(2);
-      expect(team.devices.map((d) => d.kind)).toEqual(['shared', 'own']);
+      expect(team.people.map((p) => p.role)).toEqual(jobs);
+      expect(team.people.filter((p) => p.onNow)).toHaveLength(3);
+      expect(team.devices.map((d) => d.kind)).toEqual(['shared', 'shared', 'own']);
+      expect(team.people.find((p) => p.role === 'kitchen')?.where).toBe(tablet);
     },
   );
 
@@ -60,13 +64,12 @@ describe('sample team (T227)', () => {
 
   it('adds up to 5 people, each with their own name', async () => {
     const { team } = shop();
+    expect(await errorCode(team.addPerson({ ...PERSON, name: 'jen flores' }))).toBe(
+      'person_name_taken',
+    );
     const first = await team.addPerson(PERSON);
     expect(first.pin).toMatch(/^\d{4}$/);
     expect(first.person).toMatchObject({ name: 'Ana Reyes', pin: 'starter' });
-    expect(await errorCode(team.addPerson({ ...PERSON, name: 'ana reyes' }))).toBe(
-      'person_name_taken',
-    );
-    await team.addPerson({ ...PERSON, name: 'Ben' });
     expect(await errorCode(team.addPerson({ ...PERSON, name: 'Carl' }))).toBe('staff_limit');
     // Someone turned off makes room, and keeps their name on their old orders.
     await team.turnOffPerson({ id: first.person.id });

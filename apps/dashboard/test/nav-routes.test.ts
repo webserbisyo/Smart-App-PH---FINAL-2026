@@ -21,6 +21,7 @@ const SPEC_ROUTES = [
   '/messages/$orderId',
   '/team',
   '/team/activity',
+  '/kitchen',
   '/more',
   '/catalog',
   '/catalog/categories',

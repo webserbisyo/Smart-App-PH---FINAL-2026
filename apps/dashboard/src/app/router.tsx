@@ -51,7 +51,9 @@ import {
   signOut,
 } from './guards.js';
 import type { PageMeta } from './page-meta.js';
+import { ProOnly } from './pro/pro-only.js';
 import { AppShell } from './shell/app-shell.js';
+import { BoardShell } from './shell/board-shell.js';
 import {
   forgetShellSession,
   keepShellSession,
@@ -156,6 +158,10 @@ const OrdersScreen = lazyRouteComponent(
 const LockScreen = lazyRouteComponent(
   () => import('../features/lock/screens/lock.js'),
   'LockScreen',
+);
+const KitchenScreen = lazyRouteComponent(
+  () => import('../features/kitchen/screen.js'),
+  'KitchenScreen',
 );
 const JoinScreen = lazyRouteComponent(
   () => import('../features/lock/screens/join.js'),
@@ -452,25 +458,45 @@ function onlyTheirPages(session: ShellSession, pathname: string): ShellSession {
   return session;
 }
 
+/** The copy that is there, checked again quietly once it is a minute old; otherwise the API's answer. */
+async function shellFor(pathname: string, entering: boolean): Promise<ShellSession> {
+  const kept = entering ? null : keptShellSession();
+  if (kept && shellSessionDue()) recheckShell(pathname);
+  return onlyTheirPages(kept ?? (await loadShell(pathname)), pathname);
+}
+
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'shell',
   // Only entering the shell asks the API; moving inside it (a tab, a filter, a search, the order panel)
   // uses the kept copy, so a tap never waits on the network (T158).
-  beforeLoad: async ({ location, cause }) => {
-    const kept = cause === 'enter' ? null : keptShellSession();
-    if (kept) {
-      if (shellSessionDue()) recheckShell(location.pathname);
-      return onlyTheirPages(kept, location.pathname);
-    }
-    return onlyTheirPages(await loadShell(location.pathname), location.pathname);
-  },
+  beforeLoad: ({ location, cause }) => shellFor(location.pathname, cause === 'enter'),
   component: ShellLayout,
 });
 
 function ShellLayout() {
   const { claims, shop, staff, teamDevice } = shellRoute.useRouteContext();
   return <AppShell claims={claims} shop={shop} staff={staff} teamDevice={teamDevice} />;
+}
+
+// The kitchen or packing screen (T228): full screen, outside the shell, because a kitchen login may not read what the
+// shell reads. Anyone who comes from the dashboard is known already, so it opens without asking the API again.
+const kitchenRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/kitchen',
+  beforeLoad: ({ location }) => shellFor(location.pathname, false),
+  component: around(KitchenScreen, KitchenPage),
+});
+
+function KitchenPage() {
+  const { shop, staff, teamDevice } = kitchenRoute.useRouteContext();
+  return (
+    <BoardShell shop={shop} staff={staff} teamDevice={teamDevice}>
+      <ProOnly waiting={null}>
+        <KitchenScreen teamDevice={teamDevice} />
+      </ProOnly>
+    </BoardShell>
+  );
 }
 
 function shellPage<TPath extends string>(
@@ -810,6 +836,7 @@ const baseRoutes = [
   lockRoute,
   joinRoute,
   editorRoute,
+  kitchenRoute,
   adminRoute.addChildren(adminChildren),
   shellRoute.addChildren([
     homeRoute,

@@ -1,13 +1,37 @@
 // Words for Team: people, jobs, devices, and the lock screen of a shared tablet (T227). Their own file, so only the
 // screens that use them load them.
+import type { ShopKind } from './schemas/demo-shop.js';
 import type { CashierLimit, StaffJob, StaffRole } from './schemas/enums.js';
 
-export const jobWords: Readonly<Record<StaffRole, { name: string; line: string; opens: string }>> =
-  {
-    owner: { name: 'Owner', line: 'Runs everything', opens: 'Home' },
-    manager: { name: 'Manager', line: 'Runs the day when you are away', opens: 'Home' },
-    cashier: { name: 'Cashier', line: 'Takes orders and money', opens: 'New order' },
-  };
+export interface JobText {
+  name: string;
+  line: string;
+  // The page they land on after their PIN.
+  opens: string;
+}
+
+const JOBS: Readonly<Record<Exclude<StaffRole, 'kitchen'>, JobText>> = {
+  owner: { name: 'Owner', line: 'Runs everything', opens: 'Home' },
+  manager: { name: 'Manager', line: 'Runs the day when you are away', opens: 'Home' },
+  cashier: { name: 'Cashier', line: 'Takes orders and money', opens: 'New order' },
+};
+
+/** "Kitchen screen" for food, "Packing screen" for retail: its name in the menu, on the plan page and in Team. */
+export const boardNames: Readonly<Record<ShopKind, { short: string; screen: string }>> = {
+  food: { short: 'Kitchen', screen: 'Kitchen screen' },
+  retail: { short: 'Packing', screen: 'Packing screen' },
+};
+
+// The same job with the words of each kind of shop (T228).
+const KITCHEN_JOB: Readonly<Record<ShopKind, JobText>> = {
+  food: { name: 'Kitchen', line: 'Sees only what to cook', opens: boardNames.food.screen },
+  retail: { name: 'Packer', line: 'Sees only what to pack', opens: boardNames.retail.screen },
+};
+
+/** What a job is called in this kind of shop. */
+export function jobText(role: StaffRole, kind: ShopKind): JobText {
+  return role === 'kitchen' ? KITCHEN_JOB[kind] : JOBS[role];
+}
 
 export const teamWords = {
   title: 'Team',
@@ -18,6 +42,7 @@ export const teamWords = {
   devices: 'Devices',
   ofMax: (n: number, max: number) => `${n} of ${max}`,
   you: 'You',
+  owner: 'Owner',
   neverIn: 'Has not logged in yet',
   lastHere: (when: string) => `Last here ${when}`,
   offSince: (when: string) => `Login off since ${when}`,
@@ -60,7 +85,10 @@ export const teamWords = {
   faceN: (n: number) => `Face ${n}`,
   moreFaces: 'More faces',
   job: 'Job',
-  jobLine: (kind: StaffJob) => `${jobWords[kind].line}. Opens on ${jobWords[kind].opens}.`,
+  jobLine: (job: StaffJob, kind: ShopKind) => {
+    const { line, opens } = jobText(job, kind);
+    return `${line}. Opens on ${opens}.`;
+  },
   addNamed: (name: string) => `Add ${name}`,
   addEmpty: 'Add this person',
   save: 'Save',
@@ -183,6 +211,7 @@ export const teamWords = {
     } satisfies Record<CashierLimit, { name: string; line: string }>,
   },
   menuTitle: 'Their menu',
+  onlyBoard: 'Only the board',
   sideBySide: 'Everything, side by side',
   access: {
     yes: 'Does it alone',
@@ -195,7 +224,9 @@ export const teamWords = {
 /** What a job can do, one word per row, in the order the Jobs page lists them. */
 export const abilityWords = {
   orders: 'Take orders and payments',
-  steps: 'Move orders to ready and done',
+  ready: 'Mark orders ready',
+  soldOut: 'Mark an item sold out',
+  steps: 'Hand over and finish orders',
   stamps: 'Give stamps and prizes',
   addMember: 'Add a member',
   photos: 'Say yes to payment photos',
@@ -266,6 +297,7 @@ export const doorWords = {
     body: 'Ask the owner to set it up again in Team.',
   },
   switchPerson: 'Switch person',
+  soldOut: 'What ran out?',
   // Money back over a cashier's limit: the manager taps their own face on the same tablet.
   overLimit: (back: string, alone: string) =>
     `${back} goes back to the customer. You can give back up to ${alone} alone, so a manager or the owner cancels this one.`,

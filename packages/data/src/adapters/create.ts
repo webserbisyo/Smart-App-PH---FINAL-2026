@@ -7,6 +7,7 @@ import type { OwnerAuth } from '../owner-auth';
 import type { StaffDoorClient } from '../staff-door';
 import { createApiOnboardingAdapter } from './api/onboarding';
 import { createApiOwnerAuth } from './api/owner-auth';
+import { createApiOwnerBoardAdapter } from './api/owner-board';
 import { createApiOwnerCatalogAdapter } from './api/owner-catalog';
 import { createApiOwnerEditorAdapter, createApiOwnShopRead } from './api/owner-editor';
 import { createApiOwnerHomeAdapter } from './api/owner-home';
@@ -76,6 +77,7 @@ export function createAdapters(source: DataSource, options: AdapterOptions = {})
       ? {
           ownerOrders: createApiOwnerOrdersAdapter({ baseUrl, getToken }),
           ownerOffline: createApiOwnerOfflineAdapter({ baseUrl, getToken }),
+          ownerBoard: createApiOwnerBoardAdapter({ baseUrl, getToken }),
         }
       : {}),
     ...(usesApi(plan, 'ownerMembers')

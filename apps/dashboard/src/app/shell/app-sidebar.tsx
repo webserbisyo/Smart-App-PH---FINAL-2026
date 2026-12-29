@@ -62,13 +62,13 @@ function SidebarLink({
   item,
   withTooltip,
   iconOnly = false,
-  sub,
+  subs = [],
 }: {
   item: NavItem;
   withTooltip: boolean;
   // The closed rail shows icons only.
   iconOnly?: boolean;
-  sub?: NavItem | null | undefined;
+  subs?: readonly NavItem[] | undefined;
 }) {
   return (
     <SidebarMenuItem>
@@ -93,8 +93,8 @@ function SidebarLink({
               item.countTone === 'alert'
                 ? 'bg-destructive text-destructive-foreground peer-hover/menu-button:text-destructive-foreground peer-data-active/menu-button:text-destructive-foreground'
                 : 'bg-muted',
-              // With a sub-link under it, the number stays on the first row.
-              sub && 'top-3! translate-y-0',
+              // With links under it, the number stays on the first row.
+              subs.length > 0 && 'top-3! translate-y-0',
             )}
           >
             <span aria-hidden={item.countText ? true : undefined}>{countLabel(item.count)}</span>
@@ -109,25 +109,27 @@ function SidebarLink({
           ) : null}
         </>
       ) : null}
-      {sub ? (
-        // A sub-link (Orders > Calendar, T85); the icon rail hides it.
+      {subs.length > 0 ? (
+        // Links under one (Orders: Calendar, T85, and the kitchen screen, T228); the icon rail hides them.
         <SidebarMenuSub>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton
-              isActive={sub.active}
-              render={sub.link}
-              className="pointer-coarse:h-11"
-            >
-              {sub.icon}
-              <span>{sub.label}</span>
-              {sub.count !== undefined ? (
-                <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                  <span aria-hidden="true">{sub.count}</span>
-                  <span className="sr-only">{words.nav.calendarCount(sub.count)}</span>
-                </span>
-              ) : null}
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
+          {subs.map((sub) => (
+            <SidebarMenuSubItem key={sub.id}>
+              <SidebarMenuSubButton
+                isActive={sub.active}
+                render={sub.link}
+                className="pointer-coarse:h-11"
+              >
+                {sub.icon}
+                <span>{sub.label}</span>
+                {sub.count !== undefined ? (
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                    <span aria-hidden="true">{sub.count}</span>
+                    <span className="sr-only">{words.nav.calendarCount(sub.count)}</span>
+                  </span>
+                ) : null}
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          ))}
         </SidebarMenuSub>
       ) : null}
     </SidebarMenuItem>
@@ -157,6 +159,7 @@ export function AppSidebar({
   const { state } = useSidebar();
   const installGuide = useInstallGuide();
   const iconOnly = variant === 'rail' && state === 'collapsed';
+  const underOrders = [nav.ordersCalendar, nav.board].filter((item) => item !== null);
   // The Preview pill sits past the side nav (globals.css reads the marks, T171).
   useRootMark('rail', variant === 'rail');
   useRootMark('rail-open', variant === 'rail' && state === 'expanded');
@@ -231,7 +234,7 @@ export function AppSidebar({
                 item={item}
                 withTooltip={withTooltip}
                 iconOnly={iconOnly}
-                sub={item.id === 'orders' ? nav.ordersCalendar : null}
+                subs={item.id === 'orders' ? underOrders : undefined}
               />
             ))}
           </SidebarMenu>
