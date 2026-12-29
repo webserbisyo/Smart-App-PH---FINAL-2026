@@ -287,6 +287,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] The API waits for its migration before it takes requests (T224, 2026-12-27)
 - [x] Pro 1: Starter and Pro. Which plan a shop is on, Move to Pro with unused Starter days taken off, Go back to Starter, and the same in Super Admin for a pilot shop (T225, migration `20261228100000_plan_tier.sql`, 2026-12-27)
 - [x] T226 Pro step 2: payments and the activity log. Every amount on an order is its own row (all shops), Team › Activity shows who did what (Pro), one migration (needs a yes)
+- [x] T227 Pro step 3: staff logins. Up to 5 people with a face, a job and a 4-number PIN on a shared tablet or their own phone; a money limit for cashiers; Activity with a name on every line; one migration (needs a yes)
 
 ### 5.3 First paying shop
 

@@ -4,12 +4,12 @@ Starts after the MVP has paying shops. Same repo, same NestJS app, same rules (`
 
 ## 1. Who uses it
 
-| Person                | Where                        | Login                                                   |
-| --------------------- | ---------------------------- | ------------------------------------------------------- |
-| Customer              | Storefront                   | Guest, or member with a 6-digit email code              |
-| Owner                 | Dashboard                    | Email and password; two-factor later                    |
-| Staff (cashier, prep) | Dashboard on a shared device | Username plus shop code; change password on first login |
-| Platform admin        | Dashboard `/admin`           | The founder                                             |
+| Person                | Where                                           | Login                                                                                |
+| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Customer              | Storefront                                      | Guest, or member with a 6-digit email code                                           |
+| Owner                 | Dashboard                                       | Email and password; two-factor later                                                 |
+| Staff (cashier, prep) | Dashboard on a shared device or their own phone | A face and 4 numbers; the first PIN from the owner only opens "pick your own" (T227) |
+| Platform admin        | Dashboard `/admin`                              | The founder                                                                          |
 
 Roles: `owner`, `cashier`, `prep` (shown as Kitchen or Packer). Permissions are named (`orders.manage`, `sell.use`, `catalog.manage`...) and checked in Nest (`@Can`) and again in SQL.
 

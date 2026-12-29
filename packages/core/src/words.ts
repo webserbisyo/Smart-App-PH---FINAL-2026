@@ -2529,7 +2529,7 @@ export const ordersWords = {
   },
   time: {
     due: (time: string) => `Due ${time}`,
-    dueOn: (date: string, time: string) => `Due ${date}, ${time}`,
+    dueOn: (date: string, time: string) => `${date}, ${time}`,
     soon: (minutes: number) => `${minutes} min left`,
     // Minutes up to an hour, then hours, then days (T147): never "Late 936 min".
     late: (minutes: number) => `Late ${spanText(minutes)}`,

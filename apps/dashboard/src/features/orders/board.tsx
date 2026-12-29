@@ -399,7 +399,7 @@ function StageColumn({
       value={stage}
       data-stage={stage}
       className={cn(
-        'flex w-72 shrink-0 flex-col rounded-2xl border border-transparent bg-muted/50 transition duration-base lg:w-auto lg:min-w-0 lg:flex-1',
+        'flex w-72 shrink-0 flex-col rounded-2xl border border-transparent bg-muted/50 transition duration-base lg:w-auto lg:min-w-52 lg:flex-1',
         dropping && cn('border-dashed', look.border, look.soft),
         dimmed && 'opacity-40',
       )}

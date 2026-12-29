@@ -125,7 +125,8 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 
 #### Team
 
-- [ ] **B · Pro** Staff and roles: cashier and Kitchen or Packer logins, named permissions
+- [x] **B · Pro** Staff logins: up to 5 people with a face, a job (manager or cashier) and their own 4-number PIN, on a shared tablet or their own phone; a money limit for cashiers (T227)
+- [ ] **B · Pro** Kitchen or Packer login, with the prep screen
 - [x] **B · Pro** Activity: who did what in the shop, and the money that went out today (T226)
 - [ ] **B · Pro** Account security screen
 
@@ -162,7 +163,7 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 | Storefront      | Next.js (App Router, Turbopack, `proxy.ts`, Cache Components), installable PWA with Serwist, on Vercel   |
 | Dashboard       | Vite + React, TanStack Router and Query, React Hook Form + Zod, on Vercel                                |
 | API             | NestJS on Express, written by hand (no Nest CLI), Zod validation, Drizzle + pg, pino logs; on Railway    |
-| Data            | Supabase Postgres (64 tables, row-level security as a backup), Auth (email codes), Storage; only the API |
+| Data            | Supabase Postgres (68 tables, row-level security as a backup), Auth (email codes), Storage; only the API |
 | UI              | shadcn on Base UI, ReUI, DiceUI, Magic UI; Tailwind CSS v4 tokens; lucide icons; Plus Jakarta Sans       |
 | Email and push  | Resend for codes, accounts and billing; web push for orders and shop news                                |
 | Shared packages | `@smartapp/core` (schemas, rules, words), `@smartapp/ui` (tokens, components), `@smartapp/data` (data)   |

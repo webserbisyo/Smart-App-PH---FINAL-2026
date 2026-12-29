@@ -1,21 +1,30 @@
 import { useState } from 'react';
-import { startingAvatar, type StaffFaceData, type StaffRole } from '@smartapp/core';
+import type { StaffFaceData } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { CanDo } from '@/app/team/can-do';
 import { PinPad } from '@/app/team/pin-pad';
 import { JobTag, StaffFace } from '@/app/team/staff-face';
 import { KitSection } from './kit-section.js';
 
-const face = (id: string, name: string, role: StaffRole): StaffFaceData => ({
-  id,
-  name,
-  role,
-  avatar: startingAvatar(name),
-});
-const PEOPLE = [
-  face('kit-owner', 'Paolo Reyes', 'owner'),
-  face('kit-manager', 'Mika Ramos', 'manager'),
-  face('kit-cashier', 'Jen Flores', 'cashier'),
+const PEOPLE: StaffFaceData[] = [
+  {
+    id: 'kit-owner',
+    name: 'Paolo Reyes',
+    role: 'owner',
+    avatar: { kind: 'face', style: 'people', face: 2, theme: 'sky' },
+  },
+  {
+    id: 'kit-manager',
+    name: 'Mika Ramos',
+    role: 'manager',
+    avatar: { kind: 'face', style: 'bright', face: 4, theme: 'blush' },
+  },
+  {
+    id: 'kit-cashier',
+    name: 'Jen Flores',
+    role: 'cashier',
+    avatar: { kind: 'initials', theme: 'sun' },
+  },
 ];
 const SIZES = ['sm', 'md', 'lg', 'xl'] as const;
 

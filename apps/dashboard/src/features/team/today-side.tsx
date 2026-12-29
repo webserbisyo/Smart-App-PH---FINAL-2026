@@ -129,10 +129,12 @@ function ByPerson({
       {people.map((p) => (
         <li key={actorKey(p.by)} className="flex items-center gap-3">
           <ActorFace actor={p.by} className="size-8" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(p.by)}</span>
-          {note ? (
-            <span className="text-xs text-muted-foreground tabular-nums">{note(p)}</span>
-          ) : null}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-semibold">{nameOf(p.by)}</span>
+            {note ? (
+              <span className="text-xs text-muted-foreground tabular-nums">{note(p)}</span>
+            ) : null}
+          </span>
           <span className="min-w-16 text-right text-sm font-extrabold tabular-nums">
             {value(p)}
           </span>

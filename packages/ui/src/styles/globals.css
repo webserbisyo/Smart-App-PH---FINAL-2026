@@ -286,6 +286,8 @@
 @custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
 @custom-variant pointer-coarse (@media (pointer: coarse));
 @custom-variant hover-hover (@media (hover: hover));
+/* A phone or a tablet on its side with little height: the PIN pad fits without scrolling (T227). */
+@custom-variant short-screen (@media (max-height: 50rem));
 /* The installed app (home screen), where install buttons have nothing to do (T161). */
 @custom-variant standalone (@media (display-mode: standalone));
 @custom-variant keyboard-open (&:where([data-keyboard="open"], [data-keyboard="open"] *));
