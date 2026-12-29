@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   OwnerAvatarSchema,
   StaffRoleEnum,
+  startingAvatar,
   type Actor,
   type OwnerAvatar,
   type StaffFaceData,
@@ -35,7 +36,9 @@ export class StaffFaces {
       sql`select full_name, avatar from private.owner_face()`,
     );
     const row = z.array(OwnerRowSchema).parse(result.rows)[0];
-    return { name: row?.full_name?.trim() ?? '', avatar: pictureOf(row?.avatar) };
+    const name = row?.full_name?.trim() ?? '';
+    // Until they pick a picture, the same starting one their own login shows (SettingsService.profile).
+    return { name, avatar: pictureOf(row?.avatar) ?? startingAvatar(name) };
   }
 
   async byId(ids: readonly (string | null)[]): Promise<ReadonlyMap<string, StaffFaceData>> {

@@ -126,6 +126,7 @@ export const teamWords = {
   linkPhoneLine: 'A QR that lets in only this person',
   phoneOf: (name: string) => `${name}’s phone`,
   lastThings: 'Last things they did',
+  lastThingsYou: 'Last things you did',
   nothingYet: 'Nothing yet',
   close: 'Close',
   back: 'Back',

@@ -277,7 +277,7 @@ function LastThings({ person, now }: { person: TeamPerson; now: Date }) {
   return (
     <section className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold">{W.lastThings}</h3>
+        <h3 className="text-sm font-bold">{person.role === 'owner' ? W.lastThingsYou : W.lastThings}</h3>
         {lines.length > 0 ? (
           <Button
             variant="ghost"
