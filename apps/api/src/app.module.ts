@@ -32,6 +32,7 @@ import { PushModule } from './push/push.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { ShopModule } from './shop/shop.module.js';
 import { StorefrontCacheModule } from './public/pages-cache.module.js';
+import { TeamModule } from './team/team.module.js';
 
 // Guards run in this order: our Origin and header check (CSRF), the rate limit, then who is calling.
 @Module({
@@ -64,6 +65,7 @@ import { StorefrontCacheModule } from './public/pages-cache.module.js';
     PushModule,
     HealthModule,
     ShopModule,
+    TeamModule,
     MediaModule,
     SettingsModule,
     EditorModule,

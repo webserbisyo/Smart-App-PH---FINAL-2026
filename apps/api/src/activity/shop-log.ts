@@ -1,13 +1,29 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AccountLogLine, MenuLogLine } from '@smartapp/core';
+import type { AccountLogLine, CashierLimit, MenuLogLine } from '@smartapp/core';
 import { Db } from '../db/db.service.js';
 import { shopLog } from '../db/generated/schema.js';
 import { Actors } from './actors.js';
 
+/** A change in the team (T227): the person's or device's name, or the limit picked. */
+export type TeamLogEntry =
+  | {
+      action:
+        | 'person_added'
+        | 'job_changed'
+        | 'person_off'
+        | 'person_on'
+        | 'pin_new'
+        | 'device_added'
+        | 'device_off';
+      subject: string;
+    }
+  | { action: 'limit_changed'; subject: CashierLimit };
+
 export type LogEntry =
   | { action: 'order_changed'; orderId: string; before: number; after: number }
   | MenuLogLine
-  | AccountLogLine;
+  | AccountLogLine
+  | TeamLogEntry;
 
 const SUBJECT_MAX = 120;
 

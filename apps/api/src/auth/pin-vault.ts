@@ -10,8 +10,8 @@ const COST = { N: 16_384, r: 8, p: 1 };
 const HASH_BYTES = 32;
 
 /**
- * Hashes members' PINs (T216). 4 or 6 digits are few enough to try them all, so a slow hash alone is not
- * enough: the PIN is first keyed (HMAC) with a secret only the API holds, bound to its shop and member. A
+ * Hashes PINs: members' (T216) and the team's (T227). 4 or 6 digits are few enough to try them all, so a slow hash alone is not
+ * enough: the PIN is first keyed (HMAC) with a secret only the API holds, bound to its shop and person. A
  * copy of the database without that secret opens nothing.
  */
 @Injectable()
@@ -37,16 +37,16 @@ export class PinVault {
     }
   }
 
-  async hash(shopId: string, memberId: string, pin: string): Promise<string> {
+  async hash(shopId: string, personId: string, pin: string): Promise<string> {
     const salt = randomBytes(16);
-    const hash = await this.derive(shopId, memberId, pin, salt);
+    const hash = await this.derive(shopId, personId, pin, salt);
     return `v1.${salt.toString('base64url')}.${hash.toString('base64url')}`;
   }
 
-  async matches(shopId: string, memberId: string, pin: string, stored: string): Promise<boolean> {
+  async matches(shopId: string, personId: string, pin: string, stored: string): Promise<boolean> {
     const [version, salt, hash] = stored.split('.');
     if (version !== 'v1' || !salt || !hash) return false;
-    const got = await this.derive(shopId, memberId, pin, Buffer.from(salt, 'base64url'));
+    const got = await this.derive(shopId, personId, pin, Buffer.from(salt, 'base64url'));
     const want = Buffer.from(hash, 'base64url');
     return got.length === want.length && timingSafeEqual(got, want);
   }
@@ -56,9 +56,9 @@ export class PinVault {
     await this.derive('', '', '0000', Buffer.alloc(16));
   }
 
-  private derive(shopId: string, memberId: string, pin: string, salt: Buffer): Promise<Buffer> {
+  private derive(shopId: string, personId: string, pin: string, salt: Buffer): Promise<Buffer> {
     if (!this.key) throw new Error('MEMBER_PIN_SECRET is not set');
-    const keyed = createHmac('sha256', this.key).update(`${shopId}|${memberId}|${pin}`).digest();
+    const keyed = createHmac('sha256', this.key).update(`${shopId}|${personId}|${pin}`).digest();
     return new Promise((resolve, reject) => {
       scrypt(keyed, salt, HASH_BYTES, COST, (error, out) => (error ? reject(error) : resolve(out)));
     });

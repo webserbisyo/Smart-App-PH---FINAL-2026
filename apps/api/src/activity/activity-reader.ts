@@ -7,11 +7,13 @@ import {
   type ActivityLine,
   type ActivityPage,
   type ActivityToday,
+  type StaffFaceData,
 } from '@smartapp/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
+import { actorOf, StaffFaces } from './staff-faces.js';
 
 const PAGE = 40;
 
@@ -26,6 +28,7 @@ const SOURCES = [
   'log_order',
   'log_menu',
   'log_account',
+  'log_team',
 ] as const;
 type Source = (typeof SOURCES)[number];
 
@@ -35,6 +38,7 @@ const GROUPS: Readonly<Record<ActivityGroup, readonly Source[]>> = {
   orders: ['cancelled', 'photo', 'log_order'],
   members: ['stamps', 'prize', 'member'],
   menu: ['log_menu'],
+  team: ['log_team'],
 };
 
 // Postgres's own time, to the microsecond: a JS Date would cut it and skip lines of one bulk change.
@@ -50,7 +54,8 @@ const RowSchema = z.object({
   source: z.enum(SOURCES),
   id: z.string(),
   at: z.string(),
-  who: z.enum(['owner', 'support']),
+  who: z.enum(['shop', 'support']),
+  staff_id: z.string().nullable(),
   what: z.string(),
   ref_id: z.string().nullable(),
   ref_no: z.number().nullable(),
@@ -71,7 +76,10 @@ type Row = z.infer<typeof RowSchema>;
  */
 @Injectable()
 export class ActivityReader {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(StaffFaces) private readonly faces: StaffFaces,
+  ) {}
 
   async page(group: ActivityGroup, cursorText: string | null): Promise<ActivityPage> {
     const cursor = cursorText === null ? null : readCursor(cursorText);
@@ -85,7 +93,7 @@ export class ActivityReader {
       with owners as (
         select user_id from public.tenant_members where tenant_id = ${this.db.shopId}::uuid and role = 'owner'
       )
-      select source, id, to_char(at at time zone 'UTC', ${TIME}) as at, who, what, ref_id, ref_no, subject, method,
+      select source, id, to_char(at at time zone 'UTC', ${TIME}) as at, who, staff_id, what, ref_id, ref_no, subject, method,
         amount, before, after, reason, note
       from (${sql.join(parts, sql` union all `)}) lines
       order by lines.at desc, lines.rank, lines.id desc
@@ -93,8 +101,9 @@ export class ActivityReader {
     const rows = z.array(RowSchema).parse(result.rows);
     const shown = rows.slice(0, PAGE);
     const last = shown.at(-1);
+    const people = await this.faces.byId(shown.map((row) => row.staff_id));
     return {
-      lines: shown.map(lineOf),
+      lines: shown.map((row) => lineOf(row, people.get(row.staff_id ?? ''))),
       next:
         rows.length > PAGE && last
           ? writeCursor({ at: last.at, source: last.source, id: last.id })
@@ -136,21 +145,27 @@ export class ActivityReader {
     return sql`(x.at, x.id) < (${at}, ${cursor.id}::uuid)`;
   }
 
-  /** One table's rows in the columns every line shares. Who: the shop's owner, or anyone else = our support. */
+  /**
+   * One table's rows in the columns every line shares. Who: a person of the shop (`staff_id`; without one the
+   * owner's own login), or any other login = our support.
+   */
   private part(source: Source, moneyOnly: boolean): { rows: SQL } {
     const shop = sql`${this.db.shopId}::uuid`;
-    const byLogin = (column: string) =>
+    const byLogin = (login: string, staff: string) =>
       sql.raw(
-        `case when ${column} is null or ${column} in (select user_id from owners) then 'owner' else 'support' end`,
+        `case when ${login} is null or ${login} in (select user_id from owners) then 'shop' else 'support' end as who,
+          ${staff} as staff_id`,
       );
-    const byStaff = (column: string) =>
-      sql.raw(`case when ${column} = 'support' then 'support' else 'owner' end`);
+    const byStaff = (table: string) =>
+      sql.raw(
+        `case when ${table}.by = 'support' then 'support' else 'shop' end as who, ${table}.staff_id`,
+      );
     const none = (...columns: string[]) =>
       sql.raw(columns.map((c) => `null::${NULLS[c] ?? 'text'} as ${c}`).join(', '));
     switch (source) {
       case 'give_back':
         return {
-          rows: sql`select p.id, p.at, ${byStaff('p.by')} as who, 'give_back' as what, o.id as ref_id,
+          rows: sql`select p.id, p.at, ${byStaff('p')}, 'give_back' as what, o.id as ref_id,
               o.order_no as ref_no, null::text as subject, p.method, p.amount, ${none('before', 'after', 'reason', 'note')}
             from public.order_payments p
             join public.orders o on o.tenant_id = p.tenant_id and o.id = p.order_id
@@ -158,7 +173,7 @@ export class ActivityReader {
         };
       case 'cancelled':
         return {
-          rows: sql`select e.id, e.at, ${byStaff('e.by')} as who, 'cancelled' as what, o.id as ref_id,
+          rows: sql`select e.id, e.at, ${byStaff('e')}, 'cancelled' as what, o.id as ref_id,
               o.order_no as ref_no, null::text as subject, null::text as method,
               coalesce(o.refund_amount, 0) as amount, ${none('before', 'after', 'reason')}, o.cancel_reason as note
             from public.order_events e
@@ -168,7 +183,7 @@ export class ActivityReader {
         };
       case 'photo':
         return {
-          rows: sql`select p.id, p.decided_at as at, ${byLogin('p.decided_by')} as who,
+          rows: sql`select p.id, p.decided_at as at, ${byLogin('p.decided_by', 'p.decided_by_staff')},
               case p.status when 'approved' then 'photo_approved' else 'photo_refused' end as what,
               o.id as ref_id, o.order_no as ref_no, null::text as subject, null::text as method,
               (select m.amount from public.order_payments m where m.proof_id = p.id) as amount,
@@ -179,7 +194,7 @@ export class ActivityReader {
         };
       case 'stamps':
         return {
-          rows: sql`select s.id, s.created_at as at, ${byLogin('s.by_user_id')} as who,
+          rows: sql`select s.id, s.created_at as at, ${byLogin('s.by_user_id', 's.staff_id')},
               case s.kind when 'undone' then 'stamps_undone' when 'used' then 'prize_given' else 'stamps' end as what,
               m.id as ref_id, null::integer as ref_no, m.name as subject, null::text as method, s.delta as amount,
               ${none('before', 'after')}, s.reason_category as reason, s.private_note as note
@@ -190,7 +205,7 @@ export class ActivityReader {
         };
       case 'prize':
         return {
-          rows: sql`select c.id, c.given_at as at, ${byLogin('c.given_by')} as who, 'prize_given' as what,
+          rows: sql`select c.id, c.given_at as at, ${byLogin('c.given_by', 'c.given_by_staff')}, 'prize_given' as what,
               m.id as ref_id, null::integer as ref_no, m.name as subject, ${none('method', 'amount', 'before', 'after', 'reason')},
               c.title as note
             from public.reward_claims c
@@ -201,18 +216,18 @@ export class ActivityReader {
         // Members pasted as one list share one moment: one line that says how many.
         return {
           rows: sql`select (array_agg(c.id order by c.id desc))[1] as id, c.created_at as at,
-              ${byLogin('c.by_user_id')} as who, 'member_changed' as what,
+              ${byLogin('c.by_user_id', 'c.staff_id')}, 'member_changed' as what,
               case when count(*) = 1 then (array_agg(m.id))[1] end as ref_id, null::integer as ref_no,
               case when count(*) = 1 then min(m.name) end as subject, null::text as method,
               count(*)::integer as amount, ${none('before', 'after')}, c.what as reason, null::text as note
             from public.member_changes c
             join public.members m on m.tenant_id = c.tenant_id and m.id = c.member_id
             where c.tenant_id = ${shop} and c.by_kind = 'shop' and c.what <> 'own_pin'
-            group by c.created_at, c.what, c.by_user_id`,
+            group by c.created_at, c.what, c.by_user_id, c.staff_id`,
         };
       case 'log_order':
         return {
-          rows: sql`select l.id, l.at, ${byStaff('l.by')} as who, l.action as what, o.id as ref_id,
+          rows: sql`select l.id, l.at, ${byStaff('l')}, l.action as what, o.id as ref_id,
               o.order_no as ref_no, ${none('subject', 'method', 'amount')}, l.amount_before as before,
               l.amount_after as after, ${none('reason', 'note')}
             from public.shop_log l
@@ -221,20 +236,24 @@ export class ActivityReader {
         };
       case 'log_menu':
       case 'log_account':
+      case 'log_team':
         return {
-          rows: sql`select l.id, l.at, ${byStaff('l.by')} as who, l.action as what, l.item_id as ref_id,
+          rows: sql`select l.id, l.at, ${byStaff('l')}, l.action as what, l.item_id as ref_id,
               null::integer as ref_no, l.subject, ${none('method', 'amount')}, l.amount_before as before,
               l.amount_after as after, ${none('reason', 'note')}
             from public.shop_log l
-            where l.tenant_id = ${shop} and l.action in ${
-              source === 'log_menu'
-                ? sql`('price_changed', 'item_sold_out', 'item_back')`
-                : sql`('account_added', 'account_changed', 'account_removed')`
-            }`,
+            where l.tenant_id = ${shop} and l.action in ${LOG_ACTIONS[source]}`,
         };
     }
   }
 }
+
+const LOG_ACTIONS = {
+  log_menu: sql`('price_changed', 'item_sold_out', 'item_back')`,
+  log_account: sql`('account_added', 'account_changed', 'account_removed')`,
+  log_team: sql`('person_added', 'job_changed', 'person_off', 'person_on', 'pin_new', 'device_added',
+    'device_off', 'limit_changed')`,
+} as const;
 
 const NULLS: Readonly<Record<string, string>> = {
   amount: 'integer',
@@ -243,13 +262,13 @@ const NULLS: Readonly<Record<string, string>> = {
 };
 
 /** The row in the words of the contract; the schema checks every part. */
-function lineOf(row: Row): ActivityLine {
+function lineOf(row: Row, person: StaffFaceData | undefined): ActivityLine {
   const order = { id: row.ref_id, orderNo: row.ref_no };
   const member = row.ref_id === null ? null : { id: row.ref_id, name: row.subject };
   return ActivityLineSchema.parse({
     id: `${row.source}-${row.id}`,
     at: row.at,
-    by: { kind: row.who },
+    by: actorOf(row.who === 'support', person),
     kind: row.what,
     order,
     member,
@@ -263,6 +282,7 @@ function lineOf(row: Row): ActivityLine {
     reason: row.reason,
     what: row.reason,
     note: row.note,
+    limit: row.subject,
   });
 }
 

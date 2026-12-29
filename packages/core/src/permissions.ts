@@ -1,26 +1,42 @@
 // What a route needs (decision T116). Every NestJS route carries @Public() or @Can(one of these); the API
-// checks it after it finds the caller's shop in tenant_members (rule 12: never from the URL or body).
+// checks it after it finds the caller's shop in tenant_members, or in the staff login's own row (T227), never in
+// the URL or body (rule 12). The dashboard hides what a job can't do with the same list; the API always decides.
 import { z } from 'zod';
+import type { StaffRole } from './schemas/enums.js';
 
 export const PERMISSIONS = [
-  // Signed in; no shop needed (my session, sign-up's last step, my shop or null).
+  // Signed in with an email; no shop needed (my session, sign-up's last step, my shop or null).
   'account',
-  // Read the shop's own pages (Home, Orders, Settings, Editor).
+  // Read the owner's own pages (Settings, Plan, Storage, Set up your shop).
   'shop:view',
-  // Change Settings (shop facts, hours, ordering, delivery, payments, storage).
+  // Change Settings (shop facts, hours, ordering, delivery, payments, storage) and the plan.
   'settings:manage',
-  // Change the storefront's look and publish it.
+  // The storefront's look: My App.
   'editor:manage',
   // Upload, list and delete the shop's files.
   'files:manage',
+  // Read the menu, for New order.
+  'menu:view',
   // Change the menu: categories, items, add-ons, variants, samples (launch phase 4, T117).
   'menu:manage',
-  // Run orders: steps, payments, chats, New order and Edit order, booking rules, pause (phase 5, T117).
-  'orders:manage',
-  // Members and the stamp card: the card's settings, counter stamps, prizes, News (phase 6, T117).
+  // Read orders, the calendar, payment photos and chats.
+  'orders:view',
+  // New order, Edit order, steps, payments, give backs and cancels.
+  'orders:sell',
+  // Booking rules and pausing the shop.
+  'orders:rules',
+  // Say yes or no to a payment photo.
+  'payments:check',
+  // Find or add a member, stamps and prizes at the counter.
+  'members:serve',
+  // The card's settings, News, a member's details and PIN, removing a member (phase 6, T117).
   'members:manage',
-  // Activity: who did what, and the money that went out (T226).
+  // Home's totals and Activity: who did what, and the money that went out (T226).
   'sales:view',
+  // People, their PINs, the shop's devices and the cashier's limit (T227).
+  'team:manage',
+  // New order with no internet, on the owner's own phone (T177).
+  'offline:sell',
   // The founder's Super Admin (an app_metadata flag on the account, never a shop role).
   'platform:admin',
 ] as const;
@@ -28,28 +44,48 @@ export const PERMISSIONS = [
 export const PermissionEnum = z.enum(PERMISSIONS);
 export type Permission = z.infer<typeof PermissionEnum>;
 
-// Shop roles mirror the tenant_members.role CHECK. MVP A has owners only; staff come in MVP B.
-export const SHOP_ROLES = ['owner'] as const;
-export const ShopRoleEnum = z.enum(SHOP_ROLES);
-export type ShopRole = z.infer<typeof ShopRoleEnum>;
+const CASHIER = [
+  'menu:view',
+  'orders:view',
+  'orders:sell',
+  'members:serve',
+] as const satisfies readonly Permission[];
 
-const SHOP_PERMISSIONS: Record<ShopRole, readonly Permission[]> = {
+const MANAGER = [
+  ...CASHIER,
+  'payments:check',
+  'sales:view',
+] as const satisfies readonly Permission[];
+
+const JOB_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>> = {
+  cashier: CASHIER,
+  manager: MANAGER,
   owner: [
+    ...MANAGER,
     'account',
     'shop:view',
     'settings:manage',
     'editor:manage',
     'files:manage',
     'menu:manage',
-    'orders:manage',
+    'orders:rules',
     'members:manage',
-    'sales:view',
+    'team:manage',
+    'offline:sell',
   ],
 };
 
-/** True when a shop role may do this. `platform:admin` never comes from a shop role. */
-export function roleAllows(role: ShopRole, permission: Permission): boolean {
-  return SHOP_PERMISSIONS[role].includes(permission);
+/** True when this job may do this. `platform:admin` never comes from a job. */
+export function roleAllows(role: StaffRole, permission: Permission): boolean {
+  return JOB_PERMISSIONS[role].includes(permission);
+}
+
+/**
+ * The job a PIN login works as. An owner who taps their face on the team's tablet gets what a manager gets: four
+ * numbers typed at a counter are easy to see, so Settings, My App, prices, Team and the plan need their email.
+ */
+export function pinRole(role: StaffRole): StaffRole {
+  return role === 'owner' ? 'manager' : role;
 }
 
 /** Permissions that need the caller's shop (everything except `account` and `platform:admin`). */

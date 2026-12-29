@@ -194,6 +194,7 @@ export class OrderSteps {
       .where(and(eq(paymentProofs.orderId, view.id), eq(paymentProofs.status, 'pending')))
       .orderBy(desc(paymentProofs.createdAt))
       .limit(1);
+    const who = this.actors.login();
     if (proof) {
       await this.db.tx
         .update(paymentProofs)
@@ -201,7 +202,8 @@ export class OrderSteps {
           status: approve ? 'approved' : 'rejected',
           rejectReason: approve ? null : reason,
           decidedAt: at,
-          decidedBy: this.db.scope.userId,
+          decidedBy: who.userId,
+          decidedByStaff: who.staffId,
           seenAt: sql`coalesce(${paymentProofs.seenAt}, ${at}::timestamptz)`,
         })
         .where(eq(paymentProofs.id, proof.id));

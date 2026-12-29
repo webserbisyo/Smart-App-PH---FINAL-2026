@@ -128,3 +128,52 @@ export function setSupportCookie(
 export function clearSupportCookie(res: Response, env: ApiEnv): void {
   res.clearCookie(supportCookieName(env), baseOptions(env));
 }
+
+// The team's logins (T227). `sa_device` says this browser is the shop's tablet or someone's work phone;
+// `sa_staff` says who is logged in on it. Each holds the shop's id and a random token: the id only says in which
+// shop to look, and the token must match a row there (RLS keeps the look inside that shop).
+export type StaffCookie = 'device' | 'staff';
+export interface StaffCard {
+  shopId: string;
+  token: string;
+}
+
+const STAFF_CARD = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
+
+function staffCookieName(env: ApiEnv, kind: StaffCookie): string {
+  return `${env === 'development' ? '' : '__Host-'}sa_${kind}`;
+}
+
+export function staffCardText(card: StaffCard): string {
+  return `${card.shopId}.${card.token}`;
+}
+
+export function parseStaffCard(text: string | null): StaffCard | null {
+  const [, shopId, token] = STAFF_CARD.exec(text ?? '') ?? [];
+  return shopId && token ? { shopId, token } : null;
+}
+
+export function readStaffCookie(
+  header: string | undefined,
+  env: ApiEnv,
+  kind: StaffCookie,
+): StaffCard | null {
+  return parseStaffCard(readCookie(header, staffCookieName(env, kind)));
+}
+
+export function setStaffCookie(
+  res: Response,
+  env: ApiEnv,
+  kind: StaffCookie,
+  card: StaffCard,
+  maxAgeMs: number,
+): void {
+  res.cookie(staffCookieName(env, kind), staffCardText(card), {
+    ...baseOptions(env),
+    maxAge: maxAgeMs,
+  });
+}
+
+export function clearStaffCookie(res: Response, env: ApiEnv, kind: StaffCookie): void {
+  res.clearCookie(staffCookieName(env, kind), baseOptions(env));
+}

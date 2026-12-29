@@ -52,20 +52,20 @@ type AdjustBody = Omit<AdjustStampsInput, 'customerId'>;
 const CancelInputSchema = z.object({ reason: ClaimCancelReasonEnum }).strict();
 type CancelInput = z.infer<typeof CancelInputSchema>;
 
-/** api.md "Members (owner)": reads need `shop:view`, every change `members:manage` (phase 6, T117). */
+/** api.md "Members (owner)": what the counter does needs `members:serve`, the card itself `members:manage` (T227). */
 @Controller('owner')
 export class OwnerMembersController {
   constructor(@Inject(OwnerMembersService) private readonly members: OwnerMembersService) {}
 
   @Get('stamp-card')
-  @Can('shop:view')
+  @Can('members:serve')
   getStampCard(): Promise<StampCardSettings> {
     return this.members.getStampCard();
   }
 
   @Post('stamp-card/preview')
   @HttpCode(200)
-  @Can('shop:view')
+  @Can('members:manage')
   previewStampCardChange(
     @Body({ schema: StampCardSettingsSchema }) body: StampCardSettings,
   ): Promise<StampCardImpact> {
@@ -90,32 +90,32 @@ export class OwnerMembersController {
   }
 
   @Get('members/overview')
-  @Can('shop:view')
+  @Can('members:serve')
   getMembersOverview(): Promise<MembersOverview> {
     return this.members.getMembersOverview();
   }
 
   @Get('members/find')
-  @Can('shop:view')
+  @Can('members:serve')
   findMember(@Query({ schema: FindQuerySchema }) query: FindQuery): Promise<FoundMember> {
     return this.members.findMember(query.code);
   }
 
   @Get('members')
-  @Can('shop:view')
+  @Can('members:serve')
   listCustomers(@Query({ schema: ListQuerySchema }) query: ListQuery): Promise<CustomerPage> {
     return this.members.listCustomers({ ...query, stamps: query.stamps ?? null });
   }
 
   @Get('members/:id')
-  @Can('shop:view')
+  @Can('members:serve')
   getMember(@Param('id') id: string): Promise<MemberDetail> {
     return this.members.getMember(id);
   }
 
   @Post('members/:id/stamp')
   @HttpCode(200)
-  @Can('members:manage')
+  @Can('members:serve')
   giveStamp(
     @Param('id') id: string,
     @Body({ schema: TapInputSchema }) body: TapInput,
@@ -125,7 +125,7 @@ export class OwnerMembersController {
 
   @Post('members/:id/undo')
   @HttpCode(200)
-  @Can('members:manage')
+  @Can('members:serve')
   undoChange(
     @Param('id') id: string,
     @Body({ schema: UndoInputSchema }) body: UndoInput,
@@ -135,7 +135,7 @@ export class OwnerMembersController {
 
   @Post('members/:id/adjust')
   @HttpCode(200)
-  @Can('members:manage')
+  @Can('members:serve')
   adjustStamps(
     @Param('id') id: string,
     @Body({ schema: AdjustBodySchema }) body: AdjustBody,
@@ -145,7 +145,7 @@ export class OwnerMembersController {
 
   @Post('members/:id/use-reward')
   @HttpCode(200)
-  @Can('members:manage')
+  @Can('members:serve')
   useReward(
     @Param('id') id: string,
     @Body({ schema: TapInputSchema }) body: TapInput,
@@ -154,7 +154,7 @@ export class OwnerMembersController {
   }
 
   @Put('members/:id/note')
-  @Can('members:manage')
+  @Can('members:serve')
   saveMemberNote(
     @Param('id') id: string,
     @Body({ schema: MemberNoteInputSchema }) body: MemberNoteInput,
@@ -171,21 +171,21 @@ export class OwnerMembersController {
   }
 
   @Get('claims')
-  @Can('shop:view')
+  @Can('members:serve')
   listRewardClaims(): Promise<OwnerClaim[]> {
     return this.members.listRewardClaims();
   }
 
   @Post('claims/:id/give')
   @HttpCode(200)
-  @Can('members:manage')
+  @Can('members:serve')
   giveClaim(@Param('id') id: string): Promise<OwnerClaim> {
     return this.members.giveClaim(id);
   }
 
   @Post('claims/:id/cancel')
   @HttpCode(200)
-  @Can('members:manage')
+  @Can('members:serve')
   cancelClaim(
     @Param('id') id: string,
     @Body({ schema: CancelInputSchema }) body: CancelInput,

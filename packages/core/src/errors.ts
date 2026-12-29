@@ -126,6 +126,17 @@ export const ErrorCode = [
   // A member changing their own mobile or PIN (T217)
   'pin_wrong',
   'confirm_needed',
+  // Staff logins (T227)
+  'staff_limit',
+  'person_name_taken',
+  'person_changed',
+  'staff_pin_wrong',
+  'staff_waiting',
+  'staff_pin_blocked',
+  'device_unlinked',
+  'link_ended',
+  'over_limit',
+  'email_login_needed',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

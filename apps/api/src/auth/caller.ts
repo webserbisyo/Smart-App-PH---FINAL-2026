@@ -1,4 +1,4 @@
-import type { ShopRole } from '@smartapp/core';
+import type { StaffRole } from '@smartapp/core';
 
 /** The signed-in person, from a verified Supabase access token. */
 export interface CallerUser {
@@ -17,10 +17,19 @@ export interface CallerUser {
   codeAt?: number | undefined;
 }
 
-/** The caller's shop, from tenant_members (rule 12: never from the URL or body). */
+/**
+ * The caller's shop, from tenant_members, or from the staff login's own row (rule 12: never from the URL or
+ * body). `role` is what the caller may do: an owner who tapped their face on the team's tablet works as a manager.
+ */
 export interface CallerShop {
   id: string;
-  role: ShopRole;
+  role: StaffRole;
+}
+
+/** A person of the team logged in with their PIN (T227). */
+export interface CallerStaff {
+  id: string;
+  role: StaffRole;
 }
 
 /**
@@ -35,6 +44,7 @@ export interface MemberCaller {
 export interface Caller {
   user: CallerUser | null;
   shop: CallerShop | null;
+  staff: CallerStaff | null;
 }
 
 // Kept beside the request, not on it, so nothing outside these helpers can set it.
@@ -43,7 +53,7 @@ const callers = new WeakMap<object, Caller>();
 export function callerOf(request: object): Caller {
   let caller = callers.get(request);
   if (!caller) {
-    caller = { user: null, shop: null };
+    caller = { user: null, shop: null, staff: null };
     callers.set(request, caller);
   }
   return caller;

@@ -35,6 +35,7 @@ import {
   type Proof,
 } from '@smartapp/core';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { actorOf, StaffFaces } from '../activity/staff-faces.js';
 import { Db } from '../db/db.service.js';
 import {
   itemPhotos,
@@ -121,6 +122,7 @@ export class OrderReader {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(MediaService) private readonly media: MediaService,
+    @Inject(StaffFaces) private readonly faces: StaffFaces,
   ) {}
 
   async byToken(token: string): Promise<OrderView | null> {
@@ -545,6 +547,7 @@ export class OrderReader {
       .from(orderPayments)
       .where(and(eq(orderPayments.tenantId, this.db.shopId), eq(orderPayments.orderId, orderId)))
       .orderBy(asc(orderPayments.at), desc(orderPayments.kind), asc(orderPayments.id));
+    const people = await this.faces.byId(rows.map((r) => r.staffId));
     return rows.map((r) =>
       OrderPaymentSchema.parse({
         id: r.id,
@@ -553,7 +556,7 @@ export class OrderReader {
         method: r.method,
         amount: r.amount,
         at: iso(r.at),
-        by: r.by === 'copied' ? null : { kind: r.by === 'support' ? 'support' : 'owner' },
+        by: r.by === 'copied' ? null : actorOf(r.by === 'support', people.get(r.staffId ?? '')),
         photo: r.proofId !== null,
       }),
     );

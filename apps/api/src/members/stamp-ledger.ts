@@ -8,6 +8,7 @@ import {
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
+import { Actors } from '../activity/actors.js';
 import { Db } from '../db/db.service.js';
 import { stampEntries } from '../db/generated/schema.js';
 
@@ -33,7 +34,8 @@ export interface NewEntry {
   reasonCategory?: ManualReason | null;
   privateNote?: string | null;
   clientKey?: string | null;
-  byUserId?: string | null;
+  // Done by hand at the counter: the entry says who. Stamps an order earns by itself have nobody.
+  byHand?: boolean;
 }
 
 /** What earning a stamp for an order did: the member's balance after it, or why it did not earn. */
@@ -47,7 +49,10 @@ export type EarnResult =
  */
 @Injectable()
 export class StampLedger {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(Actors) private readonly actors: Actors,
+  ) {}
 
   /** The member's balance, with the member row held until the commit. */
   async lock(memberId: string): Promise<number> {
@@ -62,6 +67,7 @@ export class StampLedger {
     const before = balance ?? (await this.lock(entry.memberId));
     const after = before + entry.delta;
     if (after < 0) throw new ApiFailure('stamps_insufficient', 409);
+    const who = entry.byHand ? this.actors.login() : null;
     const [row] = await this.db.tx
       .insert(stampEntries)
       .values({
@@ -75,7 +81,8 @@ export class StampLedger {
         reasonCategory: entry.reasonCategory ?? null,
         privateNote: entry.privateNote ?? null,
         clientKey: entry.clientKey ?? null,
-        byUserId: entry.byUserId ?? null,
+        byUserId: who?.userId ?? null,
+        staffId: who?.staffId ?? null,
       })
       .returning({ id: stampEntries.id });
     if (!row) throw new ApiFailure('unknown', 500);

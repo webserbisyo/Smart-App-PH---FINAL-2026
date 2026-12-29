@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RequestMethod } from '@nestjs/common';
-import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
-import { DiscoveryService, MetadataScanner } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   ArmedDeviceSchema,
+  DeviceLinkSchema,
+  FirstPinSchema,
   OfflineDevicesSchema,
   OwnerOptionGroupSchema,
   OwnerClaimSchema,
   PaymentSchema,
   SaveVariantTemplateResultSchema,
+  TeamSchema,
   UploadResultSchema,
   type OrderPayload,
+  type PersonInput,
   type StampCardSettings,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
@@ -20,6 +21,8 @@ import { z } from 'zod';
 import { Db } from '../../src/db/db.service.js';
 import {
   admin,
+  apiRoutes,
+  callRoute,
   integrationApp,
   latestCode,
   liveShop,
@@ -28,6 +31,7 @@ import {
   ownerWithShop,
   phone,
   PASSWORD,
+  putOnPro,
   signedIn,
   uniqueEmail,
   WEBP,
@@ -43,6 +47,12 @@ type Shop = Awaited<ReturnType<typeof liveShop>>;
 const PlacedSchema = z.object({ orderId: z.string(), orderNo: z.number(), token: z.string() });
 const RoomSchema = z.object({ uploadUrl: z.string(), path: z.string() });
 const IdSchema = z.object({ id: z.string() });
+
+const JEN: PersonInput = {
+  name: 'Jen Flores',
+  role: 'cashier',
+  avatar: { kind: 'initials', theme: 'sky' },
+};
 
 const CARD: StampCardSettings = {
   status: 'on',
@@ -242,6 +252,19 @@ describe('launch guards (T136)', () => {
         ).body,
       ).deviceId;
 
+      await putOnPro(app, b.shopId);
+      ids['team'] = FirstPinSchema.parse(
+        (await b.agent.post('/owner/team').send(JEN).expect(201)).body,
+      ).person.id;
+      ids['teamDevices'] = DeviceLinkSchema.parse(
+        (
+          await b.agent
+            .post('/owner/team/devices/link')
+            .send({ kind: 'own', staffId: ids['team'] })
+            .expect(201)
+        ).body,
+      ).device.id;
+
       for (const [kind, id] of Object.entries(ids)) expect(id, kind).not.toBe('');
       return { shop: b, ids };
     }
@@ -318,6 +341,7 @@ describe('launch guards (T136)', () => {
         'PUT /owner/members/:id/note': { note: 'Mine now' },
         'PUT /owner/members/:id/details': { name: 'Mine now', phone: '09171234567', email: null },
         'POST /owner/claims/:id/cancel': { reason: 'no_show' },
+        'PATCH /owner/team/:id': JEN,
         'PATCH /owner/news/:id': {
           id: null,
           title: 'Mine now',
@@ -333,55 +357,25 @@ describe('launch guards (T136)', () => {
       return bodies[route] ?? {};
     }
 
-    /** Every owner route that names something by id, found by Nest itself so a new one is never missed. */
-    function ownerIdRoutes(): { method: string; path: string }[] {
-      const discovery = app.get(DiscoveryService);
-      const scanner = app.get(MetadataScanner);
-      const found: { method: string; path: string }[] = [];
-      for (const wrapper of discovery.getControllers()) {
-        const instance: unknown = wrapper.instance;
-        if (typeof instance !== 'object' || instance === null) continue;
-        const base: unknown = Reflect.getMetadata(PATH_METADATA, instance.constructor);
-        const proto: object = Object.getPrototypeOf(instance);
-        for (const name of scanner.getAllMethodNames(proto)) {
-          const handler: unknown = Reflect.get(proto, name);
-          if (typeof handler !== 'function') continue;
-          const sub: unknown = Reflect.getMetadata(PATH_METADATA, handler);
-          const verb: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
-          if (typeof sub !== 'string' || typeof verb !== 'number') continue;
-          const path = `/${[base, sub].filter((p) => typeof p === 'string' && p !== '' && p !== '/').join('/')}`;
-          if (!path.startsWith('/owner/') || !path.includes(':')) continue;
-          const method = RequestMethod[verb];
-          if (method) found.push({ method, path });
-        }
-      }
-      return found;
-    }
-
     it("owner A gets Not found on every one of shop B's ids, and B's data stays as it was", async () => {
       const a = await liveShop(app, 'wall-a', { gcash: true });
+      await putOnPro(app, a.shopId);
       const { shop: b, ids } = await fullShop();
       const before = await b.agent.get(`/owner/orders/${ids['orders']}`).expect(200);
 
-      const routes = ownerIdRoutes();
+      const routes = apiRoutes(app).filter(
+        ({ path }) => path.startsWith('/owner/') && path.includes(':'),
+      );
       expect(routes.length).toBeGreaterThan(30);
       const leaks: string[] = [];
       for (const { method, path } of routes) {
-        const kind = path.split('/')[2] ?? '';
+        const [, , area = '', second = ''] = path.split('/');
+        const kind = area === 'team' && second === 'devices' ? 'teamDevices' : area;
         const id = ids[kind];
         expect(id, `no shop B id for ${path}: add one to fullShop()`).toBeDefined();
         const url = path.replace(/:[A-Za-z]+/g, id ?? '');
         const route = `${method} ${path}`;
-        const res =
-          method === 'GET'
-            ? await a.agent.get(url)
-            : method === 'DELETE'
-              ? await a.agent.delete(url)
-              : method === 'PUT'
-                ? await a.agent.put(url).send(bodyFor(route, b))
-                : method === 'PATCH'
-                  ? await a.agent.patch(url).send(bodyFor(route, b))
-                  : await a.agent.post(url).send(bodyFor(route, b));
+        const res = await callRoute(a.agent, method, url, bodyFor(route, b));
         if (res.status !== 404 || res.body.code !== 'not_found') {
           leaks.push(`${route} answered ${res.status} ${String(res.body.code)}`);
         }
@@ -412,6 +406,9 @@ describe('launch guards (T136)', () => {
         (await b.agent.get('/owner/offline/devices').expect(200)).body,
       );
       expect(phones.devices.map((d) => [d.id, d.revokedAt])).toEqual([[ids['offline'], null]]);
+      const team = TeamSchema.parse((await b.agent.get('/owner/team').expect(200)).body);
+      expect(team.people[1]).toMatchObject({ id: ids['team'], pin: 'starter', offAt: null });
+      expect(team.devices.map((d) => d.id)).toEqual([ids['teamDevices']]);
     });
   });
 

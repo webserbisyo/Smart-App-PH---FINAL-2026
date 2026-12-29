@@ -27,6 +27,7 @@ import {
   makeAccount,
   nextPhone,
   phone,
+  putOnPro,
   signedIn,
   uniqueEmail,
   WEBP,
@@ -69,11 +70,7 @@ describe('payments and activity (T226)', () => {
 
   const proShop = async (name: string, options: { gcash?: boolean } = {}): Promise<Shop> => {
     const shop = await liveShop(app, name, options);
-    await asAdmin(async () => {
-      await db.tx.execute(
-        sql`update public.tenants set plan_tier = 'pro', pro_price_monthly = 99900 where id = ${shop.shopId}::uuid`,
-      );
-    });
+    await putOnPro(app, shop.shopId);
     return shop;
   };
 

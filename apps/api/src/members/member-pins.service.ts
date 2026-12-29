@@ -33,7 +33,8 @@ import {
 } from '../db/generated/schema.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { MemberAccounts, type MemberRow } from './member-accounts.js';
-import { PinVault } from './pin-vault.js';
+import { Actors } from '../activity/actors.js';
+import { PinVault } from '../auth/pin-vault.js';
 
 const DAY_MS = 86_400_000;
 // Cards on one shared number that a PIN is checked against; a bigger family uses the member code.
@@ -70,6 +71,7 @@ export class MemberPins {
     @Inject(MemberSessions) private readonly sessions: MemberSessions,
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(ShopReader) private readonly shops: ShopReader,
+    @Inject(Actors) private readonly actors: Actors,
   ) {}
 
   /** Throws when this server has no PIN secret yet: nothing about PINs works without it. */
@@ -306,12 +308,14 @@ export class MemberPins {
   }
 
   async log(memberId: string, what: MemberChange, by: MemberChangeBy): Promise<void> {
+    const who = by === 'shop' ? this.actors.login() : null;
     await this.db.tx.insert(memberChanges).values({
       tenantId: this.db.shopId,
       memberId,
       what,
       byKind: by,
-      byUserId: by === 'shop' ? this.db.scope.userId : null,
+      byUserId: who?.userId ?? null,
+      staffId: who?.staffId ?? null,
     });
   }
 

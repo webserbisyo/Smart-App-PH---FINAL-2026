@@ -13,6 +13,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { Db } from '../db/db.service.js';
 import { orderPayments, orders } from '../db/generated/schema.js';
 import { Actors } from '../activity/actors.js';
+import { GiveBackLimit } from './give-back-limit.js';
 import type { OrderView } from './order-reader.js';
 
 export interface MoneyIn {
@@ -35,6 +36,7 @@ export class OrderMoney {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(Actors) private readonly actors: Actors,
+    @Inject(GiveBackLimit) private readonly limit: GiveBackLimit,
   ) {}
 
   /** The row of money taken as an order was made (New order, a sale made without internet). */
@@ -116,6 +118,7 @@ export class OrderMoney {
     cause: GiveBackCause,
     at?: string,
   ): Promise<void> {
+    await this.limit.check(amount);
     const rows = await this.db.tx
       .select()
       .from(orderPayments)

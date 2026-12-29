@@ -21,19 +21,19 @@ export class OwnerHomeController {
   constructor(@Inject(OwnerHomeService) private readonly home: OwnerHomeService) {}
 
   @Get()
-  @Can('shop:view')
+  @Can('sales:view')
   getHome(): Promise<HomeSummary> {
     return this.home.getHome();
   }
 
   @Get('trends')
-  @Can('shop:view')
+  @Can('sales:view')
   getTrends(@Query({ schema: TrendsQuerySchema }) query: TrendsQuery): Promise<HomeTrends> {
     return this.home.getHomeTrends(query.range);
   }
 
   @Get('period')
-  @Can('shop:view')
+  @Can('sales:view')
   getPeriod(@Query({ schema: PeriodQuerySchema }) query: PeriodQuery): Promise<HomePeriodData> {
     return this.home.getHomePeriod(query.from, query.to);
   }

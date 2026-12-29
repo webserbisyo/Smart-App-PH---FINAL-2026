@@ -1,14 +1,21 @@
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
 import {
+  CashierLimitEnum,
   GiveBackCauseEnum,
   ManualReasonEnum,
   OrderPaymentKindEnum,
   PaymentMethodEnum,
 } from './enums.js';
+import { StaffFaceSchema } from './team.js';
 
-// Who did something in the shop (T226). `support` is Smart App PH in help mode.
-export const ActorSchema = z.object({ kind: z.enum(['owner', 'support']) });
+// Who did something in the shop (T226). `support` is Smart App PH in help mode; `staff` is one of the team (T227),
+// with their name and face as they are now.
+export const ActorSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('owner') }),
+  z.object({ kind: z.literal('support') }),
+  z.object({ kind: z.literal('staff'), person: StaffFaceSchema }),
+]);
 export type Actor = z.infer<typeof ActorSchema>;
 
 // One amount that came in or went back on an order, for the owner's order panel.
@@ -119,6 +126,21 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     kind: z.enum(['account_added', 'account_changed', 'account_removed']),
     subject: z.string().min(1),
   }),
+  // The team (T227): the person's or the device's name.
+  z.object({
+    ...line,
+    kind: z.enum([
+      'person_added',
+      'job_changed',
+      'person_off',
+      'person_on',
+      'pin_new',
+      'device_added',
+      'device_off',
+    ]),
+    subject: z.string().min(1),
+  }),
+  z.object({ ...line, kind: z.literal('limit_changed'), limit: CashierLimitEnum }),
 ]);
 export type ActivityLine = z.infer<typeof ActivityLineSchema>;
 export type ActivityKind = ActivityLine['kind'];

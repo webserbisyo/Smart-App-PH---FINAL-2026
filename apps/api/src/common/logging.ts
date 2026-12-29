@@ -77,6 +77,7 @@ export function requestProps(req: IncomingMessage): Record<string, string> {
   const caller = callerOf(req);
   if (caller.shop) props['shopId'] = caller.shop.id;
   if (caller.user) props['userId'] = caller.user.id;
+  if (caller.staff) props['staffId'] = caller.staff.id;
   const slug = slugOf(req);
   if (slug) props['shopSlug'] = slug;
   if (Reflect.get(req, 'route') !== undefined) props['route'] = routeOf(req);

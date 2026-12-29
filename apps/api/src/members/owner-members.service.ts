@@ -55,6 +55,7 @@ import {
 } from '@smartapp/core';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
+import { Actors } from '../activity/actors.js';
 import { Db } from '../db/db.service.js';
 import { members, rewardClaims, stampCards, stampEntries } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
@@ -97,7 +98,8 @@ interface Entry {
   privateNote: string | null;
   orderNo: number | null;
   undoesId: string | null;
-  byUserId: string | null;
+  // Done at the counter, by the owner or one of the team.
+  byHand: boolean;
   clientKey: string | null;
   claimId: string | null;
   at: string;
@@ -126,6 +128,7 @@ export class OwnerMembersService {
     @Inject(MemberPins) private readonly pins: MemberPins,
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly pages: StorefrontCache,
+    @Inject(Actors) private readonly actors: Actors,
   ) {}
 
   // ---- The stamp card --------------------------------------------------------------------------
@@ -397,7 +400,7 @@ export class OwnerMembersService {
         delta: 1,
         reasonCategory: 'counter_purchase',
         clientKey,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -413,7 +416,7 @@ export class OwnerMembersService {
     if (!entry) throw notFound();
     const undone = entries.some((e) => e.undoesId === entry.id);
     const undoable =
-      entry.byUserId !== null &&
+      entry.byHand &&
       !undone &&
       (entry.kind === 'given' || entry.kind === 'used' || entry.kind === 'claimed');
     if (!undoable || !canUndo(entry.at, new Date())) throw new ApiFailure('undo_expired', 409);
@@ -421,7 +424,7 @@ export class OwnerMembersService {
     if (entry.kind === 'claimed' && entry.claimId) {
       await this.db.tx
         .update(rewardClaims)
-        .set({ status: 'cancelled', cancelReason: 'other', givenAt: null, givenBy: null })
+        .set({ status: 'cancelled', cancelReason: 'other', givenAt: null, givenBy: null, givenByStaff: null })
         .where(and(eq(rewardClaims.tenantId, this.db.shopId), eq(rewardClaims.id, entry.claimId)));
       await this.db.tx.execute(sql`select private.give_back_prize()`);
     }
@@ -431,7 +434,7 @@ export class OwnerMembersService {
         kind: 'undone',
         delta: -entry.delta,
         undoesId: entry.id,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -454,7 +457,7 @@ export class OwnerMembersService {
         delta: input.delta,
         reasonCategory: input.reason,
         privateNote: note,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -484,6 +487,7 @@ export class OwnerMembersService {
       );
       if (took.rows[0]?.ok !== true) throw new ApiFailure('reward_all_claimed', 409);
       const at = new Date().toISOString();
+      const who = this.actors.login();
       const [claim] = await this.db.tx
         .insert(rewardClaims)
         .values({
@@ -493,7 +497,8 @@ export class OwnerMembersService {
           status: 'given',
           title: card.reward.title,
           givenAt: at,
-          givenBy: this.db.scope.userId,
+          givenBy: who.userId,
+          givenByStaff: who.staffId,
         })
         .returning({ id: rewardClaims.id });
       claimId = claim?.id ?? null;
@@ -505,7 +510,7 @@ export class OwnerMembersService {
         delta: -goal,
         claimId,
         clientKey,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -560,9 +565,15 @@ export class OwnerMembersService {
 
   async giveClaim(claimId: string): Promise<OwnerClaim> {
     const claim = await this.lockClaim(claimId);
+    const who = this.actors.login();
     await this.db.tx
       .update(rewardClaims)
-      .set({ status: 'given', givenAt: new Date().toISOString(), givenBy: this.db.scope.userId })
+      .set({
+        status: 'given',
+        givenAt: new Date().toISOString(),
+        givenBy: who.userId,
+        givenByStaff: who.staffId,
+      })
       .where(and(eq(rewardClaims.tenantId, this.db.shopId), eq(rewardClaims.id, claim.id)));
     return this.claimById(claim.id);
   }
@@ -586,7 +597,7 @@ export class OwnerMembersService {
           kind: 'returned',
           delta: back,
           claimId: claim.id,
-          byUserId: this.db.scope.userId,
+          byHand: true,
         },
         balance,
       );
@@ -814,13 +825,13 @@ export class OwnerMembersService {
       private_note: string | null;
       order_no: number | null;
       undoes_id: string | null;
-      by_user_id: string | null;
+      by_hand: boolean;
       client_key: string | null;
       claim_id: string | null;
       created_at: string;
     }>(sql`
       select e.id, e.kind, e.delta, e.reason_category, e.private_note, o.order_no, e.undoes_id,
-        e.by_user_id, e.client_key, e.claim_id, e.created_at
+        num_nonnulls(e.by_user_id, e.staff_id) > 0 as by_hand, e.client_key, e.claim_id, e.created_at
       from public.stamp_entries e
       left join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
       where e.tenant_id = ${this.db.shopId} and e.member_id = ${memberId}::uuid
@@ -833,7 +844,7 @@ export class OwnerMembersService {
       privateNote: e.private_note,
       orderNo: e.order_no === null ? null : num(e.order_no),
       undoesId: e.undoes_id,
-      byUserId: e.by_user_id,
+      byHand: e.by_hand,
       clientKey: e.client_key,
       claimId: e.claim_id,
       at: iso(e.created_at) ?? '',
@@ -1078,7 +1089,7 @@ function counterEntries(entries: readonly Entry[]): CounterEntry[] {
   return entries.map((e) => ({
     kind: LedgerKindEnum.parse(e.kind),
     at: e.at,
-    byOwner: e.byUserId !== null,
+    byOwner: e.byHand,
     undone: e.kind === 'undone' || undone.has(e.id),
     reasonCategory: e.reasonCategory,
   }));
@@ -1096,7 +1107,7 @@ function ownerLedger(entries: readonly Entry[]): OwnerLedgerEntry[] {
       orderNo: e.orderNo,
       at: e.at,
       note: e.privateNote ? e.privateNote.slice(0, 120) : null,
-      byOwner: e.byUserId !== null,
+      byOwner: e.byHand,
       undone: e.kind === 'undone' || undone.has(e.id),
     };
   });

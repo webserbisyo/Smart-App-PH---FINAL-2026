@@ -91,7 +91,7 @@ select set_config('app.tenant_id', 'aaaaaaaa-1111-0000-0000-000000000000', true)
 select isnt(private.owner_staff_id(), null, 'the owner gets a row the first time it is needed');
 select is(private.owner_staff_id(), (select id from public.staff), 'and keeps it');
 select throws_ok($$ insert into public.staff (tenant_id) values ('aaaaaaaa-1111-0000-0000-000000000000') $$,
-  '42501', NULL, 'the app does not add people here');
+  '23505', NULL, 'a shop never has two owners');
 reset role;
 select throws_ok($$ insert into public.staff (tenant_id) values ('aaaaaaaa-1111-0000-0000-000000000000') $$,
   '23505', NULL, 'one owner for each shop');

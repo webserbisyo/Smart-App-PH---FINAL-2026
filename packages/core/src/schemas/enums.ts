@@ -98,12 +98,41 @@ export const SHOP_LOG_ACTIONS = [
   'account_added',
   'account_changed',
   'account_removed',
+  // The team (T227): the tables only know how things are now.
+  'person_added',
+  'job_changed',
+  'person_off',
+  'person_on',
+  'pin_new',
+  'device_added',
+  'device_off',
+  'limit_changed',
 ] as const;
 export const ShopLogActionEnum = z.enum(SHOP_LOG_ACTIONS);
 export type ShopLogAction = z.infer<typeof ShopLogActionEnum>;
 
+// The people of a shop (T227). The owner logs in with an email; everyone else with their face and a PIN.
+export const STAFF_ROLES = ['owner', 'manager', 'cashier'] as const;
+export const StaffRoleEnum = z.enum(STAFF_ROLES);
+export type StaffRole = z.infer<typeof StaffRoleEnum>;
+
+// The jobs an owner can give.
+export const STAFF_JOBS = ['cashier', 'manager'] as const satisfies readonly StaffRole[];
+export const StaffJobEnum = z.enum(STAFF_JOBS);
+export type StaffJob = z.infer<typeof StaffJobEnum>;
+
+// A tablet or laptop the team shares, or one person's own phone (T227).
+export const SHOP_DEVICE_KINDS = ['shared', 'own'] as const;
+export const ShopDeviceKindEnum = z.enum(SHOP_DEVICE_KINDS);
+export type ShopDeviceKind = z.infer<typeof ShopDeviceKindEnum>;
+
+// How much money a cashier may give back alone (T227); the amounts are in rules/team.ts.
+export const CASHIER_LIMITS = ['ask', 'small', 'big', 'open'] as const;
+export const CashierLimitEnum = z.enum(CASHIER_LIMITS);
+export type CashierLimit = z.infer<typeof CashierLimitEnum>;
+
 // The kinds of the Activity page's filter (T226).
-export const ACTIVITY_GROUPS = ['all', 'money', 'orders', 'members', 'menu'] as const;
+export const ACTIVITY_GROUPS = ['all', 'money', 'orders', 'members', 'menu', 'team'] as const;
 export const ActivityGroupEnum = z.enum(ACTIVITY_GROUPS);
 export type ActivityGroup = z.infer<typeof ActivityGroupEnum>;
 

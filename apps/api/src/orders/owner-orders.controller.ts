@@ -125,7 +125,8 @@ const ScheduleInputSchema = z
 type ScheduleInput = z.infer<typeof ScheduleInputSchema>;
 
 /**
- * api.md "Orders (owner)" (launch phase 5, T117). Reads need `shop:view`, changes `orders:manage`. An id
+ * api.md "Orders (owner)" (launch phase 5, T117). Reads need `orders:view`, the counter's work `orders:sell`,
+ * a payment photo `payments:check`, booking rules and pausing `orders:rules` (T227). An id
  * from another shop, or not an id at all, is Not found (rule 12).
  */
 @Controller('owner')
@@ -137,7 +138,7 @@ export class OwnerOrdersController {
   ) {}
 
   @Get('orders')
-  @Can('shop:view')
+  @Can('orders:view')
   listOrders(@Query({ schema: ListQuerySchema }) query: ListQuery): Promise<BoardOrder[]> {
     return this.orders.listOrders(
       query.open === 'true'
@@ -149,7 +150,7 @@ export class OwnerOrdersController {
   }
 
   @Get('orders/scheduled')
-  @Can('shop:view')
+  @Can('orders:view')
   listScheduled(
     @Query({ schema: RangeQuerySchema }) query: RangeQuery,
   ): Promise<{ orders: BoardOrder[]; days: DayLoad[] }> {
@@ -157,28 +158,28 @@ export class OwnerOrdersController {
   }
 
   @Get('orders/find')
-  @Can('shop:view')
+  @Can('orders:view')
   findOrder(@Query({ schema: FindQuerySchema }) query: FindQuery): Promise<BoardOrder[]> {
     return this.orders.findOrder(query.code);
   }
 
   @Post('orders/quote')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   quoteOwnerOrder(@Body({ schema: QuoteInputSchema }) body: QuoteInput): Promise<Quote> {
     return this.orders.quoteOwnerOrder(body.payload, body.orderId);
   }
 
   @Post('orders/schedule')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   getOwnerSchedule(@Body({ schema: ScheduleInputSchema }) body: ScheduleInput): Promise<Schedule> {
     return this.orders.getOwnerSchedule(body.lines, body.orderId);
   }
 
   @Post('orders')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   createOwnerOrder(
     @Body({ schema: CreateOwnerOrderInputSchema }) body: CreateOwnerOrderInput,
   ): Promise<OwnerOrderCreated> {
@@ -186,13 +187,13 @@ export class OwnerOrdersController {
   }
 
   @Get('orders/:id')
-  @Can('shop:view')
+  @Can('orders:view')
   async getOrderDetail(@Param('id') id: string): Promise<OwnerOrder> {
     return this.reader.owner(await this.orders.getOrderDetail(id));
   }
 
   @Put('orders/:id')
-  @Can('orders:manage')
+  @Can('orders:sell')
   async editOrder(
     @Param('id') id: string,
     @Body({ schema: EditOrderInputSchema }) body: EditOrderInput,
@@ -202,26 +203,26 @@ export class OwnerOrdersController {
 
   @Post('orders/:id/seen')
   @HttpCode(200)
-  @Can('shop:view')
+  @Can('orders:view')
   markSeen(@Param('id') id: string): Promise<BoardOrder> {
     return this.orders.markSeen(id);
   }
 
   @Get('proofs')
-  @Can('shop:view')
+  @Can('orders:view')
   getProofUrl(@Query({ schema: ProofQuerySchema }) query: ProofQuery): Promise<{ url: string }> {
     return this.orders.getProofUrl(query.path);
   }
 
   @Get('chats')
-  @Can('shop:view')
+  @Can('orders:view')
   listChats(): Promise<ChatSummary[]> {
     return this.orders.listChats();
   }
 
   @Post('chats/:orderId/seen')
   @HttpCode(200)
-  @Can('shop:view')
+  @Can('orders:view')
   markChatSeen(@Param('orderId') orderId: string): Promise<ChatSummary> {
     return this.orders.markChatSeen(orderId);
   }
@@ -229,7 +230,7 @@ export class OwnerOrdersController {
   // The id is the order's: its waiting photo is the one answered.
   @Post('payments/:id/review')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('payments:check')
   reviewPayment(
     @Param('id') id: string,
     @Body({ schema: ReviewInputSchema }) body: ReviewInput,
@@ -239,7 +240,7 @@ export class OwnerOrdersController {
 
   @Post('orders/:id/payments')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   recordPayment(
     @Param('id') id: string,
     @Body({ schema: RecordPaymentInputSchema }) body: RecordPaymentInput,
@@ -249,14 +250,14 @@ export class OwnerOrdersController {
 
   @Post('orders/:id/payments/give-back')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   recordGiveBack(@Param('id') id: string): Promise<Payment> {
     return this.steps.recordGiveBack(id);
   }
 
   @Post('orders/:id/advance')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   async advanceOrder(
     @Param('id') id: string,
     @Body({ schema: AdvanceInputSchema }) body: AdvanceInput,
@@ -266,20 +267,20 @@ export class OwnerOrdersController {
 
   @Post('orders/:id/recall')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   async recallOrder(@Param('id') id: string): Promise<OwnerOrder> {
     return this.reader.owner(await this.steps.recall(id));
   }
 
   @Get('orders/:id/schedule')
-  @Can('shop:view')
+  @Can('orders:view')
   getRescheduleSchedule(@Param('id') id: string): Promise<Schedule> {
     return this.orders.getRescheduleSchedule(id);
   }
 
   @Post('orders/:id/reschedule')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   async rescheduleOrder(
     @Param('id') id: string,
     @Body({ schema: RescheduleInputSchema }) body: RescheduleInput,
@@ -290,7 +291,7 @@ export class OwnerOrdersController {
   }
 
   @Patch('orders/:id/note')
-  @Can('orders:manage')
+  @Can('orders:sell')
   async saveOwnerNote(
     @Param('id') id: string,
     @Body({ schema: NoteInputSchema }) body: NoteInput,
@@ -300,7 +301,7 @@ export class OwnerOrdersController {
 
   @Post('orders/:id/cancel')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:sell')
   async cancelOrder(
     @Param('id') id: string,
     @Body({ schema: CancelInputSchema }) body: CancelInput,
@@ -309,7 +310,7 @@ export class OwnerOrdersController {
   }
 
   @Patch('orders/:id/delivery')
-  @Can('orders:manage')
+  @Can('orders:sell')
   async saveDeliveryInfo(
     @Param('id') id: string,
     @Body({ schema: DeliveryInputSchema }) body: DeliveryInput,
@@ -318,13 +319,13 @@ export class OwnerOrdersController {
   }
 
   @Get('booking-rules')
-  @Can('shop:view')
+  @Can('orders:view')
   getBookingRules(): Promise<BookingRules> {
     return this.orders.getBookingRules();
   }
 
   @Put('booking-rules')
-  @Can('orders:manage')
+  @Can('orders:rules')
   saveBookingRules(
     @Body({ schema: BookingRulesSchema }) body: BookingRules,
   ): Promise<BookingRules> {
@@ -333,7 +334,7 @@ export class OwnerOrdersController {
 
   @Post('pause')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('orders:rules')
   setPause(@Body({ schema: PauseInputSchema }) body: PauseInput): Promise<OpenState> {
     return this.orders.setPause(body.mode);
   }

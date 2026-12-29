@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { MemberAccounts } from '../members/member-accounts.js';
 import { MemberPins } from '../members/member-pins.service.js';
-import { PinVault } from '../members/pin-vault.js';
 import { StampLedger } from '../members/stamp-ledger.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { ShopReader } from '../public/shop-reader.js';
+import { GiveBackLimit } from './give-back-limit.js';
 import { OrderBook } from './order-book.js';
 import { OrderJobs } from './order-jobs.js';
 import { OrderMoney } from './order-money.js';
@@ -26,12 +26,12 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OrderBook,
     OrderReader,
     OrderMoney,
+    GiveBackLimit,
     OrderSteps,
     OwnerOrdersService,
     OrderJobs,
     MemberAccounts,
     MemberPins,
-    PinVault,
     StampLedger,
   ],
   exports: [

@@ -13,12 +13,17 @@ import type { CallerUser, MemberCaller } from './caller.js';
 import {
   clearCardCookie,
   clearSessionCookies,
+  clearStaffCookie,
   cookieNames,
   readCardCookies,
   readCookie,
+  readStaffCookie,
   setCardCookie,
   setSessionCookies,
+  setStaffCookie,
   type SessionAudience,
+  type StaffCard,
+  type StaffCookie,
 } from './session-cookies.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -127,6 +132,20 @@ export class SessionService {
 
   endCards(req: Request, res: Response): void {
     for (const shopId of this.cards(req).keys()) clearCardCookie(res, this.env, shopId);
+  }
+
+  // ---- The team's tablet and phones (T227) ----
+
+  staffCard(req: Request, kind: StaffCookie): StaffCard | null {
+    return readStaffCookie(req.headers.cookie, this.env, kind);
+  }
+
+  startStaff(res: Response, kind: StaffCookie, card: StaffCard, maxAgeMs: number): void {
+    setStaffCookie(res, this.env, kind, card, maxAgeMs);
+  }
+
+  endStaff(res: Response, kind: StaffCookie): void {
+    clearStaffCookie(res, this.env, kind);
   }
 
   memberAccessToken(req: Request): string | null {

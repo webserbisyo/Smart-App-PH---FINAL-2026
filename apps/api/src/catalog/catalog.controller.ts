@@ -59,7 +59,7 @@ export class CatalogController {
   ) {}
 
   @Get('categories')
-  @Can('shop:view')
+  @Can('menu:view')
   listCategories(): Promise<Category[]> {
     return this.reader.listCategories();
   }
@@ -87,7 +87,7 @@ export class CatalogController {
   }
 
   @Get('items')
-  @Can('shop:view')
+  @Can('menu:view')
   listItems(): Promise<OwnerItem[]> {
     return this.reader.listItems();
   }
@@ -143,7 +143,7 @@ export class CatalogController {
   }
 
   @Get('option-groups')
-  @Can('shop:view')
+  @Can('menu:view')
   listOptionGroups(): Promise<OwnerOptionGroup[]> {
     return this.reader.listOptionGroups();
   }
@@ -173,7 +173,7 @@ export class CatalogController {
   }
 
   @Get('variant-templates')
-  @Can('shop:view')
+  @Can('menu:view')
   listVariantTemplates(): Promise<OwnerVariantTemplate[]> {
     return this.reader.listTemplates();
   }
