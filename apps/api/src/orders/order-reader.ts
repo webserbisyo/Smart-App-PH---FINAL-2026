@@ -8,6 +8,7 @@ import {
   ChatSummarySchema,
   chatLock,
   defaultMemberPicture,
+  discountLabel,
   formatPeso,
   isTransfer,
   lastLine,
@@ -27,6 +28,7 @@ import {
   words,
   type BoardOrder,
   type ChatSummary,
+  type OrderDiscount,
   type OrderMessage,
   type OrderReceipt,
   type OrderRow,
@@ -58,6 +60,7 @@ import {
   tenants,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
+import { OrderDiscounts, shownCards, type Given } from './order-discounts.js';
 import { OrderReturns, type SoldLine } from './order-returns.js';
 
 // A size or add-on removed from the menu after the sale (X1): the line keeps its words, the link is gone.
@@ -79,6 +82,8 @@ export interface OrderView {
   photos: Map<string, string>;
   // The receipt's lines as the money rules read them, in the same order (T230).
   lines: SoldLine[];
+  // The discount given at the counter: a part of the row's `discount`; the rest is the member's prize (T231).
+  given: Given | null;
 }
 
 function iso(value: string): string;
@@ -130,6 +135,7 @@ export class OrderReader {
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StaffFaces) private readonly faces: StaffFaces,
     @Inject(OrderReturns) private readonly returns: OrderReturns,
+    @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
   ) {}
 
   async byToken(token: string): Promise<OrderView | null> {
@@ -285,27 +291,14 @@ export class OrderReader {
     const balanceOf = new Map(balances.map((b) => [b.memberId, Number(b.n)]));
 
     // The first photo of each ordered item, for the ticket's photo stack and My orders.
-    const itemIds = [...new Set(lineRows.map((l) => l.itemId))];
-    const photoRows =
-      itemIds.length === 0
-        ? []
-        : await tx
-            .select({ itemId: itemPhotos.itemId, bucket: mediaFiles.bucket, path: mediaFiles.path })
-            .from(itemPhotos)
-            .innerJoin(mediaFiles, eq(mediaFiles.id, itemPhotos.mediaId))
-            .where(and(eq(itemPhotos.tenantId, shopId), inArray(itemPhotos.itemId, itemIds)))
-            .orderBy(asc(itemPhotos.itemId), asc(itemPhotos.sort));
-    const photos = new Map<string, string>();
-    for (const p of photoRows) {
-      if (photos.has(p.itemId)) continue;
-      const ref = this.media.refFor(p.bucket, p.path);
-      if (ref) photos.set(p.itemId, ref);
-    }
+    const photos = await this.photosOf(lineRows.map((l) => l.itemId));
 
     // Only an order that is over can have money that went back later.
     const told = await this.returns.told(
       rows.filter((r) => r.status === 'completed' || r.status === 'cancelled').map((r) => r.id),
     );
+
+    const givenOf = await this.discounts.on(rows.filter((r) => r.discount > 0).map((r) => r.id));
 
     const linesOf = groupBy(lineRows, (l) => l.orderId);
     const optionsOf = groupBy(optionRows, (o) => o.lineId);
@@ -420,6 +413,7 @@ export class OrderReader {
       const account = row.paymentAccountId ? accountOf.get(row.paymentAccountId) : undefined;
       const method = PaymentMethodEnum.parse(row.paymentMethod);
       const rating = ratingOf.get(row.id);
+      const given = givenOf.get(row.id) ?? null;
       const receipt = OrderReceiptSchema.parse({
         slug,
         orderNo: row.orderNo,
@@ -449,6 +443,13 @@ export class OrderReader {
         balanceMethod: row.balanceMethod,
         returnedAmount: row.returnedAmount,
         rewardTitle: row.rewardTitle,
+        discountLabel:
+          given?.kind === 'cards'
+            ? discountLabel(
+                given.cards.map((c) => c.kind),
+                row.discount - given.amount,
+              )
+            : null,
         payment: isTransfer(method)
           ? {
               method,
@@ -512,8 +513,28 @@ export class OrderReader {
           lineTotal: l.lineTotal,
           isReward: l.isReward,
         })),
+        given,
       };
     });
+  }
+
+  /** The first photo of each of these items. */
+  async photosOf(items: readonly string[]): Promise<Map<string, string>> {
+    const photos = new Map<string, string>();
+    const ids = [...new Set(items)];
+    if (ids.length === 0) return photos;
+    const rows = await this.db.tx
+      .select({ itemId: itemPhotos.itemId, bucket: mediaFiles.bucket, path: mediaFiles.path })
+      .from(itemPhotos)
+      .innerJoin(mediaFiles, eq(mediaFiles.id, itemPhotos.mediaId))
+      .where(and(eq(itemPhotos.tenantId, this.db.shopId), inArray(itemPhotos.itemId, ids)))
+      .orderBy(asc(itemPhotos.itemId), asc(itemPhotos.sort));
+    for (const p of rows) {
+      if (photos.has(p.itemId)) continue;
+      const ref = this.media.refFor(p.bucket, p.path);
+      if (ref) photos.set(p.itemId, ref);
+    }
+    return photos;
   }
 
   board(view: OrderView): BoardOrder {
@@ -626,6 +647,7 @@ export class OrderReader {
       payments: await this.payments(view),
       promises: await this.returns.promises(view.id, view.photos),
       askId: await this.openAsk(view.id),
+      given: await this.given(view.given),
       offline:
         row.origin === 'offline'
           ? {
@@ -639,6 +661,32 @@ export class OrderReader {
             }
           : null,
     });
+  }
+
+  /** The discount given at the counter, by whom and with whose yes (T231). Never a whole card number. */
+  private async given(given: Given | null): Promise<OrderDiscount | null> {
+    if (given === null) return null;
+    const boss = given.kind === 'pesos' ? (given.yes?.by ?? null) : null;
+    const people = await this.faces.byId([given.staffId, boss]);
+    const base = {
+      amount: given.amount,
+      at: iso(given.at),
+      by: actorOf(false, people.get(given.staffId)),
+    };
+    return given.kind === 'cards'
+      ? {
+          ...base,
+          kind: 'cards',
+          percent: given.percent,
+          people: given.people,
+          cards: shownCards(given.cards),
+        }
+      : {
+          ...base,
+          kind: 'pesos',
+          why: given.why,
+          yes: boss === null ? null : actorOf(false, people.get(boss)),
+        };
   }
 
   /** The question this person is waiting on, or has a yes for, so the screen goes on after a reload (T230). */

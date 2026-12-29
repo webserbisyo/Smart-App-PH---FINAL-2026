@@ -25,12 +25,49 @@ import {
 import { authUsers } from 'drizzle-orm/supabase';
 import { sql } from 'drizzle-orm';
 
+export const askLines = pgTable(
+  'ask_lines',
+  {
+    askId: uuid('ask_id').notNull(),
+    sort: smallint().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    itemId: uuid('item_id'),
+    name: text().notNull(),
+    qty: integer().notNull(),
+  },
+  (table) => [
+    check('ask_lines_name_check', sql`(char_length(name) >= 1) AND (char_length(name) <= 200)`),
+    check('ask_lines_qty_check', sql`(qty >= 1) AND (qty <= 99)`),
+    check('ask_lines_sort_check', sql`(sort >= 0) AND (sort <= 49)`),
+    foreignKey({
+      columns: [table.askId, table.tenantId],
+      foreignColumns: [asks.id, asks.tenantId],
+      name: 'ask_lines_tenant_id_ask_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.itemId, table.tenantId],
+      foreignColumns: [items.id, items.tenantId],
+      name: 'ask_lines_tenant_id_item_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'ask_lines_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('ask_lines_item')
+      .using('btree', table.itemId.asc().nullsLast())
+      .where(sql`(item_id IS NOT NULL)`),
+    index('ask_lines_tenant').using('btree', table.tenantId.asc().nullsLast()),
+    primaryKey({ columns: [table.askId, table.sort], name: 'ask_lines_pkey' }),
+  ],
+);
+
 export const asks = pgTable(
   'asks',
   {
     id: uuid().defaultRandom().primaryKey().notNull(),
     tenantId: uuid('tenant_id').notNull(),
-    orderId: uuid('order_id').notNull(),
+    orderId: uuid('order_id'),
     cause: text().notNull(),
     amount: integer().notNull(),
     returnId: uuid('return_id'),
@@ -46,11 +83,14 @@ export const asks = pgTable(
     usedAt: timestamp('used_at', { withTimezone: true, mode: 'string' }),
     promisedAt: timestamp('promised_at', { withTimezone: true, mode: 'string' }),
     sendTo: text('send_to'),
+    why: text(),
+    basketTotal: integer('basket_total'),
+    memberId: uuid('member_id'),
   },
   (table) => [
     check(
       'asks_about',
-      sql`((cause = 'returned'::text) = (return_id IS NOT NULL)) AND ((cause = 'returned'::text) = (method IS NOT NULL)) AND ((cause = 'cancelled'::text) = (reason IS NOT NULL))`,
+      sql`((cause = 'returned'::text) = (return_id IS NOT NULL)) AND ((cause = 'returned'::text) = (method IS NOT NULL)) AND ((cause = 'cancelled'::text) = (reason IS NOT NULL)) AND ((cause = 'discount'::text) = (why IS NOT NULL))`,
     ),
     check('asks_amount_check', sql`amount > 0`),
     check(
@@ -58,8 +98,12 @@ export const asks = pgTable(
       sql`((state = ANY (ARRAY['yes'::text, 'no'::text])) = (answered_by IS NOT NULL)) AND ((answered_by IS NULL) = (answered_at IS NULL)) AND ((answered_by IS NULL) = (way IS NULL)) AND ((reply IS NULL) OR (state = 'no'::text))`,
     ),
     check(
+      'asks_basket',
+      sql`((cause = 'discount'::text) = (basket_total IS NOT NULL)) AND ((basket_total IS NULL) OR (basket_total >= amount)) AND ((member_id IS NULL) OR (cause = 'discount'::text)) AND ((order_id IS NOT NULL) OR ((cause = 'discount'::text) AND (used_at IS NULL)))`,
+    ),
+    check(
       'asks_cause_check',
-      sql`cause = ANY (ARRAY['returned'::text, 'smaller_order'::text, 'cancelled'::text])`,
+      sql`cause = ANY (ARRAY['returned'::text, 'smaller_order'::text, 'cancelled'::text, 'discount'::text])`,
     ),
     check(
       'asks_method_check',
@@ -82,6 +126,10 @@ export const asks = pgTable(
     check('asks_two_people', sql`answered_by <> asked_by`),
     check('asks_used', sql`(used_at IS NULL) OR (state = 'yes'::text)`),
     check('asks_way_check', sql`way = ANY (ARRAY['login'::text, 'pin'::text])`),
+    check(
+      'asks_why_check',
+      sql`why = ANY (ARRAY['suki'::text, 'many'::text, 'flaw'::text, 'sorry'::text])`,
+    ),
     foreignKey({
       columns: [table.answeredBy, table.tenantId],
       foreignColumns: [staff.id, staff.tenantId],
@@ -92,6 +140,11 @@ export const asks = pgTable(
       foreignColumns: [staff.id, staff.tenantId],
       name: 'asks_tenant_id_asked_by_fkey',
     }),
+    foreignKey({
+      columns: [table.memberId, table.tenantId],
+      foreignColumns: [members.id, members.tenantId],
+      name: 'asks_member_fk',
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.orderId, table.returnId],
       foreignColumns: [orderReturns.id, orderReturns.orderId],
@@ -111,6 +164,9 @@ export const asks = pgTable(
       .using('btree', table.answeredBy.asc().nullsLast())
       .where(sql`(answered_by IS NOT NULL)`),
     index('asks_asked_by').using('btree', table.askedBy.asc().nullsLast()),
+    index('asks_member')
+      .using('btree', table.memberId.asc().nullsLast())
+      .where(sql`(member_id IS NOT NULL)`),
     index('asks_order').using('btree', table.orderId.asc().nullsLast()),
     index('asks_tenant').using(
       'btree',
@@ -123,6 +179,9 @@ export const asks = pgTable(
     unique('asks_id_return_id_key').on(table.id, table.returnId),
     unique('asks_order_id_id_key').on(table.id, table.orderId),
     unique('asks_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('asks_one_waiting_basket')
+      .using('btree', table.askedBy.asc().nullsLast())
+      .where(sql`((state = 'waiting'::text) AND (order_id IS NULL))`),
     uniqueIndex('asks_one_waiting')
       .using('btree', table.orderId.asc().nullsLast())
       .where(sql`((state = 'waiting'::text) AND (promised_at IS NULL))`),
@@ -1417,6 +1476,131 @@ export const orderCounters = pgTable(
       name: 'order_counters_tenant_id_fkey',
     }).onDelete('cascade'),
     primaryKey({ columns: [table.businessDate, table.tenantId], name: 'order_counters_pkey' }),
+  ],
+);
+
+export const orderDiscountCards = pgTable(
+  'order_discount_cards',
+  {
+    discountId: uuid('discount_id').notNull(),
+    kind: text().notNull(),
+    idNo: text('id_no').notNull(),
+    name: text().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+  },
+  (table) => [
+    check('order_discount_cards_id_no_check', sql`id_no ~ '^[A-Z0-9-]{3,30}$'::text`),
+    check('order_discount_cards_kind_check', sql`kind = ANY (ARRAY['senior'::text, 'pwd'::text])`),
+    check(
+      'order_discount_cards_name_check',
+      sql`(char_length(name) >= 1) AND (char_length(name) <= 80)`,
+    ),
+    foreignKey({
+      columns: [table.discountId, table.tenantId],
+      foreignColumns: [orderDiscounts.id, orderDiscounts.tenantId],
+      name: 'order_discount_cards_tenant_id_discount_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'order_discount_cards_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('order_discount_cards_card').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.kind.asc().nullsLast(),
+      table.idNo.asc().nullsLast(),
+    ),
+    primaryKey({
+      columns: [table.discountId, table.idNo, table.kind],
+      name: 'order_discount_cards_pkey',
+    }),
+  ],
+);
+
+export const orderDiscounts = pgTable(
+  'order_discounts',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    kind: text().notNull(),
+    amount: integer().notNull(),
+    percent: smallint(),
+    people: smallint(),
+    why: text(),
+    staffId: uuid('staff_id').notNull(),
+    at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    askId: uuid('ask_id'),
+    endedAt: timestamp('ended_at', { withTimezone: true, mode: 'string' }),
+    endedBy: uuid('ended_by'),
+  },
+  (table) => [
+    check('order_discounts_amount_check', sql`amount > 0`),
+    check(
+      'order_discounts_ended',
+      sql`((ended_at IS NULL) = (ended_by IS NULL)) AND (ended_at >= at)`,
+    ),
+    check('order_discounts_kind_check', sql`kind = ANY (ARRAY['cards'::text, 'pesos'::text])`),
+    check('order_discounts_people_check', sql`(people >= 1) AND (people <= 20)`),
+    check('order_discounts_percent_check', sql`(percent >= 1) AND (percent <= 100)`),
+    check(
+      'order_discounts_shape',
+      sql`((kind = 'cards'::text) = (percent IS NOT NULL)) AND ((kind = 'cards'::text) = (people IS NOT NULL)) AND ((kind = 'pesos'::text) = (why IS NOT NULL)) AND ((ask_id IS NULL) OR (kind = 'pesos'::text))`,
+    ),
+    check(
+      'order_discounts_why_check',
+      sql`why = ANY (ARRAY['suki'::text, 'many'::text, 'flaw'::text, 'sorry'::text])`,
+    ),
+    foreignKey({
+      columns: [table.askId, table.orderId],
+      foreignColumns: [asks.id, asks.orderId],
+      name: 'order_discounts_order_id_ask_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.endedBy, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'order_discounts_tenant_id_ended_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.orderId, table.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: 'order_discounts_tenant_id_order_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'order_discounts_tenant_id_staff_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'order_discounts_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('order_discounts_ended_by')
+      .using('btree', table.endedBy.asc().nullsLast())
+      .where(sql`(ended_by IS NOT NULL)`),
+    index('order_discounts_order').using('btree', table.orderId.asc().nullsLast()),
+    index('order_discounts_removed')
+      .using('btree', table.tenantId.asc().nullsLast(), table.endedAt.desc().nullsFirst())
+      .where(sql`(ended_at IS NOT NULL)`),
+    index('order_discounts_staff').using(
+      'btree',
+      table.staffId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
+    ),
+    index('order_discounts_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
+    ),
+    unique('order_discounts_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('order_discounts_ask')
+      .using('btree', table.askId.asc().nullsLast())
+      .where(sql`(ask_id IS NOT NULL)`),
+    uniqueIndex('order_discounts_one')
+      .using('btree', table.orderId.asc().nullsLast())
+      .where(sql`(ended_at IS NULL)`),
   ],
 );
 

@@ -57,6 +57,7 @@ export type OrderSummaryInput = Pick<
   | 'returnedAmount'
   | 'pickupCode'
   | 'rewardTitle'
+  | 'discountLabel'
   | 'note'
 >;
 
@@ -160,7 +161,7 @@ export function orderSummaryText(input: {
   const money = [
     t.deliveryFee > 0 || t.discount > 0 ? W.subtotal(formatPeso(t.subtotal)) : null,
     t.deliveryFee > 0 ? W.deliveryFee(formatPeso(t.deliveryFee)) : null,
-    t.discount > 0 ? W.discount(formatPeso(t.discount)) : null,
+    t.discount > 0 ? W.discount(formatPeso(t.discount), order.discountLabel) : null,
     order.rewardTitle ? W.reward(order.rewardTitle) : null,
     W.total(formatPeso(t.total)),
     ...splitRows(order).map((row) => W.part(row.label, row.amount)),

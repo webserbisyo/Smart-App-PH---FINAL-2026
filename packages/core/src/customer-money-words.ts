@@ -1,10 +1,23 @@
 // What a customer reads when money goes back to them (T230). Its own file, with only the words every shop page
 // already carries: the sample shop writes these lines, and the owner's order words must not follow them into the
 // customer's download (the 300 KB budget, T31).
+import type { CardKind } from './schemas/ask-enums.js';
 import type { PaymentMethod } from './schemas/enums.js';
 import { words } from './words.js';
 
 const isCash = (method: PaymentMethod) => method === 'cash' || method === 'cod';
+
+const CARDS: Readonly<Record<CardKind, string>> = { senior: 'Senior', pwd: 'PWD' };
+
+/**
+ * What the discount row of an order says (T231): "Senior discount", and "Prize + Senior discount" when a prize is in
+ * the same amount. Null = the plain word every row has: pesos off and prizes need no more.
+ */
+export function discountLabel(cards: readonly CardKind[], prize: number): string | null {
+  if (cards.length === 0) return null;
+  const kinds = [...new Set(cards)].sort((a, b) => b.localeCompare(a)).map((kind) => CARDS[kind]);
+  return `${prize > 0 ? 'Prize + ' : ''}${kinds.join(' and ')} discount`;
+}
 
 /** What the customer reads on their order, and on their phone. */
 export const customerMoneyWords = {

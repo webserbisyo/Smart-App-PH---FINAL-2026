@@ -7,6 +7,7 @@ import { MediaModule } from '../media/media.module.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { GiveBackLimit } from './give-back-limit.js';
 import { OrderBook } from './order-book.js';
+import { OrderDiscounts } from './order-discounts.js';
 import { OrderJobs } from './order-jobs.js';
 import { OrderMoney } from './order-money.js';
 import { OrderReader } from './order-reader.js';
@@ -28,6 +29,7 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OrderReader,
     OrderMoney,
     GiveBackLimit,
+    OrderDiscounts,
     OrderReturns,
     OrderSteps,
     OwnerOrdersService,
@@ -42,8 +44,10 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OrderReader,
     OrderMoney,
     GiveBackLimit,
+    OrderDiscounts,
     OrderReturns,
     OrderSteps,
+    OwnerOrdersService,
     MemberAccounts,
     MemberPins,
     StampLedger,

@@ -270,7 +270,7 @@ export class OrderSteps {
     const view = await this.locked(orderId);
     const { back } = balanceOf({ total: view.row.total, paidAmount: view.row.paidAmount });
     if (back <= 0) throw new ApiFailure('invalid_input', 422);
-    await this.money.giveChange(view, back, yes);
+    await this.money.giveChange(view, back, yes ?? (await this.money.yesOfDiscount(view, back)));
     return this.reader.payment(await this.fresh(view.id));
   }
 
@@ -299,7 +299,12 @@ export class OrderSteps {
     if (!(await this.money.waysBack(view)).includes(input.method)) {
       throw new ApiFailure('invalid_input', 422);
     }
-    const order = { id: view.id, discount: view.row.discount, lines: view.lines };
+    const order = {
+      id: view.id,
+      discount: view.row.discount,
+      given: view.given?.amount ?? 0,
+      lines: view.lines,
+    };
     return this.returns.price(order, input.picks, input.amount);
   }
 

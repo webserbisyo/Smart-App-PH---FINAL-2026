@@ -330,6 +330,7 @@ export class OfflineSalesService {
       p.paymentMethod === 'cash' &&
       p.paymentAccountId === null &&
       !p.useReward &&
+      !p.discount &&
       sale.pay.kind === 'paid';
     if (!ok) throw new ApiFailure('invalid_input', 422);
   }

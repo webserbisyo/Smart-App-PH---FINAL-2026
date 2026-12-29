@@ -1,6 +1,6 @@
 // Words for a yes for big money and for items that came back (T230). Their own file, so only the screens that use
 // them load them.
-import type { AskReply, AskStatus, ReturnReason } from './schemas/ask-enums.js';
+import type { AskCause, AskReply, AskStatus, DiscountWhy, ReturnReason } from './schemas/ask-enums.js';
 import type { GiveBackCause, PaymentMethod } from './schemas/enums.js';
 import { ordersWords } from './words.js';
 
@@ -14,6 +14,14 @@ export const RETURN_WHY: Readonly<Record<ReturnReason, string>> = {
   long: 'Took too long',
 };
 
+/** Why pesos come off an order (T231). */
+export const DISCOUNT_WHY: Readonly<Record<DiscountWhy, string>> = {
+  suki: 'Suki',
+  many: 'Bought many',
+  flaw: 'Small flaw',
+  sorry: 'To say sorry',
+};
+
 const REPLIES: Readonly<Record<AskReply, { button: string; say: string }>> = {
   change_item: { button: 'Change the item instead', say: '“We’ll make you a new one right away.”' },
   check_item: { button: 'Check the item first', say: '“Let me check it with you first.”' },
@@ -24,13 +32,18 @@ const REPLIES: Readonly<Record<AskReply, { button: string; say: string }>> = {
   call_me: { button: 'Call me first', say: '“One moment, I’m calling the owner.”' },
 };
 
+/** The question in one line: a note over their own work, and the phone that rings. */
+const asks = (cause: AskCause, name: string, amount: string) =>
+  `${name} asks: ${cause === 'discount' ? 'take off' : 'give back'} ${amount}?`;
+
 export const askWords = {
   // The question, as it is said at the counter.
   can: {
     returned: 'Can I give back',
     smaller_order: 'Can I give back',
     cancelled: 'Can I cancel this and give back',
-  } satisfies Record<GiveBackCause, string>,
+    discount: 'Can I take off',
+  } satisfies Record<AskCause, string>,
   because: {
     smaller_order: 'The order got smaller',
     cancelled: 'The order is cancelled',
@@ -42,7 +55,8 @@ export const askWords = {
     returned: 'Yes, give it back',
     smaller_order: 'Yes, give it back',
     cancelled: 'Yes, cancel it',
-  } satisfies Record<GiveBackCause, string>,
+    discount: 'Yes, take it off',
+  } satisfies Record<AskCause, string>,
   no: 'No',
   by: (method: PaymentMethod) => sentWays[method],
   firstToday: (name: string) => `First time ${name} asks this today.`,
@@ -60,7 +74,12 @@ export const askWords = {
   // Home.
   title: 'Needs your yes',
   // A window of their own work is open, so the question waits behind this note.
-  note: (name: string, amount: string) => `${name} asks: give back ${amount}?`,
+  note: asks,
+  // Pesos off a sale (T231): what the items cost, and what is left to pay.
+  sale: 'New order',
+  walkIn: 'Not a member',
+  fromTo: (from: string) => `Items ${from}`,
+  theyPay: (amount: string) => `They pay ${amount}`,
   // The cashier's side.
   steps: { pick: 'Pick', reason: 'Reason', yes: 'Get a yes', give: 'Give' },
   waiting: 'Waiting for a yes',
@@ -72,8 +91,10 @@ export const askWords = {
   dontKeep: 'Don’t keep your customer standing. Pick one below.',
   beside: 'Beside you? They can type their PIN',
   noPins: 'No PIN to type here. Call them, or give it back later.',
+  noPinsDiscount: 'No PIN to type here. Call them.',
   typePin: (name: string) => `${name}, type your PIN`,
   toGiveBack: 'to give back',
+  toTakeOff: 'to take off',
   pinOf: (name: string) => `${name}’s PIN`,
   later: 'Nobody can answer? Give it back later',
   laterLine: 'Take their number. The owner sends it when they see this.',
@@ -82,6 +103,7 @@ export const askWords = {
   notThisTime: 'Not this time',
   youCanSay: 'You can say',
   stays: (amount: string) => `The ${amount} stays in the shop.`,
+  fullPrice: 'They pay the full price.',
   again: 'Ask again',
   ok: 'OK',
   over: {
@@ -100,6 +122,7 @@ export const askWords = {
     yes: (name: string, amount: string) => `${name} said yes · ${amount}`,
     line: 'Tap to open it',
     use: 'Tap to give it back',
+    useDiscount: 'Tap to take it off',
   },
   // The limit, under the button.
   limit: {
@@ -188,13 +211,16 @@ export const giveLaterWords = {
 
 /** The owner's phone rings. */
 export const askPushWords = {
-  title: (name: string, amount: string) => `${name} asks: give back ${amount}?`,
+  title: asks,
   body: (no: string, why: string) => `Order ${no} · ${why}`,
+  sale: (from: string, why: string) => `Items ${from} · ${why}`,
 } as const;
 
 /** Activity: a question no money followed. `name` is who answered it. */
 export const askedWords = {
   line: (order: string) => `asked to give back money on ${order}`,
+  discount: (order: string | null) =>
+    order === null ? 'asked to take money off a sale' : `asked to take money off ${order}`,
   end: {
     waiting: () => 'Waiting for an answer',
     yes: (name) => `${name} said yes, not used yet`,

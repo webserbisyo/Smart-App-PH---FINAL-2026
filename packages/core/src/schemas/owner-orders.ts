@@ -18,8 +18,10 @@ import {
   OrderMessageSchema,
   OrderReceiptSchema,
   ProofSchema,
+  QuoteSchema,
   ReceiptLineSchema,
 } from './order.js';
+import { DiscountInputSchema, OrderDiscountSchema } from './discounts.js';
 import { MoneyPromiseSchema } from './returns.js';
 
 // One line on the kitchen / packing ticket (up to 8 on the card).
@@ -86,7 +88,7 @@ export type BoardOrder = z.infer<typeof BoardOrderSchema>;
 export const OwnerLineSchema = ReceiptLineSchema.extend({
   id: IdSchema,
   photo: MediaRefSchema.nullable(),
-  // One of these was the member's free prize, so the order's discount is its price.
+  // One of these was the member's free prize, so what the prize takes off is its price.
   isReward: z.boolean(),
   // How many came back already, or are promised for later.
   back: z.number().int().min(0),
@@ -123,6 +125,8 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   // screen goes on after a reload.
   promises: z.array(MoneyPromiseSchema).default([]),
   askId: IdSchema.nullable().default(null),
+  // T231: the discount given at the counter. It is part of totals.discount; the rest of that is the prize.
+  given: OrderDiscountSchema.nullable().default(null),
 });
 export type OwnerOrder = z.infer<typeof OwnerOrderSchema>;
 
@@ -209,9 +213,15 @@ export const OwnerOrderPayloadSchema = z
     // "Allow anyway": the owner may go over slot caps, daily limits and notice days (never closed days
     // or hours), like Change time (T85, P6).
     override: z.boolean(),
+    // The discount at the counter (T231). Left out by Edit order, which keeps the one the order has.
+    discount: DiscountInputSchema.nullish(),
   })
   .strict();
 export type OwnerOrderPayload = z.infer<typeof OwnerOrderPayloadSchema>;
+
+/** The prices of New order and Edit order: `given` is the part of `discount` that is given at the counter (T231). */
+export const OwnerQuoteSchema = QuoteSchema.extend({ given: CentavosSchema.default(0) });
+export type OwnerQuote = z.infer<typeof OwnerQuoteSchema>;
 
 export const OwnerPaySchema = z
   .object({

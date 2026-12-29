@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
-import { AskReplyEnum, AskStatusEnum, ReturnReasonEnum } from './ask-enums.js';
+import {
+  AskCauseEnum,
+  AskReplyEnum,
+  AskStatusEnum,
+  CardKindEnum,
+  DiscountWhyEnum,
+  ReturnReasonEnum,
+} from './ask-enums.js';
 import {
   CashierLimitEnum,
   GiveBackCauseEnum,
@@ -47,6 +54,14 @@ export const OrderPaymentSchema = z.object({
 });
 export type OrderPayment = z.infer<typeof OrderPaymentSchema>;
 
+/** A senior or PWD card as the shop sees it once it is saved: the last numbers only (T231). */
+export const ShownCardSchema = z.object({
+  kind: CardKindEnum,
+  ending: z.string().min(1),
+  name: z.string().min(1),
+});
+export type ShownCard = z.infer<typeof ShownCardSchema>;
+
 const line = { id: z.string().min(1), at: IsoDateTimeSchema, by: ActorSchema };
 const onOrder = z.object({ id: IdSchema, orderNo: z.number().int().min(1) });
 const onMember = z.object({ id: IdSchema, name: z.string().min(1) });
@@ -82,11 +97,31 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
   z.object({
     ...line,
     kind: z.literal('asked'),
-    order: onOrder,
+    cause: AskCauseEnum.default('returned'),
+    // Null for pesos off a sale that never became an order (T231).
+    order: onOrder.nullable(),
     amount: CentavosSchema,
     status: AskStatusEnum,
     reply: AskReplyEnum.nullable(),
     answer: ActorSchema.nullable(),
+  }),
+  // A discount at the counter (T231): on which cards, or why, and with whose yes.
+  z.object({
+    ...line,
+    kind: z.literal('discount'),
+    order: onOrder,
+    amount: CentavosSchema,
+    cards: z.array(ShownCardSchema),
+    why: DiscountWhyEnum.nullable(),
+    yes,
+    // On how many other orders of that day one of these cards was used too.
+    again: z.number().int().min(0),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('discount_off'),
+    order: onOrder,
+    amount: CentavosSchema,
   }),
   z.object({
     ...line,
@@ -183,7 +218,7 @@ export const ActivityPageSchema = z.object({
 });
 export type ActivityPage = z.infer<typeof ActivityPageSchema>;
 
-/** One person's part of today: money they let out and stamps they gave by hand. */
+/** One person's part of today: money they let out, discounts too (T231), and stamps they gave by hand. */
 export const ActivityPersonSchema = z.object({
   by: ActorSchema,
   out: CentavosSchema,
@@ -199,6 +234,9 @@ export const ActivityTodaySchema = z.object({
   cancelled: CentavosSchema,
   cancelledTimes: z.number().int().min(0),
   stampsByHand: z.number().int().min(0),
+  // T231: what was given off at the counter on orders that were not cancelled.
+  discounts: CentavosSchema.default(0),
+  discountsTimes: z.number().int().min(0).default(0),
   // The owner first, then the team (T227): the faces above the list. Our support only when they did something.
   people: z.array(ActivityPersonSchema),
 });

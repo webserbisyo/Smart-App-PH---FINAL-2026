@@ -14,7 +14,7 @@ export interface PaidLine {
   id: string;
   qty: number;
   lineTotal: number;
-  // One of these was the member's free prize: the order's discount is its price.
+  // One of these was the member's free prize: what the prize takes off is its price.
   isReward: boolean;
 }
 
@@ -37,15 +37,17 @@ export interface PaidForLine {
 }
 
 /**
- * What was paid for each line: the discount belongs to the free prize when there is one, else every line carries
- * its share. The lines always add up to exactly what the items cost, also when the shares don't divide evenly.
+ * What was paid for each line: the member's prize takes off its own line when it is an item, and every line carries its
+ * share of all the rest: `given`, the part of the discount from the counter (T231), or a prize of pesos off. The lines
+ * always add up to exactly what the items cost, also when the shares don't divide evenly.
  */
 export function paidForLines(
   lines: readonly PaidLine[],
   discount: number,
+  given = 0,
 ): ReadonlyMap<string, PaidForLine> {
   const out = new Map<string, PaidForLine>();
-  let rest = discount;
+  let rest = discount - given;
   let prize = lines.find((l) => l.isReward);
   for (const line of lines) {
     const off = line === prize ? Math.min(rest, line.lineTotal) : 0;
@@ -53,17 +55,18 @@ export function paidForLines(
     rest -= off;
     out.set(line.id, { cost: line.lineTotal - off, paid: line.lineTotal - off });
   }
+  rest += given;
   const whole = [...out.values()].reduce((n, l) => n + l.cost, 0);
   if (rest <= 0 || whole <= 0) return out;
   const shared = Math.min(rest, whole);
   const step = stepOf([...[...out.values()].map((l) => l.cost), shared]);
   let run = 0;
-  let given = 0;
+  let done = 0;
   for (const line of out.values()) {
     run += line.cost;
     const upTo = roundTo((shared * run) / whole, step);
-    line.paid = line.cost - (upTo - given);
-    given = upTo;
+    line.paid = line.cost - (upTo - done);
+    done = upTo;
   }
   return out;
 }
@@ -84,8 +87,9 @@ export function returnAmount(
   discount: number,
   back: ReadonlyMap<string, number>,
   picks: readonly ReturnPick[],
+  given = 0,
 ): number | null {
-  const paid = paidForLines(lines, discount);
+  const paid = paidForLines(lines, discount, given);
   const seen = new Set<string>();
   let amount = 0;
   for (const pick of picks) {
@@ -146,13 +150,13 @@ export function canReturnItems(
   );
 }
 
-/** The line whose one piece was the member's free prize, or none when the discount was pesos off. */
+/** The line whose one piece was the member's free prize, or none when the prize was pesos off. */
 export function prizeLine<L extends { variantId: string }>(
   lines: readonly L[],
-  discount: number,
+  prize: number,
   reward: { kind: RewardKind; variantId: string | null },
 ): L | undefined {
-  return discount > 0 && reward.kind === 'free_item'
+  return prize > 0 && reward.kind === 'free_item'
     ? lines.find((l) => l.variantId === reward.variantId)
     : undefined;
 }

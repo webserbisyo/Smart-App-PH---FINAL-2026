@@ -6,6 +6,7 @@ import {
   prizeLine,
   type BasketLine,
   type PublicShop,
+  type OwnerQuote,
   type Quote,
   type QuoteLine,
   type QuoteProblem,
@@ -185,7 +186,7 @@ export class OrderBook {
   async writeLines(
     orderId: string,
     shop: PublicShop,
-    q: Quote,
+    q: Pick<OwnerQuote, 'lines' | 'discount'> & { given?: number },
     ticks: ReadonlyMap<QuoteLine, Tick> = new Map(),
   ): Promise<void> {
     const shopId = this.db.shopId;
@@ -194,7 +195,7 @@ export class OrderBook {
     );
     const prize = prizeLine(
       q.lines.filter((l) => l.problems.length === 0),
-      q.discount,
+      q.discount - (q.given ?? 0),
       shop.storefront.stampCard.reward,
     );
     for (const [sort, line] of q.lines.entries()) {

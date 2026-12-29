@@ -186,6 +186,8 @@ describe('payments and activity (T226)', () => {
       (await shop.agent.get('/owner/activity/today').expect(200)).body,
     );
     expect(today).toEqual({
+      discounts: 0,
+      discountsTimes: 0,
       gaveBack: 0,
       gaveBackTimes: 0,
       cancelled: 30000,

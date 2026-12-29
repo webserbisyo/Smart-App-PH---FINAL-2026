@@ -112,7 +112,7 @@ export class PushOutbox {
 
   /** "Ana asks: give back 350 pesos?" to every device the owner turned on (T230); how many it went to. */
   async ask(
-    order: PushOrder,
+    order: PushOrder | null,
     words: { title: string; body: string },
     askId: string,
   ): Promise<number> {
@@ -137,7 +137,7 @@ export class PushOutbox {
 
   private async ring(
     kind: PushKind,
-    order: PushOrder,
+    order: PushOrder | null,
     words: { title: string; body: string },
     key: string,
     ttl: number,
@@ -148,8 +148,9 @@ export class PushOutbox {
         ...pushMessage({
           title: words.title,
           body: words.body,
-          navigate: `${this.dashboardUrl}/orders/${order.id}`,
-          tag: `order-${topicOf(order.id)}`,
+          // A sale that is not an order yet (T231): the question waits on Home.
+          navigate: `${this.dashboardUrl}/${order ? `orders/${order.id}` : ''}`,
+          tag: `order-${topicOf(order?.id ?? key.slice(key.indexOf(':') + 1))}`,
         }),
       },
     };

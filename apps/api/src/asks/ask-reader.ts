@@ -5,22 +5,30 @@ import {
   AskSchema,
   AskStateEnum,
   askStatus,
+  defaultMemberPicture,
   manilaDate,
   normalisePhPhone,
+  OwnerAvatarSchema,
   roleAllows,
   STAFF_ROLES,
   type Ask,
   type AskHelper,
+  type OwnerAvatar,
+  type ReturnedItem,
 } from '@smartapp/core';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { StaffFaces } from '../activity/staff-faces.js';
 import { Db } from '../db/db.service.js';
-import { asks, orders, staff, staffPins } from '../db/generated/schema.js';
+import { askLines, asks, members, orders, staff, staffPins } from '../db/generated/schema.js';
 import { OrderReader } from '../orders/order-reader.js';
 import { OrderReturns } from '../orders/order-returns.js';
 import { pinStateOf } from '../team/staff-pins.js';
 
 export type AskRow = typeof asks.$inferSelect;
+interface AskMember {
+  name: string;
+  avatar: OwnerAvatar;
+}
 
 /** Who may say yes: the owner and the managers. */
 export const ANSWERS = STAFF_ROLES.filter((role) => roleAllows(role, 'asks:answer'));
@@ -76,7 +84,7 @@ export class AskReader {
       .where(
         and(
           eq(orders.tenantId, this.db.shopId),
-          inArray(orders.id, [...new Set(rows.map((r) => r.orderId))]),
+          inArray(orders.id, [...new Set(rows.flatMap((r) => r.orderId ?? []))]),
         ),
       );
     const views = new Map((await this.orders.views(found)).map((v) => [v.id, v]));
@@ -85,6 +93,7 @@ export class AskReader {
       rows.map((r) => r.returnId),
       photos,
     );
+    const sales = await this.sales(rows.filter((r) => r.cause === 'discount'));
     const people = await this.faces.byId(rows.flatMap((r) => [r.askedBy, r.answeredBy]));
     const owner = [...people.values()].some((p) => p.role === 'owner')
       ? await this.faces.owner()
@@ -95,16 +104,21 @@ export class AskReader {
     };
     const earlier = await this.earlier(rows);
     return rows.flatMap((row) => {
-      const view = views.get(row.orderId);
-      if (!view) return [];
+      const view = row.orderId === null ? null : views.get(row.orderId);
+      if (view === undefined) return [];
+      const sale = sales.get(row.id);
       const back = row.returnId === null ? undefined : came.get(row.returnId);
       return [
         AskSchema.parse({
           id: row.id,
-          order: this.orders.board(view),
+          order: view === null ? null : this.orders.board(view),
           cause: row.cause,
           amount: row.amount,
-          items: back?.items ?? [],
+          off:
+            row.basketTotal === null
+              ? null
+              : { from: row.basketTotal, why: row.why, member: sale?.member ?? null },
+          items: back?.items ?? sale?.items ?? [],
           why: back?.why ?? null,
           method: row.method,
           reason: row.reason,
@@ -123,10 +137,65 @@ export class AskReader {
           earlier: earlier.get(row.id) ?? { gave: 0, asked: 0 },
           promisedAt: row.promisedAt ? iso(row.promisedAt) : null,
           sendTo: row.sendTo,
-          sendToIs: row.sendTo ? sameNumber(row.sendTo, view.row.customerPhone) : null,
+          sendToIs: row.sendTo ? sameNumber(row.sendTo, view?.row.customerPhone ?? null) : null,
         }),
       ];
     });
+  }
+
+  /** What is in a sale that was asked about before it was an order, and the member it is for (T231). */
+  private async sales(rows: readonly AskRow[]) {
+    const out = new Map<string, { items: ReturnedItem[]; member: AskMember | null }>();
+    if (rows.length === 0) return out;
+    const lines = await this.db.tx
+      .select()
+      .from(askLines)
+      .where(
+        and(
+          eq(askLines.tenantId, this.db.shopId),
+          inArray(
+            askLines.askId,
+            rows.map((r) => r.id),
+          ),
+        ),
+      )
+      .orderBy(asc(askLines.askId), asc(askLines.sort));
+    const photos = await this.orders.photosOf(lines.flatMap((l) => l.itemId ?? []));
+    const ids = [...new Set(rows.flatMap((r) => r.memberId ?? []))];
+    const found =
+      ids.length === 0
+        ? []
+        : await this.db.tx
+            .select({ id: members.id, name: members.name, avatar: members.avatar })
+            .from(members)
+            .where(
+              and(
+                eq(members.tenantId, this.db.shopId),
+                inArray(members.id, ids),
+                isNull(members.erasedAt),
+              ),
+            );
+    for (const row of rows) {
+      const member = found.find((m) => m.id === row.memberId);
+      const avatar = OwnerAvatarSchema.safeParse(member?.avatar);
+      out.set(row.id, {
+        items: lines
+          .filter((l) => l.askId === row.id)
+          .map((l) => ({
+            name: l.name,
+            variantLabel: null,
+            qty: l.qty,
+            photo: photos.get(l.itemId ?? '') ?? null,
+          })),
+        member: member
+          ? {
+              name: member.name,
+              avatar: avatar.success ? avatar.data : defaultMemberPicture(member.name),
+            }
+          : null,
+      });
+    }
+    return out;
   }
 
   /** The owner and the managers, whose phone rings, and whose PIN can be typed on this device. */
@@ -173,15 +242,24 @@ export class AskReader {
     return result.rows[0]?.rings === true;
   }
 
-  /** How often the same person gave money back, and asked, earlier on the question's Manila day. */
+  /**
+   * How often the same person gave money back, or took pesos off (T231) when that is what they ask, and how often they
+   * asked, earlier on the question's Manila day.
+   */
   private async earlier(rows: readonly AskRow[]) {
     const ids = `{${rows.map((r) => r.id).join(',')}}`;
     const start = `${manilaDate(new Date())}T00:00:00+08:00`;
     const result = await this.db.tx.execute<{ id: string; gave: number; asked: number }>(sql`
       select a.id,
-        (select count(distinct (p.order_id, p.at)) from public.order_payments p
+        (case when a.cause = 'discount' then (
+          select count(*) from public.order_discounts d
+          where d.tenant_id = a.tenant_id and d.staff_id = a.asked_by and d.kind = 'pesos'
+            and d.at >= ${start}::timestamptz and d.ask_id is distinct from a.id
+        ) else (
+          select count(distinct (p.order_id, p.at)) from public.order_payments p
           where p.tenant_id = a.tenant_id and p.staff_id = a.asked_by and p.kind = 'give_back'
-            and p.at >= ${start}::timestamptz and p.ask_id is distinct from a.id)::integer as gave,
+            and p.at >= ${start}::timestamptz and p.ask_id is distinct from a.id
+        ) end)::integer as gave,
         (select count(*) from public.asks b
           where b.tenant_id = a.tenant_id and b.asked_by = a.asked_by and b.asked_at >= ${start}::timestamptz
             and b.asked_at < a.asked_at)::integer as asked

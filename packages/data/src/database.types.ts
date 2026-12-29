@@ -23,19 +23,57 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "asks": {
+            "ask_lines": {
                   Row: {
-                    "amount": number,"answered_at": string | null,"answered_by": string | null,"asked_at": string,"asked_by": string,"cause": string,"id": string,"method": string | null,"order_id": string,"promised_at": string | null,"reason": string | null,"reply": string | null,"return_id": string | null,"send_to": string | null,"state": string,"tenant_id": string,"used_at": string | null,"way": string | null
+                    "ask_id": string,"item_id": string | null,"name": string,"qty": number,"sort": number,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by": string,"cause": string,"id"?: string,"method"?: string | null,"order_id": string,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id": string,"used_at"?: string | null,"way"?: string | null
+                    "ask_id": string,"item_id"?: string | null,"name": string,"qty": number,"sort": number,"tenant_id": string
                   }
                   Update: {
-                    "amount"?: number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by"?: string,"cause"?: string,"id"?: string,"method"?: string | null,"order_id"?: string,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id"?: string,"used_at"?: string | null,"way"?: string | null
+                    "ask_id"?: string,"item_id"?: string | null,"name"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ask_lines_tenant_id_ask_id_fkey"
+      columns: ["tenant_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ask_lines_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ask_lines_tenant_id_item_id_fkey"
+      columns: ["tenant_id","item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"asks": {
+                  Row: {
+                    "amount": number,"answered_at": string | null,"answered_by": string | null,"asked_at": string,"asked_by": string,"basket_total": number | null,"cause": string,"id": string,"member_id": string | null,"method": string | null,"order_id": string | null,"promised_at": string | null,"reason": string | null,"reply": string | null,"return_id": string | null,"send_to": string | null,"state": string,"tenant_id": string,"used_at": string | null,"way": string | null,"why": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by": string,"basket_total"?: number | null,"cause": string,"id"?: string,"member_id"?: string | null,"method"?: string | null,"order_id"?: string | null,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id": string,"used_at"?: string | null,"way"?: string | null,"why"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by"?: string,"basket_total"?: number | null,"cause"?: string,"id"?: string,"member_id"?: string | null,"method"?: string | null,"order_id"?: string | null,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id"?: string,"used_at"?: string | null,"way"?: string | null,"why"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "asks_member_fk"
+      columns: ["tenant_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "asks_order_id_return_id_fkey"
       columns: ["order_id","return_id"]
 isOneToOne: false
@@ -827,6 +865,76 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "tenants"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"order_discount_cards": {
+                  Row: {
+                    "discount_id": string,"id_no": string,"kind": string,"name": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "discount_id": string,"id_no": string,"kind": string,"name": string,"tenant_id": string
+                  }
+                  Update: {
+                    "discount_id"?: string,"id_no"?: string,"kind"?: string,"name"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_discount_cards_tenant_id_discount_id_fkey"
+      columns: ["tenant_id","discount_id"]
+isOneToOne: false
+      referencedRelation: "order_discounts"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_discount_cards_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"order_discounts": {
+                  Row: {
+                    "amount": number,"ask_id": string | null,"at": string,"ended_at": string | null,"ended_by": string | null,"id": string,"kind": string,"order_id": string,"people": number | null,"percent": number | null,"staff_id": string,"tenant_id": string,"why": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"ask_id"?: string | null,"at"?: string,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"kind": string,"order_id": string,"people"?: number | null,"percent"?: number | null,"staff_id": string,"tenant_id": string,"why"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"ask_id"?: string | null,"at"?: string,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"kind"?: string,"order_id"?: string,"people"?: number | null,"percent"?: number | null,"staff_id"?: string,"tenant_id"?: string,"why"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_discounts_order_id_ask_id_fkey"
+      columns: ["order_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_ended_by_fkey"
+      columns: ["tenant_id","ended_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
     }
                   ]
                 },"order_events": {

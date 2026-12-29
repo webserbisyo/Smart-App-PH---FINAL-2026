@@ -43,6 +43,14 @@ describe('what was paid for each line (T230)', () => {
     expect(paid([line('free', 1, 10000, true), line('b', 1, 10000)], 12000)).toEqual([0, 8000]);
   });
 
+  it('shares a discount from the counter over every line, and leaves the prize on its own (T231)', () => {
+    // 99 free, then 20% of what was left (289) off both lines that cost something.
+    const lines = [line('free', 2, 9900, true), line('b', 1, 19000)];
+    const off = [...paidForLines(lines, 9900 + 5800, 5800).values()].map((l) => l.paid);
+    expect(off).toEqual([7900, 15200]);
+    expect(returnAmount(lines, 15700, NONE, [pick('free', 2), pick('b')], 5800)).toBe(23100);
+  });
+
   it('is nothing when everything was free', () => {
     expect(paid([line('a', 1, 10000), line('b', 1, 5000)], 15000)).toEqual([0, 0]);
   });

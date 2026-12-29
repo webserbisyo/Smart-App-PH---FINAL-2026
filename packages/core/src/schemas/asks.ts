@@ -2,9 +2,17 @@
 // and the answer of the owner or a manager. A yes is for exactly one act on one order, once.
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
-import { AskReplyEnum, AskStatusEnum, AskWayEnum, ReturnReasonEnum } from './ask-enums.js';
-import { CashierLimitEnum, GiveBackCauseEnum, PaymentMethodEnum } from './enums.js';
-import { BoardOrderSchema } from './owner-orders.js';
+import {
+  AskCauseEnum,
+  AskReplyEnum,
+  AskStatusEnum,
+  AskWayEnum,
+  DiscountWhyEnum,
+  ReturnReasonEnum,
+} from './ask-enums.js';
+import { CashierLimitEnum, PaymentMethodEnum } from './enums.js';
+import { OwnerAvatarSchema } from './owner-avatar.js';
+import { BoardOrderSchema, OwnerOrderPayloadSchema } from './owner-orders.js';
 import { RETURN_FIELDS, ReturnedItemSchema } from './returns.js';
 import { StaffFaceSchema, StaffLoginInputSchema } from './team.js';
 
@@ -21,15 +29,41 @@ export const AskInputSchema = z.discriminatedUnion('cause', [
       reason: z.string().trim().min(1).max(200),
     })
     .strict(),
+  // Pesos off (T231): an open order, or the sale on the screen that is not an order yet.
+  z
+    .object({
+      cause: z.literal('discount'),
+      amount: RETURN_FIELDS.amount,
+      why: DiscountWhyEnum,
+      orderId: IdSchema.nullable(),
+      sale: OwnerOrderPayloadSchema.nullable(),
+    })
+    .strict()
+    .refine((a) => (a.orderId === null) !== (a.sale === null), {
+      path: ['orderId'],
+      message: 'An order or a sale',
+    }),
 ]);
 export type AskInput = z.infer<typeof AskInputSchema>;
 
 export const AskSchema = z.object({
   id: IdSchema,
-  order: BoardOrderSchema,
-  cause: GiveBackCauseEnum,
+  // Null for a sale that is not an order yet (T231).
+  order: BoardOrderSchema.nullable(),
+  cause: AskCauseEnum,
   amount: CentavosSchema,
-  // What came back, why, and how the money goes back; for a cancel the reason the customer reads.
+  // A discount: what the items cost before it, why, and the member it is for when there is no order that says it.
+  off: z
+    .object({
+      from: CentavosSchema,
+      why: DiscountWhyEnum,
+      member: z
+        .object({ name: z.string().min(1), avatar: OwnerAvatarSchema.nullable() })
+        .nullable(),
+    })
+    .nullable()
+    .default(null),
+  // What came back, why, and how the money goes back; for a cancel the reason the customer reads. A sale: its items.
   items: z.array(ReturnedItemSchema),
   why: ReturnReasonEnum.nullable(),
   method: PaymentMethodEnum.nullable(),

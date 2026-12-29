@@ -7,32 +7,43 @@ import {
   customerMoneyWords,
   errorWords,
   formatPeso,
-  GiveBackCauseEnum,
+  AskCauseEnum,
+  DISCOUNT_WHY,
+  DiscountWhyEnum,
+  editBlock,
   normalisePhPhone,
   PaymentMethodEnum,
   RETURN_WHY,
   type Ask,
   type AskInput,
   type AskReply,
+  type OwnerOrderPayload,
+  type DiscountInput,
   type GiveBackLimitNow,
   type AskHelper,
   type PaymentMethod,
 } from '@smartapp/core';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import { Actors } from '../activity/actors.js';
 import { StaffFaces } from '../activity/staff-faces.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
-import { asks } from '../db/generated/schema.js';
+import { askLines, asks } from '../db/generated/schema.js';
 import { GiveBackLimit } from '../orders/give-back-limit.js';
 import { uuidOrNull } from '../orders/order-book.js';
+import { OrderDiscounts } from '../orders/order-discounts.js';
 import { OrderMoney } from '../orders/order-money.js';
 import type { OrderView } from '../orders/order-reader.js';
 import { OrderReturns } from '../orders/order-returns.js';
 import { OrderSteps, pushOrderOf } from '../orders/order-steps.service.js';
+import { OwnerOrdersService } from '../orders/owner-orders.service.js';
 import { orderNoText } from '../push/push-messages.js';
 import { PushOutbox } from '../push/push-outbox.service.js';
 import { AskReader, statusOf, type AskRow } from './ask-reader.js';
+
+/** Every question but one about a sale that is not an order yet. */
+type OrderAsk = AskInput & { orderId: string };
+const onOrder = (input: AskInput): input is OrderAsk => input.orderId !== null;
 
 /**
  * A yes for big money (T230). A cashier who may not give this much back alone asks; the owner or a manager answers,
@@ -51,6 +62,8 @@ export class AsksService {
     @Inject(OrderReturns) private readonly returns: OrderReturns,
     @Inject(GiveBackLimit) private readonly limit: GiveBackLimit,
     @Inject(PushOutbox) private readonly push: PushOutbox,
+    @Inject(OwnerOrdersService) private readonly sales: OwnerOrdersService,
+    @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
   ) {}
 
   waiting(): Promise<Ask[]> {
@@ -74,9 +87,10 @@ export class AsksService {
   async ask(input: AskInput): Promise<Ask> {
     const me = this.db.staff;
     if (me?.role !== 'cashier') throw new ApiFailure('not_allowed', 403);
+    if (!onOrder(input)) return this.askForSale(input, me.id);
     const view = await this.steps.locked(input.orderId);
     await this.check(view, input);
-    await this.makeRoom(view.id, me.id);
+    await this.makeRoom(eq(asks.orderId, view.id), me.id);
     const returnId =
       input.cause === 'returned' ? await this.returns.write(view.id, input.why, input.picks) : null;
     const [row] = await this.db.tx
@@ -89,20 +103,64 @@ export class AsksService {
         returnId,
         method: input.cause === 'returned' ? input.method : null,
         reason: input.cause === 'cancelled' ? input.reason : null,
+        ...(input.cause === 'discount' ? { why: input.why, basketTotal: leftOf(view) } : {}),
         askedBy: me.id,
       })
       .returning();
     if (!row) throw new ApiFailure('unknown', 500);
-    const name = (await this.faces.byId([me.id])).get(me.id)?.name ?? '';
-    await this.push.ask(
-      pushOrderOf(view),
-      {
-        title: askPushWords.title(name.split(/\s+/)[0] ?? name, formatPeso(input.amount)),
-        body: askPushWords.body(orderNoText(view.row.orderNo), whyOf(input)),
-      },
-      row.id,
-    );
+    await this.ring(row, askPushWords.body(orderNoText(view.row.orderNo), whyOf(input)), view);
     return this.show(row);
+  }
+
+  /** "Can I take off 300 pesos?" for a sale on the screen (T231). What is in it is written down for whoever answers. */
+  private async askForSale(input: AskInput, me: string): Promise<Ask> {
+    if (input.cause !== 'discount' || input.sale === null) {
+      throw new ApiFailure('invalid_input', 422);
+    }
+    const sale = await this.saleOf(input.sale, input.amount);
+    await this.makeRoom(and(isNull(asks.orderId), eq(asks.askedBy, me)), me);
+    const [row] = await this.db.tx
+      .insert(asks)
+      .values({
+        tenantId: this.db.shopId,
+        cause: input.cause,
+        amount: input.amount,
+        why: input.why,
+        basketTotal: sale.left,
+        memberId: sale.memberId,
+        askedBy: me,
+      })
+      .returning();
+    if (!row) throw new ApiFailure('unknown', 500);
+    await this.db.tx.insert(askLines).values(
+      sale.lines.map((line, sort) => ({
+        askId: row.id,
+        sort,
+        tenantId: this.db.shopId,
+        itemId: line.itemId,
+        name: [line.name, line.variantLabel].filter(Boolean).join(' · ').slice(0, 200),
+        qty: line.qty,
+      })),
+    );
+    await this.ring(row, askPushWords.sale(formatPeso(sale.left), DISCOUNT_WHY[input.why]), null);
+    return this.show(row);
+  }
+
+  private async saleOf(payload: OwnerOrderPayload, amount: number) {
+    const sale = await this.sales.saleNow(payload);
+    if (sale.lines.length === 0 || amount > sale.left) throw new ApiFailure('invalid_input', 422);
+    return sale;
+  }
+
+  /** The owner's phone rings. */
+  private async ring(row: AskRow, body: string, view: OrderView | null): Promise<void> {
+    const name = (await this.faces.byId([row.askedBy])).get(row.askedBy)?.name ?? '';
+    const title = askPushWords.title(
+      AskCauseEnum.parse(row.cause),
+      name.split(/\s+/)[0] ?? name,
+      formatPeso(row.amount),
+    );
+    await this.push.ask(view ? pushOrderOf(view) : null, { title, body }, row.id);
   }
 
   /**
@@ -157,6 +215,9 @@ export class AsksService {
       });
     } else if (input.cause === 'smaller_order') {
       await this.steps.recordGiveBack(view.id, row.id);
+    } else if (input.cause === 'discount') {
+      const sum = await this.discounts.sum(discountOf(input, row.id));
+      await this.discounts.change(view, { input: discountOf(input, row.id), sum });
     } else {
       await this.steps.cancel(view.id, input.reason, { yes: row.id });
     }
@@ -176,8 +237,8 @@ export class AsksService {
     this.needMine(row);
     if (row.state !== 'waiting' || row.promisedAt !== null) return this.show(row);
     const input = await this.inputOf(row);
-    // Change of a smaller order just stays owed on the order; there is nothing to promise.
-    if (input.cause === 'smaller_order') throw new ApiFailure('invalid_transition', 409);
+    // Change of a smaller order just stays owed on the order, and a discount is no money to send.
+    if (input.cause === 'smaller_order' || input.cause === 'discount') throw new ApiFailure('invalid_transition', 409);
     await this.check(view, input);
     const saved = await this.save(row.id, {
       promisedAt: new Date().toISOString(),
@@ -210,7 +271,12 @@ export class AsksService {
     if (input.cause === 'returned') {
       // Priced again without this promise in the way: it must still be the money that was promised.
       const { whole } = await this.returns.price(
-        { id: view.id, discount: view.row.discount, lines: view.lines },
+        {
+          id: view.id,
+          discount: view.row.discount,
+          given: view.given?.amount ?? 0,
+          lines: view.lines,
+        },
         input.picks,
         row.amount,
         row.returnId,
@@ -239,6 +305,12 @@ export class AsksService {
   /** Whether the act is possible on this order right now, for exactly this money. */
   private async check(view: OrderView, input: AskInput): Promise<{ whole: boolean }> {
     if (input.cause === 'returned') return this.steps.priceReturn(view, input);
+    if (input.cause === 'discount') {
+      const block = editBlock(view.receipt);
+      if (block) throw new ApiFailure(block, 409);
+      if (input.amount > leftOf(view)) throw new ApiFailure('invalid_input', 422);
+      return { whole: false };
+    }
     const { total, paidAmount } = view.row;
     if (input.cause === 'cancelled' && !canCancel(view.receipt.status)) {
       throw new ApiFailure('invalid_transition', 409);
@@ -249,15 +321,18 @@ export class AsksService {
     return { whole: false };
   }
 
-  /** One question at a time for each order. My older one ends; someone else's has to be answered first. */
-  private async makeRoom(orderId: string, me: string): Promise<void> {
+  /**
+   * One question at a time for each order, and for each person's sale. My older one ends; someone else's about the same
+   * order has to be answered first.
+   */
+  private async makeRoom(about: SQL | undefined, me: string): Promise<void> {
     const open = await this.db.tx
       .select()
       .from(asks)
       .where(
         and(
           eq(asks.tenantId, this.db.shopId),
-          eq(asks.orderId, orderId),
+          about,
           eq(asks.state, 'waiting'),
           isNull(asks.promisedAt),
         ),
@@ -292,6 +367,8 @@ export class AsksService {
   /** The order first, then the question, both held until the commit. */
   private async withOrder(id: string): Promise<{ view: OrderView; row: AskRow }> {
     const { orderId } = await this.find(id);
+    // A sale's yes is used by the order it becomes (New order), never by itself.
+    if (orderId === null) throw new ApiFailure('invalid_transition', 409);
     const view = await this.steps.locked(orderId);
     return { view, row: await this.find(id, true) };
   }
@@ -313,9 +390,11 @@ export class AsksService {
   }
 
   /** What was asked, from its own rows. */
-  private async inputOf(row: AskRow): Promise<AskInput> {
+  private async inputOf(row: AskRow): Promise<OrderAsk> {
+    if (row.orderId === null) throw notFound();
     const about = { orderId: row.orderId, amount: row.amount };
-    const cause = GiveBackCauseEnum.parse(row.cause);
+    const cause = AskCauseEnum.parse(row.cause);
+    if (cause === 'discount') return { cause, ...about, why: DiscountWhyEnum.parse(row.why), sale: null };
     if (cause === 'smaller_order') return { cause, ...about };
     if (cause === 'cancelled') return { cause, ...about, reason: row.reason ?? '' };
     const why = (await this.returns.items([row.returnId], new Map())).get(row.returnId ?? '')?.why;
@@ -342,7 +421,17 @@ export class AsksService {
   }
 }
 
+/** What the items of an open order cost, the member's prize taken off and without the discount it has now. */
+const leftOf = (view: OrderView): number =>
+  view.row.subtotal - (view.row.discount - (view.given?.amount ?? 0));
+
+const discountOf = (
+  input: Extract<AskInput, { cause: 'discount' }>,
+  askId: string,
+): DiscountInput => ({ kind: 'pesos', amount: input.amount, why: input.why, askId });
+
 function whyOf(input: AskInput): string {
   if (input.cause === 'returned') return RETURN_WHY[input.why];
+  if (input.cause === 'discount') return DISCOUNT_WHY[input.why];
   return input.cause === 'cancelled' ? input.reason : askWords.because.smaller_order;
 }

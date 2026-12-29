@@ -23,6 +23,7 @@ import {
   OwnerOrderPayloadSchema,
   PauseModeEnum,
   PaymentMethodEnum,
+  SetDiscountInputSchema,
   type BoardOrder,
   type BookingRules,
   type ChatSummary,
@@ -33,11 +34,12 @@ import {
   type OwnerOrder,
   type OwnerOrderCreated,
   type Payment,
-  type Quote,
+  type OwnerQuote,
   type Schedule,
+  type SetDiscountInput,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { Can } from '../auth/decorators.js';
+import { Can, NotInHelp } from '../auth/decorators.js';
 import { OrderReader } from './order-reader.js';
 import { OrderSteps } from './order-steps.service.js';
 import { OwnerOrdersService } from './owner-orders.service.js';
@@ -166,7 +168,7 @@ export class OwnerOrdersController {
   @Post('orders/quote')
   @HttpCode(200)
   @Can('orders:sell')
-  quoteOwnerOrder(@Body({ schema: QuoteInputSchema }) body: QuoteInput): Promise<Quote> {
+  quoteOwnerOrder(@Body({ schema: QuoteInputSchema }) body: QuoteInput): Promise<OwnerQuote> {
     return this.orders.quoteOwnerOrder(body.payload, body.orderId);
   }
 
@@ -199,6 +201,17 @@ export class OwnerOrdersController {
     @Body({ schema: EditOrderInputSchema }) body: EditOrderInput,
   ): Promise<OwnerOrder> {
     return this.reader.owner(await this.orders.editOrder(id, body));
+  }
+
+  /** A discount on an open order, or none (T231). Taking one off works on Starter too; giving one is part of Pro. */
+  @Put('orders/:id/discount')
+  @Can('orders:sell')
+  @NotInHelp()
+  async setDiscount(
+    @Param('id') id: string,
+    @Body({ schema: SetDiscountInputSchema }) body: SetDiscountInput,
+  ): Promise<OwnerOrder> {
+    return this.reader.owner(await this.orders.setDiscount(id, body));
   }
 
   @Post('orders/:id/seen')

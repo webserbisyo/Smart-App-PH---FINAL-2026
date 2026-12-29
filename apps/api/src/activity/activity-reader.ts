@@ -26,6 +26,8 @@ const SOURCES = [
   'give_back',
   'cancelled',
   'asked',
+  'discount',
+  'discount_off',
   'photo',
   'stamps',
   'prize',
@@ -40,7 +42,7 @@ type Source = (typeof SOURCES)[number];
 
 const GROUPS: Readonly<Record<ActivityGroup, readonly Source[]>> = {
   all: SOURCES,
-  money: ['give_back', 'cancelled', 'asked', 'log_account'],
+  money: ['give_back', 'cancelled', 'asked', 'discount', 'discount_off', 'log_account'],
   orders: ['cancelled', 'photo', 'log_order', 'log_shop'],
   members: ['stamps', 'prize', 'member'],
   menu: ['log_menu'],
@@ -156,8 +158,14 @@ export class ActivityReader {
         select e.delta from public.stamp_entries e
         where e.tenant_id = ${shop}::uuid and e.created_at >= ${start}::timestamptz and e.kind = 'given'
           and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
+      ), off as (
+        select d.amount from public.order_discounts d
+        join public.orders o on o.tenant_id = d.tenant_id and o.id = d.order_id
+        where d.tenant_id = ${shop}::uuid and d.at >= ${start}::timestamptz and ${STILL_ON}
       )
       select
+        coalesce((select sum(amount) from off), 0)::integer as discounts,
+        (select count(*) from off)::integer as "discountsTimes",
         coalesce((select amount from money where not cancelled), 0) as "gaveBack",
         coalesce((select times from money where not cancelled), 0) as "gaveBackTimes",
         coalesce((select amount from money where cancelled), 0) as cancelled,
@@ -177,12 +185,18 @@ export class ActivityReader {
         select user_id from public.tenant_members where tenant_id = ${shop} and role = 'owner'
       ), owner_rows as (
         select id from public.staff where tenant_id = ${shop} and role = 'owner'
-      ), money as (
-        select ${who(sql`p.by = 'support'`, sql`p.staff_id`)} as who,
-          sum(p.amount)::integer as amount, count(distinct p.order_id)::integer as times
+      ), outs as (
+        select ${who(sql`p.by = 'support'`, sql`p.staff_id`)} as who, p.amount, 'back ' || p.order_id as about
         from public.order_payments p
         where p.tenant_id = ${shop} and p.at >= ${start}::timestamptz and p.kind = 'give_back'
-        group by 1
+        union all
+        -- What they gave off counts as theirs too (T231).
+        select ${who(sql`false`, sql`d.staff_id`)}, d.amount, 'off ' || d.order_id
+        from public.order_discounts d
+        join public.orders o on o.tenant_id = d.tenant_id and o.id = d.order_id
+        where d.tenant_id = ${shop} and d.at >= ${start}::timestamptz and ${STILL_ON}
+      ), money as (
+        select who, sum(amount)::integer as amount, count(distinct about)::integer as times from outs group by 1
       ), stamps as (
         select ${who(sql`e.by_user_id not in (select user_id from owners)`, sql`e.staff_id`)} as who,
           sum(e.delta)::integer as delta
@@ -290,7 +304,7 @@ export class ActivityReader {
         // Questions no money followed. The same times as askStatus in core.
         return {
           rows: sql`select a.id, a.asked_at as at, 'shop' as who, a.asked_by as staff_id, 'asked' as what, o.id as ref_id,
-              o.order_no as ref_no, null::text as subject, null::text as method, a.amount, ${none('before', 'after')},
+              o.order_no as ref_no, null::text as subject, a.cause as method, a.amount, ${none('before', 'after')},
               case
                 when a.promised_at is not null then case a.state when 'waiting' then 'promised' else 'refused' end
                 when a.state in ('waiting', 'yes')
@@ -299,8 +313,40 @@ export class ActivityReader {
               end as reason,
               a.reply as note, a.answered_by as yes_id
             from public.asks a
-            join public.orders o on o.tenant_id = a.tenant_id and o.id = a.order_id
+            -- A discount on a sale that never became an order has none (T231).
+            left join public.orders o on o.tenant_id = a.tenant_id and o.id = a.order_id
             where a.tenant_id = ${shop} and a.used_at is null`,
+        };
+      case 'discount':
+        // `subject`: the cards, their last numbers only. `before`: other orders of that day with one of these cards.
+        return {
+          rows: sql`select d.id, d.at, 'shop' as who, d.staff_id, 'discount' as what, o.id as ref_id, o.order_no as ref_no,
+              (select jsonb_agg(jsonb_build_object('kind', c.kind, 'name', c.name,
+                  'ending', right(replace(c.id_no, '-', ''), 4)) order by c.name, c.id_no)
+                from public.order_discount_cards c where c.discount_id = d.id)::text as subject,
+              null::text as method, d.amount,
+              (select count(distinct e.order_id) from public.order_discount_cards c
+                join public.order_discount_cards other on other.tenant_id = c.tenant_id and other.kind = c.kind
+                  and replace(other.id_no, '-', '') = replace(c.id_no, '-', '')
+                join public.order_discounts e on e.id = other.discount_id
+                where c.discount_id = d.id and e.order_id <> d.order_id and e.ended_at is null
+                  and (e.at at time zone 'Asia/Manila')::date = (d.at at time zone 'Asia/Manila')::date)::integer as before,
+              null::integer as after, d.why as reason, null::text as note, a.answered_by as yes_id
+            from public.order_discounts d
+            join public.orders o on o.tenant_id = d.tenant_id and o.id = d.order_id
+            left join public.asks a on a.id = d.ask_id
+            where d.tenant_id = ${shop}`,
+        };
+      case 'discount_off':
+        // One that came in its place in the same moment says enough.
+        return {
+          rows: sql`select d.id, d.ended_at as at, 'shop' as who, d.ended_by as staff_id, 'discount_off' as what,
+              o.id as ref_id, o.order_no as ref_no, ${none('subject', 'method')}, d.amount,
+              ${none('before', 'after', 'reason', 'note')}, ${NOBODY}
+            from public.order_discounts d
+            join public.orders o on o.tenant_id = d.tenant_id and o.id = d.order_id
+            where d.tenant_id = ${shop} and d.ended_at is not null
+              and not exists (select 1 from public.order_discounts n where n.order_id = d.order_id and n.at = d.ended_at)`,
         };
       case 'photo':
         return {
@@ -370,6 +416,9 @@ export class ActivityReader {
   }
 }
 
+// A discount that still takes money off a sale; `o` is its order.
+const STILL_ON = sql`d.ended_at is null and o.status not in ('cancelled', 'expired')`;
+
 // Nobody had to say yes to it.
 const NOBODY = sql`null::uuid as yes_id`;
 
@@ -390,7 +439,7 @@ const NULLS: Readonly<Record<string, string>> = {
 /** The row in the words of the contract; the schema checks every part. */
 function lineOf(row: Row, people: ReadonlyMap<string, StaffFaceData>): ActivityLine {
   const yes = row.yes_id === null ? null : actorOf(false, people.get(row.yes_id));
-  const order = { id: row.ref_id, orderNo: row.ref_no };
+  const order = row.ref_no === null ? null : { id: row.ref_id, orderNo: row.ref_no };
   const member = row.ref_id === null ? null : { id: row.ref_id, name: row.subject };
   return ActivityLineSchema.parse({
     id: `${row.source}-${row.id}`,
@@ -402,8 +451,11 @@ function lineOf(row: Row, people: ReadonlyMap<string, StaffFaceData>): ActivityL
     itemId: row.ref_id,
     subject: row.source === 'prize' ? row.note : row.subject,
     method: row.method,
+    cause: row.method,
     amount: row.amount,
     count: row.amount,
+    cards: row.source === 'discount' && row.subject !== null ? cardsOf(row.subject) : [],
+    again: row.before ?? 0,
     before: row.before,
     after: row.after,
     reason: row.reason,
@@ -416,6 +468,10 @@ function lineOf(row: Row, people: ReadonlyMap<string, StaffFaceData>): ActivityL
     answer: yes,
     limit: row.subject,
   });
+}
+
+function cardsOf(text: string): unknown {
+  return JSON.parse(text);
 }
 
 function writeCursor(cursor: Cursor): string {

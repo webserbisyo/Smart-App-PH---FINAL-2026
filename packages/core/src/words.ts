@@ -3351,6 +3351,20 @@ export const exportWords = {
     'Checked (Manila)',
     'Proof file',
   ],
+  // Senior and PWD discounts, one row for each card (T231).
+  cardsHeader: [
+    'Order',
+    'Placed (Manila)',
+    'Card',
+    'Name on the card',
+    'Card number',
+    'Their share (PHP)',
+    'Discount (PHP)',
+    'They paid (PHP)',
+    'Given by',
+  ],
+  card: { senior: 'Senior', pwd: 'PWD' },
+  owner: 'Owner',
   proofStatus: { pending: 'Checking', approved: 'Approved', rejected: 'Not accepted' },
   partPaid: (amount: string) => `Part paid (${amount})`,
   proofFile: (orderNo: number, n: number, ext: string) =>
@@ -3410,6 +3424,8 @@ export const orderChangeWords = {
   added: (qty: number, name: string) => `added ${qty} ${name}`,
   removed: (qty: number, name: string) => `removed ${qty} ${name}`,
   details: 'updated the details',
+  discount: (amount: string) => `gave you ${amount} off`,
+  discountOff: 'took the discount off',
 } as const;
 
 // Picking one thing from the menu with a search, categories and photos (T200): the stamp card's prize and

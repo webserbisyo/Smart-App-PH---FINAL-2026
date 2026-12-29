@@ -5,6 +5,7 @@ import {
   dayLoads,
   dueTimes,
   deliveryInfoChange,
+  discountOff,
   editedDueTimes,
   editBlock,
   formatPeso,
@@ -25,7 +26,7 @@ import {
   paidStatusFor,
   parseFindInput,
   quote,
-  QuoteSchema,
+  OwnerQuoteSchema,
   receiptDate,
   words,
   type BookingRules,
@@ -37,11 +38,12 @@ import {
   type OpenState,
   type OwnerOrderCreated,
   type OwnerOrderPayload,
+  type OwnerQuote,
   type PauseMode,
   type PublicShop,
-  type Quote,
   type QuoteLine,
   type Schedule,
+  type SetDiscountInput,
   type Tick,
   pauseLog,
 } from '@smartapp/core';
@@ -83,6 +85,7 @@ import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { failOnQuote, OrderBook, uuidOrNull } from './order-book.js';
 import { OrderMoney } from './order-money.js';
+import { OrderDiscounts } from './order-discounts.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 import { OrderSteps } from './order-steps.service.js';
 
@@ -167,6 +170,7 @@ export class OwnerOrdersService {
     @Inject(OrderMoney) private readonly money: OrderMoney,
     @Inject(Actors) private readonly actors: Actors,
     @Inject(ShopLog) private readonly log: ShopLog,
+    @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
   ) {}
 
   // ---- Lists ----------------------------------------------------------------------------------------
@@ -532,10 +536,44 @@ export class OwnerOrdersService {
 
   // ---- New order and Edit order (T111) ----------------------------------------------------------------
 
-  async quoteOwnerOrder(payload: OwnerOrderPayload, orderId?: string): Promise<Quote> {
+  async quoteOwnerOrder(payload: OwnerOrderPayload, orderId?: string): Promise<OwnerQuote> {
     const editing = orderId ? await this.view(orderId) : null;
     const shop = await this.shops.read();
-    return QuoteSchema.parse(await this.ownerQuote(shop, payload, editing));
+    return OwnerQuoteSchema.parse(await this.ownerQuote(shop, payload, editing));
+  }
+
+  /** A sale on the screen that a cashier asks a discount for (T231): what its items cost, and whose it is. */
+  async saleNow(
+    payload: OwnerOrderPayload,
+  ): Promise<{ left: number; memberId: string | null; lines: QuoteLine[] }> {
+    const q = await this.ownerQuote(await this.shops.read(), payload, null);
+    return {
+      left: q.subtotal - (q.discount - q.given),
+      memberId: (await this.ownerCustomer(payload)).memberId,
+      lines: q.lines.filter((l) => l.problems.length === 0),
+    };
+  }
+
+  /**
+   * Gives an open order a discount, or takes it off (T231). The same orders as Edit order, and the same version check;
+   * the items keep their prices. A paid order then owes change, which has its own limit and its own yes.
+   */
+  async setDiscount(orderId: string, input: SetDiscountInput): Promise<OrderView> {
+    const view = await this.steps.locked(orderId);
+    const block = editBlock(view.receipt);
+    if (block) throw new ApiFailure(block, 409);
+    if (view.row.version !== input.version) throw new ApiFailure('order_changed', 409);
+    if (input.discount === null) {
+      if (view.given) await this.discounts.change(view, null);
+      return this.steps.fresh(view.id);
+    }
+    const shop = await this.shops.read();
+    const left = view.row.subtotal - (view.row.discount - (view.given?.amount ?? 0));
+    await this.discounts.change(
+      view,
+      await this.discounts.check(input.discount, shop.storefront.info.kind, left, view.id),
+    );
+    return this.steps.fresh(view.id);
   }
 
   async createOwnerOrder(input: CreateOwnerOrderInput): Promise<OwnerOrderCreated> {
@@ -575,7 +613,17 @@ export class OwnerOrdersService {
     const q = await this.ownerQuote(shop, body, null);
     failOnQuote(q, 'slot_full');
     const card = shop.storefront.stampCard;
-    const redeemed = who.memberId && body.useReward && q.discount > 0 ? card.rule.stampsNeeded : 0;
+    const prize = q.discount - q.given;
+    const redeemed = who.memberId && body.useReward && prize > 0 ? card.rule.stampsNeeded : 0;
+    // Who may give it, and the yes it needs, before anything is written (T231).
+    const given = body.discount
+      ? await this.discounts.check(
+          body.discount,
+          shop.storefront.info.kind,
+          q.subtotal - prize,
+          null,
+        )
+      : null;
     if (redeemed > 0) {
       // A limited prize loses one piece (S26); the last one can't go twice.
       const took = await this.db.tx.execute<{ ok: boolean }>(
@@ -646,6 +694,7 @@ export class OwnerOrdersService {
       .returning({ id: orders.id });
     if (!order) throw new ApiFailure('unknown', 500);
     await this.book.writeLines(order.id, shop, q);
+    if (given) await this.discounts.give(order.id, given, q.given);
     if (who.memberId && redeemed > 0) {
       await this.ledger.add(
         { memberId: who.memberId, kind: 'used', delta: -redeemed, orderId: order.id },
@@ -688,6 +737,8 @@ export class OwnerOrdersService {
     if (block) throw new ApiFailure(block, 409);
     if (view.row.version !== input.version) throw new ApiFailure('order_changed', 409);
     const body = input.payload;
+    // A discount has its own route: an edit only keeps it and works it out again (T231).
+    if (body.discount) throw new ApiFailure('invalid_input', 422);
     const shop = await this.shops.read();
     const scheduledAt = body.type === 'walk_in' ? null : body.scheduledAt;
     if (scheduledAt && scheduledAt !== view.receipt.scheduledAt)
@@ -719,6 +770,7 @@ export class OwnerOrdersService {
       );
     await this.db.tx.delete(orderLines).where(eq(orderLines.orderId, view.id));
     await this.book.writeLines(view.id, shop, q, ticks);
+    await this.discounts.resize(view.given, q.given);
 
     const paid = view.row.paidAmount;
     // Money that came in keeps the way it came (T195: a part paid counts too).
@@ -948,7 +1000,7 @@ export class OwnerOrdersService {
     shop: PublicShop,
     body: OwnerOrderPayload,
     editing: OrderView | null,
-  ): Promise<Quote> {
+  ): Promise<OwnerQuote> {
     const sf = shop.storefront;
     const member = await this.memberStamps(body, shop);
     const base = quote(
@@ -981,10 +1033,10 @@ export class OwnerOrdersService {
     );
     const good = lines.filter((l) => l.problems.length === 0);
     const subtotal = good.reduce((sum, l) => sum + l.lineTotal, 0);
-    const problems: Quote['problems'] = base.problems.filter(
+    const problems: OwnerQuote['problems'] = base.problems.filter(
       (p) => p.code === 'empty_basket' || p.code === 'reward_unavailable',
     );
-    const problem = (code: Quote['problems'][number]['code']) =>
+    const problem = (code: OwnerQuote['problems'][number]['code']) =>
       problems.push({ code, amount: null, km: null });
 
     if (body.type !== 'walk_in' && !sf.orderTypes.includes(body.type))
@@ -1028,16 +1080,26 @@ export class OwnerOrdersService {
       const zone = sf.delivery.zones.find((z) => z.id === body.delivery?.zoneId);
       fee = body.deliveryFee ?? zone?.fee ?? 0;
     }
-    const discount = editing
-      ? Math.min(editing.row.discount, subtotal)
-      : Math.min(base.discount, subtotal);
+    // The prize first, then the discount from the counter on what is left (T231). An edit keeps both.
+    const prize = Math.min(
+      editing ? editing.row.discount - (editing.given?.amount ?? 0) : base.discount,
+      subtotal,
+    );
+    const left = subtotal - prize;
+    const given = editing
+      ? this.discounts.resized(editing.given, left)
+      : body.discount
+        ? discountOff(await this.discounts.sum(body.discount), left)
+        : 0;
+    const discount = prize + given;
     return {
       ...base,
       lines,
       subtotal,
       discount,
+      given,
       deliveryFee: fee,
-      total: Math.max(0, subtotal - discount) + fee,
+      total: subtotal - discount + fee,
       distanceM: null,
       slots: [],
       readyEstimate: at ?? base.readyEstimate,

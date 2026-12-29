@@ -99,6 +99,23 @@ export class OrderMoney {
       .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
   }
 
+  /**
+   * Pesos off an order that was paid in full already (T231): the yes to them is the yes to this change too, once and
+   * for exactly that much. Null when anything else on the order changed as well.
+   */
+  async yesOfDiscount(view: OrderView, amount: number): Promise<string | null> {
+    const { given } = view;
+    if (given?.kind !== 'pesos' || given.yes === null || amount !== given.amount) return null;
+    const rows = await this.rows(view.id);
+    const after = new Date(given.at).getTime();
+    const paidBefore = rows
+      .filter((r) => new Date(r.at).getTime() < after)
+      .reduce((sum, r) => sum + (r.kind === 'payment' ? r.amount : -r.amount), 0);
+    const { askId } = given.yes;
+    const wasPaid = paidBefore === view.row.total + given.amount;
+    return wasPaid && !rows.some((r) => r.askId === askId) ? askId : null;
+  }
+
   /** A cancelled order gives back everything that was paid, also change that was still owed. */
   async refund(
     view: OrderView,

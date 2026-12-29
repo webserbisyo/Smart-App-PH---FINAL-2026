@@ -254,6 +254,8 @@ export const OrderReceiptSchema = z.object({
   // T230: money that went back for items after the order was finished.
   returnedAmount: CentavosSchema.default(0),
   rewardTitle: z.string().nullable(),
+  // T231: what the discount row says when it is more than "Discount": "Senior discount".
+  discountLabel: z.string().nullable().default(null),
   payment: PaymentInstructionsSchema.nullable(),
   rider: RiderSchema.nullable(),
   trackingUrl: z.url().nullable(),

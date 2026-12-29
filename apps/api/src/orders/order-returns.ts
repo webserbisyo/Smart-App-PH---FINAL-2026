@@ -75,13 +75,13 @@ export class OrderReturns {
    * changed in the meantime, so nothing happens and the screen loads the newest.
    */
   async price(
-    order: { id: string; discount: number; lines: readonly SoldLine[] },
+    order: { id: string; discount: number; given: number; lines: readonly SoldLine[] },
     picks: readonly ReturnPick[],
     seen: number,
     exceptReturn: string | null = null,
   ): Promise<{ whole: boolean }> {
     const back = await this.back(order.id, exceptReturn);
-    const amount = returnAmount(order.lines, order.discount, back, picks);
+    const amount = returnAmount(order.lines, order.discount, back, picks, order.given);
     if (amount === null || amount <= 0 || amount !== seen) {
       throw new ApiFailure('order_changed', 409);
     }
