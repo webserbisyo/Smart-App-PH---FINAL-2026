@@ -12,6 +12,7 @@ import {
   lineIdentity,
   normalisePhPhone,
   quickAddLine,
+  resolvePaymentOptions,
   rewardState,
   variantAvailability,
   words,
@@ -39,7 +40,6 @@ import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { AlertTriangleIcon } from 'lucide-react';
-import { formatManilaDateTime } from '../../receipt/receipt-rules';
 import { useBasketView, type BasketRow } from '../../basket/components/use-basket-view';
 import { removeRowsWithUndo } from '../../basket/remove-lines';
 import { closeAddedToast } from '../../menu/use-added-toast';
@@ -53,7 +53,6 @@ import {
   type WhoDetails,
   type WhoField,
   generateClientKey,
-  resolvePaymentOptions,
 } from '../checkout-rules';
 import { CheckoutExtras } from './checkout-extras';
 import { CheckoutHow } from './checkout-how';
@@ -98,8 +97,6 @@ const STOCK_CODES: ReadonlySet<string> = new Set([
 // The printer's slip takes 1.6 s to feed out (decision R32); the receipt opens once it has, or at
 // once on Skip or under reduced motion.
 const PRINT_MS = 1600;
-// The slip shows the first few lines and "+ N more".
-const SLIP_LINES = 4;
 
 function DrawnCheck() {
   return (
@@ -706,28 +703,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       ? orderFlowWords.soldOutHint(flaggedRows.map((r) => r.name).join(', '))
       : submitError;
 
-  const slipLines = quoteLines.map((line) => ({
-    key: line.identity,
-    name: `${line.qty}x ${line.name}`,
-    price: formatPeso(line.lineTotal),
-  }));
-  const slip: PrinterSlip = {
-    storeName: sf.info.name,
-    date: formatManilaDateTime(now),
-    items:
-      slipLines.length > SLIP_LINES
-        ? [
-            ...slipLines.slice(0, SLIP_LINES - 1),
-            {
-              key: 'more',
-              name: words.checkout.printer.more(slipLines.length - SLIP_LINES + 1),
-              price: '',
-            },
-          ]
-        : slipLines,
-    subtotal: formatPeso(subtotal),
-    total: formatPeso(total),
-  };
+  const slip: PrinterSlip = { storeName: sf.info.name, now, lines: quoteLines, subtotal, total };
 
   const busy = placeOrder.isPending || placedOk;
   // Every reason with a place to go keeps the button tappable (T173); only sending, offline, a paused

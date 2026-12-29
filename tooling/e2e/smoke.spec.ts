@@ -919,6 +919,8 @@ test.describe('order receipt and payment proof (T10)', () => {
     await expect(page.locator('#receipt-order-number')).toBeVisible();
     await expect(page.locator('#receipt-pay-countdown')).toBeVisible();
     await expect(page.locator('#receipt-thermal-slip')).toBeVisible();
+    // A pickup receipt says how to find the shop (T229), as Settings promises.
+    await expect(page.getByText('Near the Concepcion Uno barangay hall.')).toBeVisible();
     expect(problems).toEqual([]);
   });
 

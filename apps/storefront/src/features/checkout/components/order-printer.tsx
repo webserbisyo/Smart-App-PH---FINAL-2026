@@ -1,6 +1,6 @@
 'use client';
 
-import { artPath, words } from '@smartapp/core';
+import { artPath, formatPeso, words } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import {
   Dialog,
@@ -8,19 +8,31 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@smartapp/ui/components/dialog';
-import {
-  ThermalReceiptCard,
-  type ThermalReceiptItem,
-} from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
+import { ThermalReceiptCard } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
+import { formatManilaDateTime } from '../../receipt/receipt-rules';
 
 export type PrinterState = 'printing' | 'printed' | 'jam' | 'offline';
 
+// The slip shows the first few lines and "+ N more".
+const SLIP_LINES = 4;
+
 export interface PrinterSlip {
   storeName: string;
-  date: string;
-  items: readonly ThermalReceiptItem[];
-  subtotal: string;
-  total: string;
+  now: string;
+  lines: readonly { identity: string; qty: number; name: string; lineTotal: number }[];
+  subtotal: number;
+  total: number;
+}
+
+function slipItems(lines: PrinterSlip['lines']) {
+  const more = lines.length > SLIP_LINES ? lines.length - SLIP_LINES + 1 : 0;
+  const items = lines.slice(0, lines.length - more).map((line) => ({
+    key: line.identity,
+    name: `${line.qty}x ${line.name}`,
+    price: formatPeso(line.lineTotal),
+  }));
+  if (more > 0) items.push({ key: 'more', name: words.checkout.printer.more(more), price: '' });
+  return items;
 }
 
 export interface OrderPrinterProps {
@@ -97,12 +109,12 @@ export function OrderPrinter({
                 className="print-feed"
                 storeName={slip.storeName}
                 orderId={P.newOrder}
-                date={slip.date}
-                items={slip.items}
+                date={formatManilaDateTime(slip.now)}
+                items={slipItems(slip.lines)}
                 subtotalLabel={words.basket.subtotal}
-                subtotal={slip.subtotal}
+                subtotal={formatPeso(slip.subtotal)}
                 totalLabel={words.basket.total}
-                total={slip.total}
+                total={formatPeso(slip.total)}
               />
             </div>
           )}

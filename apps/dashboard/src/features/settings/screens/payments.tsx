@@ -30,7 +30,7 @@ import { useSupport } from '@/app/support';
 import { SupportLockedNotice } from '@/app/support-locked';
 import { EditButton, RowsCard, SettingsRow } from '../settings-row.js';
 import { DownpaymentCard, downpaymentReady } from '../downpayment-card.js';
-import { PaymentsPreview } from '../previews.js';
+import { PaymentsPreview } from '../payments-preview.js';
 import { complete, editable, missing, TRANSFERS, wayLine } from '../ways.js';
 import { SaveBar, SettingsPage, WithSettings, useDraft, useSectionSave } from '../settings-ui.js';
 
@@ -153,6 +153,7 @@ function PaymentsForm({ settings }: { settings: OwnerSettings }) {
           payments={accounts}
           sampleTotal={paidAhead ? SAMPLE_BOOKED : SAMPLE_TOTAL}
           downpayment={paidAhead}
+          editing={editing}
           qrSrc={qrOf}
         />
       }

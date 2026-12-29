@@ -2,57 +2,27 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { InfoIcon, MessageCircleIcon } from 'lucide-react';
 import {
-  BanIcon,
-  CalendarIcon,
-  CircleSlashIcon,
-  HourglassIcon,
-  InfoIcon,
-  MessageCircleIcon,
-  TimerOffIcon,
-  type LucideIcon,
-} from 'lucide-react';
-import {
+  asapChoice,
   closedShopWords,
-  formatClock,
+  firstOpenDay,
   manilaDate,
   messengerUrl,
+  nextOpenSlot,
+  noDaysLine,
+  resolvePick,
   words,
-  type ScheduleDayState,
+  type BookableType,
+  type WhenMode,
 } from '@smartapp/core';
 import { useBasket, useSchedule } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-  FieldTitle,
-} from '@smartapp/ui/components/field';
-import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
+import { FieldLegend, FieldSet } from '@smartapp/ui/components/field';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import type { SlotChip } from '@smartapp/ui/compositions/slot-chips';
-import { SlotTimeColumns, columnSlotsFromChips } from '@smartapp/ui/compositions/slot-time-columns';
+import { WhenCards, WhenTimes } from '@smartapp/ui/compositions/when-choice';
 import { useShop } from '../../shell/components/shop-context';
-import {
-  asapChoice,
-  asapDetail,
-  asapReasonLine,
-  asapUnavailableDetail,
-  dayChipLabel,
-  dayLongLabel,
-  firstOpenDay,
-  nextOpenSlot,
-  noDaysLine,
-  noticeLine,
-  resolvePick,
-  whenSummary,
-  type BookableType,
-  type WhenMode,
-} from '../when-rules';
 
 // The month (the owner's Change time one, T127) loads when someone taps Schedule, so react-day-picker
 // stays out of every page's first JavaScript (T128).
@@ -81,24 +51,12 @@ export interface WhenPickerProps {
   rejectedFull?: boolean | undefined;
 }
 
-const DAY_STATE_ICON: Record<Exclude<ScheduleDayState, 'open'>, LucideIcon> = {
-  closed: CircleSlashIcon,
-  full: BanIcon,
-  too_soon: HourglassIcon,
-  no_times: TimerOffIcon,
-};
-
-// The shared day and time chips (T85) in the shop's own colour.
-const PRESSED = 'aria-pressed:bg-shop-10 aria-pressed:text-shop-10-foreground';
-// A time says how many are left once only this many remain.
-const FEW_LEFT = 2;
-
 /**
  * The When picker (O6), used by the How and where sheet (also opened from checkout): ASAP or Schedule,
  * then the shared slot picker (the same one as the owner's Change time and New order): the month (T128),
  * then Hour, Minute and AM or PM columns built only from the shop's real times (T129). Days, notice and
  * limits come from the shop's schedule; it refreshes with the basket and never keeps a time that is no
- * longer open.
+ * longer open. What it draws is shared with the dashboard's Settings › Ordering preview (T229).
  */
 export function WhenPicker({
   type,
@@ -150,17 +108,12 @@ export function WhenPicker({
     if (rejectedAt && isOpen(manilaDate(rejectedAt))) return manilaDate(rejectedAt);
     return firstOpenDay(data);
   }, [data, value.at, pickedDay, rejectedAt]);
-  const movedTo = value.moved ? value.at : null;
 
   const bookable = Boolean(data?.days.some((d) => d.state === 'open'));
   useEffect(() => {
     if (data) onBookableChange?.(bookable);
   }, [data, bookable, onBookableChange]);
 
-  const activeDay = data?.days.find((d) => d.date === day);
-  const days = data?.days ?? [];
-  const notice = data ? noticeLine(data, type) : null;
-  const daySlots = activeDay?.state === 'open' ? activeDay.slots : [];
   const messenger = messengerUrl(sf.info.contact.messengerUsername);
 
   const pickDay = (date: string) => {
@@ -168,91 +121,19 @@ export function WhenPicker({
     if (value.at && manilaDate(value.at) !== date) onChange({ mode: 'schedule', at: null });
   };
 
-  // Closed, full and too-soon days say so with an icon and a word, and can't be picked.
-  const dayChips = days.map((d): SlotChip => {
-    const label = dayChipLabel(d.date, now);
-    if (d.state === 'open') return { value: d.date, label };
-    const StateIcon = DAY_STATE_ICON[d.state];
-    const stateWord = words.location.dayState[d.state];
-    return {
-      value: d.date,
-      label,
-      detail: stateWord,
-      icon: <StateIcon aria-hidden="true" className="size-3" />,
-      disabled: true,
-      ariaLabel: words.location.dayDisabled(label, stateWord),
-    };
-  });
-
-  // Today stays on screen and says why it can't be booked ("Today, No times left", T128).
-  const todayChip = dayChips.find((chip) => chip.value === manilaDate(now));
-
-  // The picked day's times as Hour, Minute and AM or PM columns (T129, after time.rdsx.dev).
-  const timeSlots = columnSlotsFromChips(
-    daySlots.map((slot): SlotChip => {
-      const full = slot.state === 'full';
-      const left = slot.left ?? null;
-      const few = !full && left !== null && left <= FEW_LEFT;
-      const time = formatClock(slot.at);
-      return {
-        value: slot.at,
-        label: time,
-        detail: full ? words.location.slotFull : few ? words.location.slotLeft(left) : undefined,
-        tone: few ? 'warning' : 'muted',
-        disabled: full,
-        struck: full,
-        ariaLabel: full
-          ? closedShopWords.timeFull(time)
-          : few
-            ? closedShopWords.timeLeft(time, left)
-            : time,
-      };
-    }),
-  );
-
   return (
     <FieldSet className="min-w-0 gap-3">
       <FieldLegend variant="label">{words.location.when}</FieldLegend>
 
-      <RadioGroup
-        value={value.mode}
-        onValueChange={(next) => {
-          if (next === 'asap') onChange({ mode: 'asap', at: null });
-          if (next === 'schedule') onChange({ mode: 'schedule', at: value.at });
-        }}
-        className="grid grid-cols-2 gap-2"
-      >
-        <FieldLabel htmlFor="when-asap" className="rounded-2xl">
-          <Field
-            orientation="horizontal"
-            data-disabled={asap.available ? undefined : 'true'}
-            className="min-h-16 items-start gap-2.5"
-          >
-            <RadioGroupItem value="asap" id="when-asap" disabled={!asap.available} />
-            <FieldContent>
-              <FieldTitle>{words.location.asap}</FieldTitle>
-              <FieldDescription>
-                {asapUnavailableDetail(sf, asap.reason, now) ?? asapDetail(sf, type, now)}
-              </FieldDescription>
-            </FieldContent>
-          </Field>
-        </FieldLabel>
-        <FieldLabel htmlFor="when-schedule" className="rounded-2xl">
-          <Field orientation="horizontal" className="min-h-16 items-start gap-2.5">
-            <RadioGroupItem value="schedule" id="when-schedule" />
-            <FieldContent>
-              <FieldTitle>{words.location.scheduleOption}</FieldTitle>
-              <FieldDescription>{words.location.scheduleDetail}</FieldDescription>
-            </FieldContent>
-          </Field>
-        </FieldLabel>
-      </RadioGroup>
-
-      {data && !asap.available ? (
-        <p className="text-sm text-muted-foreground">
-          {asapReasonLine(sf, asap.reason, data.noticeItem?.name ?? null, now)}
-        </p>
-      ) : null}
+      <WhenCards
+        storefront={sf}
+        type={type}
+        now={now}
+        asap={asap}
+        noticeItemName={data ? (data.noticeItem?.name ?? null) : undefined}
+        mode={value.mode}
+        onModeChange={(mode) => onChange({ mode, at: mode === 'schedule' ? value.at : null })}
+      />
 
       {value.mode === 'schedule' ? (
         schedule.isLoading ? (
@@ -301,69 +182,17 @@ export function WhenPicker({
               </Alert>
             ) : null}
 
-            {/* Month, then day, then time (T128): the same month calendar as the dashboard. */}
-            <div className="flex min-w-0 flex-col gap-2">
-              <span className="text-sm font-medium">{words.location.dayLabel}</span>
-              <SlotMonth
-                days={dayChips.map((chip) => ({
-                  date: chip.value,
-                  disabled: chip.disabled,
-                  ariaLabel: chip.disabled ? chip.ariaLabel : dayLongLabel(chip.value),
-                }))}
-                value={day}
-                onValueChange={pickDay}
-                today={manilaDate(now)}
-              />
-              <p className="text-xs text-muted-foreground">
-                {todayChip?.disabled && todayChip.ariaLabel
-                  ? `${todayChip.ariaLabel}. ${words.location.moreDatesLegend}`
-                  : words.location.moreDatesLegend}
-              </p>
-            </div>
-
-            {notice ? (
-              <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                <HourglassIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {notice}
-              </p>
-            ) : null}
-
-            {activeDay && timeSlots.length > 0 ? (
-              <div className="flex flex-col gap-3">
-                <span className="text-sm font-medium">{words.location.timeLabel(type)}</span>
-                <SlotTimeColumns
-                  slots={timeSlots}
-                  value={value.at}
-                  onValueChange={(at) => onChange({ mode: 'schedule', at })}
-                  labels={{
-                    hour: closedShopWords.hour,
-                    minute: closedShopWords.minute,
-                    period: closedShopWords.amPm,
-                  }}
-                  pressedClassName={PRESSED}
-                />
-              </div>
-            ) : null}
-
-            {movedTo ? (
-              <p role="status" className="text-sm text-warning-text">
-                {words.location.slotMoved(whenSummary(type, movedTo, now))}
-              </p>
-            ) : null}
-
-            {value.at ? (
-              <div
-                role="status"
-                className="flex items-center gap-3 rounded-2xl bg-shop-10-soft px-3.5 py-3 text-shop-10-soft-foreground"
-              >
-                <CalendarIcon aria-hidden="true" className="size-5 shrink-0" />
-                <span className="text-sm font-semibold tabular">
-                  {whenSummary(type, value.at, now)}
-                </span>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{words.location.pickTime}</p>
-            )}
+            <WhenTimes
+              schedule={data}
+              type={type}
+              now={now}
+              day={day}
+              at={value.at}
+              moved={value.moved}
+              onDayChange={pickDay}
+              onTimeChange={(at) => onChange({ mode: 'schedule', at })}
+              month={SlotMonth}
+            />
           </div>
         )
       ) : null}

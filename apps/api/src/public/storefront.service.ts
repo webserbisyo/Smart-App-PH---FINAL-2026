@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   bookingProblem,
+  customerContact,
   dueTimes,
   isTransfer,
   manilaDate,
@@ -65,7 +66,7 @@ export class StorefrontService {
   /** A live or demo shop as customers see it; anything else is Not found (rule 12). */
   async getStorefront(slug: string): Promise<PublicShop> {
     await this.shops.enterShop(slug);
-    return this.shops.readForCustomers();
+    return this.forCustomers(await this.shops.readForCustomers());
   }
 
   /**
@@ -83,7 +84,14 @@ export class StorefrontService {
     if (!shop || shop.slug !== slug.trim().toLowerCase()) {
       throw new ApiFailure('shop_not_found', 404);
     }
-    return this.shops.read('draft');
+    return this.forCustomers(await this.shops.read('draft'));
+  }
+
+  /** The owner's dashboard reads the same shape with a hidden address in it; a customer's phone never does. */
+  private forCustomers(shop: PublicShop): PublicShop {
+    const { storefront } = shop;
+    const contact = customerContact(storefront.info.contact);
+    return { ...shop, storefront: { ...storefront, info: { ...storefront.info, contact } } };
   }
 
   /** The days and times a basket can be booked for, counting what is already booked (T85). */

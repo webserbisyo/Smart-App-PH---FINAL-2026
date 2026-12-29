@@ -31,7 +31,7 @@ import {
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
 import { TYPE_LOOK } from '@/app/orders/type-look';
 import { useShop } from '@/app/shop';
-import { TimesPreview } from '../previews.js';
+import { OrderingPreview } from '../ordering-preview.js';
 import { CardHead, RowsCard } from '../settings-row.js';
 import { SaveBar, SettingsPage, WithSettings, useDraft, useSectionSave } from '../settings-ui.js';
 import { TicketPaperCard } from '../ticket-paper-card.js';
@@ -79,7 +79,11 @@ function OrderingForm({ settings }: { settings: OwnerSettings }) {
   return (
     <SettingsPage
       id="ordering"
-      preview={parsed.success ? <TimesPreview slug={shop.slug} rules={parsed.data} /> : undefined}
+      preview={
+        parsed.success ? (
+          <OrderingPreview slug={shop.slug} rules={parsed.data} orderTypes={draft.orderTypes} />
+        ) : undefined
+      }
       previewNote={W.pvNote}
       aside={null}
     >

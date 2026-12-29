@@ -6,10 +6,11 @@ import { BrandMark, type BrandMarkName } from './brand-mark';
 // The shop's round contact tiles (c-icon-tile soft), shared by the storefront's Home card and Shop info
 // sheet and by the dashboard's Settings preview (T156), so the preview can't drift from the real thing.
 // Call and Share keep the shop's colour; Messenger, Google Maps and Facebook show their own round marks
-// on a white circle (T206). All on one line: each tile takes an equal share of the width.
+// on a white circle (T206). All on one line: each tile takes an equal share of the width, and never less than
+// its word, so five labels stay apart on a 320 px phone and in the preview (T229).
 
 export const CONTACT_TILE_CLASS =
-  'flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl py-1 text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'flex min-w-fit flex-1 flex-col items-center gap-1.5 rounded-xl py-1 text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** A tile in the shop's colour with a Lucide icon, and its label. */
 export function ContactTile({ icon, label }: { icon: ReactNode; label: string }) {

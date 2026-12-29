@@ -19,11 +19,11 @@ import { Card } from '@smartapp/ui/components/card';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
-import { EyeIcon } from 'lucide-react';
 import { useShop } from '@/app/shop';
 import { useMediaQuery } from '@/app/use-media-query';
 import { CardHead } from '../settings-row.js';
 import { SaveBar, SettingsPage, WithSettings, useDraft, useSectionSave } from '../settings-ui.js';
+import { HoursPreview } from '../hours-preview.js';
 import { DaysOffCard } from './days-off.js';
 import { HoursEditor } from './editor.js';
 import { WEEK, weekday } from '@/app/hours/week';
@@ -99,7 +99,12 @@ function HoursForm({ settings }: { settings: OwnerSettings }) {
   };
 
   const problems = hoursProblems(hours);
-  const status = <OpenNow slug={shop.slug} hours={draft} now={now} phone={phone} />;
+  // The whole week as customers read it, beside or under the form; a phone gets the line on top.
+  const status = phone ? (
+    <OpenNow slug={shop.slug} hours={draft} now={now} />
+  ) : (
+    <HoursPreview slug={shop.slug} hours={draft} now={now} />
+  );
 
   return (
     <SettingsPage
@@ -173,18 +178,8 @@ function HoursForm({ settings }: { settings: OwnerSettings }) {
   );
 }
 
-/** What customers read right now, from the hours on this page and Busy or Pause from Orders. */
-function OpenNow({
-  slug,
-  hours,
-  now,
-  phone,
-}: {
-  slug: string;
-  hours: HoursSettings;
-  now: string;
-  phone: boolean;
-}) {
+/** On a phone: what customers read right now, in one line. */
+function OpenNow({ slug, hours, now }: { slug: string; hours: HoursSettings; now: string }) {
   const sf = useStorefront(slug).data?.storefront;
   if (!sf) return null;
   const shop = { ...sf, ...hours };
@@ -196,20 +191,14 @@ function OpenNow({
         ? 'bg-warning'
         : 'bg-success';
   return (
-    <Card className="gap-2 p-4">
-      {phone ? null : (
-        <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          <EyeIcon className="size-4" aria-hidden="true" />
-          {settingsWords.customersSee}
-        </p>
-      )}
+    <Card className="p-4">
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', dot)} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="font-bold text-foreground" aria-live="polite">
             {openStateText(state, now, closedTodayReason(shop, now))}
           </p>
-          <p className="text-sm text-muted-foreground">{phone ? W.seeLinePhone : W.seeLine}</p>
+          <p className="text-sm text-muted-foreground">{W.seeLinePhone}</p>
         </div>
       </div>
     </Card>

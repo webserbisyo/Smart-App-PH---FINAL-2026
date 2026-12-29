@@ -1,24 +1,24 @@
-'use client';
-
 import { CalendarOffIcon } from 'lucide-react';
 import { manilaDate, upcomingClosures, weekHours, words, type Storefront } from '@smartapp/core';
-import { useNow } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
-import { cn } from '@smartapp/ui/lib/utils';
+import { cn } from 'cn';
 
 const W = words.storefrontShell.info;
 
+// The week's hours, shared by the storefront's Shop info sheet and the dashboard's Settings previews (T229).
 // Monday to Sunday, one row each (decision R26, T206): today sits on the soft shop colour with a solid Today
 // badge in the button colour (its words always read), a closed day says so in quiet text, a lunch break shows
 // two lines, then upcoming closures.
 export function HoursList({
   storefront,
+  now,
   className,
 }: {
   storefront: Pick<Storefront, 'hours' | 'closures'>;
+  // The shop's clock; null while it loads, then no day is marked.
+  now: string | null;
   className?: string | undefined;
 }) {
-  const now = useNow();
   const today = now ? manilaDate(now) : null;
   const closures = today ? upcomingClosures(storefront.closures, today) : [];
   return (

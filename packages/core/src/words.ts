@@ -4467,7 +4467,7 @@ export const settingsWords = {
     address: 'Address',
     addressEmpty: 'Where customers find you',
     showAddress: 'Show my address',
-    showAddressHelp: 'Off shows only the area, for home-based shops',
+    showAddressHelp: 'Off hides it, for home-based shops',
     pin: 'Map pin',
     pinMove: 'Move pin',
     pinRow: 'Set. Delivery distance starts here.',
@@ -4483,7 +4483,7 @@ export const settingsWords = {
     pickupNote: 'Pickup note',
     pickupNoteEmpty: 'How to find you, on pickup receipts',
     pickupNoteHelp: 'Shows on the receipt for pickup orders. Up to 200 letters.',
-    addressHidden: 'Address hidden. Customers see the area only.',
+    addressHidden: 'Address hidden. Pickup orders still show your pickup note.',
   },
   hours: {
     card: 'Your week',
@@ -4568,12 +4568,8 @@ export const settingsWords = {
     turnOff: 'Turn off',
     keepOn: 'Keep on',
     timingCard: 'When they can order for',
-    // The picture beside the rules (T204): the first days and times a customer could pick now.
-    pvTitle: 'When do you want it?',
-    pvReady: (mins: number) => `Ready in about ${mins} minutes`,
-    pvOpens: (time: string) => `Opens ${time}`,
-    pvMoreDays: (n: number) => `and ${n} more ${n === 1 ? 'day' : 'days'}`,
-    pvToday: 'Today',
+    // Beside the rules (T204, T229): the shop's own When picker, working from the rules on the page.
+    pvWalkIn: 'Walk-in orders are made right away, so customers pick no time.',
     pvNone: 'No times to pick right now. Check your Hours, or turn on Take orders while closed.',
     pvNote: 'Changes as you pick on the left.',
     // Printed order tickets (T131): the paper this laptop or phone prints on, kept on the device only.
@@ -4652,6 +4648,8 @@ export const settingsWords = {
     pvTooFarAreas: 'Too far to go by distance. They pick one of your areas instead.',
     pvTooFar: "Too far. They can't order delivery, only pickup.",
     pvPickArea: 'They pick their area:',
+    pvOrArea: 'Or they pick their area:',
+    pvMoreAreas: (n: number) => `and ${n} more ${n === 1 ? 'area' : 'areas'}`,
     pvNothing: 'No delivery yet. Add a distance or an area.',
     pvNote: 'Drag to try a distance.',
   },
@@ -4722,11 +4720,9 @@ export const settingsWords = {
       bank: 'Customers send to your bank account',
       qr_ph: 'One QR for every bank and e-wallet',
     },
-    pvTitle: 'How do you want to pay?',
     // The Payments preview (T156) shows a pickup order, like the checkout; tapping a way shows its details.
     pvHint: 'A pickup order. Tap a way to pay to see what customers see.',
     pvBooked: 'An order booked for later. Tap a way to pay to see what customers see.',
-    pvQrAlt: (method: string) => `${method} QR code`,
     pvNoQr: 'No QR yet. Customers type the number.',
   },
   account: {
@@ -5995,7 +5991,7 @@ export const editorWords = {
   contact: {
     phonePlaceholder: 'Add your number',
     showAddress: 'Show my address',
-    showAddressHelp: 'Off shows only your area',
+    showAddressHelp: 'Off hides it from customers',
     pin: 'Map pin in Settings',
     save: 'Save contact',
   },

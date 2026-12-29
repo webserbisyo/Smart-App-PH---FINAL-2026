@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { SHOP_PACKS, scheduleDays, type Schedule } from '@smartapp/core';
 import {
+  SHOP_PACKS,
   asapChoice,
   asapReasonLine,
   asapUnavailableDetail,
   dayChipLabel,
+  dayPeriodOf,
   firstOpenDay,
   noDaysLine,
   noticeLine,
-  periodOf,
   resolvePick,
-  slotPeriods,
+  scheduleDays,
+  slotsByPeriod,
   whenSummary,
-} from './when-rules';
-import { oneTapType } from './one-tap';
+  type Schedule,
+} from '../src/index.js';
 
 const kanto = SHOP_PACKS['kanto-smash'].storefront;
 // Sun 25 Oct 2026, noon Manila: Kanto is open.
@@ -44,23 +45,6 @@ function schedule(patch: Partial<Schedule> = {}): Schedule {
     ...patch,
   };
 }
-
-describe('One tap on an order type at checkout (T220)', () => {
-  const cake = { name: 'Ube Macapuno Cake', noticeDays: 2 };
-  const NIGHT = '2026-10-24T18:00:00.000Z'; // 2 AM Manila: closed.
-  it('is enough for walk-in and pickup while the shop can make it now', () => {
-    expect(oneTapType(kanto, 'walk_in', null, OPEN_NOW)).toBe(true);
-    expect(oneTapType(kanto, 'pickup', null, OPEN_NOW)).toBe(true);
-  });
-  it('asks for the address, and for a time when the order cannot be made now', () => {
-    expect(oneTapType(kanto, 'delivery', null, OPEN_NOW)).toBe(false);
-    expect(oneTapType(kanto, 'pickup', cake, OPEN_NOW)).toBe(false);
-    expect(oneTapType(kanto, 'pickup', null, NIGHT)).toBe(false);
-    expect(oneTapType(kanto, 'walk_in', null, NIGHT)).toBe(false);
-    const busy = { ...kanto, pause: { busyUntil: '2026-10-25T05:00:00.000Z', paused: false } };
-    expect(oneTapType(busy, 'pickup', null, OPEN_NOW)).toBe(false);
-  });
-});
 
 describe('O6 When picker: ASAP', () => {
   it('offers ASAP when the shop is open and nothing needs notice', () => {
@@ -121,11 +105,11 @@ describe('O6 When picker: day and time', () => {
   });
 
   it('groups times into Morning, Afternoon and Evening in Manila time', () => {
-    expect(periodOf('2026-10-27T01:00:00.000Z')).toBe('morning');
-    expect(periodOf('2026-10-27T04:00:00.000Z')).toBe('afternoon');
-    expect(periodOf('2026-10-27T09:00:00.000Z')).toBe('evening');
+    expect(dayPeriodOf('2026-10-27T01:00:00.000Z')).toBe('morning');
+    expect(dayPeriodOf('2026-10-27T04:00:00.000Z')).toBe('afternoon');
+    expect(dayPeriodOf('2026-10-27T09:00:00.000Z')).toBe('evening');
     const day = schedule().days[2];
-    expect(slotPeriods(day?.slots ?? []).map((g) => g.period)).toEqual([
+    expect(slotsByPeriod(day?.slots ?? []).map((g) => g.period)).toEqual([
       'morning',
       'afternoon',
       'evening',

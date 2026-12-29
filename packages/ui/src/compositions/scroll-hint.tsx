@@ -20,6 +20,7 @@ export function ScrollHint({ children, className }: ScrollHintProps) {
     <div className="relative flex min-h-0 flex-1 flex-col">
       <Scroller
         ref={ref}
+        data-slot="scroll-hint"
         size={32}
         className={cn('scrollbar-fine min-h-0 flex-1 overscroll-contain', className)}
       >

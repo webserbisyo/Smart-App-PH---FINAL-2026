@@ -22,17 +22,18 @@ import {
   pastLastOrder,
   readyEstimate,
   roundKm,
+  whenSummary,
   words,
   OrderTypeEnum,
   type LatLng,
   type OrderType,
+  type WhenMode,
 } from '@smartapp/core';
 import { useResolveMapsLink } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
@@ -67,7 +68,7 @@ import { useShop } from '../../shell/components/shop-context';
 import { ORDER_TYPE_ICON } from './order-type-icons';
 import { useLocationChoice } from './use-location-choice';
 import { WhenPicker, type WhenValue } from './when-picker';
-import { whenSummary, type WhenMode } from '../when-rules';
+import { AreaChoice } from '@smartapp/ui/compositions/area-choice';
 import { notify } from '@smartapp/ui/compositions/notify';
 
 const TYPE_COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' };
@@ -491,35 +492,16 @@ function HowWhereForm({
               {words.location.fixPinInMaps}
             </Button>
 
-            {/* Zones: compact cards (pattern c-radio-group-8). */}
             {sf.delivery.zones.length > 0 ? (
-              <RadioGroup
+              <AreaChoice
+                zones={sf.delivery.zones}
                 value={zoneId}
-                onValueChange={(value) => {
-                  if (typeof value === 'string') {
-                    setZoneId(value);
-                    setSpot(null); // Switching to zone clears spot override
-                  }
+                onValueChange={(id) => {
+                  setZoneId(id);
+                  setSpot(null); // Switching to zone clears spot override
                 }}
-                className="grid gap-2 sm:grid-cols-2"
-              >
-                {sf.delivery.zones.map((z) => (
-                  <FieldLabel key={z.id} htmlFor={`zone-${z.id}`} className="rounded-2xl">
-                    <Field orientation="horizontal" className="min-h-14 items-start gap-2.5">
-                      <RadioGroupItem value={z.id} id={`zone-${z.id}`} />
-                      <FieldContent className="min-w-0">
-                        <FieldTitle className="w-full">
-                          <span className="min-w-0 flex-1 truncate">{z.name}</span>
-                          <span className="shrink-0 whitespace-nowrap tabular">
-                            {z.fee === 0 ? words.shop.free : formatPeso(z.fee)}
-                          </span>
-                        </FieldTitle>
-                        <FieldDescription>{z.etaText}</FieldDescription>
-                      </FieldContent>
-                    </Field>
-                  </FieldLabel>
-                ))}
-              </RadioGroup>
+                className="sm:grid-cols-2"
+              />
             ) : null}
           </FieldSet>
 

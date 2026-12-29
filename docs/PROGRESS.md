@@ -289,6 +289,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T226 Pro step 2: payments and the activity log. Every amount on an order is its own row (all shops), Team › Activity shows who did what (Pro), one migration (needs a yes)
 - [x] T227 Pro step 3: staff logins. Up to 5 people with a face, a job and a 4-number PIN on a shared tablet or their own phone; a money limit for cashiers; Activity with a name on every line; one migration (needs a yes)
 - [x] T228 Pro step 4: the Kitchen screen (Packing in a retail shop) with its own login. Only what to make, ticks, Start and Mark ready, what ran out, a sound for each new order; cashiers may say what ran out too; one migration (needs a yes)
+- [x] T229 Settings "Customers see" previews draw the shop's own parts, so they always match the shop: Shop, Hours, Ordering, Delivery and Payments. A hidden address stays on the server, and pickup receipts show the pickup note (no migration)
 
 ### 5.3 First paying shop
 

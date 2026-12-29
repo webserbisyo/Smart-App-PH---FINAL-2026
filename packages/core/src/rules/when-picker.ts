@@ -1,28 +1,20 @@
 // The When picker's rules (O6), pure so they are tested without a browser: whether ASAP is offered, which
-// day and time are picked, how the times group, and the lines the picker shows.
+// day and time are picked, and the lines the picker shows. Here since T229: the storefront's picker and the
+// dashboard's Settings › Ordering preview read the same ones.
+import type { Schedule, ScheduleDay, ScheduleSlot } from '../schemas/schedule.js';
+import type { Storefront } from '../schemas/storefront.js';
+import { closedShopWords } from '../closed-shop-words.js';
+import { words } from '../words.js';
 import {
-  addDays,
-  closedShopWords,
   lastOrderAt,
   openState,
+  openStateText,
   openingWhen,
   pastLastOrder,
-  DAY_PERIODS,
-  dayPeriodOf,
-  slotsByPeriod,
-  type DayPeriod,
-  formatClock,
-  formatManila,
-  manilaDate,
-  openStateText,
   readyEstimate,
-  slotLabel,
-  words,
-  type Schedule,
-  type ScheduleDay,
-  type ScheduleSlot,
-  type Storefront,
-} from '@smartapp/core';
+} from './hours.js';
+import { slotLabel } from './location.js';
+import { addDays, formatClock, formatManila, manilaDate } from './time.js';
 
 export type WhenMode = 'asap' | 'schedule';
 export type BookableType = 'pickup' | 'delivery';
@@ -132,12 +124,6 @@ export function nextOpenSlot(schedule: Pick<Schedule, 'days'>, from: string): st
   }
   return null;
 }
-
-// One rule for parts of the day everywhere (T127): the shared picker's tabs use the core one.
-export type Period = DayPeriod;
-export const PERIODS = DAY_PERIODS;
-export const periodOf = dayPeriodOf;
-export const slotPeriods = slotsByPeriod;
 
 /** "Fri, 12 Dec", a day said in full (the month's day buttons). */
 export function dayLongLabel(date: string): string {
