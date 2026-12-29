@@ -2,6 +2,7 @@
 // adapter for each area comes in phase 4.
 import type {
   ActivityGroup,
+  ActivityWho,
   ActivityPage,
   ActivityToday,
   AddMemberInput,
@@ -536,7 +537,12 @@ export interface OwnerTeamAdapter {
   linkDevice(input: DeviceLinkInput): Promise<DeviceLink>;
   unlinkDevice(input: { id: string }): Promise<Ok>;
   // Newest first; `cursor` is the last answer's `next`, for older lines.
-  listActivity(input: { group: ActivityGroup; cursor: string | null }): Promise<ActivityPage>;
+  // `who`: only one person's lines, by actorKey (T227).
+  listActivity(input: {
+    group: ActivityGroup;
+    who?: ActivityWho | undefined;
+    cursor: string | null;
+  }): Promise<ActivityPage>;
   getActivityToday(): Promise<ActivityToday>;
 }
 

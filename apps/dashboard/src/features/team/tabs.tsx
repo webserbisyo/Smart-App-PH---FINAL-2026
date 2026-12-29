@@ -1,16 +1,19 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { ActivityIcon } from 'lucide-react';
-import { activityWords } from '@smartapp/core';
+import { ActivityIcon, BriefcaseIcon, UsersIcon } from 'lucide-react';
+import { teamWords } from '@smartapp/core';
+import { useCan } from '@/app/me';
 import type { PageTab } from '@/app/shell/page-bar';
 
 const TABS = [
-  { id: 'activity', label: activityWords.tab, to: '/team/activity', icon: ActivityIcon },
+  { id: 'people', label: teamWords.tabs.people, to: '/team', icon: UsersIcon },
+  { id: 'activity', label: teamWords.tabs.activity, to: '/team/activity', icon: ActivityIcon },
+  { id: 'jobs', label: teamWords.tabs.jobs, to: '/team/jobs', icon: BriefcaseIcon },
 ] as const;
 
-/** Team's pages. One page needs no tabs, so the row shows from the second one on. */
+/** Team's pages. A manager opens only Activity, and one page needs no tabs. */
 export function useTeamTabs(): PageTab[] | undefined {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  if (TABS.length < 2) return undefined;
+  if (!useCan('team:manage')) return undefined;
   return TABS.map((tab) => ({
     id: tab.id,
     label: tab.label,

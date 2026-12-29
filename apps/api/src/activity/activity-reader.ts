@@ -6,13 +6,16 @@ import {
   type ActivityGroup,
   type ActivityLine,
   type ActivityPage,
+  type ActivityPerson,
   type ActivityToday,
+  type ActivityWho,
   type StaffFaceData,
 } from '@smartapp/core';
-import { sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
+import { staff } from '../db/generated/schema.js';
 import { actorOf, StaffFaces } from './staff-faces.js';
 
 const PAGE = 40;
@@ -69,6 +72,14 @@ const RowSchema = z.object({
 });
 type Row = z.infer<typeof RowSchema>;
 
+// `who` is actorKey: owner, support or a person's id.
+const PartSchema = z.object({
+  who: z.string(),
+  out: z.number(),
+  outTimes: z.number(),
+  stamps: z.number(),
+});
+
 /**
  * The Activity page (T226): one list out of the tables that already keep each fact, so nothing is written twice
  * and a line can never disagree with its order. Each table gives its newest rows older than the last one shown
@@ -81,17 +92,23 @@ export class ActivityReader {
     @Inject(StaffFaces) private readonly faces: StaffFaces,
   ) {}
 
-  async page(group: ActivityGroup, cursorText: string | null): Promise<ActivityPage> {
+  async page(
+    group: ActivityGroup,
+    who: ActivityWho | null,
+    cursorText: string | null,
+  ): Promise<ActivityPage> {
     const cursor = cursorText === null ? null : readCursor(cursorText);
     const parts = GROUPS[group].map((source) => {
       const part = this.part(source, group === 'money');
       return sql`(select ${sql.raw(`'${source}'`)}::text as source, ${sql.raw(String(SOURCES.indexOf(source)))} as rank,
-        x.* from (${part.rows}) x where ${this.older(source, cursor)}
+        x.* from (${part.rows}) x where ${this.older(source, cursor)} and ${this.only(who)}
         order by x.at desc, x.id desc limit ${PAGE + 1})`;
     });
     const result = await this.db.tx.execute(sql`
       with owners as (
         select user_id from public.tenant_members where tenant_id = ${this.db.shopId}::uuid and role = 'owner'
+      ), owner_rows as (
+        select id from public.staff where tenant_id = ${this.db.shopId}::uuid and role = 'owner'
       )
       select source, id, to_char(at at time zone 'UTC', ${TIME}) as at, who, staff_id, what, ref_id, ref_no, subject, method,
         amount, before, after, reason, note
@@ -111,7 +128,16 @@ export class ActivityReader {
     };
   }
 
-  /** What went out today (the Manila day), and the stamps nobody bought. */
+  /** One person's lines, or all. Someone else's id, or another shop's, simply has none. */
+  private only(who: ActivityWho | null): SQL {
+    if (who === null) return sql`true`;
+    if (who === 'support') return sql`x.who = 'support'`;
+    if (who === 'owner')
+      return sql`x.who = 'shop' and (x.staff_id is null or x.staff_id in (select id from owner_rows))`;
+    return sql`x.who = 'shop' and x.staff_id = ${who}::uuid`;
+  }
+
+  /** What went out today (the Manila day), and the stamps nobody bought, for the shop and for each person. */
   async today(now = new Date()): Promise<ActivityToday> {
     const start = `${manilaDate(now)}T00:00:00+08:00`;
     const shop = this.db.shopId;
@@ -132,7 +158,65 @@ export class ActivityReader {
         coalesce((select amount from money where cause = 'cancelled'), 0) as cancelled,
         coalesce((select times from money where cause = 'cancelled'), 0) as "cancelledTimes",
         coalesce((select sum(delta) from stamps), 0)::integer as "stampsByHand"`);
-    return ActivityTodaySchema.parse(result.rows[0]);
+    return ActivityTodaySchema.parse({ ...result.rows[0], people: await this.partsToday(start) });
+  }
+
+  /** The owner, everyone who can log in, and anyone else who let money or stamps out today. */
+  private async partsToday(start: string): Promise<ActivityPerson[]> {
+    const shop = sql`${this.db.shopId}::uuid`;
+    const who = (login: SQL, staffId: SQL) => sql`case when ${login} then 'support'
+      when ${staffId} is null or ${staffId} in (select id from owner_rows) then 'owner'
+      else ${staffId}::text end`;
+    const result = await this.db.tx.execute(sql`
+      with owners as (
+        select user_id from public.tenant_members where tenant_id = ${shop} and role = 'owner'
+      ), owner_rows as (
+        select id from public.staff where tenant_id = ${shop} and role = 'owner'
+      ), money as (
+        select ${who(sql`p.by = 'support'`, sql`p.staff_id`)} as who,
+          sum(p.amount)::integer as amount, count(distinct p.order_id)::integer as times
+        from public.order_payments p
+        where p.tenant_id = ${shop} and p.at >= ${start}::timestamptz and p.kind = 'give_back'
+        group by 1
+      ), stamps as (
+        select ${who(sql`e.by_user_id not in (select user_id from owners)`, sql`e.staff_id`)} as who,
+          sum(e.delta)::integer as delta
+        from public.stamp_entries e
+        where e.tenant_id = ${shop} and e.created_at >= ${start}::timestamptz and e.kind = 'given'
+          and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
+        group by 1
+      )
+      select who, coalesce(m.amount, 0) as "out", coalesce(m.times, 0) as "outTimes",
+        coalesce(s.delta, 0) as stamps
+      from money m full join stamps s using (who)`);
+    const parts = new Map(
+      z
+        .array(PartSchema)
+        .parse(result.rows)
+        .map((row) => [row.who, row]),
+    );
+    const team = await this.db.tx
+      .select({ id: staff.id })
+      .from(staff)
+      .where(and(eq(staff.tenantId, this.db.shopId), ne(staff.role, 'owner'), isNull(staff.offAt)))
+      .orderBy(staff.createdAt, staff.id);
+    const ids = [
+      ...new Set([
+        'owner',
+        ...team.map((p) => p.id),
+        ...[...parts.keys()].sort((a, b) => Number(a === 'support') - Number(b === 'support')),
+      ]),
+    ];
+    const people = await this.faces.byId(ids.filter((id) => id !== 'owner' && id !== 'support'));
+    return ids.map((id) => {
+      const part = parts.get(id);
+      return {
+        by: actorOf(id === 'support', people.get(id)),
+        out: part?.out ?? 0,
+        outTimes: part?.outTimes ?? 0,
+        stamps: part?.stamps ?? 0,
+      };
+    });
   }
 
   /** Only rows after the cursor in the page's order: older, or of the same moment and further down. */

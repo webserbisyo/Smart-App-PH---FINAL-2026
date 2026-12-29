@@ -4,20 +4,25 @@ import {
   CircleXIcon,
   GiftIcon,
   HandCoinsIcon,
+  KeyRoundIcon,
   PackageCheckIcon,
   PackageXIcon,
   PencilIcon,
+  SmartphoneIcon,
   StampIcon,
   TagIcon,
   Undo2Icon,
+  UserCheckIcon,
   UserPenIcon,
   UserPlusIcon,
+  UserXIcon,
   WalletCardsIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
   activityWords,
   formatPeso,
+  teamWords,
   words,
   type ActivityKind,
   type ActivityLine,
@@ -30,6 +35,7 @@ const L = W.line;
 // Money that goes out and stamps stand out; the rest stays quiet, so the list can be read at a glance.
 export const MONEY = 'bg-warning-soft text-warning-text';
 export const MEMBER = 'bg-member-soft text-member-text';
+const TEAM = 'bg-info-soft text-info-text';
 const QUIET = 'bg-muted text-muted-foreground';
 
 export interface LineLook {
@@ -53,6 +59,14 @@ const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   account_added: { icon: WalletCardsIcon, tone: MONEY },
   account_changed: { icon: WalletCardsIcon, tone: MONEY },
   account_removed: { icon: WalletCardsIcon, tone: MONEY },
+  person_added: { icon: UserPlusIcon, tone: TEAM },
+  job_changed: { icon: UserPenIcon, tone: TEAM },
+  person_off: { icon: UserXIcon, tone: TEAM },
+  person_on: { icon: UserCheckIcon, tone: TEAM },
+  pin_new: { icon: KeyRoundIcon, tone: TEAM },
+  limit_changed: { icon: HandCoinsIcon, tone: MONEY },
+  device_added: { icon: SmartphoneIcon, tone: TEAM },
+  device_off: { icon: SmartphoneIcon, tone: QUIET },
 };
 
 export function lineLook(line: ActivityLine): LineLook {
@@ -118,6 +132,16 @@ export function lineWords(line: ActivityLine): LineWords {
     case 'item_sold_out':
     case 'item_back':
       return { text: L[line.kind](line.subject), detail: null };
+    case 'person_added':
+    case 'job_changed':
+    case 'person_off':
+    case 'person_on':
+    case 'pin_new':
+    case 'device_added':
+    case 'device_off':
+      return { text: L[line.kind](line.subject), detail: null };
+    case 'limit_changed':
+      return { text: L.limit_changed, detail: teamWords.limit.options[line.limit].name };
     default:
       return { text: L[line.kind], detail: line.subject };
   }

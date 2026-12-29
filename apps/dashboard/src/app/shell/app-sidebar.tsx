@@ -24,10 +24,13 @@ import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { countLabel, type NavItem } from '@smartapp/ui/lib/nav';
 import { cn } from 'cn';
 import { useInstallGuide } from '../install.js';
+import { JOB_HOME } from '../job-pages.js';
+import { jobOf, useStaff } from '../me.js';
 import { useShop } from '../shop.js';
 import type { NavItems } from '../use-nav-items.js';
 import { AccountMenu } from './account-menu.js';
 import { ShopMark, ShopStatusLine } from './shop-status.js';
+import { StaffMenu } from './staff-menu.js';
 import { useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 
 /**
@@ -148,6 +151,7 @@ export function AppSidebar({
   variant: 'rail' | 'sheet';
 }) {
   const shop = useShop();
+  const staff = useStaff();
   const withTooltip = variant === 'rail';
   // On the closed (icon) rail the New order label is left out, so the + sits in the middle of its button.
   const { state } = useSidebar();
@@ -169,7 +173,7 @@ export function AppSidebar({
               size="lg"
               className="tablet-rail:size-11! tablet-rail:p-1.5!"
               {...(withTooltip ? { tooltip: shop.name } : {})}
-              render={<Link to="/" />}
+              render={<Link to={JOB_HOME[jobOf(staff)]} />}
             >
               <ShopMark shop={shop} />
               <div className="grid flex-1 text-left text-sm leading-tight">
@@ -237,7 +241,7 @@ export function AppSidebar({
         <SidebarMenu className="gap-1">
           {iconOnly ? (
             <>
-              {installGuide === 'installed' ? null : (
+              {installGuide === 'installed' || staff ? null : (
                 <SidebarLink item={nav.getApp} withTooltip={withTooltip} />
               )}
               <SidebarLink item={nav.viewMyShop} withTooltip={withTooltip} />
@@ -260,7 +264,11 @@ export function AppSidebar({
             </SidebarMenuItem>
           )}
           <SidebarMenuItem>
-            <AccountMenu claims={claims} placement="sidebar" />
+            {staff ? (
+              <StaffMenu staff={staff} placement="sidebar" />
+            ) : (
+              <AccountMenu claims={claims} placement="sidebar" />
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

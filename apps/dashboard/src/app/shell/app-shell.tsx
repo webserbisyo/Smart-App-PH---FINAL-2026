@@ -19,11 +19,13 @@ import { OfflineProvider } from '../offline/offline-context.js';
 import { OrderSoundContext } from '../orders/order-sound.js';
 import { useNow } from '../orders/use-now.js';
 import { useOrderSound } from '../orders/use-order-sound.js';
+import { StaffContext, type StaffHere } from '../me.js';
 import { usePageMeta } from '../page-meta.js';
 import { ShopContext, useShop, type CurrentShop } from '../shop.js';
 import { useCoarsePointer } from '../use-coarse-pointer.js';
 import { usePageTitle } from '../use-page-title.js';
 import { useNavItems } from '../use-nav-items.js';
+import { useAutoLock } from './use-lock.js';
 import { useShellKeys } from './use-shell-keys.js';
 import { AppSidebar } from './app-sidebar.js';
 import { PageBarSlot } from './page-bar.js';
@@ -45,6 +47,7 @@ const PULL_PAGES: ReadonlySet<string> = new Set([
   '/orders',
   '/messages',
   '/members',
+  '/team',
   '/team/activity',
 ]);
 
@@ -64,8 +67,9 @@ function sidebarStartsOpen(): boolean {
   return !document.cookie.split('; ').includes('sidebar_state=false');
 }
 
-function Shell({ claims }: { claims: UserClaims }) {
+function Shell({ claims, teamDevice }: { claims: UserClaims; teamDevice: boolean }) {
   const shop = useShop();
+  useAutoLock(teamDevice);
   const formFactor = useFormFactor();
   const coarsePointer = useCoarsePointer();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -154,6 +158,7 @@ function Shell({ claims }: { claims: UserClaims }) {
                       formFactor={formFactor}
                       page={page}
                       claims={claims}
+                      nav={nav}
                       onOpenMenu={() => setMenuOpen(true)}
                       onFind={find}
                       slotRef={setSlot}
@@ -196,7 +201,13 @@ function Shell({ claims }: { claims: UserClaims }) {
 
               {showDock ? (
                 // Home, Orders, +, Messages, Members (T192); the rest is on Your shop, behind the owner's picture.
-                <BottomDock label={words.shell.mainNav} items={nav.dock} action={nav.newOrder} />
+                <BottomDock
+                  label={words.shell.mainNav}
+                  items={nav.dock}
+                  action={nav.newOrder}
+                  // A job with fewer pages keeps + at the thumb's side: it can't sit in the middle.
+                  actionAfter={nav.dock.length === 4 ? 2 : nav.dock.length}
+                />
               ) : null}
 
               <UpdateBar aboveDock={showDock} />
@@ -220,12 +231,24 @@ function Shell({ claims }: { claims: UserClaims }) {
 }
 
 // One tree for every size; the layout follows useFormFactor() through data-shell.
-export function AppShell({ claims, shop }: { claims: UserClaims; shop: CurrentShop }) {
+export function AppShell({
+  claims,
+  shop,
+  staff,
+  teamDevice,
+}: {
+  claims: UserClaims;
+  shop: CurrentShop;
+  staff: StaffHere | null;
+  teamDevice: boolean;
+}) {
   return (
     <ShopContext value={shop}>
-      <OfflineProvider claims={claims} slug={shop.slug} shopName={shop.name}>
-        <Shell claims={claims} />
-      </OfflineProvider>
+      <StaffContext value={staff}>
+        <OfflineProvider claims={claims} slug={shop.slug} shopName={shop.name}>
+          <Shell claims={claims} teamDevice={teamDevice} />
+        </OfflineProvider>
+      </StaffContext>
     </ShopContext>
   );
 }

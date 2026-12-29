@@ -15,7 +15,6 @@ import {
   StaffDoorSchema,
   TeamSchema,
   teamWords,
-  type CashierLimit,
   type ErrorCode,
   type FirstPin,
   type MyShop,
@@ -146,6 +145,8 @@ type PeopleAdapter = Omit<OwnerTeamAdapter, 'listActivity' | 'getActivityToday'>
 export interface TeamPeopleMock {
   adapter: PeopleAdapter;
   door: StaffDoorClient;
+  // Who can log in now, for the faces above Activity.
+  people: (slug: string) => readonly StaffFaceData[];
   reset: () => void;
 }
 
@@ -586,6 +587,10 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
   return {
     adapter,
     door,
+    people: (slug) =>
+      teamOf(slug)
+        .people.filter((p) => !p.offAt)
+        .map(faceOf),
     reset: () => {
       teams.clear();
       resetMockTeamBrowser();

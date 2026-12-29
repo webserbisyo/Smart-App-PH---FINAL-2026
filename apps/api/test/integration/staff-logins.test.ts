@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
+  actorKey,
   ActivityPageSchema,
+  ActivityTodaySchema,
   DeviceLinkSchema,
   FirstPinSchema,
   OwnerOrderCreatedSchema,
@@ -444,6 +446,25 @@ describe('staff logins (T227)', () => {
     const one = await sell(1);
     expect((await cancel(one).expect(403)).body.code).toBe('over_limit');
     await shop.agent.post(`/owner/orders/${one}/cancel`).send({ reason: 'No stock' }).expect(200);
+
+    // Activity says it for each person (T227), and shows one person's lines when asked.
+    const today = ActivityTodaySchema.parse(
+      (await shop.agent.get('/owner/activity/today').expect(200)).body,
+    );
+    expect(today.people.map((p) => [actorKey(p.by), p.out, p.outTimes])).toEqual([
+      ['owner', 15000, 1],
+      [jen.person.id, 45000, 3],
+      [marco.person.id, 30000, 1],
+    ]);
+    const linesOf = async (who: string) =>
+      ActivityPageSchema.parse(
+        (await shop.agent.get('/owner/activity').query({ group: 'money', who }).expect(200)).body,
+      ).lines.map((l) => actorKey(l.by));
+    expect(await linesOf(jen.person.id)).toEqual(Array(3).fill(jen.person.id));
+    expect(await linesOf('owner')).toEqual(['owner']);
+    expect(await linesOf('support')).toEqual([]);
+    expect(await linesOf(randomUUID())).toEqual([]);
+    await shop.agent.get('/owner/activity').query({ who: 'x' }).expect(400);
   });
 
   it('one tap sent twice by a person counts once', async () => {

@@ -34,6 +34,7 @@ import { OrderStateChip } from '../orders/order-state-chip.js';
 import { useNow } from '../orders/use-now.js';
 import { CustomerFace } from '../owner-avatar.js';
 import { useShareShop } from '../shell/share-shop.js';
+import { useCan } from '../me.js';
 import { useShop } from '../shop.js';
 import { Group, ROW, RowText } from './find-parts.js';
 import { readRecent } from './recent.js';
@@ -58,12 +59,19 @@ export function FindStart({ onDone }: { onDone: () => void }) {
     (open.data ?? []).filter((o) => isOpenOnBoard(o, now)),
     now,
   ).slice(0, MAX_OPEN);
-  const [recent] = React.useState(() => readRecent(shop.slug));
+  // The menu and Settings are the owner's pages (T227).
+  const canEditMenu = useCan('menu:manage');
+  const canSet = useCan('settings:manage');
+  const [saved] = React.useState(() => readRecent(shop.slug));
+  const recent = canEditMenu ? saved : saved.filter((x) => x.kind === 'member');
   const CatalogIcon = vocab(shop.kind).catalogIcon === 'utensils' ? UtensilsIcon : BoxIcon;
 
   return (
     <>
-      <nav aria-label={W.quick} className="grid grid-cols-4 gap-2 px-4 pt-4 pb-1">
+      <nav
+        aria-label={W.quick}
+        className={cn('grid gap-2 px-4 pt-4 pb-1', canEditMenu ? 'grid-cols-4' : 'grid-cols-3')}
+      >
         <Link to="/orders/new" data-find-row onClick={onDone} className={TILE}>
           <PlusIcon aria-hidden="true" />
           {W.newOrder}
@@ -76,10 +84,12 @@ export function FindStart({ onDone }: { onDone: () => void }) {
           <ImageIcon aria-hidden="true" />
           {W.photos}
         </Link>
-        <Link to="/catalog" data-find-row onClick={onDone} className={TILE}>
-          <CatalogIcon aria-hidden="true" />
-          {W.soldOut}
-        </Link>
+        {canEditMenu ? (
+          <Link to="/catalog" data-find-row onClick={onDone} className={TILE}>
+            <CatalogIcon aria-hidden="true" />
+            {W.soldOut}
+          </Link>
+        ) : null}
       </nav>
 
       {orders.length > 0 ? (
@@ -105,16 +115,30 @@ export function FindStart({ onDone }: { onDone: () => void }) {
       <section className="px-4 pt-3 pb-4">
         <h3 className="pb-2 text-xs font-bold text-muted-foreground">{W.goTo}</h3>
         <div className="flex flex-wrap gap-2">
-          <GoTo to="/settings/hours" icon={<ClockIcon />} label={W.hours} onDone={onDone} />
-          <GoTo to="/settings/delivery" icon={<BikeIcon />} label={W.delivery} onDone={onDone} />
-          <GoTo
-            to="/settings/payments"
-            icon={<CreditCardIcon />}
-            label={W.payments}
-            onDone={onDone}
-          />
-          <GoTo to="/settings/storage" icon={<ImagesIcon />} label={W.storage} onDone={onDone} />
-          <GoTo to="/settings/plan" icon={<GemIcon />} label={W.plan} onDone={onDone} />
+          {canSet ? (
+            <>
+              <GoTo to="/settings/hours" icon={<ClockIcon />} label={W.hours} onDone={onDone} />
+              <GoTo
+                to="/settings/delivery"
+                icon={<BikeIcon />}
+                label={W.delivery}
+                onDone={onDone}
+              />
+              <GoTo
+                to="/settings/payments"
+                icon={<CreditCardIcon />}
+                label={W.payments}
+                onDone={onDone}
+              />
+              <GoTo
+                to="/settings/storage"
+                icon={<ImagesIcon />}
+                label={W.storage}
+                onDone={onDone}
+              />
+              <GoTo to="/settings/plan" icon={<GemIcon />} label={W.plan} onDone={onDone} />
+            </>
+          ) : null}
           <Button
             variant="outline"
             data-find-row

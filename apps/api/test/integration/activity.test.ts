@@ -191,6 +191,7 @@ describe('payments and activity (T226)', () => {
       cancelled: 30000,
       cancelledTimes: 1,
       stampsByHand: 0,
+      people: [{ by: { kind: 'owner' }, out: 30000, outTimes: 1, stamps: 0 }],
     });
   });
 

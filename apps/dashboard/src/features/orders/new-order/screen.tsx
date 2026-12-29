@@ -117,6 +117,7 @@ import {
   scheduledStart,
   readSaved,
   saveProgress,
+  useCartKey,
   writeSaved,
   type ComposerStart,
 } from './saved.js';
@@ -279,10 +280,11 @@ type SavedPhase = 'ready' | 'sending' | 'failed' | 'expired';
  */
 function SavedStart({ shop }: { shop: PublicShop }) {
   const { slug } = useShop();
+  const cart = useCartKey();
   const navigate = useNavigate();
   const create = useCreateOwnerOrder(slug);
   const [plan] = React.useState(() =>
-    planSavedNewOrder(readSaved(slug), browserTabId(), new Date()),
+    planSavedNewOrder(readSaved(cart), browserTabId(), new Date()),
   );
   const pending = plan.kind === 'resend' || plan.kind === 'expired' ? plan.saved : null;
   // "+ Schedule" on a Calendar day (T190) starts a fresh order for later on that day.
@@ -312,14 +314,14 @@ function SavedStart({ shop }: { shop: PublicShop }) {
 
   React.useEffect(() => {
     // A day-old copy that was never sent goes quietly.
-    if (plan.kind === 'fresh' && plan.drop) clearUnsent(slug, readSaved(slug)?.clientKey ?? '');
-  }, [plan, slug]);
+    if (plan.kind === 'fresh' && plan.drop) clearUnsent(cart, readSaved(cart)?.clientKey ?? '');
+  }, [plan, cart]);
 
   const resend = React.useCallback(() => {
     if (!pending) return;
     const payload = payloadOf(pending.draft);
     if (!payload) {
-      clearKey(slug, pending.clientKey);
+      clearKey(cart, pending.clientKey);
       setStart(freshStart());
       setPhase('ready');
       return;
@@ -333,7 +335,7 @@ function SavedStart({ shop }: { shop: PublicShop }) {
         clientKey: pending.clientKey,
       })
       .then((made) => {
-        clearKey(slug, pending.clientKey);
+        clearKey(cart, pending.clientKey);
         notifyMade(slug, made);
         void navigate({ to: '/orders', search: { order: made.orderId } });
       })
@@ -345,7 +347,7 @@ function SavedStart({ shop }: { shop: PublicShop }) {
             draft: pending.draft,
             step: 'final' as const,
           };
-          writeSaved(slug, back, 'editing');
+          writeSaved(cart, back, 'editing');
           setStart({ ...back, restored: true });
           setPhase('ready');
           notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
@@ -353,7 +355,7 @@ function SavedStart({ shop }: { shop: PublicShop }) {
         }
         setPhase('failed');
       });
-  }, [create, navigate, pending, slug]);
+  }, [create, navigate, pending, slug, cart]);
 
   const sent = React.useRef(false);
   React.useEffect(() => {
@@ -428,7 +430,7 @@ function SavedStart({ shop }: { shop: PublicShop }) {
               variant="outline"
               className="h-11 md:h-9"
               onClick={() => {
-                clearKey(slug, pending.clientKey);
+                clearKey(cart, pending.clientKey);
                 setStart(freshStart());
                 setPhase('ready');
               }}
@@ -449,7 +451,7 @@ function SavedStart({ shop }: { shop: PublicShop }) {
       editing={null}
       start={start}
       onStartOver={() => {
-        clearUnsent(slug, start.clientKey);
+        clearUnsent(cart, start.clientKey);
         setStart(freshStart());
       }}
       onMade={setFinished}
@@ -477,6 +479,7 @@ function Composer({
   onMade?: (facts: FinishFacts) => void;
 }) {
   const { slug } = useShop();
+  const cart = useCartKey();
   const navigate = useNavigate();
   const online = useOnlineStatus();
   const now = useNow(60_000);
@@ -534,9 +537,9 @@ function Composer({
   // New order keeps a copy on this phone as it changes (T175), so a reload brings it back with its key.
   React.useEffect(() => {
     if (editing || sending.current || leaving.current) return;
-    if (dirty) saveProgress(slug, { clientKey, draft, step });
-    else clearUnsent(slug, clientKey);
-  }, [editing, dirty, draft, step, slug, clientKey]);
+    if (dirty) saveProgress(cart, { clientKey, draft, step });
+    else clearUnsent(cart, clientKey);
+  }, [editing, dirty, draft, step, cart, clientKey]);
 
   // Step changes on a phone move focus to the step's heading, so a screen reader hears where it is.
   React.useEffect(() => {
@@ -701,12 +704,12 @@ function Composer({
     };
     // Saved as sending before it goes out: a reload now sends this same order again, never a second one.
     sending.current = true;
-    writeSaved(slug, { clientKey, draft, step }, 'sending');
+    writeSaved(cart, { clientKey, draft, step }, 'sending');
     action
       .run(() => create.mutateAsync({ payload, pay: payOf(draft), handedOver, clientKey }))
       .then((made) => {
         leaving.current = true;
-        clearKey(slug, clientKey);
+        clearKey(cart, clientKey);
         if (onMade) {
           onMade({ ...facts, made });
           return;
@@ -718,7 +721,7 @@ function Composer({
         sending.current = false;
         // Refused by the server: nothing was made, so it is back to a copy being made. Otherwise it stays
         // marked sending (it may have been made) and a retry uses the same key.
-        if (refusedForSure(err)) writeSaved(slug, { clientKey, draft, step }, 'editing');
+        if (refusedForSure(err)) writeSaved(cart, { clientKey, draft, step }, 'editing');
         const code = errorCodeOf(err);
         notify({
           title: errorWords(code),
@@ -1185,7 +1188,7 @@ function Composer({
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
-                if (!editing) clearUnsent(slug, clientKey);
+                if (!editing) clearUnsent(cart, clientKey);
                 blocker.proceed?.();
               }}
             >

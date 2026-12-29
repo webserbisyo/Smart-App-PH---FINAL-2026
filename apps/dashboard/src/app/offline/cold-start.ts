@@ -15,7 +15,15 @@ export async function offlineShellSession(): Promise<ShellSession | null> {
   return {
     claims: { userId: login.session.userId, email: '' },
     shop: shopFromCopy(login.session.slug, login.session.shopName, kind),
+    // Only the owner's own login sells offline; a PIN never opens without the API (T227).
+    staff: null,
+    teamDevice: false,
   };
+}
+
+/** A team device keeps no way in without the API (T227): whoever's copy is here goes. Their unsent sales stay. */
+export async function forgetAnyOfflineLogin(): Promise<void> {
+  await forgetOfflineLogin(anyArmedMarker()?.userId);
 }
 
 /** Log out (decision 11A): the login copy goes too, so the phone no longer opens offline as this owner. */

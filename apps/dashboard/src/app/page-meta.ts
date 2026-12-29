@@ -1,6 +1,7 @@
 import { useMatches } from '@tanstack/react-router';
 import { words, type ShopKind } from '@smartapp/core';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { useStaff } from './me.js';
 import { useShop } from './shop.js';
 
 // Paths a sub-page can go back to.
@@ -38,7 +39,9 @@ export function usePageMeta(): {
   const matches = useMatches();
   const formFactor = useFormFactor();
   const page = [...matches].reverse().find((match) => match.staticData.page)?.staticData.page;
-  const parent = page?.parent ?? (formFactor === 'phone' ? page?.phoneParent : undefined);
+  // The team has no Your shop page: their menu is behind their own face (T227).
+  const staff = useStaff() !== null;
+  const parent = page?.parent ?? (formFactor === 'phone' && !staff ? page?.phoneParent : undefined);
   return {
     title: page?.title(kind) ?? words.appName,
     parent: parent ? { to: parent.to, title: parent.title(kind) } : undefined,

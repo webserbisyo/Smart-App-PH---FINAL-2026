@@ -5,11 +5,16 @@
 // Now only entering the shell asks; moves inside it use this copy and check again quietly at most once a
 // minute. Any call that answers not_signed_in drops the copy, so a lost login still goes to /login.
 import type { UserClaims } from '@smartapp/data';
+import type { StaffHere } from './me.js';
 import type { CurrentShop } from './shop.js';
 
 export interface ShellSession {
   claims: UserClaims;
   shop: CurrentShop;
+  // The person of the team who is logged in with a PIN (T227); null for the owner's own login.
+  staff: StaffHere | null;
+  // The team shares this browser, so an owner logged in here is locked out after a while too.
+  teamDevice: boolean;
 }
 
 // How long a copy counts as fresh before a quiet check in the background.
@@ -54,12 +59,14 @@ export function shellSessionExpired(): void {
   onExpired?.();
 }
 
-/** Same owner and the same shop (name, kind and address), so the shell needs no redraw. */
+/** Same person with the same rights in the same shop (name, kind and address), so the shell needs no redraw. */
 export function sameShellSession(a: ShellSession | null, b: ShellSession): boolean {
   if (!a) return false;
   return (
     a.claims.userId === b.claims.userId &&
     a.claims.isAdmin === b.claims.isAdmin &&
+    a.teamDevice === b.teamDevice &&
+    JSON.stringify(a.staff) === JSON.stringify(b.staff) &&
     a.shop.slug === b.shop.slug &&
     a.shop.name === b.shop.name &&
     a.shop.kind === b.shop.kind

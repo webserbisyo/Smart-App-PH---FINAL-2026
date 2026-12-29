@@ -6,6 +6,8 @@ import { ActivityReader } from './activity-reader.js';
 
 const PageQuerySchema = z.object({
   group: ActivityGroupEnum.default('all'),
+  // Only the owner's lines, our support's, or one person's (T227).
+  who: z.union([z.enum(['owner', 'support']), z.uuid()]).optional(),
   cursor: z.string().max(300).optional(),
 });
 type PageQuery = z.infer<typeof PageQuerySchema>;
@@ -19,7 +21,7 @@ export class ActivityController {
   @Get()
   @Can('sales:view')
   page(@Query({ schema: PageQuerySchema }) query: PageQuery): Promise<ActivityPage> {
-    return this.reader.page(query.group, query.cursor ?? null);
+    return this.reader.page(query.group, query.who ?? null, query.cursor ?? null);
   }
 
   @Get('today')

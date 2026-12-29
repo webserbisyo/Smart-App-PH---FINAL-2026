@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import { redirect } from '@tanstack/react-router';
-import { DEMO_SHOPS, words, type PlanTier, type ShopKind } from '@smartapp/core';
+import { DEMO_SHOPS, words, type MyShop, type PlanTier, type ShopKind } from '@smartapp/core';
 import { setMockOwnerSlug, type UserClaims } from '@smartapp/data';
 import { adapters, realShops } from './data.js';
 import { clearSupport, currentSupport } from './support.js';
@@ -21,6 +21,11 @@ function makeInitials(name: string): string {
   if (parts.length === 1) return first.slice(0, 2).toUpperCase();
   const last = parts[parts.length - 1] ?? '';
   return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+}
+
+/** The shop's name and letters from a team device's answer, for its lock screen (T227). */
+export function shopFace({ slug, name, kind, plan }: MyShop): CurrentShop {
+  return { slug, name, kind, plan, initials: makeInitials(name) };
 }
 
 function shopOf(
@@ -48,6 +53,11 @@ function sampleShop(slug0: string | undefined): CurrentShop {
 /** The shop from the login copy kept on a phone that sells offline (T180), opened with no signal. */
 export function shopFromCopy(slug: string, name: string, kind: ShopKind): CurrentShop {
   return shopOf(slug, name, kind);
+}
+
+/** The shop a team device belongs to (T227): it comes with the staff login's answer. */
+export function shopOfDoor({ slug, name, kind, plan }: MyShop): CurrentShop {
+  return shopOf(slug, name, kind, plan);
 }
 
 export async function resolveShop(claims: UserClaims): Promise<CurrentShop> {

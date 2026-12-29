@@ -1,4 +1,5 @@
 import { useShopTier } from '@smartapp/data';
+import { useStaff } from './me.js';
 import { useShop } from './shop.js';
 
 /**
@@ -7,7 +8,9 @@ import { useShop } from './shop.js';
  */
 export function useIsPro(): { pro: boolean; checking: boolean } {
   const { plan } = useShop();
-  const newest = useShopTier();
-  const pro = (newest.data ?? plan) !== 'starter';
+  // A PIN only works while the shop is on Pro, and the plan itself is the owner's page (T227).
+  const staff = useStaff() !== null;
+  const newest = useShopTier({ enabled: !staff });
+  const pro = staff || (newest.data ?? plan) !== 'starter';
   return { pro, checking: !pro && newest.isPending };
 }

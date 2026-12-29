@@ -18,6 +18,11 @@ export const ActorSchema = z.discriminatedUnion('kind', [
 ]);
 export type Actor = z.infer<typeof ActorSchema>;
 
+/** Whose lines to show: the owner's, our support's, or one person's id. */
+export type ActivityWho = string;
+export const actorKey = (actor: Actor): ActivityWho =>
+  actor.kind === 'staff' ? actor.person.id : actor.kind;
+
 // One amount that came in or went back on an order, for the owner's order panel.
 export const OrderPaymentSchema = z.object({
   id: IdSchema,
@@ -152,6 +157,15 @@ export const ActivityPageSchema = z.object({
 });
 export type ActivityPage = z.infer<typeof ActivityPageSchema>;
 
+/** One person's part of today: money they let out and stamps they gave by hand. */
+export const ActivityPersonSchema = z.object({
+  by: ActorSchema,
+  out: CentavosSchema,
+  outTimes: z.number().int().min(0),
+  stamps: z.number().int().min(0),
+});
+export type ActivityPerson = z.infer<typeof ActivityPersonSchema>;
+
 /** Today's money that went out and the stamps nobody bought, beside the list. */
 export const ActivityTodaySchema = z.object({
   gaveBack: CentavosSchema,
@@ -159,5 +173,7 @@ export const ActivityTodaySchema = z.object({
   cancelled: CentavosSchema,
   cancelledTimes: z.number().int().min(0),
   stampsByHand: z.number().int().min(0),
+  // The owner first, then the team (T227): the faces above the list. Our support only when they did something.
+  people: z.array(ActivityPersonSchema),
 });
 export type ActivityToday = z.infer<typeof ActivityTodaySchema>;

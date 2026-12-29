@@ -9,6 +9,7 @@ import {
   redirect,
   type RouteComponent,
 } from '@tanstack/react-router';
+import { z } from 'zod';
 import {
   adminWords,
   membersWords,
@@ -29,10 +30,14 @@ import { MessagesSearchSchema } from '../features/messages/search.js';
 import { NewsComposeSearchSchema } from '../features/members/news-search.js';
 import { MembersSearchSchema } from '../features/members/search.js';
 import { NewOrderSearchSchema, OrdersSearchSchema } from '../features/orders/search.js';
+import { ActivitySearchSchema, TeamSearchSchema } from '../features/team/search.js';
 import { AdminPaymentsSearchSchema, AdminShopsSearchSchema } from '../features/admin/search.js';
 import { requireAdmin, requireSecondStepOwed } from './admin.js';
 import { NotFoundPage } from './not-found.js';
 import { offlineShellSession } from './offline/cold-start.js';
+import { JOB_HOME, mayOpen } from './job-pages.js';
+import { setLockWanted } from './lock.js';
+import { jobOf, staffClaims, staffOf } from './me.js';
 import { logoutBlocked } from './offline/unsent-count.js';
 import { RouteError } from './route-error.js';
 import { AdminShell } from './shell/admin-shell.js';
@@ -40,9 +45,9 @@ import { currentSupport } from './support.js';
 import { rememberPreviousPath } from './back.js';
 import {
   LoginSearchSchema,
-  requireAuth,
   requireGuest,
   requireSignupOpen,
+  requireSomeone,
   signOut,
 } from './guards.js';
 import type { PageMeta } from './page-meta.js';
@@ -56,7 +61,7 @@ import {
   shellSessionDue,
   type ShellSession,
 } from './shell-session.js';
-import { ShopContext, resolveShop } from './shop.js';
+import { ShopContext, resolveShop, shopOfDoor } from './shop.js';
 
 // Every page loads its own file when first opened (decision T110), so the first visit downloads only the
 // shell and that page. Links preload the next page when hovered or touched (defaultPreload 'intent').
@@ -147,6 +152,22 @@ const StampCardScreen = lazyRouteComponent(
 const OrdersScreen = lazyRouteComponent(
   () => import('../features/orders/screens/orders.js'),
   'OrdersScreen',
+);
+const LockScreen = lazyRouteComponent(
+  () => import('../features/lock/screens/lock.js'),
+  'LockScreen',
+);
+const JoinScreen = lazyRouteComponent(
+  () => import('../features/lock/screens/join.js'),
+  'JoinScreen',
+);
+const TeamPeopleScreen = lazyRouteComponent(
+  () => import('../features/team/screens/people.js'),
+  'TeamPeopleScreen',
+);
+const TeamJobsScreen = lazyRouteComponent(
+  () => import('../features/team/screens/jobs.js'),
+  'TeamJobsScreen',
 );
 const TeamActivityScreen = lazyRouteComponent(
   () => import('../features/team/screens/activity.js'),
@@ -303,13 +324,40 @@ const logoutRoute = createRoute({
   component: () => null,
 });
 
+// The team's faces and PINs (T227), outside the shell so nothing of the shop is under them.
+const lockRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/lock',
+  // `out`: this device was the team's until the owner logged it out.
+  validateSearch: z.object({ out: z.boolean().optional().catch(undefined) }),
+  // Opening it locks: whoever was on this device is logged out before the faces show.
+  beforeLoad: ({ search, preload }) => {
+    if (!search.out && !preload) setLockWanted(true);
+  },
+  component: LockPage,
+});
+
+function LockPage() {
+  const { out } = lockRoute.useSearch();
+  return <LockScreen out={out === true} />;
+}
+
+// The owner's one-time link or QR for a new device; its code is behind the #, so no server log ever has it.
+const joinRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/join',
+  component: JoinScreen,
+});
+
 // Full screen, outside the shell, but for the same signed-in owner and shop.
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/editor',
   beforeLoad: async () => {
-    const claims = await requireAuth();
-    return { shop: await resolveShop(claims) };
+    const here = await requireSomeone();
+    // My App is the owner's: someone with a PIN goes back to their own first page (T227).
+    if (here.kind === 'staff') throw redirect({ to: '/' });
+    return { shop: await resolveShop(here.claims) };
   },
   component: EditorPage,
 });
@@ -324,14 +372,28 @@ function EditorPage() {
 }
 
 // The signed-in shell: without a session every page below redirects to /login.
+async function openShell(pathname: string): Promise<ShellSession> {
+  const here = await requireSomeone(pathname);
+  if (here.kind === 'staff') {
+    const staff = staffOf(here.door);
+    return {
+      claims: staffClaims(staff),
+      shop: shopOfDoor(here.door.shop),
+      staff,
+      teamDevice: true,
+    };
+  }
+  const { claims, teamDevice } = here;
+  // The founder lands in Super Admin (T88) unless helping a shop or signed in with a demo shop.
+  if (claims.isAdmin && !claims.demoShop && !currentSupport()) {
+    throw redirect({ to: '/admin' });
+  }
+  return { claims, shop: await resolveShop(claims), staff: null, teamDevice };
+}
+
 async function loadShell(pathname: string): Promise<ShellSession> {
   try {
-    const claims = await requireAuth(pathname);
-    // The founder lands in Super Admin (T88) unless helping a shop or signed in with a demo shop.
-    if (claims.isAdmin && !claims.demoShop && !currentSupport()) {
-      throw redirect({ to: '/admin' });
-    }
-    const fresh: ShellSession = { claims, shop: await resolveShop(claims) };
+    const fresh = await openShell(pathname);
     // Nothing changed: keep the same objects, so the shell and its pages don't redraw for nothing.
     const before = keptShellSession();
     const session = before && sameShellSession(before, fresh) ? before : fresh;
@@ -375,6 +437,13 @@ function recheckShell(pathname: string): void {
     });
 }
 
+/** A page another job opens sends them to their own first page (T227); the API refuses its calls anyway. */
+function onlyTheirPages(session: ShellSession, pathname: string): ShellSession {
+  const job = jobOf(session.staff);
+  if (!mayOpen(job, pathname)) throw redirect({ to: JOB_HOME[job] });
+  return session;
+}
+
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'shell',
@@ -384,16 +453,16 @@ const shellRoute = createRoute({
     const kept = cause === 'enter' ? null : keptShellSession();
     if (kept) {
       if (shellSessionDue()) recheckShell(location.pathname);
-      return kept;
+      return onlyTheirPages(kept, location.pathname);
     }
-    return loadShell(location.pathname);
+    return onlyTheirPages(await loadShell(location.pathname), location.pathname);
   },
   component: ShellLayout,
 });
 
 function ShellLayout() {
-  const { claims, shop } = shellRoute.useRouteContext();
-  return <AppShell claims={claims} shop={shop} />;
+  const { claims, shop, staff, teamDevice } = shellRoute.useRouteContext();
+  return <AppShell claims={claims} shop={shop} staff={staff} teamDevice={teamDevice} />;
 }
 
 function shellPage<TPath extends string>(
@@ -466,17 +535,24 @@ const messageRoute = createRoute({
   },
 });
 
-// Team (T226): Activity is its first page; /team opens it.
+// Team (T226, T227): the people, what they did, and what each job may do.
 const teamRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/team',
-  beforeLoad: () => {
-    throw redirect({ to: '/team/activity', replace: true });
-  },
+  validateSearch: TeamSearchSchema,
+  component: TeamPeopleScreen,
+  staticData: fromYourShop(() => words.nav.team),
 });
-const teamActivityRoute = shellPage(
-  '/team/activity',
-  TeamActivityScreen,
+const teamActivityRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/team/activity',
+  validateSearch: ActivitySearchSchema,
+  component: TeamActivityScreen,
+  staticData: fromYourShop(() => words.nav.team),
+});
+const teamJobsRoute = shellPage(
+  '/team/jobs',
+  TeamJobsScreen,
   fromYourShop(() => words.nav.team),
 );
 
@@ -723,6 +799,8 @@ const baseRoutes = [
   forgotRoute,
   secondStepRoute,
   logoutRoute,
+  lockRoute,
+  joinRoute,
   editorRoute,
   adminRoute.addChildren(adminChildren),
   shellRoute.addChildren([
@@ -734,6 +812,7 @@ const baseRoutes = [
     messagesRoute.addChildren([messageRoute]),
     teamRoute,
     teamActivityRoute,
+    teamJobsRoute,
     moreRoute,
     catalogRoute,
     catalogCategoriesRoute,

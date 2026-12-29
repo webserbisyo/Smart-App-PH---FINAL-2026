@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StaffDoorSchema, TeamSchema, type StaffDoor, type StaffDoorOf } from '@smartapp/core';
+import {
+  actorKey,
+  StaffDoorSchema,
+  TeamSchema,
+  type StaffDoor,
+  type StaffDoorOf,
+} from '@smartapp/core';
 import { createApiOwnerAuth } from '../src/adapters/api/owner-auth';
 import { createApiOwnerTeamAdapter } from '../src/adapters/api/owner-team';
 import { createApiStaffDoor } from '../src/adapters/api/staff-door';
@@ -99,6 +105,10 @@ describe('sample lock screen (T227)', () => {
       kind: 'item_sold_out',
       by: { kind: 'staff', person: { name: 'Ana Reyes' } },
     });
+    const mine = await team.listActivity({ group: 'all', who: person.id, cursor: null });
+    expect(mine.lines.map((l) => l.kind)).toEqual(['item_sold_out']);
+    const { people: today } = await team.getActivityToday();
+    expect(today.map((p) => actorKey(p.by))).toEqual(['owner', person.id]);
     const people = await team.listActivity({ group: 'team', cursor: null });
     expect(people.lines.map((l) => l.kind)).toContain('person_added');
     expect(people.lines[0]?.by).toEqual({ kind: 'owner' });

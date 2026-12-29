@@ -32,6 +32,7 @@ import { orderNoLabel } from '../orders/order-ticket-label.js';
 import { OrderStateChip } from '../orders/order-state-chip.js';
 import { useNow } from '../orders/use-now.js';
 import { CustomerFace } from '../owner-avatar.js';
+import { useCan } from '../me.js';
 import { useShop } from '../shop.js';
 import { useDebouncedValue } from '../use-search-text.js';
 import { useOnlineStatus } from '../use-online-status.js';
@@ -98,6 +99,8 @@ function Results({
   });
   const items = useOwnerItems();
   const groups = useOwnerOptionGroups();
+  // An item opens its own page, where only the owner changes things (T227).
+  const canEditMenu = useCan('menu:manage');
   const counter = useCounterActions();
 
   // A receipt or a Member QR typed by a handheld scanner opens at once (T151).
@@ -116,15 +119,17 @@ function Results({
 
   const foundOrders: readonly BoardOrder[] = orders.data ?? [];
   const foundMembers: readonly CustomerRow[] = scan ? [] : (members.data?.rows ?? []);
-  const foundItems: readonly OwnerItem[] = scan
-    ? []
-    : (items.data ?? []).filter((i) => i.status !== 'archived' && matchesWords(i.name, q));
-  const foundAddOns = scan
-    ? []
-    : (groups.data ?? [])
-        .flatMap((g) => g.options)
-        .filter((o) => matchesWords(o.name, q))
-        .filter((o, i, all) => all.findIndex((x) => x.name === o.name) === i);
+  const foundItems: readonly OwnerItem[] =
+    scan || !canEditMenu
+      ? []
+      : (items.data ?? []).filter((i) => i.status !== 'archived' && matchesWords(i.name, q));
+  const foundAddOns =
+    scan || !canEditMenu
+      ? []
+      : (groups.data ?? [])
+          .flatMap((g) => g.options)
+          .filter((o) => matchesWords(o.name, q))
+          .filter((o, i, all) => all.findIndex((x) => x.name === o.name) === i);
   const shownItems = foundItems.slice(0, MAX_ITEMS);
   const shownAddOns = foundAddOns.slice(0, Math.max(0, MAX_ITEMS - shownItems.length));
   const count = foundOrders.length + foundMembers.length + foundItems.length + foundAddOns.length;

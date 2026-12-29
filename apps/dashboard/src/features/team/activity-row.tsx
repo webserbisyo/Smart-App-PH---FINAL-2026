@@ -4,86 +4,137 @@ import { StoreIcon } from 'lucide-react';
 import {
   activityAmount,
   activityWords,
-  formatClock,
+  callName,
   formatPeso,
   type ActivityLine,
   type Actor,
+  type StaffRole,
 } from '@smartapp/core';
 import { Avatar, AvatarFallback } from '@smartapp/ui/components/avatar';
 import { cn } from 'cn';
+import { mayOpen } from '@/app/job-pages';
+import { jobOf, useStaff } from '@/app/me';
 import { MyAvatar } from '@/app/owner-avatar';
-import { useOwnerFirstName } from '@/app/use-owner-name';
 import { SmartAppLogo } from '@/app/smart-app-logo';
 import { useSupport } from '@/app/support';
+import { StaffFace } from '@/app/team/staff-face';
+import { useOwnerFirstName } from '@/app/use-owner-name';
 import { lineLook, lineWords } from './line-look.js';
 
 const W = activityWords;
 const ROW = 'flex items-start gap-3 px-3.5 py-3';
 
-/** Who did it: the owner's own face, or our logo. The founder helping in a shop is not the owner. */
-function ActorFace({ actor }: { actor: Actor }) {
+/** Everyone's names, so two people called Jen read as "Jen F." and "Jen R.". */
+export const EveryoneContext = React.createContext<readonly string[]>([]);
+
+/** Who reads the list: only the owner's own login sees their own lines as "You". */
+export function useActorName(): (actor: Actor) => string {
   const helping = useSupport() !== null;
+  const me = useStaff()?.person ?? null;
+  const everyone = React.use(EveryoneContext);
+  return (actor) => {
+    if (actor.kind === 'support') return W.support;
+    if (actor.kind === 'staff')
+      return actor.person.id === me?.id ? W.you : callName(actor.person.name, everyone);
+    return helping || (me && me.role !== 'owner') ? W.owner : W.you;
+  };
+}
+
+/**
+ * Who did it: a person's own face, the owner's, or our logo. For the team and for our support the owner is the
+ * shop itself: their own picture belongs to their own login.
+ */
+export function ActorFace({ actor, className }: { actor: Actor; className?: string }) {
+  const helping = useSupport() !== null;
+  const me = useStaff()?.person ?? null;
   const name = useOwnerFirstName();
-  if (actor.kind === 'support') return <SmartAppLogo className="size-11" />;
-  if (helping)
+  const look = cn('size-11', className);
+  if (actor.kind === 'support') return <SmartAppLogo className={look} />;
+  if (actor.kind === 'staff')
+    return <StaffFace person={actor.person} badge={false} className={look} />;
+  if (me?.role === 'owner') return <StaffFace person={me} badge={false} className={look} />;
+  if (helping || me)
     return (
-      <Avatar className="size-11">
+      <Avatar className={look}>
         <AvatarFallback>
           <StoreIcon aria-hidden="true" className="size-5" />
         </AvatarFallback>
       </Avatar>
     );
-  return <MyAvatar fallbackName={name ?? ''} className="size-11" />;
+  return <MyAvatar fallbackName={name ?? ''} className={look} />;
 }
 
-function actorName(actor: Actor, helping: boolean): string {
-  if (actor.kind === 'support') return W.support;
-  return helping ? W.owner : W.you;
-}
-
-/** The order, member or item a line is about, so one tap shows the rest of the story. */
-function lineLink(line: ActivityLine): LinkProps | null {
+/** What a line is about, so one tap shows the rest of the story; nothing to tap where this job may not go. */
+function lineLink(line: ActivityLine, job: StaffRole): LinkProps | null {
   if ('order' in line) return { to: '/orders', search: { order: line.order.id } };
   if ('member' in line)
     return line.member ? { to: '/members', search: { member: line.member.id } } : null;
   if ('itemId' in line)
-    return line.itemId ? { to: '/catalog/$itemId', params: { itemId: line.itemId } } : null;
-  return { to: '/settings/payments' };
+    return line.itemId && mayOpen(job, '/catalog/x')
+      ? { to: '/catalog/$itemId', params: { itemId: line.itemId } }
+      : null;
+  switch (line.kind) {
+    case 'account_added':
+    case 'account_changed':
+    case 'account_removed':
+      return mayOpen(job, '/settings/payments') ? { to: '/settings/payments' } : null;
+    case 'limit_changed':
+      return mayOpen(job, '/team/jobs') ? { to: '/team/jobs' } : null;
+    default:
+      return mayOpen(job, '/team') ? { to: '/team' } : null;
+  }
 }
 
-/** One thing that was done, as a sentence with a face: "You gave money back ₱189". */
+/** One thing that was done, as a sentence with a face: "Jen gave money back ₱189". */
 export const ActivityRow = React.memo(function ActivityRow({
   line,
-  now,
-  isToday,
+  when,
+  face = true,
 }: {
   line: ActivityLine;
-  // Milliseconds, rounded to the minute by the list, so an old line never draws again.
-  now: number;
-  isToday: boolean;
+  // Already written ("6 min ago"), so an old line never draws again.
+  when: string;
+  // Off on a person's own page, where every line is theirs: only what they did.
+  face?: boolean;
 }) {
-  const helping = useSupport() !== null;
+  const nameOf = useActorName();
+  const job = jobOf(useStaff());
   const look = lineLook(line);
   const said = lineWords(line);
   const amount = activityAmount(line);
-  const link = lineLink(line);
+  const link = lineLink(line, job);
   const body = (
     <>
-      <span className="relative shrink-0">
-        <ActorFace actor={line.by} />
+      {face ? (
+        <span className="relative shrink-0">
+          <ActorFace actor={line.by} />
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute -right-1.5 -bottom-1 flex size-6 items-center justify-center rounded-full ring-2 ring-card *:size-3.5',
+              look.tone,
+            )}
+          >
+            <look.icon />
+          </span>
+        </span>
+      ) : (
         <span
           aria-hidden="true"
           className={cn(
-            'absolute -right-1.5 -bottom-1 flex size-6 items-center justify-center rounded-full ring-2 ring-card *:size-3.5',
+            'flex size-9 shrink-0 items-center justify-center rounded-xl *:size-4.5',
             look.tone,
           )}
         >
           <look.icon />
         </span>
-      </span>
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm wrap-anywhere">
-          <span className="font-bold">{actorName(line.by, helping)}</span> {said.text}
+          {face ? <span className="font-bold">{nameOf(line.by)}</span> : null}{' '}
+          <span className={face ? undefined : 'inline-block font-semibold first-letter:uppercase'}>
+            {said.text}
+          </span>
           {amount !== null ? (
             <span className="font-extrabold tabular-nums"> {formatPeso(amount)}</span>
           ) : null}
@@ -98,7 +149,7 @@ export const ActivityRow = React.memo(function ActivityRow({
         dateTime={line.at}
         className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums"
       >
-        {whenText(line.at, now, isToday)}
+        {when}
       </time>
     </>
   );
@@ -120,11 +171,3 @@ export const ActivityRow = React.memo(function ActivityRow({
     </li>
   );
 });
-
-/** "Now", "6 min ago", then the clock. */
-function whenText(at: string, now: number, isToday: boolean): string {
-  const minutes = Math.floor((now - new Date(at).getTime()) / 60_000);
-  if (isToday && minutes < 1) return W.now;
-  if (isToday && minutes < 60) return W.minutesAgo(minutes);
-  return formatClock(at);
-}

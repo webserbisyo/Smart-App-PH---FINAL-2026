@@ -1,10 +1,11 @@
 import { redirect } from '@tanstack/react-router';
 import { z } from 'zod';
-import { DEMO_SHOP_SLUGS, type DemoShopSlug } from '@smartapp/core';
+import { DEMO_SHOP_SLUGS, type DemoShopSlug, type StaffDoorOf } from '@smartapp/core';
 import type { UserClaims } from '@smartapp/data';
-import { adapters, ownerAuth, realShops } from './data.js';
+import { adapters, ownerAuth, realShops, staffDoor } from './data.js';
 import { unsubscribeDevice } from './device-alerts.js';
-import { forgetOfflineLogin } from './offline/cold-start.js';
+import { lockWanted } from './lock.js';
+import { forgetAnyOfflineLogin, forgetOfflineLogin } from './offline/cold-start.js';
 import { forgetShellSession, keptShellSession } from './shell-session.js';
 import { previewActive, previewClaims, readPreviewViewer, writePreviewViewer } from './preview.js';
 
@@ -27,11 +28,49 @@ export async function requireAuth(pathname?: string): Promise<UserClaims> {
   const viewer = PREVIEW ? readPreviewViewer() : null;
   if (PREVIEW && viewer) return previewClaims(viewer);
   const claims = await ownerAuth.getSession();
-  if (!claims) {
-    const next = nextPathOf(pathname);
-    throw redirect({ to: '/login', search: next ? { next } : {} });
-  }
+  if (!claims) throw toLogin(pathname);
   return claims;
+}
+
+function toLogin(pathname: string | undefined) {
+  const next = nextPathOf(pathname);
+  return redirect({ to: '/login', search: next ? { next } : {} });
+}
+
+export type WhoIsHere =
+  | { kind: 'owner'; claims: UserClaims; teamDevice: boolean }
+  // Someone of the team, with their PIN (T227).
+  | { kind: 'staff'; door: StaffDoorOf<'in'> };
+
+// The answer a PIN just got: the shell opens with it at once instead of asking the same thing again.
+let justIn: StaffDoorOf<'in'> | null = null;
+export function openWith(door: StaffDoorOf<'in'>): void {
+  justIn = door;
+}
+
+/** Who opens the shell: the owner, or on a team device the person who tapped their face. Anyone else logs in. */
+export async function requireSomeone(pathname?: string): Promise<WhoIsHere> {
+  if (lockWanted()) throw redirect({ to: '/lock' });
+  const fresh = justIn;
+  justIn = null;
+  if (fresh) return { kind: 'staff', door: fresh };
+  const viewer = PREVIEW ? readPreviewViewer() : null;
+  if (PREVIEW && viewer) {
+    // A sample shop's team device is the tab's own (T227).
+    const teamDevice = await ownerAuth.getLogin().then(
+      (login) => login.teamDevice,
+      () => false,
+    );
+    return { kind: 'owner', claims: previewClaims(viewer), teamDevice };
+  }
+  const { claims, teamDevice } = await ownerAuth.getLogin();
+  if (claims) return { kind: 'owner', claims, teamDevice };
+  if (!teamDevice) throw toLogin(pathname);
+  const door = await staffDoor.door();
+  if (door.state === 'in') return { kind: 'staff', door };
+  // Nobody's device after all: the owner logged it out, or its cookie was too old.
+  if (door.state === 'none' && !door.unlinked) throw toLogin(pathname);
+  throw redirect({ to: '/lock', search: door.state === 'none' ? { out: true } : {} });
 }
 
 // A sample shop's "See the owner side" link (`/login?sample=<slug>`, T109): in development and preview builds
@@ -77,12 +116,30 @@ export async function requireSignupOpen(): Promise<{ finishing: UserClaims | nul
   throw redirect({ to: '/' });
 }
 
+/** The sample sign-in of a preview build, for a page outside the shell (T227). Live builds have none. */
+export const sampleOwnerHere = (): boolean => PREVIEW && readPreviewViewer() !== null;
+
+/** This browser is the team's now, or locked: the sample owner is logged out of it too. */
+export function leaveSampleOwner(): void {
+  if (PREVIEW) writePreviewViewer(null);
+}
+
+/** This browser is the team's from now on (T227): the owner's alerts and offline login on it stop too. */
+export async function leaveOwnerHere(): Promise<void> {
+  leaveSampleOwner();
+  await forgetAnyOfflineLogin().catch(() => undefined);
+  forgetShellSession();
+  await unsubscribeDevice().catch(() => null);
+}
+
 export async function signOut(): Promise<never> {
-  await forgetOfflineLogin(keptShellSession()?.claims.userId);
+  const kept = keptShellSession();
+  const teamDevice = kept?.teamDevice === true;
+  await forgetOfflineLogin(kept?.claims.userId);
   forgetShellSession();
   if (PREVIEW && readPreviewViewer()) {
     writePreviewViewer(null);
-    throw redirect({ to: '/login' });
+    throw redirect({ to: teamDevice ? '/lock' : '/login' });
   }
   // This device stops getting the shop's alerts (X6): in the browser, then on the API while still signed in.
   const endpoint = await unsubscribeDevice().catch(() => null);
@@ -90,5 +147,6 @@ export async function signOut(): Promise<never> {
     await adapters.ownerSettings.turnOffDeviceAlerts({ endpoint }).catch(() => undefined);
   }
   await ownerAuth.signOut().catch(() => undefined);
-  throw redirect({ to: '/login' });
+  // On the team's tablet the faces come back (T227).
+  throw redirect({ to: teamDevice ? '/lock' : '/login' });
 }

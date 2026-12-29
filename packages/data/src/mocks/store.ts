@@ -731,6 +731,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerShop: () => resolveOwnerShopSlug(),
     requireShop: (slug) => requireShop(slug),
     tier: (slug) => settingsMock.tierNow(slug),
+    people: (slug) => peopleMock.people(slug),
     now: () => now(),
     empty: () => scenario().empty,
     fail,

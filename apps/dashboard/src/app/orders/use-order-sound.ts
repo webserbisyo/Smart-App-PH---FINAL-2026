@@ -31,6 +31,15 @@ function playChime() {
   }
 }
 
+/** The chime on a locked tablet (T227), when this device has its sound on. */
+export function chimeIfOn(): void {
+  try {
+    if (window.localStorage.getItem(STORAGE_KEY) === 'true') playChime();
+  } catch {
+    // Private mode: the sound is off after a reload anyway.
+  }
+}
+
 /** What is new against every order seen before; the first list (nothing seen yet) is never new. */
 export function orderArrivals(
   seen: ReadonlySet<string> | null,

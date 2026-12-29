@@ -10,6 +10,8 @@ import {
   manilaDate,
   type AccountLogLine,
   type CashierLimit,
+  actorKey,
+  type ActivityPerson,
   type Actor,
   type ActivityGroup,
   type ActivityKind,
@@ -18,6 +20,7 @@ import {
   type OwnerItem,
   type OwnerOptionGroup,
   type PlanTier,
+  type StaffFaceData,
 } from '@smartapp/core';
 import type { OwnerTeamAdapter } from '../adapters/types';
 import { mockActor, mockActorAt } from './team-browser';
@@ -344,28 +347,56 @@ export interface TeamMockDeps {
   ownerShop: () => Promise<string>;
   requireShop: (slug: string) => ShopState;
   tier: (slug: string) => Promise<PlanTier>;
+  // Everyone who can log in, for the faces above the list (T227).
+  people: (slug: string) => readonly StaffFaceData[];
   now: () => Date;
   // The Empty switch shows a new shop: only what its owner does in this visit.
   empty: () => boolean;
   fail: (code: 'plan_needed' | 'invalid_input', status: number) => never;
 }
 
+/** Each person's part of today, the way the API counts it: one order is one time. */
+function partsOf(
+  people: readonly StaffFaceData[],
+  out: readonly Extract<ActivityLine, { kind: 'give_back' | 'cancelled' }>[],
+  given: readonly Extract<ActivityLine, { kind: 'stamps' }>[],
+): ActivityPerson[] {
+  const everyone: Actor[] = [
+    { kind: 'owner' },
+    ...people.map((person): Actor => ({ kind: 'staff', person })),
+  ];
+  for (const { by } of [...out, ...given])
+    if (!everyone.some((a) => actorKey(a) === actorKey(by))) everyone.push(by);
+  return everyone.map((by) => {
+    const mine = out.filter((l) => actorKey(l.by) === actorKey(by));
+    return {
+      by,
+      out: mine.reduce((n, l) => n + l.amount, 0),
+      outTimes: new Set(mine.map((l) => l.order.id)).size,
+      stamps: given
+        .filter((l) => actorKey(l.by) === actorKey(by))
+        .reduce((n, l) => n + l.count, 0),
+    };
+  });
+}
+
 export function createTeamMock(
   deps: TeamMockDeps,
 ): Pick<OwnerTeamAdapter, 'listActivity' | 'getActivityToday'> {
   const opened = deps.now().toISOString();
-  async function read<T>(fn: (lines: ActivityLine[]) => T): Promise<T> {
+  async function read<T>(fn: (lines: ActivityLine[], slug: string) => T): Promise<T> {
     const slug = await deps.ownerShop();
     const tier = await deps.tier(slug);
     return deps.run('team', () => {
       if (tier === 'starter') deps.fail('plan_needed', 403);
       const lines = linesOf(deps.requireShop(slug), opened, deps.now().toISOString());
-      return fn(deps.empty() ? lines.filter((l) => l.at >= opened) : lines);
+      return fn(deps.empty() ? lines.filter((l) => l.at >= opened) : lines, slug);
     });
   }
   return {
-    listActivity: ({ group, cursor }) =>
-      read((all) => {
+    listActivity: ({ group, who, cursor }) =>
+      read((every) => {
+        const all = who ? every.filter((l) => actorKey(l.by) === who) : every;
         const lines =
           group === 'all'
             ? all
@@ -383,7 +414,7 @@ export function createTeamMock(
         });
       }),
     getActivityToday: () =>
-      read((all) => {
+      read((all, slug) => {
         const today = manilaDate(deps.now());
         const lines = all.filter((l) => manilaDate(l.at) === today);
         const sum = (amounts: number[]) => amounts.reduce((n, a) => n + a, 0);
@@ -396,6 +427,7 @@ export function createTeamMock(
           cancelled: sum(gone.map((l) => l.amount)),
           cancelledTimes: gone.length,
           stampsByHand: sum(given.map((l) => l.count)),
+          people: partsOf(deps.people(slug), [...back, ...gone], given),
         });
       }),
   };

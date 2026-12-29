@@ -42,8 +42,12 @@ export function createApiOwnerTeamAdapter({
   const person = (id: string, rest = '') => `/team/${encodeURIComponent(id)}${rest}`;
 
   return {
-    listActivity: ({ group, cursor }) => {
-      const query = new URLSearchParams({ group, ...(cursor === null ? {} : { cursor }) });
+    listActivity: ({ group, who, cursor }) => {
+      const query = new URLSearchParams({
+        group,
+        ...(who === undefined ? {} : { who }),
+        ...(cursor === null ? {} : { cursor }),
+      });
       return call(`/activity?${query.toString()}`, ActivityPageSchema);
     },
     getActivityToday: () => call('/activity/today', ActivityTodaySchema),

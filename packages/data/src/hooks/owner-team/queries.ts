@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { ActivityGroup } from '@smartapp/core';
+import type { ActivityGroup, ActivityWho } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 import { ownerTeamQk } from './qk';
 
@@ -7,12 +7,12 @@ import { ownerTeamQk } from './qk';
  * Who did what, newest first and page by page ("Show older"). Asked again each time the page opens or the owner
  * comes back to it: what is written down never changes, only new lines are added.
  */
-export function useActivity(group: ActivityGroup) {
+export function useActivity(group: ActivityGroup, who?: ActivityWho) {
   const { ownerTeam } = useAdapters();
   return useInfiniteQuery({
-    queryKey: ownerTeamQk.activity(group),
+    queryKey: ownerTeamQk.activity(group, who),
     queryFn: ({ pageParam }: { pageParam: string | null }) =>
-      ownerTeam.listActivity({ group, cursor: pageParam }),
+      ownerTeam.listActivity({ group, who, cursor: pageParam }),
     initialPageParam: null,
     getNextPageParam: (last) => last.next ?? undefined,
     staleTime: 0,

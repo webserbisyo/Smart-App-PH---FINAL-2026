@@ -2,17 +2,25 @@ import {
   CircleXIcon,
   HandCoinsIcon,
   HashIcon,
+  KeyRoundIcon,
   MoonStarIcon,
   StampIcon,
   Undo2Icon,
 } from 'lucide-react';
-import { activityWords, formatPeso, type ActivityToday } from '@smartapp/core';
+import {
+  activityWords,
+  actorKey,
+  formatPeso,
+  type ActivityPerson,
+  type ActivityToday,
+} from '@smartapp/core';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { cn } from 'cn';
+import { ActorFace, useActorName } from './activity-row.js';
 import { MEMBER, MONEY } from './line-look.js';
 
 const W = activityWords;
-const RULE_ICONS = [HashIcon, Undo2Icon, MoonStarIcon] as const;
+const RULE_ICONS = [KeyRoundIcon, HashIcon, Undo2Icon, MoonStarIcon] as const;
 const CARD = 'flex flex-col rounded-2xl border bg-card p-4 shadow-xs';
 
 /**
@@ -49,6 +57,11 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
             times={today?.cancelledTimes ?? 0}
           />
         </ul>
+        <ByPerson
+          people={(today?.people ?? []).filter((p) => p.out > 0).sort((a, b) => b.out - a.out)}
+          note={(p) => W.out.times(p.outTimes)}
+          value={(p) => formatPeso(p.out)}
+        />
       </section>
       <section aria-labelledby="stamps-title" className={cn(CARD, 'gap-3 max-lg:hidden')}>
         <div className="flex items-center gap-3">
@@ -63,6 +76,12 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
           </h2>
           <span className="text-xl font-extrabold tabular-nums">{today?.stampsByHand ?? 0}</span>
         </div>
+        <ByPerson
+          people={(today?.people ?? [])
+            .filter((p) => p.stamps > 0)
+            .sort((a, b) => b.stamps - a.stamps)}
+          value={(p) => String(p.stamps)}
+        />
         <p className="border-t pt-3 text-xs text-muted-foreground">{W.byHand.line}</p>
       </section>
       <section aria-labelledby="rules-title" className={cn(CARD, 'gap-3 max-lg:hidden')}>
@@ -90,6 +109,36 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
         </ol>
       </section>
     </aside>
+  );
+}
+
+/** The same number for each person, biggest first: who let the money out. */
+function ByPerson({
+  people,
+  note,
+  value,
+}: {
+  people: readonly ActivityPerson[];
+  note?: (person: ActivityPerson) => string;
+  value: (person: ActivityPerson) => string;
+}) {
+  const nameOf = useActorName();
+  if (people.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2 border-t pt-3 max-lg:hidden">
+      {people.map((p) => (
+        <li key={actorKey(p.by)} className="flex items-center gap-3">
+          <ActorFace actor={p.by} className="size-8" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(p.by)}</span>
+          {note ? (
+            <span className="text-xs text-muted-foreground tabular-nums">{note(p)}</span>
+          ) : null}
+          <span className="min-w-16 text-right text-sm font-extrabold tabular-nums">
+            {value(p)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

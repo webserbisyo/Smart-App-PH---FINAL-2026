@@ -230,6 +230,8 @@ describe('Team and payments over the API (T226)', () => {
     await team.listActivity({ group: 'all', cursor: '2026-12-27T04:00:00+08:00 a&b' });
     const urls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(urls[0]).toBe('https://api.test/owner/activity?group=money');
+    await team.listActivity({ group: 'all', who: 'owner', cursor: null });
+    expect(String(fetchMock.mock.calls[2]?.[0])).toContain('?group=all&who=owner');
     expect(new URL(urls[1] ?? '').searchParams.get('cursor')).toBe('2026-12-27T04:00:00+08:00 a&b');
   });
 

@@ -16,6 +16,7 @@ export const activityWords = {
   owner: 'The owner',
   support: 'Smart App PH',
   supportTag: 'Our support',
+  whoAria: 'Who',
   kindAria: 'Kind',
   groups: {
     all: 'All',
@@ -32,7 +33,7 @@ export const activityWords = {
   older: 'Show older',
   safe: 'Nobody can delete or change this list, not even you.',
   end: 'That is everything.',
-  none: { title: 'Nothing here yet', body: 'Pick another kind.' },
+  none: { title: 'Nothing here yet', body: 'Pick another face or kind.' },
   errorTitle: 'Can’t open the activity',
   start: {
     title: 'Everything gets written down here',
@@ -57,6 +58,7 @@ export const activityWords = {
   rules: {
     title: 'How your money stays safe',
     list: [
+      { title: 'Everyone has their own PIN', line: 'So every line here has a name on it.' },
       { title: 'Every peso is written down', line: 'Money in and money back, with the time.' },
       { title: 'It goes back the way it came', line: 'Cash in cash, GCash to GCash.' },
       { title: 'We count again every night', line: 'Payments and orders must match.' },

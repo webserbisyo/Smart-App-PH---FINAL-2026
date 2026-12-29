@@ -2,8 +2,6 @@
 // screens that use them load them.
 import type { CashierLimit, StaffJob, StaffRole } from './schemas/enums.js';
 
-const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
-
 export const jobWords: Readonly<Record<StaffRole, { name: string; line: string; opens: string }>> =
   {
     owner: { name: 'Owner', line: 'Runs everything', opens: 'Home' },
@@ -23,6 +21,9 @@ export const teamWords = {
   neverIn: 'Has not logged in yet',
   lastHere: (when: string) => `Last here ${when}`,
   offSince: (when: string) => `Login off since ${when}`,
+  justNowSmall: 'just now',
+  minutesAgo: (n: number) => `${n} min ago`,
+  offline: 'You are offline. Changes need a connection.',
   onDevice: (device: string) => `On now · ${device}`,
   off: 'Off',
   offTitle: 'Login off',
@@ -33,6 +34,8 @@ export const teamWords = {
   allActivity: 'All activity',
   errorTitle: 'Can’t open your team',
   picked: 'The picked person',
+  showAria: 'Show',
+  nobodyOn: { title: 'Nobody is on now', body: 'Someone shows here after their PIN.' },
   pinsOff: {
     title: 'PIN logins are not ready yet',
     body: 'Smart App PH still has to finish one setting. Message us in Plan.',
@@ -80,6 +83,13 @@ export const teamWords = {
   // One person.
   can: (name: string) => `What ${name} can do`,
   login: 'Login',
+  // Beside a name in the list, when the owner has something to do.
+  pinTag: {
+    starter: 'First PIN waiting',
+    ended: 'First PIN ended',
+    waiting: 'Must wait',
+    blocked: 'PIN is off',
+  },
   pin: {
     none: { title: 'No PIN yet', line: 'Pick one to open your side on the shop’s tablet.' },
     starter: { title: 'First PIN is waiting', line: (when: string) => `Ends ${when}` },
@@ -107,6 +117,7 @@ export const teamWords = {
     line: 'They are logged out right away. Their old orders keep their name.',
     button: 'Turn off',
   },
+  notNow: 'Not now',
   turnedOff: (name: string) => `${name} can no longer log in`,
   turnOn: 'Turn login on',
   turnedOn: (name: string) => `${name} can log in again`,
@@ -122,10 +133,13 @@ export const teamWords = {
   device: {
     title: 'Shop devices',
     line: 'A tablet or laptop your team shares, and phones of your people.',
+    setUp: 'Set up a device',
     none: 'No device yet',
     noneLine: 'Set up the tablet at your counter. Everyone taps their own face on it.',
     useThis: 'Use this device',
+    useThisLine: 'This tablet or laptop, right now',
     useOther: 'Set up another device',
+    useOtherLine: 'Scan a QR with the tablet',
     seen: (when: string) => `Open ${when}`,
     neverSeen: 'Not opened yet',
     usedBy: (name: string) => `${name} is on it`,
@@ -148,7 +162,7 @@ export const teamWords = {
     names: ['Counter tablet', 'Laptop'],
     hereButton: 'Use this device',
     otherButton: 'Show the QR',
-    qrLine: 'Works once, for 15 minutes.',
+    qrLine: (until: string) => `Works once, until ${until}.`,
     copy: 'Copy link',
     copied: 'Link copied',
     needPerson: 'Add a person or set your own PIN first, so someone can log in.',
@@ -175,7 +189,6 @@ export const teamWords = {
     see: 'Only looks',
     no: 'Never sees it',
   },
-  peopleOn: (n: number) => people(n),
 } as const;
 
 /** What a job can do, one word per row, in the order the Jobs page lists them. */
@@ -207,6 +220,8 @@ export const doorWords = {
   erase: 'Erase',
   not: (name: string) => `Not ${name}`,
   checking: 'Checking',
+  pinOff: 'PIN is off',
+  cantOpen: 'Can’t open the lock screen',
   waitUntil: (time: string) =>
     `Too many tries. Try again at ${time}, or ask the owner for a new PIN.`,
   blocked: 'This PIN is off. Ask the owner for a new one.',
@@ -231,6 +246,14 @@ export const doorWords = {
     endedTitle: 'This link is over',
     endedBody: 'It works once, for 15 minutes. Ask the owner to show a new one.',
     login: 'Go to log in',
+    home: 'Go to your shop',
+    failed: 'Can’t open this link',
+    // An owner opened it where they are logged in.
+    ownerTitle: 'Use this device for the team?',
+    ownerBody:
+      'You are logged in here. If you go on, you are logged out and the team’s faces show.',
+    ownerUse: 'Use it for the team',
+    ownerStay: 'Stay logged in',
   },
   paused: {
     title: (shop: string) => `${shop} is on Starter now`,

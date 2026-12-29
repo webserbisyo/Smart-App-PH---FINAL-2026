@@ -15,6 +15,8 @@ import { calendarLink } from './orders/calendar-link.js';
 import { useNow } from './orders/use-now.js';
 import { CATALOG_ICONS, FOOTER_ICONS, NAV, type NavPath } from './nav.js';
 import { useShop } from './shop.js';
+import { mayOpen } from './job-pages.js';
+import { jobOf, useStaff } from './me.js';
 import { useIsPro } from './use-is-pro.js';
 
 export function isActivePath(pathname: string, path: string): boolean {
@@ -26,7 +28,9 @@ import { storefrontUrl } from './shop-link.js';
 
 export { storefrontUrl };
 
-function navLink(to: NavPath | '/settings/app' | '/settings/account' | '/orders/new' | '/more') {
+function navLink(
+  to: NavPath | '/team/activity' | '/settings/app' | '/settings/account' | '/orders/new' | '/more',
+) {
   return createElement(Link, { to, preload: 'intent' });
 }
 
@@ -70,7 +74,15 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
   ).length;
 
   const { pro } = useIsPro();
-  const shown = NAV.filter((def) => pro || !('pro' in def));
+  // Only the pages this job opens (T227). A manager's Team is the Activity page.
+  const job = jobOf(useStaff());
+  const shown = NAV.filter((def) => pro || !('pro' in def))
+    .map((def) =>
+      def.id === 'team' && !mayOpen(job, def.path)
+        ? { ...def, path: '/team/activity' as const }
+        : def,
+    )
+    .filter((def) => mayOpen(job, def.path));
 
   const all = shown.map((def): NavItem & { placement: string } => {
     const icon = def.icon === 'catalog' ? CATALOG_ICONS[shopVocab.catalogIcon] : def.icon;

@@ -66,7 +66,7 @@ export function usePlan() {
  * The plan the shop is on, for the menu (T226): asked when the dashboard opens and when the owner comes back to
  * it, so a shop we just moved to Pro sees its new pages without signing in again.
  */
-export function useShopTier() {
+export function useShopTier(options: { enabled?: boolean } = {}) {
   const { ownerSettings } = useAdapters();
   return useQuery({
     queryKey: ownerSettingsQk.plan(),
@@ -74,6 +74,7 @@ export function useShopTier() {
     select: (plan) => plan.name,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: true,
+    ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
   });
 }
 

@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Navigate } from '@tanstack/react-router';
 import {
   ActivityIcon,
   HandCoinsIcon,
@@ -9,13 +8,16 @@ import {
   SearchXIcon,
   StampIcon,
   StoreIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
   ACTIVITY_GROUPS,
   activityWords,
+  actorKey,
   addDays,
   errorWords,
+  formatClock,
   formatManila,
   manilaDate,
   settingsWords,
@@ -23,11 +25,14 @@ import {
   words,
   type ActivityGroup,
   type ActivityLine,
+  type Actor,
 } from '@smartapp/core';
 import { errorCodeOf, useActivity, useActivityToday } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
+import { cn } from 'cn';
 import { ChoiceChips } from '@/app/choice-chips';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
@@ -35,8 +40,9 @@ import { CATALOG_ICONS } from '@/app/nav';
 import { PageHead } from '@/app/shell/page-bar';
 import { useShop } from '@/app/shop';
 import { StartPage } from '@/app/start-page';
-import { useIsPro } from '@/app/use-is-pro';
-import { ActivityRow } from '../activity-row.js';
+import { ActivityRow, ActorFace, EveryoneContext, useActorName } from '../activity-row.js';
+import { ProOnly } from '../pro-only.js';
+import { useActivitySearch } from '../search.js';
 import { useTeamTabs } from '../tabs.js';
 import { TodaySide } from '../today-side.js';
 
@@ -46,22 +52,25 @@ const MINUTE = 60_000;
 
 /** Everything done in the shop, newest first, as sentences (T226). Part of Pro. */
 export function TeamActivityScreen() {
-  const { pro, checking } = useIsPro();
-  if (checking)
-    return (
-      <Page>
-        <ListSkeleton />
-      </Page>
-    );
-  // A Starter shop that types the address sees what Pro has instead.
-  if (!pro) return <Navigate to="/settings/pro" replace />;
-  return <Activity />;
+  return (
+    <ProOnly
+      waiting={
+        <Page>
+          <ListSkeleton />
+        </Page>
+      }
+    >
+      <Activity />
+    </ProOnly>
+  );
 }
 
 function Activity() {
   const tabs = useTeamTabs();
-  const [group, setGroup] = React.useState<ActivityGroup>('all');
-  const activity = useActivity(group);
+  const [search, setSearch] = useActivitySearch();
+  const group = search.kind ?? 'all';
+  const { who } = search;
+  const activity = useActivity(group, who);
   const today = useActivityToday();
   const lines = (activity.data?.pages ?? []).flatMap((p) => p.lines);
   const again = () => {
@@ -107,26 +116,39 @@ function Activity() {
       </>
     );
 
+  const everyone = (today.data?.people ?? []).map((p) => p.by);
+  // Someone who left the team is not in the row, but their lines still are.
+  const gone = who && today.data && !everyone.some((a) => actorKey(a) === who);
+  const faces = gone && lines[0] ? [...everyone, lines[0].by] : everyone;
+
   return (
-    <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHead title={W.title} tabs={tabs} tabsLabel={W.tabsAria} />
-      {activity.isSuccess && group === 'all' && lines.length === 0 ? (
-        <StartPage
-          className="px-4 pt-3 md:px-6"
-          picture="activity"
-          page={W.tab}
-          title={W.start.title}
-          body={W.start.body}
-          steps={W.start.steps}
-          icons={START_ICONS}
-        />
-      ) : (
-        <Page side={<TodaySide today={today.data} />}>
-          <Kinds value={group} onChange={setGroup} />
-          {body}
-        </Page>
-      )}
-    </div>
+    <EveryoneContext value={faces.flatMap((a) => (a.kind === 'staff' ? [a.person.name] : []))}>
+      <div className="flex min-h-full flex-col pb-24 md:pb-8">
+        <PageHead title={W.title} tabs={tabs} tabsLabel={W.tabsAria} />
+        {activity.isSuccess && group === 'all' && !who && lines.length === 0 ? (
+          <StartPage
+            className="px-4 pt-3 md:px-6"
+            picture="activity"
+            page={W.tab}
+            title={W.start.title}
+            body={W.start.body}
+            steps={W.start.steps}
+            icons={START_ICONS}
+          />
+        ) : (
+          <Page side={<TodaySide today={today.data} />}>
+            {faces.length > 1 ? (
+              <Faces faces={faces} value={who} onChange={(next) => setSearch({ who: next })} />
+            ) : null}
+            <Kinds
+              value={group}
+              onChange={(kind) => setSearch({ kind: kind === 'all' ? undefined : kind })}
+            />
+            {body}
+          </Page>
+        )}
+      </div>
+    </EveryoneContext>
   );
 }
 
@@ -138,6 +160,58 @@ function Page({ side, children }: { side?: React.ReactNode; children: React.Reac
       {side}
     </main>
   );
+}
+
+/** Tap a face to see only what they did; tap it again for everyone. */
+function Faces({
+  faces,
+  value,
+  onChange,
+}: {
+  faces: readonly Actor[];
+  value: string | undefined;
+  onChange: (who: string | undefined) => void;
+}) {
+  const nameOf = useActorName();
+  return (
+    <Scroller orientation="horizontal" hideScrollbar className="-mx-4 px-4 md:mx-0 md:px-0">
+      <ToggleGroup
+        value={value ? [value] : []}
+        onValueChange={(next) => onChange(next[0])}
+        aria-label={W.whoAria}
+        spacing={2}
+        className="w-max"
+      >
+        {faces.map((actor) => {
+          const key = actorKey(actor);
+          return (
+            <ToggleGroupItem
+              key={key}
+              value={key}
+              className="h-auto w-18 flex-col gap-1.5 rounded-2xl px-1 py-2 aria-pressed:bg-primary-soft"
+            >
+              <ActorFace
+                actor={actor}
+                className={cn(
+                  'size-13 transition-opacity',
+                  value !== undefined && value !== key && 'opacity-45',
+                )}
+              />
+              <span className="w-full truncate text-xs font-semibold">{nameOf(actor)}</span>
+            </ToggleGroupItem>
+          );
+        })}
+      </ToggleGroup>
+    </Scroller>
+  );
+}
+
+/** "Now", "6 min ago", then the clock: the day itself is over the list. */
+function whenText(at: string, now: number, isToday: boolean): string {
+  const minutes = Math.floor((now - new Date(at).getTime()) / MINUTE);
+  if (isToday && minutes < 1) return W.now;
+  if (isToday && minutes < 60) return W.minutesAgo(minutes);
+  return formatClock(at);
 }
 
 function Kinds({
@@ -154,6 +228,7 @@ function Kinds({
     orders: ReceiptTextIcon,
     members: StampIcon,
     menu: CATALOG_ICONS[vocab(kind).catalogIcon],
+    team: UsersIcon,
   };
   return (
     // One row that scrolls sideways on a phone, to the screen's edge.
@@ -207,12 +282,7 @@ function Days({ lines }: { lines: readonly ActivityLine[] }) {
       </h2>
       <ul className="divide-y">
         {list.map((line) => (
-          <ActivityRow
-            key={line.id}
-            line={line}
-            now={day === today ? minute : 0}
-            isToday={day === today}
-          />
+          <ActivityRow key={line.id} line={line} when={whenText(line.at, minute, day === today)} />
         ))}
       </ul>
     </section>
