@@ -15,6 +15,7 @@ import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
+import { holdLock } from '../lock.js';
 import { useStaff } from '../me.js';
 import { StepTrack, type TrackStep } from '../step-track.js';
 import { useOnlineStatus } from '../use-online-status.js';
@@ -58,6 +59,8 @@ export function AskFlow({ askId, since, detail, first, onAgain, onClose, onDone 
   const [later, setLater] = React.useState(false);
   // How the money goes back, kept as it was at the tap: the order's own numbers move once it is out.
   const [given, setGiven] = React.useState<Pick<GiveStepProps, 'parts' | 'stamp'> | null>(null);
+  // A shared tablet locks after two quiet minutes, just when "Give it back later" shows.
+  React.useEffect(() => holdLock(), []);
   const ask = query.data;
   if (!ask) {
     if (query.isError)
@@ -141,6 +144,7 @@ export function AskFlow({ askId, since, detail, first, onAgain, onClose, onDone 
         order={ask.order}
         amount={ask.amount}
         {...going}
+        phone={detail?.customerPhone ?? null}
         items={ask.items}
         why={whyText(ask)}
         yes={ask.answer?.by ?? null}

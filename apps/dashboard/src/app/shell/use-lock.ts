@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { LOCK_AFTER_MINUTES } from '@smartapp/core';
-import { rememberPage, setLockWanted } from '../lock.js';
+import { lockAfter, rememberPage, setLockWanted } from '../lock.js';
 import { useStaff } from '../me.js';
 import { forgetShellSession } from '../shell-session.js';
 
@@ -33,7 +33,7 @@ export function useLock(): (how?: { byClock?: boolean; page?: string }) => void 
 
 /**
  * Locks a team device nobody touches: 2 minutes on a shared tablet, 30 on someone's own phone. Not while offline,
- * because then nobody could open it again.
+ * because then nobody could open it again, and a little later while somebody waits for a yes (holdLock).
  */
 export function useAutoLock(teamDevice: boolean): void {
   const lock = useLock();
@@ -46,7 +46,7 @@ export function useAutoLock(teamDevice: boolean): void {
   React.useEffect(() => {
     if (minutes === null) return;
     let last = Date.now();
-    const over = () => navigator.onLine && Date.now() - last > minutes * 60_000;
+    const over = () => navigator.onLine && Date.now() - last > lockAfter(minutes) * 60_000;
     const check = () => {
       if (over()) lock({ byClock: true });
     };

@@ -29,6 +29,7 @@ export const slipStateWords = {
   cancelled: 'Cancelled',
   cancelledRefunded: 'Cancelled · Refunded',
   expired: 'Expired · Not placed',
+  givenBack: 'Given back',
   // The receipt's Save image while the picture is still on its way (T170).
   making: 'Making your picture…',
 } as const;

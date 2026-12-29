@@ -33,15 +33,15 @@ export function WhoGave({ by, yes }: { by: Actor | null; yes: Actor | null }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5 pt-1.5 text-xs font-semibold">
       <StaffFace person={by.person} size="sm" badge={false} />
-      {firstName(by.person)}
       {yes ? (
         <>
+          {firstName(by.person)}
           <ArrowRightIcon aria-hidden="true" className="size-3.5" />
           {said ? <StaffFace person={said} size="sm" badge={false} /> : null}
           {askWords.saidYes(said ? firstName(said) : giveBackWords.owner)}
         </>
       ) : (
-        W.alone
+        W.alone(firstName(by.person))
       )}
     </span>
   );

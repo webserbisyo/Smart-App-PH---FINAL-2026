@@ -200,7 +200,7 @@ export const teamWords = {
   // The cashier's limit.
   limit: {
     title: 'How much can a cashier give back alone?',
-    line: 'Bigger amounts need a manager or you, on the same tablet.',
+    line: 'Bigger amounts need a yes from you or a manager.',
     good: 'Good start',
     saved: (name: string) => `Saved: ${name.toLowerCase()}`,
     options: {

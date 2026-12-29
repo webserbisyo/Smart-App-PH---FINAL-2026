@@ -28,7 +28,7 @@ export function boardShape(o: OwnerOrder): BoardOrder {
       variantLabel: l.variantLabel,
       optionLabels: l.optionLabels,
       note: l.note || null,
-      photo: null,
+      photo: l.photo,
     })),
     moreLines: Math.max(0, o.lines.length - 8),
     note: o.note,
@@ -37,8 +37,7 @@ export function boardShape(o: OwnerOrder): BoardOrder {
     lastStepAt: o.lastStepAt,
     expiresAt: o.expiresAt,
     memberStamps: null,
-    // The face shows once the card loads; the link opens with initials.
-    customerAvatar: null,
+    customerAvatar: o.customerAvatar,
     source: o.source,
     paidAmount: o.paidAmount,
     downpayment: o.downpayment,

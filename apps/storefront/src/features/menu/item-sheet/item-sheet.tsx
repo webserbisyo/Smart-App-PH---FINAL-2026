@@ -552,7 +552,7 @@ export function ItemSheet({
   if (isPhone) {
     return (
       <Drawer open={isOpen} onOpenChange={handleOpenChange}>
-        <DrawerContent className="flex max-h-vh-92 flex-col overflow-hidden p-0">
+        <DrawerContent className="flex max-h-vh-92 flex-col overflow-clip p-0">
           <RootMark mark="sheet" />
           {content}
           <DrawerHeader className="sr-only">

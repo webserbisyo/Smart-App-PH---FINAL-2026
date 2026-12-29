@@ -1134,6 +1134,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       paidAmount: paidOf(o),
       version: o.version ?? 1,
       editedAt: o.editedAt ?? null,
+      customerAvatar: member ? memberFace(member) : null,
       memberId: member ? memberId(member) : null,
       offline: o.offline ?? null,
       payments: paymentsOf(o),

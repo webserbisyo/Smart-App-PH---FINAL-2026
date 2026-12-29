@@ -63,7 +63,9 @@ export function PromiseCard({ ask, now }: { ask: Ask; now: Date }) {
       <div className="flex items-center gap-3">
         <CustomerAvatar order={ask.order} withType />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-bold">{W.send(customerTitle(ask.order))}</span>
+          <span className="line-clamp-2 text-sm font-bold wrap-anywhere">
+            {W.send(customerTitle(ask.order))}
+          </span>
           <OrderMeta order={ask.order} />
         </span>
         <span className="shrink-0 text-2xl font-extrabold tabular-nums">{amount}</span>
@@ -153,9 +155,10 @@ export function PromiseCard({ ask, now }: { ask: Ask; now: Date }) {
             <AlertDialogDescription>{W.refuse.line}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{askWords.back}</AlertDialogCancel>
+            <AlertDialogCancel className="h-11 md:h-9">{askWords.back}</AlertDialogCancel>
             <Button
               variant="destructive"
+              className="h-11 md:h-9"
               disabled={busy}
               onClick={() =>
                 answer

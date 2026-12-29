@@ -102,7 +102,7 @@ function Shown({ ask, live, onClose }: { ask: Ask; live: boolean; onClose: () =>
   React.useEffect(() => {
     if (over) leave(over);
   }, [over]);
-  return <AskCard ask={ask} now={now} ready={ready} onDone={onClose} className="pt-1 pb-1" />;
+  return <AskCard ask={ask} now={now} ready={ready} onDone={onClose} className="pt-3 pb-1" />;
 }
 
 function overText(ask: Ask): string {

@@ -1,7 +1,7 @@
 // Locking the screen (T227). The lock screen is a page of its own, outside the shell: nothing of the shop is left
 // under it, and what was read is forgotten. The New order cart is kept on the device for the person who made it
 // (saved.ts), so locking never costs work.
-import { LOCKED_WORK_MINUTES, type StaffFaceData } from '@smartapp/core';
+import { LOCK_WHILE_ASKING_MINUTES, LOCKED_WORK_MINUTES, type StaffFaceData } from '@smartapp/core';
 import { z } from 'zod';
 import { JOB_HOME, mayOpen } from './job-pages.js';
 import { jobOf, type StaffHere } from './me.js';
@@ -35,6 +35,22 @@ export function setLockWanted(on: boolean): void {
   } catch {
     // Storage blocked: it holds until the page closes.
   }
+}
+
+// Windows on this page where somebody stands and waits without a tap (a yes for money, T230).
+let waiting = 0;
+
+/** Holds the clock back while such a window is open; call what it returns when the window goes. */
+export function holdLock(): () => void {
+  waiting += 1;
+  return () => {
+    waiting -= 1;
+  };
+}
+
+/** How long this screen may go without a tap. */
+export function lockAfter(minutes: number): number {
+  return waiting > 0 ? Math.max(minutes, LOCK_WHILE_ASKING_MINUTES) : minutes;
 }
 
 /** The page under the lock, for the person who comes back to it. */

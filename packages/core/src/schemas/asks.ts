@@ -2,15 +2,8 @@
 // and the answer of the owner or a manager. A yes is for exactly one act on one order, once.
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema } from './common.js';
-import {
-  AskReplyEnum,
-  AskStatusEnum,
-  AskWayEnum,
-  CashierLimitEnum,
-  GiveBackCauseEnum,
-  PaymentMethodEnum,
-  ReturnReasonEnum,
-} from './enums.js';
+import { AskReplyEnum, AskStatusEnum, AskWayEnum, ReturnReasonEnum } from './ask-enums.js';
+import { CashierLimitEnum, GiveBackCauseEnum, PaymentMethodEnum } from './enums.js';
 import { BoardOrderSchema } from './owner-orders.js';
 import { RETURN_FIELDS, ReturnedItemSchema } from './returns.js';
 import { StaffFaceSchema, StaffLoginInputSchema } from './team.js';

@@ -57,6 +57,9 @@ function keepSubmitInside(event: FormEvent) {
 }
 
 // Overlays: Dialog on tablet and desktop, bottom Drawer on phone, same content.
+// On phones only the body scrolls, and the sheet itself is clipped, never hidden: the installed drawer paints a
+// spare strip under its edge, and a box that can scroll would let a finger or the keyboard move up to it, an
+// empty band under the last button (T230).
 export function ResponsiveDialog({
   open,
   onOpenChange,
@@ -87,7 +90,7 @@ export function ResponsiveDialog({
         <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle={!full}>
           <DrawerContent
             className={cn(
-              'overflow-hidden pb-safe',
+              'overflow-clip pb-safe',
               full ? 'h-dvh max-h-dvh rounded-none' : 'max-h-vh-92',
               // The drag handle sits on the photo instead of above it.
               bleed &&
@@ -123,13 +126,16 @@ export function ResponsiveDialog({
   if (formFactor === 'phone') {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent className="max-h-vh-85 overflow-y-auto pb-safe">
+        <DrawerContent className="max-h-vh-85 overflow-clip pb-safe">
           <RootMark mark="sheet" />
           <DrawerHeader>
             <DrawerTitle>{title}</DrawerTitle>
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}
           </DrawerHeader>
-          <div onSubmit={keepSubmitInside} className="px-4 pb-4">
+          <div
+            onSubmit={keepSubmitInside}
+            className="-mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
+          >
             {children}
           </div>
         </DrawerContent>

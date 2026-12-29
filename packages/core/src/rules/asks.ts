@@ -1,6 +1,7 @@
 // A yes for big money (T230): how long a question waits, what it is now, and when a cashier has to ask. The API
 // decides; the screens show the same.
-import type { AskState, AskStatus, CashierLimit, StaffRole } from '../schemas/enums.js';
+import type { AskState, AskStatus } from '../schemas/ask-enums.js';
+import type { CashierLimit, StaffRole } from '../schemas/enums.js';
 import { GIVE_BACK_LIMITS } from './team.js';
 
 /** After this nobody should keep a customer standing: the screen offers "Give it back later". */

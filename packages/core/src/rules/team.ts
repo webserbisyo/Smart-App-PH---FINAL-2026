@@ -16,6 +16,9 @@ export const DEVICE_LINK_MINUTES = 15;
 /** The screen locks after this long without a tap. */
 export const LOCK_AFTER_MINUTES: Readonly<Record<ShopDeviceKind, number>> = { shared: 2, own: 30 };
 
+/** While a cashier waits for a yes nobody taps, so the screen stays open a little longer (T230). */
+export const LOCK_WHILE_ASKING_MINUTES = 5;
+
 /** A login the API heard nothing from for this long is over (a closed page, a tablet that went to sleep). */
 export const IDLE_ENDS_MINUTES: Readonly<Record<ShopDeviceKind, number>> = {
   shared: 15,

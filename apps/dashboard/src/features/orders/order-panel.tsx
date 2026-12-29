@@ -220,14 +220,12 @@ export function OrderPanel({
   const open = orderId !== undefined;
   const detailQuery = useOrderDetail(slug, id);
   const detail = detailQuery.data && detailQuery.data.id === id ? detailQuery.data : undefined;
-  // The full order has no face or stamps; the tapped card does, so a done order keeps them too (T191).
+  // The full order has no stamps; the tapped card does, so a done order keeps them too (T191).
   const tapped = placeholder && placeholder.id === id ? placeholder : undefined;
-  const face = tapped?.customerAvatar ?? null;
   const stamps = tapped?.memberStamps ?? null;
   const fromDetail = React.useMemo(
-    () =>
-      detail ? { ...boardShape(detail), customerAvatar: face, memberStamps: stamps } : undefined,
-    [detail, face, stamps],
+    () => (detail ? { ...boardShape(detail), memberStamps: stamps } : undefined),
+    [detail, stamps],
   );
   const base = (seed && seed.id === id ? seed : undefined) ?? fromDetail ?? tapped;
   // The card copy is optimistic (moves show at once); the full order fills in what the card lacks.
@@ -484,8 +482,8 @@ function PanelBody({
 
   return (
     <div ref={top}>
-      <WhenRow order={order} onChange={onChangeTime} />
       {detail ? <OpenAsk detail={detail} /> : null}
+      <WhenRow order={order} onChange={onChangeTime} />
       <StepsSection order={order} detail={detail} kind={kind} />
       {failed ? (
         <div className="m-4 flex flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive-soft-foreground">
@@ -1015,12 +1013,17 @@ function PanelFooter({
   };
 
   const cancelButton = rule.asks ? (
-    <Button disabled={askForYes.isPending || !online} onClick={askToCancel}>
+    <Button className="h-11 md:h-9" disabled={askForYes.isPending || !online} onClick={askToCancel}>
       <ShieldCheckIcon aria-hidden="true" />
       {askWords.askFor(formatPeso(order.paidAmount))}
     </Button>
   ) : (
-    <Button variant="destructive" disabled={cancel.isPending} onClick={confirmCancel}>
+    <Button
+      variant="destructive"
+      className="h-11 md:h-9"
+      disabled={cancel.isPending}
+      onClick={confirmCancel}
+    >
       {w.cancelOrder}
     </Button>
   );
@@ -1202,7 +1205,7 @@ function PanelFooter({
             </p>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>{w.keepOrder}</AlertDialogCancel>
+            <AlertDialogCancel className="h-11 md:h-9">{w.keepOrder}</AlertDialogCancel>
             {cancelButton}
           </AlertDialogFooter>
         </AlertDialogContent>

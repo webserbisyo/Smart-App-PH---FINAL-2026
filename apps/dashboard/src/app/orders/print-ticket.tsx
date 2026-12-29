@@ -2,6 +2,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardOrder, OwnerOrder } from '@smartapp/core';
 import { errorWords, formatPeso, formatPhPhone, ordersWords } from '@smartapp/core';
+import { slipStateWords } from '@smartapp/core/rules/order-summary';
 import { errorCodeOf, useOrderDetail } from '@smartapp/data';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { notify } from '@smartapp/ui/compositions/notify';
@@ -141,6 +142,12 @@ export function PrintTicket({
       {...discountProps}
       code={
         <div className="flex w-full flex-col items-center gap-2">
+          {order.returnedAmount > 0 ? (
+            <p className="flex w-full justify-between text-sm">
+              <span>{slipStateWords.givenBack}</span>
+              <span>{formatPeso(-order.returnedAmount)}</span>
+            </p>
+          ) : null}
           <p className="w-full border-y border-dashed border-border-strong py-2 text-center text-sm font-bold uppercase">
             {paymentLine}
           </p>

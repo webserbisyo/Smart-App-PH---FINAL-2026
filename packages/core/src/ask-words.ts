@@ -1,17 +1,11 @@
 // Words for a yes for big money and for items that came back (T230). Their own file, so only the screens that use
 // them load them.
-import type {
-  AskReply,
-  AskStatus,
-  GiveBackCause,
-  PaymentMethod,
-  ReturnReason,
-} from './schemas/enums.js';
+import type { AskReply, AskStatus, ReturnReason } from './schemas/ask-enums.js';
+import type { GiveBackCause, PaymentMethod } from './schemas/enums.js';
 import { ordersWords } from './words.js';
 
 const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
 const sentWays: Readonly<Record<PaymentMethod, string>> = ordersWords.ticket.methodShort;
-const isCash = (method: PaymentMethod) => method === 'cash' || method === 'cod';
 
 export const RETURN_WHY: Readonly<Record<ReturnReason, string>> = {
   wrong: 'Wrong item',
@@ -150,7 +144,7 @@ export const giveBackWords = {
   done: (amount: string) => `${amount} given back`,
   // On the order.
   given: (why: ReturnReason) => `Given back · ${RETURN_WHY[why]}`,
-  alone: 'did it alone',
+  alone: (name: string) => `${name} did it alone`,
   owner: 'The owner',
   // The order's lines and its money after it.
   back: (n: number, of: number) => (n >= of ? 'Came back' : `${n} of ${of} came back`),
@@ -190,27 +184,6 @@ export const giveLaterWords = {
   // On the order.
   onOrder: (amount: string) => `${amount} still to send`,
   onOrderLine: 'Promised for later. The owner or a manager sends it.',
-} as const;
-
-/** What the customer reads on their order, and on their phone. */
-export const customerMoneyWords = {
-  givenBack: (amount: string, method: PaymentMethod) =>
-    isCash(method)
-      ? `We gave back ${amount} in cash.`
-      : `We sent back ${amount} by ${sentWays[method]}.`,
-  // `ending`: the last numbers of the mobile it goes to; null once the shop deleted it.
-  promised: (amount: string, ending: string | null) =>
-    ending === null
-      ? `We said we will send ${amount} to your number.`
-      : `We will send ${amount} to your number ending ${ending}.`,
-  refused: (amount: string) => `We did not send ${amount}. Message us if this is not right.`,
-  push: {
-    givenBack: (no: string, amount: string, method: PaymentMethod) =>
-      isCash(method)
-        ? `Order ${no}: ${amount} given back in cash. Not right? Message us.`
-        : `Order ${no}: ${amount} sent back by ${sentWays[method]}. Not right? Message us.`,
-    promised: (no: string, amount: string) => `Order ${no}: we will send you ${amount}.`,
-  },
 } as const;
 
 /** The owner's phone rings. */

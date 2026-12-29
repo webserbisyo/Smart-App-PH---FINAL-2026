@@ -1,5 +1,6 @@
 import type { BoardOrder, OwnerOrder } from '@smartapp/core';
 import { formatPeso, formatPhPhone, ordersWords } from '@smartapp/core';
+import { slipStateWords } from '@smartapp/core/rules/order-summary';
 import { PRINT_INK } from '@smartapp/core/rules/order-summary';
 import { qrSvgDataUrl } from '@smartapp/ui/lib/qr-svg';
 import type { TicketPaper } from './ticket-paper.js';
@@ -223,6 +224,9 @@ export async function drawTicketPicture(input: TicketPictureInput): Promise<Blob
     pen.split(P.discount, formatPeso(-order.totals.discount), { size: 18 });
   }
   pen.split(P.total, formatPeso(order.totals.total), { size: 24, bold: true });
+  if (order.returnedAmount > 0) {
+    pen.split(slipStateWords.givenBack, formatPeso(-order.returnedAmount), { size: 18 });
+  }
   pen.rule();
   pen.text(ticketPaymentLine(order).toUpperCase(), { size: 20, bold: true, align: 'center' });
   pen.rule();

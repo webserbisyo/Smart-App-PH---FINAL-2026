@@ -524,6 +524,9 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
   return { adapter, mayGo };
 }
 
+// The question in the samples is about more than ₱200, the limit a new shop starts with.
+const ASKED_OVER = 20_000;
+
 /**
  * A few days of a shop where money already went back with a yes (T230): one order with an item that came back, one
  * customer who still waits for their money, and, with `?mock=pro-ask`, a question that waits right now.
@@ -534,15 +537,20 @@ export function sampleAsks(s: ShopState, now: Date, scenario: MockScenario): voi
   const helper = people.find((p) => p.role === 'manager');
   const asker = people.find((p) => p.role === 'cashier');
   if (!helper || !asker) return;
-  const [, second, third, fourth] = s.orders
+  const [, second, third, ...others] = s.orders
     .filter((o) => o.receipt.status === 'completed' && o.receipt.paymentStatus === 'paid')
     .sort((a, b) => b.receipt.placedAt.localeCompare(a.receipt.placedAt));
-  const about = (o: OrderRecord, why: ReturnReason, method: PaymentMethod) => {
-    const line = soldLines(s, o).find((l) => !l.isReward && l.lineTotal > 0);
-    if (!line) return null;
-    const picks = [{ lineId: line.id, qty: 1 }];
-    const amount = returnAmount(soldLines(s, o), o.receipt.totals.discount, new Map(), picks);
-    if (amount === null || amount <= 0) return null;
+  const about = (o: OrderRecord, why: ReturnReason, method: PaymentMethod, over = 0) => {
+    const sold = soldLines(s, o);
+    const picks: { lineId: string; qty: number }[] = [];
+    let amount: number | null = null;
+    // One item, or as many lines as it takes to be more than a cashier may give back alone.
+    for (const line of sold.filter((l) => !l.isReward && l.lineTotal > 0)) {
+      picks.push({ lineId: line.id, qty: over > 0 ? line.qty : 1 });
+      amount = returnAmount(sold, o.receipt.totals.discount, new Map(), picks);
+      if (amount !== null && amount > over) break;
+    }
+    if (amount === null || amount <= over) return null;
     return { cause: 'returned' as const, orderId: o.id, picks, amount, why, method };
   };
   const doneAt = (o: OrderRecord) => o.receipt.events.at(-1)?.at ?? o.receipt.placedAt;
@@ -593,6 +601,10 @@ export function sampleAsks(s: ShopState, now: Date, scenario: MockScenario): voi
       promisedAt: addMinutes(doneAt(third), 7),
       sendTo: '+639175550142',
     });
-  const live = fourth && about(fourth, 'wrong', 'cash');
-  if (scenario.ask === 'waiting' && live) s.asks.push(record(live, addMinutes(now, -0.2)));
+  if (scenario.ask !== 'waiting') return;
+  const first = others[0];
+  const live =
+    others.map((o) => about(o, 'wrong', 'cash', ASKED_OVER)).find((ask) => ask !== null) ??
+    (first && about(first, 'wrong', 'cash'));
+  if (live) s.asks.push(record(live, addMinutes(now, -0.2)));
 }

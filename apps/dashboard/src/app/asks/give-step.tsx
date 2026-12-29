@@ -1,14 +1,17 @@
-import { CheckIcon, StampIcon } from 'lucide-react';
+import { CheckIcon, SmartphoneIcon, StampIcon } from 'lucide-react';
 import {
   askWords,
   formatPeso,
+  formatPhPhone,
   giveBackWords,
+  giveLaterWords,
   isTransfer,
   type BoardOrder,
   type ReturnedItem,
   type StaffFaceData,
 } from '@smartapp/core';
 import { AsyncButton, type AsyncStatus } from '@smartapp/ui/compositions/async-button';
+import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { DrawnCheckIcon } from '@smartapp/ui/compositions/drawn-check';
 import { PayMethodIcon } from '@smartapp/ui/compositions/pay-method-icon';
 import { ItemPic } from '../item-pic.js';
@@ -24,6 +27,8 @@ export interface GiveStepProps {
   amount: number;
   // One for each way the money came in.
   parts: readonly BackPart[];
+  // The customer's number on the order, for money that goes by GCash or Maya.
+  phone: string | null;
   items: readonly ReturnedItem[];
   why: string;
   // Who said yes, when somebody had to.
@@ -45,6 +50,7 @@ export function GiveStep({
   order,
   amount,
   parts,
+  phone,
   items,
   why,
   yes,
@@ -87,6 +93,20 @@ export function GiveStep({
           ))}
         </ul>
       )}
+      {phone && !cash ? (
+        <div className="flex w-full items-center gap-2 rounded-xl bg-muted/60 py-1.5 pr-1.5 pl-3 text-left">
+          <SmartphoneIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-bold tabular-nums">{formatPhPhone(phone)}</span>
+            <span className="text-xs text-muted-foreground">{giveLaterWords.sameNumber}</span>
+          </span>
+          <CopyButton
+            value={formatPhPhone(phone)}
+            label={giveLaterWords.copy}
+            className="h-11 md:h-9"
+          />
+        </div>
+      ) : null}
       {items.length > 0 ? (
         <ul className="flex justify-center -space-x-3">
           {items.slice(0, 5).map((item, i) => (

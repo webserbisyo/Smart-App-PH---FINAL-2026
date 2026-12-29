@@ -30,7 +30,7 @@ export function AsksHome({ now }: { now: Date }) {
       </h2>
       <ul className={cn('grid gap-3', asks.length > 1 && 'lg:grid-cols-2')}>
         {asks.map((ask) => (
-          <li key={ask.id}>
+          <li key={ask.id} className="min-w-0">
             {ask.status === 'promised' ? (
               <PromiseCard ask={ask} now={now} />
             ) : (

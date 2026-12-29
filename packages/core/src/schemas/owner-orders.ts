@@ -100,6 +100,8 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   // A walk-in the owner made without a mobile number has none (T111).
   customerPhone: z.string().min(1).nullable(),
   customerEmail: z.string().nullable(),
+  // Their picture, so an order opened from a link or the finished list shows the same face as its card (T230).
+  customerAvatar: OwnerAvatarSchema.nullable().default(null),
   isFirstOrder: z.boolean(),
   isMember: z.boolean(),
   proofs: z.array(ProofSchema),

@@ -211,6 +211,7 @@ export function GiveBack({
           order={order}
           amount={act.input.amount}
           parts={[act.input]}
+          phone={detail.customerPhone}
           items={act.items}
           why={RETURN_WHY[act.input.why]}
           yes={null}
@@ -283,14 +284,15 @@ export function GiveBack({
             })}
           </ToggleGroup>
         </section>
-        {ways.length > 1 ? (
-          <section className="flex flex-col gap-2">
-            <h3 className="text-base font-bold">{W.how}</h3>
+        <ResponsiveDialogFooter>
+          {/* Beside the button, not under the reasons: on a phone nobody would scroll down to it. */}
+          {ways.length > 1 ? (
             <ChoiceChips
               label={W.how}
               look="segments"
               value={method}
               onChange={setWay}
+              className="mb-3"
               choices={ways.map((m) => ({
                 value: m,
                 label: (
@@ -301,9 +303,7 @@ export function GiveBack({
                 ),
               }))}
             />
-          </section>
-        ) : null}
-        <ResponsiveDialogFooter>
+          ) : null}
           {rule.line ? (
             <p className="flex items-center justify-center gap-1.5 pb-2 text-center text-sm text-muted-foreground">
               {rule.asks ? (

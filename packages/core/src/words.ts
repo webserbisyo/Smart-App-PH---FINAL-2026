@@ -1436,11 +1436,11 @@ export const words = {
     invalidLogin: 'Incorrect email or password. Please check your credentials and try again.',
     emailTaken: 'An account with this email already exists. Try logging in instead.',
     weakPassword: 'Password must be at least 8 characters long.',
-    invalidCode: 'The code you entered is invalid. Please double check and try again.',
-    codeExpired: 'This code has expired. Request a new code to continue.',
-    rateLimited: 'Too many attempts. Please wait a few minutes before trying again.',
+    invalidCode: 'That code is not right. Check it, then try again.',
+    codeExpired: 'That code is too old. Ask for a new one.',
+    rateLimited: 'Too many tries. Wait a few minutes, then try again.',
     notSignedIn: 'Please sign in to view this page.',
-    invalidInput: 'Please check the information you entered and try again.',
+    invalidInput: 'Check what you typed, then try again.',
     unknown: 'Something went wrong on our end. Please try again.',
     // Every other code a customer can meet, worded once. Each says what to do next. The codes only an owner or
     // Super Admin can meet are in owner-error-words.ts, so shop pages do not carry them.

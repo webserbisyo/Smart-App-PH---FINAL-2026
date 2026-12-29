@@ -612,6 +612,7 @@ export class OrderReader {
       }),
       customerPhone: row.customerPhone || null,
       customerEmail: row.customerEmail,
+      customerAvatar: view.customerAvatar,
       isFirstOrder: view.isFirstOrder,
       isMember: view.isMember,
       proofs: view.proofs,

@@ -96,6 +96,16 @@ describe('orderSummaryText (T154)', () => {
     expect(many.split('\n').filter((row) => row.startsWith('2×'))).toHaveLength(SUMMARY_MAX_LINES);
   });
 
+  it('says under the total what went back for items that came back (T230)', () => {
+    const back = orderSummaryText({
+      shopName: 'Shop',
+      order: { ...order, returnedAmount: 12000 },
+      receiptUrl: 'https://x.test/o/t',
+    });
+    expect(back).toContain('Total · ₱420\nGiven back · −₱120');
+    expect(text).not.toContain('Given back');
+  });
+
   it('says Pay on delivery for unpaid cash on delivery', () => {
     const cod = orderSummaryText({
       shopName: 'Shop',

@@ -1,7 +1,8 @@
 // Items that came back after an order was finished (T230): what a screen sends, and what an order shows of it.
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema, MediaRefSchema } from './common.js';
-import { GiveBackCauseEnum, PaymentMethodEnum, ReturnReasonEnum } from './enums.js';
+import { ReturnReasonEnum } from './ask-enums.js';
+import { GiveBackCauseEnum, PaymentMethodEnum } from './enums.js';
 import { StaffFaceSchema } from './team.js';
 
 export const ReturnPickSchema = z
