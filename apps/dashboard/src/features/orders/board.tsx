@@ -8,6 +8,7 @@ import {
   ordersWords,
   scrollWords,
   stageStatus,
+  soldFor,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import {
@@ -60,7 +61,7 @@ export interface BoardProps {
 }
 
 function columnTotal(orders: readonly BoardOrder[]): number {
-  return orders.reduce((sum, o) => sum + o.total, 0);
+  return orders.reduce((sum, o) => sum + soldFor(o), 0);
 }
 
 /** A card that can't be picked up: an unpaid transfer waits for its payment check. */

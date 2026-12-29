@@ -18,6 +18,7 @@ import {
   ordersWords,
   salesTotal,
   words,
+  soldFor,
 } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -696,7 +697,7 @@ function dayHeading(day: string, today: string): string {
 }
 
 function sum(orders: readonly BoardOrder[]): number {
-  return orders.reduce((n, o) => n + o.total, 0);
+  return orders.reduce((n, o) => n + soldFor(o), 0);
 }
 
 function DaySection({

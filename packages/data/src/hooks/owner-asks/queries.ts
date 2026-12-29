@@ -8,16 +8,19 @@ import { ownerAsksQk } from './qk';
 const WAITING_REFRESH_MS = 10_000;
 const ANSWER_REFRESH_MS = 2_500;
 
-/** For the owner and the managers: questions that wait for a yes, then money promised for later. */
-export function useWaitingAsks(options: { enabled: boolean }) {
+/**
+ * For the owner and the managers: questions that wait for a yes, then money promised for later. `live` asks again and
+ * again; a shop on Starter has no new questions, only old promises, so its Home looks once.
+ */
+export function useWaitingAsks(options: { enabled: boolean; live: boolean }) {
   const { ownerAsks } = useAdapters();
   return useQuery<Ask[]>({
     queryKey: ownerAsksQk.waiting(),
     queryFn: () => ownerAsks.listAsks(),
     enabled: options.enabled,
     staleTime: 0,
-    refetchInterval: WAITING_REFRESH_MS,
-    refetchOnWindowFocus: true,
+    refetchInterval: options.live ? WAITING_REFRESH_MS : false,
+    refetchOnWindowFocus: options.live,
   });
 }
 

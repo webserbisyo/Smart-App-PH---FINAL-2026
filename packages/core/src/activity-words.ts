@@ -60,7 +60,7 @@ export const activityWords = {
     list: [
       { title: 'Everyone has their own PIN', line: 'So every line here has a name on it.' },
       { title: 'Every peso is written down', line: 'Money in and money back, with the time.' },
-      { title: 'It goes back the way it came', line: 'Cash in cash, GCash to GCash.' },
+      { title: 'Big money needs a yes', line: 'You set how much in Jobs.' },
       { title: 'We count again every night', line: 'Payments and orders must match.' },
     ],
   },
@@ -132,6 +132,7 @@ export const orderPaymentWords = {
 export function activityAmount(line: ActivityLine): number | null {
   switch (line.kind) {
     case 'give_back':
+    case 'asked':
     case 'photo_approved':
       return line.amount;
     case 'cancelled':

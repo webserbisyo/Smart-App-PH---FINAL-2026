@@ -18,6 +18,7 @@ import {
   ordersWords,
   payWindowOver,
   words,
+  soldFor,
 } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -116,7 +117,7 @@ export function OrdersScreen() {
         continue;
       }
       out[o.type].count += 1;
-      out[o.type].total += o.total;
+      out[o.type].total += soldFor(o);
     }
     return out;
   }, [live, now]);
@@ -168,7 +169,7 @@ export function OrdersScreen() {
 
   const done = React.useMemo(() => {
     const list = (todays.data ?? []).filter((o) => o.status === 'completed' && matchesShown(o));
-    return { count: list.length, total: list.reduce((sum, o) => sum + o.total, 0) };
+    return { count: list.length, total: list.reduce((sum, o) => sum + soldFor(o), 0) };
   }, [todays.data, matchesShown]);
 
   // The phone list starts on the first stage with work in it, unless the owner picked one.

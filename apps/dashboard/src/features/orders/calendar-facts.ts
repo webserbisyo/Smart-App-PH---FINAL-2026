@@ -10,6 +10,7 @@ import {
   weekdayOf,
   type BoardOrder,
   type Storefront,
+  soldFor,
 } from '@smartapp/core';
 import { dayAsDate, daysFrom } from '@/app/orders/calendar-days';
 import type { CalendarMode } from './search.js';
@@ -106,7 +107,7 @@ export function dayFacts(orders: readonly BoardOrder[], slotMinutes: number): Da
 }
 
 export function sumOf(orders: readonly BoardOrder[]): number {
-  return orders.reduce((sum, o) => sum + o.total, 0);
+  return orders.reduce((sum, o) => sum + soldFor(o), 0);
 }
 
 /** Words a total for whoever is on, or null when they may not see what the shop makes (useTotalText). */

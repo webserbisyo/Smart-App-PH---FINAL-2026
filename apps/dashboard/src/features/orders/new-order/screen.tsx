@@ -77,7 +77,6 @@ import { useLeaveGuard } from '@/app/use-leave-guard';
 import { useStepBack } from '@/app/back';
 import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
-import { useOverLimit } from '@/app/orders/use-over-limit';
 import { PhotoStack } from '@/app/orders/item-photo';
 import { ORDER_TYPE_ICON as TYPE_ICON } from '@/app/orders/order-type-icons';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
@@ -559,7 +558,6 @@ function Composer({
 
   // An unpaid plan paused the shop (T174): no New orders until the owner pays. Edit order still works.
   const paysPlan = useCan('settings:manage');
-  const overLimit = useOverLimit();
   const planPaused = editing === null && storefront.pause.plan === true;
   const lineProblems = (quote?.lines ?? []).some((l) => l.problems.length > 0);
   const quoteProblems = problemWords(quote);
@@ -674,10 +672,6 @@ function Composer({
         })
         .catch((err: unknown) => {
           const code = errorCodeOf(err);
-          if (code === 'over_limit') {
-            overLimit.say(err, editing.id);
-            return;
-          }
           notify({
             title: errorWords(code),
             tone: 'error',

@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetTitle } from '@smartapp/ui/components/sheet';
 import { SidebarInset, SidebarProvider } from '@smartapp/ui/components/sidebar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
+import { AskSheet } from '../asks/ask-sheet.js';
 import { useRememberOpened } from '../find/recent.js';
 import { OfflineProvider } from '../offline/offline-context.js';
 import { OrderSoundContext } from '../orders/order-sound.js';
@@ -211,6 +212,7 @@ function Shell({ claims, teamDevice }: { claims: UserClaims; teamDevice: boolean
               ) : null}
 
               <UpdateBar aboveDock={showDock} />
+              <AskSheet />
               <ShareShopSheet
                 slug={shop.slug}
                 tab={shareTab}

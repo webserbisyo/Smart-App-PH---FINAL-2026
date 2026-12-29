@@ -8,6 +8,7 @@ import {
 } from '@smartapp/core';
 import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import { cn } from 'cn';
+import { WhoGave } from './given-back.js';
 
 const W = orderPaymentWords;
 
@@ -58,6 +59,7 @@ function PaymentRow({ row }: { row: OrderPayment }) {
             .filter(Boolean)
             .join(' · ')}
         </span>
+        {row.yes ? <WhoGave by={row.by} yes={row.yes} /> : null}
       </span>
       <span
         className={cn('shrink-0 text-sm font-extrabold tabular-nums', back && 'text-warning-text')}

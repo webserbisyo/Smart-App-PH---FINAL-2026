@@ -43,5 +43,6 @@ export function boardShape(o: OwnerOrder): BoardOrder {
     paidAmount: o.paidAmount,
     downpayment: o.downpayment,
     balanceMethod: o.balanceMethod,
+    returnedAmount: o.returnedAmount,
   };
 }

@@ -4,8 +4,8 @@ import {
   HashIcon,
   KeyRoundIcon,
   MoonStarIcon,
+  ShieldCheckIcon,
   StampIcon,
-  Undo2Icon,
 } from 'lucide-react';
 import {
   activityWords,
@@ -20,7 +20,7 @@ import { ActorFace, useActorName } from './activity-row.js';
 import { MEMBER, MONEY } from './line-look.js';
 
 const W = activityWords;
-const RULE_ICONS = [KeyRoundIcon, HashIcon, Undo2Icon, MoonStarIcon] as const;
+const RULE_ICONS = [KeyRoundIcon, HashIcon, ShieldCheckIcon, MoonStarIcon] as const;
 const CARD = 'flex flex-col rounded-2xl border bg-card p-4 shadow-xs';
 
 /**

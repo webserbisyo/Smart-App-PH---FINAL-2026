@@ -56,3 +56,9 @@ export function useTotalText(): (centavos: number) => string | null {
   const may = useCan('sales:view');
   return useCallback((centavos: number) => (may ? formatPeso(centavos) : null), [may]);
 }
+
+/** Whether an answer, a yes or a payment is this login's own: the owner's email login has no face of its own. */
+export function useIsMe(): (person: Pick<StaffFaceData, 'id' | 'role'>) => boolean {
+  const me = useStaff()?.person;
+  return useCallback((person) => (me ? person.id === me.id : person.role === 'owner'), [me]);
+}

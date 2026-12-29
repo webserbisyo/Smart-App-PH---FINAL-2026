@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   CloudOffIcon,
+  CornerUpLeftIcon,
   HandCoinsIcon,
   ImageDownIcon,
   ImageIcon,
@@ -11,6 +12,7 @@ import {
   PhoneIcon,
   PrinterIcon,
   ReceiptTextIcon,
+  ShieldCheckIcon,
   StoreIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
@@ -18,12 +20,14 @@ import type { BoardOrder, OwnerOfflineInfo, OwnerOrder, Totals } from '@smartapp
 import { slipTotals } from '@smartapp/core/rules/order-summary';
 import {
   PROOFS_PER_ORDER,
+  askWords,
   balanceOf,
   editBlock,
   errorWords,
   formatManila,
   formatPeso,
   formatPhPhone,
+  giveBackWords,
   isFinal,
   isPayLater,
   messagesWords,
@@ -32,10 +36,11 @@ import {
   orderChangeWords,
   ordersWords,
   payCountdown,
+  soldFor,
   splitOf,
   words,
 } from '@smartapp/core';
-import { errorCodeOf, useRecordGiveBack } from '@smartapp/data';
+import { errorCodeOf, useAskForYes, useRecordGiveBack } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -49,6 +54,7 @@ import {
   type ThermalReceiptItem,
 } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
 import { cn } from 'cn';
+import { useMoneyRule } from '@/app/asks/use-money-rule';
 import { LinePhoto } from '@/app/orders/item-photo';
 import { MessengerOrderButton } from '@/app/orders/messenger-inbox';
 import { chatWaits } from '@/app/orders/order-chat';
@@ -58,6 +64,8 @@ import { usePrintTicket } from '@/app/orders/print-ticket';
 import { ProofCard } from '@/app/orders/proof-card';
 import { useNow } from '@/app/orders/use-now';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { AskDialog } from './ask-dialog.js';
+import { GivenBack, StillToSend } from './given-back.js';
 import { hasPaymentStory, OrderPayments } from './order-payments.js';
 import { RecordPayment } from './record-payment.js';
 
@@ -172,17 +180,33 @@ export function PaymentSection({
   const online = useOnlineStatus();
   const [recording, setRecording] = React.useState(false);
   const giveBack = useRecordGiveBack(slug);
+  const askForYes = useAskForYes();
+  const [asked, setAsked] = React.useState<{ id: string; since: number } | null>(null);
+  const [asking, setAsking] = React.useState(false);
   const giveBackAction = useAsyncAction();
   const proofs = detail?.proofs ?? [];
   const M = newOrderWords.money;
   // After an edit (T111): part paid means there is more to collect; paid over the total means change back.
   const { back } = balanceOf(order);
+  const owesChange = back > 0 && order.status !== 'cancelled';
+  const rule = useMoneyRule(back, owesChange);
   // Any open order, all of it or a part, any way (T195); a waiting photo is answered first.
   const canRecord = !isFinal(order.status) && order.paymentStatus === 'unpaid';
   const waits = chatWaits(order);
   const waiting = proofs.filter((p) => p.status === 'pending').at(-1) ?? proofs.at(-1);
 
   const fail = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+  const askChange = () => {
+    const since = Date.now();
+    askForYes
+      .mutateAsync({ cause: 'smaller_order', orderId: order.id, amount: back })
+      .then((ask) => {
+        setAsked({ id: ask.id, since });
+        setAsking(true);
+      })
+      .catch(fail);
+  };
+  const story = (detail?.payments ?? []).filter((p) => p.back === null);
 
   return (
     <Section title={P.paymentSection}>
@@ -191,9 +215,9 @@ export function PaymentSection({
       ) : (
         <PayRow order={order} />
       )}
-      {hasPaymentStory(detail?.payments ?? []) ? (
-        <OrderPayments rows={detail?.payments ?? []} />
-      ) : null}
+      {hasPaymentStory(story) ? <OrderPayments rows={story} /> : null}
+      {detail ? <GivenBack rows={detail.payments} /> : null}
+      {detail ? <StillToSend detail={detail} /> : null}
       {/* Earlier photos, and what was answered, stay in the chat. */}
       {onOpenChat && proofs.length > (waits ? 1 : 0) ? (
         <div className="flex items-center gap-2 text-sm">
@@ -222,32 +246,60 @@ export function PaymentSection({
         </>
       ) : null}
 
-      {back > 0 && order.status !== 'cancelled' ? (
+      {owesChange ? (
         <div className="flex flex-col gap-2 rounded-xl bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           <p className="flex items-center gap-1.5 font-semibold tabular-nums">
             <HandCoinsIcon className="size-4 shrink-0" aria-hidden="true" />
             {M.giveBack(formatPeso(back))}
           </p>
-          <AsyncButton
-            variant="outline"
-            status={giveBackAction.status}
-            busyLabel={ordersWords.detail.recordingCash}
-            doneLabel={M.gaveBackDone}
-            disabled={!online}
-            onClick={() =>
-              giveBackAction
-                .run(async () => {
-                  await giveBack.mutateAsync({ orderId: order.id, paidSoFar: order.paidAmount });
-                  notify({ title: M.gaveBackDone, tone: 'success' });
-                })
-                .catch(fail)
-            }
-            className="h-11 w-full bg-card font-semibold md:h-9"
-          >
-            {M.gaveBack}
-          </AsyncButton>
+          {rule.asks ? (
+            <>
+              <p className="text-xs">{rule.line}</p>
+              <Button
+                variant="outline"
+                disabled={!online || askForYes.isPending || detail?.askId !== null}
+                onClick={askChange}
+                className="h-11 w-full gap-1.5 bg-card font-semibold md:h-9"
+              >
+                <ShieldCheckIcon aria-hidden="true" />
+                {askWords.askFor(formatPeso(back))}
+              </Button>
+            </>
+          ) : (
+            <AsyncButton
+              variant="outline"
+              status={giveBackAction.status}
+              busyLabel={ordersWords.detail.recordingCash}
+              doneLabel={M.gaveBackDone}
+              disabled={!online}
+              onClick={() =>
+                giveBackAction
+                  .run(async () => {
+                    await giveBack.mutateAsync({ orderId: order.id, paidSoFar: order.paidAmount });
+                    notify({ title: M.gaveBackDone, tone: 'success' });
+                  })
+                  .catch(fail)
+              }
+              className="h-11 w-full bg-card font-semibold md:h-9"
+            >
+              {M.gaveBack}
+            </AsyncButton>
+          )}
         </div>
       ) : null}
+      <AskDialog
+        open={asking}
+        askId={asked?.id ?? null}
+        since={asked?.since}
+        title={giveBackWords.title}
+        detail={detail}
+        onAgain={askChange}
+        onClose={() => setAsking(false)}
+        onDone={() => {
+          setAsking(false);
+          notify({ title: M.gaveBackDone, tone: 'success' });
+        }}
+      />
     </Section>
   );
 }
@@ -372,14 +424,15 @@ export function ItemsSection({
   const [receipt, setReceipt] = React.useState(false);
   const block = editBlock(order);
   const E = newOrderWords.edit;
-  // The full order has every line with its price; the card has the photos (its first 8 lines).
+  // The full order has every line with its price and photo; the card has its first 8 lines.
   const lines = (detail?.lines ?? order.lines).map((line, index) => ({
     qty: line.qty,
     name: line.name,
     choices: [line.variantLabel, ...line.optionLabels].filter(Boolean).join(' · '),
     note: line.note?.trim() ?? '',
-    photo: order.lines[index]?.photo ?? null,
+    photo: detail?.lines[index]?.photo ?? order.lines[index]?.photo ?? null,
     price: detail?.lines[index]?.lineTotal,
+    back: detail?.lines[index]?.back ?? 0,
   }));
   const count = lines.reduce((n, l) => n + l.qty, detail ? 0 : order.moreLines);
   const totals = detail ? slipTotals(detail.totals) : null;
@@ -452,6 +505,12 @@ export function ItemsSection({
                   {line.choices}
                 </span>
               ) : null}
+              {line.back > 0 ? (
+                <span className="flex items-center gap-1 text-xs font-semibold text-warning-text tabular-nums">
+                  <CornerUpLeftIcon className="size-3 shrink-0" aria-hidden="true" />
+                  {giveBackWords.back(line.back, line.qty)}
+                </span>
+              ) : null}
               {line.note ? (
                 <span className="mt-0.5 flex items-start gap-1 text-xs text-foreground">
                   <MessageSquareTextIcon className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
@@ -482,6 +541,15 @@ export function ItemsSection({
           <MoneyRow key={row.label} {...row} />
         ))}
         <MoneyRow label={P.total} amount={formatPeso(order.total)} strong />
+        {order.returnedAmount > 0 ? (
+          <>
+            <MoneyRow
+              label={giveBackWords.givenBack}
+              amount={`−${formatPeso(order.returnedAmount)}`}
+            />
+            <MoneyRow label={giveBackWords.sold} amount={formatPeso(soldFor(order))} strong />
+          </>
+        ) : null}
       </div>
       {block === 'proof_waiting' ? (
         <p className="text-xs text-muted-foreground">{E.proofWaiting}</p>

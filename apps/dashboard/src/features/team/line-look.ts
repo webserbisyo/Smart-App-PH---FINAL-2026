@@ -5,6 +5,7 @@ import {
   CoffeeIcon,
   GiftIcon,
   HandCoinsIcon,
+  HandIcon,
   KeyRoundIcon,
   PackageCheckIcon,
   PackageXIcon,
@@ -24,11 +25,15 @@ import {
 } from 'lucide-react';
 import {
   activityWords,
+  askedWords,
+  askWords,
   formatPeso,
+  RETURN_WHY,
   teamWords,
   words,
   type ActivityKind,
   type ActivityLine,
+  type Actor,
 } from '@smartapp/core';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 
@@ -49,6 +54,7 @@ export interface LineLook {
 const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   give_back: { icon: HandCoinsIcon, tone: MONEY },
   cancelled: { icon: CircleXIcon, tone: MONEY },
+  asked: { icon: HandIcon, tone: QUIET },
   photo_approved: { icon: BadgeCheckIcon, tone: QUIET },
   photo_refused: { icon: CameraIcon, tone: QUIET },
   order_changed: { icon: PencilIcon, tone: QUIET },
@@ -90,13 +96,19 @@ export interface LineWords {
   detail: string | null;
 }
 
-/** What a line says, from its facts; the reasons are the shop's own words. */
-export function lineWords(line: ActivityLine): LineWords {
+/** What a line says, from its facts; the reasons are the shop's own words. `nameOf` is how this reader names someone. */
+export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string): LineWords {
   switch (line.kind) {
     case 'give_back':
       return {
         text: L.give_back,
-        detail: `${orderText(line.order)} · ${words.shop.paymentMethod[line.method]}`,
+        detail: join(
+          orderText(line.order),
+          line.subject,
+          line.why ? RETURN_WHY[line.why] : null,
+          words.shop.paymentMethod[line.method],
+          line.yes ? askWords.saidYes(nameOf(line.yes)) : null,
+        ),
       };
     case 'cancelled':
       return {
@@ -104,7 +116,15 @@ export function lineWords(line: ActivityLine): LineWords {
           line.amount > 0
             ? L.cancelledPaid(theOrder(line.order))
             : L.cancelled(theOrder(line.order)),
-        detail: line.note,
+        detail: join(line.note, line.yes ? askWords.saidYes(nameOf(line.yes)) : null),
+      };
+    case 'asked':
+      return {
+        text: askedWords.line(theOrder(line.order)),
+        detail: join(
+          askedWords.end[line.status](line.answer ? nameOf(line.answer) : W.owner),
+          line.reply ? askWords.replies[line.reply].button : null,
+        ),
       };
     case 'photo_approved':
       return { text: L.photo_approved, detail: orderText(line.order) };

@@ -13,6 +13,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
+import { AsksHome } from '@/app/asks/asks-home';
 import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
@@ -106,6 +107,7 @@ export function HomeScreen() {
         ) : summary.setup && owner ? (
           <SetupCard steps={summary.setup} activeItems={activeItems} />
         ) : null}
+        <AsksHome now={now} />
         {fresh ? (
           <FirstDay />
         ) : (

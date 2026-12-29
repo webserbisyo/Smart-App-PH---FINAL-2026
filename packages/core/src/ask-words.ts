@@ -64,7 +64,9 @@ export const askWords = {
   stopped: (name: string) => `${name} doesn’t need it any more`,
   answeredFirst: (name: string, yes: boolean) => `${name} already said ${yes ? 'yes' : 'no'}`,
   // Home.
-  card: { title: 'Needs your yes', look: 'Look', aria: 'Questions that wait for your yes' },
+  title: 'Needs your yes',
+  // A window of their own work is open, so the question waits behind this note.
+  note: (name: string, amount: string) => `${name} asks: give back ${amount}?`,
   // The cashier's side.
   steps: { pick: 'Pick', reason: 'Reason', yes: 'Get a yes', give: 'Give' },
   waiting: 'Waiting for a yes',
@@ -91,8 +93,20 @@ export const askWords = {
   over: {
     title: 'Nobody answered',
     body: 'The question ended after 15 minutes. You can ask again.',
+    unused: 'The yes ended after 15 minutes. You can ask again.',
+    stopped: 'This question is over',
+    stoppedBody: 'You can ask again.',
   },
+  offline: 'No internet here. The answer shows once you are back online.',
+  noOne: 'Can’t show who can say yes',
   saidYes: (name: string) => `${name} said yes`,
+  // On the order, while its question is still open and its window was closed.
+  open: {
+    waiting: (amount: string) => `Waiting for a yes · ${amount}`,
+    yes: (name: string, amount: string) => `${name} said yes · ${amount}`,
+    line: 'Tap to open it',
+    use: 'Tap to give it back',
+  },
   // The limit, under the button.
   limit: {
     always: 'This one needs a yes.',
@@ -116,20 +130,31 @@ export const giveBackWords = {
   ofQty: (n: number, of: number) => `${n} of ${of}`,
   free: 'Free prize',
   allBack: 'Came back already',
+  someBack: (n: number) => `${n} came back already`,
+  nothing: 'Nothing was paid for this',
   feeStays: 'The delivery fee stays with the shop.',
   pick: 'Pick what came back',
   tellWhy: (amount: string) => `${amount} · tell us why`,
   give: (amount: string) => `Give back ${amount}`,
   giveCash: (name: string) => `Give this cash to ${name}`,
   sendBy: (method: PaymentMethod, name: string) => `Send this by ${sentWays[method]} to ${name}`,
+  giveBoth: (name: string) => `Give this back to ${name}`,
+  part: (method: PaymentMethod, amount: string) => `${amount} ${sentWays[method]}`,
   gaveCash: 'I gave the cash',
   sent: 'I sent it',
-  stampToo: 'The stamp from this order goes back too',
-  saved: (name: string) => `Saved under your name, ${name}. Sales change with it.`,
+  gaveBoth: 'I gave it back',
+  saving: 'Saving',
+  stampToo: 'If this order earned a stamp, it goes back too',
+  saved: (name: string | null) =>
+    `Saved under your name${name ? `, ${name}` : ''}. Sales change with it.`,
   done: (amount: string) => `${amount} given back`,
   // On the order.
   given: (why: ReturnReason) => `Given back · ${RETURN_WHY[why]}`,
   alone: 'did it alone',
+  owner: 'The owner',
+  // The order's lines and its money after it.
+  back: (n: number, of: number) => (n >= of ? 'Came back' : `${n} of ${of} came back`),
+  givenBack: 'Given back',
   sold: 'Sold after that',
 } as const;
 
@@ -154,6 +179,8 @@ export const giveLaterWords = {
   notThis: 'Not this one',
   sentIt: 'I sent it',
   sent: (amount: string) => `${amount} sent`,
+  sentBy: (name: string) => `${name} already sent it. Don’t send it again.`,
+  refusedBy: (name: string) => `${name} already said not to send it.`,
   refused: 'Marked as not sent',
   refuse: {
     title: 'Don’t send this money?',
@@ -192,16 +219,18 @@ export const askPushWords = {
   body: (no: string, why: string) => `Order ${no} · ${why}`,
 } as const;
 
-/** Activity: a question no money followed. */
+/** Activity: a question no money followed. `name` is who answered it. */
 export const askedWords = {
   line: (order: string) => `asked to give back money on ${order}`,
   end: {
-    waiting: 'Waiting for an answer',
-    yes: 'Got a yes, not used yet',
-    no: (name: string) => `${name} said no`,
-    stopped: 'Took it back',
-    ended: 'Nobody answered in time',
-    promised: 'Promised for later',
-    refused: (name: string) => `${name} did not send it`,
-  } satisfies Partial<Record<AskStatus, string | ((name: string) => string)>>,
+    waiting: () => 'Waiting for an answer',
+    yes: (name) => `${name} said yes, not used yet`,
+    used: (name) => `${name} said yes`,
+    no: (name) => `${name} said no`,
+    stopped: () => 'Took it back',
+    ended: () => 'Nobody answered in time',
+    promised: () => 'Promised for later',
+    sent: (name) => `${name} sent it`,
+    refused: (name) => `${name} did not send it`,
+  } satisfies Record<AskStatus, (name: string) => string>,
 } as const;
