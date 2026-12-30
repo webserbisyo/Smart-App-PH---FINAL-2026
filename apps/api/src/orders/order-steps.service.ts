@@ -33,6 +33,7 @@ import { OrderBook, uuidOrNull } from './order-book.js';
 import { OrderMoney } from './order-money.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 import { OrderReturns } from './order-returns.js';
+import { OrderVouchers, sharedDiscount } from './order-vouchers.js';
 import { StockCounts } from './stock-counts.js';
 
 /**
@@ -53,6 +54,7 @@ export class OrderSteps {
     @Inject(OrderMoney) private readonly money: OrderMoney,
     @Inject(OrderReturns) private readonly returns: OrderReturns,
     @Inject(Actors) private readonly actors: Actors,
+    @Inject(OrderVouchers) private readonly vouchers: OrderVouchers,
     @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
@@ -307,7 +309,7 @@ export class OrderSteps {
     const order = {
       id: view.id,
       discount: view.row.discount,
-      given: view.given?.amount ?? 0,
+      given: sharedDiscount(view),
       lines: view.lines,
     };
     return this.returns.price(order, input.picks, input.amount);
@@ -396,6 +398,7 @@ export class OrderSteps {
     if (await this.ledger.giveBackUsed(view.id)) {
       await this.db.tx.execute(sql`select private.give_back_prize()`);
     }
+    await this.vouchers.giveBack(view.id);
     await this.stock.settle(view.id, gone ? { gone } : {});
   }
 

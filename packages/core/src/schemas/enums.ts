@@ -112,6 +112,12 @@ export const SHOP_LOG_ACTIONS = [
   'shop_busy',
   'shop_paused',
   'shop_opened',
+  // Vouchers (T241): money the owner lets go of.
+  'voucher_added',
+  'voucher_changed',
+  'voucher_off',
+  'voucher_on',
+  'voucher_removed',
 ] as const;
 export const ShopLogActionEnum = z.enum(SHOP_LOG_ACTIONS);
 export type ShopLogAction = z.infer<typeof ShopLogActionEnum>;

@@ -2,10 +2,6 @@
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema, MediaRefSchema } from './common.js';
 
-export const VOUCHER_KINDS = ['pesos', 'percent', 'item', 'delivery'] as const;
-export const VoucherKindEnum = z.enum(VOUCHER_KINDS);
-export type VoucherKind = z.infer<typeof VoucherKindEnum>;
-
 /** Everyone, members only, or anyone on their first order at this shop. */
 export const VOUCHER_WHO = ['all', 'members', 'first'] as const;
 export const VoucherWhoEnum = z.enum(VOUCHER_WHO);

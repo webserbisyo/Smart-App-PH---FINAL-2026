@@ -36,6 +36,7 @@ import { OrderDiscounts } from '../orders/order-discounts.js';
 import { OrderMoney } from '../orders/order-money.js';
 import type { OrderView } from '../orders/order-reader.js';
 import { OrderReturns } from '../orders/order-returns.js';
+import { leftForDiscount, sharedDiscount } from '../orders/order-vouchers.js';
 import { OrderSteps, pushOrderOf } from '../orders/order-steps.service.js';
 import { OwnerOrdersService } from '../orders/owner-orders.service.js';
 import { orderNoText } from '../push/push-messages.js';
@@ -106,7 +107,7 @@ export class AsksService {
         returnId,
         method: input.cause === 'returned' ? input.method : null,
         reason: input.cause === 'cancelled' ? input.reason : null,
-        ...(input.cause === 'discount' ? { why: input.why, basketTotal: leftOf(view) } : {}),
+        ...(input.cause === 'discount' ? { why: input.why, basketTotal: leftForDiscount(view) } : {}),
         askedBy: me.id,
       })
       .returning();
@@ -300,7 +301,7 @@ export class AsksService {
         {
           id: view.id,
           discount: view.row.discount,
-          given: view.given?.amount ?? 0,
+          given: sharedDiscount(view),
           lines: view.lines,
         },
         input.picks,
@@ -334,7 +335,7 @@ export class AsksService {
     if (input.cause === 'discount') {
       const block = editBlock(view.receipt);
       if (block) throw new ApiFailure(block, 409);
-      if (input.amount > leftOf(view)) throw new ApiFailure('invalid_input', 422);
+      if (input.amount > leftForDiscount(view)) throw new ApiFailure('invalid_input', 422);
       return { whole: false };
     }
     const { total, paidAmount } = view.row;
@@ -453,9 +454,6 @@ export class AsksService {
 const loose = (me: string, cause: AskInput['cause']): SQL | undefined =>
   and(isNull(asks.orderId), eq(asks.askedBy, me), eq(asks.cause, cause));
 
-/** What the items of an open order cost, the member's prize taken off and without the discount it has now. */
-const leftOf = (view: OrderView): number =>
-  view.row.subtotal - (view.row.discount - (view.given?.amount ?? 0));
 
 const discountOf = (
   input: Extract<AskInput, { cause: 'discount' }>,

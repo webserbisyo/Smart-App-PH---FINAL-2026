@@ -19,12 +19,20 @@ import { isTransfer } from './order-rules.js';
 import { fewLeft } from './stock-left.js';
 import { goalOf, prizeFor } from './points.js';
 import { rewardState } from './stamps.js';
+import { applyVoucher, freePrice, type VoucherAsk } from './vouchers.js';
 
 export interface QuoteContext {
   shop: PublicShop;
   now: Date;
   member: Pick<MemberAccount, 'balance' | 'pendingStamps'> | null;
+  // The code on the order, looked up by whoever asks (T241).
+  voucher?: VoucherAsk | null | undefined;
 }
+
+const NO_VOUCHER: VoucherAsk = {
+  voucher: null,
+  facts: { used: 0, usedByThem: 0, member: false, unknown: true, ordered: false },
+};
 
 const problem = (
   code: QuoteProblem['code'],
@@ -66,6 +74,7 @@ export function quote(
     | 'paymentAccountId'
     | 'useReward'
     | 'prizeId'
+    | 'voucherCode'
   >,
 ): Quote {
   const { shop, now } = ctx;
@@ -211,6 +220,35 @@ export function quote(
     }
   }
 
+  let voucher: Quote['voucher'] = null;
+  if (payload.voucherCode) {
+    const found = ctx.voucher?.voucher ?? null;
+    const answer = payload.useReward
+      ? ({ ok: false, code: 'voucher_alone', amount: null, day: null } as const)
+      : applyVoucher(ctx.voucher ?? NO_VOUCHER, {
+          subtotal,
+          lines: good,
+          freePrice: freePrice(
+            found?.gives,
+            items,
+            (v) => variantAvailability(v, stockAt) === 'available',
+          ),
+          deliveryFee: payload.type === 'delivery' ? fee : null,
+          now,
+        });
+    if (!answer.ok) {
+      problems.push({
+        ...problem(answer.code, answer.amount),
+        ...(answer.day === null ? {} : { day: answer.day }),
+      });
+    } else if (found) {
+      discount = answer.off;
+      fee -= answer.fee;
+      const { id, code, title } = found;
+      voucher = { id, code, kind: found.gives.kind, title, amount: answer.off + answer.fee };
+    }
+  }
+
   const total = Math.max(0, subtotal - discount) + fee;
   if (payload.paymentMethod === 'cod' && sf.codMaxTotal !== null && total > sf.codMaxTotal) {
     problems.push(problem('cod_limit', sf.codMaxTotal));
@@ -221,6 +259,7 @@ export function quote(
     subtotal,
     discount,
     prize,
+    voucher,
     deliveryFee: fee,
     total,
     distanceM: distance,

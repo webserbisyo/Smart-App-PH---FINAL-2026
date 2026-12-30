@@ -19,6 +19,9 @@ export function discountLabel(cards: readonly CardKind[], prize: number): string
   return `${prize > 0 ? 'Prize + ' : ''}${kinds.join(' and ')} discount`;
 }
 
+/** The discount row of an order with a voucher (T241). */
+export const voucherLabel = (code: string) => `Voucher ${code}`;
+
 /** What the customer reads on their order, and on their phone. */
 export const customerMoneyWords = {
   givenBack: (amount: string, method: PaymentMethod) =>

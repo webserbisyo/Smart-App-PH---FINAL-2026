@@ -3370,6 +3370,7 @@ export const orderChangeWords = {
   details: 'updated the details',
   discount: (amount: string) => `gave you ${amount} off`,
   discountOff: 'took the discount off',
+  voucherOff: (code: string) => `took the voucher ${code} off`,
 } as const;
 
 // Picking one thing from the menu with a search, categories and photos (T200): the stamp card's prize and

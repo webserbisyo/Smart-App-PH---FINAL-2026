@@ -14,6 +14,7 @@ import { Throttle } from '@nestjs/throttler';
 import {
   OrderPayloadSchema,
   OrderTypeEnum,
+  type MemberVoucher,
   type OrderPayload,
   type PublicShop,
   type Quote,
@@ -75,6 +76,16 @@ export class StorefrontController {
     @Body({ schema: ScheduleInputSchema }) body: ScheduleInput,
   ): Promise<Schedule> {
     return this.storefront.getSchedule(slug, body.lines);
+  }
+
+  // Only for a member who is logged in; everyone else types a code (T241).
+  @Get('vouchers')
+  async memberVouchers(
+    @Param('slug') slug: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MemberVoucher[]> {
+    return this.storefront.memberVouchers(slug, await this.sessions.member(req, res));
   }
 
   @Post('quote')

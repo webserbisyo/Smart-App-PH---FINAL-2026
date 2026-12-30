@@ -221,6 +221,8 @@ export const OwnerOrderPayloadSchema = z
     useReward: z.boolean(),
     // Which prize, in a shop that gives points (T240).
     prizeId: IdSchema.nullish(),
+    // A voucher's code (T241): it takes the place of a prize and of a discount.
+    voucherCode: z.string().max(40).nullish(),
     // "Allow anyway": the owner may go over slot caps, daily limits and notice days (never closed days
     // or hours), like Change time (T85, P6).
     override: z.boolean(),

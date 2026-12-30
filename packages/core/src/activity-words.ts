@@ -114,6 +114,11 @@ export const activityWords = {
     device_added: (name: string) => `let ${name} in`,
     device_off: (name: string) => `logged ${name} out`,
     limit_changed: 'changed how much a cashier can give alone',
+    voucher_added: (code: string) => `made the voucher ${code}`,
+    voucher_changed: (code: string) => `changed the voucher ${code}`,
+    voucher_off: (code: string) => `turned off the voucher ${code}`,
+    voucher_on: (code: string) => `turned the voucher ${code} back on`,
+    voucher_removed: (code: string) => `removed the voucher ${code}`,
     // T231: "gave a senior discount on order #012".
     discount: (what: string, order: string) => `gave ${what} on ${order}`,
     discountOf: { pesos: 'a discount', senior: 'a senior discount', pwd: 'a PWD discount' },

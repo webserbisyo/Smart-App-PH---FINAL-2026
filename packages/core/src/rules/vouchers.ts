@@ -1,6 +1,12 @@
 // The rules of a voucher (T241): the mock and NestJS check and price one with these, so both answer the same.
 import type { Voucher, VoucherGives, VoucherInput } from '../schemas/vouchers.js';
+import type { CatalogItem } from '../schemas/catalog.js';
+import type { UsedVoucher } from '../schemas/order.js';
+import type { VoucherProblem } from '../schemas/voucher-enums.js';
 import { manilaDate } from './time.js';
+
+/** What checkout sends as the mobile number until the customer typed theirs, so prices show from the start. */
+export const NO_PHONE_YET = '+639000000000';
 
 /** What the shop knows about the one asking. */
 export interface VoucherFacts {
@@ -19,21 +25,6 @@ export interface VoucherAsk {
   voucher: Voucher | null;
   facts: VoucherFacts;
 }
-
-export const VOUCHER_PROBLEMS = [
-  'voucher_unknown',
-  'voucher_ended',
-  'voucher_all_used',
-  'voucher_members',
-  'voucher_first',
-  'voucher_who',
-  'voucher_once',
-  'voucher_min',
-  'voucher_item',
-  'voucher_delivery',
-  'voucher_alone',
-] as const;
-export type VoucherProblem = (typeof VOUCHER_PROBLEMS)[number];
 
 export type VoucherState = 'on' | 'off' | 'ended' | 'all_used';
 
@@ -72,7 +63,7 @@ const no = (
 ): VoucherAnswer => ({ ok: false, code, amount, day });
 
 /** Whether this code works on this basket for this customer, and what it takes off. */
-export function useVoucher({ voucher, facts }: VoucherAsk, basket: VoucherBasket): VoucherAnswer {
+export function applyVoucher({ voucher, facts }: VoucherAsk, basket: VoucherBasket): VoucherAnswer {
   if (!voucher) return no('voucher_unknown');
   const state = voucherState(voucher, facts.used, basket.now);
   if (state === 'ended') return no('voucher_ended', null, voucher.lastDay);
@@ -145,4 +136,90 @@ export function mostItCosts(
           ? prices.item
           : prices.delivery;
   return one * Math.max(0, voucher.totalMax - used);
+}
+
+/** The part of an order's discount its items share: from the counter, and a voucher that is not a free item (T230). */
+export function sharedOff(
+  given: { amount: number } | null | undefined,
+  voucher: Pick<UsedVoucher, 'kind' | 'amount'> | null | undefined,
+): number {
+  const shared = voucher?.kind === 'pesos' || voucher?.kind === 'percent' ? voucher.amount : 0;
+  return (given?.amount ?? 0) + shared;
+}
+
+/** A voucher that is on an order already, and what it saves there now. */
+export interface VoucherOnOrder extends Pick<
+  Voucher,
+  'id' | 'code' | 'gives' | 'title' | 'minOrder'
+> {
+  amount: number;
+}
+
+export const usedVoucher = (on: VoucherOnOrder): UsedVoucher => ({
+  code: on.code,
+  kind: on.gives.kind,
+  title: on.title,
+  amount: on.amount,
+});
+
+/** The voucher on New order and Edit order. An edited order keeps the one it has, worked out again. */
+export function ownerVoucher(
+  order: {
+    kept: VoucherOnOrder | null;
+    // The code typed at the counter, and what the shop knows about it.
+    code: string | null | undefined;
+    ask: VoucherAsk | null;
+    // A prize or a discount is on the order too.
+    other: boolean;
+  },
+  basket: VoucherBasket,
+): {
+  voucher: (UsedVoucher & { id: string }) | null;
+  problem: { code: VoucherProblem; amount: number | null; km: null; day?: string } | null;
+  off: number;
+  fee: number;
+} {
+  const none = { voucher: null, problem: null, off: 0, fee: 0 };
+  const { kept, code, ask } = order;
+  if (kept) {
+    const now = resizedVoucher(kept, basket);
+    const amount = now.off + now.fee;
+    return { ...none, ...now, voucher: { ...usedVoucher(kept), id: kept.id, amount } };
+  }
+  if (!code) return none;
+  if (order.other) {
+    return { ...none, problem: { code: 'voucher_alone', amount: null, km: null } };
+  }
+  const found = ask?.voucher;
+  const answer = ask && applyVoucher(ask, basket);
+  if (!found || !answer) {
+    return { ...none, problem: { code: 'voucher_unknown', amount: null, km: null } };
+  }
+  if (!answer.ok) {
+    const { code: why, amount, day } = answer;
+    return { ...none, problem: { code: why, amount, km: null, ...(day === null ? {} : { day }) } };
+  }
+  const { off, fee } = answer;
+  const { id, title, gives } = found;
+  return {
+    ...none,
+    off,
+    fee,
+    voucher: { id, code: found.code, kind: gives.kind, title, amount: off + fee },
+  };
+}
+
+/** The line a voucher makes free, for its order lines; undefined when the order has no voucher. */
+export const voucherGift = (gives: VoucherGives | undefined): string | null | undefined =>
+  gives === undefined ? undefined : gives.kind === 'item' ? gives.variantId : null;
+
+/** The price of a free item's size, or null while the menu does not sell it. */
+export function freePrice(
+  gives: VoucherGives | undefined,
+  items: readonly CatalogItem[],
+  open: (variant: CatalogItem['variants'][number]) => boolean,
+): number | null {
+  if (gives?.kind !== 'item') return null;
+  const variant = items.flatMap((i) => i.variants).find((v) => v.id === gives.variantId);
+  return variant && open(variant) ? variant.price : null;
 }
