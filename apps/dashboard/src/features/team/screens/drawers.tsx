@@ -9,7 +9,6 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import {
-  drawerGap,
   errorWords,
   formatClock,
   formatPeso,
@@ -26,9 +25,8 @@ import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { cn } from 'cn';
 import { ActorFace, useActorName } from '@/app/activity/activity-row';
-import { DrawerResult } from '@/app/drawers/drawer-result';
-import { dayInText, dayText, whoseDrawer } from '@/app/drawers/drawer-text';
-import { LookButton, useMayLook } from '@/app/drawers/look-button';
+import { DrawerRow } from '@/app/drawers/drawer-row';
+import { dayInText, whoseDrawer } from '@/app/drawers/drawer-text';
 import { CARD } from '@/app/home/home-card';
 import { Notice } from '@/app/notice';
 import { useNow } from '@/app/orders/use-now';
@@ -303,45 +301,6 @@ function List({
       </h2>
       <ul className="divide-y">{children}</ul>
     </section>
-  );
-}
-
-/** One closed drawer: whose, when, what should be in it, what was, and the difference. A tap shows how it adds up. */
-function DrawerRow({ drawer, now, onOpen }: { drawer: Drawer; now: Date; onOpen: () => void }) {
-  const nameOf = useActorName();
-  const mayLook = useMayLook();
-  const whose = whoseDrawer(nameOf(drawer.by));
-  const from = formatClock(drawer.openedAt);
-  return (
-    <li className="flex flex-wrap items-center transition-colors hover:bg-muted/50">
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={W.openIt(whose)}
-        className="flex min-w-full flex-1 items-center gap-3 px-3.5 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:min-w-0"
-      >
-        <ActorFace actor={drawer.by} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-bold">{whose}</span>
-          <span className="truncate text-xs text-muted-foreground tabular-nums">
-            {dayText(drawer.openedAt, now)} ·{' '}
-            {drawer.closedAt ? W.between(from, formatClock(drawer.closedAt)) : from}
-          </span>
-        </span>
-        <span className="hidden flex-col items-end text-xs text-muted-foreground tabular-nums sm:flex">
-          {drawer.shouldBe === null ? null : <span>{W.shouldBe(formatPeso(drawer.shouldBe))}</span>}
-          {drawer.counted === null ? null : (
-            <span className="font-semibold text-foreground">
-              {W.countedLine(formatPeso(drawer.counted))}
-            </span>
-          )}
-        </span>
-        <DrawerResult gap={drawerGap(drawer)} />
-      </button>
-      {mayLook(drawer) ? (
-        <LookButton drawer={drawer} className="mx-3.5 mb-3 flex-1 sm:mb-0 sm:ml-0 sm:flex-none" />
-      ) : null}
-    </li>
   );
 }
 

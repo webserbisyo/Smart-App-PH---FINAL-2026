@@ -84,6 +84,7 @@ export {
   createApiOwnerDrawersAdapter,
   type ApiOwnerDrawersOptions,
 } from './adapters/api/owner-drawers';
+export { createApiOwnerSalesAdapter, type ApiOwnerSalesOptions } from './adapters/api/owner-sales';
 export { createApiOwnerTeamAdapter, type ApiOwnerTeamOptions } from './adapters/api/owner-team';
 export {
   createApiOwnerEditorAdapter,
@@ -100,6 +101,7 @@ export * from './hooks/owner-settings/index';
 export * from './hooks/owner-home/index';
 export * from './hooks/owner-asks/index';
 export * from './hooks/owner-drawers/index';
+export * from './hooks/owner-sales/index';
 export * from './hooks/owner-team/index';
 export * from './hooks/owner-board/index';
 export * from './hooks/owner-editor/index';

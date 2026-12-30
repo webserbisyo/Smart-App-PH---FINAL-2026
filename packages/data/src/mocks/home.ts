@@ -26,7 +26,7 @@ import {
   type PublicShop,
 } from '@smartapp/core';
 import type { OwnerHomeAdapter } from '../adapters/types';
-import { pastSales, saleOfOrder } from './history';
+import { forHome, pastSales, saleOfOrder } from './history';
 import type { MockScenario } from './scenario-state';
 import type { ShopState } from './state';
 
@@ -50,7 +50,7 @@ const UPCOMING_MAX = 5;
 
 const STAMP_KINDS = new Set(['earned', 'given', 'reversed']);
 
-function homeItems(shop: PublicShop, now: Date): HomeItem[] {
+export function homeItems(shop: PublicShop, now: Date): HomeItem[] {
   return shop.catalog.items.map((i) => ({
     id: i.id,
     name: i.name,
@@ -109,7 +109,7 @@ export function createHomeMock(deps: HomeMockDeps): {
     const key = `${shop.storefront.slug}|${manilaDate(now)}|${returned}`;
     let past = cache.get(key);
     if (!past) {
-      past = pastSales(s, shop, deps.seed, now);
+      past = pastSales(s, shop, deps.seed, now).map(forHome);
       cache.set(key, past);
     }
     return past;
@@ -137,7 +137,7 @@ export function createHomeMock(deps: HomeMockDeps): {
       .filter(
         (o) => manilaDate(o.receipt.dueAt) === today && o.receipt.placedAt <= now.toISOString(),
       )
-      .map(saleOfOrder);
+      .map((o) => forHome(saleOfOrder(o)));
     const past = sc.empty ? [] : history(s, shop, now);
     const notice = new Set(shop.catalog.items.filter((i) => i.noticeDays > 0).map((i) => i.id));
     const bookings = live

@@ -1,4 +1,5 @@
 import {
+  ChartNoAxesColumnIcon,
   ExternalLinkIcon,
   HouseIcon,
   IdCardIcon,
@@ -24,6 +25,7 @@ export type NavWordKey =
   | 'messages'
   | 'catalog'
   | 'members'
+  | 'sales'
   | 'team'
   | 'drawer'
   | 'editor'
@@ -61,6 +63,15 @@ export const NAV = [
     job: 'cashier',
   },
   { id: 'catalog', path: '/catalog', icon: 'catalog', words: 'catalog', placement: 'more' },
+  // Sales (T233): what sells, when, who sold it and what is left, only for shops on Pro.
+  {
+    id: 'sales',
+    path: '/sales',
+    icon: ChartNoAxesColumnIcon,
+    words: 'sales',
+    placement: 'more',
+    pro: true,
+  },
   // Team (T226): what was done in the shop and by whom, only for shops on Pro.
   { id: 'team', path: '/team', icon: IdCardIcon, words: 'team', placement: 'more', pro: true },
   // My App (T113): the shop's own app, our main feature, so it gets a rocket and a moving border.

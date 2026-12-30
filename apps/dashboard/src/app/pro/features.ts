@@ -1,6 +1,7 @@
 import {
   ActivityIcon,
   BadgePercentIcon,
+  ChartNoAxesColumnIcon,
   ChefHatIcon,
   IdCardIcon,
   MailIcon,
@@ -34,7 +35,8 @@ export interface ProFeature {
     | '/team/activity'
     | '/team/drawers'
     | '/kitchen'
-    | '/orders/new';
+    | '/orders/new'
+    | '/sales';
 }
 
 /**
@@ -89,6 +91,14 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     icon: ChefHatIcon,
     tone: 'bg-chart-2/15 text-chart-2',
     to: '/kitchen',
+  },
+  {
+    ...F.sales,
+    id: 'sales',
+    group: 'know',
+    icon: ChartNoAxesColumnIcon,
+    tone: 'bg-chart-1/15 text-chart-1',
+    to: '/sales',
   },
   {
     ...F.emails,

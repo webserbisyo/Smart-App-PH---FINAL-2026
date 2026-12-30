@@ -33,6 +33,7 @@ import {
   orderLines,
   orders,
 } from '../db/generated/schema.js';
+import { costNow } from '../orders/line-cost.js';
 import { OrderBook } from '../orders/order-book.js';
 import { OrderMoney } from '../orders/order-money.js';
 import { OrderSteps } from '../orders/order-steps.service.js';
@@ -477,6 +478,7 @@ export class OfflineSalesService {
           qty: line.qty,
           unitPrice: line.unitPrice,
           lineTotal: line.unitPrice * line.qty,
+          unitCost: costNow(shopId, line.variantId),
           sort,
         })
         .returning({ id: orderLines.id });

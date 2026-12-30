@@ -301,6 +301,8 @@ export const words = {
     messages: 'Messages',
     catalog: (kind: ShopKind) => vocab(kind).catalog,
     members: 'Members',
+    // How the shop sells (T233), for shops on Pro.
+    sales: 'Sales',
     // Who works in the shop and what was done (T226), for shops on Pro.
     team: 'Team',
     // The cash count of whoever sells (T232).
@@ -5354,7 +5356,7 @@ export const homeWords = {
     pickFirst: 'Tap the first day, then the last.',
     pickLast: 'Now tap the last day.',
     apply: 'Show these dates',
-    limit: 'Home keeps the last 60 days. Older numbers come with Insights.',
+    limit: 'Home keeps the last 60 days. Sales, part of Pro, goes back a year.',
     live: 'Live',
   },
   money: {
@@ -7230,6 +7232,7 @@ export const previewWords = {
     'pro-checking': 'Pro: payment waiting',
     pro: 'Pro: on Pro',
     'pro-leaving': 'Pro: going back to Starter',
+    'pro-fresh': 'Pro: just moved',
     'pro-new': 'Pro: a new shop',
     'storage-full': 'Storage full',
     'export-fail': 'Export fails',
@@ -7665,6 +7668,16 @@ export const startWords = {
   },
   members: {
     label: 'Your member list',
+  },
+  // T233
+  sales: {
+    title: 'Your first sale starts this page',
+    body: 'Every order counts itself, from your app and from the counter.',
+    steps: [
+      { title: 'What sells', body: 'Your best sellers, with photos.' },
+      { title: 'When it is busy', body: 'So you know when you need a hand.' },
+      { title: 'What is left for you', body: 'After what your items cost.' },
+    ],
   },
   items: {
     title: (catalog: string) => `Build your ${catalog.toLowerCase()}`,

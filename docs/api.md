@@ -410,6 +410,27 @@ One open drawer for each shop; all its cash goes in it, whoever takes it. My dra
 
 Codes: `drawer_open`, `drawer_closed`, `over_limit`, `ask_ended`, `not_allowed`, `plan_needed`, `support_locked`, `invalid_input`, `not_found`.
 
+## Sales (Pro, T233)
+
+Any days of the last year, at most 92 at once. `sales:view` (owner, manager); a shop on Starter gets `plan_needed`. Costs, the goal and the file are the owner's alone: on a shared device nobody sees a cost, the owner's PIN too.
+
+| Method          | HTTP                       | Input → Output                                                                                                                                                                                                                                                               |
+| --------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getSales`      | GET `/owner/sales?from&to` | → `SalesData`: the numbers, a slot for each day (each hour when it is one day), the same for the days before, the way from the menu price to what is left, each item, who took the orders, who made them, where the money is. Days outside the last year are moved inside it |
+| `getSalesWeek`  | GET `/owner/sales/week`    | → `SalesWeek`: the goal (`null`: none set) and the one we suggest, and each day from Monday next to the same day last week                                                                                                                                                   |
+| `saveGoal`      | PUT `/owner/sales/goal`    | `{ goal }` in centavos, `null` takes it away → `SalesWeek`. Owner (`settings:manage`)                                                                                                                                                                                        |
+| `getCosts`      | GET `/owner/sales/costs`   | → `ItemCost[]`: every item of the menu with its sizes, their price and what each costs. Owner (`menu:manage`)                                                                                                                                                                |
+| `saveCosts`     | PUT `/owner/sales/costs`   | `{ costs: { variantId, cost }[] }`, at most 500, `null` takes one away → `ItemCost[]`. All or nothing: a size that is not this shop's is `not_found`. Owner (`menu:manage`)                                                                                                  |
+| `makeSalesFile` | POST `/owner/sales/export` | `{ from, to }` → `{ fileName, url }`: an Excel file, a private link for one day. No customer in it. Owner (`files:manage`), never our support                                                                                                                                |
+
+- **Sales** is Home's total (`salesTotal`): counted by the day an order is due, delivery fee in it, money given back off it.
+- **What is left** (`left`) = sales, less delivery fees, less the cost of the items. `null` when less than half of the sales has a cost, or when this login may not see costs (`costs` is `null` too).
+- **Before:** up to 7 days the same weekdays a week earlier (`from` = today stops at this minute), else as many days right before.
+- **Who took it** (`sellers`): the person who typed the order; `app` for the orders customers placed. **Who made it** (`makers`): the person who marked it ready, with their usual minutes.
+- Nothing here is saved: `buildSales` and `buildSalesWeek` in core work it out, the sample shops with the same code.
+
+Codes: `plan_needed`, `not_allowed`, `not_found`, `invalid_input`, `support_locked`.
+
 ## Team (owner)
 
 Part of Pro: a shop on Starter gets `plan_needed` (403, `@NeedsPro()`). People and devices are the owner's (`team:manage`); our support can look, never change (`support_locked`).

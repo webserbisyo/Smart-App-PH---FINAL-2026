@@ -955,6 +955,48 @@ export interface HomePeriodInput {
   accounts: readonly HomeAccount[];
 }
 
+/** The bars of a period: the shop's open hours for one day (and any hour that had orders), else one bar for each day. */
+export function periodSlots(
+  days: Map<string, DayBucket>,
+  { from, to }: PeriodDates,
+  storefront: HomeHoursInput,
+): HomeSlot[] {
+  const slots: HomeSlot[] = [];
+  if (from !== to) {
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      const day = days.get(d);
+      slots.push({ date: d, hour: null, sales: day?.sales ?? 0, orders: day?.orders ?? 0 });
+    }
+    return slots;
+  }
+  const day = days.get(from);
+  const hours = new Set(openHoursOf(storefront, from));
+  day?.hours.forEach((h, hour) => {
+    if (h.orders > 0) hours.add(hour);
+  });
+  const list = [...hours].sort((a, b) => a - b);
+  const first = list[0];
+  const last = list[list.length - 1];
+  if (first === undefined || last === undefined) return slots;
+  for (let h = first; h <= last; h += 1) {
+    slots.push({
+      date: from,
+      hour: h,
+      sales: day?.hours[h]?.sales ?? 0,
+      orders: day?.hours[h]?.orders ?? 0,
+    });
+  }
+  return slots;
+}
+
+/** Members against guests, kinds at 0 left out. */
+export function buyerMix(sales: readonly HomeSale[]): HomePeriodData['mix']['buyers'] {
+  return HOME_BUYERS.map((buyer) => {
+    const list = sales.filter((s) => s.member === (buyer === 'member'));
+    return { buyer, orders: list.length, sales: list.reduce((n, s) => n + s.total, 0) };
+  }).filter((b) => b.orders > 0);
+}
+
 /**
  * T83: one period's money (with the cash check), its sales by hour (one day) or by day, where the money
  * came from (order type, payment, members), best sellers and the busiest day and hour.
@@ -968,35 +1010,6 @@ export function buildHomePeriod(input: HomePeriodInput): HomePeriodData {
   });
   const days = bucketDays(inPeriod);
   const oneDay = from === to;
-
-  let slots: HomeSlot[];
-  if (oneDay) {
-    const day = days.get(from);
-    const hours = new Set(openHoursOf(input.storefront, from));
-    day?.hours.forEach((h, hour) => {
-      if (h.orders > 0) hours.add(hour);
-    });
-    const list = [...hours].sort((a, b) => a - b);
-    const first = list[0];
-    const last = list[list.length - 1];
-    slots = [];
-    if (first !== undefined && last !== undefined) {
-      for (let h = first; h <= last; h += 1) {
-        slots.push({
-          date: from,
-          hour: h,
-          sales: day?.hours[h]?.sales ?? 0,
-          orders: day?.hours[h]?.orders ?? 0,
-        });
-      }
-    }
-  } else {
-    slots = [];
-    for (let d = from; d <= to; d = addDays(d, 1)) {
-      const day = days.get(d);
-      slots.push({ date: d, hour: null, sales: day?.sales ?? 0, orders: day?.orders ?? 0 });
-    }
-  }
 
   const hourOrders = Array.from({ length: 24 }, () => 0);
   for (const day of days.values()) {
@@ -1022,18 +1035,13 @@ export function buildHomePeriod(input: HomePeriodInput): HomePeriodData {
     }
   }
 
-  const buyers = HOME_BUYERS.map((buyer) => {
-    const list = inPeriod.filter((s) => s.member === (buyer === 'member'));
-    return { buyer, orders: list.length, sales: list.reduce((n, s) => n + s.total, 0) };
-  }).filter((b) => b.orders > 0);
-
   return {
     from,
     to,
     step: oneDay ? 'hour' : 'day',
     money: moneyOf(inPeriod, input.accounts),
-    slots,
-    mix: { types: homeMix(inPeriod).types, buyers },
+    slots: periodSlots(days, { from, to }, input.storefront),
+    mix: { types: homeMix(inPeriod).types, buyers: buyerMix(inPeriod) },
     best: bestSellers(inPeriod, input.items),
     busiestDay,
     busiestHour,

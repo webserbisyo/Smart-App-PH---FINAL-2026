@@ -293,6 +293,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T230 Pro step 5a: a yes for big money. Give money back for items of a finished order, a cashier's question over their limit, the answer on the owner's or a manager's phone or by PIN, Give it back later, all in Activity and on the receipt; one migration (needs a yes)
 - [x] T231 Pro step 5b: discounts at the counter. Senior and PWD (20% off the card holder's own share, name and card number kept), pesos off with a reason and the same limit as money back, in New order and on an open order, on receipts, in Activity and in the owner's download; one migration (needs a yes)
 - [x] T232 Pro step 6: the cash drawer. My drawer (count at the start by tapping bills, take cash out or put it in, count and close, take over), Team › Drawers for the owner and managers with how each one adds up, a row on Home when one was off, lines in Activity; one migration (needs a yes)
+- [x] T233 Pro step 7: the Sales page. Overview, Items, Team and Money for any days of the last year, what each item costs and what is left, a goal for the week, who sold what, an Excel file for the bookkeeper, and Your team today and the goal on Home; one migration (needs a yes)
 
 ### 5.3 First paying shop
 

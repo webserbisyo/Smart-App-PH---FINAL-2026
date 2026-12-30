@@ -121,8 +121,17 @@ export function setDates(
   book.trialEndsAt = dates.trialEndsAt;
 }
 
-type ProState = Extract<MockScenario['plan'], 'pro-open' | 'pro-checking' | 'pro' | 'pro-leaving'>;
-const PRO_STATES: readonly string[] = ['pro-open', 'pro-checking', 'pro', 'pro-leaving'];
+type ProState = Extract<
+  MockScenario['plan'],
+  'pro-open' | 'pro-checking' | 'pro' | 'pro-leaving' | 'pro-fresh'
+>;
+const PRO_STATES: readonly string[] = [
+  'pro-open',
+  'pro-checking',
+  'pro',
+  'pro-leaving',
+  'pro-fresh',
+];
 export const isProState = (plan: MockScenario['plan']): plan is ProState =>
   PRO_STATES.includes(plan);
 
@@ -133,7 +142,7 @@ export type BillingLine = (
   extra?: Partial<Omit<BillingMessage, 'from' | 'kind' | 'at' | 'id'>>,
 ) => BillingMessage;
 
-/** Sets a shop up for a Pro preview state (?mock=pro-open and its three sisters), once. */
+/** Sets a shop up for a Pro preview state (?mock=pro-open and its sisters), once. */
 export function showProState(
   book: ShopPlan,
   state: ProState,
@@ -180,7 +189,7 @@ export function showProState(
   talk(starterMonth);
   if (state === 'pro-open') return;
   // The same bill as a real move, sent a few hours ago or 8 days ago.
-  const daysAgo = state === 'pro-checking' ? 0 : 8;
+  const daysAgo = state === 'pro-checking' || state === 'pro-fresh' ? 0 : 8;
   const billDay = new Date(at.getTime() - daysAgo * DAY - (daysAgo === 0 ? 2 * 3_600_000 : 0));
   const bill = moveBill(book, shop.priceMonthly, shop.bonus, billDay);
   const move = payment({

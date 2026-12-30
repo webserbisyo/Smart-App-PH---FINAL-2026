@@ -34,11 +34,13 @@ export const MOCK_PLAN_STATES = [
   'checking',
   'held',
   'rejected',
-  // T225: a shop that may move to Pro, its payment waiting, on Pro, and on Pro until its paid days end.
+  // T225: a shop that may move to Pro, its payment waiting, on Pro, and on Pro until its paid days end. T233: on Pro
+  // since a moment ago, with its past sales, and no team or item costs yet.
   'pro-open',
   'pro-checking',
   'pro',
   'pro-leaving',
+  'pro-fresh',
 ] as const;
 export const MOCK_STORAGE_STATES = ['default', 'full'] as const;
 // Who answers a cashier's question on sample data (T230): the manager after a few seconds, with a no, or nobody.

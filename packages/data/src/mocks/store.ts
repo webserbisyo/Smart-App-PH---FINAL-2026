@@ -183,6 +183,7 @@ import {
   type SaleNow,
 } from './asks';
 import { createDrawersMock, sampleDrawers } from './drawers';
+import { createSalesMock } from './sales';
 import {
   createTeamMock,
   linesOf,
@@ -203,7 +204,7 @@ import {
   sumOf,
   yesOfDiscount,
 } from './discounts';
-import { createTeamPeopleMock } from './team-people';
+import { createTeamPeopleMock, OWNER_STAFF_ID } from './team-people';
 import { mockTeamBrowser } from './team-browser';
 import { readSampleTeamFrom } from './team-sample';
 import type { StaffDoorClient } from '../staff-door';
@@ -853,6 +854,25 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     takeYes: asksMock.takeCashYes,
     empty: () => scenario().empty,
     now: () => now(),
+    fail,
+  });
+
+  // The Sales page (T233).
+  const salesMock = createSalesMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    shop: (slug) => membersShop(slug),
+    publicShop: (s) => publicShop(s),
+    tier: (slug) => settingsMock.tierNow(slug),
+    owner: (slug) => settingsMock.ownerNow(slug),
+    ownerId: OWNER_STAFF_ID,
+    people: (slug) => peopleMock.people(slug),
+    lines: (s) => linesOf(s, visitFrom, now().toISOString()),
+    opened: visitFrom,
+    noOrders: () => scenario().empty || scenario().ordersMode === 'empty',
+    empty: () => scenario().empty,
+    now: () => now(),
+    seed,
     fail,
   });
 
@@ -3973,6 +3993,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerTeam: { ...teamMock, ...peopleMock.adapter },
     ownerAsks: asksMock.adapter,
     ownerDrawers: drawersMock,
+    ownerSales: salesMock,
     ownerBoard: boardMock,
     staffDoor: peopleMock.door,
     ownerEditor: editorMock.adapter,
@@ -3985,6 +4006,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       platformMock = null;
       platformSetup = defaultPlatformSetup(STARTER_PRICE_MONTHLY);
       homeMock.reset();
+      salesMock.reset();
       newsMock.reset();
       peopleMock.reset();
       if (persistence) editorMock.reset();

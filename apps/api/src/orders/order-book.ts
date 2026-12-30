@@ -18,6 +18,7 @@ import { sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { orderLineOptions, orderLines } from '../db/generated/schema.js';
+import { costNow } from './line-cost.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -214,6 +215,7 @@ export class OrderBook {
           qty: line.qty,
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
+          unitCost: costNow(shopId, line.variantId),
           // The discount is this line's price, so money back for the others is never too little (T230).
           isReward: line === prize,
           sort,

@@ -90,6 +90,17 @@ export const proWords = {
       where: 'Team, Drawers',
       open: 'Open Drawers',
     },
+    sales: {
+      name: 'Sales',
+      line: 'What sells, who sells it and what is left for you',
+      points: [
+        'Any days of the last year, next to the days before them',
+        'Type what an item costs you once, and see what each one earns',
+        'A goal for the week, and an Excel file for your bookkeeper',
+      ],
+      where: 'Sales',
+      open: 'Open Sales',
+    },
     activity: {
       name: 'Activity',
       line: 'Who did what, with every peso that went out',

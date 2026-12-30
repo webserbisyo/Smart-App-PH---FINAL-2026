@@ -1,6 +1,7 @@
-// The demo shop's last 60 days for Home (decision T71). Light past orders are made from the shop's rhythm,
-// its seed and the date, so they are never stored and the browser never grows. Orders the mock already
-// keeps (the board's past days and members' past orders) count toward each day, so Home and Members agree.
+// The demo shop's past days for Home (60 days, decision T71) and the Sales page (as far as it looks, T233). Light past
+// orders are made from the shop's rhythm, its seed and the date, so they are never stored and the browser never grows.
+// Orders the mock already keeps (the board's past days and members' past orders) count toward each day, so Home, Sales
+// and Members agree.
 import {
   addDays,
   countsAsSale,
@@ -13,16 +14,34 @@ import {
   shopRhythm,
   weekdayOf,
   type HomeSale,
-  type HomeSaleLine,
   type Item,
   type OrderType,
   type PaymentMethod,
   type PublicShop,
+  type SalesLine,
+  type SalesSale,
   type ShopRhythm,
   methodsFor,
 } from '@smartapp/core';
 import { int, mulberry32, type Rng } from './rng';
 import { lineIdOf, paidOf, type ArchivedOrder, type OrderRecord, type ShopState } from './state';
+
+/** A line with all its pieces: `qty` stayed, `pieces` were made (some may have come back, T230). */
+export interface SoldLine extends Omit<SalesLine, 'cost'> {
+  pieces: number;
+}
+
+/** A sale before the Sales page adds who took it and what it cost. */
+export interface Sold extends Omit<SalesSale, 'lines' | 'takenBy'> {
+  id: string;
+  placedAt: string;
+  // Typed by the shop in New order; the rest came in by the app.
+  counter: boolean;
+  lines: readonly SoldLine[];
+}
+
+/** Home counts only the pieces that stayed. */
+export const forHome = (s: Sold): HomeSale => ({ ...s, lines: s.lines.filter((l) => l.qty > 0) });
 
 // A past order, paid all at once.
 const paidAtOnce = (total: number) => ({
@@ -66,15 +85,22 @@ function sellable(shop: PublicShop): Item[] {
   );
 }
 
-/** A real order as Home reads it. */
-export function saleOfOrder(o: OrderRecord): HomeSale {
+/** A real order as Home and Sales read it. */
+export function saleOfOrder(o: OrderRecord): Sold {
   const r = o.receipt;
   const back = new Map<string, number>();
   for (const { lineId, qty } of (o.returns ?? []).flatMap((x) => x.picks))
     back.set(lineId, (back.get(lineId) ?? 0) + qty);
   return {
+    id: o.id,
+    placedAt: r.placedAt,
+    counter: o.source === 'owner',
     dueAt: r.dueAt,
     total: r.totals.total - r.returnedAmount,
+    subtotal: r.totals.subtotal,
+    discount: r.totals.discount,
+    delivery: r.totals.deliveryFee,
+    givenBack: r.returnedAmount,
     returned: (o.payments ?? [])
       .filter((p) => p.cause === 'returned')
       .map((p) => ({
@@ -90,10 +116,17 @@ export function saleOfOrder(o: OrderRecord): HomeSale {
     downpayment: r.downpayment,
     balanceMethod: r.balanceMethod,
     member: o.memberEmail !== null,
-    lines: r.lines.flatMap((l, i) => {
+    lines: r.lines.map((l, i) => {
       const qty = l.qty - (back.get(lineIdOf(o, i)) ?? 0);
       const lineTotal = Math.round((l.lineTotal * qty) / l.qty);
-      return qty > 0 ? [{ itemId: l.itemId, name: l.name, qty, lineTotal }] : [];
+      return {
+        itemId: l.itemId,
+        variantId: l.variantId,
+        name: l.name,
+        qty,
+        pieces: l.qty,
+        lineTotal,
+      };
     }),
   };
 }
@@ -130,30 +163,46 @@ function pickerFor(shop: PublicShop, rhythm: ShopRhythm): Picker {
   };
 }
 
+// Of 100 past orders, how many somebody of the shop typed. The others came in by the app.
+const TYPED: Readonly<Record<OrderType, number>> = { walk_in: 100, pickup: 30, delivery: 10 };
+// And how many are a member's.
+const MEMBER_SHARE = 41;
+/** Always the same answer for the same order, and no roll of the day's own generator. */
+export const atCounter = (id: string, type: OrderType): boolean => hashOf(id) % 100 < TYPED[type];
+
 /** A member's past order as Home reads it; its type and payment come from the shop's usual mix. */
 function saleOfArchive(
   a: ArchivedOrder,
   picker: Picker,
   itemIds: ReadonlyMap<string, Item>,
   members: ReadonlySet<string>,
-): HomeSale {
+): Sold {
   const rng = mulberry32(hashOf(a.id));
   const type = picker.type(rng);
-  const lines: HomeSaleLine[] = [];
+  const lines: SoldLine[] = [];
   for (const l of a.lines) {
     const item = itemIds.get(l.name);
     if (!item) continue;
     lines.push({
       itemId: item.id,
+      variantId: item.variants[0]?.id ?? null,
       name: item.name,
       qty: l.qty,
+      pieces: l.qty,
       lineTotal: (item.variants[0]?.price ?? item.basePrice) * l.qty,
     });
   }
   const method = picker.method(rng, type);
   return {
+    id: a.id,
+    placedAt: a.placedAt,
+    counter: atCounter(a.id, type),
     dueAt: a.placedAt,
     total: a.total,
+    subtotal: a.subtotal,
+    discount: Math.max(0, a.subtotal - a.total),
+    delivery: Math.max(0, a.total - a.subtotal),
+    givenBack: 0,
     returned: [],
     type,
     method,
@@ -179,16 +228,17 @@ function lightOrder(
   rhythm: ShopRhythm,
   picker: Picker,
   items: readonly Item[],
-  baskets: readonly (readonly HomeSaleLine[])[],
+  baskets: readonly (readonly SoldLine[])[],
+  id: string,
   date: string,
   hours: readonly [number, number][],
   rng: Rng,
-): HomeSale | null {
+): Sold | null {
   const hour = weighted(rng, hours);
   if (hour === null || items.length === 0) return null;
   const minute = int(rng, 0, 59);
   const clock = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-  const lines = new Map<string, HomeSaleLine>();
+  const lines = new Map<string, SoldLine>();
   // Most past orders repeat a basket from the board, so a usual day's orders are the size of today's.
   const copy =
     baskets.length > 0 && rng() < BASKET_COPY
@@ -203,8 +253,16 @@ function lightOrder(
     const variant = item?.variants.find((v) => v.availability !== 'sold_out');
     if (!item || !variant) continue;
     const qty = int(rng, 1, rhythm.maxQty);
-    const line = lines.get(item.id) ?? { itemId: item.id, name: item.name, qty: 0, lineTotal: 0 };
+    const line = lines.get(item.id) ?? {
+      itemId: item.id,
+      variantId: variant.id,
+      name: item.name,
+      qty: 0,
+      pieces: 0,
+      lineTotal: 0,
+    };
     line.qty += qty;
+    line.pieces += qty;
     line.lineTotal += variant.price * qty;
     lines.set(item.id, line);
   }
@@ -213,52 +271,68 @@ function lightOrder(
   const fee = type === 'delivery' ? (shop.storefront.delivery.zones[0]?.fee ?? 0) : 0;
   const list = [...lines.values()];
   const method = picker.method(rng, type);
-  const total = list.reduce((n, l) => n + l.lineTotal, 0) + fee;
+  const subtotal = list.reduce((n, l) => n + l.lineTotal, 0);
+  const total = subtotal + fee;
+  const at = manilaToDate(date, clock).toISOString();
   return {
-    dueAt: manilaToDate(date, clock).toISOString(),
+    id,
+    placedAt: at,
+    counter: atCounter(id, type),
+    dueAt: at,
     total,
+    subtotal,
+    discount: 0,
+    delivery: fee,
+    givenBack: 0,
     returned: [],
     ...paidAtOnce(total),
     type,
     method,
     pay: 'paid',
     accountId: picker.account(rng, method),
-    member: false,
+    member: hashOf(`${id}|member`) % 100 < MEMBER_SHARE,
     lines: list,
   };
 }
 
 /**
- * Counted orders of the last 60 days before today: the ones the mock keeps, topped up with light orders
+ * Counted orders of the last days before today (Home needs 60): the ones the mock keeps, topped up with light orders
  * until each day reaches its usual count. Today is left out; the caller adds today's real orders.
  */
-export function pastSales(s: ShopState, shop: PublicShop, seed: number, now: Date): HomeSale[] {
+export function pastSales(
+  s: ShopState,
+  shop: PublicShop,
+  seed: number,
+  now: Date,
+  days: number = HOME_HISTORY_DAYS,
+): Sold[] {
   const today = manilaDate(now);
-  const first = addDays(today, -HOME_HISTORY_DAYS);
+  const first = addDays(today, -days);
   const rhythm = shopRhythm(shop.storefront.slug);
   const picker = pickerFor(shop, rhythm);
   const items = sellable(shop);
   const byName = new Map(shop.catalog.items.map((i) => [i.name, i]));
   const members = new Set(s.members.map((m) => m.email));
-  const out: HomeSale[] = [];
+  const out: Sold[] = [];
   const perDay = new Map<string, number>();
-  const keep = (sale: HomeSale): void => {
+  const keep = (sale: Sold): void => {
     const date = manilaDate(sale.dueAt);
     if (date >= today || date < first) return;
     out.push(sale);
     perDay.set(date, (perDay.get(date) ?? 0) + 1);
   };
-  const baskets: HomeSaleLine[][] = [];
+  const baskets: SoldLine[][] = [];
   for (const o of s.orders) {
     if (!countsAsSale(o.receipt, now)) continue;
     const sale = saleOfOrder(o);
-    baskets.push([...sale.lines]);
+    // A new order has all its pieces, whatever came back from the one it copies.
+    baskets.push(sale.lines.filter((l) => l.qty > 0).map((l) => ({ ...l, pieces: l.qty })));
     keep(sale);
   }
   for (const a of s.archive ?? []) {
     if (a.status === 'completed') keep(saleOfArchive(a, picker, byName, members));
   }
-  for (let d = 1; d <= HOME_HISTORY_DAYS; d += 1) {
+  for (let d = 1; d <= days; d += 1) {
     const date = addDays(today, -d);
     const rng = mulberry32(hashOf(`${shop.storefront.slug}|${date}|${seed}`));
     const hours = hourWeights(shop, rhythm, date);
@@ -270,7 +344,8 @@ export function pastSales(s: ShopState, shop: PublicShop, seed: number, now: Dat
     );
     const missing = target - (perDay.get(date) ?? 0);
     for (let i = 0; i < missing; i += 1) {
-      const sale = lightOrder(shop, rhythm, picker, items, baskets, date, hours, rng);
+      const id = `${shop.storefront.slug}-${date}-${i}`;
+      const sale = lightOrder(shop, rhythm, picker, items, baskets, id, date, hours, rng);
       if (sale) keep(sale);
     }
   }

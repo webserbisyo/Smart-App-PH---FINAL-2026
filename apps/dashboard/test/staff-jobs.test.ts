@@ -44,10 +44,19 @@ describe('pages a job may open (T227)', () => {
     ]);
   });
 
-  it('a manager: also Home, Activity, the closed drawers and the kitchen screen', () => {
+  it('a manager: also Home, Sales, Activity, the closed drawers and the kitchen screen', () => {
     expect(
       PAGES.filter((path) => mayOpen('manager', path) && !mayOpen('cashier', path)).sort(),
-    ).toEqual(['/', '/kitchen', '/team/activity', '/team/drawers']);
+    ).toEqual([
+      '/',
+      '/kitchen',
+      '/sales',
+      '/sales/items',
+      '/sales/money',
+      '/sales/team',
+      '/team/activity',
+      '/team/drawers',
+    ]);
   });
 
   it('the kitchen: its own screen and nothing else (T228)', () => {

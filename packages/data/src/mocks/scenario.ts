@@ -83,6 +83,7 @@ const MOCK_VALUES = [
   'pro-checking',
   'pro',
   'pro-leaving',
+  'pro-fresh',
   'pro-new',
   'pro-ask',
   'pro-ask-no',
@@ -166,6 +167,7 @@ export function parseMockScenario(params: URLSearchParams): UrlScenario {
     case 'pro-checking':
     case 'pro':
     case 'pro-leaving':
+    case 'pro-fresh':
       out.scenario.plan = match;
       break;
     // A new shop that starts on Pro (T226).

@@ -18,6 +18,7 @@ import { DrawersHome } from '@/app/drawers/drawers-home';
 import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
+import { ProHome } from '@/app/sales/pro-home';
 import { StartPage } from '@/app/start-page';
 import { useShareShop } from '@/app/shell/share-shop';
 import { useShop } from '@/app/shop';
@@ -156,6 +157,7 @@ export function HomeScreen() {
                 <MoneySkeleton action={picker} className="lg:col-span-3" />
               )}
             </div>
+            <ProHome today={today} />
             <div className={cn(LOWER_ROW, booked && 'xl:grid-cols-3')}>
               {booked ? (
                 <ComingCard

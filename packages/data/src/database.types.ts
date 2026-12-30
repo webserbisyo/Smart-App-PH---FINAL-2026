@@ -605,14 +605,14 @@ isOneToOne: false
                   ]
                 },"item_variants": {
                   Row: {
-                    "availability": string,"combo_key": string,"id": string,"item_id": string,"price_override": number | null,"sold_out_until": string | null,"sort": number,"tenant_id": string
+                    "availability": string,"combo_key": string,"cost": number | null,"id": string,"item_id": string,"price_override": number | null,"sold_out_until": string | null,"sort": number,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "availability"?: string,"combo_key": string,"id"?: string,"item_id": string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id": string
+                    "availability"?: string,"combo_key": string,"cost"?: number | null,"id"?: string,"item_id": string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id": string
                   }
                   Update: {
-                    "availability"?: string,"combo_key"?: string,"id"?: string,"item_id"?: string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id"?: string
+                    "availability"?: string,"combo_key"?: string,"cost"?: number | null,"id"?: string,"item_id"?: string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id"?: string
                   }
                   Relationships: [
                     {
@@ -1079,14 +1079,14 @@ isOneToOne: false
                   ]
                 },"order_lines": {
                   Row: {
-                    "id": string,"is_reward": boolean,"item_id": string,"line_total": number,"made_at": string | null,"made_by_staff": string | null,"name": string,"note": string,"order_id": string,"qty": number,"sort": number,"tenant_id": string,"unit_price": number,"variant_id": string | null,"variant_label": string | null
+                    "id": string,"is_reward": boolean,"item_id": string,"line_total": number,"made_at": string | null,"made_by_staff": string | null,"name": string,"note": string,"order_id": string,"qty": number,"sort": number,"tenant_id": string,"unit_cost": number | null,"unit_price": number,"variant_id": string | null,"variant_label": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"is_reward"?: boolean,"item_id": string,"line_total": number,"made_at"?: string | null,"made_by_staff"?: string | null,"name": string,"note"?: string,"order_id": string,"qty": number,"sort"?: number,"tenant_id": string,"unit_price": number,"variant_id"?: string | null,"variant_label"?: string | null
+                    "id"?: string,"is_reward"?: boolean,"item_id": string,"line_total": number,"made_at"?: string | null,"made_by_staff"?: string | null,"name": string,"note"?: string,"order_id": string,"qty": number,"sort"?: number,"tenant_id": string,"unit_cost"?: number | null,"unit_price": number,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Update: {
-                    "id"?: string,"is_reward"?: boolean,"item_id"?: string,"line_total"?: number,"made_at"?: string | null,"made_by_staff"?: string | null,"name"?: string,"note"?: string,"order_id"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string,"unit_price"?: number,"variant_id"?: string | null,"variant_label"?: string | null
+                    "id"?: string,"is_reward"?: boolean,"item_id"?: string,"line_total"?: number,"made_at"?: string | null,"made_by_staff"?: string | null,"name"?: string,"note"?: string,"order_id"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string,"unit_cost"?: number | null,"unit_price"?: number,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Relationships: [
                     {
@@ -1773,14 +1773,14 @@ isOneToOne: false
                   ]
                 },"shop_settings": {
                   Row: {
-                    "address": string | null,"busy_until": string | null,"cashier_limit": string,"cod_max_total": number | null,"days_ahead": number,"delivery_on": boolean,"downpayment_kind": string | null,"downpayment_value": number | null,"facebook_url": string | null,"free_delivery_from": number | null,"google_review_url": string | null,"member_pin_length": number,"messenger_username": string | null,"orders_per_slot": number | null,"paused": boolean,"phone": string | null,"pickup_note": string | null,"pickup_on": boolean,"pin_lat": number | null,"pin_lng": number | null,"prep_minutes": number,"push_reward_ready": boolean,"push_stamp_added": boolean,"show_address": boolean,"slot_minutes": number,"starter_pin": string | null,"take_orders_while_closed": boolean,"tenant_id": string,"updated_at": string,"walk_in_on": boolean
+                    "address": string | null,"busy_until": string | null,"cashier_limit": string,"cod_max_total": number | null,"days_ahead": number,"delivery_on": boolean,"downpayment_kind": string | null,"downpayment_value": number | null,"facebook_url": string | null,"free_delivery_from": number | null,"google_review_url": string | null,"member_pin_length": number,"messenger_username": string | null,"orders_per_slot": number | null,"paused": boolean,"phone": string | null,"pickup_note": string | null,"pickup_on": boolean,"pin_lat": number | null,"pin_lng": number | null,"prep_minutes": number,"push_reward_ready": boolean,"push_stamp_added": boolean,"show_address": boolean,"slot_minutes": number,"starter_pin": string | null,"take_orders_while_closed": boolean,"tenant_id": string,"updated_at": string,"walk_in_on": boolean,"week_goal": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"busy_until"?: string | null,"cashier_limit"?: string,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id": string,"updated_at"?: string,"walk_in_on"?: boolean
+                    "address"?: string | null,"busy_until"?: string | null,"cashier_limit"?: string,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id": string,"updated_at"?: string,"walk_in_on"?: boolean,"week_goal"?: number | null
                   }
                   Update: {
-                    "address"?: string | null,"busy_until"?: string | null,"cashier_limit"?: string,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id"?: string,"updated_at"?: string,"walk_in_on"?: boolean
+                    "address"?: string | null,"busy_until"?: string | null,"cashier_limit"?: string,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id"?: string,"updated_at"?: string,"walk_in_on"?: boolean,"week_goal"?: number | null
                   }
                   Relationships: [
                     {

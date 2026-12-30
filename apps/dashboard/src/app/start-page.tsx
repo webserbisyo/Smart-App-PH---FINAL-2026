@@ -15,7 +15,8 @@ export type StartPicture =
   | 'sell'
   | 'activity'
   | 'team'
-  | 'drawers';
+  | 'drawers'
+  | 'sales';
 
 export interface StartPageProps {
   picture: StartPicture;

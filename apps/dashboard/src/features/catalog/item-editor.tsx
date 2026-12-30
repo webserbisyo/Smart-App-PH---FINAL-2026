@@ -83,6 +83,7 @@ import { AddOnSheet } from './add-on-sheet.js';
 import { CategorySheet } from '@/app/catalog/category-sheet';
 import { CatalogPhoto } from './catalog-photo.js';
 import { ItemPreview } from './item-preview.js';
+import { ItemCostRow } from '@/app/sales/item-cost-row';
 import { PesoInput } from '@/app/peso-input';
 import { PickedChip, PickRow } from './pick-list.js';
 import { BookingSection } from './booking-section.js';
@@ -565,6 +566,7 @@ function ItemEditorForm({
                 </div>
               ) : null}
             </div>
+            {initialItem ? <ItemCostRow itemId={initialItem.id} /> : null}
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">

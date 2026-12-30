@@ -19,6 +19,7 @@ import { createApiOwnerOfflineAdapter } from './api/owner-offline';
 import { createApiOwnerSettingsAdapter } from './api/owner-settings';
 import { createApiOwnerAsksAdapter } from './api/owner-asks';
 import { createApiOwnerDrawersAdapter } from './api/owner-drawers';
+import { createApiOwnerSalesAdapter } from './api/owner-sales';
 import { createApiOwnerTeamAdapter } from './api/owner-team';
 import { createApiStaffDoor } from './api/staff-door';
 import { createApiPlatformAdapter } from './api/platform';
@@ -89,7 +90,10 @@ export function createAdapters(source: DataSource, options: AdapterOptions = {})
       ? { ownerNews: createApiOwnerNewsAdapter({ baseUrl, getToken }) }
       : {}),
     ...(usesApi(plan, 'ownerHome')
-      ? { ownerHome: createApiOwnerHomeAdapter({ baseUrl, getToken }) }
+      ? {
+          ownerHome: createApiOwnerHomeAdapter({ baseUrl, getToken }),
+          ownerSales: createApiOwnerSalesAdapter({ baseUrl, getToken }),
+        }
       : {}),
     ...(usesApi(plan, 'ownerTeam')
       ? {

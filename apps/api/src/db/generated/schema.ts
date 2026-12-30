@@ -994,6 +994,7 @@ export const itemVariants = pgTable(
     availability: text().default('available').notNull(),
     soldOutUntil: timestamp('sold_out_until', { withTimezone: true, mode: 'string' }),
     sort: integer().default(0).notNull(),
+    cost: integer(),
   },
   (table) => [
     check(
@@ -1004,6 +1005,7 @@ export const itemVariants = pgTable(
       'item_variants_check',
       sql`(sold_out_until IS NULL) OR (availability = 'sold_out_today'::text)`,
     ),
+    check('item_variants_cost_positive', sql`cost >= 0`),
     check('item_variants_price_override_check', sql`price_override >= 0`),
     check('item_variants_sort_check', sql`(sort >= 0) AND (sort <= 29)`),
     foreignKey({
@@ -1849,9 +1851,11 @@ export const orderLines = pgTable(
     sort: integer().default(0).notNull(),
     madeAt: timestamp('made_at', { withTimezone: true, mode: 'string' }),
     madeByStaff: uuid('made_by_staff'),
+    unitCost: integer('unit_cost'),
   },
   (table) => [
     check('order_lines_check', sql`line_total = (unit_price * qty)`),
+    check('order_lines_cost_positive', sql`unit_cost >= 0`),
     check('order_lines_made_shape', sql`(made_by_staff IS NULL) OR (made_at IS NOT NULL)`),
     check('order_lines_name_check', sql`(char_length(name) >= 1) AND (char_length(name) <= 80)`),
     check('order_lines_note_check', sql`char_length(note) <= 120`),
@@ -2426,6 +2430,11 @@ export const orders = pgTable(
       'btree',
       table.tenantId.asc().nullsLast(),
       table.businessDate.asc().nullsLast(),
+    ),
+    index('orders_tenant_due').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.dueAt.asc().nullsLast(),
     ),
     index('orders_tenant_member')
       .using(
@@ -3472,6 +3481,7 @@ export const shopSettings = pgTable(
     memberPinLength: smallint('member_pin_length').default(4).notNull(),
     starterPin: text('starter_pin'),
     cashierLimit: text('cashier_limit').default('small').notNull(),
+    weekGoal: integer('week_goal'),
   },
   (table) => [
     check(
@@ -3525,6 +3535,7 @@ export const shopSettings = pgTable(
       'shop_settings_starter_pin',
       sql`(starter_pin IS NULL) OR ((starter_pin ~ '^[0-9]+$'::text) AND (char_length(starter_pin) = member_pin_length))`,
     ),
+    check('shop_settings_week_goal_real', sql`(week_goal >= 1) AND (week_goal <= 2000000000)`),
     foreignKey({
       columns: [table.tenantId],
       foreignColumns: [tenants.id],

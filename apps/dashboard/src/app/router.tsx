@@ -30,6 +30,7 @@ import { MessagesSearchSchema } from '../features/messages/search.js';
 import { NewsComposeSearchSchema } from '../features/members/news-search.js';
 import { MembersSearchSchema } from '../features/members/search.js';
 import { NewOrderSearchSchema, OrdersSearchSchema } from '../features/orders/search.js';
+import { SalesSearchSchema } from '../features/sales/search.js';
 import {
   ActivitySearchSchema,
   DrawersSearchSchema,
@@ -182,6 +183,22 @@ const TeamJobsScreen = lazyRouteComponent(
 const TeamDrawersScreen = lazyRouteComponent(
   () => import('../features/team/screens/drawers.js'),
   'TeamDrawersScreen',
+);
+const SalesOverviewScreen = lazyRouteComponent(
+  () => import('../features/sales/screens/overview.js'),
+  'SalesOverviewScreen',
+);
+const SalesItemsScreen = lazyRouteComponent(
+  () => import('../features/sales/screens/items.js'),
+  'SalesItemsScreen',
+);
+const SalesTeamScreen = lazyRouteComponent(
+  () => import('../features/sales/screens/team.js'),
+  'SalesTeamScreen',
+);
+const SalesMoneyScreen = lazyRouteComponent(
+  () => import('../features/sales/screens/money.js'),
+  'SalesMoneyScreen',
 );
 const DrawerScreen = lazyRouteComponent(
   () => import('../features/drawer/screen.js'),
@@ -581,6 +598,36 @@ const messageRoute = createRoute({
   },
 });
 
+// Sales (T233): what sells, when, who sold it and what is left.
+const salesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales',
+  validateSearch: SalesSearchSchema,
+  component: SalesOverviewScreen,
+  staticData: fromYourShop(() => words.nav.sales),
+});
+const salesItemsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/items',
+  validateSearch: SalesSearchSchema,
+  component: SalesItemsScreen,
+  staticData: fromYourShop(() => words.nav.sales),
+});
+const salesTeamRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/team',
+  validateSearch: SalesSearchSchema,
+  component: SalesTeamScreen,
+  staticData: fromYourShop(() => words.nav.sales),
+});
+const salesMoneyRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/money',
+  validateSearch: SalesSearchSchema,
+  component: SalesMoneyScreen,
+  staticData: fromYourShop(() => words.nav.sales),
+});
+
 // Team (T226, T227): the people, what they did, and what each job may do.
 const teamRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -870,6 +917,10 @@ const baseRoutes = [
     editOrderRoute,
     orderRoute,
     messagesRoute.addChildren([messageRoute]),
+    salesRoute,
+    salesItemsRoute,
+    salesTeamRoute,
+    salesMoneyRoute,
     teamRoute,
     teamActivityRoute,
     teamDrawersRoute,

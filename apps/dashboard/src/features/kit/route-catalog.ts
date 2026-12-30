@@ -33,6 +33,16 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
     note: 'Needs an open order id; a laptop opens the first one by itself',
   },
   {
+    path: '/sales',
+    open: '/sales?mock=pro',
+    label: 'Sales (T233)',
+    scan: true,
+    note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
+  },
+  { path: '/sales/items', open: '/sales/items?mock=pro', label: 'Sales: items (T233)', scan: true },
+  { path: '/sales/team', open: '/sales/team?mock=pro', label: 'Sales: team (T233)', scan: true },
+  { path: '/sales/money', open: '/sales/money?mock=pro', label: 'Sales: money (T233)', scan: true },
+  {
     path: '/team',
     open: '/team?mock=pro',
     label: 'Team: people and devices (T227)',
