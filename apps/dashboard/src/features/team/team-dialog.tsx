@@ -1,22 +1,13 @@
 import * as React from 'react';
-import {
-  callName,
-  errorWords,
-  teamWords,
-  type DeviceLink,
-  type FirstPin,
-  type Team,
-  type TeamPerson,
-} from '@smartapp/core';
-import { errorCodeOf, useAddPerson, useChangePerson, useLinkDevice } from '@smartapp/data';
-import { Spinner } from '@smartapp/ui/components/spinner';
+import { callName, teamWords, type FirstPin, type Team, type TeamPerson } from '@smartapp/core';
+import { useAddPerson, useChangePerson } from '@smartapp/data';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { DeviceForm } from './device-form.js';
-import { DeviceQr } from './device-qr.js';
 import { FirstPinView } from './first-pin.js';
 import { MyPin } from './my-pin.js';
 import { PersonForm } from './person-form.js';
+import { PersonLink } from './person-link.js';
 
 const W = teamWords;
 
@@ -110,36 +101,10 @@ export function TeamDialog({
           }}
         />
       ) : last.kind === 'phone' ? (
-        <PhoneQr person={last.person} />
+        <PersonLink person={last.person} />
       ) : (
         <DeviceForm key={last.kind} here={last.kind === 'use-here'} team={team} onDone={close} />
       )}
     </ResponsiveDialog>
   );
-}
-
-/** A QR for someone's own phone, made as the sheet opens. */
-function PhoneQr({ person }: { person: TeamPerson }) {
-  const { mutate, isError, error } = useLinkDevice();
-  const [made, setMade] = React.useState<DeviceLink | null>(null);
-  const asked = React.useRef(false);
-  React.useEffect(() => {
-    if (asked.current) return;
-    asked.current = true;
-    mutate({ kind: 'own', staffId: person.id }, { onSuccess: setMade });
-  }, [mutate, person.id]);
-  if (isError)
-    return (
-      <p role="alert" className="py-8 text-center font-semibold text-destructive-text">
-        {errorWords(errorCodeOf(error))}
-      </p>
-    );
-  if (!made)
-    return (
-      <div className="flex h-72 items-center justify-center">
-        <Spinner className="size-6" />
-      </div>
-    );
-  const name = callName(person.name, []);
-  return <DeviceQr made={made} label={W.firstPin.phone(name)} person={name} />;
 }

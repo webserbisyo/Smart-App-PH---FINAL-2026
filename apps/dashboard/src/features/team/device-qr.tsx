@@ -4,20 +4,15 @@ import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { cn } from 'cn';
 import { dayInLine } from '@/app/team/when';
-
-/** The link of a new device, shown once. Its code is behind the #, which no server ever sees. */
-const joinLink = (code: string) => `${window.location.origin}/join#${code}`;
+import { joinLink } from './join-link.js';
 
 export function DeviceQr({
   made,
   label,
-  person,
   className,
 }: {
   made: DeviceLink;
   label: string;
-  // Whose own phone it is for.
-  person?: string | undefined;
   className?: string | undefined;
 }) {
   const link = joinLink(made.code);
@@ -41,7 +36,7 @@ export function DeviceQr({
         </div>
       </QRCode>
       <p className="max-w-xs text-center text-sm text-balance text-muted-foreground">
-        {person ? teamWords.device.qrLineOwn(person, until) : teamWords.device.qrLine(until)}
+        {teamWords.device.qrLine(until)}
       </p>
       <CopyButton value={link} label={teamWords.device.copy} className="h-11 font-semibold" />
     </div>
