@@ -99,8 +99,6 @@ export const teamWords = {
     title: (name: string) => `${name} can log in now`,
     pin: 'First PIN',
     tapFace: (name: string) => `Tap ${name}’s face`,
-    linkUntil: (name: string, until: string) =>
-      `The link works until ${until}, or until ${name} logs in.`,
     phone: (name: string) => `On ${name}’s own phone`,
     phoneLine: 'Send them the link, or let them scan it.',
     noTablet: 'No shop tablet yet. Open Devices to set one up.',

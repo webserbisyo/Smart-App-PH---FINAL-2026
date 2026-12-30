@@ -11,7 +11,6 @@ import {
 import { errorCodeOf, useLinkDevice } from '@smartapp/data';
 import { HandOver, HandOverSteps } from '@/app/hand-over';
 import { useShop } from '@/app/shop';
-import { dayInLine } from '@/app/team/when';
 import { joinLink } from './join-link.js';
 
 const W = teamWords.firstPin;
@@ -30,7 +29,6 @@ export function PersonLink({
   const shop = useShop();
   const { mutate, isError, error } = useLinkDevice();
   const [made, setMade] = React.useState<DeviceLink | null>(null);
-  const [now] = React.useState(() => new Date());
   const first = tablet?.ready ? 'tablet' : 'send';
   // The link is made when a way that needs it opens, so a shop that uses only its tablet lists no waiting phone.
   const asked = React.useRef(false);
@@ -53,7 +51,7 @@ export function PersonLink({
       to={name}
       link={link}
       name={name}
-      note={`${handOverWords.pinApart} ${made ? W.linkUntil(name, dayInLine(made.until, now)) : ''}`}
+      note={handOverWords.pinApart}
       first={first}
       others={
         tablet

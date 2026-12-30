@@ -19,5 +19,5 @@ export const handOverWords = {
     `It shows only now and works until ${until}. Then they pick their own.`,
   // The team's message; it goes with a link that lets them in once they type their PIN.
   teamMessage: (m: { name: string; shop: string; link: string }) =>
-    `Hi ${m.name}! This is your login for ${m.shop}.\n\nOpen this on your own phone: ${m.link}\n\nThen type the PIN I give you.`,
+    `Hi ${m.name}! This is your login for ${m.shop}. Open it on your own phone:\n${m.link}\n\nThen type your PIN.`,
 } as const;
