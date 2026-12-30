@@ -8,6 +8,9 @@ import { Separator } from '@smartapp/ui/components/separator';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import type { ReadyReward } from './checkout-reward';
 import { CheckoutStep } from './checkout-step';
+import { useShop } from '../../shell/components/shop-context';
+import { PESOS_A_POINT, useProtoPoints } from '../../rewards/proto';
+import { CheckoutPerks, type Perk } from './checkout-perks';
 
 // Only a member with a reward ready sees this card, so it loads only then (T215, JS budget).
 const CheckoutReward = dynamic(() => import('./checkout-reward').then((m) => m.CheckoutReward), {
@@ -32,6 +35,8 @@ interface CheckoutExtrasProps {
   /** The part to send now on an order booked ahead (T195), or null when all of it is. */
   downpaymentCentavos: number | null;
   orderType: OrderType;
+  perk: Perk | null;
+  setPerk: (perk: Perk | null) => void;
 }
 
 /**
@@ -52,12 +57,24 @@ export function CheckoutExtras({
   totalCentavos,
   downpaymentCentavos,
   orderType,
+  perk,
+  setPerk,
 }: CheckoutExtrasProps) {
+  const { shop } = useShop();
+  const proto = useProtoPoints();
   const remainingChars = NOTE_MAX_CHARS - note.length;
 
   return (
     <>
-      {readyReward ? (
+      {proto !== null ? (
+        <CheckoutPerks
+          catalog={shop.catalog}
+          points={proto}
+          subtotal={subtotalCentavos}
+          value={perk}
+          onChange={setPerk}
+        />
+      ) : readyReward ? (
         <CheckoutReward
           readyReward={readyReward}
           useReward={useReward}
@@ -101,7 +118,7 @@ export function CheckoutExtras({
 
           {discountCentavos > 0 ? (
             <div className="flex justify-between gap-3 text-success-text">
-              <dt>{words.checkout.totals.discount}</dt>
+              <dt>{perk ? perk.title : words.checkout.totals.discount}</dt>
               <dd className="font-medium tabular">{formatPeso(-discountCentavos)}</dd>
             </div>
           ) : null}
@@ -126,6 +143,12 @@ export function CheckoutExtras({
             <dd className="text-xl font-extrabold tabular">{formatPeso(totalCentavos)}</dd>
           </div>
 
+          {proto !== null ? (
+            <p className="rounded-xl bg-member-soft px-3 py-2 font-semibold text-member-text">
+              You earn {Math.floor((subtotalCentavos - discountCentavos) / 100 / PESOS_A_POINT)}{' '}
+              points when this order is done
+            </p>
+          ) : null}
           {downpaymentCentavos !== null ? (
             <>
               <div className="flex justify-between gap-3 font-semibold">

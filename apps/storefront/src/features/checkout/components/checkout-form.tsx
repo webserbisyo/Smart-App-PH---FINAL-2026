@@ -54,6 +54,7 @@ import {
   type WhoField,
   generateClientKey,
 } from '../checkout-rules';
+import type { Perk } from './checkout-perks';
 import { CheckoutExtras } from './checkout-extras';
 import { CheckoutHow } from './checkout-how';
 import { CheckoutPay } from './checkout-pay';
@@ -430,9 +431,10 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   // Totals
   const localSubtotal = goodRows.reduce((sum, row) => sum + row.lineTotal, 0);
   const subtotal = quote?.subtotal ?? localSubtotal;
-  const discount = quote?.discount ?? 0;
+  const [perk, setPerk] = useState<Perk | null>(null);
+  const discount = (quote?.discount ?? 0) + (perk?.off ?? 0);
   const deliveryFee = orderType === 'delivery' ? (quote?.deliveryFee ?? null) : null;
-  const total = quote?.total ?? Math.max(0, subtotal - discount) + (deliveryFee ?? 0);
+  const total = (quote?.total ?? Math.max(0, subtotal) + (deliveryFee ?? 0)) - (perk?.off ?? 0);
 
   // The part to send now when the shop asks for a downpayment on booked orders (T195).
   const downpayment = quote ? quote.downpayment : downpaymentFor(sf, scheduledAt, total);
@@ -834,6 +836,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
           totalCentavos={total}
           downpaymentCentavos={downpayment}
           orderType={orderType}
+          perk={perk}
+          setPerk={setPerk}
         />
 
         {/* A failed price check never passes for "no problems" (T129): it says so, with Try again. */}

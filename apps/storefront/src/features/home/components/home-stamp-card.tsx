@@ -6,6 +6,10 @@ import { useMyAccount } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { ClientOnly } from '@smartapp/ui/components/client-only';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
+import { useShop } from '../../shell/components/shop-context';
+import { ProtoPointsCard } from '../../rewards/components/points-rewards';
+import { PROTO_VOUCHERS, useProtoPoints } from '../../rewards/proto';
+import { VoucherTicket } from '@smartapp/ui/compositions/voucher-ticket';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 
 export interface HomeStampCardProps {
@@ -19,6 +23,22 @@ const W = words.storefrontShell.home.stampCard;
 function HomeStampCardContent({ slug, stampCard }: HomeStampCardProps) {
   const account = useMyAccount(slug).data;
   const { status, rule, reward } = stampCard;
+  const { shop } = useShop();
+  const proto = useProtoPoints();
+  const voucher = PROTO_VOUCHERS[0];
+  if (proto !== null)
+    return (
+      <div className="flex flex-col gap-3">
+        <ProtoPointsCard
+          slug={slug}
+          catalog={shop.catalog}
+          points={proto}
+          member={Boolean(account)}
+          home
+        />
+        {account && voucher ? <VoucherTicket {...voucher} /> : null}
+      </div>
+    );
   if (status === 'off') return null;
 
   const needed = rule.stampsNeeded;
