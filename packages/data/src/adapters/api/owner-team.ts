@@ -4,6 +4,7 @@ import {
   ActivityPageSchema,
   ActivityTodaySchema,
   DeviceLinkSchema,
+  LinkEmailedSchema,
   FirstPinSchema,
   OkSchema,
   StaffDoorSchema,
@@ -61,6 +62,8 @@ export function createApiOwnerTeamAdapter({
     setCashierLimit: (input) => call('/team/limit', OkSchema, 'PUT', input),
     useThisDevice: (input) => call('/team/devices', StaffDoorSchema, 'POST', input),
     linkDevice: (input) => call('/team/devices/link', DeviceLinkSchema, 'POST', input),
+    emailLink: ({ id, ...input }) =>
+      call(`/team/devices/${encodeURIComponent(id)}/email`, LinkEmailedSchema, 'POST', input),
     unlinkDevice: ({ id }) =>
       call(`/team/devices/${encodeURIComponent(id)}/unlink`, OkSchema, 'POST'),
   };

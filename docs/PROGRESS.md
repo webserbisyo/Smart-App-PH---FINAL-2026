@@ -307,5 +307,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T241 Vouchers (Pro): ₱ off, percent off, a free item or free delivery with a code; the owner makes and shares one; customers use it at checkout, staff at New order
 - [x] T242 A team link opens again until its person logged in: 24 hours for someone's own phone, 15 minutes for a tablet; asks to leave Messenger's browser first
 - [x] T243 One window to hand over a new login (member or team): read the message, send it, or let them scan; device list fits the phone
+- [x] T244 A team login link can go to someone's email: an optional box under the message, only the link, the PIN stays in person
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

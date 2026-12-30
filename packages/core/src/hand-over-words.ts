@@ -12,6 +12,17 @@ export const handOverWords = {
   share: 'Messenger or other app',
   shareShort: 'Other app',
   copy: 'Copy message',
+  // Only the link goes by email; the PIN is told in person.
+  email: {
+    label: 'Or send it to their email',
+    placeholder: 'name@gmail.com',
+    send: 'Send email',
+    again: 'Send again',
+    againIn: (seconds: number) => `Send again in ${seconds} s`,
+    invalid: 'Check the email. It looks like name@gmail.com.',
+    sent: (email: string) => `Sent to ${email}. If they don’t see it, tell them to look in Spam.`,
+    noMore: 'That was the last one for today.',
+  },
   scanAria: (name: string) => `QR code for ${name}’s phone`,
   scanFirst: 'Open their phone’s camera and scan',
   thenPin: 'Then type the PIN',

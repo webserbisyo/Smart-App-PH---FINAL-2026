@@ -9,6 +9,7 @@ import {
   countPinTry,
   DEVICE_LINK_MINUTES,
   FIRST_PIN_HOURS,
+  nextTeamEmailAt,
   ON_NOW_MINUTES,
   PersonInputSchema,
   pinProblem,
@@ -16,6 +17,7 @@ import {
   STAFF_MAX,
   STAFF_PIN_LENGTH,
   StaffDoorSchema,
+  teamEmailProblem,
   TeamSchema,
   teamWords,
   type ErrorCode,
@@ -82,6 +84,8 @@ const TeamStateSchema = z.object({
   devices: z.array(DeviceSchema),
   limit: CashierLimitEnum,
   ownerPin: PinSchema.nullable(),
+  // Links sent by email, for the day's limits (T244).
+  emails: z.array(z.object({ staffId: z.string(), at: z.string() })).default([]),
 });
 type Pin = z.infer<typeof PinSchema>;
 type Person = z.infer<typeof PersonSchema>;
@@ -92,7 +96,8 @@ const noTries: PinTries = { fails: 0, lockedUntil: null, dayFails: 0, failsOn: n
 
 /** A shop at work: a manager, a cashier or two, someone who makes it, their tablets and one own phone. */
 function sampleTeam(kind: ShopKind, now: Date): TeamState {
-  if (!hasSampleTeam()) return { people: [], devices: [], limit: 'small', ownerPin: null };
+  if (!hasSampleTeam())
+    return { people: [], devices: [], limit: 'small', ownerPin: null, emails: [] };
   const people = SAMPLE_PEOPLE[kind];
   const [manager, first] = people;
   const ago = (minutes: number) => addMinutes(now, -minutes);
@@ -115,6 +120,7 @@ function sampleTeam(kind: ShopKind, now: Date): TeamState {
   return {
     limit: 'small',
     ownerPin: null,
+    emails: [],
     people: people.map((p, i) => ({
       ...p,
       offAt: null,
@@ -453,6 +459,18 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
         const view = deviceView(team, device);
         deps.log(slug, { kind: 'device_added', subject: view.name });
         return { device: view, code: device.link?.code ?? '', until: device.link?.until ?? iso() };
+      }),
+    emailLink: ({ id, code }) =>
+      asOwner((team) => {
+        const device = team.devices.find((d) => d.id === id);
+        const { staffId, link } = device ?? {};
+        if (!staffId || link?.code !== code || link.until <= iso()) deps.fail('link_ended', 410);
+        const now = deps.now();
+        const problem = teamEmailProblem(staffId, { sent: team.emails, sentByAll: 0 }, now);
+        if (problem) deps.fail(problem, 429);
+        const nextAt = nextTeamEmailAt(staffId, team.emails, now);
+        team.emails.push({ staffId, at: iso() });
+        return { nextAt };
       }),
     unlinkDevice: ({ id }) =>
       asOwner((team, slug) => {

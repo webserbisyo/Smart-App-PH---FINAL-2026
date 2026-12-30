@@ -4263,6 +4263,34 @@ export const supportSessions = pgTable(
   ],
 );
 
+export const teamLinkEmails = pgTable(
+  'team_link_emails',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    staffId: uuid('staff_id').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'team_link_emails_tenant_id_staff_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'team_link_emails_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('team_link_emails_lately').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.sentAt.desc().nullsFirst(),
+    ),
+    index('team_link_emails_staff').using('btree', table.staffId.asc().nullsLast()),
+  ],
+);
+
 export const tenantMembers = pgTable(
   'tenant_members',
   {

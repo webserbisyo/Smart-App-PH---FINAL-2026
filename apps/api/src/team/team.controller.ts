@@ -15,13 +15,16 @@ import {
 import {
   CashierLimitInputSchema,
   DeviceLinkInputSchema,
+  EmailLinkInputSchema,
   PersonInputSchema,
   PinInputSchema,
   UseHereInputSchema,
   type CashierLimitInput,
   type DeviceLink,
   type DeviceLinkInput,
+  type EmailLinkInput,
   type FirstPin,
+  type LinkEmailed,
   type Ok,
   type PersonInput,
   type PinInput,
@@ -37,6 +40,7 @@ import { SessionService } from '../auth/session.service.js';
 import { Db } from '../db/db.service.js';
 import { DEVICE_COOKIE_MS } from './staff-door.controller.js';
 import { StaffDoors } from './staff-door.service.js';
+import { TeamLinkEmails } from './team-link-emails.js';
 import { TeamService } from './team.service.js';
 
 const UUID = new ParseUUIDPipe();
@@ -47,6 +51,7 @@ const UUID = new ParseUUIDPipe();
 export class TeamController {
   constructor(
     @Inject(TeamService) private readonly team: TeamService,
+    @Inject(TeamLinkEmails) private readonly emails: TeamLinkEmails,
     @Inject(StaffDoors) private readonly doors: StaffDoors,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
@@ -109,6 +114,18 @@ export class TeamController {
   @NotInHelp()
   link(@Body({ schema: DeviceLinkInputSchema }) body: DeviceLinkInput): Promise<DeviceLink> {
     return this.team.addLink(body);
+  }
+
+  /** The link just made, to the person's own email. */
+  @Post('devices/:id/email')
+  @HttpCode(200)
+  @Can('team:manage')
+  @NotInHelp()
+  email(
+    @Param('id', UUID) id: string,
+    @Body({ schema: EmailLinkInputSchema }) body: EmailLinkInput,
+  ): Promise<LinkEmailed> {
+    return this.emails.send(id, body);
   }
 
   @Post('devices/:id/unlink')

@@ -110,6 +110,17 @@ export const DeviceLinkSchema = z.object({
 });
 export type DeviceLink = z.infer<typeof DeviceLinkSchema>;
 
+// The link of someone's own phone, sent to their email. The address is used once and never kept (T244).
+export const EmailLinkInputSchema = z.object({
+  code: z.string().trim().min(20).max(120),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+});
+export type EmailLinkInput = z.infer<typeof EmailLinkInputSchema>;
+
+// When the next one may go to this person; null is no more today.
+export const LinkEmailedSchema = z.object({ nextAt: IsoDateTimeSchema.nullable() });
+export type LinkEmailed = z.infer<typeof LinkEmailedSchema>;
+
 // ---- The staff login, on the device ----
 
 const DoorDeviceSchema = z.object({ kind: ShopDeviceKindEnum, name: z.string().min(1) });

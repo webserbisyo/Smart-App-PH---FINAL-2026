@@ -59,6 +59,8 @@ import type {
   DeliverySettings,
   DeviceLink,
   DeviceLinkInput,
+  EmailLinkInput,
+  LinkEmailed,
   DrawerDetail,
   DrawerMoveInput,
   DrawersPage,
@@ -600,6 +602,8 @@ export interface OwnerTeamAdapter {
   // This browser is the team's from now on; the owner is logged out on it.
   useThisDevice(input: UseHereInput): Promise<StaffDoor>;
   linkDevice(input: DeviceLinkInput): Promise<DeviceLink>;
+  // The link that was just made, to the person's own email; the address is never kept (T244).
+  emailLink(input: EmailLinkInput & { id: string }): Promise<LinkEmailed>;
   unlinkDevice(input: { id: string }): Promise<Ok>;
   // Newest first; `cursor` is the last answer's `next`, for older lines.
   // `who`: only one person's lines, by actorKey (T227).

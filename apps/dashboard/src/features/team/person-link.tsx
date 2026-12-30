@@ -11,6 +11,7 @@ import {
 import { errorCodeOf, useLinkDevice } from '@smartapp/data';
 import { HandOver, HandOverSteps } from '@/app/hand-over';
 import { useShop } from '@/app/shop';
+import { EmailLink } from './email-link.js';
 import { joinLink } from './join-link.js';
 
 const W = teamWords.firstPin;
@@ -53,6 +54,7 @@ export function PersonLink({
       name={name}
       note={handOverWords.pinApart}
       first={first}
+      more={made ? <EmailLink deviceId={made.device.id} code={made.code} /> : null}
       others={
         tablet
           ? [

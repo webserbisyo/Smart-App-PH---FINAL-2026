@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CashierLimitInput,
   DeviceLinkInput,
+  EmailLinkInput,
   PersonInput,
   PinInput,
   Team,
@@ -53,6 +54,12 @@ export const useSetCashierLimit = () =>
   useTeamChange((team, input: CashierLimitInput) => team.setCashierLimit(input));
 export const useLinkDevice = () =>
   useTeamChange((team, input: DeviceLinkInput) => team.linkDevice(input));
+export function useEmailLink() {
+  const { ownerTeam } = useAdapters();
+  return useMutation({
+    mutationFn: (input: EmailLinkInput & { id: string }) => ownerTeam.emailLink(input),
+  });
+}
 export const useUnlinkDevice = () =>
   useTeamChange((team, input: { id: string }) => team.unlinkDevice(input));
 

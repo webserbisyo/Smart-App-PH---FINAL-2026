@@ -405,6 +405,7 @@ describe('launch guards (T136)', () => {
         'PUT /owner/members/:id/details': { name: 'Mine now', phone: '09171234567', email: null },
         'POST /owner/claims/:id/cancel': { reason: 'no_show' },
         'PATCH /owner/team/:id': JEN,
+        'POST /owner/team/devices/:id/email': { code: 'a'.repeat(40), email: 'me@example.com' },
         'PUT /owner/vouchers/:id': { ...FIFTY, code: 'MINE' },
         'POST /owner/vouchers/:id/turn': { on: false },
         'PATCH /owner/news/:id': {

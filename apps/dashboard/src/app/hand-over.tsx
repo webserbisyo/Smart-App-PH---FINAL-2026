@@ -82,6 +82,7 @@ export function HandOver({
   others = [],
   steps = [W.scanFirst, W.thenPin],
   first = 'send',
+  more = null,
 }: {
   // Null while the link is being made.
   message: string | null;
@@ -99,6 +100,8 @@ export function HandOver({
   // What the one who scans does.
   steps?: readonly string[];
   first?: string;
+  // Another way to send it, under the message.
+  more?: React.ReactNode;
 }) {
   const wait = problem ? (
     <p role="alert" className="py-8 text-center font-semibold text-destructive-text">
@@ -118,7 +121,10 @@ export function HandOver({
         message === null ? (
           wait
         ) : (
-          <Send message={message} strong={strong} to={to} phone={phone} note={note} />
+          <>
+            <Send message={message} strong={strong} to={to} phone={phone} note={note} />
+            {more}
+          </>
         ),
     },
     {

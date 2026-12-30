@@ -138,6 +138,10 @@ export const ErrorCode = [
   'link_ended',
   'over_limit',
   'email_login_needed',
+  // A team login link by email (T244)
+  'email_wait',
+  'email_limit',
+  'email_not_sent',
   // A yes for big money (T230)
   'ask_waiting',
   'ask_ended',

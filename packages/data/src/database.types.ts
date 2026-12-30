@@ -2165,6 +2165,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_link_emails": {
+                  Row: {
+                    "id": string,"sent_at": string,"staff_id": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"sent_at"?: string,"staff_id": string,"tenant_id": string
+                  }
+                  Update: {
+                    "id"?: string,"sent_at"?: string,"staff_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_link_emails_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_link_emails_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"tenant_members": {
                   Row: {
                     "created_at": string,"notify_email": string | null,"notify_new_order": boolean,"notify_payment_to_check": boolean,"notify_plan_payment": boolean,"notify_storage": boolean,"role": string,"tenant_id": string,"user_id": string

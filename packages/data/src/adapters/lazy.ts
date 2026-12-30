@@ -305,6 +305,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     setCashierLimit: async (input) => (await real()).ownerTeam.setCashierLimit(input),
     useThisDevice: async (input) => (await real()).ownerTeam.useThisDevice(input),
     linkDevice: async (input) => (await real()).ownerTeam.linkDevice(input),
+    emailLink: async (input) => (await real()).ownerTeam.emailLink(input),
     unlinkDevice: async (input) => (await real()).ownerTeam.unlinkDevice(input),
     listActivity: async (input) => (await real()).ownerTeam.listActivity(input),
     getActivityToday: async () => (await real()).ownerTeam.getActivityToday(),
