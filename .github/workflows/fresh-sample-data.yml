@@ -26,6 +26,7 @@ on:
           - kape-juan
           - lola-remy
           - halo-dessert-bar
+          - salu-salo
 
 permissions:
   contents: read

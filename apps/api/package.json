@@ -13,7 +13,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "copy:samples": "node scripts/copy-sample-shops.ts",
     "fresh:samples": "node scripts/fresh-sample-data.ts",
-    "seed:scenarios": "node --env-file-if-exists=.env.local scripts/seed-scenarios.ts"
+    "seed:scenarios": "node --env-file-if-exists=.env.local scripts/seed-scenarios.ts",
+    "seed:catering": "node --env-file-if-exists=.env.local scripts/seed-catering.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.1.2",

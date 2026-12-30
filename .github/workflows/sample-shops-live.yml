@@ -1,13 +1,13 @@
 name: Copy the sample shops to live
 
-# Decision T238 (founder, 2026-12-30): the 6 sample shops at their own live addresses, for posters. The founder
+# Decision T238 (founder, 2026-12-30): the 7 sample shops at their own live addresses, for posters. The founder
 # starts it here AND approves the `production` environment. Staging is only read. Live is only added to: a shop
 # that is already there is left as it is, and all rows go in one transaction. Nothing starts it by itself.
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type COPY to add the 6 sample shops to the live database'
+        description: 'Type COPY to add the 7 sample shops to the live database'
         required: true
         type: string
 

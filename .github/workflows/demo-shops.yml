@@ -4,8 +4,16 @@ name: Load the demo shops (dev)
 # Lola Remy at their real links, owned by the demo owner logins (`seed:demo`). It runs the API's own seed script
 # (`SEED_SET=demo`) against the DEV database only, with the secrets the migrations job already uses. Running it
 # again rebuilds the 5 shops from scratch. The live database is never touched.
+# The choice "catering" (founder 2026-12-30) builds only Salu-Salo Kitchen & Catering (`seed-catering.ts`) and
+# leaves the 5 shops as they are. Its photos come from the founder's shared Drive folder.
 on:
   workflow_dispatch:
+    inputs:
+      shops:
+        description: Which shops to build
+        type: choice
+        default: demo
+        options: [demo, catering]
 
 permissions:
   contents: read
@@ -82,6 +90,33 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Load the demo shops
+        if: inputs.shops != 'catering'
         env:
           SEED_SET: demo
         run: pnpm --filter @smartapp/api run seed:scenarios
+
+      # Drive's full-size photos are about 1 MB each; customers get them shrunk (items 900 px, banners 1600 px).
+      - name: Download and shrink the catering photos
+        if: inputs.shops == 'catering'
+        run: |
+          set -euo pipefail
+          command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          dir="$RUNNER_TEMP/catering-photos"
+          mkdir -p "$dir/raw"
+          while IFS=$'\t' read -r id name; do
+            [ -n "$id" ] || continue
+            curl -fsSL --retry 3 -o "$dir/raw/$name" \
+              "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t"
+            case "$name" in
+              A_*) convert "$dir/raw/$name" -resize 512x512 -strip "$dir/$name" ;;
+              B_*|C[0-9]_*) convert "$dir/raw/$name" -resize 1600x -quality 80 -strip -interlace JPEG "$dir/$name" ;;
+              *) convert "$dir/raw/$name" -resize 900x900 -quality 80 -strip -interlace JPEG "$dir/$name" ;;
+            esac
+          done < apps/api/scripts/salu-salo/photos.tsv
+          cp apps/api/scripts/salu-salo/sample-qr.png "$dir/"
+          echo "photos ready: $(ls "$dir" | grep -c '\.')"
+          echo "CATERING_PHOTOS=$dir" >> "$GITHUB_ENV"
+
+      - name: Load the catering sample shop
+        if: inputs.shops == 'catering'
+        run: pnpm --filter @smartapp/api run seed:catering
