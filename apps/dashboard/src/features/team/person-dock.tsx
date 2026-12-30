@@ -31,7 +31,7 @@ import { useShop } from '@/app/shop';
 import { CanDo } from '@/app/team/can-do';
 import { StaffFace, staffName } from '@/app/team/staff-face';
 import { dayInLine, sinceText } from '@/app/team/when';
-import { ActivityRow } from './activity-row.js';
+import { ActivityRow } from '@/app/activity/activity-row';
 import { PersonLine } from './person-line.js';
 
 const W = teamWords;

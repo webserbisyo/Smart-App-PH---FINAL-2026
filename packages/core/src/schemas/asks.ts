@@ -7,6 +7,7 @@ import {
   AskReplyEnum,
   AskStatusEnum,
   AskWayEnum,
+  CashOutWhyEnum,
   DiscountWhyEnum,
   ReturnReasonEnum,
 } from './ask-enums.js';
@@ -15,6 +16,13 @@ import { OwnerAvatarSchema } from './owner-avatar.js';
 import { BoardOrderSchema, OwnerOrderPayloadSchema } from './owner-orders.js';
 import { RETURN_FIELDS, ReturnedItemSchema } from './returns.js';
 import { StaffFaceSchema, StaffLoginInputSchema } from './team.js';
+
+/** What the cash was for in their own words: only, and always, when it is something else. */
+export const CASH_NOTE_MAX = 80;
+export const CashNoteSchema = z.string().trim().min(1).max(CASH_NOTE_MAX).nullable();
+export const noteFits = (move: { why: string; note: string | null }): boolean =>
+  (move.why === 'other') === (move.note !== null);
+export const NOTE_ISSUE = { path: ['note'], message: 'Say what for' };
 
 const about = { orderId: IdSchema, amount: RETURN_FIELDS.amount };
 
@@ -43,12 +51,22 @@ export const AskInputSchema = z.discriminatedUnion('cause', [
       path: ['orderId'],
       message: 'An order or a sale',
     }),
+  // Cash from the drawer (T232), for something else than an order.
+  z
+    .object({
+      cause: z.literal('cash_out'),
+      amount: RETURN_FIELDS.amount,
+      why: CashOutWhyEnum,
+      note: CashNoteSchema,
+    })
+    .strict()
+    .refine(noteFits, NOTE_ISSUE),
 ]);
 export type AskInput = z.infer<typeof AskInputSchema>;
 
 export const AskSchema = z.object({
   id: IdSchema,
-  // Null for a sale that is not an order yet (T231).
+  // Null for a sale that is not an order yet (T231), and for cash from the drawer (T232).
   order: BoardOrderSchema.nullable(),
   cause: AskCauseEnum,
   amount: CentavosSchema,
@@ -63,6 +81,8 @@ export const AskSchema = z.object({
     })
     .nullable()
     .default(null),
+  // Cash from the drawer (T232): what for.
+  take: z.object({ why: CashOutWhyEnum, note: z.string().nullable() }).nullable().default(null),
   // What came back, why, and how the money goes back; for a cancel the reason the customer reads. A sale: its items.
   items: z.array(ReturnedItemSchema),
   why: ReturnReasonEnum.nullable(),
@@ -79,7 +99,7 @@ export const AskSchema = z.object({
       reply: AskReplyEnum.nullable(),
     })
     .nullable(),
-  // Earlier today, by the same person: how often money went back, and how often they asked.
+  // Earlier today, by the same person: how often they let money out this way, and how often they asked.
   earlier: z.object({ gave: z.number().int().min(0), asked: z.number().int().min(0) }),
   // "Give it back later": since when, the customer's number (deleted 30 days after it is settled), and whether it is
   // the mobile number of the order.

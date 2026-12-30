@@ -182,7 +182,16 @@ import {
   type GoesBack,
   type SaleNow,
 } from './asks';
-import { createTeamMock, logOrderChange, logPause, logTeam, sampleLog, watchMenu } from './team';
+import { createDrawersMock, sampleDrawers } from './drawers';
+import {
+  createTeamMock,
+  linesOf,
+  logOrderChange,
+  logPause,
+  logTeam,
+  sampleLog,
+  watchMenu,
+} from './team';
 import { createBoardMock } from './board';
 import {
   createDiscountsMock,
@@ -544,6 +553,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     sampleLog(fresh, now());
     sampleAsks(fresh, now(), scenario());
     sampleDiscounts(fresh);
+    sampleDrawers(fresh, now());
     state.shops.set(slug, fresh);
     return fresh;
   }
@@ -829,6 +839,21 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     now: () => now(),
     fail,
     ownerOrder: (s, o) => ownerOrder(s, o),
+  });
+
+  // The cash drawer (T232).
+  const visitFrom = now().toISOString();
+  const drawersMock = createDrawersMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    requireShop: (slug) => requireShop(slug),
+    tier: (slug) => settingsMock.tierNow(slug),
+    lines: (s) => linesOf(s, visitFrom, now().toISOString()),
+    mayGo: asksMock.mayGo,
+    takeYes: asksMock.takeCashYes,
+    empty: () => scenario().empty,
+    now: () => now(),
+    fail,
   });
 
   // The kitchen and packing screen (T228).
@@ -3947,6 +3972,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerHome: homeMock.adapter,
     ownerTeam: { ...teamMock, ...peopleMock.adapter },
     ownerAsks: asksMock.adapter,
+    ownerDrawers: drawersMock,
     ownerBoard: boardMock,
     staffDoor: peopleMock.door,
     ownerEditor: editorMock.adapter,

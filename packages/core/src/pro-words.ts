@@ -79,6 +79,17 @@ export const proWords = {
       where: 'Team, Jobs',
       open: 'Set the limit',
     },
+    drawers: {
+      name: 'Cash drawers',
+      line: 'Know if the cash is right, every shift',
+      points: [
+        'Count at the start and at the end, by tapping the bills',
+        'The cashier never sees what it should be, so a guess can’t hide it',
+        'You see exact, short or extra, and who took cash out for what',
+      ],
+      where: 'Team, Drawers',
+      open: 'Open Drawers',
+    },
     activity: {
       name: 'Activity',
       line: 'Who did what, with every peso that went out',

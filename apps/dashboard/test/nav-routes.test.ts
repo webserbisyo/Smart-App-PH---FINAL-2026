@@ -21,6 +21,9 @@ const SPEC_ROUTES = [
   '/messages/$orderId',
   '/team',
   '/team/activity',
+  '/team/drawers',
+  '/team/jobs',
+  '/drawer',
   '/kitchen',
   '/more',
   '/catalog',
@@ -71,7 +74,10 @@ describe('dashboard routes', () => {
       'orders',
       'messages',
       'members',
+      // My drawer (T232): only in a cashier's menu.
+      'drawer',
     ]);
+    expect(NAV.filter((item) => 'job' in item).map((item) => item.id)).toEqual(['drawer']);
     expect(NAV.filter((item) => item.placement === 'more').map((item) => item.id)).toEqual([
       'catalog',
       'team',
@@ -80,8 +86,8 @@ describe('dashboard routes', () => {
     ]);
   });
 
-  it('marks Team as a page of Pro, so a Starter shop never sees it in the menu (T226)', () => {
-    expect(NAV.filter((item) => 'pro' in item).map((item) => item.id)).toEqual(['team']);
+  it('marks Team and My drawer as pages of Pro, so a Starter shop never sees them in the menu (T226)', () => {
+    expect(NAV.filter((item) => 'pro' in item).map((item) => item.id)).toEqual(['drawer', 'team']);
   });
 
   it('sends /insights to the trends on Home while Insights is hidden (T69)', () => {

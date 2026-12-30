@@ -24,6 +24,7 @@ import {
   type SetDiscountInput,
   type ShopKind,
 } from '@smartapp/core';
+import { askOrder } from './asks';
 import { paymentsOf } from './order-payments';
 import { givenOn, paidOf, prizeOff, savePaid, type OrderRecord, type ShopState } from './state';
 import { mockActor } from './team-browser';
@@ -266,7 +267,7 @@ export function sampleDiscounts(s: ShopState): void {
       o.receipt.totals.discount === 0 &&
       o.receipt.returnedAmount === 0 &&
       !o.payments &&
-      !s.asks?.some((a) => a.input.orderId === o.id),
+      !s.asks?.some((a) => askOrder(a) === o.id),
   );
   const [first, second] = plain.sort((a, b) =>
     b.receipt.placedAt.localeCompare(a.receipt.placedAt),

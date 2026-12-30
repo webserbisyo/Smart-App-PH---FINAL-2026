@@ -250,7 +250,13 @@ export class OfflineSalesService {
       at: placed,
       ...(await this.actors.onOrder()),
     });
-    await this.money.taken({ orderId: order.id, method: 'cash', amount: totals.total, at: placed });
+    await this.money.taken({
+      orderId: order.id,
+      method: 'cash',
+      amount: totals.total,
+      at: placed,
+      offline: true,
+    });
     if (who.memberId) await this.subscriptions.linkMemberPhones(order.id, who.memberId);
     // Handed over at the counter: Completed at the sale time, the stamp counted in the sale's own period.
     await this.steps.completeAtCounter(order.id, placed, {

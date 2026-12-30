@@ -30,7 +30,11 @@ import { MessagesSearchSchema } from '../features/messages/search.js';
 import { NewsComposeSearchSchema } from '../features/members/news-search.js';
 import { MembersSearchSchema } from '../features/members/search.js';
 import { NewOrderSearchSchema, OrdersSearchSchema } from '../features/orders/search.js';
-import { ActivitySearchSchema, TeamSearchSchema } from '../features/team/search.js';
+import {
+  ActivitySearchSchema,
+  DrawersSearchSchema,
+  TeamSearchSchema,
+} from '../features/team/search.js';
 import { AdminPaymentsSearchSchema, AdminShopsSearchSchema } from '../features/admin/search.js';
 import { requireAdmin, requireSecondStepOwed } from './admin.js';
 import { NotFoundPage } from './not-found.js';
@@ -174,6 +178,14 @@ const TeamPeopleScreen = lazyRouteComponent(
 const TeamJobsScreen = lazyRouteComponent(
   () => import('../features/team/screens/jobs.js'),
   'TeamJobsScreen',
+);
+const TeamDrawersScreen = lazyRouteComponent(
+  () => import('../features/team/screens/drawers.js'),
+  'TeamDrawersScreen',
+);
+const DrawerScreen = lazyRouteComponent(
+  () => import('../features/drawer/screen.js'),
+  'DrawerScreen',
 );
 const TeamActivityScreen = lazyRouteComponent(
   () => import('../features/team/screens/activity.js'),
@@ -584,6 +596,19 @@ const teamActivityRoute = createRoute({
   component: TeamActivityScreen,
   staticData: fromYourShop(() => words.nav.team),
 });
+const teamDrawersRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/team/drawers',
+  validateSearch: DrawersSearchSchema,
+  component: TeamDrawersScreen,
+  staticData: fromYourShop(() => words.nav.team),
+});
+// My drawer (T232): whoever takes the cash counts it here.
+const drawerRoute = shellPage(
+  '/drawer',
+  DrawerScreen,
+  page(() => words.nav.drawer),
+);
 const teamJobsRoute = shellPage(
   '/team/jobs',
   TeamJobsScreen,
@@ -847,6 +872,8 @@ const baseRoutes = [
     messagesRoute.addChildren([messageRoute]),
     teamRoute,
     teamActivityRoute,
+    teamDrawersRoute,
+    drawerRoute,
     teamJobsRoute,
     moreRoute,
     catalogRoute,

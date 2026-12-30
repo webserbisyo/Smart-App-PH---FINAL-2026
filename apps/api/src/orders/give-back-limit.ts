@@ -12,8 +12,9 @@ import { shopSettings } from '../db/generated/schema.js';
 
 /**
  * How much money a cashier may hand back alone (T227): the amounts of the limit the owner picked, each time and in
- * one Manila day. Pesos off an order (T231) count the same; a senior or PWD discount is the law and never does. More than that needs a yes (T230), and money that went with a yes does not use up the day. Checked
- * before the money moves, in the same transaction, with the person's row held: two taps at once never go over.
+ * one Manila day. Pesos off an order (T231) and cash from the drawer (T232) count the same; a senior or PWD discount is
+ * the law and never does. More than that needs a yes (T230), and money that went with a yes does not use up the day.
+ * Checked before the money moves, in the same transaction, with the person's row held: two taps at once never go over.
  */
 @Injectable()
 export class GiveBackLimit {
@@ -23,7 +24,7 @@ export class GiveBackLimit {
     const person = this.db.staff;
     if (person?.role !== 'cashier' || amount <= 0) return;
     await this.db.tx.execute(
-      sql`select 1 from public.staff where tenant_id = ${this.db.shopId}::uuid and id = ${person.id}::uuid for update`,
+      sql`select 1 from public.staff where tenant_id = ${this.db.shopId}::uuid and id = ${person.id}::uuid for no key update`,
     );
     const { limit, givenAlone } = await this.now(now);
     if (!mayGiveBack(person.role, limit, amount, givenAlone)) {
@@ -31,7 +32,7 @@ export class GiveBackLimit {
     }
   }
 
-  /** The owner's limit, and what this person already gave back or took off today without a yes. */
+  /** The owner's limit, and what this person already gave back, took off or took out today without a yes. */
   async now(now = new Date()): Promise<GiveBackLimitNow> {
     const [settings] = await this.db.tx
       .select({ limit: shopSettings.cashierLimit })
@@ -51,6 +52,10 @@ export class GiveBackLimit {
             where d.tenant_id = ${this.db.shopId}::uuid and d.staff_id = ${person.id}::uuid and d.kind = 'pesos'
               and d.ask_id is null and d.ended_at is null and d.at >= today.start
               and o.status not in ('cancelled', 'expired')
+          )::integer + (
+            select coalesce(sum(m.amount), 0) from public.cash_moves m, today
+            where m.tenant_id = ${this.db.shopId}::uuid and m.staff_id = ${person.id}::uuid and m.kind = 'out'
+              and m.ask_id is null and m.at >= today.start
           )::integer as amount`)
       : null;
     return GiveBackLimitSchema.parse({

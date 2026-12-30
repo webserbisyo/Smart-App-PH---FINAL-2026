@@ -20,7 +20,15 @@ import { z } from 'zod';
 import { Db } from '../../src/db/db.service.js';
 import { PackSigner } from '../../src/offline/pack-signer.js';
 import { payloadHashOf } from '../../src/offline/offline-sales.service.js';
-import { admin, integrationApp, liveShop, makeAccount, signedIn, uniqueEmail } from './support.js';
+import {
+  admin,
+  integrationApp,
+  liveShop,
+  makeAccount,
+  putOnPro,
+  signedIn,
+  uniqueEmail,
+} from './support.js';
 
 const RowSchema = z.object({
   order_no: z.number(),
@@ -208,6 +216,21 @@ describe('offline sales upload (T178)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('its cash goes in the open drawer, unless that was opened after the sale (T232)', async () => {
+    const s = await armedShop('ofs-drawer');
+    await putOnPro(app, s.shopId);
+    await s.agent.post('/owner/drawer').send({ opening: 10_000 }).expect(200);
+    const drawerOf = async (createdAt: Date) => {
+      const { orderId } = await answer(s, saleOf(s, { createdAt }));
+      const rows = await asAdmin(
+        sql`select shift_id is not null as inside from public.order_payments where order_id = ${orderId}::uuid`,
+      );
+      return rows.rows[0]?.['inside'];
+    };
+    expect(await drawerOf(new Date(Date.now() - 20 * 60_000))).toBe(false);
+    expect(await drawerOf(new Date(Date.now() + 1000))).toBe(true);
   });
 
   it('makes a completed, paid, seen walk-in at the phone price (one order, one count, A1)', async () => {

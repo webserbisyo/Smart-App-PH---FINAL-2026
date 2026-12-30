@@ -5,6 +5,8 @@ import {
   AskReplyEnum,
   AskStatusEnum,
   CardKindEnum,
+  CashInWhyEnum,
+  CashOutWhyEnum,
   DiscountWhyEnum,
   ReturnReasonEnum,
 } from './ask-enums.js';
@@ -98,7 +100,7 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     ...line,
     kind: z.literal('asked'),
     cause: AskCauseEnum.default('returned'),
-    // Null for pesos off a sale that never became an order (T231).
+    // Null for pesos off a sale that never became an order (T231), and for cash from the drawer (T232).
     order: onOrder.nullable(),
     amount: CentavosSchema,
     status: AskStatusEnum,
@@ -122,6 +124,31 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     kind: z.literal('discount_off'),
     order: onOrder,
     amount: CentavosSchema,
+  }),
+  // The cash drawer (T232): `amount` is what was inside at the start.
+  z.object({ ...line, kind: z.literal('drawer_opened'), amount: CentavosSchema }),
+  // Whose drawer it was, what should have been inside and what was. `counted` is null when nobody counted it.
+  z.object({
+    ...line,
+    kind: z.literal('drawer_closed'),
+    whose: ActorSchema,
+    shouldBe: z.number().int(),
+    counted: CentavosSchema.nullable(),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('cash_out'),
+    amount: CentavosSchema,
+    why: CashOutWhyEnum,
+    note: z.string().nullable(),
+    yes,
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('cash_in'),
+    amount: CentavosSchema,
+    why: CashInWhyEnum,
+    note: z.string().nullable(),
   }),
   z.object({
     ...line,
@@ -218,7 +245,7 @@ export const ActivityPageSchema = z.object({
 });
 export type ActivityPage = z.infer<typeof ActivityPageSchema>;
 
-/** One person's part of today: money they let out, discounts too (T231), and stamps they gave by hand. */
+/** One person's part of today: money they let out (discounts and cash from the drawer too), and stamps by hand. */
 export const ActivityPersonSchema = z.object({
   by: ActorSchema,
   out: CentavosSchema,
@@ -237,6 +264,9 @@ export const ActivityTodaySchema = z.object({
   // T231: what was given off at the counter on orders that were not cancelled.
   discounts: CentavosSchema.default(0),
   discountsTimes: z.number().int().min(0).default(0),
+  // T232: cash that was spent from the drawer. The safe and change are still the shop's money.
+  cashOut: CentavosSchema.default(0),
+  cashOutTimes: z.number().int().min(0).default(0),
   // The owner first, then the team (T227): the faces above the list. Our support only when they did something.
   people: z.array(ActivityPersonSchema),
 });

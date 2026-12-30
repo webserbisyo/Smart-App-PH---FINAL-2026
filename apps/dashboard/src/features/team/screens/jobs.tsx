@@ -8,6 +8,7 @@ import {
   PlusIcon,
   ReceiptTextIcon,
   UsersIcon,
+  WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -55,12 +56,13 @@ const LIMIT_GOOD: CashierLimit = 'small';
 const ONLY_BOARD = [{ path: JOB_HOME.kitchen, icon: LayoutListIcon, label: W.onlyBoard }] as const;
 
 // The pages a menu can show; each job sees those it may open, its first page first.
-const MENU: readonly { path: string; icon: LucideIcon; label: string }[] = [
+const MENU: readonly { path: string; icon: LucideIcon; label: string; only?: StaffJob }[] = [
   { path: '/', icon: HouseIcon, label: words.nav.home },
   { path: '/orders/new', icon: PlusIcon, label: words.nav.newOrder },
   { path: '/orders', icon: ReceiptTextIcon, label: words.nav.orders },
   { path: '/messages', icon: MessageCircleIcon, label: words.nav.messages },
   { path: '/members', icon: UsersIcon, label: words.nav.members },
+  { path: '/drawer', icon: WalletIcon, label: words.nav.drawer, only: 'cashier' },
   { path: '/team/activity', icon: IdCardIcon, label: words.nav.team },
 ];
 
@@ -130,7 +132,7 @@ function JobCard({
   const Icon = JOB_ICONS[kind][job];
   const text = jobText(job, kind);
   const first = JOB_HOME[job];
-  const own = MENU.filter((m) => mayOpen(job, m.path)).sort(
+  const own = MENU.filter((m) => mayOpen(job, m.path) && (!m.only || m.only === job)).sort(
     (a, b) => Number(b.path === first) - Number(a.path === first),
   );
   const menu = own.length > 0 ? own : ONLY_BOARD;

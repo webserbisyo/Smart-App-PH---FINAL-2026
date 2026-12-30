@@ -40,6 +40,7 @@ import {
   type StaffFaceData,
 } from '@smartapp/core';
 import type { OwnerAsksAdapter } from '../adapters/types';
+import { cashTakenAlone, cashTakenTimes, type DrawersMockDeps } from './drawers';
 import { standing, takenAlone, type DiscountsMockDeps, type NewGiven } from './discounts';
 import { addGiveBack, paymentsOf } from './order-payments';
 import type { MockScenario } from './scenario-state';
@@ -89,6 +90,12 @@ export interface ReturnRecord {
   why: ReturnReason;
 }
 
+type OrderInput = Exclude<AskInput, { cause: 'cash_out' }>;
+
+/** The order a question is about; none for a sale that is not one yet (T231), or cash from the drawer (T232). */
+export const askOrder = (a: Pick<AskRecord, 'input'>): string | null =>
+  a.input.cause === 'cash_out' ? null : a.input.orderId;
+
 const statusOf = (a: AskRecord, now: Date) =>
   askStatus({ ...a, answeredAt: a.answer?.at ?? null }, now);
 
@@ -130,8 +137,9 @@ export function itemsOf(
 
 export function promisesOf(s: ShopState, o: OrderRecord): MoneyPromise[] {
   return (s.asks ?? []).flatMap((a) =>
-    a.input.orderId === o.id &&
+    a.input.cause !== 'cash_out' &&
     a.input.cause !== 'discount' &&
+    a.input.orderId === o.id &&
     a.promisedAt !== null &&
     a.state === 'waiting'
       ? [
@@ -151,7 +159,7 @@ export function promisesOf(s: ShopState, o: OrderRecord): MoneyPromise[] {
 
 /** The question at the counter about this order right now. */
 export const openAskOf = (s: ShopState, o: OrderRecord, now: Date): AskRecord | undefined =>
-  s.asks?.find((a) => a.input.orderId === o.id && ['waiting', 'yes'].includes(statusOf(a, now)));
+  s.asks?.find((a) => askOrder(a) === o.id && ['waiting', 'yes'].includes(statusOf(a, now)));
 
 export interface AsksMockDeps {
   run: <T>(area: 'orders', fn: () => T) => Promise<T>;
@@ -189,6 +197,7 @@ export interface AsksMock {
   /** Refuses what a cashier may not give back alone, as the API does. */
   mayGo: (s: ShopState, slug: string, amount: number) => void;
   takeYes: DiscountsMockDeps['takeYes'];
+  takeCashYes: DrawersMockDeps['takeYes'];
   peekFrom: DiscountsMockDeps['peekFrom'];
   /** The sale the yes was for is an order now. */
   becameOrder: (s: ShopState, askId: string, orderId: string) => void;
@@ -197,7 +206,7 @@ export interface AsksMock {
 let nextId = 0;
 
 /** The change itself: its request key only stops a double tap, and the strict schemas refuse it. */
-const withoutKey = (input: object): unknown =>
+export const withoutKey = (input: object): unknown =>
   Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'requestKey'));
 
 export const actorFace = (person: StaffFaceData): Actor =>
@@ -219,7 +228,10 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
           p.by.person.id === staffId &&
           manilaDate(p.at) === today,
       )
-      .reduce((n, p) => n + p.amount, takenAlone(s, staffId, deps.now()));
+      .reduce(
+        (n, p) => n + p.amount,
+        takenAlone(s, staffId, deps.now()) + cashTakenAlone(s, staffId, deps.now()),
+      );
   }
 
   const cashier = (): StaffFaceData | null => {
@@ -237,7 +249,7 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
     s.orders.find((o) => o.id === id) ?? deps.fail('not_found', 404);
 
   /** Whether the act is possible on this order right now, for exactly this money. */
-  function check(s: ShopState, o: OrderRecord, input: AskInput, except?: AskRecord): void {
+  function check(s: ShopState, o: OrderRecord, input: OrderInput, except?: AskRecord): void {
     const { receipt: r } = o;
     if (input.cause === 'discount') {
       const block = editBlock(r);
@@ -327,7 +339,8 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       ).length;
 
   function shown(s: ShopState, a: AskRecord): Ask {
-    const o = a.input.orderId === null ? null : orderOf(s, a.input.orderId);
+    const orderId = askOrder(a);
+    const o = orderId === null ? null : orderOf(s, orderId);
     const start = manilaDate(deps.now());
     const { input } = a;
     const phone = a.sendTo ? normalisePhPhone(a.sendTo) : null;
@@ -341,6 +354,7 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
         input.cause === 'discount' && a.off
           ? { from: a.off.from, why: input.why, member: a.off.member }
           : null,
+      take: input.cause === 'cash_out' ? { why: input.why, note: input.note } : null,
       items: o && input.cause === 'returned' ? itemsOf(s, o, input.picks) : (a.off?.items ?? []),
       why: input.cause === 'returned' ? input.why : null,
       method: input.cause === 'returned' ? input.method : null,
@@ -350,7 +364,12 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       status: statusOf(a, deps.now()),
       answer: a.answer,
       earlier: {
-        gave: input.cause === 'discount' ? offBefore(s, a, start) : gaveBefore(s, a, start),
+        gave:
+          input.cause === 'discount'
+            ? offBefore(s, a, start)
+            : input.cause === 'cash_out'
+              ? cashTakenTimes(s, a.by.id, start)
+              : gaveBefore(s, a, start),
         asked: (s.asks ?? []).filter(
           (b) => b.by.id === a.by.id && b.askedAt < a.askedAt && manilaDate(b.askedAt) === start,
         ).length,
@@ -383,7 +402,11 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       by: boss,
       at: iso(),
       way: 'login',
-      reply: no ? (a.input.cause === 'discount' ? 'call_me' : 'was_used') : null,
+      reply: no
+        ? askOrder(a) === null || a.input.cause === 'discount'
+          ? 'call_me'
+          : 'was_used'
+        : null,
     };
   }
 
@@ -432,9 +455,10 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       if (status === 'promised' && yes) deps.fail('invalid_transition', 409);
       a.state = yes ? 'yes' : 'no';
       a.answer = { by, at: iso(), way, reply: yes ? null : reply };
-      if (status === 'promised' && a.input.orderId !== null)
+      const orderId = askOrder(a);
+      if (status === 'promised' && orderId !== null)
         tell(
-          orderOf(s, a.input.orderId),
+          orderOf(s, orderId),
           `${a.id}-refused`,
           customerMoneyWords.refused(formatPeso(a.input.amount)),
         );
@@ -447,13 +471,26 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
    * person's sale. Answers what the items of a discount cost now.
    */
   function room(s: ShopState, input: AskInput, me: StaffFaceData): AskRecord['off'] {
+    // My older question of the same kind that no order holds.
+    const endLoose = () => {
+      for (const a of s.asks ?? [])
+        if (
+          askOrder(a) === null &&
+          a.input.cause === input.cause &&
+          a.by.id === me.id &&
+          a.state === 'waiting'
+        )
+          a.state = 'stopped';
+    };
+    if (input.cause === 'cash_out') {
+      endLoose();
+      return undefined;
+    }
     if (input.orderId === null) {
       if (input.cause !== 'discount' || !input.sale) return deps.fail('invalid_input', 422);
       const sale = deps.saleNow(s, input.sale);
       if (sale.items.length === 0 || input.amount > sale.left) deps.fail('invalid_input', 422);
-      for (const a of s.asks ?? [])
-        if (a.input.orderId === null && a.by.id === me.id && a.state === 'waiting')
-          a.state = 'stopped';
+      endLoose();
       return { from: sale.left, items: sale.items, member: sale.member };
     }
     const o = orderOf(s, input.orderId);
@@ -539,7 +576,11 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
         if (!phone.ok) return deps.fail('invalid_input', 422);
         if (a.state !== 'waiting' || a.promisedAt !== null) return shown(s, a);
         // Change of a smaller order just stays owed on the order, and a discount is no money to send.
-        if (a.input.cause === 'smaller_order' || a.input.cause === 'discount')
+        if (
+          a.input.cause === 'smaller_order' ||
+          a.input.cause === 'discount' ||
+          a.input.cause === 'cash_out'
+        )
           return deps.fail('invalid_transition', 409);
         const o = orderOf(s, a.input.orderId);
         check(s, o, a.input);
@@ -553,8 +594,9 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
     use: ({ id }) =>
       at(({ s, find }) => {
         const a = find(id);
-        // A sale's yes is used by the order it becomes (New order), never by itself.
-        if (a.input.orderId === null) return deps.fail('invalid_transition', 409);
+        // A sale's yes is used by the order it becomes (New order), and one for cash by taking it.
+        if (a.input.cause === 'cash_out' || a.input.orderId === null)
+          return deps.fail('invalid_transition', 409);
         if (statusOf(a, deps.now()) !== 'yes') deps.fail('ask_ended', 409);
         const o = orderOf(s, a.input.orderId);
         check(s, o, a.input);
@@ -576,7 +618,12 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       return at(({ s, find }) => {
         const a = find(id);
         if (by.role === 'cashier') deps.fail('not_allowed', 403);
-        if (statusOf(a, deps.now()) !== 'promised' || a.input.orderId === null) return shown(s, a);
+        if (
+          statusOf(a, deps.now()) !== 'promised' ||
+          a.input.cause === 'cash_out' ||
+          a.input.orderId === null
+        )
+          return shown(s, a);
         const o = orderOf(s, a.input.orderId);
         const yes = actorFace(by);
         if (a.input.cause === 'returned') {
@@ -636,6 +683,23 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       a.usedAt = iso();
       return { by: actorFace(a.answer.by), from: a.off.from };
     },
+    takeCashYes: (s, { askId, amount, why, note }) => {
+      const a = s.asks?.find((x) => x.id === askId);
+      const me = mockActor();
+      if (
+        a?.input.cause !== 'cash_out' ||
+        !a.answer ||
+        me.kind !== 'staff' ||
+        a.by.id !== me.person.id ||
+        a.input.amount !== amount ||
+        a.input.why !== why ||
+        a.input.note !== note ||
+        statusOf(a, deps.now()) !== 'yes'
+      )
+        return deps.fail('ask_ended', 409);
+      a.usedAt = iso();
+      return actorFace(a.answer.by);
+    },
   };
 }
 
@@ -676,7 +740,7 @@ export function sampleAsks(s: ShopState, now: Date, scenario: MockScenario): voi
   };
   const doneAt = (o: OrderRecord) => o.receipt.events.at(-1)?.at ?? o.receipt.placedAt;
   const record = (input: AskInput, askedAt: string): AskRecord => ({
-    id: `ask-sample-${input.orderId}`,
+    id: `ask-sample-${askOrder({ input }) ?? input.cause}`,
     input,
     by: asker,
     askedAt,

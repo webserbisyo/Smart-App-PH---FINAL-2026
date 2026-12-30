@@ -90,7 +90,7 @@ export const asks = pgTable(
   (table) => [
     check(
       'asks_about',
-      sql`((cause = 'returned'::text) = (return_id IS NOT NULL)) AND ((cause = 'returned'::text) = (method IS NOT NULL)) AND ((cause = 'cancelled'::text) = (reason IS NOT NULL)) AND ((cause = 'discount'::text) = (why IS NOT NULL))`,
+      sql`((cause = 'returned'::text) = (return_id IS NOT NULL)) AND ((cause = 'returned'::text) = (method IS NOT NULL)) AND (((cause = 'cancelled'::text) OR ((cause = 'cash_out'::text) AND (why = 'other'::text))) = (reason IS NOT NULL)) AND ((cause = ANY (ARRAY['discount'::text, 'cash_out'::text])) = (why IS NOT NULL))`,
     ),
     check('asks_amount_check', sql`amount > 0`),
     check(
@@ -99,11 +99,11 @@ export const asks = pgTable(
     ),
     check(
       'asks_basket',
-      sql`((cause = 'discount'::text) = (basket_total IS NOT NULL)) AND ((basket_total IS NULL) OR (basket_total >= amount)) AND ((member_id IS NULL) OR (cause = 'discount'::text)) AND ((order_id IS NOT NULL) OR ((cause = 'discount'::text) AND (used_at IS NULL)))`,
+      sql`((cause = 'discount'::text) = (basket_total IS NOT NULL)) AND ((basket_total IS NULL) OR (basket_total >= amount)) AND ((member_id IS NULL) OR (cause = 'discount'::text)) AND ((cause <> 'cash_out'::text) OR (order_id IS NULL)) AND ((order_id IS NOT NULL) OR (cause = 'cash_out'::text) OR ((cause = 'discount'::text) AND (used_at IS NULL)))`,
     ),
     check(
       'asks_cause_check',
-      sql`cause = ANY (ARRAY['returned'::text, 'smaller_order'::text, 'cancelled'::text, 'discount'::text])`,
+      sql`cause = ANY (ARRAY['returned'::text, 'smaller_order'::text, 'cancelled'::text, 'discount'::text, 'cash_out'::text])`,
     ),
     check(
       'asks_method_check',
@@ -128,7 +128,7 @@ export const asks = pgTable(
     check('asks_way_check', sql`way = ANY (ARRAY['login'::text, 'pin'::text])`),
     check(
       'asks_why_check',
-      sql`why = ANY (ARRAY['suki'::text, 'many'::text, 'flaw'::text, 'sorry'::text])`,
+      sql`((cause = 'discount'::text) AND (why = ANY (ARRAY['suki'::text, 'many'::text, 'flaw'::text, 'sorry'::text]))) OR ((cause = 'cash_out'::text) AND (why = ANY (ARRAY['supplies'::text, 'rider'::text, 'change'::text, 'safe'::text, 'staff'::text, 'other'::text]))) OR ((cause <> ALL (ARRAY['discount'::text, 'cash_out'::text])) AND (why IS NULL))`,
     ),
     foreignKey({
       columns: [table.answeredBy, table.tenantId],
@@ -179,8 +179,8 @@ export const asks = pgTable(
     unique('asks_id_return_id_key').on(table.id, table.returnId),
     unique('asks_order_id_id_key').on(table.id, table.orderId),
     unique('asks_tenant_id_id_key').on(table.id, table.tenantId),
-    uniqueIndex('asks_one_waiting_basket')
-      .using('btree', table.askedBy.asc().nullsLast())
+    uniqueIndex('asks_one_waiting_loose')
+      .using('btree', table.askedBy.asc().nullsLast(), table.cause.asc().nullsLast())
       .where(sql`((state = 'waiting'::text) AND (order_id IS NULL))`),
     uniqueIndex('asks_one_waiting')
       .using('btree', table.orderId.asc().nullsLast())
@@ -325,6 +325,141 @@ export const billingMessages = pgTable(
       table.tenantId.asc().nullsLast(),
       table.createdAt.asc().nullsLast(),
     ),
+  ],
+);
+
+export const cashMoves = pgTable(
+  'cash_moves',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    shiftId: uuid('shift_id').notNull(),
+    kind: text().notNull(),
+    why: text().notNull(),
+    note: text(),
+    amount: integer().notNull(),
+    staffId: uuid('staff_id').notNull(),
+    at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    askId: uuid('ask_id'),
+  },
+  (table) => [
+    check('cash_moves_amount_check', sql`amount > 0`),
+    check('cash_moves_note_check', sql`(char_length(note) >= 1) AND (char_length(note) <= 80)`),
+    check('cash_moves_note', sql`(why = 'other'::text) = (note IS NOT NULL)`),
+    check(
+      'cash_moves_why',
+      sql`((kind = 'out'::text) AND (why = ANY (ARRAY['supplies'::text, 'rider'::text, 'change'::text, 'safe'::text, 'staff'::text, 'other'::text]))) OR ((kind = 'in'::text) AND (why = ANY (ARRAY['float'::text, 'change'::text, 'unused'::text, 'other'::text])))`,
+    ),
+    check('cash_moves_yes', sql`(ask_id IS NULL) OR (kind = 'out'::text)`),
+    foreignKey({
+      columns: [table.askId, table.tenantId],
+      foreignColumns: [asks.id, asks.tenantId],
+      name: 'cash_moves_tenant_id_ask_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.shiftId, table.tenantId],
+      foreignColumns: [cashShifts.id, cashShifts.tenantId],
+      name: 'cash_moves_tenant_id_shift_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'cash_moves_tenant_id_staff_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'cash_moves_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('cash_moves_shift').using(
+      'btree',
+      table.shiftId.asc().nullsLast(),
+      table.at.asc().nullsLast(),
+    ),
+    index('cash_moves_staff').using(
+      'btree',
+      table.staffId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
+    ),
+    index('cash_moves_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
+    ),
+    unique('cash_moves_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('cash_moves_ask')
+      .using('btree', table.askId.asc().nullsLast())
+      .where(sql`(ask_id IS NOT NULL)`),
+  ],
+);
+
+export const cashShifts = pgTable(
+  'cash_shifts',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    openedBy: uuid('opened_by').notNull(),
+    openedAt: timestamp('opened_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    opening: integer().notNull(),
+    firstCount: integer('first_count'),
+    counted: integer(),
+    closedBy: uuid('closed_by'),
+    closedAt: timestamp('closed_at', { withTimezone: true, mode: 'string' }),
+    lookedBy: uuid('looked_by'),
+    lookedAt: timestamp('looked_at', { withTimezone: true, mode: 'string' }),
+  },
+  (table) => [
+    check(
+      'cash_shifts_closed',
+      sql`((closed_at IS NULL) = (closed_by IS NULL)) AND (closed_at >= opened_at) AND ((counted IS NULL) OR (closed_at IS NOT NULL))`,
+    ),
+    check('cash_shifts_counted_check', sql`counted >= 0`),
+    check('cash_shifts_first_count_check', sql`first_count >= 0`),
+    check(
+      'cash_shifts_looked',
+      sql`((looked_at IS NULL) = (looked_by IS NULL)) AND ((looked_at IS NULL) OR (closed_at IS NOT NULL)) AND (looked_by <> opened_by)`,
+    ),
+    check('cash_shifts_opening_check', sql`opening >= 0`),
+    foreignKey({
+      columns: [table.closedBy, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'cash_shifts_tenant_id_closed_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.lookedBy, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'cash_shifts_tenant_id_looked_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.openedBy, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'cash_shifts_tenant_id_opened_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'cash_shifts_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('cash_shifts_closed_by')
+      .using('btree', table.closedBy.asc().nullsLast())
+      .where(sql`(closed_by IS NOT NULL)`),
+    index('cash_shifts_looked_by')
+      .using('btree', table.lookedBy.asc().nullsLast())
+      .where(sql`(looked_by IS NOT NULL)`),
+    index('cash_shifts_opened_by').using(
+      'btree',
+      table.openedBy.asc().nullsLast(),
+      table.openedAt.desc().nullsFirst(),
+    ),
+    index('cash_shifts_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.openedAt.desc().nullsFirst(),
+    ),
+    unique('cash_shifts_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('cash_shifts_one_open')
+      .using('btree', table.tenantId.asc().nullsLast())
+      .where(sql`(closed_at IS NULL)`),
   ],
 );
 
@@ -1826,6 +1961,7 @@ export const orderPayments = pgTable(
     at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     returnId: uuid('return_id'),
     askId: uuid('ask_id'),
+    shiftId: uuid('shift_id'),
   },
   (table) => [
     check('order_payments_amount_check', sql`amount > 0`),
@@ -1848,6 +1984,10 @@ export const orderPayments = pgTable(
     check(
       'order_payments_return',
       sql`(NOT (cause IS DISTINCT FROM 'returned'::text)) = (return_id IS NOT NULL)`,
+    ),
+    check(
+      'order_payments_shift_cash',
+      sql`(shift_id IS NULL) OR (method = ANY (ARRAY['cash'::text, 'cod'::text]))`,
     ),
     check(
       'order_payments_transfer',
@@ -1885,6 +2025,11 @@ export const orderPayments = pgTable(
       name: 'order_payments_tenant_id_proof_id_fkey',
     }).onDelete('set null'),
     foreignKey({
+      columns: [table.shiftId, table.tenantId],
+      foreignColumns: [cashShifts.id, cashShifts.tenantId],
+      name: 'order_payments_shift_fk',
+    }),
+    foreignKey({
       columns: [table.staffId, table.tenantId],
       foreignColumns: [staff.id, staff.tenantId],
       name: 'order_payments_tenant_id_staff_id_fkey',
@@ -1905,6 +2050,9 @@ export const orderPayments = pgTable(
       table.orderId.asc().nullsLast(),
       table.at.asc().nullsLast(),
     ),
+    index('order_payments_shift')
+      .using('btree', table.shiftId.asc().nullsLast())
+      .where(sql`(shift_id IS NOT NULL)`),
     index('order_payments_staff')
       .using('btree', table.staffId.asc().nullsLast())
       .where(sql`(staff_id IS NOT NULL)`),

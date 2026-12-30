@@ -13,6 +13,6 @@ import { StaffFaces } from './staff-faces.js';
   imports: [PushModule],
   controllers: [ActivityController],
   providers: [Actors, ShopLog, StaffFaces, ActivityReader, ActivityJobs],
-  exports: [Actors, ShopLog, StaffFaces],
+  exports: [Actors, ShopLog, StaffFaces, ActivityReader],
 })
 export class ActivityModule {}

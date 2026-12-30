@@ -10,9 +10,10 @@ import {
   SettingsIcon,
   UsersIcon,
   UtensilsIcon,
+  WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { CatalogIcon } from '@smartapp/core';
+import type { CatalogIcon, StaffRole } from '@smartapp/core';
 
 export const NAV_PLACEMENTS = ['dock', 'more'] as const;
 export type NavPlacement = (typeof NAV_PLACEMENTS)[number];
@@ -24,6 +25,7 @@ export type NavWordKey =
   | 'catalog'
   | 'members'
   | 'team'
+  | 'drawer'
   | 'editor'
   | 'insights'
   | 'settings';
@@ -48,6 +50,16 @@ export const NAV = [
     placement: 'dock',
   },
   { id: 'members', path: '/members', icon: UsersIcon, words: 'members', placement: 'dock' },
+  // My drawer (T232), for the job that sits at the counter; the owner and a manager find it in Team.
+  {
+    id: 'drawer',
+    path: '/drawer',
+    icon: WalletIcon,
+    words: 'drawer',
+    placement: 'dock',
+    pro: true,
+    job: 'cashier',
+  },
   { id: 'catalog', path: '/catalog', icon: 'catalog', words: 'catalog', placement: 'more' },
   // Team (T226): what was done in the shop and by whom, only for shops on Pro.
   { id: 'team', path: '/team', icon: IdCardIcon, words: 'team', placement: 'more', pro: true },
@@ -78,6 +90,8 @@ export const NAV = [
   placement: NavPlacement;
   featured?: boolean;
   pro?: boolean;
+  // Only in this job's menu.
+  job?: StaffRole;
 }[];
 
 export type NavPath = (typeof NAV)[number]['path'];

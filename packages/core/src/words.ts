@@ -303,6 +303,8 @@ export const words = {
     members: 'Members',
     // Who works in the shop and what was done (T226), for shops on Pro.
     team: 'Team',
+    // The cash count of whoever sells (T232).
+    drawer: 'My drawer',
     // The shop's own app, the main thing we sell (T113: was Editor).
     editor: 'My App',
     insights: 'Insights',

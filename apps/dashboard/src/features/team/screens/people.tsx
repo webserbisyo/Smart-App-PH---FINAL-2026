@@ -50,7 +50,7 @@ import { StartPage } from '@/app/start-page';
 import { JobTag, StaffFace, staffName } from '@/app/team/staff-face';
 import { sinceText } from '@/app/team/when';
 import { useMediaQuery } from '@/app/use-media-query';
-import { ActivityRow, EveryoneContext } from '../activity-row.js';
+import { ActivityRow, EveryoneContext } from '@/app/activity/activity-row';
 import { Confirm, type Question } from '../confirm.js';
 import { Devices } from '../devices.js';
 import { PersonDock, type PersonActions } from '../person-dock.js';

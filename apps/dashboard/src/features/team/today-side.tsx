@@ -1,5 +1,6 @@
 import {
   BadgePercentIcon,
+  BanknoteArrowUpIcon,
   CircleXIcon,
   HandCoinsIcon,
   HashIcon,
@@ -17,8 +18,8 @@ import {
 } from '@smartapp/core';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { cn } from 'cn';
-import { ActorFace, useActorName } from './activity-row.js';
-import { MEMBER, MONEY } from './line-look.js';
+import { ActorFace, useActorName } from '@/app/activity/activity-row';
+import { MEMBER, MONEY } from '@/app/activity/line-look';
 
 const W = activityWords;
 const RULE_ICONS = [KeyRoundIcon, HashIcon, ShieldCheckIcon, MoonStarIcon] as const;
@@ -38,7 +39,7 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
           </h2>
           {today ? (
             <p className="text-3xl font-extrabold tabular-nums">
-              {formatPeso(today.gaveBack + today.cancelled + today.discounts)}
+              {formatPeso(today.gaveBack + today.cancelled + today.discounts + today.cashOut)}
             </p>
           ) : (
             <Skeleton className="mt-1 h-8 w-32" />
@@ -62,6 +63,12 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
             label={W.out.discounts}
             amount={today?.discounts ?? 0}
             times={today?.discountsTimes ?? 0}
+          />
+          <OutRow
+            icon={BanknoteArrowUpIcon}
+            label={W.out.cashOut}
+            amount={today?.cashOut ?? 0}
+            times={today?.cashOutTimes ?? 0}
           />
         </ul>
         <ByPerson

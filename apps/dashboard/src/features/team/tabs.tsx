@@ -1,20 +1,22 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { ActivityIcon, BriefcaseIcon, UsersIcon } from 'lucide-react';
-import { teamWords } from '@smartapp/core';
-import { useCan } from '@/app/me';
+import { ActivityIcon, BriefcaseIcon, UsersIcon, WalletIcon } from 'lucide-react';
+import { teamDrawerWords, teamWords } from '@smartapp/core';
+import { mayOpen } from '@/app/job-pages';
+import { jobOf, useStaff } from '@/app/me';
 import type { PageTab } from '@/app/shell/page-bar';
 
 const TABS = [
   { id: 'people', label: teamWords.tabs.people, to: '/team', icon: UsersIcon },
   { id: 'activity', label: teamWords.tabs.activity, to: '/team/activity', icon: ActivityIcon },
+  { id: 'drawers', label: teamDrawerWords.tab, to: '/team/drawers', icon: WalletIcon },
   { id: 'jobs', label: teamWords.tabs.jobs, to: '/team/jobs', icon: BriefcaseIcon },
 ] as const;
 
-/** Team's pages. A manager opens only Activity, and one page needs no tabs. */
-export function useTeamTabs(): PageTab[] | undefined {
+/** Team's pages; a manager has Activity and Drawers. */
+export function useTeamTabs(): PageTab[] {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  if (!useCan('team:manage')) return undefined;
-  return TABS.map((tab) => ({
+  const job = jobOf(useStaff());
+  return TABS.filter((tab) => mayOpen(job, tab.to)).map((tab) => ({
     id: tab.id,
     label: tab.label,
     icon: <tab.icon aria-hidden="true" />,

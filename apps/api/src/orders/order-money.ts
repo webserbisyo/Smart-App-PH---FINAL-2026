@@ -15,6 +15,7 @@ import { Db } from '../db/db.service.js';
 import { orderPayments, orders } from '../db/generated/schema.js';
 import { Actors } from '../activity/actors.js';
 import { GiveBackLimit } from './give-back-limit.js';
+import { OpenDrawer } from './open-drawer.js';
 import type { OrderView } from './order-reader.js';
 
 export interface MoneyIn {
@@ -25,6 +26,8 @@ export interface MoneyIn {
   proofId?: string | null;
   // When the money was taken; now unless a sale made without internet says so.
   at?: string;
+  // Taken without internet, sent later (T177): the drawer that is open now may have been opened after it.
+  offline?: boolean;
 }
 
 /**
@@ -38,6 +41,7 @@ export class OrderMoney {
     @Inject(Db) private readonly db: Db,
     @Inject(Actors) private readonly actors: Actors,
     @Inject(GiveBackLimit) private readonly limit: GiveBackLimit,
+    @Inject(OpenDrawer) private readonly drawer: OpenDrawer,
   ) {}
 
   /** The row of money taken as an order was made (New order, a sale made without internet). */
@@ -258,6 +262,8 @@ export class OrderMoney {
   ): Promise<void> {
     if (rows.length === 0) return;
     const who = await this.actors.current();
+    // Cash goes in the open drawer, or comes out of it (T232). With none open it is written down all the same.
+    const drawer = rows.some((r) => !isTransfer(r.method)) ? await this.drawer.hold() : null;
     await this.db.tx.insert(orderPayments).values(
       rows.map((r) => ({
         tenantId: this.db.shopId,
@@ -270,9 +276,23 @@ export class OrderMoney {
         proofId: r.proofId ?? null,
         returnId: r.returnId ?? null,
         askId: r.askId ?? null,
+        shiftId: isTransfer(r.method) ? null : drawerOf(drawer, r),
         ...who,
         ...(r.at ? { at: r.at } : {}),
       })),
     );
   }
+}
+
+/**
+ * A sale made without internet before this drawer was opened went in one that was counted already. For money taken now
+ * no time is compared: it waited for this drawer, and the two clocks are not the same.
+ */
+function drawerOf(
+  drawer: { id: string; openedAt: string } | null,
+  { offline, at }: Pick<MoneyIn, 'offline' | 'at'>,
+): string | null {
+  if (drawer === null) return null;
+  const before = offline === true && at !== undefined && new Date(at) < new Date(drawer.openedAt);
+  return before ? null : drawer.id;
 }

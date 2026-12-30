@@ -29,8 +29,9 @@ const PAGES = Object.keys(router.routesByPath)
   );
 
 describe('pages a job may open (T227)', () => {
-  it('a cashier: New order, Orders, Messages, Members and nothing else', () => {
+  it('a cashier: New order, Orders, Messages, Members, My drawer and nothing else', () => {
     expect(PAGES.filter((path) => mayOpen('cashier', path)).sort()).toEqual([
+      '/drawer',
       '/m/x',
       '/members',
       '/members/claims',
@@ -43,10 +44,10 @@ describe('pages a job may open (T227)', () => {
     ]);
   });
 
-  it('a manager: also Home, Activity and the kitchen screen', () => {
+  it('a manager: also Home, Activity, the closed drawers and the kitchen screen', () => {
     expect(
       PAGES.filter((path) => mayOpen('manager', path) && !mayOpen('cashier', path)).sort(),
-    ).toEqual(['/', '/kitchen', '/team/activity']);
+    ).toEqual(['/', '/kitchen', '/team/activity', '/team/drawers']);
   });
 
   it('the kitchen: its own screen and nothing else (T228)', () => {

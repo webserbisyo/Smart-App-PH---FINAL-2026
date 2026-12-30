@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { activityAmount, type ActivityLine } from '@smartapp/core';
-import { lineLook, lineWords } from '../src/features/team/line-look.js';
+import { activityAmount, type ActivityLine, type Actor } from '@smartapp/core';
+import { lineLook, lineWords } from '../src/app/activity/line-look.js';
 
 const base = { id: 'x-1', at: '2026-12-27T04:00:00.000Z', by: { kind: 'owner' as const } };
 const order = { id: 'o1', orderNo: 7 };
 const member = { id: 'm1', name: 'Ana Cruz' };
 
+const jen: Actor = {
+  kind: 'staff',
+  person: { id: 'staff-jen', name: 'Jen', role: 'cashier', avatar: null },
+};
+const nameOf = (actor: Actor) => (actor.kind === 'staff' ? actor.person.name : 'You');
+
 const says = (line: ActivityLine) => {
-  const { text, detail } = lineWords(line);
+  const { text, detail } = lineWords(line, nameOf);
   return [text, activityAmount(line), detail];
 };
 
@@ -67,5 +73,36 @@ describe('Activity sentences (T226)', () => {
       null,
       'GCash ending 4821',
     ]);
+  });
+
+  it('cash from the drawer says what it was for and who said yes (T232)', () => {
+    const line = { ...base, by: jen, kind: 'cash_out' as const, amount: 50000, note: null };
+    expect(says({ ...line, why: 'supplies', yes: { kind: 'owner' } })).toEqual([
+      'took cash from the drawer',
+      50000,
+      'Buy supplies · You said yes',
+    ]);
+    expect(says({ ...line, why: 'other', note: 'Water delivery', yes: null })[2]).toBe(
+      'Water delivery',
+    );
+  });
+
+  it('a closed drawer says whose it was, and only a wrong count stands out (T232)', () => {
+    const line = {
+      ...base,
+      by: jen,
+      kind: 'drawer_closed' as const,
+      whose: jen,
+      shouldBe: 100000,
+    };
+    const exact = lineWords({ ...line, counted: 100000 }, nameOf);
+    expect(exact).toMatchObject({ detail: 'Exact' });
+    expect(exact.look ?? null).toBeNull();
+    expect(lineWords({ ...line, counted: 95000 }, nameOf).look).toBe('₱50 short');
+    expect(lineWords({ ...line, counted: null }, nameOf).look).toBe('Not counted');
+    expect(lineWords({ ...line, by: { kind: 'owner' }, counted: 100500 }, nameOf)).toMatchObject({
+      text: expect.stringContaining('Jen’s drawer'),
+      look: '₱5 extra',
+    });
   });
 });

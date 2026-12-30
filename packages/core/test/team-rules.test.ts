@@ -21,6 +21,8 @@ describe('what each job may do (T227)', () => {
       'orders:view',
       'orders:sell',
       'menu:sold_out',
+      // The cash drawer they count themselves (T232).
+      'drawer:work',
       'members:serve',
     ] satisfies Permission[]);
   });

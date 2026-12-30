@@ -14,6 +14,7 @@ import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { AsksHome } from '@/app/asks/asks-home';
+import { DrawersHome } from '@/app/drawers/drawers-home';
 import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
@@ -108,6 +109,7 @@ export function HomeScreen() {
           <SetupCard steps={summary.setup} activeItems={activeItems} />
         ) : null}
         <AsksHome now={now} />
+        <DrawersHome now={now} />
         {fresh ? (
           <FirstDay />
         ) : (

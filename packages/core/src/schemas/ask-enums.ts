@@ -27,8 +27,18 @@ export const DISCOUNT_WHYS = ['suki', 'many', 'flaw', 'sorry'] as const;
 export const DiscountWhyEnum = z.enum(DISCOUNT_WHYS);
 export type DiscountWhy = z.infer<typeof DiscountWhyEnum>;
 
-// What the yes is for: money that goes back, or pesos off a sale.
-export const ASK_CAUSES = [...GIVE_BACK_CAUSES, 'discount'] as const;
+// Why cash leaves the drawer for something else than an order, and why it comes in (T232). `safe` and `change` are not
+// spent: the money is still the shop's.
+export const CASH_OUT_WHYS = ['supplies', 'rider', 'change', 'safe', 'staff', 'other'] as const;
+export const CashOutWhyEnum = z.enum(CASH_OUT_WHYS);
+export type CashOutWhy = z.infer<typeof CashOutWhyEnum>;
+
+export const CASH_IN_WHYS = ['float', 'change', 'unused', 'other'] as const;
+export const CashInWhyEnum = z.enum(CASH_IN_WHYS);
+export type CashInWhy = z.infer<typeof CashInWhyEnum>;
+
+// What the yes is for: money that goes back, pesos off a sale, or cash from the drawer.
+export const ASK_CAUSES = [...GIVE_BACK_CAUSES, 'discount', 'cash_out'] as const;
 export const AskCauseEnum = z.enum(ASK_CAUSES);
 export type AskCause = z.infer<typeof AskCauseEnum>;
 

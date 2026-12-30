@@ -12,6 +12,7 @@ import {
 import {
   errorCodeOf,
   staffDoorKey,
+  useMyDrawer,
   useQueryClient,
   useStaffDoor,
   type StaffDoorClient,
@@ -20,8 +21,10 @@ import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { staffDoor } from '@/app/data';
 import { leaveSampleOwner, openWith } from '@/app/guards';
+import { asksFirstCount } from '@/app/drawers/first-count';
+import { JOB_HOME } from '@/app/job-pages';
 import { lockWanted, pageAfterLock, setLockWanted } from '@/app/lock';
-import { staffOf } from '@/app/me';
+import { jobOf, staffOf } from '@/app/me';
 import { forgetAnyOfflineLogin } from '@/app/offline/cold-start';
 import { chimeIfOn } from '@/app/orders/use-order-sound';
 import { PageError } from '@/app/page-state';
@@ -34,6 +37,7 @@ import { PersonFrame, PickPin, PinStep } from '../person-step.js';
 
 const W = doorWords;
 const CHECK_SHOWS_MS = 450;
+const DRAWER_WAIT_MS = 1_800;
 
 // Opening this page always locks first; only then does it ask who may come in. Asked again until the API says yes,
 // so a lock tapped with no signal still holds.
@@ -156,15 +160,24 @@ const nameOf = (person: StaffFaceData) => callName(staffName(person), []);
 function Entering({ door }: { door: StaffDoorOf<'in'> }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const page = pageAfterLock(staffOf(door));
+  // A cashier who starts fresh counts the cash first (T232); a slow answer never keeps them at the door.
+  const starts = jobOf(staffOf(door)) === 'cashier' && page === JOB_HOME.cashier;
+  const drawer = useMyDrawer({ enabled: starts });
+  const known = !starts || drawer.isFetched;
   React.useEffect(() => {
-    const timer = window.setTimeout(() => {
-      openWith(door);
-      // The next lock starts from a fresh answer, never from this one.
-      queryClient.removeQueries({ queryKey: staffDoorKey });
-      router.history.replace(pageAfterLock(staffOf(door)));
-    }, CHECK_SHOWS_MS);
+    const timer = window.setTimeout(
+      () => {
+        openWith(door);
+        // The next lock starts from a fresh answer, never from this one.
+        queryClient.removeQueries({ queryKey: staffDoorKey });
+        const first = starts && drawer.data && asksFirstCount(drawer.data);
+        router.history.replace(first ? '/drawer' : page);
+      },
+      known ? CHECK_SHOWS_MS : DRAWER_WAIT_MS,
+    );
     return () => window.clearTimeout(timer);
-  }, [door, router, queryClient]);
+  }, [door, router, queryClient, page, starts, known, drawer.data]);
   const name = nameOf(door.person);
   return (
     <LockFrame shop={door.shop}>

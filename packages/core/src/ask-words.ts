@@ -38,9 +38,18 @@ const REPLIES: Readonly<Record<AskReply, { button: string; say: string }>> = {
   call_me: { button: 'Call me first', say: '“One moment, I’m calling the owner.”' },
 };
 
+// What the money does, inside a sentence.
+const DOES = {
+  returned: 'give back',
+  smaller_order: 'give back',
+  cancelled: 'give back',
+  discount: 'take off',
+  cash_out: 'take out',
+} as const satisfies Record<AskCause, string>;
+
 /** The question in one line: a note over their own work, and the phone that rings. */
 const asks = (cause: AskCause, name: string, amount: string) =>
-  `${name} asks: ${cause === 'discount' ? 'take off' : 'give back'} ${amount}?`;
+  `${name} asks: ${DOES[cause]} ${amount}?`;
 
 export const askWords = {
   // The question, as it is said at the counter.
@@ -49,6 +58,7 @@ export const askWords = {
     smaller_order: 'Can I give back',
     cancelled: 'Can I cancel this and give back',
     discount: 'Can I take off',
+    cash_out: 'Can I take out',
   } satisfies Record<AskCause, string>,
   because: {
     smaller_order: 'The order got smaller',
@@ -62,12 +72,14 @@ export const askWords = {
     smaller_order: 'Yes, give it back',
     cancelled: 'Yes, cancel it',
     discount: 'Yes, take it off',
+    cash_out: 'Yes, take it',
   } satisfies Record<AskCause, string>,
   no: 'No',
   by: (method: PaymentMethod) => sentWays[method],
   firstToday: (name: string) => `First time ${name} asks this today.`,
   gaveToday: (name: string, n: number) => `${name} already gave money back ${times(n)} today.`,
   tookOffToday: (name: string, n: number) => `${name} already gave a discount ${times(n)} today.`,
+  tookOutToday: (name: string, n: number) => `${name} already took cash out ${times(n)} today.`,
   askedToday: (name: string, n: number) => `${name} already asked ${times(n)} today.`,
   instead: (name: string) => `What should ${name} do instead?`,
   replies: REPLIES,
@@ -85,6 +97,7 @@ export const askWords = {
   // Pesos off a sale (T231): what the items cost, and what is left to pay.
   sale: 'New order',
   walkIn: 'Not a member',
+  fromDrawer: 'From the drawer, for',
   itemsCost: 'Items',
   theyPay: 'They pay',
   // The cashier's side.
@@ -100,8 +113,7 @@ export const askWords = {
   noPins: 'No PIN to type here. Call them, or give it back later.',
   noPinsDiscount: 'No PIN to type here. Call them.',
   typePin: (name: string) => `${name}, type your PIN`,
-  toGiveBack: 'to give back',
-  toTakeOff: 'to take off',
+  to: (cause: AskCause) => `to ${DOES[cause]}`,
   pinOf: (name: string) => `${name}’s PIN`,
   later: 'Nobody can answer? Give it back later',
   laterLine: 'Take their number. The owner sends it when they see this.',
@@ -111,6 +123,7 @@ export const askWords = {
   youCanSay: 'You can say',
   stays: (amount: string) => `The ${amount} stays in the shop.`,
   fullPrice: 'They pay the full price.',
+  staysInside: (amount: string) => `The ${amount} stays in the drawer.`,
   again: 'Ask again',
   ok: 'OK',
   over: {
@@ -136,7 +149,7 @@ export const askWords = {
     always: 'This one needs a yes.',
     each: (each: string) => `Over ${each}, so this one needs a yes.`,
     day: (given: string) => `${given} went out today already, so this one needs a yes.`,
-    left: (left: string) => `Yours to give. ${left} more today after this.`,
+    left: (left: string) => `You can do this alone. ${left} more today after this.`,
   },
   askFor: (amount: string) => `Ask for a yes · ${amount}`,
 } as const;
@@ -221,6 +234,7 @@ export const askPushWords = {
   title: asks,
   body: (no: string, why: string) => `Order ${no} · ${why}`,
   sale: (from: string, why: string) => `Items ${from} · ${why}`,
+  drawer: (why: string) => `From the drawer · ${why}`,
 } as const;
 
 /** Activity: a question no money followed. `name` is who answered it. */
@@ -228,6 +242,7 @@ export const askedWords = {
   line: (order: string) => `asked to give money back on ${order}`,
   discount: (order: string | null) =>
     order === null ? 'asked to take money off a sale' : `asked to take money off ${order}`,
+  drawer: 'asked to take cash from the drawer',
   end: {
     waiting: () => 'Waiting for an answer',
     yes: (name) => `${name} said yes, not used yet`,

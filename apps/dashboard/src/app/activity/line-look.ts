@@ -5,8 +5,12 @@ import {
   CircleXIcon,
   CoffeeIcon,
   GiftIcon,
+  BanknoteArrowDownIcon,
+  BanknoteArrowUpIcon,
   HandCoinsIcon,
   HandIcon,
+  LockIcon,
+  LockOpenIcon,
   KeyRoundIcon,
   PackageCheckIcon,
   PackageXIcon,
@@ -26,10 +30,14 @@ import {
 } from 'lucide-react';
 import {
   activityWords,
+  actorKey,
   askedWords,
   askWords,
+  cashInFor,
+  cashOutFor,
   DISCOUNT_WHY,
   discountWords,
+  drawerGap,
   formatPeso,
   RETURN_WHY,
   teamWords,
@@ -38,7 +46,8 @@ import {
   type ActivityLine,
   type Actor,
 } from '@smartapp/core';
-import { orderNoLabel } from '@/app/orders/order-ticket-label';
+import { gapText, whoseInLine } from '../drawers/drawer-text.js';
+import { orderNoLabel } from '../orders/order-ticket-label.js';
 
 const W = activityWords;
 const L = W.line;
@@ -81,6 +90,10 @@ const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   limit_changed: { icon: HandCoinsIcon, tone: MONEY },
   device_added: { icon: SmartphoneIcon, tone: TEAM },
   device_off: { icon: SmartphoneIcon, tone: QUIET },
+  cash_out: { icon: BanknoteArrowUpIcon, tone: MONEY },
+  cash_in: { icon: BanknoteArrowDownIcon, tone: QUIET },
+  drawer_opened: { icon: LockOpenIcon, tone: QUIET },
+  drawer_closed: { icon: LockIcon, tone: QUIET },
   shop_busy: { icon: CoffeeIcon, tone: QUIET },
   shop_paused: { icon: PauseCircleIcon, tone: MONEY },
   shop_opened: { icon: StoreIcon, tone: QUIET },
@@ -128,9 +141,11 @@ export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string):
     case 'asked':
       return {
         text:
-          line.cause === 'discount'
-            ? askedWords.discount(line.order && theOrder(line.order))
-            : askedWords.line(line.order ? theOrder(line.order) : ''),
+          line.cause === 'cash_out'
+            ? askedWords.drawer
+            : line.cause === 'discount'
+              ? askedWords.discount(line.order && theOrder(line.order))
+              : askedWords.line(line.order ? theOrder(line.order) : ''),
         detail: join(
           askedWords.end[line.status](line.answer ? nameOf(line.answer) : W.owner),
           line.reply ? askWords.replies[line.reply].button : null,
@@ -183,6 +198,27 @@ export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string):
     case 'item_sold_out':
     case 'item_back':
       return { text: L[line.kind](line.subject), detail: null };
+    case 'cash_out':
+      return {
+        text: L.cash_out,
+        detail: join(
+          cashOutFor(line.why, line.note),
+          line.yes ? askWords.saidYes(nameOf(line.yes)) : null,
+        ),
+      };
+    case 'cash_in':
+      return { text: L.cash_in, detail: cashInFor(line.why, line.note) };
+    case 'drawer_opened':
+      return { text: L.drawer_opened, detail: null };
+    case 'drawer_closed': {
+      const own = actorKey(line.whose) === actorKey(line.by);
+      const gap = drawerGap(line);
+      return {
+        text: own ? L.drawer_closed.own : L.drawer_closed.others(whoseInLine(nameOf(line.whose))),
+        detail: gap === 0 ? gapText(gap) : null,
+        look: gap === 0 ? null : gapText(gap),
+      };
+    }
     case 'person_added':
     case 'job_changed':
     case 'person_off':

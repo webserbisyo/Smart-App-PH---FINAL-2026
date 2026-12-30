@@ -5,6 +5,7 @@ import { CanDo } from '@/app/team/can-do';
 import { PinPad } from '@/app/team/pin-pad';
 import { JobTag, StaffFace } from '@/app/team/staff-face';
 import { AskPrimitiveSections } from './ask-primitives.js';
+import { DrawerPrimitiveSections } from './drawer-primitives.js';
 import { KitSection } from './kit-section.js';
 
 const MANAGER: StaffFaceData = {
@@ -100,6 +101,7 @@ export function TeamPrimitiveSections() {
         </div>
       </KitSection>
       <AskPrimitiveSections cashier={CASHIER} manager={MANAGER} />
+      <DrawerPrimitiveSections />
     </>
   );
 }

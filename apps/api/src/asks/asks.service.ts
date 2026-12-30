@@ -4,6 +4,7 @@ import {
   askWords,
   balanceOf,
   canCancel,
+  cashOutFor,
   customerMoneyWords,
   errorWords,
   formatPeso,
@@ -41,9 +42,10 @@ import { orderNoText } from '../push/push-messages.js';
 import { PushOutbox } from '../push/push-outbox.service.js';
 import { AskReader, statusOf, type AskRow } from './ask-reader.js';
 
-/** Every question but one about a sale that is not an order yet. */
-type OrderAsk = AskInput & { orderId: string };
-const onOrder = (input: AskInput): input is OrderAsk => input.orderId !== null;
+/** Every question but one about a sale that is not an order yet, or about cash from the drawer. */
+type OrderAsk = Exclude<AskInput, { cause: 'cash_out' }> & { orderId: string };
+const onOrder = (input: AskInput): input is OrderAsk =>
+  input.cause !== 'cash_out' && input.orderId !== null;
 
 /**
  * A yes for big money (T230). A cashier who may not give this much back alone asks; the owner or a manager answers,
@@ -87,6 +89,7 @@ export class AsksService {
   async ask(input: AskInput): Promise<Ask> {
     const me = this.db.staff;
     if (me?.role !== 'cashier') throw new ApiFailure('not_allowed', 403);
+    if (input.cause === 'cash_out') return this.askForCash(input, me.id);
     if (!onOrder(input)) return this.askForSale(input, me.id);
     const view = await this.steps.locked(input.orderId);
     await this.check(view, input);
@@ -112,13 +115,35 @@ export class AsksService {
     return this.show(row);
   }
 
+  /** "Can I take out 500 pesos?" from the drawer (T232). Whether one is open is checked when the cash goes. */
+  private async askForCash(
+    input: Extract<AskInput, { cause: 'cash_out' }>,
+    me: string,
+  ): Promise<Ask> {
+    await this.makeRoom(loose(me, input.cause), me);
+    const [row] = await this.db.tx
+      .insert(asks)
+      .values({
+        tenantId: this.db.shopId,
+        cause: input.cause,
+        amount: input.amount,
+        why: input.why,
+        reason: input.note,
+        askedBy: me,
+      })
+      .returning();
+    if (!row) throw new ApiFailure('unknown', 500);
+    await this.ring(row, askPushWords.drawer(cashOutFor(input.why, input.note)), null);
+    return this.show(row);
+  }
+
   /** "Can I take off 300 pesos?" for a sale on the screen (T231). What is in it is written down for whoever answers. */
   private async askForSale(input: AskInput, me: string): Promise<Ask> {
     if (input.cause !== 'discount' || input.sale === null) {
       throw new ApiFailure('invalid_input', 422);
     }
     const sale = await this.saleOf(input.sale, input.amount);
-    await this.makeRoom(and(isNull(asks.orderId), eq(asks.askedBy, me)), me);
+    await this.makeRoom(loose(me, input.cause), me);
     const [row] = await this.db.tx
       .insert(asks)
       .values({
@@ -304,7 +329,7 @@ export class AsksService {
   // ---- Inside ----------------------------------------------------------------------------------
 
   /** Whether the act is possible on this order right now, for exactly this money. */
-  private async check(view: OrderView, input: AskInput): Promise<{ whole: boolean }> {
+  private async check(view: OrderView, input: OrderAsk): Promise<{ whole: boolean }> {
     if (input.cause === 'returned') return this.steps.priceReturn(view, input);
     if (input.cause === 'discount') {
       const block = editBlock(view.receipt);
@@ -323,7 +348,7 @@ export class AsksService {
   }
 
   /**
-   * One question at a time for each order, and for each person's sale. My older one ends; someone else's about the same
+   * One question at a time for each order, and for each person's sale and drawer. My older one ends; someone else's about the same
    * order has to be answered first.
    */
   private async makeRoom(about: SQL | undefined, me: string): Promise<void> {
@@ -368,7 +393,7 @@ export class AsksService {
   /** The order first, then the question, both held until the commit. */
   private async withOrder(id: string): Promise<{ view: OrderView; row: AskRow }> {
     const { orderId } = await this.find(id);
-    // A sale's yes is used by the order it becomes (New order), never by itself.
+    // A sale's yes is used by the order it becomes (New order), and one for cash by taking it, never by itself.
     if (orderId === null) throw new ApiFailure('invalid_transition', 409);
     const view = await this.steps.locked(orderId);
     return { view, row: await this.find(id, true) };
@@ -395,6 +420,7 @@ export class AsksService {
     if (row.orderId === null) throw notFound();
     const about = { orderId: row.orderId, amount: row.amount };
     const cause = AskCauseEnum.parse(row.cause);
+    if (cause === 'cash_out') throw notFound();
     if (cause === 'discount')
       return { cause, ...about, why: DiscountWhyEnum.parse(row.why), sale: null };
     if (cause === 'smaller_order') return { cause, ...about };
@@ -423,6 +449,10 @@ export class AsksService {
   }
 }
 
+/** My question of this kind that no order holds. */
+const loose = (me: string, cause: AskInput['cause']): SQL | undefined =>
+  and(isNull(asks.orderId), eq(asks.askedBy, me), eq(asks.cause, cause));
+
 /** What the items of an open order cost, the member's prize taken off and without the discount it has now. */
 const leftOf = (view: OrderView): number =>
   view.row.subtotal - (view.row.discount - (view.given?.amount ?? 0));
@@ -432,7 +462,7 @@ const discountOf = (
   askId: string,
 ): DiscountInput => ({ kind: 'pesos', amount: input.amount, why: input.why, askId });
 
-function whyOf(input: AskInput): string {
+function whyOf(input: OrderAsk): string {
   if (input.cause === 'returned') return RETURN_WHY[input.why];
   if (input.cause === 'discount') return DISCOUNT_WHY[input.why];
   return input.cause === 'cancelled' ? input.reason : askWords.because.smaller_order;

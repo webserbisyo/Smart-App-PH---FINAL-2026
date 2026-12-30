@@ -27,8 +27,9 @@ import {
 import type { OwnerTeamAdapter } from '../adapters/types';
 import { mockActor, mockActorAt } from './team-browser';
 import { sampleWho } from './team-sample';
-import { actorFace } from './asks';
+import { actorFace, askOrder } from './asks';
 import { shownCards, standing, type GivenRecord } from './discounts';
+import { drawerLines, spentLine } from './drawers';
 import { paymentsOf } from './order-payments';
 import { addMinutes, memberId, type OrderRecord, type ShopState } from './state';
 
@@ -42,6 +43,10 @@ const GROUP_KINDS: Readonly<Record<Exclude<ActivityGroup, 'all'>, readonly Activ
     'asked',
     'discount',
     'discount_off',
+    'cash_out',
+    'cash_in',
+    'drawer_opened',
+    'drawer_closed',
     'account_added',
     'account_changed',
     'account_removed',
@@ -293,13 +298,13 @@ function sameCardThatDay(s: ShopState, o: OrderRecord, d: GivenRecord): number {
   ).length;
 }
 
-function linesOf(s: ShopState, opened: string, now: string): ActivityLine[] {
+export function linesOf(s: ShopState, opened: string, now: string): ActivityLine[] {
   // In this visit: whoever was on then. Before it: a person of the sample team.
   const who = (at: string, key: string, job: 'anyone' | 'manager' | 'owner'): Actor =>
     at >= opened ? mockActorAt(at) : sampleWho(s.shop.storefront.slug, key, job);
-  const out: ActivityLine[] = [...(s.log ?? [])];
+  const out: ActivityLine[] = [...(s.log ?? []), ...drawerLines(s)];
   for (const a of s.asks ?? []) {
-    const about = s.orders.find((o) => o.id === a.input.orderId);
+    const about = s.orders.find((o) => o.id === askOrder(a));
     if (a.usedAt === null)
       out.push({
         id: `asked-${a.id}`,
@@ -317,7 +322,7 @@ function linesOf(s: ShopState, opened: string, now: string): ActivityLine[] {
   for (const o of s.orders) {
     const order = { id: o.id, orderNo: o.receipt.orderNo };
     const rows = paymentsOf(o);
-    const asks = (s.asks ?? []).filter((a) => a.input.orderId === o.id);
+    const asks = (s.asks ?? []).filter((a) => askOrder(a) === o.id);
     // A cancelled order whose money somebody sent later (T230): the sending is a line of its own.
     const sentLater = asks.some((a) => a.input.cause === 'cancelled' && a.promisedAt !== null);
     for (const row of rows)
@@ -461,7 +466,10 @@ export interface TeamMockDeps {
 /** Each person's part of today, the way the API counts it: one order is one time. */
 function partsOf(
   people: readonly StaffFaceData[],
-  out: readonly Extract<ActivityLine, { kind: 'give_back' | 'cancelled' | 'discount' }>[],
+  out: readonly Extract<
+    ActivityLine,
+    { kind: 'give_back' | 'cancelled' | 'discount' | 'cash_out' }
+  >[],
   given: readonly Extract<ActivityLine, { kind: 'stamps' }>[],
 ): ActivityPerson[] {
   const everyone: Actor[] = [
@@ -475,9 +483,12 @@ function partsOf(
     return {
       by,
       out: mine.reduce((n, l) => n + l.amount, 0),
-      // Money that went back, and a discount, are two times on one order.
-      outTimes: new Set(mine.map((l) => `${l.kind === 'discount' ? 'off' : 'back'} ${l.order.id}`))
-        .size,
+      // Money that went back, and a discount, are two times on one order; cash from the drawer is one each.
+      outTimes: new Set(
+        mine.map((l) =>
+          l.kind === 'cash_out' ? l.id : `${l.kind === 'discount' ? 'off' : 'back'} ${l.order.id}`,
+        ),
+      ).size,
       stamps: given.filter((l) => actorKey(l.by) === actorKey(by)).reduce((n, l) => n + l.count, 0),
     };
   });
@@ -527,6 +538,7 @@ export function createTeamMock(
         );
         const off = lines.filter((l) => l.kind === 'discount').filter((l) => on.has(l.id));
         const gone = lines.filter((l) => l.kind === 'cancelled').filter((l) => l.amount > 0);
+        const spent = lines.filter(spentLine);
         const given = lines.filter((l) => l.kind === 'stamps').filter((l) => l.count > 0);
         return ActivityTodaySchema.parse({
           gaveBack: sum(back.map((l) => l.amount)),
@@ -536,7 +548,9 @@ export function createTeamMock(
           stampsByHand: sum(given.map((l) => l.count)),
           discounts: sum(off.map((l) => l.amount)),
           discountsTimes: off.length,
-          people: partsOf(deps.people(slug), [...back, ...gone, ...off], given),
+          cashOut: sum(spent.map((l) => l.amount)),
+          cashOutTimes: spent.length,
+          people: partsOf(deps.people(slug), [...back, ...gone, ...off, ...spent], given),
         });
       }),
   };

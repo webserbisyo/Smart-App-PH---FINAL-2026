@@ -50,3 +50,19 @@ export function useActivitySearch(): [ActivitySearch, (patch: ActivitySearch) =>
   );
   return [search, set];
 }
+
+/** The drawer that is open beside the list, so Home can point at one. */
+export const DrawersSearchSchema = z.object({
+  drawer: z.string().max(60).optional().catch(undefined),
+});
+export type DrawersSearch = z.infer<typeof DrawersSearchSchema>;
+
+export function useDrawersSearch(): [DrawersSearch, (patch: DrawersSearch) => void] {
+  const search = DrawersSearchSchema.parse(useSearch({ strict: false }));
+  const navigate = useNavigate();
+  const set = useCallback(
+    (patch: DrawersSearch) => void navigate({ to: '/team/drawers', search: patch, ...quiet }),
+    [navigate],
+  );
+  return [search, set];
+}

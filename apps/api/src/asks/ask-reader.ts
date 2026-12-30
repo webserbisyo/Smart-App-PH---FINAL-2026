@@ -118,10 +118,11 @@ export class AskReader {
             row.basketTotal === null
               ? null
               : { from: row.basketTotal, why: row.why, member: sale?.member ?? null },
+          take: row.cause === 'cash_out' ? { why: row.why, note: row.reason } : null,
           items: back?.items ?? sale?.items ?? [],
           why: back?.why ?? null,
           method: row.method,
-          reason: row.reason,
+          reason: row.cause === 'cash_out' ? null : row.reason,
           by: face(row.askedBy),
           askedAt: iso(row.askedAt),
           status: statusOf(row),
@@ -243,8 +244,8 @@ export class AskReader {
   }
 
   /**
-   * How often the same person gave money back, or took pesos off (T231) when that is what they ask, and how often they
-   * asked, earlier on the question's Manila day.
+   * How often the same person gave money back (or took pesos off, or cash out, when that is what they ask), and how
+   * often they asked, earlier on the question's Manila day.
    */
   private async earlier(rows: readonly AskRow[]) {
     const ids = `{${rows.map((r) => r.id).join(',')}}`;
@@ -255,6 +256,10 @@ export class AskReader {
           select count(*) from public.order_discounts d
           where d.tenant_id = a.tenant_id and d.staff_id = a.asked_by and d.kind = 'pesos'
             and d.at >= ${start}::timestamptz and d.ask_id is distinct from a.id
+        ) when a.cause = 'cash_out' then (
+          select count(*) from public.cash_moves m
+          where m.tenant_id = a.tenant_id and m.staff_id = a.asked_by and m.kind = 'out'
+            and m.at >= ${start}::timestamptz and m.ask_id is distinct from a.id
         ) else (
           select count(distinct (p.order_id, p.at)) from public.order_payments p
           where p.tenant_id = a.tenant_id and p.staff_id = a.asked_by and p.kind = 'give_back'

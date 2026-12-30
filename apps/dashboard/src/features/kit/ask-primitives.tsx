@@ -34,6 +34,7 @@ function sampleAsk(order: BoardOrder, by: StaffFaceData, now: Date) {
     promisedAt: null,
     sendTo: null,
     sendToIs: null,
+    take: null,
   };
   const promised: MoneyAsk = {
     ...waiting,

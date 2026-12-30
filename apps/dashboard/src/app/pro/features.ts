@@ -5,6 +5,7 @@ import {
   IdCardIcon,
   MailIcon,
   ShieldCheckIcon,
+  WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { proWords } from '@smartapp/core';
@@ -31,6 +32,7 @@ export interface ProFeature {
     | '/team'
     | '/team/jobs'
     | '/team/activity'
+    | '/team/drawers'
     | '/kitchen'
     | '/orders/new';
 }
@@ -55,6 +57,14 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     icon: ShieldCheckIcon,
     tone: 'bg-chart-5/15 text-chart-5',
     to: '/team/jobs',
+  },
+  {
+    ...F.drawers,
+    id: 'drawers',
+    group: 'trust',
+    icon: WalletIcon,
+    tone: 'bg-chart-1/15 text-chart-1',
+    to: '/team/drawers',
   },
   {
     ...F.activity,

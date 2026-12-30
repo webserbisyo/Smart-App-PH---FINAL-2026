@@ -140,6 +140,9 @@ export const ErrorCode = [
   // A yes for big money (T230)
   'ask_waiting',
   'ask_ended',
+  // The cash drawer (T232)
+  'drawer_open',
+  'drawer_closed',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

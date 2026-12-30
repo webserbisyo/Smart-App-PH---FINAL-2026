@@ -16,6 +16,8 @@ const PAGES: readonly (readonly [path: string, needs: Permission])[] = [
   ['/members/claims', 'members:serve'],
   ['/m/*', 'members:serve'],
   ['/team/activity', 'sales:view'],
+  ['/team/drawers', 'sales:view'],
+  ['/drawer', 'drawer:work'],
   ['/kitchen', 'board:work'],
 ];
 

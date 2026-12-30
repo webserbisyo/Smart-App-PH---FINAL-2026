@@ -93,7 +93,7 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
         ? { ...def, path: '/team/activity' as const }
         : def,
     )
-    .filter((def) => mayOpen(job, def.path));
+    .filter((def) => mayOpen(job, def.path) && (!('job' in def) || def.job === job));
 
   const all = shown.map((def): NavItem & { placement: string } => {
     const icon = def.icon === 'catalog' ? CATALOG_ICONS[shopVocab.catalogIcon] : def.icon;

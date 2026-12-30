@@ -514,6 +514,13 @@ Shared by the lock screen, Team, Activity and the staff menu; on `/kit/dashboard
 | `apps/dashboard/src/features/orders/discount-sheet.tsx` | `DiscountSheet`: Senior, PWD or Pesos off, what they pay, and the question when it is over the limit (T231)      | New order, order window                                  |
 | `apps/dashboard/src/features/orders/discount-cards.tsx` | `CardsFields`: the number and name on each card, and who eats the order (T231)                                   | `DiscountSheet`                                          |
 | `apps/dashboard/src/features/orders/discount-row.tsx`   | `SaleDiscountRow`, `OrderDiscountRow`: Add a discount, or the one that is on it with a way to take it off (T231) | New order, order window                                  |
+| `apps/dashboard/src/app/drawers/cash-count.tsx`         | `CashCount`: count cash by tapping each bill and coin, or typing how many; the total adds up by itself (T232)    | My drawer, kit                                           |
+| `apps/dashboard/src/app/drawers/drawer-result.tsx`      | `DrawerResult`: Exact, short, extra or Not counted, with its icon (T232)                                         | Team › Drawers, kit                                      |
+| `apps/dashboard/src/app/drawers/look-button.tsx`        | `LookButton`, `useMayLook`: "I talked to Jen", only for who may say it (T232)                                    | Team › Drawers and its window                            |
+| `apps/dashboard/src/app/drawers/drawers-home.tsx`       | `DrawersHome`: one line when a drawer was off, not counted or left open (T232)                                   | Home                                                     |
+| `apps/dashboard/src/app/drawers/no-drawer.tsx`          | `NoDrawer`: a quiet line when cash goes in no drawer (T232)                                                      | New order, Charge                                        |
+| `apps/dashboard/src/features/drawer/move-cash.tsx`      | `MoveCash`: take cash out (with the yes in the same window) or put it in (T232)                                  | My drawer                                                |
+| `apps/dashboard/src/features/team/drawer-sheet.tsx`     | `DrawerSheet`: how one drawer adds up, its moves, and closing a forgotten one (T232)                             | Team › Drawers                                           |
 
 ## Blocks
 

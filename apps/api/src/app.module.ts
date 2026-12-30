@@ -16,6 +16,7 @@ import { pinoHttpOptions } from './common/logging.js';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { createStandardSchemaValidationPipe } from './common/pipes/validation.pipe.js';
 import { DbModule } from './db/db.module.js';
+import { DrawersModule } from './drawers/drawers.module.js';
 import { EditorModule } from './editor/editor.module.js';
 import { validateEnv, type ApiEnv, type LogLevel } from './env.js';
 import { HealthModule } from './health/health.module.js';
@@ -74,6 +75,7 @@ import { TeamModule } from './team/team.module.js';
     CatalogModule,
     OrdersModule,
     AsksModule,
+    DrawersModule,
     BoardModule,
     OfflineModule,
     PublicModule,

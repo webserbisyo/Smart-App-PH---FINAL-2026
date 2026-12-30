@@ -1,5 +1,6 @@
 import {
   BadgeDollarSignIcon,
+  CalculatorIcon,
   CalendarClockIcon,
   CameraIcon,
   ChefHatIcon,
@@ -89,6 +90,7 @@ export function abilities(limit: CashierLimit, kind: ShopKind): readonly Ability
     row('soldOut', PackageXIcon, A.soldOut, 'yes', 'yes', 'yes'),
     row('stamps', StampIcon, A.stamps, 'yes', 'yes'),
     row('addMember', UsersIcon, A.addMember, 'yes', 'yes'),
+    row('drawer', CalculatorIcon, A.drawer, 'yes', 'yes'),
     ...(TAKES_CARDS[kind] ? [row('cards', HandHeartIcon, A.cards, 'yes', 'yes')] : []),
     ...giveBack,
     row('photos', CameraIcon, A.photos, 'yes', 'see'),

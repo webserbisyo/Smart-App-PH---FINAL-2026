@@ -35,6 +35,8 @@ export const PERMISSIONS = [
   'payments:check',
   // Say yes or no when a cashier asks to give back more than they may alone (T230).
   'asks:answer',
+  // My drawer: count the cash at the start and the end, take cash out or put it in (T232).
+  'drawer:work',
   // Find or add a member, stamps and prizes at the counter.
   'members:serve',
   // The card's settings, News, a member's details and PIN, removing a member (phase 6, T117).
@@ -57,6 +59,7 @@ const CASHIER = [
   'orders:view',
   'orders:sell',
   'menu:sold_out',
+  'drawer:work',
   'members:serve',
 ] as const satisfies readonly Permission[];
 

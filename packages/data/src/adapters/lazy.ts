@@ -15,6 +15,7 @@ import type {
   OwnerSettingsAdapter,
   OwnerBoardAdapter,
   OwnerAsksAdapter,
+  OwnerDrawersAdapter,
   OwnerTeamAdapter,
   PlatformAdapter,
   ShopAdapters,
@@ -252,6 +253,16 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     sent: async (input) => (await real()).ownerAsks.sent(input),
     returnItems: async (input) => (await real()).ownerAsks.returnItems(input),
   };
+  const ownerDrawers: OwnerDrawersAdapter = {
+    getMyDrawer: async () => (await real()).ownerDrawers.getMyDrawer(),
+    openDrawer: async (input) => (await real()).ownerDrawers.openDrawer(input),
+    countDrawer: async (input) => (await real()).ownerDrawers.countDrawer(input),
+    moveCash: async (input) => (await real()).ownerDrawers.moveCash(input),
+    listDrawers: async (input) => (await real()).ownerDrawers.listDrawers(input),
+    getDrawer: async (input) => (await real()).ownerDrawers.getDrawer(input),
+    lookAtDrawer: async (input) => (await real()).ownerDrawers.lookAtDrawer(input),
+    skipDrawer: async (input) => (await real()).ownerDrawers.skipDrawer(input),
+  };
   const ownerTeam: OwnerTeamAdapter = {
     getTeam: async () => (await real()).ownerTeam.getTeam(),
     addPerson: async (input) => (await real()).ownerTeam.addPerson(input),
@@ -350,6 +361,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     ownerHome,
     ownerTeam,
     ownerAsks,
+    ownerDrawers,
     ownerBoard,
     ownerEditor,
     onboarding,

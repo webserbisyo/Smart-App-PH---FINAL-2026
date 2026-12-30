@@ -163,6 +163,82 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"cash_moves": {
+                  Row: {
+                    "amount": number,"ask_id": string | null,"at": string,"id": string,"kind": string,"note": string | null,"shift_id": string,"staff_id": string,"tenant_id": string,"why": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"ask_id"?: string | null,"at"?: string,"id"?: string,"kind": string,"note"?: string | null,"shift_id": string,"staff_id": string,"tenant_id": string,"why": string
+                  }
+                  Update: {
+                    "amount"?: number,"ask_id"?: string | null,"at"?: string,"id"?: string,"kind"?: string,"note"?: string | null,"shift_id"?: string,"staff_id"?: string,"tenant_id"?: string,"why"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cash_moves_tenant_id_ask_id_fkey"
+      columns: ["tenant_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_moves_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cash_moves_tenant_id_shift_id_fkey"
+      columns: ["tenant_id","shift_id"]
+isOneToOne: false
+      referencedRelation: "cash_shifts"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_moves_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"cash_shifts": {
+                  Row: {
+                    "closed_at": string | null,"closed_by": string | null,"counted": number | null,"first_count": number | null,"id": string,"looked_at": string | null,"looked_by": string | null,"opened_at": string,"opened_by": string,"opening": number,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string | null,"closed_by"?: string | null,"counted"?: number | null,"first_count"?: number | null,"id"?: string,"looked_at"?: string | null,"looked_by"?: string | null,"opened_at"?: string,"opened_by": string,"opening": number,"tenant_id": string
+                  }
+                  Update: {
+                    "closed_at"?: string | null,"closed_by"?: string | null,"counted"?: number | null,"first_count"?: number | null,"id"?: string,"looked_at"?: string | null,"looked_by"?: string | null,"opened_at"?: string,"opened_by"?: string,"opening"?: number,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cash_shifts_tenant_id_closed_by_fkey"
+      columns: ["tenant_id","closed_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_shifts_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cash_shifts_tenant_id_looked_by_fkey"
+      columns: ["tenant_id","looked_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_shifts_tenant_id_opened_by_fkey"
+      columns: ["tenant_id","opened_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"categories": {
                   Row: {
                     "created_at": string,"icon": NonNullable<Json>,"icon_media_id": string | null,"id": string,"name": string,"sort": number,"tenant_id": string
@@ -1073,14 +1149,14 @@ isOneToOne: false
                   ]
                 },"order_payments": {
                   Row: {
-                    "account_id": string | null,"amount": number,"ask_id": string | null,"at": string,"by": string,"cause": string | null,"id": string,"kind": string,"method": string,"order_id": string,"proof_id": string | null,"return_id": string | null,"staff_id": string | null,"tenant_id": string
+                    "account_id": string | null,"amount": number,"ask_id": string | null,"at": string,"by": string,"cause": string | null,"id": string,"kind": string,"method": string,"order_id": string,"proof_id": string | null,"return_id": string | null,"shift_id": string | null,"staff_id": string | null,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"amount": number,"ask_id"?: string | null,"at"?: string,"by": string,"cause"?: string | null,"id"?: string,"kind": string,"method": string,"order_id": string,"proof_id"?: string | null,"return_id"?: string | null,"staff_id"?: string | null,"tenant_id": string
+                    "account_id"?: string | null,"amount": number,"ask_id"?: string | null,"at"?: string,"by": string,"cause"?: string | null,"id"?: string,"kind": string,"method": string,"order_id": string,"proof_id"?: string | null,"return_id"?: string | null,"shift_id"?: string | null,"staff_id"?: string | null,"tenant_id": string
                   }
                   Update: {
-                    "account_id"?: string | null,"amount"?: number,"ask_id"?: string | null,"at"?: string,"by"?: string,"cause"?: string | null,"id"?: string,"kind"?: string,"method"?: string,"order_id"?: string,"proof_id"?: string | null,"return_id"?: string | null,"staff_id"?: string | null,"tenant_id"?: string
+                    "account_id"?: string | null,"amount"?: number,"ask_id"?: string | null,"at"?: string,"by"?: string,"cause"?: string | null,"id"?: string,"kind"?: string,"method"?: string,"order_id"?: string,"proof_id"?: string | null,"return_id"?: string | null,"shift_id"?: string | null,"staff_id"?: string | null,"tenant_id"?: string
                   }
                   Relationships: [
                     {
@@ -1101,6 +1177,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "order_returns"
       referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "order_payments_shift_fk"
+      columns: ["tenant_id","shift_id"]
+isOneToOne: false
+      referencedRelation: "cash_shifts"
+      referencedColumns: ["tenant_id","id"]
     },{
       foreignKeyName: "order_payments_tenant_id_account_id_fkey"
       columns: ["tenant_id","account_id"]

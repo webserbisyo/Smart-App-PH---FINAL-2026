@@ -4,6 +4,7 @@ import {
   ActivityTodaySchema,
   ASK_ENDS_MINUTES,
   manilaDate,
+  SPENT_WHYS,
   type ActivityGroup,
   type ActivityLine,
   type ActivityPage,
@@ -17,6 +18,7 @@ import { z } from 'zod';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { staff } from '../db/generated/schema.js';
+import { sumsOf } from '../drawers/drawer-sums.js';
 import { actorOf, StaffFaces } from './staff-faces.js';
 
 const PAGE = 40;
@@ -28,6 +30,9 @@ const SOURCES = [
   'asked',
   'discount',
   'discount_off',
+  'cash',
+  'drawer_opened',
+  'drawer_closed',
   'photo',
   'stamps',
   'prize',
@@ -42,7 +47,17 @@ type Source = (typeof SOURCES)[number];
 
 const GROUPS: Readonly<Record<ActivityGroup, readonly Source[]>> = {
   all: SOURCES,
-  money: ['give_back', 'cancelled', 'asked', 'discount', 'discount_off', 'log_account'],
+  money: [
+    'give_back',
+    'cancelled',
+    'asked',
+    'discount',
+    'discount_off',
+    'cash',
+    'drawer_opened',
+    'drawer_closed',
+    'log_account',
+  ],
   orders: ['cancelled', 'photo', 'log_order', 'log_shop'],
   members: ['stamps', 'prize', 'member'],
   menu: ['log_menu'],
@@ -74,7 +89,7 @@ const RowSchema = z.object({
   after: z.number().nullable(),
   reason: z.string().nullable(),
   note: z.string().nullable(),
-  // The second person (T230): who said yes, or no.
+  // The second person: who said yes, or no (T230), or whose drawer it was (T232).
   yes_id: z.string().nullable(),
 });
 type Row = z.infer<typeof RowSchema>;
@@ -162,8 +177,13 @@ export class ActivityReader {
         select d.amount from public.order_discounts d
         join public.orders o on o.tenant_id = d.tenant_id and o.id = d.order_id
         where d.tenant_id = ${shop}::uuid and d.at >= ${start}::timestamptz and ${STILL_ON}
+      ), cash as (
+        select m.amount from public.cash_moves m
+        where m.tenant_id = ${shop}::uuid and m.at >= ${start}::timestamptz and ${SPENT}
       )
       select
+        coalesce((select sum(amount) from cash), 0)::integer as "cashOut",
+        (select count(*) from cash)::integer as "cashOutTimes",
         coalesce((select sum(amount) from off), 0)::integer as discounts,
         (select count(*) from off)::integer as "discountsTimes",
         coalesce((select amount from money where not cancelled), 0) as "gaveBack",
@@ -195,6 +215,11 @@ export class ActivityReader {
         from public.order_discounts d
         join public.orders o on o.tenant_id = d.tenant_id and o.id = d.order_id
         where d.tenant_id = ${shop} and d.at >= ${start}::timestamptz and ${STILL_ON}
+        union all
+        -- And the cash they took from the drawer to spend (T232).
+        select ${who(sql`false`, sql`m.staff_id`)}, m.amount, 'cash ' || m.id
+        from public.cash_moves m
+        where m.tenant_id = ${shop} and m.at >= ${start}::timestamptz and ${SPENT}
       ), money as (
         select who, sum(amount)::integer as amount, count(distinct about)::integer as times from outs group by 1
       ), stamps as (
@@ -348,6 +373,31 @@ export class ActivityReader {
             where d.tenant_id = ${shop} and d.ended_at is not null
               and not exists (select 1 from public.order_discounts n where n.order_id = d.order_id and n.at = d.ended_at)`,
         };
+      case 'cash':
+        return {
+          rows: sql`select m.id, m.at, 'shop' as who, m.staff_id, 'cash_' || m.kind as what, null::uuid as ref_id,
+              null::integer as ref_no, ${none('subject', 'method')}, m.amount, ${none('before', 'after')}, m.why as reason,
+              m.note, a.answered_by as yes_id
+            from public.cash_moves m
+            left join public.asks a on a.id = m.ask_id
+            where m.tenant_id = ${shop}`,
+        };
+      case 'drawer_opened':
+        return {
+          rows: sql`select s.id, s.opened_at as at, 'shop' as who, s.opened_by as staff_id, 'drawer_opened' as what,
+              null::uuid as ref_id, null::integer as ref_no, ${none('subject', 'method')}, s.opening as amount,
+              ${none('before', 'after', 'reason', 'note')}, ${NOBODY}
+            from public.cash_shifts s where s.tenant_id = ${shop}`,
+        };
+      case 'drawer_closed':
+        // `before`: what should have been inside, the same sum as shouldBeInside in core. `after`: what was.
+        return {
+          rows: sql`select s.id, s.closed_at as at, 'shop' as who, s.closed_by as staff_id, 'drawer_closed' as what,
+              null::uuid as ref_id, null::integer as ref_no, ${none('subject', 'method', 'amount')},
+              (select s.opening + m.cash_in - m.cash_back + m.moved_in - m.moved_out from ${sumsOf('s')} m) as before,
+              s.counted as after, ${none('reason', 'note')}, s.opened_by as yes_id
+            from public.cash_shifts s where s.tenant_id = ${shop} and s.closed_at is not null`,
+        };
       case 'photo':
         return {
           rows: sql`select p.id, p.decided_at as at, ${byLogin('p.decided_by', 'p.decided_by_staff')},
@@ -419,6 +469,12 @@ export class ActivityReader {
 // A discount that still takes money off a sale; `o` is its order.
 const STILL_ON = sql`d.ended_at is null and o.status not in ('cancelled', 'expired')`;
 
+// Cash that left the drawer for good; `m` is the move. The safe and change stay the shop's money.
+const SPENT = sql`m.kind = 'out' and m.why in (${sql.join(
+  SPENT_WHYS.map((why) => sql`${why}`),
+  sql`, `,
+)})`;
+
 // Nobody had to say yes to it.
 const NOBODY = sql`null::uuid as yes_id`;
 
@@ -466,6 +522,9 @@ function lineOf(row: Row, people: ReadonlyMap<string, StaffFaceData>): ActivityL
     reply: row.note,
     yes,
     answer: yes,
+    whose: yes,
+    shouldBe: row.before,
+    counted: row.after,
     limit: row.subject,
   });
 }

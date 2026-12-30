@@ -6,6 +6,7 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { GiveBackLimit } from './give-back-limit.js';
+import { OpenDrawer } from './open-drawer.js';
 import { OrderBook } from './order-book.js';
 import { OrderDiscounts } from './order-discounts.js';
 import { OrderJobs } from './order-jobs.js';
@@ -29,6 +30,7 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OrderReader,
     OrderMoney,
     GiveBackLimit,
+    OpenDrawer,
     OrderDiscounts,
     OrderReturns,
     OrderSteps,
@@ -44,6 +46,7 @@ import { OwnerOrdersService } from './owner-orders.service.js';
     OrderReader,
     OrderMoney,
     GiveBackLimit,
+    OpenDrawer,
     OrderDiscounts,
     OrderReturns,
     OrderSteps,

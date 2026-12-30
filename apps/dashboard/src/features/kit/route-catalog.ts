@@ -41,6 +41,20 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
   },
   { path: '/team/jobs', open: '/team/jobs?mock=pro', label: 'Team: jobs (T227)', scan: true },
   {
+    path: '/team/drawers',
+    open: '/team/drawers?mock=pro',
+    label: 'Team: cash drawers (T232)',
+    scan: true,
+    note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
+  },
+  {
+    path: '/drawer',
+    open: '/drawer?mock=pro',
+    label: 'My drawer (T232)',
+    scan: true,
+    note: 'What the owner sees while a cashier’s drawer is open; a cashier has it in the menu',
+  },
+  {
     path: '/team/activity',
     open: '/team/activity?mock=pro',
     label: 'Team activity',

@@ -83,7 +83,7 @@ function PinHere({ ask, person, onBack }: { ask: Ask; person: AskHelper; onBack:
         <div>
           <h3 className="text-lg font-extrabold">{W.typePin(name)}</h3>
           <p className="text-sm text-muted-foreground">
-            {ask.cause === 'discount' ? W.toTakeOff : W.toGiveBack}{' '}
+            {W.to(ask.cause)}{' '}
             <span className="font-bold text-foreground tabular-nums">{formatPeso(ask.amount)}</span>
           </p>
         </div>
@@ -148,7 +148,9 @@ function NotThisTime({ ask, onAgain, onClose }: EndProps & { ask: Ask }) {
         </div>
       ) : null}
       <p className="text-sm text-muted-foreground">
-        {ask.cause === 'discount' ? W.fullPrice : W.stays(formatPeso(ask.amount))}
+        {ask.cause === 'discount'
+          ? W.fullPrice
+          : (ask.cause === 'cash_out' ? W.staysInside : W.stays)(formatPeso(ask.amount))}
       </p>
       <EndButtons onAgain={onAgain} onClose={onClose} />
     </div>
@@ -356,7 +358,8 @@ export function AskWait({
       <Helpers
         helpers={helpers}
         left={Math.min(100, left)}
-        noPins={discount ? W.noPinsDiscount : W.noPins}
+        // Only money for a customer can be promised for later.
+        noPins={discount || ask.cause === 'cash_out' ? W.noPinsDiscount : W.noPins}
         onPin={setHere}
       />
       {out ? <WayOutRow {...out} strong={left === 0} /> : null}

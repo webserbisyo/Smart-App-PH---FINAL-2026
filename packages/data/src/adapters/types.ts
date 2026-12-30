@@ -1,6 +1,13 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  CountDrawerInput,
+  CountedDrawer,
+  DrawerDetail,
+  DrawerMoveInput,
+  DrawersPage,
+  MyDrawer,
+  OpenDrawerInput,
   AnswerAskInput,
   Ask,
   AskHelper,
@@ -593,6 +600,24 @@ export interface OwnerAsksAdapter {
   returnItems(input: ReturnItemsInput & { orderId: string } & RequestKeyed): Promise<OwnerOrder>;
 }
 
+// The cash drawer (T232), part of Pro. What should be inside never reaches whoever counts it.
+export interface OwnerDrawersAdapter {
+  getMyDrawer(): Promise<MyDrawer>;
+  // The count at the start; `drawer_open` when somebody was faster.
+  openDrawer(input: OpenDrawerInput & RequestKeyed): Promise<MyDrawer>;
+  // `again` closes nothing: count once more. `takeOver` opens the next one with the same cash.
+  countDrawer(input: CountDrawerInput & { id: string } & RequestKeyed): Promise<CountedDrawer>;
+  // Cash out or in; `over_limit` when a cashier has to ask.
+  moveCash(input: DrawerMoveInput & { id: string } & RequestKeyed): Promise<MyDrawer>;
+  // For the owner and the managers.
+  listDrawers(input: { cursor: string | null }): Promise<DrawersPage>;
+  getDrawer(input: { id: string }): Promise<DrawerDetail>;
+  // "I talked to them."
+  lookAtDrawer(input: { id: string }): Promise<DrawerDetail>;
+  // Closed without counting: somebody forgot it.
+  skipDrawer(input: { id: string }): Promise<DrawerDetail>;
+}
+
 // The kitchen and packing screen (T228), part of Pro. Every change answers the whole board as it is after it.
 export interface OwnerBoardAdapter {
   getBoard(): Promise<KitchenBoard>;
@@ -699,6 +724,7 @@ export interface DataAdapters {
   ownerHome: OwnerHomeAdapter;
   ownerTeam: OwnerTeamAdapter;
   ownerAsks: OwnerAsksAdapter;
+  ownerDrawers: OwnerDrawersAdapter;
   ownerBoard: OwnerBoardAdapter;
   ownerEditor: OwnerEditorAdapter;
   onboarding: OnboardingAdapter;

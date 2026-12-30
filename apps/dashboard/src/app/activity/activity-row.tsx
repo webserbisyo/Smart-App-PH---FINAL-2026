@@ -12,13 +12,13 @@ import {
 } from '@smartapp/core';
 import { Avatar, AvatarFallback } from '@smartapp/ui/components/avatar';
 import { cn } from 'cn';
-import { mayOpen } from '@/app/job-pages';
-import { jobOf, useStaff } from '@/app/me';
-import { MyAvatar } from '@/app/owner-avatar';
-import { SmartAppLogo } from '@/app/smart-app-logo';
-import { useSupport } from '@/app/support';
-import { StaffFace } from '@/app/team/staff-face';
-import { useOwnerFirstName } from '@/app/use-owner-name';
+import { mayOpen } from '../job-pages.js';
+import { jobOf, useStaff } from '../me.js';
+import { MyAvatar } from '../owner-avatar.js';
+import { SmartAppLogo } from '../smart-app-logo.js';
+import { useSupport } from '../support.js';
+import { StaffFace } from '../team/staff-face.js';
+import { useOwnerFirstName } from '../use-owner-name.js';
 import { lineLook, lineWords } from './line-look.js';
 
 const W = activityWords;
@@ -80,6 +80,11 @@ function lineLink(line: ActivityLine, job: StaffRole): LinkProps | null {
     case 'account_changed':
     case 'account_removed':
       return mayOpen(job, '/settings/payments') ? { to: '/settings/payments' } : null;
+    case 'cash_out':
+    case 'cash_in':
+    case 'drawer_opened':
+    case 'drawer_closed':
+      return mayOpen(job, '/team/drawers') ? { to: '/team/drawers' } : null;
     case 'limit_changed':
       return mayOpen(job, '/team/jobs') ? { to: '/team/jobs' } : null;
     default:

@@ -41,6 +41,7 @@ import {
   pickupCode,
 } from '@smartapp/core';
 import type { AskRecord, ReturnRecord } from './asks';
+import type { DrawerRecord } from './drawers';
 import type { GivenRecord } from './discounts';
 import type { ShopLogEntry } from './team';
 
@@ -205,6 +206,8 @@ export interface ShopState {
   log?: ShopLogEntry[];
   // Questions for big money, and money promised for later (T230).
   asks?: AskRecord[];
+  // The cash drawers, open and closed (T232).
+  drawers?: DrawerRecord[];
 }
 
 export interface CodeRecord {

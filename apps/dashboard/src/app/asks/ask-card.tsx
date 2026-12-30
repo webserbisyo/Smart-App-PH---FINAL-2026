@@ -3,6 +3,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BadgePercentIcon,
+  BanknoteArrowUpIcon,
   CheckIcon,
   CircleXIcon,
   HandCoinsIcon,
@@ -19,6 +20,7 @@ import {
   ASK_REPLIES,
   askWords,
   callName,
+  cashOutFor,
   DISCOUNT_WHY,
   errorWords,
   formatPeso,
@@ -49,6 +51,16 @@ const CAUSE_ICON: Readonly<Record<AskCause, LucideIcon>> = {
   smaller_order: PencilIcon,
   cancelled: CircleXIcon,
   discount: BadgePercentIcon,
+  cash_out: BanknoteArrowUpIcon,
+};
+
+/** What they did before today, in the words of what they ask now. */
+const EARLIER: Readonly<Record<AskCause, (name: string, n: number) => string>> = {
+  returned: W.gaveToday,
+  smaller_order: W.gaveToday,
+  cancelled: W.gaveToday,
+  discount: W.tookOffToday,
+  cash_out: W.tookOutToday,
 };
 
 const REPLY_ICON: Readonly<Record<AskReply, LucideIcon>> = {
@@ -67,7 +79,8 @@ export const firstName = (person: Parameters<typeof staffName>[0]): string =>
   callName(staffName(person), []);
 
 /** Why the money goes back or comes off: the reason that was picked, or what happened to the order. */
-export function whyText(ask: Pick<Ask, 'cause' | 'why' | 'reason' | 'off'>): string {
+export function whyText(ask: Pick<Ask, 'cause' | 'why' | 'reason' | 'off' | 'take'>): string {
+  if (ask.cause === 'cash_out') return ask.take ? cashOutFor(ask.take.why, ask.take.note) : '';
   if (ask.cause === 'returned') return ask.why ? RETURN_WHY[ask.why] : '';
   if (ask.cause === 'discount') return ask.off ? DISCOUNT_WHY[ask.off.why] : '';
   return ask.reason ?? W.because[ask.cause];
@@ -158,59 +171,63 @@ export function AskCard({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border bg-card">
-        <div className="flex items-center gap-3 border-b px-3 py-2.5">
-          {ask.order ? (
-            <>
-              <CustomerAvatar order={ask.order} withType />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-bold">{customerTitle(ask.order)}</span>
-                <OrderMeta order={ask.order} />
+      {ask.cause === 'cash_out' ? (
+        <TakeFor why={whyText(ask)} />
+      ) : (
+        <div className="overflow-hidden rounded-2xl border bg-card">
+          <div className="flex items-center gap-3 border-b px-3 py-2.5">
+            {ask.order ? (
+              <>
+                <CustomerAvatar order={ask.order} withType />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-bold">{customerTitle(ask.order)}</span>
+                  <OrderMeta order={ask.order} />
+                </span>
+              </>
+            ) : (
+              <SaleHead member={ask.off?.member ?? null} />
+            )}
+            {ask.order && ask.cause !== 'discount' ? (
+              <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+                {W.by(ask.method ?? ask.order.paymentMethod)}
               </span>
-            </>
-          ) : (
-            <SaleHead member={ask.off?.member ?? null} />
-          )}
-          {ask.order && ask.cause !== 'discount' ? (
-            <span className="shrink-0 text-xs font-semibold text-muted-foreground">
-              {W.by(ask.method ?? ask.order.paymentMethod)}
+            ) : null}
+          </div>
+          <div className="flex items-center gap-3 p-3">
+            {ask.items.length > 0 ? (
+              <ItemPic name={what} photo={photo} width={128} className="size-14" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
+              >
+                <Icon className="size-6" />
+              </span>
+            )}
+            <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+              <span className="line-clamp-2 text-sm font-bold">{what}</span>
+              <span className="max-w-full rounded-2xl bg-warning-soft px-2.5 py-0.5 text-xs font-bold wrap-anywhere text-warning-text">
+                {whyText(ask)}
+              </span>
             </span>
+          </div>
+          {ask.off ? (
+            <dl className="flex items-center justify-between gap-3 border-t bg-muted/40 px-3 py-2.5 text-sm tabular-nums">
+              <div className="flex items-baseline gap-1.5">
+                <dt className="text-muted-foreground">{W.itemsCost}</dt>
+                <dd className="font-semibold">{formatPeso(ask.off.from)}</dd>
+              </div>
+              <ArrowRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+              <div className="flex items-baseline gap-1.5">
+                <dt className="text-muted-foreground">{W.theyPay}</dt>
+                <dd className="text-base font-extrabold">
+                  {formatPeso(Math.max(0, ask.off.from - ask.amount))}
+                </dd>
+              </div>
+            </dl>
           ) : null}
         </div>
-        <div className="flex items-center gap-3 p-3">
-          {ask.items.length > 0 ? (
-            <ItemPic name={what} photo={photo} width={128} className="size-14" />
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
-            >
-              <Icon className="size-6" />
-            </span>
-          )}
-          <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-            <span className="line-clamp-2 text-sm font-bold">{what}</span>
-            <span className="max-w-full rounded-2xl bg-warning-soft px-2.5 py-0.5 text-xs font-bold wrap-anywhere text-warning-text">
-              {whyText(ask)}
-            </span>
-          </span>
-        </div>
-        {ask.off ? (
-          <dl className="flex items-center justify-between gap-3 border-t bg-muted/40 px-3 py-2.5 text-sm tabular-nums">
-            <div className="flex items-baseline gap-1.5">
-              <dt className="text-muted-foreground">{W.itemsCost}</dt>
-              <dd className="font-semibold">{formatPeso(ask.off.from)}</dd>
-            </div>
-            <ArrowRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-            <div className="flex items-baseline gap-1.5">
-              <dt className="text-muted-foreground">{W.theyPay}</dt>
-              <dd className="text-base font-extrabold">
-                {formatPeso(Math.max(0, ask.off.from - ask.amount))}
-              </dd>
-            </div>
-          </dl>
-        ) : null}
-      </div>
+      )}
 
       <p
         className={cn(
@@ -224,7 +241,7 @@ export function AskCard({
           <CheckIcon aria-hidden="true" className="size-4 shrink-0" />
         )}
         {gave > 0
-          ? (ask.cause === 'discount' ? W.tookOffToday : W.gaveToday)(name, gave)
+          ? EARLIER[ask.cause](name, gave)
           : asked > 0
             ? W.askedToday(name, asked)
             : W.firstToday(name)}
@@ -313,5 +330,23 @@ function SaleHead({ member }: { member: NonNullable<Ask['off']>['member'] }) {
         <span className="text-xs text-muted-foreground">{W.sale}</span>
       </span>
     </>
+  );
+}
+
+/** Cash from the drawer is about no order (T232): only what it is for. */
+function TakeFor({ why }: { why: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border bg-card p-3">
+      <span
+        aria-hidden="true"
+        className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-text"
+      >
+        <BanknoteArrowUpIcon className="size-6" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-xs text-muted-foreground">{W.fromDrawer}</span>
+        <span className="text-base font-bold wrap-anywhere">{why}</span>
+      </span>
+    </div>
   );
 }

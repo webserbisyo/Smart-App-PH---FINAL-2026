@@ -200,7 +200,7 @@ export const teamWords = {
   // The cashier's limit.
   limit: {
     title: 'How much can a cashier give alone?',
-    line: 'Money back and pesos off. Bigger amounts need a yes from you or a manager.',
+    line: 'Money back, pesos off and cash out. Bigger amounts need a yes from you or a manager.',
     good: 'Good start',
     saved: (name: string) => `Saved: ${name.toLowerCase()}`,
     options: {
@@ -230,9 +230,10 @@ export const abilityWords = {
   stamps: 'Give stamps and prizes',
   addMember: 'Add a member',
   photos: 'Say yes to payment photos',
-  giveBackSmall: (peso: string) => `Money back or pesos off, up to ${peso}`,
-  giveBack: 'Money back and pesos off',
+  giveBackSmall: (peso: string) => `Money back, pesos off or cash out, up to ${peso}`,
+  giveBack: 'Money back, pesos off and cash out',
   giveBackMore: 'A bigger amount than that',
+  drawer: 'Count the cash drawer',
   cards: 'Senior and PWD discounts',
   cancel: 'Cancel a paid order',
   sales: 'Home, sales and activity',

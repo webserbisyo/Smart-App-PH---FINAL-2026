@@ -6,7 +6,16 @@ import { useShop } from '@/app/shop';
 
 /** The pages that have an example picture (public/start/<shop kind>/<page>.webp, and -dark). */
 export type StartPicture =
-  'home' | 'orders' | 'messages' | 'members' | 'insights' | 'items' | 'sell' | 'activity' | 'team';
+  | 'home'
+  | 'orders'
+  | 'messages'
+  | 'members'
+  | 'insights'
+  | 'items'
+  | 'sell'
+  | 'activity'
+  | 'team'
+  | 'drawers';
 
 export interface StartPageProps {
   picture: StartPicture;

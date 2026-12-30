@@ -5,9 +5,11 @@ import {
   AskSchema,
   ArmedDeviceSchema,
   DeviceLinkSchema,
+  DrawersPageSchema,
   FirstPinSchema,
   OfflineDevicesSchema,
   OwnerOptionGroupSchema,
+  MyDrawerSchema,
   OwnerClaimSchema,
   PaymentSchema,
   SaveVariantTemplateResultSchema,
@@ -284,6 +286,12 @@ describe('launch guards (T136)', () => {
       );
       ids['asks'] = z.array(IdSchema).parse(asked.rows)[0]?.id ?? '';
 
+      // B's open cash drawer (T232).
+      ids['drawers'] =
+        MyDrawerSchema.parse(
+          (await b.agent.post('/owner/drawer').send({ opening: 100_000 }).expect(200)).body,
+        ).open?.id ?? '';
+
       for (const [kind, id] of Object.entries(ids)) expect(id, kind).not.toBe('');
       return { shop: b, ids };
     }
@@ -359,6 +367,8 @@ describe('launch guards (T136)', () => {
           version: 1,
           discount: { kind: 'pesos', amount: 1000, why: 'suki', askId: null },
         },
+        'POST /owner/drawers/:id/count': { counted: 1000, takeOver: false },
+        'POST /owner/drawers/:id/moves': { kind: 'in', why: 'float', amount: 1000, note: null },
         'POST /owner/asks/:id/answer': { yes: true, reply: null },
         'POST /owner/asks/:id/later': { sendTo: '09171234567' },
         'POST /owner/asks/:id/sent': { method: 'cash' },
@@ -450,6 +460,10 @@ describe('launch guards (T136)', () => {
       const team = TeamSchema.parse((await b.agent.get('/owner/team').expect(200)).body);
       expect(team.people[1]).toMatchObject({ id: ids['team'], pin: 'starter', offAt: null });
       expect(team.devices.map((d) => d.id)).toEqual([ids['teamDevices']]);
+      const drawer = DrawersPageSchema.parse(
+        (await b.agent.get('/owner/drawers').expect(200)).body,
+      ).open;
+      expect(drawer).toMatchObject({ shouldBe: 100_000, closedAt: null });
       const waits = z.array(AskSchema).parse((await b.agent.get('/owner/asks').expect(200)).body);
       expect(waits.map((w) => [w.id, w.status])).toEqual([[ids['asks'], 'waiting']]);
     });
