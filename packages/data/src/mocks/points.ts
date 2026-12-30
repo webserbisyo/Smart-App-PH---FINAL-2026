@@ -6,8 +6,8 @@ import {
   type PointsDraft,
   type PublicStampCard,
 } from '@smartapp/core';
-import { memberBalance } from './state.js';
-import type { OrderRecord, ShopState } from './state.js';
+import { memberBalance } from './state';
+import type { OrderRecord, ShopState } from './state';
 
 type Fail = (code: 'item_unavailable' | 'plan_needed', status: number) => never;
 

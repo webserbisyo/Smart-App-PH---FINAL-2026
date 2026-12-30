@@ -52,7 +52,7 @@ import {
   type StoredClaim,
   type StoredLedgerEntry,
 } from './state';
-import { earnsOn } from './points.js';
+import { earnsOn } from './points';
 
 const DAY_MS = 86_400_000;
 const NEAR_LIMIT = 20;

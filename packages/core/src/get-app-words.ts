@@ -4,17 +4,17 @@
 export const getAppWords = {
   metaTitle: (shop: string) => `Get the app · ${shop}`,
   metaDescription: (shop: string) =>
-    `Add ${shop} to your home screen and turn on notifications for your orders and stamps.`,
+    `Add ${shop} to your home screen and turn on notifications for your orders and rewards.`,
   title: 'Get the app',
   intro: (shop: string) =>
-    `Add ${shop} to your home screen and turn on notifications, so your orders and stamps reach you.`,
+    `Add ${shop} to your home screen and turn on notifications, so your orders and rewards reach you.`,
   back: 'Back',
 
   // The steps card (Join done, Get the app).
   stampTitle: 'Get your welcome stamp',
   plainTitle: 'Set up the app',
   stampHelp: 'Your stamp lands as soon as notifications and shop news are on.',
-  plainHelp: 'Order updates, stamps and rewards reach you even when the page is closed.',
+  plainHelp: 'Order updates and rewards reach you even when the page is closed.',
   stepsLabel: 'Steps',
   progress: (done: number, total: number) => `${done} of ${total} done`,
   optional: 'Optional',
@@ -32,7 +32,7 @@ export const getAppWords = {
   },
   notify: {
     title: 'Turn on notifications',
-    hint: 'For your orders, stamps, rewards and shop news.',
+    hint: 'For your orders, rewards and shop news.',
     stampHint: 'One tap turns on order updates and shop news, and your welcome stamp lands.',
     // One button for both (T155): the line under it says shop news comes too and the phone asks next.
     line: 'Includes shop news, at most 1 a day. Turn news off any time in Account.',
@@ -48,7 +48,7 @@ export const getAppWords = {
   },
   stampIn: 'Your welcome stamp is in.',
   allSet: 'You’re all set',
-  allSetBody: 'Updates about your orders and stamps come to this phone.',
+  allSetBody: 'Updates about your orders and rewards come to this phone.',
 
   // The install steps.
   guide: {

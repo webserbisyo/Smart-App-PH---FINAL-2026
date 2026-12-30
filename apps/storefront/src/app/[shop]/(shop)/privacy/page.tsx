@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DEMO_SHOP_SLUGS, words } from '@smartapp/core';
+import { DEMO_SHOP_SLUGS, privacyWords } from '@smartapp/core';
 import { getShop } from '@/server/shop-read';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PrivacyNotice } from '@/features/legal/components/privacy-notice';
@@ -20,8 +20,8 @@ export async function generateMetadata({ params }: PrivacyPageProps): Promise<Me
   if (!shop) return {};
   const name = shop.storefront.info.name;
   return {
-    title: words.privacy.metaTitle(name),
-    description: words.privacy.intro(name),
+    title: privacyWords.metaTitle(name),
+    description: privacyWords.intro(name),
     // The same notice in every shop: kept out of search so it never crowds out the shop's real pages (T213).
     robots: { index: false, follow: true },
   };

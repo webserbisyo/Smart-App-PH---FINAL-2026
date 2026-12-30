@@ -2,15 +2,31 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { formatPeso, words, type Item, type OrderType, type Storefront } from '@smartapp/core';
+import {
+  formatPeso,
+  words,
+  type Item,
+  type OrderType,
+  type PointsCard,
+  type Storefront,
+} from '@smartapp/core';
 import { Field, FieldLabel } from '@smartapp/ui/components/field';
 import { Separator } from '@smartapp/ui/components/separator';
 import { Textarea } from '@smartapp/ui/components/textarea';
+import type { CheckoutPrizesProps } from './checkout-prizes';
 import type { ReadyReward } from './checkout-reward';
 import { CheckoutStep } from './checkout-step';
 
 // Only a member with a reward ready sees this card, so it loads only then (T215, JS budget).
 const CheckoutReward = dynamic(() => import('./checkout-reward').then((m) => m.CheckoutReward), {
+  ssr: false,
+});
+
+// Only a member of a shop with points sees these (T240).
+const CheckoutPrizes = dynamic(() => import('./checkout-prizes').then((m) => m.CheckoutPrizes), {
+  ssr: false,
+});
+const CheckoutEarns = dynamic(() => import('./checkout-prizes').then((m) => m.CheckoutEarns), {
   ssr: false,
 });
 
@@ -23,6 +39,12 @@ interface CheckoutExtrasProps {
   useReward: boolean;
   onUseRewardChange: (val: boolean) => void;
   onAddRewardItem: () => void;
+  /** A member's prizes in a shop with points (T240), else null. */
+  prizes: CheckoutPrizesProps | null;
+  /** The points this order gives, or null when it gives none. */
+  earns: PointsCard | null;
+  /** What the discount line is called, when it is a prize. */
+  discountName: string | null;
   note: string;
   onNoteChange: (val: string) => void;
   subtotalCentavos: number;
@@ -44,6 +66,9 @@ export function CheckoutExtras({
   useReward,
   onUseRewardChange,
   onAddRewardItem,
+  prizes,
+  earns,
+  discountName,
   note,
   onNoteChange,
   subtotalCentavos,
@@ -57,6 +82,7 @@ export function CheckoutExtras({
 
   return (
     <>
+      {prizes ? <CheckoutPrizes {...prizes} /> : null}
       {readyReward ? (
         <CheckoutReward
           readyReward={readyReward}
@@ -101,7 +127,7 @@ export function CheckoutExtras({
 
           {discountCentavos > 0 ? (
             <div className="flex justify-between gap-3 text-success-text">
-              <dt>{words.checkout.totals.discount}</dt>
+              <dt>{discountName ?? words.checkout.totals.discount}</dt>
               <dd className="font-medium tabular">{formatPeso(-discountCentavos)}</dd>
             </div>
           ) : null}
@@ -126,6 +152,9 @@ export function CheckoutExtras({
             <dd className="text-xl font-extrabold tabular">{formatPeso(totalCentavos)}</dd>
           </div>
 
+          {earns ? (
+            <CheckoutEarns points={earns} paid={subtotalCentavos - discountCentavos} />
+          ) : null}
           {downpaymentCentavos !== null ? (
             <>
               <div className="flex justify-between gap-3 font-semibold">

@@ -8,8 +8,11 @@ import {
   openState,
   openingWhen,
   pastLastOrder,
+  variantAvailability,
   formatPhPhone,
   type CheckoutDraft,
+  type Item,
+  type PointPrize,
   type MemberAccount,
   type OrderType,
   type PaymentMethod,
@@ -18,6 +21,17 @@ import {
   type Storefront,
 } from '@smartapp/core';
 import { words } from '@smartapp/core';
+
+/** The free item a prize gives, with its size, or null when it can't be ordered now. */
+export function freeItemOf(
+  prize: Pick<PointPrize, 'itemId' | 'variantId'>,
+  items: readonly Item[],
+  now: string | Date,
+): Item | null {
+  const item = items.find((i) => i.id === prize.itemId);
+  const variant = item?.variants.find((v) => v.id === prize.variantId);
+  return item && variant && variantAvailability(variant, now) === 'available' ? item : null;
+}
 
 export type WhoField = 'name' | 'phone' | 'email';
 export type WhoDetails = Record<WhoField, string>;

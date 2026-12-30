@@ -39,7 +39,7 @@ Each module = one database task, one API task, then one task per screen.
 | M16 | Platform            | `/admin`, approvals, support mode, billing states (moved into MVP A by T88 to T92)                   | in A                                   |
 | M17 | Integrations        | PayMongo, Google Sheets (the Meta Conversions API moved into A, T90)                                 | open                                   |
 | M18 | Native app          | Capacitor build of the dashboard, Bluetooth printers                                                 | Pro (printer); Business (own app)      |
-| M19 | Loyalty extras      | reward tiers, stamps per peso spent, stamp expiry, double-stamp days                                 | Pro (points); rest open                |
+| M19 | Loyalty extras      | reward tiers, stamps per peso spent, stamp expiry, double-stamp days                                 | Pro (points, T240); rest open          |
 | M20 | AI                  | brand assistant from the logo, plain-language insight summaries                                      | open                                   |
 | M21 | Editor extras       | section reorder, more templates, scheduled publishing, custom domains                                | open; custom domain Business           |
 

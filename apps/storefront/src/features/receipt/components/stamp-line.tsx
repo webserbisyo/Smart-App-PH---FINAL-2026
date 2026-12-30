@@ -2,7 +2,14 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { artPath, words, type OrderReceipt, type StampRule } from '@smartapp/core';
+import {
+  artPath,
+  pointsFor,
+  pointsShopWords,
+  words,
+  type OrderReceipt,
+  type PublicStampCard,
+} from '@smartapp/core';
 import { useMyAccount, useNow } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { capReached } from '../../rewards/rewards-rules';
@@ -15,16 +22,18 @@ import { receiptStamp } from '../receipt-rules';
 export function StampLine({
   slug,
   order,
-  rule,
+  card,
   completed,
 }: {
   slug: string;
   order: OrderReceipt;
-  rule: StampRule;
+  card: PublicStampCard;
   completed: boolean;
 }) {
   const { data: account, refetch } = useMyAccount(slug);
   const now = useNow();
+  const { rule, points } = card;
+  const P = pointsShopWords.receipt;
   const W = words.receipt.stamps;
 
   // The stamp is given when the order is finished: ask for the card again at that moment (T199).
@@ -39,7 +48,17 @@ export function StampLine({
       account.history,
       capReached(rule, account.history, now),
     );
-    if (!stamp) return null;
+    if (!stamp || (points && stamp === 'limit')) return null;
+    const mine = account.history.find((e) => e.orderNo === order.orderNo && e.kind === stamp);
+    const text = points
+      ? stamp === 'earned'
+        ? P.earned(mine?.delta ?? 0)
+        : P.pending(pointsFor(points, order.totals.subtotal - order.totals.discount))
+      : stamp === 'earned'
+        ? W.earned
+        : stamp === 'pending'
+          ? W.pending
+          : words.basket.capReached(rule);
     return (
       <div className="flex items-center gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground">
         <img
@@ -50,13 +69,7 @@ export function StampLine({
           loading="lazy"
           className="size-10 shrink-0 object-contain"
         />
-        <p className="text-sm font-semibold">
-          {stamp === 'earned'
-            ? W.earned
-            : stamp === 'pending'
-              ? W.pending
-              : words.basket.capReached(rule)}
-        </p>
+        <p className="text-sm font-semibold">{text}</p>
       </div>
     );
   }
@@ -72,9 +85,13 @@ export function StampLine({
         className="size-12 shrink-0 object-contain"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-base font-semibold">{W.joinTitle}</p>
+        <p className="text-base font-semibold">{points ? P.joinTitle : W.joinTitle}</p>
         <p className="text-sm opacity-90">
-          {order.totals.subtotal >= rule.minOrderTotal ? W.joinText : W.joinTextNext}
+          {points
+            ? P.joinText
+            : order.totals.subtotal >= rule.minOrderTotal
+              ? W.joinText
+              : W.joinTextNext}
         </p>
       </div>
       <Button

@@ -161,7 +161,7 @@ import {
 } from './activity';
 import { createMemberPinsMock } from './member-pins';
 import { generateCommunity } from './members';
-import { backToStamps, earnsOn, prizeSizes, samplePoints, savePoints, worth } from './points.js';
+import { backToStamps, earnsOn, prizeSizes, samplePoints, savePoints, worth } from './points';
 import {
   claimIdOf,
   counterEntries,
@@ -1449,6 +1449,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     getStorefront: ({ slug }) =>
       run('storefront', () => {
         const s = shopState(slug);
+        // The points preview changes the shop itself, so it goes first (T240).
+        if (s) applyDemoCustomer(slug, s);
         return s ? customerShop(s) : null;
       }),
 

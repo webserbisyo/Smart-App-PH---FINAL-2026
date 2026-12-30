@@ -46,6 +46,8 @@ export function ledgerLine(entry: LedgerEntry): string {
   const L = words.rewards.ledger;
   const orderNo = entry.orderNo !== null ? formatOrderNumber(entry.orderNo) : null;
   switch (entry.kind) {
+    case 'converted':
+      return L.converted;
     case 'welcome':
       return L.welcome;
     case 'pending':

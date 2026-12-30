@@ -133,7 +133,7 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 #### Customers and marketing
 
 - [ ] **B · Pro** Promotions and vouchers (percent, peso, free item, free delivery, members only)
-- [ ] **B · Pro** Points beside the stamp card, earned per peso and paid with at checkout
+- [x] **B · Pro** Points instead of the stamp card, earned per peso and paid with at checkout (T240)
 - [ ] **B** Stamp card extras: several reward tiers, stamps per peso spent, stamp expiry, double-stamp days
 - [ ] **B** Basket and favourites saved to the member account across devices
 - [ ] **B** Google sign-in for owners and customers (T01b, moved from A by T164)

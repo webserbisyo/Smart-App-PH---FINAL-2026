@@ -19,7 +19,7 @@ import {
 } from '@smartapp/core';
 import type { OwnerStockAdapter } from '../adapters/types';
 import { withoutKey } from './asks';
-import { prizeSizes } from './points.js';
+import { prizeSizes } from './points';
 import { addMinutes, type OrderRecord, type ShopState } from './state';
 import { logStock } from './team';
 import { mockActor } from './team-browser';
