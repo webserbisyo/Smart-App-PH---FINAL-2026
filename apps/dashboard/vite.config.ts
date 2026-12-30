@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -72,13 +73,39 @@ export default defineConfig(({ mode }) => {
           'icon-192.png',
           'manifest.webmanifest',
         ],
-        globIgnores: ['assets/jsQR-*', 'assets/editor-*'],
+        globIgnores: ['assets/jsQR-*', 'assets/page-editor-*'],
+        manifestTransforms: [
+          // A kept script that needs a script left out would fail with no signal: stop the build instead.
+          (entries) => {
+            for (const { url } of entries.filter((entry) => entry.url.endsWith('.js'))) {
+              const code = readFileSync(resolve(import.meta.dirname, 'dist', url), 'utf8');
+              const missing = /(?:from|import)\s*["']\.\/((?:jsQR|page-editor)-[^"']+)["']/.exec(
+                code,
+              );
+              if (missing)
+                throw new Error(`${url} needs ${missing[1] ?? ''}, not kept for offline`);
+            }
+            return { manifest: entries, warnings: [] };
+          },
+        ],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         injectionPoint: 'self.__SW_MANIFEST',
         rollupFormat: 'iife',
         devOptions: { bundle: true },
       }),
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          // Only the editor's own page is left out of the offline files above. A small shared chunk can be
+          // called "editor" too (it holds the page rules others use), so the page gets a name of its own.
+          chunkFileNames: (chunk) =>
+            chunk.facadeModuleId?.endsWith('/features/editor/screens/editor.tsx')
+              ? 'assets/page-editor-[hash].js'
+              : 'assets/[name]-[hash].js',
+        },
+      },
+    },
     server: {
       port: 5173,
       // Also listen on the Wi-Fi address, so a phone on the same network can open it.
