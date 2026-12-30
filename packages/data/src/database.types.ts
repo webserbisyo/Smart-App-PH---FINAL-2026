@@ -1997,6 +1997,70 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"stock_moves": {
+                  Row: {
+                    "at": string,"available_after": number,"by": string | null,"delta": number,"id": string,"kind": string,"order_id": string | null,"staff_id": string | null,"tenant_id": string,"variant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"available_after": number,"by"?: string | null,"delta": number,"id"?: string,"kind": string,"order_id"?: string | null,"staff_id"?: string | null,"tenant_id": string,"variant_id": string
+                  }
+                  Update: {
+                    "at"?: string,"available_after"?: number,"by"?: string | null,"delta"?: number,"id"?: string,"kind"?: string,"order_id"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"variant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stock_moves_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stock_moves_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "stock_moves_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "stock_moves_tenant_id_variant_id_fkey"
+      columns: ["tenant_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "stock_units"
+      referencedColumns: ["tenant_id","variant_id"]
+    }
+                  ]
+                },"stock_units": {
+                  Row: {
+                    "available": number,"counting": boolean,"tenant_id": string,"variant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "available"?: number,"counting"?: boolean,"tenant_id": string,"variant_id": string
+                  }
+                  Update: {
+                    "available"?: number,"counting"?: boolean,"tenant_id"?: string,"variant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stock_units_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stock_units_tenant_id_variant_id_fkey"
+      columns: ["tenant_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "item_variants"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"storefront_content": {
                   Row: {
                     "draft": NonNullable<Json>,"draft_version": number,"published": NonNullable<Json>,"published_at": string | null,"published_version": number,"saved_at": string | null,"tenant_id": string,"updated_at": string

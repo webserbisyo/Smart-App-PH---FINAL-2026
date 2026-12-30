@@ -3988,6 +3988,102 @@ export const stampEntries = pgTable(
   ],
 );
 
+export const stockMoves = pgTable(
+  'stock_moves',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    variantId: uuid('variant_id').notNull(),
+    kind: text().notNull(),
+    delta: integer().notNull(),
+    availableAfter: integer('available_after').notNull(),
+    orderId: uuid('order_id'),
+    by: text(),
+    staffId: uuid('staff_id'),
+    at: timestamp({ withTimezone: true, mode: 'string' })
+      .default(sql`clock_timestamp()`)
+      .notNull(),
+  },
+  (table) => [
+    check('stock_moves_by_check', sql`by = ANY (ARRAY['staff'::text, 'support'::text])`),
+    check(
+      'stock_moves_delta',
+      sql`((kind = 'sold'::text) AND (delta < 0)) OR ((kind = ANY (ARRAY['put_back'::text, 'received'::text, 'corrected'::text])) AND (delta > 0)) OR (kind = 'counted'::text)`,
+    ),
+    check(
+      'stock_moves_kind_check',
+      sql`kind = ANY (ARRAY['sold'::text, 'put_back'::text, 'received'::text, 'counted'::text, 'corrected'::text])`,
+    ),
+    check(
+      'stock_moves_order',
+      sql`(kind = ANY (ARRAY['sold'::text, 'put_back'::text])) = (order_id IS NOT NULL)`,
+    ),
+    check(
+      'stock_moves_who',
+      sql`((order_id IS NULL) = (by IS NOT NULL)) AND ((NOT (by IS DISTINCT FROM 'staff'::text)) = (staff_id IS NOT NULL))`,
+    ),
+    foreignKey({
+      columns: [table.orderId, table.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: 'stock_moves_tenant_id_order_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'stock_moves_tenant_id_staff_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId, table.variantId],
+      foreignColumns: [stockUnits.tenantId, stockUnits.variantId],
+      name: 'stock_moves_tenant_id_variant_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'stock_moves_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('stock_moves_by_hand')
+      .using('btree', table.tenantId.asc().nullsLast(), table.at.desc().nullsFirst())
+      .where(sql`(by IS NOT NULL)`),
+    index('stock_moves_order')
+      .using('btree', table.orderId.asc().nullsLast())
+      .where(sql`(order_id IS NOT NULL)`),
+    index('stock_moves_staff')
+      .using('btree', table.staffId.asc().nullsLast())
+      .where(sql`(staff_id IS NOT NULL)`),
+    index('stock_moves_unit').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.variantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
+    ),
+    unique('stock_moves_tenant_id_id_key').on(table.id, table.tenantId),
+  ],
+);
+
+export const stockUnits = pgTable(
+  'stock_units',
+  {
+    variantId: uuid('variant_id').primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    counting: boolean().default(true).notNull(),
+    available: integer().default(0).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.tenantId, table.variantId],
+      foreignColumns: [itemVariants.id, itemVariants.tenantId],
+      name: 'stock_units_tenant_id_variant_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'stock_units_tenant_id_fkey',
+    }).onDelete('cascade'),
+    unique('stock_units_tenant_id_variant_id_key').on(table.variantId, table.tenantId),
+  ],
+);
+
 export const storefrontContent = pgTable(
   'storefront_content',
   {
