@@ -304,6 +304,7 @@ function End({
       .then((after) => {
         if (after.result === 'again') return;
         onCounted({
+          id: drawer.id,
           exact: after.result === 'exact',
           streak: after.streak,
           whose: drawer.by,
