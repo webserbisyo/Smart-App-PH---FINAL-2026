@@ -310,7 +310,7 @@ describe('vouchers (T241)', () => {
     const o = await sell(shop, body, false);
     expect(o.totals).toMatchObject({ deliveryFee: 0, discount: 0, total: 15000 });
     expect(o.voucher).toMatchObject({ kind: 'delivery', amount: 5000 });
-    const { voucherCode: _, ...rest } = body;
+    const rest = { ...body, voucherCode: undefined };
     const edited = await shop.agent
       .put(`/owner/orders/${o.id}`)
       .send({ version: o.version, payload: { ...rest, deliveryFee: 0, lines: [line(shop, 2)] } })

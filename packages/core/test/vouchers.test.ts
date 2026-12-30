@@ -38,7 +38,7 @@ const ask = (over: Partial<Voucher> = {}, more: Partial<VoucherAsk['facts']> = {
 });
 const why = (a: VoucherAsk, b: Partial<typeof basket> = {}) => {
   const answer = applyVoucher(a, { ...basket, ...b });
-  return answer.ok ? 'yes' : answer.code;
+  return answer.ok ? 'yes' : answer.problem.code;
 };
 
 describe('voucher rules (T241)', () => {
@@ -59,11 +59,14 @@ describe('voucher rules (T241)', () => {
     expect(why(ask({ eachMax: null }, { unknown: true }))).toBe('yes');
     expect(why(ask({}, { usedByThem: 1 }))).toBe('voucher_once');
     expect(applyVoucher(ask(), { ...basket, subtotal: 25_000 })).toMatchObject({
-      code: 'voucher_min',
-      amount: 5_000,
+      problem: { code: 'voucher_min', amount: 5_000 },
     });
     const free = { gives: { kind: 'item', itemId: 'i', variantId: 'mocha' } } as const;
     expect(why(ask(free), { freePrice: 9_000 })).toBe('voucher_item');
+    // It names the item, so checkout can add it.
+    expect(applyVoucher(ask(free), { ...basket, freePrice: 9_000 })).toMatchObject({
+      problem: { item: { itemId: 'i', variantId: 'mocha' } },
+    });
     expect(why(ask({ gives: { kind: 'delivery' } }))).toBe('voucher_delivery');
   });
 

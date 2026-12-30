@@ -1,7 +1,6 @@
 // Vouchers on sample data (T241): the rules from core, and what OrderVouchers, VoucherPicks and VouchersService do in the API.
 import {
   addDays,
-  discountLabel,
   formatPeso,
   freePrice,
   keptDownpayment,
@@ -12,6 +11,7 @@ import {
   OwnerVouchersSchema,
   paidStatusFor,
   usedVoucher,
+  voucherLabel,
   voucherCode,
   VoucherInputSchema,
   voucherOff,
@@ -119,6 +119,7 @@ export function putVoucher(s: ShopState, o: OrderRecord, voucher: Quote['voucher
 export function showVoucher(o: OrderRecord, on: VoucherOnOrder | null): void {
   o.voucher = on ?? undefined;
   o.receipt.voucher = on && usedVoucher(on);
+  o.receipt.discountLabel = on && on.gives.kind !== 'delivery' ? voucherLabel(on.code) : null;
 }
 
 /** Takes the voucher off an open order: its items or its delivery cost what they did before. */
@@ -133,7 +134,6 @@ export function dropVoucher(o: OrderRecord, now: Date): void {
   const paidAmount = paidOf(o);
   showVoucher(o, null);
   r.totals = { subtotal, discount: 0, deliveryFee, total };
-  r.discountLabel = discountLabel([], 0);
   savePaid(o, {
     paidAmount,
     paymentStatus: r.paymentStatus === 'refunded' ? 'refunded' : paidStatusFor(total, paidAmount),
