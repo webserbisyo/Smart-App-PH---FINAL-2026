@@ -22,6 +22,7 @@ const COLUMNS: Readonly<Record<number, string>> = {
   3: 'grid-cols-3',
   4: 'grid-cols-4',
   5: 'grid-cols-5',
+  6: 'grid-cols-6',
 };
 
 // The icon's small place in the corner, from the width where the big one no longer fits.

@@ -197,7 +197,7 @@ export class AdminService {
     );
     await this.db.useShop(shopId);
     await this.cache.shopChanged();
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /**
@@ -219,7 +219,7 @@ export class AdminService {
       `go_live_not_yet:${input.shopId}:${Date.now()}`,
       'owners',
     );
-    return this.reader.detail(input.shopId, false);
+    return this.reader.detail(input.shopId);
   }
 
   // ---------- plan payments ----------
@@ -256,7 +256,7 @@ export class AdminService {
         `plan_answer:${payment.id}`,
         'plan',
       );
-      return this.reader.detail(shopId, false);
+      return this.reader.detail(shopId);
     }
 
     const changed = input.amount !== null && input.amount !== payment.amount;
@@ -320,7 +320,7 @@ export class AdminService {
       HOLD_MS,
     );
     await this.storefrontChanged(shopId);
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /**
@@ -376,7 +376,7 @@ export class AdminService {
     await this.activity(shopId, 'payment_undone', { amount: prev.amount });
     await this.audit(shopId, 'payment.undo', payment.id);
     await this.storefrontChanged(shopId);
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /**
@@ -441,7 +441,7 @@ export class AdminService {
       'plan',
     );
     await this.storefrontChanged(shopId);
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   async setTestShop(shopId: string, isTest: boolean): Promise<AdminShopDetail> {
@@ -462,7 +462,7 @@ export class AdminService {
           client_ip = null, client_ua = null
         where tenant_id = ${shopId}::uuid and status in ('waiting', 'queued', 'failed')`);
     await this.audit(shopId, 'shop.test', shopId, { isTest });
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /**
@@ -487,7 +487,7 @@ export class AdminService {
         update public.offline_devices set revoked_at = now()
         where tenant_id = ${shopId}::uuid and revoked_at is null`);
     await this.audit(shopId, 'shop.offline', shopId, { on });
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /** Money taken outside the app (T90): approved at once, sent to Meta as `other`, never with an IP address. */
@@ -570,7 +570,7 @@ export class AdminService {
       'plan',
     );
     await this.storefrontChanged(shopId);
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   async extend(input: ExtendDaysInput): Promise<AdminShopDetail> {
@@ -596,7 +596,7 @@ export class AdminService {
       reason: input.reason,
     });
     await this.storefrontChanged(input.shopId);
-    return this.reader.detail(input.shopId, false);
+    return this.reader.detail(input.shopId);
   }
 
   /**
@@ -617,7 +617,7 @@ export class AdminService {
       );
       await this.audit(shopId, 'shop.plan', shopId, { from: book.tier, to: tier });
     }
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /** The nightly tidy-up of one planned move whose day came (T225). The plan already counted from that day. */
@@ -643,7 +643,7 @@ export class AdminService {
       `reminder:manual:${Date.now()}`,
     );
     await this.audit(shopId, 'plan.reminder', shopId);
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /** Shared with the daily job: the email, a Billing line, an Activity line and reminded_at. */
@@ -676,7 +676,7 @@ export class AdminService {
     await this.plans.book(input.shopId);
     await this.line(input.shopId, 'admin', 'note', { text: input.text });
     await this.audit(input.shopId, 'billing.note', input.shopId);
-    return this.reader.detail(input.shopId, false);
+    return this.reader.detail(input.shopId);
   }
 
   // ---------- closing ----------
@@ -703,7 +703,7 @@ export class AdminService {
     });
     await this.db.useShop(input.shopId);
     await this.cache.shopChanged();
-    return this.reader.detail(input.shopId, false);
+    return this.reader.detail(input.shopId);
   }
 
   /**
@@ -719,7 +719,7 @@ export class AdminService {
         where id = ${shopId}::uuid`);
       await this.activity(shopId, 'close_cancelled', {});
       await this.audit(shopId, 'shop.close_cancel', shopId);
-      return this.reader.detail(shopId, false);
+      return this.reader.detail(shopId);
     }
     await this.db.tx.execute(sql`
       update public.tenants set stage = case when live_at is not null then 'live' else 'setting_up' end,
@@ -729,7 +729,7 @@ export class AdminService {
     await this.audit(shopId, 'shop.reopen', shopId);
     await this.db.useShop(shopId);
     await this.cache.shopChanged();
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   /**
@@ -808,7 +808,7 @@ export class AdminService {
   async markCreatedByAdmin(shopId: string): Promise<AdminShopDetail> {
     await this.activity(shopId, 'created_by_admin', {});
     await this.audit(shopId, 'shop.create', shopId);
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   // ---------- help mode (T91, D8) ----------

@@ -33,6 +33,7 @@ function shopChanged(qc: QueryClient, shop: AdminShopDetail): void {
   qc.setQueryData(platformQk.shop(shop.id), shop);
   void qc.invalidateQueries({ queryKey: ['platform', 'shops'] });
   void qc.invalidateQueries({ queryKey: platformQk.today() });
+  void qc.invalidateQueries({ queryKey: platformQk.inbox() });
   void qc.invalidateQueries({ queryKey: ['platform', 'payments'] });
   void qc.invalidateQueries({ queryKey: platformQk.tracking() });
   void qc.invalidateQueries({ queryKey: platformQk.offlineDevices() });
@@ -124,6 +125,20 @@ export function useSendOwnerCode() {
 export function useSendBillingNote() {
   const { platform } = useAdapters();
   return useShopMutation((input: BillingNoteInput) => platform.sendBillingNote(input));
+}
+
+/** The chat is open on screen (T253): the owner's lines count as read, and the counts go down. */
+export function useMarkBillingSeen() {
+  const { platform } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { shopId: string }) => platform.markBillingSeen(input),
+    onSuccess: (_ok, { shopId }) => {
+      void qc.invalidateQueries({ queryKey: platformQk.shop(shopId) });
+      void qc.invalidateQueries({ queryKey: platformQk.inbox() });
+      void qc.invalidateQueries({ queryKey: platformQk.today() });
+    },
+  });
 }
 
 export function useCloseShop() {

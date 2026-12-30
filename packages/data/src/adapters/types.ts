@@ -13,6 +13,7 @@ import type {
   AdminOfflineDevices,
   AdminPaymentList,
   AdminShopDetail,
+  AdminInbox,
   AdminShopList,
   AdminToday,
   AnswerAskInput,
@@ -743,6 +744,10 @@ export interface PlatformAdapter {
   getAdminToday(): Promise<AdminToday>;
   listAdminShops(input: ListAdminShopsInput): Promise<AdminShopList>;
   getAdminShop(input: ShopIdInput): Promise<AdminShopDetail>;
+  // Messages (T253): every shop's Billing chat, newest first.
+  getAdminInbox(): Promise<AdminInbox>;
+  // The chat is on screen: the owner's lines count as read. Opening a shop alone never does this.
+  markBillingSeen(input: ShopIdInput): Promise<{ ok: true }>;
   listLeads(): Promise<AdminLead[]>;
   markLeadContacted(input: LeadIdInput): Promise<AdminLead>;
   approveGoLive(input: ShopIdInput & RequestKeyed): Promise<AdminShopDetail>;

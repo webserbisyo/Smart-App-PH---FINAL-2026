@@ -6575,7 +6575,7 @@ export const adminWords = {
     allClearLine: 'No payments to check and no shops waiting. New sign-ups show here first.',
     need: {
       payment: (shop: string, amount: string) => `${shop} sent ${amount}`,
-      paymentLine: (months: number) => `${countOf(months, 'month', 'months')} · check the receipt`,
+      paymentLine: (months: number) => countOf(months, 'month', 'months'),
       go_live: (shop: string) => `${shop} asks to go live`,
       go_liveLine: (campaign: string | null) =>
         campaign ? `From the ad "${campaign}"` : 'Signed up without an ad',
@@ -6599,6 +6599,8 @@ export const adminWords = {
       tracking_failedLine: (n: number) => `${countOf(n, 'event', 'events')} to send again`,
       delete_request: (shop: string) => `${shop} asked to delete their shop`,
       delete_requestLine: 'Reply first and offer their data, then close the shop',
+      message: (shop: string) => `${shop} wrote to you`,
+      messageLine: (n: number) => countOf(n, 'new message', 'new messages'),
     },
     action: {
       payment: 'Check',
@@ -6611,6 +6613,7 @@ export const adminWords = {
       stuck: 'Open',
       tracking_failed: 'Open',
       delete_request: 'Open',
+      message: 'Reply',
     },
     stats: {
       live: 'Live shops',
@@ -6666,6 +6669,7 @@ export const adminWords = {
       due: 'Due',
       overdue: 'Overdue',
       paused: 'Paused',
+      late: 'Due or late',
       closed: 'Closed',
       all: 'All',
     },

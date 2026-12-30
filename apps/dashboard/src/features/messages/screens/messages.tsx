@@ -31,6 +31,7 @@ import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { billingPreview } from '@/app/billing-preview';
+import { lineWhen } from '@/app/line-when';
 import { useCan } from '@/app/me';
 import { boardShape } from '@/app/orders/board-shape';
 import { whenAnyDay } from '@/app/orders/calendar-days';
@@ -45,7 +46,7 @@ import { StartPage } from '@/app/start-page';
 import { PageHead, PageTabs, PaneTitle } from '@/app/shell/page-bar';
 import { PhoneTitle } from '@/app/shell/phone-title';
 import { useShop } from '@/app/shop';
-import { MessageRow, TeamRow, lineWhen } from '../message-row.js';
+import { MessageRow, TeamRow } from '../message-row.js';
 
 const W = messagesWords;
 const L = ordersWords.chat.list;

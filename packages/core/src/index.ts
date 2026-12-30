@@ -22,6 +22,7 @@ export * from './points-shop-words.js';
 export * from './privacy-words.js';
 export * from './pro-words.js';
 export * from './activity-words.js';
+export * from './admin-desk-words.js';
 export * from './team-words.js';
 export * from './ask-words.js';
 export * from './discount-words.js';

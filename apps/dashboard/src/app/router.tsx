@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-router';
 import { z } from 'zod';
 import {
+  adminDeskWords,
   adminWords,
   membersWords,
   newOrderWords,
@@ -36,7 +37,13 @@ import {
   DrawersSearchSchema,
   TeamSearchSchema,
 } from '../features/team/search.js';
-import { AdminPaymentsSearchSchema, AdminShopsSearchSchema } from '../features/admin/search.js';
+import {
+  AdminMessagesSearchSchema,
+  AdminSetupSearchSchema,
+  AdminTrackingSearchSchema,
+  AdminPaymentsSearchSchema,
+  AdminShopsSearchSchema,
+} from '../features/admin/search.js';
 import { requireAdmin, requireSecondStepOwed } from './admin.js';
 import { NotFoundPage } from './not-found.js';
 import { offlineShellSession } from './offline/cold-start.js';
@@ -854,6 +861,7 @@ const adminChildren = [
   createRoute({
     getParentRoute: () => adminRoute,
     path: '/tracking',
+    validateSearch: AdminTrackingSearchSchema,
     // Owners never download Super Admin.
     component: lazyPage(
       () => import('../features/admin/screens/tracking.js'),
@@ -871,11 +879,34 @@ const adminChildren = [
   createRoute({
     getParentRoute: () => adminRoute,
     path: '/setup',
+    validateSearch: AdminSetupSearchSchema,
     // Owners never download Super Admin.
     component: lazyPage(() => import('../features/admin/screens/setup.js'), 'AdminSetupScreen'),
     staticData: page(() => an.setup),
   }),
 ] as const;
+
+// Messages (T253): the page draws the list and the open chat itself, so its child only holds the address.
+const adminMessagesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/messages',
+  validateSearch: AdminMessagesSearchSchema,
+  // Owners never download Super Admin.
+  component: lazyPage(() => import('../features/admin/screens/messages.js'), 'AdminMessagesScreen'),
+  staticData: { page: { title: () => adminDeskWords.messages.title, ownTop: true } },
+});
+const adminMessageRoute = createRoute({
+  getParentRoute: () => adminMessagesRoute,
+  path: '/$shopId',
+  staticData: {
+    page: {
+      title: () => adminDeskWords.messages.title,
+      phoneParent: { to: '/admin/messages', title: () => adminDeskWords.messages.title },
+      hideDock: true,
+      ownTop: true,
+    },
+  },
+});
 
 const baseRoutes = [
   loginRoute,
@@ -887,7 +918,7 @@ const baseRoutes = [
   joinRoute,
   editorRoute,
   kitchenRoute,
-  adminRoute.addChildren(adminChildren),
+  adminRoute.addChildren([...adminChildren, adminMessagesRoute.addChildren([adminMessageRoute])]),
   shellRoute.addChildren([
     homeRoute,
     ordersRoute,

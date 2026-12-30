@@ -300,6 +300,8 @@ export const ADMIN_SHOP_FILTERS = [
   'due',
   'overdue',
   'paused',
+  // Due, overdue and paused together (T253): the shops whose money is close or late.
+  'late',
   'closed',
   'all',
 ] as const;
@@ -324,6 +326,8 @@ export const ADMIN_NEED_KINDS = [
   'stuck',
   // The owner asked to delete their shop from Settings (T134, audit S15).
   'delete_request',
+  // The owner wrote in their Billing chat and nobody has read it (T253).
+  'message',
 ] as const;
 export const AdminNeedKindEnum = z.enum(ADMIN_NEED_KINDS);
 export type AdminNeedKind = z.infer<typeof AdminNeedKindEnum>;

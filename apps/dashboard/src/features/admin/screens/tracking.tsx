@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Link, useSearch } from '@tanstack/react-router';
 import {
   CircleAlertIcon,
   CircleCheckIcon,
@@ -9,24 +10,23 @@ import {
   RadioTowerIcon,
   RotateCcwIcon,
   SendIcon,
+  StoreIcon,
+  TrophyIcon,
+  UserRoundSearchIcon,
+  WalletIcon,
   WifiOffIcon,
 } from 'lucide-react';
 import {
+  adminDeskWords,
   adminWords,
-  errorWords,
+  formatClock,
   formatManila,
   formatPeso,
   type TrackEvent,
   type TrackStatus,
   type TrackingSummary,
 } from '@smartapp/core';
-import {
-  errorCodeOf,
-  useRetryTrackEvents,
-  useSendTestEvent,
-  useSetTracking,
-  useTracking,
-} from '@smartapp/data';
+import { useRetryTrackEvents, useSendTestEvent, useSetTracking, useTracking } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import {
@@ -46,23 +46,25 @@ import {
   ItemGroup,
   ItemTitle,
 } from '@smartapp/ui/components/item';
-import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
+import { Tabs, TabsContent } from '@smartapp/ui/compositions/tab-bar';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { PageHead } from '@/app/shell/page-bar';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { AdminGrid, sortHeader, type AdminColumn } from '@/app/admin-grid';
+import { failed } from '../failed.js';
 import { agoText } from '../look.js';
+import { TRACKING_TABS } from '../search.js';
+import { StatRow } from '../stat-row.js';
 
 const A = adminWords;
 const T = A.tracking;
-
-const failed = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+const D = adminDeskWords.tracking;
 
 type Tone = NonNullable<React.ComponentProps<typeof Badge>['variant']>;
 
@@ -74,9 +76,7 @@ const STATUS_LOOK: Record<TrackStatus, { icon: React.ReactNode; variant: Tone }>
   skipped: { icon: <CircleSlashIcon />, variant: 'secondary' },
 };
 
-const TRACKING_TABS = ['results', 'meta'] as const;
-type TrackingTab = (typeof TRACKING_TABS)[number];
-const DailyChart = React.lazy(() => import('../daily-chart.js'));
+const WeeksChart = React.lazy(() => import('../weeks-chart.js'));
 
 /**
  * Tracking (decision T90): whether Meta hears us, the sending and test switches, which ad brings paying
@@ -86,7 +86,8 @@ const DailyChart = React.lazy(() => import('../daily-chart.js'));
 export function AdminTrackingScreen() {
   const tracking = useTracking();
   const online = useOnlineStatus();
-  const [tab, setTab] = React.useState<TrackingTab>('results');
+  const isPhone = useFormFactor() === 'phone';
+  const tab = useSearch({ from: '/admin/tracking' }).tab ?? 'results';
 
   let body: React.ReactNode;
   if (tracking.isPending) {
@@ -110,29 +111,13 @@ export function AdminTrackingScreen() {
     const data = tracking.data;
     // Tracking B (T132): "Results by ad" for marketing, "Sent to Meta" for checking Meta hears us.
     body = (
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          const next = TRACKING_TABS.find((t) => t === value);
-          if (next) setTab(next);
-        }}
-        className="gap-3 md:gap-4"
-      >
-        <TabBar className="w-full md:w-fit">
-          {TRACKING_TABS.map((t) => (
-            <TabBarItem key={t} value={t} className="flex-1 gap-1.5 md:flex-none">
-              {T.tabs[t]}
-              {t === 'meta' && data.failed > 0 ? (
-                <Badge variant="destructive-light" size="sm" className="tabular-nums">
-                  {data.failed}
-                </Badge>
-              ) : null}
-            </TabBarItem>
-          ))}
-        </TabBar>
+      <Tabs value={tab} className="gap-3 md:gap-4">
         <TabsContent value="results" className="flex flex-col gap-3 md:gap-4">
-          <DailyCard data={data} />
-          <ByAdCard data={data} />
+          <Totals data={data} />
+          <div className="grid gap-3 md:gap-4 2xl:grid-cols-5">
+            <ByAdCard data={data} className="2xl:col-span-3" />
+            <WeeksCard data={data} className="2xl:col-span-2" />
+          </div>
         </TabsContent>
         <TabsContent value="meta" className="grid gap-3 md:gap-4 lg:grid-cols-5">
           <div className="min-w-0 lg:col-span-2">
@@ -146,9 +131,20 @@ export function AdminTrackingScreen() {
 
   return (
     <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHeader title={T.title} />
+      <PageHead
+        title={T.title}
+        tabs={TRACKING_TABS.map((t) => ({
+          id: t,
+          label: D.tabs[t],
+          count: t === 'meta' && tracking.data?.failed ? tracking.data.failed : undefined,
+          active: tab === t,
+          link: <Link to="/admin/tracking" search={t === 'meta' ? { tab: t } : {}} replace />,
+        }))}
+        tabsLabel={T.title}
+        fillTabs={isPhone}
+      />
       <div className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6 md:pt-4">
-        <p className="text-sm text-muted-foreground">{T.line}</p>
+        {tab === 'meta' ? <p className="text-sm text-muted-foreground">{T.line}</p> : null}
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
             {A.loadError}
@@ -276,20 +272,40 @@ function RetryButton({ failedCount }: { failedCount: number }) {
   );
 }
 
+function BestBadge() {
+  return (
+    <Badge variant="success-light" size="sm" radius="full" className="shrink-0">
+      <TrophyIcon aria-hidden="true" />
+      {D.best}
+    </Badge>
+  );
+}
+
 type AdRow = TrackingSummary['byAd'][number] & { id: string };
 
-function ByAdCard({ data }: { data: TrackingSummary }) {
+const adRows = (byAd: TrackingSummary['byAd']): AdRow[] =>
+  byAd
+    .map((r) => ({ ...r, id: r.campaign ?? 'none' }))
+    .sort((a, b) => b.money - a.money || b.paying - a.paying);
+
+/** The ad that brought the most money, once one did. */
+const bestAdOf = (byAd: TrackingSummary['byAd']): string | undefined =>
+  adRows(byAd).find((r) => r.campaign !== null && r.money > 0)?.id;
+
+function ByAdCard({ data, className }: { data: TrackingSummary; className?: string }) {
   const C = T.columns;
   const isPhone = useFormFactor() === 'phone';
-  const rows: AdRow[] = data.byAd.map((r) => ({ ...r, id: r.campaign ?? 'none' }));
+  const rows = adRows(data.byAd);
+  const best = bestAdOf(data.byAd);
   const columns = React.useMemo<AdminColumn<AdRow>[]>(
     () => [
       {
         accessorKey: 'campaign',
         header: sortHeader<AdRow>(C.ad),
         cell: ({ row }) => (
-          <span className="block max-w-56 truncate font-medium">
-            {row.original.campaign ?? T.noAd}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium">{row.original.campaign ?? T.noAd}</span>
+            {row.original.id === best ? <BestBadge /> : null}
           </span>
         ),
         size: 220,
@@ -315,13 +331,13 @@ function ByAdCard({ data }: { data: TrackingSummary }) {
         size: 120,
       },
     ],
-    [C],
+    [C, best],
   );
   return (
-    <Card className="min-w-0 gap-3">
+    <Card className={cn('min-w-0 gap-3', className)}>
       <CardHeader>
-        <CardTitle>{T.byAd}</CardTitle>
-        <CardDescription>{T.byAdHint}</CardDescription>
+        <CardTitle>{D.byAd}</CardTitle>
+        <CardDescription>{D.byAdHint}</CardDescription>
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
@@ -332,7 +348,10 @@ function ByAdCard({ data }: { data: TrackingSummary }) {
               <Item key={r.id} variant="outline" size="sm" className="rounded-xl">
                 <ItemContent className="min-w-0">
                   <ItemTitle className="w-full justify-between gap-2">
-                    <span className="truncate">{r.campaign ?? T.noAd}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">{r.campaign ?? T.noAd}</span>
+                      {r.id === best ? <BestBadge /> : null}
+                    </span>
                     <span className="shrink-0 tabular-nums">{formatPeso(r.money)}</span>
                   </ItemTitle>
                   <ItemDescription className="tabular-nums">
@@ -344,27 +363,81 @@ function ByAdCard({ data }: { data: TrackingSummary }) {
             ))}
           </ItemGroup>
         ) : (
-          <AdminGrid rows={rows} columns={columns} sort={[{ id: 'paying', desc: true }]} />
+          <AdminGrid rows={rows} columns={columns} sort={[{ id: 'money', desc: true }]} />
         )}
       </CardContent>
     </Card>
   );
 }
 
-function DailyCard({ data }: { data: TrackingSummary }) {
+const total = (data: TrackingSummary, key: 'leads' | 'signedUp' | 'paying') =>
+  data.daily.reduce((sum, d) => sum + d[key], 0);
+
+/** The last 30 days in four numbers (T253), each step with how many went on from the one before. */
+function Totals({ data }: { data: TrackingSummary }) {
+  const leads = total(data, 'leads');
+  const signedUp = total(data, 'signedUp');
+  const paying = total(data, 'paying');
+  const of = (value: number, before: number) =>
+    before > 0 && value <= before ? D.of(Math.round((value / before) * 100)) : undefined;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-bold">{D.totals}</span>
+        <span className="text-sm text-muted-foreground">{D.totalsHint}</span>
+      </h2>
+      <StatRow
+        label={D.totals}
+        items={[
+          {
+            label: T.columns.leads,
+            value: String(leads),
+            icon: UserRoundSearchIcon,
+            tone: 'bg-info-soft text-info-text',
+          },
+          {
+            label: T.columns.signedUp,
+            value: String(signedUp),
+            note: of(signedUp, leads),
+            icon: StoreIcon,
+            tone: 'bg-primary/10 text-primary',
+          },
+          {
+            label: T.columns.paying,
+            value: String(paying),
+            note: of(paying, signedUp),
+            icon: CircleCheckIcon,
+            tone: 'bg-success-soft text-success-text',
+          },
+          {
+            label: D.moneyTile,
+            value: formatPeso(
+              data.byAd.reduce((sum, r) => sum + (r.campaign === null ? 0 : r.money), 0),
+            ),
+            note: D.moneyNote,
+            icon: WalletIcon,
+            tone: 'bg-member-soft text-member-text',
+          },
+        ]}
+      />
+    </section>
+  );
+}
+
+function WeeksCard({ data, className }: { data: TrackingSummary; className?: string }) {
   const empty = data.daily.every((d) => d.leads + d.signedUp + d.paying === 0);
   return (
-    <Card className="min-w-0 gap-3">
+    <Card className={cn('min-w-0 gap-3', className)}>
       <CardHeader>
-        <CardTitle>{T.daily}</CardTitle>
-        <CardDescription>{T.dailyHint}</CardDescription>
+        <CardTitle>{D.weeks}</CardTitle>
+        <CardDescription>{D.weeksHint}</CardDescription>
       </CardHeader>
       <CardContent>
         {empty ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{T.noEvents}</p>
         ) : (
-          <React.Suspense fallback={<Skeleton className="h-48 w-full rounded-xl md:h-56" />}>
-            <DailyChart days={data.daily} />
+          <React.Suspense fallback={<Skeleton className="h-56 w-full rounded-xl" />}>
+            <WeeksChart days={data.daily} />
           </React.Suspense>
         )}
       </CardContent>
@@ -441,7 +514,7 @@ function EventRow({ event }: { event: TrackEvent }) {
           {look.icon}
           {T.status[event.status]}
         </Badge>
-        <span className="text-xs text-muted-foreground">{formatManila(event.at, 'datetime')}</span>
+        <span className="text-xs text-muted-foreground">{`${formatManila(event.at, 'full')}, ${formatClock(event.at)}`}</span>
       </div>
     </li>
   );

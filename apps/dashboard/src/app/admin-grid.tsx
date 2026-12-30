@@ -9,6 +9,7 @@ import {
   type DataGridFeatures,
   type SortingState,
 } from '@smartapp/ui/components/reui/data-grid/index';
+import { cn } from 'cn';
 import { GRID_I18N, GridPager } from './grid-pager.js';
 
 // Shops A and Payments A (T132): 50 rows a page, sorted by any column with a header button.
@@ -42,11 +43,17 @@ export function AdminGrid<T extends object & { id: string }>({
   columns,
   sort,
   onOpen,
+  openId,
+  fill = false,
 }: {
   rows: T[];
   columns: AdminColumn<T>[];
   sort?: SortingState;
   onOpen?: (row: T) => void;
+  // The row open beside the list (T253): it stays marked.
+  openId?: string | undefined;
+  // The table takes the room that is left and scrolls inside it, under its own header.
+  fill?: boolean | undefined;
 }) {
   const [sorting, setSorting] = React.useState<SortingState>(sort ?? []);
   const table = useTable({
@@ -54,7 +61,8 @@ export function AdminGrid<T extends object & { id: string }>({
     columns,
     data: rows,
     getRowId: (row) => row.id,
-    state: { sorting },
+    state: { sorting, rowSelection: openId ? { [openId]: true } : {} },
+    enableRowSelection: openId !== undefined,
     onSortingChange: setSorting,
     initialState: { pagination: { pageIndex: 0, pageSize: ADMIN_PAGE_SIZE } },
   });
@@ -67,16 +75,28 @@ export function AdminGrid<T extends object & { id: string }>({
       tableClassNames={{
         headerSticky: 'sticky top-0 z-20 bg-muted font-medium text-foreground',
         bodyRow: onOpen
-          ? 'h-16 cursor-pointer transition-colors duration-base hover:bg-muted/40 active:bg-muted/60'
+          ? 'h-16 cursor-pointer transition-colors duration-base hover:bg-muted/40 active:bg-muted/60 data-[state=selected]:bg-primary-soft'
           : 'h-14',
       }}
       {...(onOpen ? { onRowClick: (row: T) => onOpen(row) } : {})}
     >
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="w-full overflow-x-auto">
+      <div
+        className={cn(
+          'overflow-hidden rounded-2xl border border-border bg-card shadow-xs',
+          fill && 'flex min-h-0 flex-col',
+        )}
+      >
+        <div
+          className={cn(
+            'w-full overflow-x-auto',
+            fill && 'scrollbar-fine min-h-0 flex-1 overflow-y-auto',
+          )}
+        >
           <DataGridTable />
         </div>
-        <GridPager count={rows.length} />
+        <div className="shrink-0">
+          <GridPager count={rows.length} />
+        </div>
       </div>
     </DataGrid>
   );

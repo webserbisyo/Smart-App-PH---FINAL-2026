@@ -7,6 +7,7 @@ export const platformQk = {
   shops: (filter: AdminShopFilter, q: string, test: boolean) =>
     ['platform', 'shops', filter, q, test] as const,
   shop: (id: string) => ['platform', 'shop', id] as const,
+  inbox: () => ['platform', 'inbox'] as const,
   leads: () => ['platform', 'leads'] as const,
   payments: (view: AdminPaymentView) => ['platform', 'payments', view] as const,
   tracking: () => ['platform', 'tracking'] as const,

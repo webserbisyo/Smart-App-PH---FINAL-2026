@@ -1,15 +1,16 @@
-import { createElement, useState } from 'react';
+import { createElement, useMemo, useState } from 'react';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import {
   ActivityIcon,
   CreditCardIcon,
   LayoutDashboardIcon,
+  MessageCircleIcon,
   SettingsIcon,
   SmartphoneIcon,
   StoreIcon,
 } from 'lucide-react';
-import { adminWords, offlineWords, words } from '@smartapp/core';
-import { useAdminPayments, useAdminToday, type UserClaims } from '@smartapp/data';
+import { adminDeskWords, adminWords, offlineWords, words } from '@smartapp/core';
+import { useAdminInbox, useAdminPayments, useAdminToday, type UserClaims } from '@smartapp/data';
 import { BottomDock } from '@smartapp/ui/compositions/bottom-dock';
 import { Sheet, SheetContent, SheetTitle } from '@smartapp/ui/components/sheet';
 import {
@@ -17,6 +18,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -37,6 +39,8 @@ import { useCoarsePointer } from '../use-coarse-pointer.js';
 import { usePageTitle } from '../use-page-title.js';
 import { isActivePath } from '../use-nav-items.js';
 import { AccountMenu } from './account-menu.js';
+import { PageBarSlot } from './page-bar.js';
+import { PhoneTitleContext } from './phone-title.js';
 import { TopBar } from './top-bar.js';
 import { RootMark, useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 
@@ -51,9 +55,17 @@ const PLATFORM: CurrentShop = {
   plan: 'starter',
 };
 
+// The first four are the daily ones: they are the phone's bar, and the top group on a laptop (T253).
+const DAILY = 4;
 const ADMIN_NAV = [
   { id: 'today', path: '/admin', icon: LayoutDashboardIcon, label: N.today },
   { id: 'shops', path: '/admin/shops', icon: StoreIcon, label: N.shops },
+  {
+    id: 'messages',
+    path: '/admin/messages',
+    icon: MessageCircleIcon,
+    label: adminDeskWords.nav.messages,
+  },
   { id: 'payments', path: '/admin/payments', icon: CreditCardIcon, label: N.payments },
   { id: 'tracking', path: '/admin/tracking', icon: ActivityIcon, label: N.tracking },
   { id: 'offline', path: '/admin/offline', icon: SmartphoneIcon, label: offlineWords.admin.nav },
@@ -68,6 +80,8 @@ function useAdminNav(): NavItem[] {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const today = useAdminToday();
   const payments = useAdminPayments('to_check');
+  const inbox = useAdminInbox();
+  const unread = inbox.data?.unread ?? 0;
   const needs = today.data?.needs.length ?? 0;
   return ADMIN_NAV.map((def) => ({
     id: def.id,
@@ -81,9 +95,11 @@ function useAdminNav(): NavItem[] {
     count:
       def.id === 'today' && needs > 0
         ? needs
-        : def.id === 'payments' && (payments.data?.toCheck ?? 0) > 0
-          ? payments.data?.toCheck
-          : undefined,
+        : def.id === 'messages' && unread > 0
+          ? unread
+          : def.id === 'payments' && (payments.data?.toCheck ?? 0) > 0
+            ? payments.data?.toCheck
+            : undefined,
   }));
 }
 
@@ -131,26 +147,34 @@ function AdminSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu aria-label={adminWords.area} className="gap-1">
-            {nav.map((item) => (
-              <SidebarMenuItem key={item.id}>
-                <SidebarMenuButton
-                  isActive={item.active}
-                  {...(withTooltip ? { tooltip: item.label } : {})}
-                  render={item.link}
-                  className="pointer-coarse:h-11 tablet-rail:size-11! tablet-rail:p-3.5!"
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </SidebarMenuButton>
-                {item.count !== undefined && item.count > 0 ? (
-                  <SidebarMenuBadge>{item.count}</SidebarMenuBadge>
-                ) : null}
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarGroup>
+        {[nav.slice(0, DAILY), nav.slice(DAILY)].map((group, index) => (
+          <SidebarGroup key={index === 0 ? 'daily' : 'now'}>
+            <SidebarGroupLabel>
+              {index === 0 ? adminDeskWords.nav.daily : adminDeskWords.nav.now}
+            </SidebarGroupLabel>
+            <SidebarMenu
+              aria-label={index === 0 ? adminDeskWords.nav.daily : adminDeskWords.nav.now}
+              className="gap-1"
+            >
+              {group.map((item) => (
+                <SidebarMenuItem key={item.id}>
+                  <SidebarMenuButton
+                    isActive={item.active}
+                    {...(withTooltip ? { tooltip: item.label } : {})}
+                    render={item.link}
+                    className="pointer-coarse:h-11 tablet-rail:size-11! tablet-rail:p-3.5!"
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                  {item.count !== undefined && item.count > 0 ? (
+                    <SidebarMenuBadge>{item.count}</SidebarMenuBadge>
+                  ) : null}
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu className="gap-1">
@@ -175,59 +199,80 @@ function Shell({ claims }: { claims: UserClaims }) {
   const nav = useAdminNav();
   usePageTitle(page.title);
   const isTablet = formFactor === 'tablet';
-  const showDock = formFactor === 'phone';
+  const showDock = formFactor === 'phone' && !page.hideDock;
+  // A page puts its tabs and buttons in the top bar beside its title, like the owner's pages (T192, T253).
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  const [titleFilled, setTitleFilled] = useState(false);
+  const phoneTitle = useMemo(
+    () => ({ slot: titleSlot, actions: actionsSlot, setFilled: setTitleFilled }),
+    [titleSlot, actionsSlot],
+  );
 
   return (
-    <div data-shell={formFactor} className="min-h-dvh bg-background">
-      <a
-        href="#main"
-        className="sr-only z-50 rounded-md bg-background px-4 py-3 font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
-        {words.shell.skipToContent}
-      </a>
-      <SidebarProvider
-        defaultOpen={sidebarStartsOpen()}
-        style={cssVars({
-          '--sidebar-width': 'var(--shell-sidebar-width)',
-          ...(isTablet && coarsePointer ? { '--sidebar-width-icon': 'var(--rail-width)' } : {}),
-        })}
-        {...(isTablet ? { open: false, onOpenChange: setMenuOpen } : {})}
-      >
-        {formFactor !== 'phone' ? <AdminSidebar claims={claims} nav={nav} variant="rail" /> : null}
-        <SidebarInset className="min-w-0">
-          <TopBar
-            formFactor={formFactor}
-            page={page}
-            claims={claims}
-            onOpenMenu={() => setMenuOpen(true)}
-            admin
-          />
-          <div
-            id="main"
-            tabIndex={-1}
-            className={cn('flex flex-1 flex-col outline-none', showDock && 'pb-dock')}
+    <PageBarSlot value={slot}>
+      <PhoneTitleContext value={phoneTitle}>
+        <div data-shell={formFactor} className="min-h-dvh bg-background">
+          <a
+            href="#main"
+            className="sr-only z-50 rounded-md bg-background px-4 py-3 font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
           >
-            <Outlet />
-          </div>
-        </SidebarInset>
-        {isTablet ? (
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetContent side="left" className="gap-0 p-0" showCloseButton={false}>
-              <RootMark mark="sheet" />
-              <SheetTitle className="sr-only">{adminWords.area}</SheetTitle>
-              <AdminSidebar claims={claims} nav={nav} variant="sheet" />
-            </SheetContent>
-          </Sheet>
-        ) : null}
-      </SidebarProvider>
-      {showDock ? (
-        <BottomDock
-          label={adminWords.area}
-          items={nav.slice(0, 4)}
-          more={{ label: words.nav.more, items: nav.slice(4) }}
-        />
-      ) : null}
-    </div>
+            {words.shell.skipToContent}
+          </a>
+          <SidebarProvider
+            defaultOpen={sidebarStartsOpen()}
+            style={cssVars({
+              '--sidebar-width': 'var(--shell-sidebar-width)',
+              ...(isTablet && coarsePointer ? { '--sidebar-width-icon': 'var(--rail-width)' } : {}),
+            })}
+            {...(isTablet ? { open: false, onOpenChange: setMenuOpen } : {})}
+          >
+            {formFactor !== 'phone' ? (
+              <AdminSidebar claims={claims} nav={nav} variant="rail" />
+            ) : null}
+            <SidebarInset className="min-w-0">
+              {page.ownTop ? null : (
+                <TopBar
+                  formFactor={formFactor}
+                  page={page}
+                  claims={claims}
+                  onOpenMenu={() => setMenuOpen(true)}
+                  slotRef={setSlot}
+                  titleRef={setTitleSlot}
+                  actionsRef={setActionsSlot}
+                  titleFilled={titleFilled}
+                  admin
+                />
+              )}
+              <div
+                id="main"
+                tabIndex={-1}
+                className={cn('flex flex-1 flex-col outline-none', showDock && 'pb-dock')}
+              >
+                <Outlet />
+              </div>
+            </SidebarInset>
+            {isTablet ? (
+              <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+                <SheetContent side="left" className="gap-0 p-0" showCloseButton={false}>
+                  <RootMark mark="sheet" />
+                  <SheetTitle className="sr-only">{adminWords.area}</SheetTitle>
+                  <AdminSidebar claims={claims} nav={nav} variant="sheet" />
+                </SheetContent>
+              </Sheet>
+            ) : null}
+          </SidebarProvider>
+          {showDock ? (
+            <BottomDock
+              label={adminWords.area}
+              items={nav.slice(0, DAILY)}
+              more={{ label: words.nav.more, items: nav.slice(DAILY) }}
+            />
+          ) : null}
+        </div>
+      </PhoneTitleContext>
+    </PageBarSlot>
   );
 }
 
