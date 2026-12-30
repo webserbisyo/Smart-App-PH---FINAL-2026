@@ -57,6 +57,7 @@ export function ShopHead({
         src={imageSources(info.logo, origin)}
         size={at.logo}
         shape={look.logoShape === 'circle' ? 'round' : 'square'}
+        background={look.logoBackground}
         className={cn('absolute ring-4', at.logoAt)}
       />
     </div>

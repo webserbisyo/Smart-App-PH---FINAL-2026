@@ -93,6 +93,8 @@
   --color-member-soft: var(--member-soft);
   --color-member-soft-foreground: var(--member-soft-foreground);
 
+  --color-tag: var(--tag);
+  --color-tag-foreground: var(--tag-foreground);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
 

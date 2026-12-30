@@ -293,6 +293,7 @@ export const KANTO_SMASH_PACK: ShopPack = {
       pageColor: null,
       cardColor: null,
       logoShape: 'circle',
+      logoBackground: 'soft',
       fontPair: 'street',
       banners: [
         {

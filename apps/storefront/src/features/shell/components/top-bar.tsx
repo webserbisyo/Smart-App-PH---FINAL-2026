@@ -2,7 +2,8 @@
 
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
-import { HeartIcon } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { HeartIcon, SearchIcon } from 'lucide-react';
 import {
   closedTodayReason,
   imageSources,
@@ -19,6 +20,7 @@ import { StatusLogo } from '@smartapp/ui/compositions/status-logo';
 import { useNavLink, type NavItem } from '@smartapp/ui/lib/nav';
 import { cn } from '@smartapp/ui/lib/utils';
 import { useWhenIdle } from '../use-when-idle';
+import { useWideScreen } from '../use-wide-screen';
 import { useBasketView } from '../../basket/components/use-basket-view';
 import { LocationBar } from '../../location/components/location-bar';
 import { AccountButton } from './account-button';
@@ -100,6 +102,67 @@ function BarInstall() {
   );
 }
 
+const BarSearch = lazy(() =>
+  import('../../menu/components/bar-search').then((m) => ({ default: m.BarSearch })),
+);
+
+// Home, Menu and Rewards in the middle of the bar.
+function BarNav() {
+  const nav = useShopNav().filter((item) => item.id !== 'orders');
+  return (
+    <nav
+      aria-label={words.storefrontShell.mainNav}
+      className="hidden items-center gap-1 rounded-full bg-muted/70 p-1 lg:flex"
+    >
+      {nav.map((item) => (
+        <DesktopNavLink key={item.id} item={item} />
+      ))}
+    </nav>
+  );
+}
+
+// The search box (T251) is open once tapped, or while the menu is searching (?q=, a shared link). The address is
+// only known in the browser, so what reads it sits in its own Suspense with the server's stand-in (R50).
+function useBarSearchOpen(): boolean {
+  const { slug, searchOpen } = useShop();
+  const wide = useWideScreen();
+  const onMenu = usePathname() === `/${slug}/menu`;
+  const query = useSearchParams().get('q');
+  return wide && (searchOpen || (onMenu && Boolean(query)));
+}
+
+// The box takes the tabs' place while it is open, with its own Close.
+function BarMiddle() {
+  if (!useBarSearchOpen()) return <BarNav />;
+  return (
+    <Suspense fallback={<BarNav />}>
+      <BarSearch />
+    </Suspense>
+  );
+}
+
+function SearchButton() {
+  const { setSearchOpen } = useShop();
+  const label = words.storefrontShell.menu.openSearch;
+  return (
+    <BarTip label={label}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-11 rounded-full"
+        aria-label={label}
+        onClick={() => setSearchOpen(true)}
+      >
+        <SearchIcon aria-hidden="true" className="size-5" />
+      </Button>
+    </BarTip>
+  );
+}
+
+function BarSearchButton() {
+  return useBarSearchOpen() ? null : <SearchButton />;
+}
+
 function BarCart() {
   const { shop, setBasketOpen } = useShop();
   const { count, totalLabel } = useBasketView(shop);
@@ -125,12 +188,11 @@ function useOpenKind(): { kind: OpenStateKind; paused: boolean; text: string } |
 }
 
 // Phone: ring logo, the name with the short location pill under it, then install (T161), favourites and
-// the account menu; the cart sits beside the dock. From 1024 px: the same left side, Home, Menu and Rewards as a
-// pill group in the middle, then favourites, cart and account (decision R5: Orders lives in the
+// the account menu; the cart sits beside the dock. From 1024 px the bar uses the screen's width (T251): the same
+// left side, Home, Menu and Rewards as a pill group in the exact middle, then search, favourites, cart and account (decision R5: Orders lives in the
 // account menu).
 export function TopBar() {
   const { slug, shop, setInfoOpen } = useShop();
-  const nav = useShopNav().filter((item) => item.id !== 'orders');
   const scrolled = useScrolled();
   const open = useOpenKind();
   const name = shop.storefront.info.name;
@@ -141,55 +203,58 @@ export function TopBar() {
       data-scrolled={scrolled ? '' : undefined}
       className="sticky top-0 z-sticky border-b border-transparent bg-shop-60 pt-safe transition-colors duration-base data-scrolled:glass data-scrolled:shadow-sm"
     >
-      <div className="mx-auto flex h-16 max-w-280 items-center gap-3 px-4 lg:gap-6">
+      <div className="mx-auto flex h-16 max-w-280 items-center gap-3 px-4 lg:max-w-340 lg:gap-4 2xl:max-w-400">
         {/* One stretched button over logo and name opens Shop info (redesign R7); the pill sits above
             it. The dot on the logo and the short word under it (T115), the full state spoken with the name. */}
-        <div className="relative flex min-w-0 flex-1 items-center gap-3 lg:flex-none">
-          {/* The dot on the logo and, for Busy, Closed or Paused, the short word under it (T115). */}
-          <span className="flex shrink-0 flex-col items-center gap-0.5">
-            <StatusLogo
-              name={name}
-              src={logo}
-              state={open?.kind ?? null}
-              logoShape={shop.storefront.look.logoShape}
-              dotRingClassName="ring-shop-60"
-            />
-            {open && open.kind !== 'open' ? (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'text-xs leading-none font-semibold',
-                  open.kind === 'busy' ? 'text-warning-text' : 'text-muted-foreground',
-                )}
+        <div className="flex min-w-0 flex-1">
+          <div className="relative flex min-w-0 flex-1 items-center gap-3 lg:flex-initial">
+            {/* The dot on the logo and, for Busy, Closed or Paused, the short word under it (T115). */}
+            <span className="flex shrink-0 flex-col items-center gap-0.5">
+              <StatusLogo
+                name={name}
+                src={logo}
+                state={open?.kind ?? null}
+                logoShape={shop.storefront.look.logoShape}
+                logoBackground={shop.storefront.look.logoBackground}
+                dotRingClassName="ring-shop-60"
+              />
+              {open && open.kind !== 'open' ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'text-xs leading-none font-semibold',
+                    open.kind === 'busy' ? 'text-warning-text' : 'text-muted-foreground',
+                  )}
+                >
+                  {open.paused ? words.shop.pausedShort : words.shop.openStateShort[open.kind]}
+                </span>
+              ) : null}
+            </span>
+            <div className="flex min-w-0 flex-col items-start gap-1">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={words.storefrontShell.shopInfo(name, open?.text ?? '')}
+                onClick={() => setInfoOpen(true)}
+                className="max-w-full truncate rounded-sm text-left font-heading text-base leading-tight font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
               >
-                {open.paused ? words.shop.pausedShort : words.shop.openStateShort[open.kind]}
-              </span>
-            ) : null}
-          </span>
-          <div className="flex min-w-0 flex-col items-start gap-1">
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={words.storefrontShell.shopInfo(name, open?.text ?? '')}
-              onClick={() => setInfoOpen(true)}
-              className="max-w-full truncate rounded-sm text-left font-heading text-base leading-tight font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
-            >
-              {name}
-            </button>
-            <LocationBar className="z-10" />
+                {name}
+              </button>
+              <LocationBar className="z-10" />
+            </div>
           </div>
         </div>
-        <nav
-          aria-label={words.storefrontShell.mainNav}
-          className="mx-auto hidden items-center gap-1 rounded-full bg-muted/70 p-1 lg:flex"
-        >
-          {nav.map((item) => (
-            <DesktopNavLink key={item.id} item={item} />
-          ))}
-        </nav>
-        <div className="flex shrink-0 items-center gap-1">
+        <Suspense fallback={<BarNav />}>
+          <BarMiddle />
+        </Suspense>
+        <div className="flex shrink-0 items-center gap-1 lg:flex-1 lg:justify-end">
           {/* T161: add the shop to the home screen, for guests too; gone in the installed app. */}
           <BarInstall />
+          <span className="hidden lg:flex">
+            <Suspense fallback={<SearchButton />}>
+              <BarSearchButton />
+            </Suspense>
+          </span>
           <BarTip label={words.storefrontShell.favourites}>
             <Button
               variant="ghost"

@@ -101,6 +101,7 @@ describe('Design Tokens Contrast', () => {
     { bg: 'warning', fg: 'warning-foreground' },
     { bg: 'info', fg: 'info-foreground' },
     { bg: 'member', fg: 'member-foreground' },
+    { bg: 'tag', fg: 'tag-foreground' },
     { bg: 'highlight', fg: 'highlight-foreground' },
     { bg: 'background', fg: 'foreground' },
     { bg: 'card', fg: 'card-foreground' },

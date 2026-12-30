@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DEMO_SHOP_SLUGS, privacyWords } from '@smartapp/core';
-import { getShop } from '@/server/shop-read';
+import { privacyWords } from '@smartapp/core';
+import { builtAheadShops, getShop } from '@/server/shop-read';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PrivacyNotice } from '@/features/legal/components/privacy-notice';
 
@@ -11,7 +11,7 @@ interface PrivacyPageProps {
 }
 
 export function generateStaticParams() {
-  return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
+  return builtAheadShops();
 }
 
 export async function generateMetadata({ params }: PrivacyPageProps): Promise<Metadata> {

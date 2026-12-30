@@ -1,6 +1,6 @@
 // Shop palette: one brand colour becomes a readable 60/30/10 palette (docs/design-tokens.md "Shop brand").
 // Pure maths (OKLab/OKLCH and WCAG 2 contrast), no package.
-import type { ShopSurface } from '../schemas/enums.js';
+import type { LogoBackground, ShopSurface } from '../schemas/enums.js';
 
 export interface Oklch {
   l: number;
@@ -431,4 +431,17 @@ export function openingColours(
     return { background: toHex(palette.shop10), foreground: toHex(palette.shop10Foreground) };
   }
   return { background: toHex(palette.shop60), foreground: toHex(palette.page.foreground) };
+}
+
+/** The colour behind a see-through logo where the shop's tokens are not at hand (the opening screen), or null. */
+export function logoBackgroundColor(look: {
+  logoBackground: LogoBackground;
+  brandColor: string;
+  surface: ShopSurface;
+  pageColor: string | null;
+  cardColor: string | null;
+}): string | null {
+  if (look.logoBackground === 'none') return null;
+  if (look.logoBackground === 'white') return formatOklch({ l: 1, c: 0, h: 0 });
+  return shopPalette(look.brandColor, look.surface, look.pageColor, look.cardColor).shop10Soft;
 }

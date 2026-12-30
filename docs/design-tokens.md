@@ -14,14 +14,15 @@ Tokens are defined as plain CSS variables in `:root` and `.dark` in `packages/ui
 
 ## Meaning colours (fixed, never follow a shop's brand)
 
-| Token         | Use only for                                            | Light start            | Dark start             |
-| ------------- | ------------------------------------------------------- | ---------------------- | ---------------------- |
-| `success`     | Paid, done, open now                                    | `oklch(0.53 0.14 150)` | `oklch(0.72 0.17 150)` |
-| `warning`     | Needs attention, waiting for proof, low stock           | `oklch(0.60 0.15 70)`  | `oklch(0.78 0.15 75)`  |
-| `destructive` | Cancelled, rejected, delete                             | `oklch(0.58 0.21 27)`  | `oklch(0.65 0.20 25)`  |
-| `info`        | Neutral notices, in progress                            | `oklch(0.50 0.12 243)` | `oklch(0.72 0.12 240)` |
-| `member`      | Stamps, rewards, member badges (teal green)             | `oklch(0.54 0.11 175)` | `oklch(0.78 0.13 172)` |
-| `highlight`   | Celebration only (reward ready, order placed); marigold | `oklch(0.78 0.16 72)`  | `oklch(0.78 0.16 72)`  |
+| Token         | Use only for                                                                            | Light start            | Dark start             |
+| ------------- | --------------------------------------------------------------------------------------- | ---------------------- | ---------------------- |
+| `success`     | Paid, done, open now                                                                    | `oklch(0.53 0.14 150)` | `oklch(0.72 0.17 150)` |
+| `warning`     | Needs attention, waiting for proof, low stock                                           | `oklch(0.60 0.15 70)`  | `oklch(0.78 0.15 75)`  |
+| `destructive` | Cancelled, rejected, delete                                                             | `oklch(0.58 0.21 27)`  | `oklch(0.65 0.20 25)`  |
+| `info`        | Neutral notices, in progress                                                            | `oklch(0.50 0.12 243)` | `oklch(0.72 0.12 240)` |
+| `member`      | Stamps, rewards, member badges (teal green)                                             | `oklch(0.54 0.11 175)` | `oklch(0.78 0.13 172)` |
+| `highlight`   | Celebration only (reward ready, order placed); marigold                                 | `oklch(0.78 0.16 72)`  | `oklch(0.78 0.16 72)`  |
+| `tag`         | Best seller and Only 3 left tags on a photo (T251); the same bright amber on every page | `oklch(0.78 0.15 75)`  | `oklch(0.78 0.15 75)`  |
 
 Each meaning colour also gets:
 

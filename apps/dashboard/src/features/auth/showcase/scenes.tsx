@@ -207,6 +207,7 @@ function ShopScreen({
             src={logo ? pic(shop.storefront.info.logo) : null}
             state="open"
             logoShape={own ? 'circle' : look.logoShape}
+            logoBackground={look.logoBackground}
           />
           <p className="min-w-0 flex-1 truncate font-heading text-lg font-bold">{title}</p>
           {member ? (

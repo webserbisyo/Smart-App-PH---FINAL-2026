@@ -1,7 +1,7 @@
 // Editor rules (decisions T72 to T75): what a draft holds, how it lands on the shop, and what changed since
 // customers last saw the page. Pure functions, shared by the Editor, the preview page and the mock.
 import type { EditorLive, EditorSection, StorefrontContent } from '../schemas/editor.js';
-import type { FontPair, LogoShape, ShopSurface } from '../schemas/enums.js';
+import type { FontPair, LogoBackground, LogoShape, ShopSurface } from '../schemas/enums.js';
 import type { Banner, PublicShop, SectionSwitches, Storefront } from '../schemas/storefront.js';
 import { DEFAULT_OPENING } from '../schemas/storefront.js';
 import { DEFAULT_BRAND_COLOR, hexToOklch } from './palette.js';
@@ -128,6 +128,7 @@ export type EditorChange =
   | { kind: 'pageColor'; to: string | null }
   | { kind: 'cardColor'; to: string | null }
   | { kind: 'logoShape'; to: LogoShape }
+  | { kind: 'logoBackground'; to: LogoBackground }
   | { kind: 'fontPair'; to: FontPair }
   | { kind: 'opening' }
   | { kind: 'banners'; from: number; to: number }
@@ -160,6 +161,8 @@ export function editorChanges(
   if ((a.cardColor ?? '').toLowerCase() !== (b.cardColor ?? '').toLowerCase())
     out.push({ kind: 'cardColor', to: b.cardColor });
   if (a.logoShape !== b.logoShape) out.push({ kind: 'logoShape', to: b.logoShape });
+  if (a.logoBackground !== b.logoBackground)
+    out.push({ kind: 'logoBackground', to: b.logoBackground });
   if (a.fontPair !== b.fontPair) out.push({ kind: 'fontPair', to: b.fontPair });
   if (stable(a.opening) !== stable(b.opening)) out.push({ kind: 'opening' });
   if ((published.tagline ?? '') !== (draft.tagline ?? '')) out.push({ kind: 'tagline' });
@@ -217,6 +220,9 @@ export function undoChange(
       break;
     case 'logoShape':
       look.logoShape = live.logoShape;
+      break;
+    case 'logoBackground':
+      look.logoBackground = live.logoBackground;
       break;
     case 'fontPair':
       look.fontPair = live.fontPair;
@@ -368,6 +374,7 @@ export function newShopContent(brandColor: string | null): StorefrontContent {
       pageColor: null,
       cardColor: null,
       logoShape: 'circle',
+      logoBackground: 'soft',
       fontPair: 'malinaw',
       banners: [],
       bannerSeconds: 5,

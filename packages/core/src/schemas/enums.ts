@@ -39,6 +39,11 @@ export const LOGO_SHAPES = ['circle', 'rounded'] as const;
 export const LogoShapeEnum = z.enum(LOGO_SHAPES);
 export type LogoShape = z.infer<typeof LogoShapeEnum>;
 
+// What sits behind a see-through logo (decision T251): nothing, white, or a soft shade of the shop colour.
+export const LOGO_BACKGROUNDS = ['none', 'white', 'soft'] as const;
+export const LogoBackgroundEnum = z.enum(LOGO_BACKGROUNDS);
+export type LogoBackground = z.infer<typeof LogoBackgroundEnum>;
+
 // The opening screen of the installed shop app (decision T93): its background and the logo's motion.
 export const OPENING_BACKGROUNDS = ['page', 'brand', 'custom'] as const;
 export const OpeningBackgroundEnum = z.enum(OPENING_BACKGROUNDS);

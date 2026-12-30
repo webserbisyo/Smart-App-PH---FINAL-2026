@@ -123,8 +123,8 @@ export function CategoryIcon({
 
     return (
       <picture>
-        <source type="image/avif" srcSet={sources.avif} />
-        <source type="image/webp" srcSet={sources.webp} />
+        <source type="image/avif" srcSet={sources.avif} sizes={`${size}px`} />
+        <source type="image/webp" srcSet={sources.webp} sizes={`${size}px`} />
         <img
           src={fallbackImgSrc}
           alt={alt}

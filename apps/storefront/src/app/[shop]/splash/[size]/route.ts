@@ -1,6 +1,12 @@
 import { createElement, type CSSProperties, type ReactNode } from 'react';
 import { ImageResponse } from 'next/og';
-import { OPENING_LOGO_PX, openingColours } from '@smartapp/core';
+import {
+  logoBackgroundColor,
+  oklchToHex,
+  OPENING_LOGO_PX,
+  openingColours,
+  parseOklch,
+} from '@smartapp/core';
 import { getShop } from '@/server/shop-read';
 import { splashScreen } from '@/features/install/install-rules';
 import { drawableImage, splashIconUrl } from '@/features/install/shop-icons';
@@ -38,6 +44,8 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
   const iconUrl = splashIconUrl(slug, shop.storefront.info.logo);
   const iconSrc = iconUrl ? await drawableImage(new URL(iconUrl, request.url)) : null;
 
+  const behind = parseOklch(logoBackgroundColor(look) ?? '');
+
   const picture = el(
     'div',
     {
@@ -57,7 +65,10 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
           width: icon,
           height: icon,
           // rounded-2xl / 3xl / 4xl (a quarter of the logo), as the page's opening screen.
-          style: { borderRadius: (logoPx / 4) * ratio },
+          style: {
+            borderRadius: (logoPx / 4) * ratio,
+            ...(behind ? { backgroundColor: oklchToHex(behind) } : {}),
+          },
         })
       : null,
   );

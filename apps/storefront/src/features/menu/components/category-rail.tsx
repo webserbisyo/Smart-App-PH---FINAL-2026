@@ -5,7 +5,7 @@ import { words, type MenuSection } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Toggle } from '@smartapp/ui/components/toggle';
 import { Scrollspy } from '@smartapp/ui/components/reui/scrollspy';
-import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
+import { CategoryCircle } from '@smartapp/ui/compositions/category-circle';
 import { cn } from '@smartapp/ui/lib/utils';
 import type { MenuPick } from './menu-picks';
 import { sectionId, useSpyFollow, type MenuSpy } from './menu-spy';
@@ -16,13 +16,15 @@ export interface CategoryRailProps {
   onJump: (categoryId: string) => void;
   // Favourites, Best sellers and New, shown when they have something in them.
   picks: readonly MenuPick[];
+  // Menu or Products: the page's title on a wide screen (T251).
+  title: string;
 }
 
 const ROW =
-  'h-11 w-full justify-start gap-3 rounded-xl px-3 text-sm font-medium data-active:bg-shop-10-soft data-active:font-semibold data-active:text-shop-10-soft-foreground data-active:hover:bg-shop-10-soft';
+  'h-auto min-h-11 w-full justify-start gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug font-medium whitespace-normal data-active:bg-shop-10-soft data-active:font-semibold data-active:text-shop-10-soft-foreground data-active:hover:bg-shop-10-soft';
 
 /** Desktop category box (c-scrollspy-1) from 1024 px: icons and counts, follows the page. */
-export function CategoryRail({ sections, spy, onJump, picks }: CategoryRailProps) {
+export function CategoryRail({ sections, spy, onJump, picks, title }: CategoryRailProps) {
   const listRef = useRef<HTMLDivElement>(null);
   // The tapped category stays lit on the way, and the list moves only for a new section (T158).
   const { onUpdate, onClickCapture } = useSpyFollow(listRef, 'y', spy?.offset ?? 0);
@@ -38,13 +40,8 @@ export function CategoryRail({ sections, spy, onJump, picks }: CategoryRailProps
             ? { 'data-scrollspy-anchor': sectionId(category.id) }
             : { onClick: () => onJump(category.id) })}
         >
-          <CategoryIcon
-            icon={category.icon}
-            size={20}
-            className="size-5 shrink-0 object-contain"
-            textClassName="text-base"
-          />
-          <span className="min-w-0 truncate">{category.name}</span>
+          <CategoryCircle icon={category.icon} size="sm" />
+          <span className="line-clamp-2 min-w-0">{category.name}</span>
           <span className="ml-auto text-xs font-normal text-muted-foreground tabular">
             {items.length}
           </span>
@@ -56,14 +53,15 @@ export function CategoryRail({ sections, spy, onJump, picks }: CategoryRailProps
   return (
     <aside
       aria-label={words.storefrontShell.menu.categories}
-      className="sticky sticky-top-37 hidden w-60 shrink-0 self-start lg:block"
+      className="sticky sticky-top-20 hidden w-56 shrink-0 self-start lg:block"
     >
       <nav
         className="flex flex-col gap-1 rounded-2xl border bg-card p-2 shadow-xs"
         onClickCapture={onClickCapture}
       >
-        <p className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {words.storefrontShell.menu.categories}
+        {/* The page's own h1 says it to a screen reader. */}
+        <p aria-hidden="true" className="px-3 pt-1.5 pb-1 text-xl font-semibold tracking-tight">
+          {title}
         </p>
         {picks.map((pick) => {
           const Icon = pick.icon;
@@ -92,6 +90,9 @@ export function CategoryRail({ sections, spy, onJump, picks }: CategoryRailProps
           );
         })}
         {picks.length > 0 ? <div aria-hidden="true" className="mx-3 my-1 border-t" /> : null}
+        <p className="px-3 pt-1 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          {words.storefrontShell.menu.categories}
+        </p>
         {spy ? (
           <Scrollspy
             key={`${spy.offset}:${spy.smooth}`}

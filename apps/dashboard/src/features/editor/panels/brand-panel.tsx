@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { EraserIcon } from 'lucide-react';
 import {
+  LOGO_BACKGROUNDS,
   LOGO_SHAPES,
   editorWords,
   errorWords,
+  type LogoBackground,
   type LogoShape,
   type StorefrontContent,
 } from '@smartapp/core';
@@ -21,11 +23,13 @@ import { Spinner } from '@smartapp/ui/components/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
+import { LOGO_BACKGROUND_CLASS } from '@smartapp/ui/lib/logo-background';
 import { cn } from 'cn';
 import { ImageUploadRow, useImageUpload } from '@/app/image-upload-row';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { LogoPlaces } from '../logo-places.js';
+import { lookVars } from '../style-card.js';
 import { removeWhiteBackground, squareLogo } from '../logo-tools.js';
 import { pictureRef, pictureSrc } from '../picture.js';
 import { useLogoColours } from '../use-logo-colours.js';
@@ -211,6 +215,53 @@ export function BrandPanel({ content, update, live }: PanelProps) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {content.logo ? (
+          <Field>
+            <FieldLabel id="editor-logo-background">{W.background}</FieldLabel>
+            <ToggleGroup
+              aria-labelledby="editor-logo-background"
+              value={[look.logoBackground]}
+              onValueChange={(value) => {
+                const logoBackground = LOGO_BACKGROUNDS.find(
+                  (b): b is LogoBackground => b === value[0],
+                );
+                if (logoBackground)
+                  update((c) => ({ ...c, look: { ...c.look, logoBackground } }), 'logo-background');
+              }}
+              style={cssVars(lookVars(look).vars)}
+              className="grid w-full grid-cols-3 gap-2.5"
+            >
+              {LOGO_BACKGROUNDS.map((background) => (
+                <ToggleGroupItem
+                  key={background}
+                  value={background}
+                  className="h-auto flex-col gap-1.5 rounded-2xl border border-border bg-card px-1 py-2.5 text-xs font-semibold hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-primary"
+                >
+                  <span
+                    aria-hidden
+                    className="flex size-11 items-center justify-center overflow-hidden rounded-xl border border-border bg-(--sp-60)"
+                  >
+                    {logoSrc ? (
+                      <img
+                        src={logoSrc}
+                        alt=""
+                        className={cn(
+                          'size-8 object-cover',
+                          look.logoShape === 'circle' ? 'rounded-full' : 'rounded-md',
+                          background === 'soft'
+                            ? 'bg-(--sp-soft)'
+                            : LOGO_BACKGROUND_CLASS[background],
+                        )}
+                      />
+                    ) : null}
+                  </span>
+                  {W.backgrounds[background]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <FieldDescription>{W.backgroundHelp}</FieldDescription>
+          </Field>
+        ) : null}
       </section>
 
       <div className="border-t pt-5">

@@ -55,7 +55,7 @@ Loading skeleton · empty with one line and one action · error with Try again �
 **Storefront**
 
 - Home: banners (up to 3), announcement, reward card or "Join and get 1 free stamp", categories, best sellers, About, hours and contact. A closed shop says so and add buttons say why.
-- Menu: sticky search and categories; "+" adds at once when there is one variant and no required add-ons, otherwise opens the item; sold-out items stay, greyed; `?item=<id>` opens an item.
+- Menu: sticky search and categories; from 1024 px search is an icon in the top bar, the page's title tops the category list, and the page widens so photos are about 300 px (T251); "+" adds at once when there is one variant and no required add-ons, otherwise opens the item; sold-out items stay, greyed; `?item=<id>` opens an item.
 - Item: required choices first; a missing one scrolls to it and the button says what to choose; single choice shows radio rows with "+₱", 2 or 3 choices use toggle group chips per axis with "+₱<delta>" (T46); note up to 120 characters.
 - Cart: saved on the device per shop; missing or sold-out lines are flagged and left out of the total.
 - Checkout: one page (how, who, pay); re-quoted before Place order; pickup slots start 20 min out, today or tomorrow, inside hours; a closed shop with "Take orders while closed" on offers next-opening slots for pickup and delivery (N1); offline keeps the cart and details and Place order waits for the connection (N2); transfers show "Send exactly ₱345" with Copy. A shop with a downpayment on (T195): an order with a booked time lists transfers only, one line says why, "Send exactly" is the downpayment, and the totals and the bottom bar say Pay now, with Pay at pickup or Pay on delivery under it.

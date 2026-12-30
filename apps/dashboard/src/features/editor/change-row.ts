@@ -100,6 +100,15 @@ export function changeRow(
           editorWords.brand.shapes[change.to],
         ),
       };
+    case 'logoBackground':
+      return {
+        section: 'brand',
+        title: C.logoBackground,
+        detail: P.fromTo(
+          editorWords.brand.backgrounds[before.logoBackground],
+          editorWords.brand.backgrounds[change.to],
+        ),
+      };
     case 'fontPair':
       return {
         section: 'fonts',

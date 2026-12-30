@@ -48,6 +48,7 @@ function StickyTop({ nameRef }: { nameRef: RefObject<HTMLElement | null> }) {
           name={info.name}
           src={imageSources(info.logo)}
           shape={look.logoShape === 'circle' ? 'round' : 'square'}
+          background={look.logoBackground}
         />
         <span className="min-w-0 flex-1 truncate font-heading text-base font-semibold">
           {info.name}

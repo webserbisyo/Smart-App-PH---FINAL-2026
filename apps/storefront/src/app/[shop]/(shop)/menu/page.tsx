@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DEMO_SHOP_SLUGS, vocab, words } from '@smartapp/core';
-import { getShop } from '@/server/shop-read';
+import { vocab, words } from '@smartapp/core';
+import { builtAheadShops, getShop } from '@/server/shop-read';
 import { MenuContent } from '@/features/menu/components/menu-content';
 import { MenuSkeleton } from '@/features/menu/components/menu-skeleton';
 import { shopShareMeta } from '@/features/seo/shop-meta';
@@ -14,7 +14,7 @@ interface MenuPageProps {
 const menuTitle = (catalog: string, shop: string) => `${catalog} · ${shop}`;
 
 export function generateStaticParams() {
-  return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
+  return builtAheadShops();
 }
 
 export async function generateMetadata({ params }: MenuPageProps): Promise<Metadata> {

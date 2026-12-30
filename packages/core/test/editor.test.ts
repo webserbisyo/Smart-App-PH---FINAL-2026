@@ -4,6 +4,7 @@ import {
   EditorToPreviewSchema,
   PreviewToEditorSchema,
   SHOP_PACKS,
+  ShopLookSchema,
   StorefrontContentSchema,
   applyContent,
   applyLive,
@@ -232,5 +233,21 @@ describe('the Publish list (T207)', () => {
         live: { name: 'Kanto' },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('logo background (T251)', () => {
+  it('is a soft shade for a look saved before the choice existed', () => {
+    const old: Record<string, unknown> = { ...newShopContent(null).look };
+    delete old['logoBackground'];
+    expect(ShopLookSchema.parse(old).logoBackground).toBe('soft');
+  });
+
+  it('is one change in the Publish list and goes back with Undo', () => {
+    const published = newShopContent(null);
+    const draft = { ...published, look: { ...published.look, logoBackground: 'white' as const } };
+    const change = { kind: 'logoBackground', to: 'white' } as const;
+    expect(editorChanges(published, draft)).toEqual([change]);
+    expect(undoChange(published, draft, change)).toEqual(published);
   });
 });

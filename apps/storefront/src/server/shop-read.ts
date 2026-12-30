@@ -2,7 +2,7 @@
 // are cached under the tag `shop:<slug>`; NestJS calls /api/revalidate after a menu, look or settings change
 // (R8). Prices, stock and open or closed are still checked fresh by the phone and at checkout (T6).
 import { cacheTag } from 'next/cache';
-import type { OrderReceipt, PublicShop } from '@smartapp/core';
+import { DEMO_SHOP_SLUGS, type OrderReceipt, type PublicShop } from '@smartapp/core';
 import {
   getOrderReceiptForServer,
   getStorefrontForServer,
@@ -11,6 +11,17 @@ import {
   readShopPreviewFromApi,
 } from '@smartapp/data/server';
 import { apiUrl, serverReadSecret, storefrontOnApi } from './env';
+
+// The shops whose pages are built ahead, so a fresh tab never shows the loading frame (T251). The two sample shops
+// made on staging exist only where shops come from NestJS.
+const BUILT_AHEAD_SLUGS: readonly string[] = storefrontOnApi
+  ? [...DEMO_SHOP_SLUGS, 'halo-dessert-bar', 'salu-salo']
+  : DEMO_SHOP_SLUGS;
+
+/** For generateStaticParams: the shops built ahead. Every other shop renders on its first visit. */
+export function builtAheadShops(): { shop: string }[] {
+  return BUILT_AHEAD_SLUGS.map((shop) => ({ shop }));
+}
 
 /** The cache tag of one shop's pages (the same words NestJS sends). */
 export function shopTag(slug: string): string {

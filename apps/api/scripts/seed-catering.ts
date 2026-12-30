@@ -394,6 +394,7 @@ async function build(): Promise<void> {
       pageColor: SHOP.pageColor,
       fontPair: 'elegant',
       logoShape: 'circle',
+      logoBackground: 'soft',
       banners,
       cover: { ref: await upload('banner', COVER), y: 50 },
       announcement: { text: SHOP.announcement, tone: 'info', endsAt: null },

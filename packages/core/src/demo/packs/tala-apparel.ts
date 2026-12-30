@@ -235,6 +235,7 @@ export const TALA_APPAREL_PACK: ShopPack = {
       pageColor: '#253475',
       cardColor: null,
       logoShape: 'circle',
+      logoBackground: 'soft',
       fontPair: 'elegant',
       banners: [
         {

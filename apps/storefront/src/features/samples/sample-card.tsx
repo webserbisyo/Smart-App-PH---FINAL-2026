@@ -16,6 +16,7 @@ import {
 import { AspectRatio } from '@smartapp/ui/components/aspect-ratio';
 import { buttonVariants } from '@smartapp/ui/components/button';
 import { Card, CardContent } from '@smartapp/ui/components/card';
+import { LOGO_BACKGROUND_CLASS } from '@smartapp/ui/lib/logo-background';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { cn } from '@smartapp/ui/lib/utils';
 import { samplesOrigin } from '@/env';
@@ -122,7 +123,8 @@ export function SampleCard({
           />
           <span
             className={cn(
-              'absolute -bottom-8 left-4 flex size-16 overflow-hidden bg-shop-10 ring-4 ring-card',
+              'absolute -bottom-8 left-4 flex size-16 overflow-hidden bg-card ring-4 ring-card',
+              LOGO_BACKGROUND_CLASS[look.logoBackground],
               LOGO_RADIUS[look.logoShape],
             )}
           >
@@ -211,7 +213,8 @@ export function SampleTile({
           />
           <span
             className={cn(
-              'absolute -bottom-6 left-3 flex size-12 overflow-hidden bg-shop-10 ring-4 ring-card',
+              'absolute -bottom-6 left-3 flex size-12 overflow-hidden bg-card ring-4 ring-card',
+              LOGO_BACKGROUND_CLASS[look.logoBackground],
               LOGO_RADIUS[look.logoShape],
             )}
           >
