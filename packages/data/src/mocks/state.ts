@@ -95,11 +95,17 @@ export const givenOn = (o: OrderRecord): GivenRecord | undefined =>
 export const prizeOff = (o: OrderRecord): number =>
   o.receipt.totals.discount - (givenOn(o)?.amount ?? 0);
 
+/** The prize an order used: a points prize by its name, else the stamp card's. */
+const prizeOf = (s: ShopState, o: OrderRecord) => {
+  const { points, reward } = s.shop.storefront.stampCard;
+  return points?.prizes.find((p) => p.title === o.receipt.rewardTitle) ?? reward;
+};
+
 /** The line whose one piece was the member's free prize. */
 export const prizeLineOf = (s: ShopState, o: OrderRecord): ReceiptLine | undefined =>
   o.receipt.rewardTitle === null
     ? undefined
-    : prizeLine(o.receipt.lines, prizeOff(o), s.shop.storefront.stampCard.reward);
+    : prizeLine(o.receipt.lines, prizeOff(o), prizeOf(s, o));
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */
 export function paidOf(o: Pick<OrderRecord, 'paidAmount' | 'receipt'>): number {

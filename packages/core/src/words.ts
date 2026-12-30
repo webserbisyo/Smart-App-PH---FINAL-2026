@@ -7271,6 +7271,7 @@ export const previewWords = {
     'member-ready': 'Member with a reward ready',
     'member-pending': 'Member, stamp pending',
     'member-capped': 'Member at the daily cap',
+    'member-points': 'Member with points',
   },
 } as const;
 

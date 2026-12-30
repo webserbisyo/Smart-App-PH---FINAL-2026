@@ -10,6 +10,7 @@ import type {
   PinSettings,
   StampCardSettings,
   StampCardStatus,
+  PointsDraft,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 import { ownerHomeQk } from '../owner-home/qk';
@@ -65,7 +66,8 @@ export function useRewardAtCounter() {
   const { ownerMembers } = useAdapters();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { customerId: string; clientKey: string }) => ownerMembers.useReward(input),
+    mutationFn: (input: { customerId: string; clientKey: string; prizeId?: string | null }) =>
+      ownerMembers.useReward(input),
     onSuccess: (change) => {
       memberChanged(qc, change.member);
       void qc.invalidateQueries({ queryKey: ownerMembersQk.claims() });
@@ -191,6 +193,24 @@ export function useSaveStampCard() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: StampCardSettings) => ownerMembers.saveStampCard(input),
+    onSuccess: (card) => cardChanged(qc, card),
+  });
+}
+
+export function useSavePoints() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PointsDraft) => ownerMembers.savePoints(input),
+    onSuccess: (card) => cardChanged(qc, card),
+  });
+}
+
+export function useBackToStamps() {
+  const { ownerMembers } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => ownerMembers.backToStamps(),
     onSuccess: (card) => cardChanged(qc, card),
   });
 }

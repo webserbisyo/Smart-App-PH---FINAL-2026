@@ -177,7 +177,7 @@ export interface AsksMockDeps {
   cancel: (s: ShopState, o: OrderRecord, reason: string, money: GoesBack | 'later') => void;
   // Change of an order that got smaller.
   giveChange: (o: OrderRecord, yes: Actor | null) => void;
-  takeStampBack: (s: ShopState, o: OrderRecord, at: string) => void;
+  takeStampBack: (s: ShopState, o: OrderRecord, whole: boolean, at: string) => void;
   // The items of a sale that is not an order yet (T231).
   saleNow: (s: ShopState, sale: OwnerOrderPayload) => SaleNow;
   changeDiscount: (o: OrderRecord, next: NewGiven) => void;
@@ -312,7 +312,7 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
     });
     o.returns = [...(o.returns ?? []), { id, picks: input.picks, why: input.why }];
     o.receipt.returnedAmount += input.amount;
-    if (whole) deps.takeStampBack(s, o, iso());
+    deps.takeStampBack(s, o, whole, iso());
     tell(o, id, customerMoneyWords.givenBack(formatPeso(input.amount), method));
   }
 

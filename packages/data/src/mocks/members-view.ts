@@ -34,6 +34,10 @@ import {
   type OrderStatus,
   type OwnerClaim,
   type OwnerLedgerEntry,
+  goalOf,
+  stepOf,
+  stepsOf,
+  type PublicStampCard,
 } from '@smartapp/core';
 import {
   guestId,
@@ -47,6 +51,7 @@ import {
   type StoredClaim,
   type StoredLedgerEntry,
 } from './state';
+import { earnsOn } from './points.js';
 
 const DAY_MS = 86_400_000;
 const NEAR_LIMIT = 20;
@@ -196,7 +201,7 @@ function statsOf(p: Person): Stats {
 
 export function customerRow(s: ShopState, p: Person, now: Date): CustomerRow {
   const card = s.shop.storefront.stampCard;
-  const goal = card.rule.stampsNeeded;
+  const goal = goalOf(card);
   const stats = statsOf(p);
   const m = p.member;
   const balance = m ? Math.max(0, memberBalance(m)) : 0;
@@ -238,8 +243,10 @@ export function stampOrders(s: ShopState, member: MemberRecord, now: Date): Orde
       (o) => o.memberEmail === member.email && o.stamp === 'pending' && !isFinal(o.receipt.status),
     )
     .map((order) => ({ order, dueAt: order.receipt.dueAt }));
+  const card = s.shop.storefront.stampCard;
+  if (card.points) return open.map((o) => o.order).filter((o) => earnsOn(card, o) > 0);
   const earnedAt = member.ledger.filter((e) => e.kind === 'earned').map((e) => e.at);
-  return ordersEarning(s.shop.storefront.stampCard.rule, open, earnedAt, now).map((o) => o.order);
+  return ordersEarning(card.rule, open, earnedAt, now).map((o) => o.order);
 }
 
 export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
@@ -250,7 +257,9 @@ export function memberDetail(s: ShopState, p: Person, now: Date): MemberDetail {
   const recentLines = p.orders
     .filter((o) => o.status === 'completed' && new Date(o.placedAt).getTime() >= since)
     .flatMap((o) => o.lines);
-  const pendingStamps = m ? stampOrders(s, m, now).length : 0;
+  const pendingStamps = m
+    ? stampOrders(s, m, now).reduce((n, o) => n + earnsOn(s.shop.storefront.stampCard, o), 0)
+    : 0;
   const pin = m?.pin;
   const pinState = !pin
     ? 'none'
@@ -329,15 +338,18 @@ function sortRows(rows: CustomerRow[], sort: ListCustomersInput['sort']): Custom
   });
 }
 
-export function listPage(rows: CustomerRow[], input: ListCustomersInput): CustomerPage {
-  const goal = rows[0]?.goal ?? 1;
+export function listPage(
+  card: PublicStampCard,
+  rows: CustomerRow[],
+  input: ListCustomersInput,
+): CustomerPage {
   const filtered = sortRows(
     rows.filter(
       (r) =>
         inFilter(r, input.filter) &&
         matchesQuery(r, input.q) &&
         (input.stamps === null ||
-          (input.stamps >= goal ? r.balance >= goal : r.balance === input.stamps)),
+          stepOf(card, r.balance) === Math.min(input.stamps, stepsOf(card))),
     ),
     input.sort,
   );
@@ -447,12 +459,12 @@ export function pulseOf(
 
 export function overview(s: ShopState, people: readonly Person[], now: Date): MembersOverview {
   const card = s.shop.storefront.stampCard;
-  const goal = card.rule.stampsNeeded;
+  const goal = goalOf(card);
   const rows = people.map((p) => customerRow(s, p, now));
   const members = rows.filter((r) => r.isMember);
-  const progress = Array.from({ length: goal + 1 }, () => 0);
+  const progress = Array.from({ length: stepsOf(card) + 1 }, () => 0);
   for (const r of members) {
-    const at = Math.min(r.balance, goal);
+    const at = stepOf(card, r.balance);
     progress[at] = (progress[at] ?? 0) + 1;
   }
   const counts = Object.fromEntries(

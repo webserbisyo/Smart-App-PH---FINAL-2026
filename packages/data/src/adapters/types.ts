@@ -189,6 +189,7 @@ import type {
   SortOrderInput,
   StaffDoor,
   StampCardImpact,
+  PointsDraft,
   StampCardSettings,
   StampCardStatus,
   StarterPin,
@@ -469,6 +470,9 @@ export interface OwnerMembersAdapter {
   getStampCard(): Promise<StampCardSettings>;
   previewStampCardChange(input: StampCardSettings): Promise<StampCardImpact>;
   saveStampCard(input: StampCardSettings): Promise<StampCardSettings>;
+  // Gives points instead of stamps, or changes them (T240, Pro).
+  savePoints(input: PointsDraft): Promise<StampCardSettings>;
+  backToStamps(): Promise<StampCardSettings>;
   setStampCardStatus(input: { status: StampCardStatus }): Promise<StampCardSettings>;
   getMembersOverview(): Promise<MembersOverview>;
   listCustomers(input: ListCustomersInput): Promise<CustomerPage>;
@@ -481,7 +485,12 @@ export interface OwnerMembersAdapter {
   }): Promise<CounterChange>;
   undoChange(input: { customerId: string; entryId: string }): Promise<MemberDetail>;
   adjustStamps(input: AdjustStampsInput): Promise<MemberDetail>;
-  useReward(input: { customerId: string; clientKey: string }): Promise<CounterChange>;
+  // `prizeId`: which prize, in a shop that gives points.
+  useReward(input: {
+    customerId: string;
+    clientKey: string;
+    prizeId?: string | null;
+  }): Promise<CounterChange>;
   saveMemberNote(input: { customerId: string; note: string | null }): Promise<MemberDetail>;
   removeMember(input: { customerId: string }): Promise<{ ok: true }>;
   // T216: a member the shop adds, with the starter PIN to hand over. It shows only in this answer.
