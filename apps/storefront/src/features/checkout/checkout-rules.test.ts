@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { closedShopWords, formatPeso, normalisePhPhone, words, SHOP_PACKS } from '@smartapp/core';
-import { checkPlaceOrderEligibility, emailOk, problemBlock, startDetails } from './checkout-rules';
+import {
+  checkPlaceOrderEligibility,
+  emailOk,
+  freeItemOf,
+  problemBlock,
+  startDetails,
+} from './checkout-rules';
 
 describe('normalisePhPhone', () => {
   it('normalises valid Philippine numbers in various formats', () => {
@@ -44,6 +50,7 @@ describe('checkPlaceOrderEligibility', () => {
     quote: {
       subtotal: 30000,
       discount: 0,
+      prize: null,
       deliveryFee: 0,
       total: 30000,
       downpayment: null,
@@ -263,5 +270,19 @@ describe('startDetails (T215)', () => {
     expect(startDetails({ ...ben, memberCode: 'KS-9' }, ana)).toEqual(account);
     expect(startDetails({ ...ben, memberCode: 'KS-9' }, null)).toEqual(blank);
     expect(startDetails(ben, null)).toEqual(ben);
+  });
+});
+
+describe('freeItemOf', () => {
+  const items = SHOP_PACKS['kape-juan'].catalog.items;
+  const now = '2026-12-30T04:30:00.000Z';
+  const item = items.find((i) => i.variants.some((v) => v.availability === 'available'));
+  const variant = item?.variants.find((v) => v.availability === 'available');
+
+  it('finds the item of a points prize, and nothing for a size that is gone', () => {
+    const prize = { itemId: item?.id ?? '', variantId: variant?.id ?? '' };
+    expect(freeItemOf(prize, items, now)?.id).toBe(item?.id);
+    expect(freeItemOf({ ...prize, variantId: 'gone' }, items, now)).toBeNull();
+    expect(freeItemOf({ itemId: 'gone', variantId: 'gone' }, items, now)).toBeNull();
   });
 });

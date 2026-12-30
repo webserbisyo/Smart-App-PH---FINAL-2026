@@ -163,6 +163,8 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     previewStampCardChange: async (input) =>
       (await real()).ownerMembers.previewStampCardChange(input),
     saveStampCard: async (input) => (await real()).ownerMembers.saveStampCard(input),
+    savePoints: async (input) => (await real()).ownerMembers.savePoints(input),
+    backToStamps: async () => (await real()).ownerMembers.backToStamps(),
     setStampCardStatus: async (input) => (await real()).ownerMembers.setStampCardStatus(input),
     getMembersOverview: async () => (await real()).ownerMembers.getMembersOverview(),
     listCustomers: async (input) => (await real()).ownerMembers.listCustomers(input),

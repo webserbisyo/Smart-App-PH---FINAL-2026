@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { GiftIcon, UsersIcon } from 'lucide-react';
+import { GiftIcon, UsersIcon, CoinsIcon } from 'lucide-react';
 import {
   editorWords,
   errorWords,
@@ -9,6 +9,7 @@ import {
   variantLabel,
   type OwnerItem,
   type StampCardSettings,
+  pointsWords,
 } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -51,6 +52,18 @@ export function StampCardPanel({ phone, live }: PanelProps) {
           void items.refetch();
         }}
       />
+    );
+  if (card.data.points)
+    return (
+      <PanelBody>
+        {card.data.status === 'off' ? <CardOff live={live} card={card.data} /> : null}
+        <section className="flex flex-col gap-2 rounded-2xl bg-muted/70 p-3.5">
+          <CoinsIcon aria-hidden="true" className="size-6 text-warning-text" />
+          <PanelHeading>{pointsWords.editor.title}</PanelHeading>
+          <p className="text-sm text-muted-foreground">{pointsWords.editor.body}</p>
+          <MoreLink to="/members/stamp-card">{pointsWords.editor.open}</MoreLink>
+        </section>
+      </PanelBody>
     );
   return <CardFields saved={card.data} items={items.data} phone={phone} live={live} />;
 }
@@ -246,7 +259,7 @@ function CardOff({ live, card }: { live: LiveHost; card: StampCardSettings }) {
   };
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-warning-soft p-3.5 text-sm text-warning-text">
-      <p className="font-medium">{W.off}</p>
+      <p className="font-medium">{card.points ? pointsWords.home.off : W.off}</p>
       <Button
         className="h-11 self-start rounded-xl px-4 font-semibold md:h-10"
         disabled={!online || setStatus.isPending}

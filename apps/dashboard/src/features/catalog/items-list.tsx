@@ -64,7 +64,7 @@ import { ItemPanel } from './item-panel.js';
 import { ReorderRow } from './item-row.js';
 import { MenuPills, type MenuGroup } from './menu-pills.js';
 import { MenuRow } from './menu-row.js';
-import { usePrizeItemId } from './prize.js';
+import { usePrizeItems } from './prize.js';
 import { ItemsGrid } from './components/items-grid.js';
 import { ItemsActionBar } from './components/items-action-bar.js';
 import { SamplesBanner } from './samples-banner.js';
@@ -161,7 +161,7 @@ export function ItemsList() {
   const wide = useMediaQuery('(min-width: 1280px)');
   const { data: groups } = useOwnerOptionGroups();
   const [isReordering, setIsReordering] = React.useState(false);
-  const prizeId = usePrizeItemId();
+  const prizeItems = usePrizeItems();
   const [announcement, setAnnouncement] = React.useState('');
 
   const nonArchivedItems = React.useMemo(
@@ -667,7 +667,7 @@ export function ItemsList() {
         items={filteredItems}
         categories={categories ?? []}
         actions={actions}
-        prizeId={prizeId}
+        prizeItems={prizeItems}
         selecting={selecting}
         selectedIds={selectedIds}
         activeId={docked && !selecting ? shown?.id : undefined}
@@ -699,7 +699,7 @@ export function ItemsList() {
                   key={item.id}
                   item={item}
                   actions={actions}
-                  prize={item.id === prizeId}
+                  prize={prizeItems.has(item.id)}
                   active={docked && !selecting && item.id === shown?.id}
                   selecting={selecting}
                   selected={selectedIds.includes(item.id)}
@@ -719,7 +719,7 @@ export function ItemsList() {
     categories: categories ?? [],
     groups: groups ?? [],
     actions,
-    prizeId,
+    prizeItems,
     online: isOnline,
     onClose: () => setListSearch({ item: undefined }, { replace: true }),
   };

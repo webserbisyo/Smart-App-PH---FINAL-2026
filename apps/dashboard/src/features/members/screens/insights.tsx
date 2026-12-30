@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { MoonIcon, QrCodeIcon, TrophyIcon, UserRoundPlusIcon } from 'lucide-react';
-import { errorWords, membersWords, startWords, words, type CustomerFilter } from '@smartapp/core';
+import { errorWords, startWords, words, type CustomerFilter } from '@smartapp/core';
 import { errorCodeOf, useMembersOverview, useStampCard } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -13,12 +13,12 @@ import { StartPage } from '@/app/start-page';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { useCounterActions } from '@/app/members/use-counter-actions';
+import { useMembersWords } from '@/app/members/use-members-words';
 import { ActivityFeed, MemberSalesCard, TopSukiCard, WeekRing } from '../members-insights.js';
 import { MembersHello, MembersStats, type StatPick } from '../members-stats.js';
 import { NearList } from '../near-list.js';
 import { useMembersTabs } from '../tabs.js';
 
-const W = membersWords;
 const ICONS = [UserRoundPlusIcon, TrophyIcon, MoonIcon] as const;
 // Recharts loads only when the chart shows (T57).
 const ProgressChart = React.lazy(() => import('../progress-chart.js'));
@@ -29,6 +29,7 @@ const ProgressChart = React.lazy(() => import('../progress-chart.js'));
  * people behind it.
  */
 export function MembersInsightsScreen() {
+  const W = useMembersWords();
   const tabs = useMembersTabs();
   const now = useNow(30_000);
   const online = useOnlineStatus();
@@ -115,7 +116,8 @@ export function MembersInsightsScreen() {
               <React.Suspense fallback={<Skeleton className="h-40 w-full rounded-lg md:h-44" />}>
                 <ProgressChart
                   progress={view.progress}
-                  goal={goal}
+                  goal={view.progress.length - 1}
+                  percent={Boolean(card?.points)}
                   selected={null}
                   onPick={(stamps) =>
                     void navigate({ to: '/members', search: stamps === null ? {} : { stamps } })

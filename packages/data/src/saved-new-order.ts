@@ -60,6 +60,7 @@ export const NewOrderDraftSchema = z.object({
   paymentAccountId: z.string().nullable(),
   note: z.string().max(500),
   useReward: z.boolean(),
+  prizeId: z.string().max(64).nullish(),
   override: z.boolean(),
   paidKind: PaidKindEnum,
   partAmount: z.number().int().min(0),

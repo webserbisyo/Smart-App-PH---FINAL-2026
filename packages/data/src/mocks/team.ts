@@ -416,6 +416,7 @@ export function linesOf(s: ShopState, opened: string, now: string): ActivityLine
           ...line,
           kind: 'stamps',
           count: e.delta,
+          unit: e.unit,
           reason: e.reasonCategory,
           note: e.note ?? null,
         });

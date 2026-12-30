@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { GiftIcon, UserRoundIcon, UsersIcon } from 'lucide-react';
-import { newOrderWords, type PublicStampCard } from '@smartapp/core';
+import { newOrderWords, type PublicStampCard, pointsWords, type PointPrize } from '@smartapp/core';
 import { useCustomers } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldDescription, FieldLabel } from '@smartapp/ui/components/field';
@@ -13,8 +13,11 @@ import { CustomerFace } from '@/app/owner-avatar';
 import { SearchField } from '@/app/search-field';
 import { useDebouncedValue } from '@/app/use-search-text';
 import type { CustomerChoice } from './draft.js';
+import { ChoiceChips } from '@/app/choice-chips';
+import { PrizePic } from '@/app/members/prize-pic';
 
 const W = newOrderWords.customer;
+const P = pointsWords.newOrder;
 const PRESSED = 'aria-pressed:bg-primary aria-pressed:text-primary-foreground';
 
 /**
@@ -27,13 +30,16 @@ export function CustomerFields({
   onChange,
   useReward,
   onUseReward,
+  prizeId = null,
   card,
   lockMember,
 }: {
   value: CustomerChoice;
   onChange: (next: CustomerChoice) => void;
   useReward: boolean;
-  onUseReward: (on: boolean) => void;
+  // With points, which prize (T240).
+  onUseReward: (on: boolean, prizeId?: string) => void;
+  prizeId?: string | null | undefined;
   card: PublicStampCard | null;
   // Edit order: the prize was decided when the order was made.
   lockMember?: boolean | undefined;
@@ -41,6 +47,8 @@ export function CustomerFields({
   const [guest, setGuest] = React.useState(
     value.kind === 'guest' ? value : { kind: 'guest' as const, name: '', phone: '' },
   );
+  const points = card?.points;
+  const have = value.kind === 'member' ? (value.stamps?.have ?? 0) : 0;
   const cardOn = card !== null && card.status !== 'off';
 
   return (
@@ -113,7 +121,9 @@ export function CustomerFields({
               />
             </Field>
           </div>
-          {cardOn ? <p className="text-sm text-muted-foreground">{W.joinNudge}</p> : null}
+          {cardOn ? (
+            <p className="text-sm text-muted-foreground">{points ? P.nudge : W.joinNudge}</p>
+          ) : null}
         </>
       ) : value.memberId ? (
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
@@ -123,7 +133,9 @@ export function CustomerFields({
               <p className="truncate font-semibold">{value.name}</p>
               {value.stamps ? (
                 <p className="text-sm text-muted-foreground tabular-nums">
-                  {W.stamps(value.stamps.have, value.stamps.goal)}
+                  {points
+                    ? pointsWords.points(have)
+                    : W.stamps(value.stamps.have, value.stamps.goal)}
                 </p>
               ) : null}
             </div>
@@ -145,8 +157,17 @@ export function CustomerFields({
               </Button>
             ) : null}
           </div>
-          {cardOn ? <p className="text-sm text-muted-foreground">{W.stampNote}</p> : null}
-          {value.prizeReady && card && !lockMember ? (
+          {cardOn ? (
+            <p className="text-sm text-muted-foreground">{points ? P.note : W.stampNote}</p>
+          ) : null}
+          {points && value.prizeReady && !lockMember ? (
+            <PrizeChoice
+              prizes={points.prizes.filter((p) => p.points <= have)}
+              have={have}
+              value={useReward ? prizeId : null}
+              onChange={(id) => (id === null ? onUseReward(false) : onUseReward(true, id))}
+            />
+          ) : value.prizeReady && card && !lockMember ? (
             <Field orientation="horizontal" className="items-start justify-between gap-3">
               <div className="flex flex-col gap-0.5">
                 <FieldLabel htmlFor="new-order-prize" className="gap-1.5">
@@ -155,12 +176,16 @@ export function CustomerFields({
                 </FieldLabel>
                 <FieldDescription>{W.prizeHint(card.reward.title)}</FieldDescription>
               </div>
-              <Switch id="new-order-prize" checked={useReward} onCheckedChange={onUseReward} />
+              <Switch
+                id="new-order-prize"
+                checked={useReward}
+                onCheckedChange={(on) => onUseReward(on)}
+              />
             </Field>
           ) : null}
         </div>
       ) : (
-        <MemberSearch onPick={onChange} />
+        <MemberSearch onPick={onChange} points={Boolean(points)} />
       )}
     </div>
   );
@@ -177,7 +202,64 @@ export const RECENT_MEMBERS = {
   limit: 6,
 } as const;
 
-function MemberSearch({ onPick }: { onPick: (next: CustomerChoice) => void }) {
+const NO_PRIZE = 'none';
+
+/** Points buy a prize they pick (T240): only the ones they have enough for, and none until one is tapped. */
+function PrizeChoice({
+  prizes,
+  have,
+  value,
+  onChange,
+}: {
+  prizes: readonly PointPrize[];
+  have: number;
+  value: string | null;
+  onChange: (prizeId: string | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p id="new-order-prizes" className="flex items-center gap-1.5 text-sm font-medium">
+        <GiftIcon className="size-4 text-member-text" aria-hidden="true" />
+        {P.use}
+      </p>
+      <ChoiceChips
+        label={P.use}
+        labelledBy="new-order-prizes"
+        value={value ?? NO_PRIZE}
+        onChange={(next) => onChange(next === NO_PRIZE ? null : next)}
+        className="grid grid-cols-1 gap-2"
+        itemClassName="h-auto min-h-11 w-full justify-start p-2 text-left whitespace-normal"
+        choices={[
+          { value: NO_PRIZE, label: <span className="px-1">{P.none}</span> },
+          ...prizes.map((prize) => ({
+            value: prize.id,
+            label: (
+              <>
+                <PrizePic prize={prize} className="size-10 rounded-lg" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="line-clamp-2 leading-snug">{prize.title}</span>
+                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                    {pointsWords.points(prize.points)} ·{' '}
+                    {pointsWords.choose.left(have - prize.points)}
+                  </span>
+                </span>
+              </>
+            ),
+          })),
+        ]}
+      />
+      {value !== null ? <p className="text-sm text-muted-foreground">{P.back}</p> : null}
+    </div>
+  );
+}
+
+function MemberSearch({
+  onPick,
+  points,
+}: {
+  onPick: (next: CustomerChoice) => void;
+  points: boolean;
+}) {
   const [q, setQ] = React.useState('');
   // One search per pause, not one per letter (T158); the last rows stay while the next ones load.
   const typed = useDebouncedValue(q.trim());
@@ -194,7 +276,7 @@ function MemberSearch({ onPick }: { onPick: (next: CustomerChoice) => void }) {
         clearLabel={newOrderWords.items.clearSearch}
         ariaLabel={W.find}
       />
-      <p className="text-sm text-muted-foreground">{W.findHint}</p>
+      <p className="text-sm text-muted-foreground">{points ? P.findHint : W.findHint}</p>
       {query.isPending ? (
         <div className="flex flex-col gap-2" aria-label={W.searching}>
           <Skeleton className="h-14 w-full rounded-xl" />
@@ -215,7 +297,10 @@ function MemberSearch({ onPick }: { onPick: (next: CustomerChoice) => void }) {
                     kind: 'member',
                     memberId: row.id,
                     name: row.name,
-                    stamps: { have: Math.min(row.balance, row.goal), goal: row.goal },
+                    stamps: {
+                      have: points ? row.balance : Math.min(row.balance, row.goal),
+                      goal: row.goal,
+                    },
                     prizeReady: row.balance >= row.goal,
                   })
                 }
@@ -236,7 +321,9 @@ function MemberSearch({ onPick }: { onPick: (next: CustomerChoice) => void }) {
                   </Badge>
                 ) : (
                   <span className="text-sm text-muted-foreground tabular-nums">
-                    {W.stamps(Math.min(row.balance, row.goal), row.goal)}
+                    {points
+                      ? pointsWords.points(row.balance)
+                      : W.stamps(Math.min(row.balance, row.goal), row.goal)}
                   </span>
                 )}
               </button>

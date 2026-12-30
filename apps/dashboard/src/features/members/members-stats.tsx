@@ -2,7 +2,6 @@ import { GiftIcon, StarIcon, UsersIcon, WalletIcon } from 'lucide-react';
 import {
   changeOf,
   formatPeso,
-  membersWords,
   percentChange,
   type Change as ChangeValue,
   sharePercent,
@@ -19,8 +18,7 @@ import {
   StatValue,
 } from '@smartapp/ui/components/stat';
 import { cn } from 'cn';
-
-const W = membersWords;
+import { useMembersWords } from '@/app/members/use-members-words';
 
 export type StatPick = CustomerFilter | 'sales';
 
@@ -38,6 +36,7 @@ export function MembersHello({
   // Phone: only the first sentence, so the list starts higher up.
   compact?: boolean;
 }) {
+  const W = useMembersWords();
   const { sales, salesBefore } = view.pulse;
   const near = view.counts.almost ?? 0;
   const ready = view.counts.ready ?? 0;
@@ -145,6 +144,7 @@ function StatCard({
 
 // A plain "+3" on small counts, a percent only on real bases (changeOf, T77): never "+100%" for 3 to 6.
 function Change({ value }: { value: ChangeValue | null }) {
+  const W = useMembersWords();
   if (value === null || value.kind === 'same' || value.value === 0) return null;
   const n = value.value;
   return (
@@ -177,6 +177,7 @@ export function MembersStats({
   // Phone: one swipeable line of small pills instead of a 2 × 2 grid, so the list starts higher up.
   row?: boolean;
 }) {
+  const W = useMembersWords();
   const { pulse } = view;
   const ready = view.counts.ready ?? 0;
   const almost = view.counts.almost ?? 0;
@@ -244,6 +245,7 @@ export function MembersStats({
 }
 
 function Wrap({ row, children }: { row: boolean; children: React.ReactNode }) {
+  const W = useMembersWords();
   if (!row) {
     return (
       <section

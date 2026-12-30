@@ -18,7 +18,7 @@ export interface ItemsGridProps {
   categories: Category[];
   actions: ItemActions;
   // The item members win with their stamps.
-  prizeId: string | null;
+  prizeItems: ReadonlySet<string>;
   selecting: boolean;
   selectedIds: string[];
   // The item open beside the photos.
@@ -31,7 +31,7 @@ export function ItemsGrid({
   items,
   categories,
   actions,
-  prizeId,
+  prizeItems,
   selecting,
   selectedIds,
   activeId,
@@ -96,7 +96,7 @@ export function ItemsGrid({
                   </div>
                 )}
                 <div className="absolute bottom-2 left-2 z-10 flex flex-wrap gap-1 empty:hidden">
-                  {item.id === prizeId ? <PrizeBadge /> : null}
+                  {prizeItems.has(item.id) ? <PrizeBadge /> : null}
                   <ItemStatusBadges item={item} />
                 </div>
               </div>

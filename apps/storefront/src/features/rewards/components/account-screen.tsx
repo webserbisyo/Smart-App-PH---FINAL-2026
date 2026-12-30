@@ -117,7 +117,7 @@ export function AccountScreen() {
           <p className="text-sm text-muted-foreground">{W.guestBody}</p>
         </div>
         <div id="account-guest">
-          <HomeStampCard slug={slug} stampCard={shop.storefront.stampCard} />
+          <HomeStampCard slug={slug} />
         </div>
         <LoginLink slug={slug} className="-mt-2" />
       </div>

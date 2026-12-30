@@ -47,6 +47,7 @@ import {
   type Tick,
   pauseLog,
   withoutCounts,
+  unitOf,
 } from '@smartapp/core';
 import {
   and,
@@ -617,7 +618,7 @@ export class OwnerOrdersService {
     failOnQuote(q, 'slot_full');
     const card = shop.storefront.stampCard;
     const prize = q.discount - q.given;
-    const redeemed = who.memberId && body.useReward && prize > 0 ? card.rule.stampsNeeded : 0;
+    const used = who.memberId && prize > 0 ? q.prize : null;
     // Who may give it, and the yes it needs, before anything is written (T231).
     const given = body.discount
       ? await this.discounts.check(
@@ -627,7 +628,7 @@ export class OwnerOrdersService {
           null,
         )
       : null;
-    if (redeemed > 0) {
+    if (used && !card.points) {
       // A limited prize loses one piece (S26); the last one can't go twice.
       const took = await this.db.tx.execute<{ ok: boolean }>(
         sql`select private.take_prize() as ok`,
@@ -684,7 +685,8 @@ export class OwnerOrdersService {
         discount: q.discount,
         deliveryFee: q.deliveryFee,
         total,
-        rewardTitle: redeemed > 0 ? card.reward.title.slice(0, 60) : null,
+        rewardTitle: used ? used.title.slice(0, 60) : null,
+        prizeId: used?.id ?? null,
         note: emptyToNull(body.note)?.slice(0, 240) ?? null,
         // The owner made it, so it is seen already (no chime, no New dot).
         seenAt: placedAt,
@@ -698,9 +700,15 @@ export class OwnerOrdersService {
     if (!order) throw new ApiFailure('unknown', 500);
     await this.book.writeLines(order.id, shop, q);
     if (given) await this.discounts.give(order.id, given, q.given);
-    if (who.memberId && redeemed > 0) {
+    if (who.memberId && used) {
       await this.ledger.add(
-        { memberId: who.memberId, kind: 'used', delta: -redeemed, orderId: order.id },
+        {
+          memberId: who.memberId,
+          kind: 'used',
+          delta: -used.uses,
+          orderId: order.id,
+          unit: unitOf(card),
+        },
         held,
       );
     }
@@ -761,6 +769,10 @@ export class OwnerOrdersService {
 
     const written = q.lines.filter((l) => l.problems.length === 0);
     const ticks = await this.keptTicks(view, written);
+    const [free] = await this.db.tx
+      .select({ variantId: orderLines.variantId })
+      .from(orderLines)
+      .where(and(eq(orderLines.orderId, view.id), eq(orderLines.isReward, true)));
     // The lines again, as they are now.
     await this.db.tx
       .delete(orderLineOptions)
@@ -774,7 +786,7 @@ export class OwnerOrdersService {
         ),
       );
     await this.db.tx.delete(orderLines).where(eq(orderLines.orderId, view.id));
-    await this.book.writeLines(view.id, shop, q, ticks);
+    await this.book.writeLines(view.id, shop, q, ticks, free?.variantId ?? null);
     await this.discounts.resize(view.given, q.given);
 
     const paid = view.row.paidAmount;
@@ -1020,6 +1032,7 @@ export class OwnerOrdersService {
         paymentMethod: body.paymentMethod,
         paymentAccountId: body.paymentAccountId,
         useReward: editing ? false : body.useReward && member !== null,
+        prizeId: body.prizeId,
       },
     );
     const had = new Map<string, number>();

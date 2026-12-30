@@ -38,6 +38,8 @@ export function memberCodeFromLink(text: string): string | null {
 export function isAlmost(balance: number, goal: number): boolean {
   const left = goal - balance;
   if (left <= 0) return false;
+  // A stamp card has at most 20. Points count higher, so there it is the last fifth.
+  if (goal > 20) return left <= goal / 5;
   return goal <= 5 ? left === 1 : left <= 2;
 }
 

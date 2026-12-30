@@ -15,11 +15,13 @@ import {
   formatPeso,
   type ActivityPerson,
   type ActivityToday,
+  pointsWords,
 } from '@smartapp/core';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { cn } from 'cn';
 import { ActorFace, useActorName } from '@/app/activity/activity-row';
 import { MEMBER, MONEY } from '@/app/activity/line-look';
+import { useStampCard } from '@smartapp/data';
 
 const W = activityWords;
 const RULE_ICONS = [KeyRoundIcon, HashIcon, ShieldCheckIcon, MoonStarIcon] as const;
@@ -30,6 +32,7 @@ const CARD = 'flex flex-col rounded-2xl border bg-card p-4 shadow-xs';
  * quietly goes missing. A phone keeps the total on top; the rest is for a wider screen.
  */
 export function TodaySide({ today }: { today: ActivityToday | undefined }) {
+  const points = Boolean(useStampCard().data?.points);
   return (
     <aside className="order-first flex flex-col gap-3 md:gap-4 lg:order-none lg:col-span-4">
       <section aria-labelledby="out-title" className={cn(CARD, 'gap-4')}>
@@ -86,7 +89,7 @@ export function TodaySide({ today }: { today: ActivityToday | undefined }) {
             <StampIcon className="size-4.5" />
           </span>
           <h2 id="stamps-title" className="flex-1 text-sm font-bold">
-            {W.byHand.title}
+            {points ? pointsWords.byHand : W.byHand.title}
           </h2>
           <span className="text-xl font-extrabold tabular-nums">{today?.stampsByHand ?? 0}</span>
         </div>

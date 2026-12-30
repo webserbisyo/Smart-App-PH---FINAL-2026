@@ -1,5 +1,5 @@
-import { ClockIcon, GiftIcon, SparklesIcon, StampIcon, StarIcon, UserIcon } from 'lucide-react';
-import { formatPeso, membersWords, type CustomerRow, type MemberSort } from '@smartapp/core';
+import { ClockIcon, GiftIcon, SparklesIcon, StarIcon, UserIcon } from 'lucide-react';
+import { formatPeso, type CustomerRow, type MemberSort } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import { Spinner } from '@smartapp/ui/components/spinner';
@@ -8,12 +8,13 @@ import { cn } from 'cn';
 import { MemberAvatar } from '@/app/members/member-avatar';
 import { StampDots } from '@/app/members/stamp-dots';
 import { originOf } from '@/app/members/use-counter-actions';
+import { useMembersWords } from '@/app/members/use-members-words';
 import { lastInLabel } from './when.js';
-
-const W = membersWords;
+import { GiveIcon } from '@/app/members/give-icon';
 
 /** The one status a row shows: prize to give first, then ready, almost, new, quiet (icon + word + colour). */
 export function RowStatus({ row }: { row: CustomerRow }) {
+  const W = useMembersWords();
   if (!row.isMember) {
     return (
       <Badge variant="secondary" radius="full" className="gap-1">
@@ -78,6 +79,7 @@ export interface RowActions {
 }
 
 function RowButton({ row, actions }: { row: CustomerRow; actions: RowActions }) {
+  const W = useMembersWords();
   const busy = actions.busyId === row.id;
   if (row.segments.includes('ready')) {
     const label = actions.prize ? W.panel.givePrize : W.panel.useReward;
@@ -101,7 +103,7 @@ function RowButton({ row, actions }: { row: CustomerRow; actions: RowActions }) 
       aria-label={W.near.stampFor(row.name)}
       onClick={(event) => actions.onStamp(row, originOf(event.currentTarget))}
     >
-      {busy ? <Spinner /> : <StampIcon aria-hidden="true" />}
+      {busy ? <Spinner /> : <GiveIcon />}
       {W.near.stamp}
     </Button>
   );
@@ -122,6 +124,7 @@ interface RowsProps {
  * status, and the stamp button. Phones keep who, the card and the button; the rest is on the member's page.
  */
 export function MemberRows({ rows, now, sort, activeId, actions, onOpen }: RowsProps) {
+  const W = useMembersWords();
   return (
     <ul className="@container divide-y">
       {rows.map((row) => {

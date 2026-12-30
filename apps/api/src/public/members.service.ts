@@ -10,6 +10,7 @@ import {
   type MemberAccount,
   type OwnerAvatar,
   type RewardClaim,
+  goalOf,
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { MemberCaller } from '../auth/caller.js';
@@ -187,7 +188,8 @@ export class MembersService {
     if (used) throw new ApiFailure('welcome_phone_used', 409);
 
     const balance = await this.ledger.lock(member.id);
-    const goal = card.rule.stampsNeeded;
+    const goal = goalOf(card);
+    const welcome = await this.ledger.worth(card.rule.welcomeStamps);
     const [shop] = await this.db.tx
       .select({ name: tenants.name })
       .from(tenants)
@@ -195,7 +197,9 @@ export class MembersService {
     const message = pushMessage(
       {
         title: shop?.name ?? slug,
-        body: pushWords.welcome(Math.min(balance + card.rule.welcomeStamps, goal), goal),
+        body: card.points
+          ? pushWords.welcomePoints(welcome.delta)
+          : pushWords.welcome(Math.min(balance + welcome.delta, goal), goal),
         navigate: this.outbox.shopUrl(slug, `/${slug}/rewards`),
         tag: 'welcome',
       },
@@ -214,7 +218,7 @@ export class MembersService {
     if (sent !== 'sent') throw new ApiFailure('push_not_reached', 409);
 
     await this.ledger.add(
-      { memberId: member.id, kind: 'welcome', delta: card.rule.welcomeStamps, clientKey: key },
+      { memberId: member.id, kind: 'welcome', ...welcome, clientKey: key },
       balance,
     );
     await this.db.tx
@@ -336,7 +340,8 @@ export class MembersService {
     const member = await this.member(slug, caller);
     const card = await this.shops.stampCard();
     // Paused stops new stamps only; a ready prize can still be claimed (M1).
-    if (card.status === 'off' || card.reward.kind !== 'custom') {
+    // Points prizes are used on an order, never handed over with a code (T240).
+    if (card.points || card.status === 'off' || card.reward.kind !== 'custom') {
       throw new ApiFailure('reward_unavailable', 409);
     }
     const balance = await this.ledger.lock(member.id);
@@ -373,6 +378,7 @@ export class MembersService {
         kind: 'claimed',
         delta: -card.rule.stampsNeeded,
         claimId: claim.id,
+        unit: 'stamp',
       },
       balance,
     );

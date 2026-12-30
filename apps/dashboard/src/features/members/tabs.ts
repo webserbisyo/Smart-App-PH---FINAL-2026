@@ -2,6 +2,7 @@ import { membersWords } from '@smartapp/core';
 import { useMembersOverview, useStampCard } from '@smartapp/data';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 import { useCan } from '@/app/me';
+import { useMembersWords } from '@/app/members/use-members-words';
 import { usePathTabs, type PathTab } from '@/app/tabs';
 
 const MEMBERS_TABS: readonly PathTab[] = [
@@ -22,12 +23,14 @@ const MEMBERS_TABS: readonly PathTab[] = [
 export function useMembersTabs(): NavItem[] {
   const tabs = usePathTabs(MEMBERS_TABS);
   const toGive = useMembersOverview().data?.prizesToGive ?? 0;
-  const kind = useStampCard().data?.reward.kind;
+  const card = useStampCard().data;
+  const W = useMembersWords();
   const manage = useCan('members:manage');
-  const showPrizes = kind === 'custom' || toGive > 0;
+  const showPrizes = (!card?.points && card?.reward.kind === 'custom') || toGive > 0;
   const shown = tabs
     .filter((tab) => manage || tab.id === 'members' || tab.id === 'claims')
     .filter((tab) => tab.id !== 'claims' || showPrizes || tab.active)
+    .map((tab) => (tab.id === 'stamp-card' ? { ...tab, label: W.tabs.stampCard } : tab))
     .map((tab) => (tab.id === 'claims' && toGive > 0 ? { ...tab, count: toGive } : tab));
   // One tab alone is not a choice.
   return shown.length > 1 ? shown : [];

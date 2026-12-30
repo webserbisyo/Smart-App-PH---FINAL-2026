@@ -5,6 +5,7 @@ import {
   formatPeso,
   imageSources,
   membersWords,
+  pointsWords,
   STAMP_PERIODS,
   StampCardSettingsSchema,
   words,
@@ -50,10 +51,14 @@ import { useShop } from '@/app/shop';
 import { ShopLookTheme } from '@/app/shop-look';
 import { useDockClearance } from '@/app/use-dock-clearance';
 import { useMediaQuery } from '@/app/use-media-query';
+import { useIsPro } from '@/app/use-is-pro';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { cardCost, prizeWorth } from '@/app/stamp-card/card-cost';
+import { BackToStamps } from '../back-to-stamps.js';
 import { CostCard, StepCard, SwitchLine } from '../card-parts.js';
 import { PrizeStep, prizeProblems } from '../card-prize.js';
+import { LoyaltyPicker, type LoyaltyKind } from '../loyalty-picker.js';
+import { PointsEditor } from '../points-editor.js';
 import { useMembersTabs } from '../tabs.js';
 
 const W = membersWords.card;
@@ -86,7 +91,14 @@ export function StampCardScreen() {
   // Beside the tabs when the top bar has room; under them otherwise.
   const roomy = useMediaQuery('(min-width: 1280px)');
   const card = cardQuery.data;
-  const status = card ? <StatusSwitch status={card.status} online={online} /> : null;
+  const { pro } = useIsPro();
+  const [picked, setPicked] = React.useState<LoyaltyKind | null>(null);
+  const gives: LoyaltyKind = card?.points ? 'points' : 'stamps';
+  const kind = picked ?? gives;
+  const look = storefront.data?.storefront.look;
+  const status = card ? (
+    <StatusSwitch status={card.status} online={online} points={gives === 'points'} />
+  ) : null;
 
   let body: React.ReactNode;
   if (cardQuery.isPending) body = <EditorSkeleton />;
@@ -99,6 +111,31 @@ export function StampCardScreen() {
         onRetry={() => void cardQuery.refetch()}
       />
     );
+  else if (kind === 'points')
+    // Their photos and prices come with the items, and so do the first prizes.
+    body = items.isPending ? (
+      <EditorSkeleton />
+    ) : (
+      <PointsEditor
+        key={JSON.stringify(card.points)}
+        card={card}
+        items={items.data ?? []}
+        look={look}
+        online={online}
+        locked={!pro}
+        onCancel={() => setPicked(null)}
+      />
+    );
+  else if (gives === 'points')
+    body = (
+      <BackToStamps
+        card={card}
+        online={online}
+        preview={
+          <Preview draft={{ rule: card.rule, reward: card.reward }} look={look} status="on" />
+        }
+      />
+    );
   else
     body = (
       <StampCardEditor
@@ -107,7 +144,7 @@ export function StampCardScreen() {
         card={card}
         items={items.data ?? []}
         itemsReady={!items.isPending}
-        look={storefront.data?.storefront.look}
+        look={look}
         online={online}
       />
     );
@@ -121,7 +158,7 @@ export function StampCardScreen() {
           roomy && status ? (
             <>
               <span className="text-sm font-semibold" aria-hidden="true">
-                {membersWords.tabs.stampCard}
+                {gives === 'points' ? pointsWords.pick.points : membersWords.tabs.stampCard}
               </span>
               {status}
             </>
@@ -135,6 +172,12 @@ export function StampCardScreen() {
           </Notice>
         ) : null}
         {roomy ? null : <div className="mb-3 empty:hidden">{status}</div>}
+        {card && (pro || card.points) ? <LoyaltyPicker value={kind} onChange={setPicked} /> : null}
+        {card?.points && !pro ? (
+          <Notice tone="info" icon={<InfoIcon className="size-4" />} className="mb-3">
+            {pointsWords.starter}
+          </Notice>
+        ) : null}
         {body}
       </main>
     </div>
@@ -389,15 +432,26 @@ function EarnStep({
 }
 
 /** On, Paused, Off: saved as soon as it is picked, with Undo (T60). */
-function StatusSwitch({ status, online }: { status: StampCardStatus; online: boolean }) {
+function StatusSwitch({
+  status,
+  online,
+  points,
+}: {
+  status: StampCardStatus;
+  online: boolean;
+  points: boolean;
+}) {
+  const S = points
+    ? { saved: pointsWords.statusSaved, line: pointsWords.status }
+    : { saved: W.statusSaved, line: W.statusLine };
   const setStatus = useSetStampCardStatus();
   const change = (to: StampCardStatus, from: StampCardStatus) => {
     setStatus
       .mutateAsync({ status: to })
       .then(() =>
         notify({
-          title: W.statusSaved[to],
-          description: W.statusLine[to],
+          title: S.saved[to],
+          description: S.line[to],
           tone: 'success',
           durationMs: 10_000,
           action: {

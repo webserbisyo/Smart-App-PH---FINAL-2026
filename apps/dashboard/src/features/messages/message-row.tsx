@@ -10,6 +10,7 @@ import {
   ordersWords,
   words,
   type ChatSummary,
+  pointsWords,
 } from '@smartapp/core';
 import { Avatar, AvatarFallback } from '@smartapp/ui/components/avatar';
 import { Item } from '@smartapp/ui/components/item';
@@ -72,7 +73,9 @@ export function MessageRow({
             {chat.memberStamps ? (
               <span className="shrink-0 rounded-full bg-member-soft px-1.5 text-xs font-semibold text-member-soft-foreground tabular-nums">
                 <span className="sr-only">{C.member} </span>
-                {`${chat.memberStamps.have}/${chat.memberStamps.goal}`}
+                {chat.memberStamps.unit === 'point'
+                  ? pointsWords.short(chat.memberStamps.have)
+                  : `${chat.memberStamps.have}/${chat.memberStamps.goal}`}
               </span>
             ) : null}
           </span>

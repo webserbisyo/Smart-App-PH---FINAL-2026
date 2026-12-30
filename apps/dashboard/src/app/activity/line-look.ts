@@ -184,7 +184,9 @@ export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string):
       const n = Math.abs(line.count);
       return {
         text:
-          line.count > 0 ? L.stampsGiven(n, line.member.name) : L.stampsTaken(n, line.member.name),
+          line.count > 0
+            ? L.stampsGiven(n, line.member.name, line.unit)
+            : L.stampsTaken(n, line.member.name, line.unit),
         detail: join(line.reason ? words.rewards.reason[line.reason] : null, line.note),
       };
     }

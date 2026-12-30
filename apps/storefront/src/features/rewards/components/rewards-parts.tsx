@@ -2,7 +2,15 @@
 
 import { useState } from 'react';
 import { SunIcon } from 'lucide-react';
-import { artPath, formatManila, memberQrUrl, words, type MemberAccount } from '@smartapp/core';
+import {
+  artPath,
+  formatManila,
+  memberQrUrl,
+  pointsShopWords,
+  words,
+  type LedgerEntry,
+  type MemberAccount,
+} from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { dashboardOrigin } from '@/env';
@@ -33,7 +41,15 @@ const DOT: Record<MemberAccount['history'][number]['kind'], string> = {
   given: 'bg-success',
   removed: 'bg-destructive',
   undone: 'bg-muted-foreground',
+  converted: 'bg-muted-foreground',
 };
+
+/** Points have their own words for the two lines that name them (T240). */
+function historyLine(entry: LedgerEntry): string {
+  const H = pointsShopWords.history;
+  if (entry.kind === 'converted') return entry.unit === 'point' ? H.toPoints : H.toStamps;
+  return entry.kind === 'welcome' && entry.unit === 'point' ? H.welcome : ledgerLine(entry);
+}
 
 /** Every stamp change, newest first (c-timeline-7 look), 20 at a time. */
 export function StampHistory({ history }: { history: MemberAccount['history'] }) {
@@ -68,7 +84,7 @@ export function StampHistory({ history }: { history: MemberAccount['history'] })
               </TimelineDate>
             </TimelineHeader>
             <TimelineContent className="flex items-baseline justify-between gap-3 text-sm font-medium text-foreground">
-              <span>{ledgerLine(entry)}</span>
+              <span>{historyLine(entry)}</span>
               <span
                 className={`shrink-0 font-semibold tabular ${entry.delta < 0 ? 'text-destructive-text' : 'text-success-text'}`}
               >

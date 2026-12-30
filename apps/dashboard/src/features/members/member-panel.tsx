@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   ClockIcon,
+  CoinsIcon,
   EllipsisIcon,
   GiftIcon,
   HandHeartIcon,
@@ -28,10 +29,12 @@ import {
   formatManila,
   formatPeso,
   imageSources,
-  membersWords,
+  pointsWords,
+  nextPrize,
   words,
   type CustomerRow,
   type MemberDetail,
+  type MembersWords,
   type OwnerLedgerEntry,
   type StampCardSettings,
   type ShopLook,
@@ -81,6 +84,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import type { Point } from '@smartapp/ui/compositions/celebrate';
+import { PointsCard } from '@smartapp/ui/compositions/points-card';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { cn } from 'cn';
 import { env } from '@/app/env';
@@ -94,8 +98,8 @@ import { MemberAvatar } from '@/app/members/member-avatar';
 import { EditMemberDialog, NewStarterPin, PinAndChanges } from './member-login.js';
 import { daysSince, lastInLabel } from './when.js';
 import { originOf } from '@/app/members/use-counter-actions';
+import { useMembersWords } from '@/app/members/use-members-words';
 
-const W = membersWords;
 // Orders still moving: the counter sees one when this member is waiting for it (T194).
 const OPEN: ReadonlySet<string> = new Set(['placed', 'preparing', 'ready', 'out_for_delivery']);
 
@@ -112,7 +116,7 @@ export interface MemberPanelProps {
   // Beside the list on a wide laptop (T194) instead of over the page.
   docked?: boolean | undefined;
   onStamp: (member: { id: string; name: string }, origin: Point) => void;
-  onRedeem: (member: { id: string }, prize: boolean) => void;
+  onRedeem: (member: { id: string; name: string; balance: number }, prize: boolean) => void;
   onClose: () => void;
 }
 
@@ -121,6 +125,7 @@ export interface MemberPanelProps {
  * drawer on phones, `?member=` in the address. Give a stamp, Call and the rest stay at the bottom.
  */
 export function MemberPanel(props: MemberPanelProps) {
+  const W = useMembersWords();
   const { customerId, seed, onClose, docked = false } = props;
   // Keep the last member while the panel slides away.
   const [lastId, setLastId] = React.useState(customerId);
@@ -192,6 +197,7 @@ function PanelHeader({
   // Undefined when docked: the page beside the list has nothing to close.
   onClose: (() => void) | undefined;
 }) {
+  const W = useMembersWords();
   return (
     <div className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-3">
       {row ? (
@@ -251,13 +257,15 @@ function PanelFooter({
   onRedeem,
   onClose,
 }: MemberPanelProps & { member: MemberDetail }) {
+  const W = useMembersWords();
   const manage = useCan('members:manage');
   const [adjustOpen, setAdjustOpen] = React.useState(false);
   const [removeOpen, setRemoveOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [pinOpen, setPinOpen] = React.useState(false);
   const status = card?.status ?? 'on';
-  const custom = card?.reward.kind === 'custom';
+  const points = card?.points;
+  const custom = !points && card?.reward.kind === 'custom';
   const ready = status !== 'off' && member.balance >= member.goal;
   const canChange = online && member.changesLeftToday > 0;
   const call = (
@@ -296,13 +304,32 @@ function PanelFooter({
           {busy ? <Spinner /> : <GiftIcon aria-hidden="true" />}
           {custom ? W.panel.givePrize : W.panel.useReward}
         </Button>
-      ) : (
+      ) : null}
+      {/* Points keep adding up while a prize waits, so both buttons show (T240). */}
+      {ready && points ? (
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={W.panel.addStamp}
+          className="size-12 shrink-0"
+          disabled={status !== 'on' || !canChange || busy}
+          onClick={(event) => onStamp(member, originOf(event.currentTarget))}
+        >
+          <PlusIcon aria-hidden="true" />
+        </Button>
+      ) : ready ? null : (
         <Button
           className="h-12 min-w-0 flex-1 gap-2 bg-member text-base font-bold text-member-foreground hover:bg-member-hover"
           disabled={status !== 'on' || !canChange || busy}
           onClick={(event) => onStamp(member, originOf(event.currentTarget))}
         >
-          {busy ? <Spinner /> : <StampIcon aria-hidden="true" />}
+          {busy ? (
+            <Spinner />
+          ) : points ? (
+            <PlusIcon aria-hidden="true" />
+          ) : (
+            <StampIcon aria-hidden="true" />
+          )}
           {W.panel.addStamp}
         </Button>
       )}
@@ -397,6 +424,7 @@ function PanelBody({
   now,
   online,
 }: MemberPanelProps & { member: MemberDetail }) {
+  const W = useMembersWords();
   const pressIndex = useJustStamped(member.balance, member.goal);
   const open = member.orders.find((o) => OPEN.has(o.status));
   const openNotice = open ? (
@@ -431,7 +459,28 @@ function PanelBody({
   const pendingClaim = member.claims.find((c) => c.status === 'pending');
   const left = Math.max(0, goal - member.balance);
 
-  const stampCard = (
+  const points = card?.points;
+  const next = points ? nextPrize(points, member.balance) : null;
+  const best = points?.prizes.filter((p) => p.points <= member.balance).at(-1);
+  const stampCard = points ? (
+    <PointsCard
+      points={member.balance}
+      pending={member.pendingStamps}
+      pointsLabel={pointsWords.unit(member.balance)}
+      pendingLabel={W.panel.pending(member.pendingStamps)}
+      title={
+        !next
+          ? pointsWords.see.all
+          : ready && best
+            ? pointsWords.see.ready(best.title)
+            : pointsWords.see.more(next.points - member.balance, next.title)
+      }
+      body={ready && next ? pointsWords.see.saveUp(next.points - member.balance, next.title) : null}
+      prizes={points.prizes}
+      progressLabel={W.stampsLabel(member.balance, goal)}
+      ready={ready}
+    />
+  ) : (
     <StampCard
       needed={goal}
       stamped={member.balance}
@@ -473,7 +522,7 @@ function PanelBody({
       <div className="flex flex-col gap-2">
         <ShopLookTheme look={look}>{stampCard}</ShopLookTheme>
         <p className="text-center text-xs text-muted-foreground tabular-nums">
-          {member.pendingStamps > 0 ? `${W.panel.pending(member.pendingStamps)} · ` : ''}
+          {member.pendingStamps > 0 && !points ? `${W.panel.pending(member.pendingStamps)} · ` : ''}
           {member.changesLeftToday === 0
             ? W.panel.capReached
             : W.panel.changesLeft(member.changesLeftToday)}
@@ -526,6 +575,7 @@ function RemoveMember({
   onOpenChange: (open: boolean) => void;
   onRemoved: () => void;
 }) {
+  const W = useMembersWords();
   const remove = useRemoveMember();
   const action = useAsyncAction();
   return (
@@ -589,6 +639,7 @@ function PrizeToGive({
   now: Date;
   online: boolean;
 }) {
+  const W = useMembersWords();
   const give = useGiveClaim();
   const action = useAsyncAction();
   return (
@@ -630,6 +681,7 @@ function Numbers({
   now: Date;
   since?: string | null | undefined;
 }) {
+  const W = useMembersWords();
   const tiles = [
     { value: String(member.visits), label: W.panel.visits(member.visits) },
     { value: formatPeso(member.spent), label: W.panel.spent },
@@ -678,6 +730,7 @@ function Numbers({
 }
 
 function NoteForCounter({ member }: { member: MemberDetail }) {
+  const W = useMembersWords();
   const save = useSaveMemberNote();
   const action = useAsyncAction();
   const [text, setText] = React.useState(member.note ?? '');
@@ -727,8 +780,8 @@ function NoteForCounter({ member }: { member: MemberDetail }) {
 
 // ---------------------------------------------------------------- history and orders
 
-function historyLine(e: OwnerLedgerEntry): string {
-  const H = W.history;
+function historyLine(e: OwnerLedgerEntry, M: MembersWords): string {
+  const H = M.history;
   const no = e.orderNo !== null ? orderNoLabel(e.orderNo) : null;
   const reason = e.reasonCategory ? ` · ${words.rewards.reason[e.reasonCategory]}` : '';
   switch (e.kind) {
@@ -750,6 +803,8 @@ function historyLine(e: OwnerLedgerEntry): string {
       return `${H.given}${reason}`;
     case 'removed':
       return `${H.removed}${reason}`;
+    case 'converted':
+      return e.unit === 'point' ? pointsWords.history.toPoints : pointsWords.history.toStamps;
     case 'undone':
       return `${H.undone}${reason}`;
   }
@@ -766,11 +821,12 @@ const KIND: Record<OwnerLedgerEntry['kind'], { icon: React.ReactNode; tone: stri
   reversed: { icon: <MinusIcon />, tone: 'bg-destructive-soft text-destructive-text' },
   given: { icon: <PlusIcon />, tone: 'bg-success-soft text-success-text' },
   removed: { icon: <MinusIcon />, tone: 'bg-destructive-soft text-destructive-text' },
+  converted: { icon: <CoinsIcon />, tone: 'bg-member-soft text-member-text' },
   undone: { icon: <Undo2Icon />, tone: 'bg-muted text-muted-foreground' },
 };
 
 /** "Today", "Yesterday", then the date: the heading over each day of history. */
-function dayLabel(at: string, now: Date): string {
+function dayLabel(at: string, now: Date, W: MembersWords): string {
   const days = daysSince(at, now);
   if (days <= 0) return W.when.today;
   if (days === 1) return W.when.yesterday;
@@ -780,6 +836,7 @@ function dayLabel(at: string, now: Date): string {
 const HISTORY_PAGE = 15;
 
 function History({ entries, now }: { entries: readonly OwnerLedgerEntry[]; now: Date }) {
+  const W = useMembersWords();
   const [shown, setShown] = React.useState(HISTORY_PAGE);
   if (entries.length === 0) {
     return <p className="py-6 text-center text-sm text-muted-foreground">{W.panel.historyEmpty}</p>;
@@ -788,9 +845,9 @@ function History({ entries, now }: { entries: readonly OwnerLedgerEntry[]; now: 
     <div className="flex flex-col gap-3">
       <Timeline defaultValue={entries.length} className="gap-0">
         {entries.slice(0, shown).map((e, index, list) => {
-          const day = dayLabel(e.at, now);
+          const day = dayLabel(e.at, now, W);
           const prev = list[index - 1];
-          const newDay = !prev || dayLabel(prev.at, now) !== day;
+          const newDay = !prev || dayLabel(prev.at, now, W) !== day;
           return (
             <TimelineItem
               key={e.id}
@@ -825,7 +882,7 @@ function History({ entries, now }: { entries: readonly OwnerLedgerEntry[]; now: 
                       e.undone && 'line-through opacity-60',
                     )}
                   >
-                    {historyLine(e)}
+                    {historyLine(e, W)}
                   </span>
                   <span
                     className={cn(
@@ -860,6 +917,7 @@ function History({ entries, now }: { entries: readonly OwnerLedgerEntry[]; now: 
 }
 
 function OrdersList({ member }: { member: MemberDetail }) {
+  const W = useMembersWords();
   if (member.orders.length === 0) {
     return <p className="py-6 text-center text-sm text-muted-foreground">{W.panel.ordersEmpty}</p>;
   }

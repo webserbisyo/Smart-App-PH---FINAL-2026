@@ -18,6 +18,7 @@ import {
   type Quote,
   type Schedule,
   customerCounts,
+  unitOf,
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
@@ -177,8 +178,8 @@ export class StorefrontService {
     );
     failOnQuote(q);
     const card = shop.storefront.stampCard;
-    const redeemed = member && payload.useReward && q.discount > 0 ? card.rule.stampsNeeded : 0;
-    if (redeemed > 0) {
+    const used = member ? q.prize : null;
+    if (used && !card.points) {
       // A limited prize loses one piece (S26); the last one can't go twice.
       const took = await this.db.tx.execute<{ ok: boolean }>(
         sql`select private.take_prize() as ok`,
@@ -246,7 +247,8 @@ export class StorefrontService {
         total: q.total,
         // T195: saved now, so a later change in Settings never moves what this customer was asked.
         downpayment: q.downpayment,
-        rewardTitle: redeemed > 0 ? card.reward.title.slice(0, 60) : null,
+        rewardTitle: used ? used.title.slice(0, 60) : null,
+        prizeId: used?.id ?? null,
         note: note === '' ? null : note,
         source: 'storefront',
         lastStepAt: placedAt,
@@ -254,9 +256,15 @@ export class StorefrontService {
       .returning({ id: orders.id });
     if (!order) throw new ApiFailure('unknown', 500);
     await this.book.writeLines(order.id, shop, q);
-    if (member && redeemed > 0) {
+    if (member && used) {
       await this.ledger.add(
-        { memberId: member.id, kind: 'used', delta: -redeemed, orderId: order.id },
+        {
+          memberId: member.id,
+          kind: 'used',
+          delta: -used.uses,
+          orderId: order.id,
+          unit: unitOf(card),
+        },
         stamps,
       );
     }

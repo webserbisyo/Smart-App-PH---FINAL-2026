@@ -357,7 +357,7 @@ export const words = {
     favourites: 'Your favourites',
     // The top bar's install icon and the guest account menu (T161).
     getApp: 'Get the app',
-    getAppStamp: 'Get the app and a free stamp',
+    getAppStamp: 'Get the app and a welcome gift',
     rewardReady: 'A reward is ready',
     shopInfo: (name: string, status: string) =>
       status ? `${name}, ${status}. Shop info` : `${name}. Shop info`,
@@ -412,6 +412,7 @@ export const words = {
       // After the number that counts up (decision R38).
       membersWord: 'Suki members',
       footerPoweredBy: 'Powered by Smart App PH',
+      footerPrivacy: 'Privacy notice',
       privacy: 'Privacy',
       quickAdd: 'Add to basket',
       fromPrice: (price: string) => `from ${price}`,
@@ -988,7 +989,7 @@ export const words = {
     emptyActiveBody: 'Your earlier orders are under Past.',
     showMore: 'Show more',
     joinTitle: 'Keep your orders on any phone',
-    joinBody: 'Join to keep your orders and stamps on any phone.',
+    joinBody: 'Join to keep your orders and rewards on any phone.',
     join: 'Join',
     errorTitle: 'We couldn’t load your orders',
     errorBody: 'Showing the orders saved on this phone. Try again in a moment.',
@@ -999,7 +1000,7 @@ export const words = {
   },
   join: {
     metaTitle: (shop: string) => `Join · ${shop}`,
-    metaDescription: (shop: string) => `Join ${shop} and collect stamps for rewards.`,
+    metaDescription: (shop: string) => `Join ${shop} and collect rewards.`,
     title: 'Join free',
     perk: (needed: number, reward: string) => `${needed} stamps = ${reward}`,
     // The welcome stamp lands once notifications are on (T141).
@@ -1045,7 +1046,7 @@ export const words = {
   // Log in (T144): a member back on a new phone, or after removing the app, signs in with an email code.
   login: {
     metaTitle: (shop: string) => `Log in · ${shop}`,
-    metaDescription: (shop: string) => `Log in to see your stamps and orders at ${shop}.`,
+    metaDescription: (shop: string) => `Log in to see your rewards and orders at ${shop}.`,
     title: 'Log in',
     intro: 'Use the email you joined with. We send a 6-digit code. No password needed.',
     stepEmail: 'Your email',
@@ -1060,7 +1061,7 @@ export const words = {
   },
   rewards: {
     metaTitle: (shop: string) => `Rewards · ${shop}`,
-    metaDescription: (shop: string) => `Collect stamps at ${shop} and get rewards.`,
+    metaDescription: (shop: string) => `Order at ${shop} and get rewards.`,
     title: 'Rewards',
     sections: 'Rewards sections',
     card: 'Card',
@@ -1089,9 +1090,9 @@ export const words = {
     claimQr: (code: string) => `QR code for prize code ${code}`,
     joinTitle: 'Join to start collecting',
     join: 'Join free',
-    historyTitle: 'Stamp history',
-    historyEmpty: 'Your stamps will show here',
-    historyEmptyBody: 'Every stamp you earn or use is listed with its date.',
+    historyTitle: 'Your history',
+    historyEmpty: 'Your history will show here',
+    historyEmptyBody: 'Everything you earn or use is listed with its date.',
     showMore: 'Show more',
     ledger: {
       welcome: 'Welcome stamp',
@@ -1107,6 +1108,7 @@ export const words = {
       given: 'Given by the shop',
       removed: 'Removed by the shop',
       undone: 'Undone by the shop',
+      converted: 'Your card changed over',
     },
     reason: {
       counter_purchase: 'Counter purchase',
@@ -1116,7 +1118,7 @@ export const words = {
     },
     delta: (n: number) => (n > 0 ? `+${n}` : `${n}`),
     qrTitle: 'Your member code',
-    qrHint: 'Show this at the counter to get stamps for walk-in orders.',
+    qrHint: 'Show this at the counter so walk-in orders count too.',
     qrLabel: (code: string) => `QR code for member code ${code}`,
     brightness: 'Turn up your screen brightness',
     since: (date: string) => `Member since ${date}`,
@@ -1128,9 +1130,9 @@ export const words = {
     memberInBody: 'Stamps start when the shop opens its card.',
     artCredit: 'Illustration by Storyset',
     backToShop: 'Back to the shop',
-    errorTitle: 'We couldn’t load your stamps',
+    errorTitle: 'We couldn’t load your rewards',
     tryAgain: 'Try again',
-    offline: 'You’re offline. Showing your last saved stamps.',
+    offline: 'You’re offline. Showing what we last saved.',
   },
   account: {
     errorTitle: 'We couldn’t load your account',
@@ -1156,7 +1158,7 @@ export const words = {
     cancel: 'Cancel',
     signedOut: 'Signed out',
     guestTitle: 'You’re not signed in',
-    guestBody: 'Join with your email to keep your orders and stamps on any phone.',
+    guestBody: 'Join with your email to keep your orders and rewards on any phone.',
     join: 'Join free',
     // The avatar picker (decisions R23, R24). Demo for now: the picture stays on this phone.
     // The picker's own words are memberPictureWords (face-words.ts), loaded with the picker (T95).
@@ -1183,85 +1185,6 @@ export const words = {
     orders: 'My orders',
     tryAgain: 'Try again',
     metaTitle: 'Offline',
-  },
-  // T14: one notice per shop (decision N37). A plain-words draft, to be checked before the first paying shop.
-  privacy: {
-    title: 'Privacy notice',
-    metaTitle: (shop: string) => `Privacy notice · ${shop}`,
-    intro: (shop: string) =>
-      `How ${shop} uses the details you give when you order or join. It takes about a minute to read.`,
-    filipinoTitle: 'Sa madaling salita',
-    filipino: [
-      'Ginagamit lang namin ang pangalan, numero at address mo para sa order mo.',
-      'Hindi namin ibinebenta ang impormasyon mo, at walang ads tracker dito.',
-      'Ang basket, favourites at mga resibo mo ay nasa phone mo lang.',
-      'Para makita, itama o burahin ang info mo, i-message lang ang shop.',
-    ],
-    contents: 'On this page',
-    who: {
-      title: 'Who we are',
-      body: (shop: string) =>
-        `${shop} collects your details and decides how they are used. This app is run for ${shop} by Smart App PH.`,
-      address: (address: string) => `Address: ${address}`,
-    },
-    collect: {
-      title: 'What we collect',
-      items: [
-        'Your name and mobile number.',
-        'Your email, if you give it at checkout or join as a member (it is how you sign in).',
-        'Your delivery address, landmark and map pin, for delivery orders.',
-        'What you ordered, when, how you paid and your rating.',
-        'Photos of your payment proof, if you pay by transfer.',
-        'Your stamps and prizes, if you are a member.',
-        'The name and number on your senior or PWD card, if you get that discount.',
-      ],
-    },
-    why: {
-      title: 'Why we use it',
-      items: [
-        'To make your order and get it to you.',
-        'To check your payment.',
-        'To tell you when your order changes, by app notice or Messenger.',
-        'To keep your stamp card and prizes.',
-      ],
-      never: 'We never sell your details, and this app has no ads trackers.',
-    },
-    phone: {
-      title: 'What stays on your phone',
-      body: 'Your basket, favourites, checkout details and saved receipts stay on this phone only. Clearing this site’s data in your browser removes them.',
-    },
-    keep: {
-      title: 'How long we keep it',
-      items: [
-        'Orders are kept as the shop’s sales records.',
-        'Payment proof photos are deleted after your order ends.',
-        'Senior and PWD card numbers stay with the order, because the law asks the shop to keep them.',
-        'Member details and stamps are kept until you ask the shop to delete them.',
-      ],
-    },
-    sees: {
-      title: 'Who sees it',
-      body: (shop: string) =>
-        `Only ${shop}. Smart App PH sees it only to run the app for them. For delivery, the rider the shop books gets your name, number and address.`,
-    },
-    rights: {
-      title: 'Your rights',
-      body: (shop: string) =>
-        `Under the Data Privacy Act of 2012 (RA 10173) you can ask to see, correct or delete your details, or to stop being contacted. Ask ${shop} using the contact below.`,
-    },
-    contact: {
-      title: 'Contact',
-      call: 'Call the shop',
-      message: 'Message on Messenger',
-      none: 'Ask at the counter, or reply in your order’s Messenger chat.',
-    },
-    lastUpdated: (date: string) => `Last updated ${date}`,
-    // Licences of the member faces (decision T80): Toon Head, Big Smile and Adventurer need credit (CC BY
-    // 4.0); Thumbs is CC0.
-    faceCredits:
-      'Member faces from DiceBear: Toon Head by Johan Melin, Big Smile by Ashley Seo and Adventurer by Lisa Wischofsky (CC BY 4.0), Thumbs by DiceBear (CC0).',
-    faceLicence: 'CC BY 4.0 licence',
-    back: 'Back to the shop',
   },
   share: {
     description: 'Customers open this link to see your shop and order.',
@@ -2762,7 +2685,7 @@ export const ordersWords = {
     receiptTitle: (orderNo: string) => `Receipt ${orderNo}`,
     itemsCount: (n: number) => `${n}`,
     addName: 'Add name or member',
-    noName: 'No name yet. Add a member and this order earns their stamp.',
+    noName: 'No name yet. Add a member and this order counts for them.',
     chat: 'Chat',
     backToOrder: 'Back to the order',
     callAria: (phone: string) => `Call ${phone}`,
@@ -2927,8 +2850,9 @@ export const ordersWords = {
       hide: 'Hide',
       markAll: 'Mark all done',
       confirmTitle: (n: number) => `Mark ${n} ${n === 1 ? 'order' : 'orders'} done?`,
-      confirmPaid: 'These orders were handed over. Members get their stamps.',
-      confirmCollect: (due: string) => `This also marks ${due} as paid. Members get their stamps.`,
+      confirmPaid: 'These orders were handed over. Member cards are updated too.',
+      confirmCollect: (due: string) =>
+        `This also marks ${due} as paid. Member cards are updated too.`,
       confirmSkip: (n: number) =>
         `${n} ${n === 1 ? 'order' : 'orders'} still ${n === 1 ? 'waits' : 'wait'} for a payment check and ${n === 1 ? 'stays' : 'stay'} open.`,
       noUndo: 'You can’t undo this.',
@@ -3158,12 +3082,16 @@ export const pushWords = {
     // Completed is one push with the stamp (T106): sent only when the order earned one.
     doneStamp: (no: string, have: number, goal: number) =>
       `Order ${no} is done. You got a stamp: ${have} of ${goal}.`,
+    donePoints: (no: string, got: number, have: number) =>
+      `Order ${no} is done. You got ${got} ${got === 1 ? 'point' : 'points'} and have ${have} now.`,
     doneReward: (no: string, reward: string) =>
       `Order ${no} is done. Your reward is ready: ${reward}.`,
+    donePrize: (no: string, prize: string) => `Order ${no} is done. Your prize is ready: ${prize}.`,
   },
   // The push that proves notifications work and brings the welcome stamp (T141).
   welcome: (have: number, goal: number) =>
     `Thanks for joining. Your welcome stamp is in: ${have} of ${goal}.`,
+  welcomePoints: (points: number) => `Thanks for joining. Your first ${points} points are in.`,
   owner: {
     newOrder: (no: string, total: string) => `New order ${no} · ${total}`,
     newOrderBody: (name: string, type: string) => `${name} · ${type}. Open Orders to accept it.`,
@@ -7267,6 +7195,7 @@ export const previewWords = {
     'member-ready': 'Member with a reward ready',
     'member-pending': 'Member, stamp pending',
     'member-capped': 'Member at the daily cap',
+    'member-points': 'Member with points',
   },
 } as const;
 

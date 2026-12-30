@@ -154,9 +154,9 @@ export function canReturnItems(
 export function prizeLine<L extends { variantId: string }>(
   lines: readonly L[],
   prize: number,
-  reward: { kind: RewardKind; variantId: string | null },
+  reward: { kind: RewardKind; variantId: string | null } | null,
 ): L | undefined {
-  return prize > 0 && reward.kind === 'free_item'
+  return prize > 0 && reward?.kind === 'free_item'
     ? lines.find((l) => l.variantId === reward.variantId)
     : undefined;
 }

@@ -1,4 +1,3 @@
-import { membersWords } from '@smartapp/core';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -11,8 +10,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { agoLabel } from './ago.js';
 import type { RecentAsk } from './use-counter-actions.js';
-
-const W = membersWords.recent;
+import { useMembersWords } from './use-members-words.js';
 
 /** A second counter stamp within 2 minutes asks first (D2), so a double tap never double-stamps. */
 export function RecentStampDialog({
@@ -28,6 +26,7 @@ export function RecentStampDialog({
   onConfirm: (ask: RecentAsk) => void;
   onClose: () => void;
 }) {
+  const W = useMembersWords().recent;
   return (
     <AlertDialog
       open={ask !== null}

@@ -52,6 +52,7 @@ export const DEMO_CUSTOMER_STATES = [
   'member-ready',
   'member-pending',
   'member-capped',
+  'member-points',
 ] as const;
 export const DemoCustomerStateEnum = z.enum(DEMO_CUSTOMER_STATES);
 export type DemoCustomerState = z.infer<typeof DemoCustomerStateEnum>;

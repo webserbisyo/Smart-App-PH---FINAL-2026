@@ -303,5 +303,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 ### 5.3 First paying shop
 
 - [x] T239 Fresh sample data: one GitHub button gives the 6 sample shops a new day (about 160 orders each), for filming
+- [x] T240 Points (Pro): a shop gives stamps or points; up to 6 prizes; customers earn on every peso and pick a prize at checkout; change over and back with nothing lost
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

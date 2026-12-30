@@ -123,7 +123,7 @@ export function ReceiptActions({ slug, order, storefront, receiptUrl }: ReceiptA
             <StampLine
               slug={slug}
               order={order}
-              rule={storefront.stampCard.rule}
+              card={storefront.stampCard}
               completed={isCompleted}
             />
           </Suspense>

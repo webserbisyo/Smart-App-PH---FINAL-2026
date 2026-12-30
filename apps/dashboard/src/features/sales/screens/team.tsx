@@ -22,6 +22,7 @@ import {
   type SalesMaker,
   type SalesSeller,
   type StaffFaceData,
+  pointsWords,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
@@ -35,6 +36,7 @@ import { JobTag, StaffFace, staffName } from '@/app/team/staff-face';
 import { SalesTabPage } from '../frame.js';
 import { TeamGrid } from '../team-grid.js';
 import { SellerFace, sellerRows } from '../team-look.js';
+import { useStampCard } from '@smartapp/data';
 
 const W = salesWords.team;
 
@@ -107,6 +109,7 @@ function WorkerCard({ worker, orders }: { worker: Worker; orders: number }) {
   const { face, sold, made } = worker;
   const MadeIcon = useShopKind() === 'food' ? ChefHatIcon : PackageCheckIcon;
   const sells = sold !== null && sold.orders > 0;
+  const points = Boolean(useStampCard().data?.points);
   return (
     <>
       <div className="flex items-center gap-3">
@@ -136,7 +139,11 @@ function WorkerCard({ worker, orders }: { worker: Worker; orders: number }) {
           </>
         ) : null}
         {sold && (sells || sold.stamps > 0 || !made) ? (
-          <Fact icon={StampIcon} value={String(sold.stamps)} label={W.stamps} />
+          <Fact
+            icon={StampIcon}
+            value={String(sold.stamps)}
+            label={points ? pointsWords.unit(sold.stamps) : W.stamps}
+          />
         ) : null}
       </ul>
       <div className="mt-auto flex flex-col gap-1.5">

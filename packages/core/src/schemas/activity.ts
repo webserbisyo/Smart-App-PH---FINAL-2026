@@ -13,6 +13,7 @@ import {
 import {
   CashierLimitEnum,
   GiveBackCauseEnum,
+  LoyaltyUnitEnum,
   ManualReasonEnum,
   OrderPaymentKindEnum,
   PaymentMethodEnum,
@@ -175,6 +176,8 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     kind: z.literal('stamps'),
     member: onMember,
     count: z.number().int(),
+    // Left out means stamps (T240).
+    unit: LoyaltyUnitEnum.optional(),
     reason: ManualReasonEnum.nullable(),
     note: z.string().nullable(),
   }),

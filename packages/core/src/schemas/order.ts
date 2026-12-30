@@ -58,6 +58,8 @@ export const OrderPayloadSchema = z
       .max(NOTE_MAX * 2)
       .nullable(),
     useReward: z.boolean(),
+    // Which prize, in a shop that gives points (T240).
+    prizeId: IdSchema.nullish(),
   })
   .strict();
 export type OrderPayload = z.infer<typeof OrderPayloadSchema>;
@@ -142,6 +144,15 @@ export type Totals = z.infer<typeof TotalsSchema>;
 
 export const QuoteSchema = TotalsSchema.extend({
   lines: z.array(QuoteLineSchema),
+  // The member's prize on this order and the stamps or points it takes (T240). `id` only for a points prize.
+  prize: z
+    .object({
+      id: IdSchema.nullable(),
+      uses: z.number().int().min(1),
+      title: z.string(),
+    })
+    .nullable()
+    .default(null),
   distanceM: z.number().int().min(0).nullable(),
   slots: z.array(IsoDateTimeSchema),
   openState: OpenStateSchema,

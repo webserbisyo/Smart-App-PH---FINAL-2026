@@ -11,6 +11,7 @@ import {
   words,
   type NewsOverview,
   type OwnerNews,
+  pointsWords,
 } from '@smartapp/core';
 import { errorCodeOf, useNewsOverview, useSavePushSettings, useStampCard } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -255,7 +256,9 @@ function SentForYou({ data, online }: { data: NewsOverview; online: boolean }) {
   const card = useStampCard().data;
   const save = useSavePushSettings();
   const goal = card?.rule.stampsNeeded ?? 8;
-  const reward = card?.reward.title ?? membersWords.tabs.prizes;
+  const points = Boolean(card?.points);
+  const N = pointsWords.news;
+  const reward = card?.points?.prizes[0]?.title ?? card?.reward.title ?? membersWords.tabs.prizes;
   const A = W.auto;
 
   const toggle = (key: 'stampAdded' | 'rewardReady', on: boolean) => {
@@ -271,15 +274,19 @@ function SentForYou({ data, online }: { data: NewsOverview; online: boolean }) {
   const rows = [
     {
       key: 'stampAdded',
-      title: A.stampAdded,
-      when: A.stampAddedWhen,
-      body: pushWords.status.doneStamp(A.sampleOrder, Math.min(4, goal - 1), goal),
+      title: points ? N.added : A.stampAdded,
+      when: points ? N.addedWhen : A.stampAddedWhen,
+      body: points
+        ? pushWords.status.donePoints(A.sampleOrder, 7, 24)
+        : pushWords.status.doneStamp(A.sampleOrder, Math.min(4, goal - 1), goal),
     },
     {
       key: 'rewardReady',
-      title: A.rewardReady,
-      when: A.rewardReadyWhen,
-      body: pushWords.status.doneReward(A.sampleOrder, reward),
+      title: points ? N.ready : A.rewardReady,
+      when: points ? N.readyWhen : A.rewardReadyWhen,
+      body: points
+        ? pushWords.status.donePrize(A.sampleOrder, reward)
+        : pushWords.status.doneReward(A.sampleOrder, reward),
     },
   ] as const;
 

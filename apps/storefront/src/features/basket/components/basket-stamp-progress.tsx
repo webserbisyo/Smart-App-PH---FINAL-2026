@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { CheckIcon, StampIcon } from 'lucide-react';
 import type { PublicStampCard } from '@smartapp/core';
 import { useMyAccount, useNow } from '@smartapp/data';
@@ -7,6 +8,11 @@ import { Progress } from '@smartapp/ui/components/progress';
 import { earnedInPeriod } from '../../rewards/rewards-rules';
 import { useShop } from '../../shell/components/shop-context';
 import { stampProgressDecision } from '../basket-rules';
+
+// Only a shop with points shows it (T240, JS budget).
+const BasketPoints = dynamic(() => import('./basket-points').then((m) => m.BasketPoints), {
+  ssr: false,
+});
 
 export interface BasketStampProgressProps {
   stampCard: PublicStampCard;
@@ -23,6 +29,10 @@ export function BasketStampProgress({ stampCard, subtotal }: BasketStampProgress
   const now = useNow();
   const earned = earnedInPeriod(stampCard.rule, history, now);
   const decision = stampProgressDecision(stampCard, subtotal, earned);
+  if (stampCard.points)
+    return stampCard.status === 'on' ? (
+      <BasketPoints points={stampCard.points} subtotal={subtotal} />
+    ) : null;
   if (!decision) return null;
 
   return (

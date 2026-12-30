@@ -203,9 +203,16 @@ export const LEDGER_KINDS = [
   'given',
   'removed',
   'undone',
+  // The shop changed over from stamps to points or back (T240).
+  'converted',
 ] as const;
 export const LedgerKindEnum = z.enum(LEDGER_KINDS);
 export type LedgerKind = z.infer<typeof LedgerKindEnum>;
+
+// What a shop's card counts (T240): stamps or points, never both.
+export const LOYALTY_UNITS = ['stamp', 'point'] as const;
+export const LoyaltyUnitEnum = z.enum(LOYALTY_UNITS);
+export type LoyaltyUnit = z.infer<typeof LoyaltyUnitEnum>;
 
 // What the "Latest at the counter" feed on Members shows (T63). Worked out from the stamp history and
 // claims, never stored, so there is no database CHECK to mirror.
