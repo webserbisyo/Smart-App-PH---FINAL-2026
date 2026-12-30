@@ -21,7 +21,6 @@ import { SaleMoney, SaleTakers } from './sale-rows.js';
 import { StockCounts } from './stock-counts.js';
 import { VoucherPicks } from './voucher-picks.js';
 
-
 /**
  * Orders: what every order path shares (the shop as customers see it, the order book, the order views and
  * steps) and the owner's Orders routes (api.md "Orders (owner)").

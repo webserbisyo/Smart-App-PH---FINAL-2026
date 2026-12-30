@@ -144,7 +144,7 @@ export class OrderVouchers {
     });
   }
 
-  /** The voucher that is on each of these orders. A cancelled order still says which one it had. */
+  /** The voucher that is on each of these orders. A cancelled order still says which one it had, if it did not give it up. */
   async on(orderIds: readonly string[]): Promise<ReadonlyMap<string, VoucherOnOrder>> {
     if (orderIds.length === 0) return new Map();
     const rows = await this.db.tx
@@ -156,7 +156,7 @@ export class OrderVouchers {
         and(
           eq(voucherUses.tenantId, this.db.shopId),
           inArray(voucherUses.orderId, [...orderIds]),
-          sql`(${voucherUses.undoneAt} is null or ${orders.status} in ('cancelled', 'expired'))`,
+          sql`(${voucherUses.undoneAt} is null or (${voucherUses.amount} > 0 and ${orders.status} in ('cancelled', 'expired')))`,
         ),
       );
     return new Map(
@@ -173,11 +173,11 @@ export class OrderVouchers {
     await this.db.tx.update(voucherUses).set({ amount }).where(this.of(orderId));
   }
 
-  /** The order is over or gave it up, so somebody else can use it. */
-  async giveBack(orderId: string): Promise<void> {
+  /** The order is over, or gave it up for a discount (then it saved nothing): somebody else can use it. */
+  async giveBack(orderId: string, gaveUp = false): Promise<void> {
     await this.db.tx
       .update(voucherUses)
-      .set({ undoneAt: sql`now()` })
+      .set({ undoneAt: sql`now()`, ...(gaveUp ? { amount: 0 } : {}) })
       .where(and(this.of(orderId), isNull(voucherUses.undoneAt)));
   }
 

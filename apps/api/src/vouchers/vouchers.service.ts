@@ -11,11 +11,11 @@ import {
 } from '@smartapp/core';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ShopLog } from '../activity/shop-log.js';
+import { CatalogReader } from '../catalog/catalog-reader.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { items, itemVariants, orders, vouchers, voucherUses } from '../db/generated/schema.js';
 import { uuidOrNull } from '../orders/order-book.js';
-import { OrderReader } from '../orders/order-reader.js';
 import { voucherOf } from '../orders/order-vouchers.js';
 import { ShopReader } from '../public/shop-reader.js';
 
@@ -34,7 +34,7 @@ export class VouchersService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(ShopLog) private readonly log: ShopLog,
-    @Inject(OrderReader) private readonly orders: OrderReader,
+    @Inject(CatalogReader) private readonly catalog: CatalogReader,
     @Inject(ShopReader) private readonly shops: ShopReader,
   ) {}
 
@@ -137,17 +137,10 @@ export class VouchersService {
       )
       .groupBy(voucherUses.voucherId);
     const sumOf = new Map(sums.map((s) => [s.id, s]));
-    const variantIds = rows.flatMap((r) => (r.variantId ? [r.variantId] : []));
-    const prices = variantIds.length
-      ? await this.db.tx
-          .select({ id: itemVariants.id, price: itemVariants.price })
-          .from(itemVariants)
-          .where(
-            and(eq(itemVariants.tenantId, this.db.shopId), inArray(itemVariants.id, variantIds)),
-          )
-      : [];
-    const priceOf = new Map(prices.map((p) => [p.id, p.price]));
-    const photos = await this.orders.photosOf(rows.flatMap((r) => (r.itemId ? [r.itemId] : [])));
+    const free = rows.flatMap((r) => (r.itemId ? [r.itemId] : []));
+    const menu = new Map(
+      (free.length ? await this.catalog.listItems(free) : []).map((item) => [item.id, item]),
+    );
     const { delivery } = (await this.shops.read()).storefront;
     const dearest = Math.max(
       0,
@@ -156,16 +149,17 @@ export class VouchersService {
     );
     return rows.map((row) => {
       const voucher = voucherOf(row);
+      const item = menu.get(row.itemId ?? '');
       const sum = sumOf.get(row.id);
       const used = sum?.used ?? 0;
       return {
         ...voucher,
-        photo: (row.itemId && photos.get(row.itemId)) || null,
+        photo: item?.photos[0] ?? null,
         used,
         sales: sum?.sales ?? 0,
         gave: sum?.gave ?? 0,
         most: mostItCosts(voucher, used, {
-          item: priceOf.get(row.variantId ?? '') ?? 0,
+          item: item?.variants.find((v) => v.id === row.variantId)?.price ?? 0,
           delivery: dearest,
         }),
         createdAt: new Date(row.createdAt).toISOString(),

@@ -26,8 +26,9 @@ const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   category_not_empty: 'Move its items to another category first.',
   item_has_orders: 'This item has past orders. Hide it instead of removing.',
   variant_is_reward:
-    'That option is your stamp card prize. Choose another prize first, then remove it.',
-  item_is_reward: 'This is your stamp card prize. Change the prize first.',
+    'Customers get that option free, as a prize or with a voucher. Change that first, in Members.',
+  item_is_reward:
+    'Customers get this free, as a prize or with a voucher. Change that first, in Members.',
   slug_taken: 'That shop link is taken. Try another one.',
   slug_reserved: 'That shop link is kept for Smart App PH. Try another one.',
   slug_invalid: 'Use 3 to 40 small letters, numbers or dashes for the shop link.',

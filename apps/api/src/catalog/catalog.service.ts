@@ -792,6 +792,9 @@ export class CatalogService {
         where tenant_id = ${this.db.shopId} and reward_item_id is not null
       union all
       select item_id, variant_id from public.point_prizes
+        where tenant_id = ${this.db.shopId} and item_id is not null
+      union all
+      select item_id, variant_id from public.vouchers
         where tenant_id = ${this.db.shopId} and item_id is not null`);
     return {
       items: new Set(rows.rows.map((r) => r.item)),

@@ -107,7 +107,9 @@ export class AsksService {
         returnId,
         method: input.cause === 'returned' ? input.method : null,
         reason: input.cause === 'cancelled' ? input.reason : null,
-        ...(input.cause === 'discount' ? { why: input.why, basketTotal: leftForDiscount(view) } : {}),
+        ...(input.cause === 'discount'
+          ? { why: input.why, basketTotal: leftForDiscount(view) }
+          : {}),
         askedBy: me.id,
       })
       .returning();
@@ -453,7 +455,6 @@ export class AsksService {
 /** My question of this kind that no order holds. */
 const loose = (me: string, cause: AskInput['cause']): SQL | undefined =>
   and(isNull(asks.orderId), eq(asks.askedBy, me), eq(asks.cause, cause));
-
 
 const discountOf = (
   input: Extract<AskInput, { cause: 'discount' }>,

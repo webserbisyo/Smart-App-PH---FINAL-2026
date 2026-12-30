@@ -1,6 +1,6 @@
 // The rules of a voucher (T241): the mock and NestJS check and price one with these, so both answer the same.
 import type { Voucher, VoucherGives, VoucherInput } from '../schemas/vouchers.js';
-import type { CatalogItem } from '../schemas/catalog.js';
+import type { Item } from '../schemas/catalog.js';
 import type { UsedVoucher } from '../schemas/order.js';
 import type { VoucherProblem } from '../schemas/voucher-enums.js';
 import { manilaDate } from './time.js';
@@ -216,8 +216,8 @@ export const voucherGift = (gives: VoucherGives | undefined): string | null | un
 /** The price of a free item's size, or null while the menu does not sell it. */
 export function freePrice(
   gives: VoucherGives | undefined,
-  items: readonly CatalogItem[],
-  open: (variant: CatalogItem['variants'][number]) => boolean,
+  items: readonly Item[],
+  open: (variant: Item['variants'][number]) => boolean,
 ): number | null {
   if (gives?.kind !== 'item') return null;
   const variant = items.flatMap((i) => i.variants).find((v) => v.id === gives.variantId);

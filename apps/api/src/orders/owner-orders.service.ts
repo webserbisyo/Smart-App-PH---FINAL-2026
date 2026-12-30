@@ -598,7 +598,7 @@ export class OwnerOrdersService {
     const { subtotal, deliveryFee, paidAmount, version } = view.row;
     const fee = deliveryFee + (voucher.gives.kind === 'delivery' ? voucher.amount : 0);
     const total = subtotal + fee;
-    await this.vouchers.giveBack(view.id);
+    await this.vouchers.giveBack(view.id, true);
     await this.db.tx
       .update(orders)
       .set({
