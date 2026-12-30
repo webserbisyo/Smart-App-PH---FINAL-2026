@@ -18,6 +18,9 @@ export const shareWords = {
   saveQr: 'Save QR',
   saveQrFailed: 'Couldn’t save the QR. Try again.',
   printQr: 'Print QR',
+  // The shop link QR's centre logo (T252), on unless turned off on this device.
+  logoSwitch: 'Logo in the middle',
+  logoSwitchHint: 'Your app icon in the centre. Phones still read it.',
 
   // The app poster (T161): its QR opens Get the app, the steps to add the shop to a phone.
   appPosterTitle: 'App poster',

@@ -7,6 +7,7 @@ import { ShopLogo } from '@smartapp/ui/compositions/shop-logo';
 import { cn } from 'cn';
 import { appIconUrl } from '@/app/app-qr';
 import { env } from '@/app/env';
+import { useMenuQrLogo } from '@/app/menu-qr-logo';
 import { posterSheet, useQrPoster } from '@/app/qr-poster';
 import { storefrontAppUrl, storefrontUrl } from '@/app/shop-link';
 import { ShopLookTheme } from '@/app/shop-look';
@@ -23,7 +24,15 @@ export function PostersCard({ slug, name }: { slug: string; name: string }) {
   // The app poster promises the welcome stamp only while the stamp card gives one.
   const stampCard = useStampCard();
   const stamp = stampCard.data ? welcomeStampOffered(stampCard.data) : false;
-  const order = useQrPoster(name, storefrontUrl(slug), undefined, undefined, look);
+  // The order poster's QR carries the logo too while Share my shop's switch is on (T252).
+  const menuLogo = useMenuQrLogo();
+  const order = useQrPoster(
+    name,
+    storefrontUrl(slug),
+    undefined,
+    menuLogo ? appIconUrl(slug) : undefined,
+    look,
+  );
   const app = useQrPoster(
     name,
     storefrontAppUrl(slug),
