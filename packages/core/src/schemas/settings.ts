@@ -46,6 +46,13 @@ import {
 
 export const ShopFactsSchema = z.object({
   name: z.string().trim().min(1).max(60),
+  // The city or town (T249), '' until the owner says. Left out by a page from before: the saved one stays.
+  city: z
+    .string()
+    .trim()
+    .max(60)
+    .refine((v) => v === '' || v.length >= 2)
+    .optional(),
   contact: ShopContactSchema,
 });
 export type ShopFacts = z.infer<typeof ShopFactsSchema>;
@@ -107,10 +114,17 @@ export const OwnerProfileSchema = z.object({
   name: z.string().trim().min(1).max(80),
   email: z.email(),
   avatar: OwnerAvatarSchema,
+  // The owner has not typed a name yet (T249): `name` is only the start of their email, to show something.
+  unnamed: z.boolean().default(false),
 });
 export type OwnerProfile = z.infer<typeof OwnerProfileSchema>;
 
-export const SaveProfileInputSchema = OwnerProfileSchema.pick({ name: true, avatar: true });
+// No name: only the picture changes, so a name we guessed from an email is never saved as theirs (T249).
+export const SaveProfileInputSchema = OwnerProfileSchema.pick({ name: true, avatar: true }).partial(
+  {
+    name: true,
+  },
+);
 export type SaveProfileInput = z.infer<typeof SaveProfileInputSchema>;
 
 // The emails we send the owner. The order sound is the bell on the Orders page, not here.

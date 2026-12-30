@@ -11,7 +11,7 @@ import {
 } from '@smartapp/core';
 import { createApiOwnerOrdersAdapter } from '../src/adapters/api/owner-orders';
 import type { MockScenario } from '../src/mocks/scenario';
-import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/store';
+import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 
 const NOW = mnl('2026-12-29 12:00');

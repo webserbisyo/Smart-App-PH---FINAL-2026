@@ -133,12 +133,15 @@ export class SupabaseAuthProvider implements AuthProvider {
     return sessionOf(data.session, data.user);
   }
 
-  async signUp(input: { email: string; fullName: string }, info: ClientInfo): Promise<void> {
+  async signUp(input: { email: string; fullName: string | null }, info: ClientInfo): Promise<void> {
     // An email code, not a password (T135): trying again with the same email sends a new code and never
-    // keeps a password from an earlier try. The name goes on a new account only.
+    // keeps a password from an earlier try. A name, when there is one, goes on a new account only.
     const { error } = await this.client(info).auth.signInWithOtp({
       email: input.email,
-      options: { shouldCreateUser: true, data: { full_name: input.fullName } },
+      options: {
+        shouldCreateUser: true,
+        ...(input.fullName ? { data: { full_name: input.fullName } } : {}),
+      },
     });
     if (error) throw this.mapped(error, 'unknown');
     await this.emails?.add();

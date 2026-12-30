@@ -376,6 +376,38 @@ github.com › the repo › **Settings** › left **Environments** › **New env
 3. Both live projects › **Settings** › **Deployment Checks** › **Add Checks** › GitHub › tick **Lint, Check, Build & Scan** and **API integration tests** › **Save**. A red build then never reaches the live addresses.
 4. The security headers come from the repo; nothing to set.
 
+### G4b. Landing page (T214; only when the short sign up is ready too)
+
+1. Vercel › **Add New** › **Project** › this repo again, named `smartapp-live-landing`, **Root Directory** `apps/landing`.
+2. Variables: `NEXT_PUBLIC_DASHBOARD_URL=https://app.webserbisyo.com`. Leave `NEXT_PUBLIC_LANDING_LIVE` out until launch day; `1` lets Google in.
+3. Before launch day:
+   - `webserbisyo.com` is renewed and not suspended, and a `yourshop.webserbisyo.com` address opens.
+   - New QR pictures: `poster_kanto.webp` and `qr_stick.webp` still open staging. Replace them in `apps/landing/public/landing/` with codes for `https://demo.webserbisyo.com/kanto-smash`, and scan each from the page.
+   - Read the Klikit rates again (`landingWords` in `packages/core/src/plan-words.ts`) and change their "checked on" date.
+   - Four clips are stand-ins, marked STAND-IN in `apps/landing/src/features/landing/media.ts`: `vP_steps`, `vL_home`, `v_order`, `v_shop`. Put new recordings under the same names.
+
+### G4c. Short sign up (T249): the order, and how to undo it
+
+**Turn on, in this order. Check each before the next:**
+
+1. **Database.** The migration `20270113100000_short_signup.sql` (staging: by itself after `main` passes; live: you press Run, G2). The API and dashboard that are running keep working.
+2. **API** (Railway). The old dashboard keeps working with it. Between this step and the next, an owner who asks to go live may be told to finish steps the old dashboard does not show, so do step 3 right after.
+3. **Dashboard** (Vercel).
+4. One real sign up on staging, start to finish, before the live one.
+
+Old owners: the Password step is ticked only when we are sure (a login still open that used a password, or their next password login). Someone still setting up may see it open even if they have one; they log in with it once, or set it again.
+
+**Undo, in this order:**
+
+1. **Dashboard** back to the version before.
+2. **Fix the data the old API can't read.** Never by hand in the SQL Editor: ask me for a new migration with the `update` line below, and let it run the usual way. The `select` only looks, so you may run that one yourself:
+   - Leads with no name break the old Leads list. Run: `update public.signup_leads set full_name = 'No name yet' where full_name is null;`
+   - Shops with no city: they hold an empty text, which the old shop list, shop page and plan pages read fine. Only a `null` would break them, and the column refuses it. Check that this says 0: `select count(*) from public.tenants where city is null;` Don't fill the city with words: they would tick "City or town" and go to Meta.
+3. **API** back to the version before. Open Super Admin: Shops, one shop with no city, its plan, Payments, Leads and Today must all load.
+4. Leave the database as it is: the old API ignores the new columns.
+
+Turning it on again later: first a migration with `update public.signup_leads set full_name = null where full_name = 'No name yet';`
+
 ### G5. Domains
 
 1. `smartapp-live-storefront` › **Settings** › **Domains** › **Add Domain**: `*.webserbisyo.com`, then again `shop.webserbisyo.com`.

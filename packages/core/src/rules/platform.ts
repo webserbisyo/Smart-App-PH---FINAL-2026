@@ -2,7 +2,13 @@
 // shapes Meta receives are tested once. Hashing (SHA-256) happens in NestJS; these only normalise.
 import type { PlanFeature, PlanTier, ShopStage, SignupChannel } from '../schemas/enums.js';
 import type { AdminFlag, TrackEventName, TrackProblem } from '../schemas/owner-enums.js';
-import type { AdminNeed, AdminShopRow, OnboardingStep, SignupSource } from '../schemas/platform.js';
+import type {
+  AdminNeed,
+  AdminShopRow,
+  OnboardingStep,
+  OwnerStep,
+  SignupSource,
+} from '../schemas/platform.js';
 import { PLAN_GRACE_DAYS, planStatus } from './settings.js';
 import { addDays, manilaDate } from './time.js';
 
@@ -295,8 +301,13 @@ export function setupDoneCount(steps: readonly OnboardingStep[]): number {
   return steps.filter((s) => s.done).length;
 }
 
-export function canAskToGoLive(stage: ShopStage, steps: readonly OnboardingStep[]): boolean {
-  return stage === 'setting_up' && steps.every((s) => s.done);
+/** The shop's 4 steps, and the owner's name, city and password that sign up no longer asks (T249). */
+export function canAskToGoLive(
+  stage: ShopStage,
+  steps: readonly OnboardingStep[],
+  ownerSteps: readonly OwnerStep[] = [],
+): boolean {
+  return stage === 'setting_up' && steps.every((s) => s.done) && ownerSteps.every((s) => s.done);
 }
 
 export const STUCK_SETUP_DAYS = 3;

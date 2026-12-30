@@ -173,6 +173,7 @@ import type {
   SaveVariantTemplateInput,
   SaveVariantTemplateResult,
   Schedule,
+  FirstPasswordInput,
   SendBillingNoteInput,
   SendBillingPhotoInput,
   SendCodeResult,
@@ -546,6 +547,8 @@ export interface OwnerSettingsAdapter {
   saveProfile(input: SaveProfileInput): Promise<OwnerProfile>;
   sendPasswordCode(): Promise<SendCodeResult>;
   resetPasswordWithCode(input: { code: string; newPassword: string }): Promise<{ ok: true }>;
+  /** The first password, from the setup checklist (T249): no code, and only while there is none. */
+  setFirstPassword(input: FirstPasswordInput): Promise<{ ok: true }>;
   signOutEverywhere(): Promise<{ ok: true }>;
   requestAccountDelete(): Promise<{ ok: true }>;
   getNotificationPrefs(): Promise<NotificationPrefs>;

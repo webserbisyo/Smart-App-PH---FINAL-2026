@@ -50,6 +50,7 @@ import {
   manilaToDate,
   maskPhone,
   metaEventId,
+  noOwnerName,
   planCoversUntil,
   planGraceUntil,
   planManualReminderStage,
@@ -70,6 +71,7 @@ import {
   type OnboardingStep,
   type OwnerOnboarding,
   type PlanMove,
+  type OwnerStep,
   type PlanPayment,
   type PlanStatus,
   type ShopActivity,
@@ -116,6 +118,13 @@ export interface ShopFacts {
   lastActiveAt: string | null;
 }
 
+export interface OwnerFacts {
+  name: string | null;
+  city: string;
+  hasPassword: boolean;
+  facebook: boolean;
+}
+
 export interface PlatformMockDeps {
   run: <T>(area: 'platform', fn: () => T) => Promise<T>;
   fail: (code: ErrorCode, status?: number, fieldErrors?: Record<string, string[]>) => never;
@@ -124,11 +133,17 @@ export interface PlatformMockDeps {
   scenario: () => MockScenario;
   setup: PlatformSetupState;
   ownerShop: () => Promise<string>;
-  ownerClaims: () => Promise<{ email: string; fullName?: string | undefined } | null>;
+  ownerClaims: () => Promise<{
+    email: string;
+    fullName?: string | undefined;
+    demoShop?: string | undefined;
+  } | null>;
   book: (slug: string) => Promise<ShopPlan>;
   billingLine: BillingLine;
   storageUsed: (slug: string) => Promise<number>;
   shopFacts: (slug: string) => ShopFacts;
+  // What the signed-in owner has given since sign up (T249).
+  ownerFacts: (slug: string) => Promise<OwnerFacts>;
   support: { get: () => SupportSession | null; set: (s: SupportSession | null) => void };
 }
 
@@ -138,7 +153,9 @@ interface PShop {
   name: string;
   kind: ShopKind;
   city: string;
-  ownerName: string;
+  // null until the owner types it (T249).
+  ownerName: string | null;
+  hasPassword: boolean;
   ownerEmail: string;
   ownerPhone: string;
   stage: ShopStage;
@@ -151,6 +168,8 @@ interface PShop {
   closeReason: CloseReason | null;
   source: SignupSource;
   facebookPage: string | null;
+  // Saved in Settings since; it wins over the one from sign up, as in the API.
+  hasFacebook?: boolean;
   // The colour picked at sign-up (T108); the Editor starts from it.
   brandColor?: string | null;
   storageUsedBytes: number;
@@ -193,6 +212,8 @@ interface LightStory {
   kind: ShopKind;
   city: string;
   owner: string;
+  // Signed up with only a shop name and type (T249): no owner name, city or password yet.
+  bare?: boolean;
   stage: ShopStage;
   // Days since sign-up.
   age: number;
@@ -232,6 +253,7 @@ const LIGHT: LightStory[] = [
     kind: 'food',
     city: 'Pasig',
     owner: 'Nena Cruz',
+    bare: true,
     stage: 'setting_up',
     age: 1,
     done: 1,
@@ -445,9 +467,12 @@ const LEADS: {
   campaign: string | null;
   channel: SignupSource['channel'];
   contacted?: boolean;
+  // Since T249 a lead names the shop and not the owner; the older ones below have the owner's name only.
+  shop?: { name: string; kind: ShopKind };
 }[] = [
   {
     name: 'Arnel Domingo',
+    shop: { name: 'Lugaw Republik', kind: 'food' },
     phone: '+639171234501',
     hoursAgo: 3,
     campaign: 'nov-launch-food',
@@ -455,6 +480,7 @@ const LEADS: {
   },
   {
     name: 'Cherry Velasco',
+    shop: { name: 'Cherry Blooms Garden and Gifts', kind: 'retail' },
     phone: '+639181234502',
     hoursAgo: 20,
     campaign: 'stamp-card-video',
@@ -631,6 +657,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         kind: d.kind,
         city: d.city,
         ownerName: d.ownerName,
+        hasPassword: true,
         ownerEmail: emailOf(d.ownerName),
         ownerPhone: `+63917555${String(1000 + i * 37).slice(0, 4)}`,
         stage: 'live',
@@ -786,8 +813,9 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         slug: slugOf(l.name),
         name: l.name,
         kind: l.kind,
-        city: l.city,
-        ownerName: l.owner,
+        city: l.bare ? '' : l.city,
+        ownerName: l.bare ? null : l.owner,
+        hasPassword: !l.bare,
         ownerEmail: emailOf(l.owner),
         ownerPhone: `+639${String(170_000_000 + i * 7_654_321).slice(0, 9)}`,
         stage: l.stage,
@@ -839,7 +867,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     for (const [i, l] of LEADS.entries()) {
       leads.push({
         id: `lead_${i}`,
-        fullName: l.name,
+        fullName: l.shop ? noOwnerName : l.name,
+        named: !l.shop,
+        shopName: l.shop?.name ?? null,
+        shopKind: l.shop?.kind ?? null,
         email: emailOf(l.name),
         phone: l.phone,
         createdAt: ago(l.hoursAgo * HOUR),
@@ -909,6 +940,14 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     return s.book.history.find((p) => p.status === 'pending') ?? null;
   }
 
+  function ownerStepsOf(s: PShop): OwnerStep[] {
+    return [
+      { step: 'name', done: s.ownerName !== null },
+      { step: 'city', done: s.city !== '' },
+      { step: 'password', done: s.hasPassword },
+    ];
+  }
+
   function rowOf(s: PShop): AdminShopRow {
     if (s.demo) {
       const facts = deps.shopFacts(s.slug);
@@ -934,7 +973,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       name: s.name,
       kind: s.kind,
       city: s.city,
-      ownerName: s.ownerName,
+      ownerName: s.ownerName ?? noOwnerName,
       ownerEmail: s.ownerEmail,
       ownerPhone: s.ownerPhone,
       stage: s.stage,
@@ -960,6 +999,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       flags,
       pending: pendingOf(s),
       setupDone: setupDoneCount(s.steps),
+      ownerSetupDone: ownerStepsOf(s).filter((o) => o.done).length,
       hasDemoData: s.demo,
       isTest: s.isTest,
     };
@@ -985,6 +1025,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       ...rowOf(s),
       facebookPage: s.facebookPage,
       steps: s.steps,
+      ownerSteps: ownerStepsOf(s),
       closeReason: s.closeReason,
       payments: [...s.book.history].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
       thread: s.book.thread,
@@ -1188,7 +1229,18 @@ export function createPlatformMock(deps: PlatformMockDeps) {
 
   // ---------- the owner's own shop ----------
 
+  /** The owner's shop with what they saved in Settings since (their name, city and password). */
   async function ownersShop(): Promise<PShop> {
+    const s = await findOwnersShop();
+    const facts = await deps.ownerFacts(await deps.ownerShop());
+    s.ownerName = facts.name ?? s.ownerName;
+    s.city = facts.city || s.city;
+    s.hasPassword = s.hasPassword || facts.hasPassword;
+    s.hasFacebook = facts.facebook;
+    return s;
+  }
+
+  async function findOwnersShop(): Promise<PShop> {
     await init();
     const claims = await deps.ownerClaims().catch(() => null);
     const made = claims ? byEmail.get(claims.email) : undefined;
@@ -1209,6 +1261,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       askedAt: s.askedAt,
       liveAt: s.liveAt,
       steps: s.steps,
+      ownerSteps: ownerStepsOf(s),
+      facebook: s.hasFacebook === true || s.facebookPage !== null,
       helpedNow: deps.support.get()?.shopId === s.id,
     });
   }
@@ -1226,7 +1280,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         const existing = leads.find((l) => l.email === d.email && l.convertedAt === null);
         const lead = existing ?? {
           id: id('lead'),
-          fullName: d.fullName,
+          fullName: d.fullName ?? noOwnerName,
+          named: d.fullName !== null,
+          shopName: d.shopName,
+          shopKind: d.shopKind,
           email: d.email,
           phone: d.phone,
           createdAt: at,
@@ -1234,11 +1291,16 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           contactedAt: null,
           convertedAt: null,
         };
-        lead.fullName = d.fullName;
+        // An empty try never wipes a name or shop we have (T249).
+        if (d.fullName) Object.assign(lead, { fullName: d.fullName, named: true });
+        lead.shopName = d.shopName ?? lead.shopName;
+        lead.shopKind = d.shopKind ?? lead.shopKind;
         lead.phone = d.phone;
         // Next again, or starting over: the same lead, and no second Lead for Meta (T132).
         if (existing) return { leadId: lead.id, isNew: false };
         leads.push(lead);
+        // A corrected email: saved, but this sign up's Lead already went (T249).
+        if (d.leadSent) return { leadId: lead.id, isNew: false };
         // The browser sent its Lead with the same id; Meta keeps one (T90).
         events.push({
           id: id('ev'),
@@ -1278,7 +1340,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           name: d.shop.shopName,
           kind: d.shop.kind,
           city: d.shop.city,
-          ownerName: lead?.fullName ?? claims.fullName ?? claims.email,
+          ownerName: (lead?.named ? lead.fullName : claims.fullName) ?? null,
+          hasPassword: d.password !== null,
           ownerEmail: claims.email,
           ownerPhone: lead?.phone ?? '+639170000000',
           stage: 'setting_up',
@@ -1346,6 +1409,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     },
 
     getMyShop: async () => {
+      await init();
+      // Signed up here and no shop made yet: none, as the API says (T249). A sample owner has their sample shop.
+      const claims = await deps.ownerClaims().catch(() => null);
+      if (claims && !claims.demoShop && !byEmail.has(claims.email)) return null;
       const s = await ownersShop();
       return run('platform', () => ({
         id: s.id,
@@ -1367,7 +1434,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       const s = await ownersShop();
       return run('platform', () => {
         if (s.demo) s.steps = deps.shopFacts(s.slug).steps;
-        if (!canAskToGoLive(s.stage, s.steps)) fail('setup_incomplete', 409);
+        if (!canAskToGoLive(s.stage, s.steps, ownerStepsOf(s))) fail('setup_incomplete', 409);
         const at = now().toISOString();
         s.stage = 'asked';
         s.askedAt = at;
@@ -2043,6 +2110,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           kind: d.kind,
           city: d.city,
           ownerName: d.fullName,
+          // The owner sets one with the emailed code.
+          hasPassword: false,
           ownerEmail: d.email,
           ownerPhone: d.phone,
           stage: 'setting_up',

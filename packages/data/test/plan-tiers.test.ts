@@ -6,7 +6,7 @@ import {
   type SubmitPlanPaymentInput,
 } from '@smartapp/core';
 import type { MockScenario } from '../src/mocks/scenario';
-import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/store';
+import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 
 const START = mnl('2026-12-27 12:00');

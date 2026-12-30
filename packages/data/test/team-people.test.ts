@@ -10,7 +10,7 @@ import { createApiOwnerAuth } from '../src/adapters/api/owner-auth';
 import { createApiOwnerTeamAdapter } from '../src/adapters/api/owner-team';
 import { createApiStaffDoor } from '../src/adapters/api/staff-door';
 import type { MockScenario } from '../src/mocks/scenario';
-import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/store';
+import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 
 const NOW = mnl('2026-12-29 12:00');
