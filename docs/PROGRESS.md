@@ -303,5 +303,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 ### 5.3 First paying shop
 
 - [x] T239 Fresh sample data: one GitHub button gives the 6 sample shops a new day (about 160 orders each), for filming
+- [x] T244 Catering sample shop Salu-Salo on staging, then copied to live with the other sample shops
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

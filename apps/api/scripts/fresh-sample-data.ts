@@ -24,6 +24,7 @@ const SHOPS = [
   'kape-juan',
   'lola-remy',
   'halo-dessert-bar',
+  'salu-salo',
 ];
 const MEMBERS = 36;
 const PAST_DAYS = 30;

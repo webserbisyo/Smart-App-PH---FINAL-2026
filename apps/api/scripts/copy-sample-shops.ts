@@ -1,4 +1,4 @@
-// Copies the 6 sample shops from the staging database to the live one (decision T238, founder 2026-12-30), so
+// Copies the 7 sample shops from the staging database to the live one (decision T238, founder 2026-12-30), so
 // their own addresses (kanto-smash.webserbisyo.com) open and can be printed on posters.
 //
 // Run only by the GitHub workflow "Copy the sample shops to live", which the founder starts and approves.
@@ -20,6 +20,7 @@ const SHOPS = [
   'kape-juan',
   'lola-remy',
   'halo-dessert-bar',
+  'salu-salo',
 ];
 
 // Not copied: what was sent or waits to be sent, who is signed in on which phone, and what belongs to staging.
@@ -197,7 +198,7 @@ async function copyRows(slugs: string[]): Promise<void> {
       await rowsOf(source, `select * from public.${quote(table)} where tenant_id = any($1)`, [ids]),
     );
 
-  // The accounts: the 6 owners and the sample members. An email that live already has keeps its live account.
+  // The accounts: the 7 owners and the sample members. An email that live already has keeps its live account.
   const wanted = new Set<string>();
   for (const table of ['tenant_members', 'members'])
     for (const row of data.get(table) ?? []) {
