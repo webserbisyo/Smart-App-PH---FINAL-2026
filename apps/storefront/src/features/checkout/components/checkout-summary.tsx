@@ -18,6 +18,8 @@ interface CheckoutSummaryProps {
   lines: QuoteLine[];
   count: number;
   total: number;
+  // Laptop only (T256): the total and Place order, under the order.
+  action?: ReactNode;
   // Under the order in its own band, never inside it: the Goes well pairings (T127).
   footer?: ReactNode;
 }
@@ -26,7 +28,14 @@ interface CheckoutSummaryProps {
  * Checkout top: back to the menu, the page title and the order folded up with its photos
  * (c-button-49 back, c-collapsible-1 summary).
  */
-export function CheckoutSummary({ slug, lines, count, total, footer }: CheckoutSummaryProps) {
+export function CheckoutSummary({
+  slug,
+  lines,
+  count,
+  total,
+  action,
+  footer,
+}: CheckoutSummaryProps) {
   const summaryLabel = words.checkout.itemsSummary(count, formatPeso(total));
   const thumbs = lines.slice(0, 3);
   // One or two lines are simply shown; a longer order starts folded. A laptop has the room beside the steps.
@@ -119,6 +128,7 @@ export function CheckoutSummary({ slug, lines, count, total, footer }: CheckoutS
             ))}
           </CollapsibleContent>
         </Collapsible>
+        {action}
         {footer}
       </div>
     </div>

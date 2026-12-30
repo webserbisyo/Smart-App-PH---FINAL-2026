@@ -1,12 +1,6 @@
 import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import {
-  CopyIcon,
-  PlusIcon,
-  PrinterIcon,
-  ReceiptTextIcon,
-  TriangleAlertIcon,
-} from 'lucide-react';
+import { CopyIcon, PlusIcon, PrinterIcon, ReceiptTextIcon, TriangleAlertIcon } from 'lucide-react';
 import {
   formatManila,
   formatPeso,
@@ -213,10 +207,7 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
         </div>
       </section>
 
-      <section
-        aria-label={receiptWords.print.paper}
-        className="flex flex-col items-center gap-2"
-      >
+      <section aria-label={receiptWords.print.paper} className="flex flex-col items-center gap-2">
         {detail.data ? (
           <FinishReceipt order={detail.data} received={facts.received} />
         ) : detail.isError ? (

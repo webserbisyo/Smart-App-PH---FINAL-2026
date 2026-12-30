@@ -1,6 +1,6 @@
 'use client';
 
-import dynamic from 'next/dynamic';
+import { HandCoinsIcon } from 'lucide-react';
 import {
   formatPeso,
   isTransfer,
@@ -10,16 +10,8 @@ import {
   type PaymentOption,
   type Storefront,
 } from '@smartapp/core';
-import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PayChoice } from '@smartapp/ui/compositions/pay-choice';
-import { TransferDetails } from '@smartapp/ui/compositions/transfer-details';
 import { CheckoutStep } from './checkout-step';
-
-// The QR shows only once a transfer is picked, so its code comes after checkout's first JavaScript (T195:
-// room for the downpayment rows).
-const PayQr = dynamic(() => import('../../receipt/components/pay-qr').then((m) => m.PayQr), {
-  loading: () => <Skeleton className="h-80 w-full rounded-2xl" />,
-});
 
 interface CheckoutPayProps {
   sf: Storefront;
@@ -34,9 +26,9 @@ interface CheckoutPayProps {
 }
 
 /**
- * Step 3, payment: method cards with icons (c-radio-group-9, recommended badge c-radio-group-15),
- * the COD limit note (c-alert-7) and, for transfers, the account and exact amount with Copy. The parts are
- * shared with the dashboard's Settings › Payments preview (T229).
+ * Step 3, payment: method cards with icons (c-radio-group-9, recommended badge c-radio-group-15) and, for a
+ * transfer, one small card with how much to send now and what is left (T256). The QR, the account number and the
+ * screenshot all come on the receipt after the order is placed, so nobody pays for an order that did not go through.
  */
 export function CheckoutPay({
   sf,
@@ -48,35 +40,35 @@ export function CheckoutPay({
   orderType,
 }: CheckoutPayProps) {
   const account = sf.payments.find((p) => p.id === selected);
+  const D = words.shop.downpayment;
 
   return (
     <CheckoutStep step={3} id="checkout-pay" title={words.checkout.paySection}>
-      <PayChoice
-        options={options}
-        selected={selected}
-        onSelect={onSelect}
-        paidAhead={downpaymentCentavos !== null}
-      />
+      <PayChoice options={options} selected={selected} onSelect={onSelect} paidAhead={false} />
 
       {account && isTransfer(account.method) ? (
-        <TransferDetails
-          account={account}
-          total={totalCentavos}
-          downpayment={downpaymentCentavos}
-          orderType={orderType}
-          qr={
-            account.qr ? (
-              <PayQr
-                qr={account.qr}
-                method={paymentLabel(account)}
-                accountName={account.accountName}
-                amount={formatPeso(downpaymentCentavos ?? totalCentavos)}
-                shopName={sf.info.name}
-                sample={account.sample}
-              />
-            ) : null
-          }
-        />
+        <div className="flex flex-col gap-2 rounded-3xl bg-muted/60 p-4 text-sm">
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="font-semibold">
+              {downpaymentCentavos === null ? words.checkout.amountToPay : D.payNow}
+            </span>
+            <span className="text-lg font-extrabold tabular">
+              {formatPeso(downpaymentCentavos ?? totalCentavos)}
+            </span>
+          </p>
+          {downpaymentCentavos !== null ? (
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="text-muted-foreground">{D.rest(orderType)}</span>
+              <span className="font-semibold tabular">
+                {formatPeso(totalCentavos - downpaymentCentavos)}
+              </span>
+            </p>
+          ) : null}
+          <p className="flex items-start gap-2 border-t border-border/60 pt-3 text-muted-foreground">
+            <HandCoinsIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {words.checkout.payAfter(paymentLabel(account))}
+          </p>
+        </div>
       ) : null}
     </CheckoutStep>
   );

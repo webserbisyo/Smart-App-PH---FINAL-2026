@@ -1,11 +1,6 @@
 import { createElement, type CSSProperties, type ReactNode } from 'react';
 import { ImageResponse } from 'next/og';
-import {
-  oklchToHex,
-  parseOklch,
-  RECEIPT_START,
-  shopPalette,
-} from '@smartapp/core';
+import { oklchToHex, parseOklch, RECEIPT_START, shopPalette } from '@smartapp/core';
 import { RECEIPT_PAPER } from '@smartapp/core/rules/order-summary';
 import {
   receiptDoc,

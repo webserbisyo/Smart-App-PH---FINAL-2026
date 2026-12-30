@@ -140,4 +140,3 @@ export function PrintPaper({
     </div>
   );
 }
-

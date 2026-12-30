@@ -42,6 +42,7 @@ import { Button } from '@smartapp/ui/components/button';
 import { Pending } from '@smartapp/ui/components/pending';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { Spinner } from '@smartapp/ui/components/spinner';
+import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { AlertTriangleIcon } from 'lucide-react';
 import { useBasketView, type BasketRow } from '../../basket/components/use-basket-view';
@@ -132,6 +133,7 @@ interface CheckoutFormProps {
 
 export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   const router = useRouter();
+  const laptop = useFormFactor() === 'desktop';
   const { slug, shop } = useShop();
   const sf = shop.storefront;
   const catalog = shop.catalog;
@@ -785,13 +787,53 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     return <CheckoutEmpty slug={slug} kind={sf.info.kind} />;
   }
 
+  // The total and Place order (c-button-9 large + c-button-44 states in DiceUI Pending). A phone keeps it in the bar at
+  // the bottom; a laptop puts it in the order card on the right, so no bar runs across the empty width (T256).
+  const placeOrderParts = (
+    <>
+      <div className="flex shrink-0 flex-col">
+        <span className="text-xs text-muted-foreground">
+          {downpayment === null ? words.checkout.totals.total : words.shop.downpayment.payNow}
+        </span>
+        <span className="text-xl font-extrabold tabular">{formatPeso(downpayment ?? total)}</span>
+      </div>
+      <Pending isPending={placeOrder.isPending} className="min-w-0 flex-1">
+        <Button
+          id="checkout-place-order"
+          type="button"
+          size="lg"
+          className="h-auto min-h-12 w-full rounded-full px-5 py-2 text-base font-bold whitespace-normal shadow-md"
+          disabled={!placedOk && !fixField && (!eligibility.canPlace || placeOrder.isPending)}
+          onClick={busy ? undefined : fixField ? () => fixMissing(fixField) : handlePlaceOrder}
+          aria-busy={placeOrder.isPending}
+        >
+          {placedOk ? <DrawnCheck /> : placeOrder.isPending ? <Spinner aria-hidden="true" /> : null}
+          <span
+            className={
+              eligibility.canPlace || busy || fixField ? undefined : 'text-sm font-semibold'
+            }
+          >
+            {placeLabel}
+          </span>
+        </Button>
+      </Pending>
+    </>
+  );
+
   return (
-    <div className="mx-auto flex w-full max-w-160 flex-col gap-4 pt-2 pb-40 lg:grid lg:max-w-5xl lg:grid-cols-5 lg:items-start lg:gap-x-6">
+    <div className="mx-auto flex w-full max-w-160 flex-col gap-4 pt-2 pb-40 lg:grid lg:max-w-5xl lg:grid-cols-5 lg:items-start lg:gap-x-6 lg:pb-12">
       <CheckoutSummary
         slug={slug}
         lines={quoteLines}
         count={goodCount}
         total={total}
+        action={
+          laptop ? (
+            <div className="flex items-center gap-4 rounded-3xl bg-card p-4 shadow-xs ring-1 ring-foreground/8">
+              {placeOrderParts}
+            </div>
+          ) : null
+        }
         footer={
           // While a line can't be ordered, the page is about fixing that, not adding more.
           pairings.length > 0 && flaggedRows.length === 0 ? (
@@ -980,44 +1022,14 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
         />
       ) : null}
 
-      {/* Fixed bar: the total and Place order (c-button-9 large + c-button-44 states in DiceUI Pending). */}
-      {/* The page fades into the bar, so a cut-off step says there is more below. */}
-      <div className="fixed inset-x-0 bottom-0 z-basket border-t glass pb-safe before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-12 before:bg-linear-to-t before:from-background before:to-transparent">
-        <div className="mx-auto flex w-full max-w-160 items-center gap-4 px-4 py-3 lg:max-w-5xl lg:justify-end">
-          <div className="flex shrink-0 flex-col">
-            <span className="text-xs text-muted-foreground">
-              {downpayment === null ? words.checkout.totals.total : words.shop.downpayment.payNow}
-            </span>
-            <span className="text-xl font-extrabold tabular">
-              {formatPeso(downpayment ?? total)}
-            </span>
+      {/* Phone and tablet: the fixed bar. The page fades into it, so a cut-off step says there is more below. */}
+      {laptop ? null : (
+        <div className="fixed inset-x-0 bottom-0 z-basket border-t glass pb-safe before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-12 before:bg-linear-to-t before:from-background before:to-transparent">
+          <div className="mx-auto flex w-full max-w-160 items-center gap-4 px-4 py-3">
+            {placeOrderParts}
           </div>
-          <Pending isPending={placeOrder.isPending} className="min-w-0 flex-1 lg:max-w-sm">
-            <Button
-              id="checkout-place-order"
-              type="button"
-              size="lg"
-              className="h-auto min-h-12 w-full rounded-full px-5 py-2 text-base font-bold whitespace-normal shadow-md"
-              disabled={!placedOk && !fixField && (!eligibility.canPlace || placeOrder.isPending)}
-              onClick={busy ? undefined : fixField ? () => fixMissing(fixField) : handlePlaceOrder}
-              aria-busy={placeOrder.isPending}
-            >
-              {placedOk ? (
-                <DrawnCheck />
-              ) : placeOrder.isPending ? (
-                <Spinner aria-hidden="true" />
-              ) : null}
-              <span
-                className={
-                  eligibility.canPlace || busy || fixField ? undefined : 'text-sm font-semibold'
-                }
-              >
-                {placeLabel}
-              </span>
-            </Button>
-          </Pending>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -684,6 +684,9 @@ export const words = {
     copyFailed: 'Couldn’t copy. Press and hold the text to copy it.',
     sendExactly: (amount: string) => `Send exactly ${amount}`,
     uploadProofNotice: 'Upload your proof on the next page',
+    // T256: checkout only picks the way to pay; the QR and number come on the receipt, where the screenshot goes.
+    payAfter: (method: string) =>
+      `Place your order first. Next you get the ${method} QR and number, and send your screenshot there.`,
     sampleLabel: 'Sample',
     rewardUse: (title: string) => `Use my reward: ${title}`,
     rewardSoldOutToday: 'Free item sold out today. Your reward is saved.',

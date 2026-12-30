@@ -25,7 +25,6 @@ import {
 import { DiscountInputSchema, OrderDiscountSchema } from './discounts.js';
 import { MoneyPromiseSchema } from './returns.js';
 
-
 // One line on the kitchen / packing ticket (up to 8 on the card).
 export const TicketLineSchema = z.object({
   qty: z.number().int().positive(),

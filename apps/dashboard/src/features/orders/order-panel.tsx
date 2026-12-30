@@ -504,12 +504,7 @@ function PanelBody({
         loading={loading}
         onOpenChat={onOpenChat}
       />
-      <ItemsSection
-        order={order}
-        detail={detail}
-        slug={slug}
-        loading={loading}
-      />
+      <ItemsSection order={order} detail={detail} slug={slug} loading={loading} />
       <CustomerSection order={order} detail={detail} loading={loading} onOpenChat={onOpenChat} />
       {order.type === 'delivery' ? (
         <DeliverySection detail={detail} slug={slug} loading={loading} />
