@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { callName, teamWords, type Team, type TeamDevice, type TeamPerson } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
-import { staggerIn } from '@smartapp/ui/lib/stagger';
 import { cn } from 'cn';
 import { PageEmpty } from '@/app/page-state';
 import { StaffFace, staffName } from '@/app/team/staff-face';
@@ -33,18 +32,28 @@ export function Devices({
   onUseOther: () => void;
   onLogOut: (device: TeamDevice) => void;
 }) {
-  const names = team.people.map(staffName);
+  const groups = (['shared', 'own'] as const).flatMap((kind) => {
+    const devices = team.devices.filter((d) => d.kind === kind);
+    return devices.length > 0 ? [{ kind, devices }] : [];
+  });
   return (
-    <div className="flex flex-col gap-3 p-3.5">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-base font-bold">{W.title}</h2>
-        <p className="text-sm text-muted-foreground">{W.line}</p>
+    <div className="flex flex-col gap-5 p-3.5">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-base font-bold">{W.title}</h2>
+          <p className="text-sm text-muted-foreground">{W.line}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <AddTile icon={TabletIcon} title={W.useThis} line={W.useThisLine} onClick={onUseHere} />
+          <AddTile
+            icon={QrCodeIcon}
+            title={W.useOther}
+            line={W.useOtherLine}
+            onClick={onUseOther}
+          />
+        </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <AddTile icon={TabletIcon} title={W.useThis} line={W.useThisLine} onClick={onUseHere} />
-        <AddTile icon={QrCodeIcon} title={W.useOther} line={W.useOtherLine} onClick={onUseOther} />
-      </div>
-      {team.devices.length === 0 ? (
+      {groups.length === 0 ? (
         <PageEmpty
           icon={<TabletSmartphoneIcon />}
           title={W.none}
@@ -52,40 +61,58 @@ export function Devices({
           className="py-8 md:py-10"
         />
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
-          {team.devices.map((d, i) => {
-            const on = team.people.find((p) => p.id === d.usedBy);
-            return (
-              <li
-                key={d.id}
-                className={cn(
-                  staggerIn(i),
-                  'flex items-center gap-3 rounded-2xl border bg-background p-3.5',
-                )}
-              >
-                <DevicePicture device={d} on={on} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-bold">{d.name}</span>
-                  <DeviceLine
-                    device={d}
-                    on={on ? callName(staffName(on), names) : null}
-                    now={now}
-                  />
-                </span>
-                <Button
-                  variant="outline"
-                  className="h-11 gap-1.5 font-semibold md:h-9"
-                  onClick={() => onLogOut(d)}
-                >
-                  <LogOutIcon aria-hidden="true" />
-                  {W.logOut}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+        groups.map(({ kind, devices }) => (
+          <section key={kind} className="flex flex-col gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              {W[kind]}
+              <span className="tabular-nums">{devices.length}</span>
+            </h3>
+            <ul className="divide-y rounded-2xl border bg-background">
+              {devices.map((d) => (
+                <DeviceRow key={d.id} device={d} team={team} now={now} onLogOut={onLogOut} />
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
+  );
+}
+
+function DeviceRow({
+  device,
+  team,
+  now,
+  onLogOut,
+}: {
+  device: TeamDevice;
+  team: Team;
+  now: Date;
+  onLogOut: (device: TeamDevice) => void;
+}) {
+  const on = team.people.find((p) => p.id === device.usedBy);
+  const whose = team.people.find((p) => p.id === device.staffId);
+  return (
+    <li className="flex items-center gap-3 py-2.5 pr-2 pl-3">
+      <DevicePicture device={device} face={whose ?? on} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-bold">{device.name}</span>
+        <DeviceLine
+          device={device}
+          on={on ? callName(staffName(on), team.people.map(staffName)) : null}
+          now={now}
+        />
+      </span>
+      <Button
+        variant="ghost"
+        aria-label={W.logOutOf(device.name)}
+        className="h-11 min-w-11 gap-1.5 px-2 font-semibold text-muted-foreground md:h-9 md:px-3"
+        onClick={() => onLogOut(device)}
+      >
+        <LogOutIcon aria-hidden="true" />
+        <span className="hidden md:inline">{W.logOut}</span>
+      </Button>
+    </li>
   );
 }
 
@@ -94,18 +121,19 @@ const DEVICE_ICONS: Readonly<Record<TeamDevice['kind'], LucideIcon>> = {
   shared: TabletIcon,
 };
 
-/** The device with the face of who is on it in its corner. */
-function DevicePicture({ device, on }: { device: TeamDevice; on: TeamPerson | undefined }) {
+/** A phone shows whose it is; a shared tablet, the face of who is on it in its corner. */
+function DevicePicture({ device, face }: { device: TeamDevice; face: TeamPerson | undefined }) {
   const Icon = DEVICE_ICONS[device.kind];
+  if (device.kind === 'own' && face) return <StaffFace person={face} size="md" badge={false} />;
   return (
     <span
       aria-hidden="true"
-      className="relative flex size-14 shrink-0 items-center justify-center rounded-2xl bg-muted text-muted-foreground"
+      className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-muted-foreground"
     >
-      <Icon className="size-7" />
-      {on ? (
+      <Icon className="size-6" />
+      {face ? (
         <StaffFace
-          person={on}
+          person={face}
           size="sm"
           badge={false}
           className="absolute -right-1.5 -bottom-1.5 ring-2 ring-background"
@@ -153,13 +181,13 @@ function AddTile({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-3.5 rounded-2xl border-2 border-dashed p-3 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex flex-col gap-2.5 rounded-2xl border-2 border-dashed p-3 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:gap-3.5"
     >
       <span
         aria-hidden="true"
-        className="relative flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary"
+        className="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"
       >
-        <Icon className="size-7" />
+        <Icon className="size-6" />
         <PlusIcon
           className="absolute -right-1 -bottom-1 size-5 rounded-full bg-primary p-0.5 text-primary-foreground"
           strokeWidth={3}

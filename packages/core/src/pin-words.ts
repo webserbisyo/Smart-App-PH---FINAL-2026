@@ -65,14 +65,10 @@ export const addMemberWords = {
   addAnyway: 'Add another card',
   pinReady: (name: string) => `${name} is ready`,
   pinTitle: 'Starter PIN',
-  pinHint: (until: string) =>
-    `Give this to them now. It shows only once and works until ${until}. They set their own PIN on first login.`,
   code: 'Member code',
   copy: 'Copy message',
-  copied: 'Copied',
-  scan: 'Or let them scan this to log in',
   message: (m: { name: string; shop: string; link: string; code: string; pin: string }) =>
-    `Hi ${m.name}! Your ${m.shop} member card is ready.\n1. Open ${m.link}\n2. Member code: ${m.code}\n3. Starter PIN: ${m.pin}\nYou will set your own PIN after you log in.`,
+    `Hi ${m.name}! Your ${m.shop} member card is ready.\n\nOpen your card: ${m.link}\nMember code: ${m.code}\nStarter PIN: ${m.pin}\n\nYou pick your own PIN after you log in.`,
   done: 'Done',
   addNext: 'Add another',
   back: 'Back',
