@@ -151,6 +151,8 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     saveVariantTemplate: async (input) => (await real()).ownerCatalog.saveVariantTemplate(input),
     removeVariantTemplate: async (input) =>
       (await real()).ownerCatalog.removeVariantTemplate(input),
+    listDeletedSets: async () => (await real()).ownerCatalog.listDeletedSets(),
+    putBackSet: async (input) => (await real()).ownerCatalog.putBackSet(input),
     saveSortOrder: async (input) => (await real()).ownerCatalog.saveSortOrder(input),
     bulkItems: async (input) => (await real()).ownerCatalog.bulkItems(input),
   };

@@ -8,6 +8,7 @@ import {
   DrawersPageSchema,
   FirstPinSchema,
   OfflineDevicesSchema,
+  DeletedSetSchema,
   OwnerOptionGroupSchema,
   MyDrawerSchema,
   OwnerVouchersSchema,
@@ -170,6 +171,21 @@ describe('launch guards (T136)', () => {
             .expect(200)
         ).body,
       ).template.id;
+      // An add-on in B's Recently deleted (T245).
+      ids['deleted-sets'] = OwnerOptionGroupSchema.parse(
+        (
+          await b.agent
+            .post('/owner/option-groups')
+            .send({
+              name: 'Old extras',
+              min: 0,
+              max: 1,
+              options: [{ name: 'Ribbon', priceDelta: 1000, isDefault: false, soldOut: false }],
+            })
+            .expect(201)
+        ).body,
+      ).id;
+      await b.agent.delete(`/owner/option-groups/${ids['deleted-sets']}`).expect(200);
 
       // A GCash order with a payment photo waiting for B's check.
       const order = await place(b, 'gcash');
@@ -491,6 +507,10 @@ describe('launch guards (T136)', () => {
         (await b.agent.get('/owner/vouchers').expect(200)).body,
       );
       expect(vouchers).toMatchObject([{ id: ids['vouchers'], code: 'KANTO50', on: true }]);
+      const deleted = z
+        .array(DeletedSetSchema)
+        .parse((await b.agent.get('/owner/deleted-sets').expect(200)).body);
+      expect(deleted.map((d) => d.id)).toEqual([ids['deleted-sets']]);
     });
   });
 

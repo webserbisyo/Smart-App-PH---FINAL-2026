@@ -205,6 +205,7 @@ import {
 } from './vouchers';
 import { createDrawersMock, sampleDrawers } from './drawers';
 import { createStockMock, sampleStock, syncStock } from './stock';
+import { keepDeleted, listDeleted, putBackDeleted } from './deleted-sets';
 import { createSalesMock } from './sales';
 import {
   createTeamMock,
@@ -3403,6 +3404,19 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       const slug = await resolveOwnerShopSlug();
       return run('catalog', () => {
         const s = requireShop(slug);
+        const place = s.shop.catalog.optionGroups.findIndex((g) => g.id === id);
+        const set = s.shop.catalog.optionGroups[place];
+        if (!set) fail('not_found', 404);
+        keepDeleted(s, {
+          kind: 'add_on',
+          set,
+          items: s.shop.catalog.items.flatMap((i) => {
+            const sort = i.optionGroupIds.indexOf(id);
+            return sort < 0 ? [] : [{ id: i.id, sort }];
+          }),
+          place,
+          deletedAt: now().toISOString(),
+        });
         for (const item of s.shop.catalog.items) {
           item.optionGroupIds = item.optionGroupIds.filter((gid) => gid !== id);
         }
@@ -3494,7 +3508,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       return run('catalog', () => {
         const s = requireShop(slug);
         const templates = templatesOf(s);
-        if (!templates.some((t) => t.id === id)) fail('not_found', 404);
+        const place = templates.findIndex((t) => t.id === id);
+        const set = templates[place];
+        if (!set) fail('not_found', 404);
         const unlinkedItemIds: string[] = [];
         for (const item of s.shop.catalog.items) {
           if (!item.axes.some((a) => a.templateId === id)) continue;
@@ -3502,7 +3518,31 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           unlinkedItemIds.push(item.id);
         }
         s.variantTemplates = templates.filter((t) => t.id !== id);
+        keepDeleted(s, {
+          kind: 'variant',
+          set,
+          items: unlinkedItemIds.map((itemId) => ({ id: itemId })),
+          place,
+          deletedAt: now().toISOString(),
+        });
         return RemoveVariantTemplateResultSchema.parse({ unlinkedItemIds });
+      });
+    },
+
+    listDeletedSets: async () => {
+      const slug = await resolveOwnerShopSlug();
+      return run('catalog', () => listDeleted(requireShop(slug), now().getTime()));
+    },
+
+    putBackSet: async ({ id }) => {
+      const slug = await resolveOwnerShopSlug();
+      return run('catalog', () => {
+        const s = requireShop(slug);
+        const templates = templatesOf(s);
+        const back = putBackDeleted(s, templates, id, now().getTime());
+        if (!back) fail('not_found', 404);
+        made.add(id);
+        return back;
       });
     },
 

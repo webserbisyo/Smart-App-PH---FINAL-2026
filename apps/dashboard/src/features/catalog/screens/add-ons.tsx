@@ -3,10 +3,11 @@ import { CircleDashedIcon, HandIcon, ListChecksIcon, ListPlusIcon } from 'lucide
 import { catalogWords, choiceWords, errorWords, type OwnerOptionGroup } from '@smartapp/core';
 import {
   errorCodeOf,
+  useDeletedSets,
   useOwnerItems,
   useOwnerOptionGroups,
+  usePutBackSet,
   useRemoveOptionGroup,
-  useSaveItem,
   useSaveOptionGroup,
 } from '@smartapp/data';
 import { useAsyncAction } from '@smartapp/ui/compositions/async-button';
@@ -16,14 +17,7 @@ import { useShop } from '@/app/shop';
 import { AddOnSheet } from '../add-on-sheet.js';
 import { ChoicesPage } from '../choices-page.js';
 import { DeleteSet } from '../delete-set.js';
-import {
-  addOnSets,
-  readyAddOns,
-  readyAsGroup,
-  withAddOns,
-  type ChoiceSet,
-  type ReadySet,
-} from '../sets.js';
+import { addOnSets, readyAddOns, readyAsGroup, type ChoiceSet, type ReadySet } from '../sets.js';
 
 const W = choiceWords;
 
@@ -36,7 +30,8 @@ export function CatalogAddOnsScreen() {
   const items = useOwnerItems();
   const saveGroup = useSaveOptionGroup();
   const removeGroup = useRemoveOptionGroup();
-  const saveItem = useSaveItem();
+  const deleted = useDeletedSets();
+  const putBack = usePutBackSet();
   const deleting = useAsyncAction();
   // What the sheet edits: a group, a new one, or nothing.
   const [editing, setEditing] = React.useState<OwnerOptionGroup | 'new' | null>(null);
@@ -84,32 +79,13 @@ export function CatalogAddOnsScreen() {
     }
   };
 
-  /** Back in the shop with its options and prices, and on the same items as before. */
-  const undo = async (set: ChoiceSet) => {
+  /** The same add-on again, with its options and prices, on the items that still have a place for it. */
+  const back = async ({ id, name }: Pick<ChoiceSet, 'id' | 'name'>) => {
     try {
-      const saved = await saveGroup.mutateAsync({
-        name: set.name,
-        min: set.min,
-        max: Math.max(1, set.max),
-        options: set.options.map((o) => ({
-          name: o.name,
-          priceDelta: o.plus ?? 0,
-          isDefault: false,
-          soldOut: o.soldOut,
-        })),
-      });
-      const now = items.data ?? [];
-      const tries = await Promise.allSettled(
-        set.items.map((was) => {
-          const item = now.find((i) => i.id === was.id) ?? was;
-          const ids = item.optionGroupIds.filter((id) => id !== set.id);
-          return saveItem.mutateAsync({ id: item.id, draft: withAddOns(item, [...ids, saved.id]) });
-        }),
-      );
-      const missed = tries.filter((t) => t.status === 'rejected').length;
-      setFresh(saved.id);
-      if (missed > 0) notify({ title: W.remove.backPart(set.name, missed), tone: 'error' });
-      else notify({ title: W.remove.back(set.name), tone: 'success' });
+      const { missed } = await putBack.mutateAsync({ id });
+      setFresh(id);
+      if (missed > 0) notify({ title: W.remove.backPart(name, missed), tone: 'info' });
+      else notify({ title: W.remove.back(name), tone: 'success' });
     } catch (err: unknown) {
       fail(err);
     }
@@ -121,8 +97,9 @@ export function CatalogAddOnsScreen() {
       setAsking(null);
       notify({
         title: W.remove.done(set.name),
+        description: W.remove.waits,
         tone: 'success',
-        action: { label: W.remove.undo, onClick: () => void undo(set) },
+        action: { label: W.remove.undo, onClick: () => void back(set) },
       });
     } catch (err: unknown) {
       setAsking(null);
@@ -179,7 +156,8 @@ export function CatalogAddOnsScreen() {
         inTile={inTile}
         first="all"
         ready={readyAddOns(kind)}
-        busy={saveGroup.isPending}
+        gone={(deleted.data ?? []).filter((d) => d.kind === 'add_on')}
+        busy={saveGroup.isPending || putBack.isPending}
         freshId={fresh}
         onNew={() => setEditing('new')}
         onEdit={(id) => setEditing(list.find((g) => g.id === id) ?? null)}
@@ -187,6 +165,7 @@ export function CatalogAddOnsScreen() {
         // Nothing uses it: gone in one tap, back in one tap.
         onDelete={(set) => (set.items.length > 0 ? setAsking(set) : void remove(set))}
         onAddReady={(ready) => void add(ready)}
+        onPutBack={(d) => void back(d)}
       />
       <AddOnSheet
         open={editing !== null}

@@ -6,15 +6,18 @@ import {
   BulkItemsResultSchema,
   CategorySchema,
   CleanupPreviewSchema,
+  DeletedSetSchema,
   OwnerItemSchema,
   OwnerOptionGroupSchema,
   OwnerVariantTemplateSchema,
+  PutBackResultSchema,
   RemoveVariantTemplateResultSchema,
   SaveVariantTemplateResultSchema,
   StorageSummarySchema,
   type ItemDraft,
   type OwnerItem,
 } from '@smartapp/core';
+import { DeletedSets } from '../../src/catalog/deleted-sets.service.js';
 import { Db } from '../../src/db/db.service.js';
 import { integrationApp, ownerWithShop, upload } from './support.js';
 
@@ -90,6 +93,15 @@ function draftOf(item: OwnerItem): ItemDraft {
     noticeDays: item.noticeDays,
     dailyLimit: item.dailyLimit,
   };
+}
+
+async function gone(agent: Agent) {
+  return z.array(DeletedSetSchema).parse((await agent.get('/owner/deleted-sets').expect(200)).body);
+}
+
+async function putBack(agent: Agent, id: string) {
+  const res = await agent.post(`/owner/deleted-sets/${id}/put-back`).expect(200);
+  return PutBackResultSchema.parse(res.body);
 }
 
 async function saveNew(agent: Agent, draft: ItemDraft): Promise<OwnerItem> {
@@ -592,6 +604,103 @@ describe('menu (phase 4)', () => {
     expect(removed.unlinkedItemIds).toEqual([tea.id]);
     const [unlinked] = ItemsSchema.parse((await agent.get('/owner/items').expect(200)).body);
     expect(unlinked?.axes[0]?.templateId).toBeNull();
+
+    // It waits in Recently deleted and goes back behind the item, sizes and prices as they are now (T245).
+    expect(await gone(agent)).toMatchObject([
+      { id: made.id, kind: 'variant', name: 'Cup', itemIds: [tea.id] },
+    ]);
+    expect(await putBack(agent, made.id)).toEqual({ missed: 0 });
+    expect(await gone(agent)).toEqual([]);
+    const [back] = ItemsSchema.parse((await agent.get('/owner/items').expect(200)).body);
+    expect(back?.axes[0]?.templateId).toBe(made.id);
+    expect(back?.variants).toEqual(after?.variants);
+
+    // Deleted again, and the owner changes the item's sizes: the variant comes back, the item stays as it is.
+    await agent.delete(`/owner/variant-templates/${made.id}`).expect(200);
+    if (!back) throw new Error('no item');
+    await agent
+      .put(`/owner/items/${tea.id}`)
+      .send({
+        ...draftOf(back),
+        axes: back.axes.map((a) => ({ ...a, name: 'Cups', templateId: null })),
+      })
+      .expect(200);
+    expect(await putBack(agent, made.id)).toEqual({ missed: 1 });
+    const [own] = ItemsSchema.parse((await agent.get('/owner/items').expect(200)).body);
+    expect(own?.axes[0]).toMatchObject({ name: 'Cups', templateId: null });
+  });
+
+  it('a deleted add-on waits 30 days and goes back whole, on the items still there (T245)', async () => {
+    const { agent, shopId } = await ownerWithShop(app, 'menu-deleted');
+    const other = await ownerWithShop(app, 'menu-deleted-b');
+    const cat = await category(agent, 'Burgers');
+    const first = await addOns(agent);
+    const extras = await addOns(agent);
+    const burger = await saveNew(agent, {
+      ...simpleDraft(cat, 'Burger'),
+      optionGroupIds: [extras.id, first.id],
+    });
+    const wrap = await saveNew(agent, {
+      ...simpleDraft(cat, 'Wrap'),
+      optionGroupIds: [extras.id],
+    });
+    const groups = async () =>
+      z
+        .array(OwnerOptionGroupSchema)
+        .parse((await agent.get('/owner/option-groups').expect(200)).body);
+    const before = await groups();
+
+    await agent.delete(`/owner/option-groups/${extras.id}`).expect(200);
+    expect((await groups()).map((g) => g.id)).toEqual([first.id]);
+    const [waits] = await gone(agent);
+    expect(waits).toMatchObject({
+      id: extras.id,
+      kind: 'add_on',
+      name: 'Extras',
+      options: [
+        { name: 'Cheese', plus: 2000 },
+        { name: 'Egg', plus: 1500 },
+      ],
+    });
+    expect(waits?.itemIds.toSorted()).toEqual([burger.id, wrap.id].toSorted());
+
+    // Another shop neither sees it nor puts it back.
+    expect(await gone(other.agent)).toEqual([]);
+    await other.agent.post(`/owner/deleted-sets/${extras.id}/put-back`).expect(404);
+
+    await agent.delete(`/owner/items/${wrap.id}`).expect(200);
+    // Two taps at once: one puts it back, the other finds nothing.
+    const taps = await Promise.all(
+      [1, 2].map(() => agent.post(`/owner/deleted-sets/${extras.id}/put-back`)),
+    );
+    expect(taps.map((t) => t.status).toSorted()).toEqual([200, 404]);
+    expect(taps.find((t) => t.status === 200)?.body).toEqual({ missed: 1 });
+    // The same ids, prices, order and place on the item, so carts that held an option still know it.
+    expect((await groups()).map((g) => ({ ...g, usedBy: 1 }))).toEqual(
+      before.map((g) => ({ ...g, usedBy: 1 })),
+    );
+    const [now] = ItemsSchema.parse((await agent.get('/owner/items').expect(200)).body);
+    expect(now?.optionGroupIds).toEqual([extras.id, first.id]);
+
+    // After 30 days it is out of reach, and the night job deletes it for good.
+    await agent.delete(`/owner/option-groups/${extras.id}`).expect(200);
+    await agent.delete(`/owner/option-groups/${first.id}`).expect(200);
+    await asAdmin(async () => {
+      await db.tx.execute(sql`delete from public.deleted_sets where id = ${extras.id}::uuid`);
+      await db.tx.execute(sql`
+        insert into public.deleted_sets (tenant_id, id, kind, name, contents, deleted_at)
+        values (${shopId}::uuid, ${extras.id}::uuid, 'add_on', 'Extras', '{}', now() - interval '31 days')`);
+    });
+    expect((await gone(agent)).map((d) => d.id)).toEqual([first.id]);
+    await agent.post(`/owner/deleted-sets/${extras.id}/put-back`).expect(404);
+    await app.get(DeletedSets).removeOld();
+    const left = await asAdmin(async () => {
+      const rows = await db.tx.execute(
+        sql`select id from public.deleted_sets where tenant_id = ${shopId}::uuid`,
+      );
+      return rows.rows;
+    });
+    expect(left).toEqual([{ id: first.id }]);
   });
 
   it("another shop's menu is Not found, never forbidden", async () => {

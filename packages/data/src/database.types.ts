@@ -331,6 +331,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"deleted_sets": {
+                  Row: {
+                    "contents": NonNullable<Json>,"deleted_at": string,"id": string,"kind": string,"name": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contents": NonNullable<Json>,"deleted_at"?: string,"id": string,"kind": string,"name": string,"tenant_id": string
+                  }
+                  Update: {
+                    "contents"?: NonNullable<Json>,"deleted_at"?: string,"id"?: string,"kind"?: string,"name"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deleted_sets_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"delivery_distance_rows": {
                   Row: {
                     "created_at": string,"eta_text": string,"fee": number,"from_m": number,"id": string,"min_order": number,"tenant_id": string,"to_m": number

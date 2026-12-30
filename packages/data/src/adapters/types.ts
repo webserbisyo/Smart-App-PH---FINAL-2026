@@ -112,6 +112,7 @@ import type {
   Ok,
   OpenDrawerInput,
   OpenState,
+  DeletedSet,
   OptionGroupDraft,
   OrderingSettings,
   OrderPayload,
@@ -155,6 +156,7 @@ import type {
   Quote,
   RecordPlanPaymentInput,
   RegisterShopInput,
+  PutBackResult,
   RemoveVariantTemplateResult,
   ReturnItemsInput,
   ReviewPlanPaymentInput,
@@ -458,6 +460,9 @@ export interface OwnerCatalogAdapter {
   listVariantTemplates(): Promise<OwnerVariantTemplate[]>;
   saveVariantTemplate(input: SaveVariantTemplateInput): Promise<SaveVariantTemplateResult>;
   removeVariantTemplate(input: { id: string }): Promise<RemoveVariantTemplateResult>;
+  // Recently deleted (T245): add-ons and variants, kept for 30 days.
+  listDeletedSets(): Promise<DeletedSet[]>;
+  putBackSet(input: { id: string }): Promise<PutBackResult>;
   saveSortOrder(input: SortOrderInput): Promise<void>;
   // Bulk menu actions (Q7, T117): one call, all or nothing.
   bulkItems(input: BulkItemsInput): Promise<BulkItemsResult>;

@@ -646,6 +646,32 @@ export const dataExports = pgTable(
   ],
 );
 
+export const deletedSets = pgTable(
+  'deleted_sets',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().notNull(),
+    kind: text().notNull(),
+    name: text().notNull(),
+    contents: jsonb().notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check('deleted_sets_contents_check', sql`jsonb_typeof(contents) = 'object'::text`),
+    check('deleted_sets_kind_check', sql`kind = ANY (ARRAY['add_on'::text, 'variant'::text])`),
+    check('deleted_sets_name_check', sql`(char_length(name) >= 1) AND (char_length(name) <= 40)`),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'deleted_sets_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('deleted_sets_when').using('btree', table.deletedAt.asc().nullsLast()),
+    primaryKey({ columns: [table.id, table.tenantId], name: 'deleted_sets_pkey' }),
+  ],
+);
+
 export const deliveryDistanceRows = pgTable(
   'delivery_distance_rows',
   {

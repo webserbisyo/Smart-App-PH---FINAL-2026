@@ -48,6 +48,7 @@ import type { VoucherRecord } from './vouchers';
 import type { StockState } from './stock';
 import type { GivenRecord } from './discounts';
 import type { ShopLogEntry } from './team';
+import type { DeletedSetRecord } from './deleted-sets';
 
 export interface OrderRecord {
   id: string;
@@ -233,6 +234,8 @@ export interface ShopState {
   members: MemberRecord[];
   archive?: ArchivedOrder[];
   variantTemplates?: VariantTemplate[];
+  // Add-ons and variants deleted lately (T245).
+  deletedSets?: DeletedSetRecord[];
   // What only the shop's log keeps (T226): menu, ways to pay and changed orders.
   log?: ShopLogEntry[];
   // Questions for big money, and money promised for later (T230).
