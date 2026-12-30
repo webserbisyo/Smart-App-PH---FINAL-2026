@@ -57,8 +57,8 @@ export default defineConfig(({ mode }) => {
       versionFile(),
       launchPictures(),
       // The owner's worker (launch phase 5, Q2): /push-sw.js, alerts, and since T179 the app shell for offline
-      // New order. The list below is saved only on a phone turned on for offline sales (about 1.5 MB gzipped):
-      // the page, the app's scripts and styles and the dashboard font; charts, the QR reader and the editor
+      // New order. The list below is saved only on a phone turned on for offline sales (about 1.6 MB gzipped):
+      // the page, the app's scripts and styles and the dashboard font, with Home's chart (T237); the QR reader and the editor
       // are kept when first opened instead.
       serwist({
         swSrc: 'src/sw/push-sw.ts',
@@ -72,7 +72,7 @@ export default defineConfig(({ mode }) => {
           'icon-192.png',
           'manifest.webmanifest',
         ],
-        globIgnores: ['assets/CategoricalChart-*', 'assets/jsQR-*', 'assets/editor-*'],
+        globIgnores: ['assets/jsQR-*', 'assets/editor-*'],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         injectionPoint: 'self.__SW_MANIFEST',
         rollupFormat: 'iife',

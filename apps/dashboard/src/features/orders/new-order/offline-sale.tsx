@@ -77,6 +77,13 @@ const MEMBER_MATCHES = 5;
 // Offline only walk-in can be picked; the others show "Needs internet" (T187).
 const TYPES = ['walk_in', 'pickup', 'delivery'] as const;
 
+class SaleRefused extends Error {
+  constructor(readonly problem: SaveProblem) {
+    super(problem);
+    this.name = 'SaleRefused';
+  }
+}
+
 function problemWords(problem: SaveProblem, pack: OfflinePack): string {
   const P = W.problems;
   if (problem === 'over_sale_cap') return P.over_sale_cap(formatPeso(pack.caps.saleMax));
@@ -198,7 +205,13 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
   // A laptop keeps the items beside the sale, so Items and Cart are one pane there.
   const shown: Step = desktop && step === 'items' && hasItems ? 'cart' : step;
 
-  const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  // Over the limit of one offline sale: said while the cart fills, not after Save (T237).
+  const overLimit = total > pack.caps.saleMax;
+
+  const change = (patch: Partial<Draft>) => {
+    setProblem(null);
+    setDraft((d) => ({ ...d, ...patch }));
+  };
   const added = () => {
     if (step === 'final') setStep('cart');
   };
@@ -248,16 +261,21 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
     if (!payload || !offline.runtime) return;
     const runtime = offline.runtime;
     void action
-      .run(() => runtime.save({ clientKey, payload }))
-      .then((result) => {
-        if (!result.ok) {
-          setProblem(result.problem);
-          return;
-        }
+      .run(async () => {
+        const result = await runtime.save({ clientKey, payload });
+        // Refused: thrown, so the button never says Saved (T237).
+        if (!result.ok) throw new SaleRefused(result.problem);
+        return result.sale;
+      })
+      .then((sale) => {
         setProblem(null);
-        setSaved(result.sale);
+        setSaved(sale);
       })
       .catch((err: unknown) => {
+        if (err instanceof SaleRefused) {
+          setProblem(err.problem);
+          return;
+        }
         const code = err instanceof Error && 'code' in err ? String(err.code) : '';
         notify({
           title:
@@ -452,9 +470,10 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
       <CashReceived total={total} received={received} onReceived={setReceived} />
     </div>
   );
-  const problemNotice = problem ? (
+  const shownProblem = overLimit ? 'over_sale_cap' : problem;
+  const problemNotice = shownProblem ? (
     <Notice tone="error" icon={<TriangleAlertIcon className="size-4" />}>
-      {problemWords(problem, pack)}
+      {problemWords(shownProblem, pack)}
     </Notice>
   ) : null;
   const primary = (className: string) =>
@@ -464,7 +483,7 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
         status={action.status}
         busyLabel={W.saving}
         doneLabel={W.savedDone}
-        disabled={!hasItems}
+        disabled={!hasItems || overLimit}
         onClick={save}
         className={className}
       >

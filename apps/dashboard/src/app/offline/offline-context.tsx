@@ -8,7 +8,7 @@ import type { UserClaims } from '@smartapp/data';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { adapters } from '../data.js';
 import { isStandalone } from '../install.js';
-import { dropOfflineShell } from '../offline-shell.js';
+import { dropOfflineShell, keepOfflineShell, offlineShellSaved } from '../offline-shell.js';
 import { currentSupport } from '../support.js';
 import { clearArmedMarker, readArmedMarker, type ArmedMarker } from './marker.js';
 import type { ArmResult, OfflineRuntime, OfflineView } from './runtime.js';
@@ -135,6 +135,8 @@ export function OfflineProvider({
     if (!runtime || !marker) return;
     const tick = async () => {
       if (!navigator.onLine) return;
+      // The app's files, if the internet dropped before they were all saved (T237).
+      if (!(await offlineShellSaved().catch(() => true))) void keepOfflineShell();
       const pack = await runtime.refreshPack();
       if (pack === 'revoked') {
         // Turned off on another phone or by support: forget it here too; unsent sales stay saved.

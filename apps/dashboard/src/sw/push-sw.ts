@@ -67,24 +67,22 @@ async function fetchShellFile(url: string): Promise<Response> {
   return res;
 }
 
-/** Saves this build's shell; a file that fails leaves the cache out so a half shell is never used. */
+/**
+ * Saves this build's shell, the page itself last: only the page opens the app offline, so a half shell is never
+ * used. What was saved before a lost connection stays, and the next try goes on from there (T237).
+ */
 async function saveShell(): Promise<void> {
-  const name = shellName();
-  const cache = await caches.open(name);
-  try {
-    const urls = manifestUrls();
-    for (let i = 0; i < urls.length; i += 8) {
-      await Promise.all(
-        urls.slice(i, i + 8).map(async (url) => {
-          if (await cache.match(url)) return;
-          await cache.put(url, await fetchShellFile(url));
-        }),
-      );
-    }
-  } catch (error) {
-    await caches.delete(name);
-    throw error;
+  const cache = await caches.open(shellName());
+  const keep = async (url: string) => {
+    if (await cache.match(url, { ignoreVary: true })) return;
+    await cache.put(url, await fetchShellFile(url));
+  };
+  const page = new URL('/index.html', self.location.origin).href;
+  const urls = manifestUrls().filter((url) => url !== page);
+  for (let i = 0; i < urls.length; i += 8) {
+    await Promise.all(urls.slice(i, i + 8).map(keep));
   }
+  await keep(page);
 }
 
 async function dropOldShells(): Promise<void> {

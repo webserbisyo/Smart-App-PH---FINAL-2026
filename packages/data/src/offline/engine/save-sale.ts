@@ -1,7 +1,7 @@
 // Saving a sale on an armed phone (6.4 rule 1): one write path online or offline. The record is built,
 // written and committed before the screen says "Saved"; then the sender is kicked.
 import { OFFLINE_SALE_STATES, type OfflineSale, type OwnerOrderPayload } from '@smartapp/core';
-import { buildOfflineSale, type BuildProblem } from './build-sale.js';
+import { buildOfflineSale, offlineSaleProblem, type BuildProblem } from './build-sale.js';
 import type { Clock, Hasher, OutboxStore, SnapshotStore } from './ports.js';
 
 export type SaveProblem = BuildProblem | 'not_armed' | 'no_pack' | 'over_hour_cap';
@@ -30,6 +30,9 @@ export async function saveOfflineSale(
       s.deviceId === device.deviceId && now.getTime() - new Date(s.createdAt).getTime() < HOUR_MS,
   );
   if (lastHour.length >= pack.caps.hourMax) return { ok: false, problem: 'over_hour_cap' };
+
+  const problem = offlineSaleProblem(pack, input.payload, now);
+  if (problem) return { ok: false, problem };
 
   const seq = await deps.store.nextSeq();
   const built = await buildOfflineSale(

@@ -3420,8 +3420,9 @@ export const pageErrorWords = {
   body: 'Check your connection, then try again.',
   tryAgain: 'Try again',
   goHome: 'Go to Home',
-  // A newer dashboard went live while this one was open: it reloads onto the new version by itself.
-  updating: 'Opening the newest version',
+  // The page's file couldn't download: a newer dashboard is live, or the internet dropped (T237).
+  offlineBody: 'Check your connection. The page opens by itself when the internet is back.',
+  opening: 'Opening the page',
 } as const;
 
 // Owner Members page (decisions T57 to T60).

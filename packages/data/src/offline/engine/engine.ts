@@ -54,6 +54,11 @@ export type EngineEvent = { type: 'changed' } | { type: 'signed_out' };
 export interface OfflineEngine {
   /** Start sending now (after a save, the online event, the app coming back to the front …). */
   kick(): void;
+  /**
+   * The connection may be back (the online event, the app opened or in front again): forget the waits that a
+   * lost connection left behind and send now. A wait the server asked for stays.
+   */
+  wake(): Promise<void>;
   /** One sending run; resolves when it stops. Exposed for tests and "Send now". */
   runOnce(): Promise<RunReport>;
   /** A sale the owner checked goes back to the queue ("Try again"). */
@@ -202,6 +207,19 @@ export function createOfflineEngine(deps: EngineDeps): OfflineEngine {
     kick() {
       if (stopped) return;
       schedule(0);
+    },
+    async wake() {
+      if (stopped) return;
+      // A try that began before the connection came back ends first; it would write its wait again.
+      await running?.catch(() => undefined);
+      failures = 0;
+      const waiting = await store.list(['queued']).catch(() => []);
+      for (const sale of waiting) {
+        if (sale.nextTryAt !== null && sale.lastError === 'offline') {
+          await store.update(sale.clientKey, { nextTryAt: null });
+        }
+      }
+      engine.kick();
     },
     runOnce() {
       if (stopped) return Promise.resolve({ ran: false, sent: 0, refused: 0, stoppedBy: null });

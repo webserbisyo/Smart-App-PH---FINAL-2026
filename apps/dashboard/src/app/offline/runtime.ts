@@ -120,14 +120,15 @@ export function startOfflineRuntime(deps: {
     changed();
   });
   const offChannel = channel.subscribe(changed);
-  const onOnline = () => engine.kick();
+  // Back online, back on the screen or just opened: go now, not at the end of a long wait (T237).
+  const onOnline = () => void engine.wake();
   const onVisible = () => {
-    if (document.visibilityState === 'visible') engine.kick();
+    if (document.visibilityState === 'visible') void engine.wake();
   };
   window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisible);
   // App start (6.4 rule 6).
-  engine.kick();
+  void engine.wake();
 
   const runtime: OfflineRuntime = {
     marker,
