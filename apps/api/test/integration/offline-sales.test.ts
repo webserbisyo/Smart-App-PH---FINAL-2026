@@ -4,6 +4,7 @@ import {
   ArmedDeviceSchema,
   OfflinePackSchema,
   OfflineUploadAnswerSchema,
+  StockBookSchema,
   addDays,
   manilaDate,
   manilaToDate,
@@ -216,6 +217,31 @@ describe('offline sales upload (T178)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('takes stock off once: not when it was sold before the last count, and noted when there were not enough (T235)', async () => {
+    const s = await armedShop('ofs-stock');
+    await putOnPro(app, s.shopId);
+    const beforeCount = new Date(Date.now() - 20 * 60_000);
+    await s.agent
+      .post('/owner/stock/count')
+      .send({ lines: [{ variantId: s.variantId, shelf: 2, seen: null }] })
+      .expect(200);
+    const left = async () =>
+      StockBookSchema.parse((await s.agent.get('/owner/stock').expect(200)).body).sizes[0]?.left;
+    // The shelf was counted after this one was sold: the count already knows.
+    const early = await answer(s, saleOf(s, { createdAt: beforeCount }));
+    expect(early.flags).not.toContain('sold_past_limit');
+    expect(await left()).toBe(2);
+    const line = { itemId: s.itemId, variantId: s.variantId, optionIds: [], note: '' };
+    const sale = saleOf(s, { payload: { lines: [{ ...line, qty: 2 }] } });
+    expect((await answer(s, sale)).flags).not.toContain('sold_past_limit');
+    expect(await left()).toBe(0);
+    // Sent twice, taken once.
+    expect((await answer(s, sale)).replayed).toBe(true);
+    expect(await left()).toBe(0);
+    expect((await answer(s, saleOf(s))).flags).toContain('sold_past_limit');
+    expect(await left()).toBe(-1);
   });
 
   it('its cash goes in the open drawer, unless that was opened after the sale (T232)', async () => {

@@ -88,9 +88,7 @@ describe('stock counts (T235)', () => {
     useReward: false,
   });
   const order = (shop: Shop, qty: number, agent: Agent = phone(app)) =>
-    agent
-      .post(`/s/${shop.slug}/orders`)
-      .send({ ...basket(shop, qty), clientKey: randomUUID() });
+    agent.post(`/s/${shop.slug}/orders`).send({ ...basket(shop, qty), clientKey: randomUUID() });
   const sell = async (shop: Shop, qty: number, handedOver = false, agent = shop.agent) =>
     OwnerOrderCreatedSchema.parse(
       (
@@ -216,7 +214,10 @@ describe('stock counts (T235)', () => {
     const shop = await proShop('stock-gone');
     await count(shop, 10, null);
     const a = await sell(shop, 2);
-    await shop.agent.post(`/owner/orders/${a.orderId}/advance`).send({ toStatus: 'ready' }).expect(200);
+    await shop.agent
+      .post(`/owner/orders/${a.orderId}/advance`)
+      .send({ toStatus: 'ready' })
+      .expect(200);
     await shop.agent
       .post(`/owner/orders/${a.orderId}/cancel`)
       .send({ reason: 'Never came', itemsGone: true })
@@ -230,7 +231,9 @@ describe('stock counts (T235)', () => {
     const placed = await phone(app)
       .post(`/s/${shop.slug}/orders`)
       .send({
-        ...basket(shop, 2), paymentMethod: 'gcash', clientKey: randomUUID(),
+        ...basket(shop, 2),
+        paymentMethod: 'gcash',
+        clientKey: randomUUID(),
       })
       .expect(200);
     expect(only(await book(shop)).left).toBe(3);
@@ -261,7 +264,13 @@ describe('stock counts (T235)', () => {
       (await shop.agent.get('/owner/activity?group=menu').expect(200)).body,
     );
     expect(page.lines).toMatchObject([
-      { kind: 'stock_counted', count: 1, missing: 2, extra: 0, by: { person: { name: 'Grace Lim' } } },
+      {
+        kind: 'stock_counted',
+        count: 1,
+        missing: 2,
+        extra: 0,
+        by: { person: { name: 'Grace Lim' } },
+      },
       { kind: 'stock_started', count: 1, missing: 0, extra: 0 },
     ]);
   });

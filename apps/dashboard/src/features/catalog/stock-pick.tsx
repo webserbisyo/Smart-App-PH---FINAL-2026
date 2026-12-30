@@ -159,7 +159,7 @@ export function CountBoxes({
               enterKeyHint={i === sizes.length - 1 ? 'done' : 'next'}
               autoComplete="off"
               autoFocus={i === 0}
-              placeholder="0"
+              placeholder="–"
               maxLength={String(STOCK_MAX).length}
               value={typed[s.variantId] ?? ''}
               onChange={(e) =>

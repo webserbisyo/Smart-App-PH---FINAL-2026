@@ -51,7 +51,6 @@ export function ChooseItems({
     if (added.length > 0) setFresh(added.flatMap(sizesOf));
     else onClose();
   };
-  const Icon = added.length > 0 ? ArrowRightIcon : CheckIcon;
 
   if (fresh) return <CountSizes open={open} onClose={onClose} sizes={fresh} />;
   return (
@@ -77,8 +76,9 @@ export function ChooseItems({
                 )
             }
           >
+            {added.length > 0 ? null : <CheckIcon aria-hidden="true" />}
             {added.length > 0 ? W.next : W.save}
-            <Icon aria-hidden="true" />
+            {added.length > 0 ? <ArrowRightIcon aria-hidden="true" /> : null}
           </AsyncButton>
         </ResponsiveDialogFooter>
       </div>

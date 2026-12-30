@@ -72,15 +72,17 @@ export function StockLine({
   const look = LOOK[level];
   const promised = size.shelf - size.left;
   return (
-    <li className={cn('flex items-center gap-3.5 px-3.5 py-2.5', staggerIn(index))}>
+    <li
+      className={cn('flex items-center gap-3 px-3 py-2.5 sm:gap-3.5 sm:px-3.5', staggerIn(index))}
+    >
       <ItemPic
         name={name}
         photo={row.photo}
         width={128}
-        className={cn('size-14', level === 'out' && 'opacity-50 grayscale')}
+        className={cn('size-12 sm:size-14', level === 'out' && 'opacity-50 grayscale')}
       />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-sm font-bold">{name}</span>
+        <span className="line-clamp-2 text-sm leading-snug font-bold">{name}</span>
         <span
           aria-hidden="true"
           className="h-2 w-full max-w-md overflow-hidden rounded-full bg-muted"
@@ -95,12 +97,12 @@ export function StockLine({
         </span>
         <span
           className={cn(
-            'flex min-w-0 items-center gap-1.5 text-xs',
+            'flex min-w-0 items-start gap-1.5 text-xs',
             level === 'ok' ? 'text-muted-foreground' : cn('font-semibold', look.text),
           )}
         >
-          <look.icon aria-hidden="true" className={cn('size-3.5 shrink-0', look.tint)} />
-          <span className="truncate">
+          <look.icon aria-hidden="true" className={cn('mt-px size-3.5 shrink-0', look.tint)} />
+          <span className="line-clamp-2">
             {lastsText(size)}
             {promised > 0 ? (
               <span className="font-normal text-muted-foreground"> · {W.promised(promised)}</span>
@@ -108,7 +110,7 @@ export function StockLine({
           </span>
         </span>
       </span>
-      <span className="flex min-w-14 flex-col items-end">
+      <span className="flex min-w-9 flex-col items-end sm:min-w-14">
         <span className={cn('text-xl leading-tight font-extrabold tabular-nums', look.text)}>
           {Math.max(0, size.left)}
         </span>
@@ -279,7 +281,7 @@ export function FastList({ rows }: { rows: readonly StockRow[] }) {
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-h-48 flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-xs"
+      className="flex min-h-48 flex-col overflow-hidden rounded-2xl border bg-card shadow-xs"
     >
       <CardHead
         id={titleId}

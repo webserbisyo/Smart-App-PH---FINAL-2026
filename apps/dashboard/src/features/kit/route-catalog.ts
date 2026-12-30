@@ -97,6 +97,13 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
   { path: '/catalog/categories', open: '/catalog/categories', label: 'Categories', scan: true },
   { path: '/catalog/add-ons', open: '/catalog/add-ons', label: 'Add-ons', scan: true },
   { path: '/catalog/variants', open: '/catalog/variants', label: 'Variants', scan: true },
+  {
+    path: '/catalog/stock',
+    open: '/catalog/stock?mock=pro',
+    label: 'Stock counts (T235)',
+    scan: true,
+    note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
+  },
   { path: '/catalog/new', open: '/catalog/new', label: 'New item', scan: true },
   {
     path: '/catalog/$itemId',

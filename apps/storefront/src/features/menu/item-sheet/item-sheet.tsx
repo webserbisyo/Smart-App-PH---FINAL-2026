@@ -415,6 +415,7 @@ function ItemSheetContent({
     <ItemSheetFooter
       qty={lineQty}
       left={left}
+      leftSaid={item.axes.length === 1}
       onQtyChange={setQty}
       qtyLocked={Boolean(edit && scope === 'one')}
       totalPrice={totalPrice}

@@ -444,6 +444,25 @@ The shop's own printed receipt. A shop on Starter gets `plan_needed`. The printe
 
 Codes: `plan_needed`, `not_allowed`, `invalid_input`, `support_locked`.
 
+## Stock counts (Pro, T235)
+
+How many of each size are left, for the sizes the shop picked. A shop on Starter gets `plan_needed`. The owner and managers (`stock:manage`). Every answer is the whole `StockBook` as it is now.
+
+| Method       | HTTP                      | Input → Output                                                                                                                                                                                                |
+| ------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getStock`   | GET `/owner/stock`        | → `StockBook` `{ sizes }`: `left` (what can still be sold), `shelf` (left + what open orders still take), `full`, `perDay` (last 14 days), `lasts` (`until` a time today, `today`, so many `days`, or `null`) |
+| `countStock` | POST `/owner/stock/count` | `{ lines: [{ variantId, shelf, seen }] }`, up to 500: what is on the shelf now. `seen` is the number the person was shown (`null` for a first count); something sold since → `count_changed`, nothing saved   |
+| `addStock`   | POST `/owner/stock/add`   | `{ variantId, qty }` → adds to what is there, so a sale in between is never lost                                                                                                                              |
+| `stopStock`  | POST `/owner/stock/stop`  | `{ variantIds }` → these are not counted any more and sell as before                                                                                                                                          |
+
+- **On the menu:** `variants[].left` is there only for a size that is counted. Customers get a number only when there are 5 or fewer, and 0 when none are left; the owner's reads and the counter always get the whole number.
+- **An order takes its items when it is placed** and gives them back when it is cancelled or expires. `cancelOrder` takes `itemsGone: true` when they are used up (nothing goes back).
+- **A customer can't order more than there are:** `few_left` on the line of the quote (with how many `left`), and `few_left` (409) at Place order when somebody was faster.
+- **The counter can always sell what a person sees on the shelf**, past the count too; the count goes below zero until the next count. A sale made without internet that was not enough is noted `sold_past_limit`; one from before the last count takes nothing, because that count already knows.
+- Sold out by the count is not the same as Sold out today by hand: `setSoldOut` can't bring back a size that has none left.
+
+Codes: `plan_needed`, `not_allowed`, `not_found`, `count_changed`, `few_left`, `invalid_input`, `support_locked`.
+
 ## Team (owner)
 
 Part of Pro: a shop on Starter gets `plan_needed` (403, `@NeedsPro()`). People and devices are the owner's (`team:manage`); our support can look, never change (`support_locked`).
@@ -473,7 +492,7 @@ mobile numbers and no addresses.
 | `listActivity`     | GET `/owner/activity`       | `{ group: all\|money\|orders\|members\|menu\|team, who, cursor }` → `ActivityPage` (`lines` newest first, 40 a page; `next` goes back as `cursor` for older lines)                    |
 | `getActivityToday` | GET `/owner/activity/today` | → `ActivityToday` (given back, cancelled orders that were paid, discounts (T231), cash spent from the drawer (T232), stamps by hand, and the same per person in `people`; Manila day) |
 
-- **Lines:** `give_back` (with whose yes, T230), `discount` (which cards or why, whose yes, and how often a card was used that day) and `discount_off` (T231), `asked` (a question, how it ended), `cancelled`, `photo_approved`, `photo_refused`, `order_changed`, `stamps`, `stamps_undone`, `prize_given`, `member_changed`, `price_changed`, `item_sold_out`, `item_back`, `account_added`, `account_changed`, `account_removed`, and from T227 `person_added`, `job_changed`, `person_off`, `person_on`, `pin_new`, `device_added`, `device_off`, `limit_changed`, `shop_busy`, `shop_paused`, `shop_opened`, and from T232 `cash_out`, `cash_in`, `drawer_opened`, `drawer_closed`. An ordinary payment is not a line; it is on its order.
+- **Lines:** `give_back` (with whose yes, T230), `discount` (which cards or why, whose yes, and how often a card was used that day) and `discount_off` (T231), `stock_added` and `stock_counted` (how many before and after, T235), `asked` (a question, how it ended), `cancelled`, `photo_approved`, `photo_refused`, `order_changed`, `stamps`, `stamps_undone`, `prize_given`, `member_changed`, `price_changed`, `item_sold_out`, `item_back`, `account_added`, `account_changed`, `account_removed`, and from T227 `person_added`, `job_changed`, `person_off`, `person_on`, `pin_new`, `device_added`, `device_off`, `limit_changed`, `shop_busy`, `shop_paused`, `shop_opened`, and from T232 `cash_out`, `cash_in`, `drawer_opened`, `drawer_closed`. An ordinary payment is not a line; it is on its order.
 - **Who:** `by.kind` is `owner`, `staff` (with their face, name and job) or `support` (Smart App PH in help mode). `who` is `owner` or a person's id: only their lines.
 - **Every night** the API adds a row for money an order has and its rows do not (`copy_order_payments`), then lists the orders that still do not match (`order_payment_differences`) and emails the founder. It never changes an order.
 

@@ -24,6 +24,8 @@ export interface ItemSheetFooterProps {
   onMissingClick: (problem: LineProblem) => void;
   /** How many there still are, when there are few (T235): the count stops there. */
   left?: number | undefined;
+  /** The list of sizes says how many are left already. */
+  leftSaid?: boolean | undefined;
   /** Editing one of several copies: the count stays at 1. */
   qtyLocked?: boolean | undefined;
   /** Words for a sold-out pick ("Sold out today · back tomorrow 9 AM"): the button can't be pressed. */
@@ -45,6 +47,7 @@ export function ItemSheetFooter({
   onAdd,
   onMissingClick,
   left,
+  leftSaid = false,
   qtyLocked = false,
   soldOut = null,
   mode = 'add',
@@ -58,7 +61,7 @@ export function ItemSheetFooter({
 
   return (
     <div className="shrink-0 border-t bg-popover pb-safe">
-      {left && !soldOut ? (
+      {left && !leftSaid && !soldOut ? (
         <p className="px-4 pt-3 text-sm font-semibold text-warning-text">
           {words.shop.lineProblem.few_left(left)}
         </p>
