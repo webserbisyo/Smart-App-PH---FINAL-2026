@@ -1,14 +1,7 @@
 // Super Admin, sign-up and Meta tracking rules (decisions T88 to T92). Shared by the mock and NestJS, so the
 // shapes Meta receives are tested once. Hashing (SHA-256) happens in NestJS; these only normalise.
-import type {
-  AdminFlag,
-  PlanFeature,
-  PlanTier,
-  ShopStage,
-  SignupChannel,
-  TrackEventName,
-  TrackProblem,
-} from '../schemas/enums.js';
+import type { PlanFeature, PlanTier, ShopStage, SignupChannel } from '../schemas/enums.js';
+import type { AdminFlag, TrackEventName, TrackProblem } from '../schemas/owner-enums.js';
 import type { AdminNeed, AdminShopRow, OnboardingStep, SignupSource } from '../schemas/platform.js';
 import { PLAN_GRACE_DAYS, planStatus } from './settings.js';
 import { addDays, manilaDate } from './time.js';

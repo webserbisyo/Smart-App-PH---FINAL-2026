@@ -1,7 +1,8 @@
 // What a save changed that the shop wants to remember (T226): prices, sold out and back, and the accounts
 // customers pay to. Pure functions, so the mock and NestJS write the same lines.
 import type { OwnerItem, OwnerOptionGroup } from '../schemas/catalog.js';
-import type { PauseMode, ShopLogAction } from '../schemas/enums.js';
+import type { PauseMode } from '../schemas/enums.js';
+import type { ShopLogAction } from '../schemas/owner-enums.js';
 import type { PaymentAccount } from '../schemas/storefront.js';
 import { accountWithEnding } from '../activity-words.js';
 import { words } from '../words.js';

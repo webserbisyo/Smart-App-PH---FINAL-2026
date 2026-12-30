@@ -6,6 +6,15 @@ import { NewPasswordSchema } from './auth.js';
 import { ShopKindEnum } from './demo-shop.js';
 import { CentavosSchema, IdSchema, IsoDateSchema, IsoDateTimeSchema } from './common.js';
 import {
+  PlanMonthsSchema,
+  PlanPaidViaEnum,
+  PlanPayMethodEnum,
+  PlanStatusEnum,
+  PlanTierEnum,
+  ShopStageEnum,
+  SignupChannelEnum,
+} from './enums.js';
+import {
   AdminFlagEnum,
   AdminNeedKindEnum,
   AdminPaymentViewEnum,
@@ -13,21 +22,14 @@ import {
   BrowserTrackEventEnum,
   CloseReasonEnum,
   CloseWhenEnum,
-  PlanMonthsSchema,
-  PlanPaidViaEnum,
-  PlanPayMethodEnum,
   PlanRejectReasonEnum,
-  PlanStatusEnum,
-  PlanTierEnum,
   ShopActivityKindEnum,
-  ShopStageEnum,
-  SignupChannelEnum,
   SupportReasonEnum,
   TrackEventNameEnum,
   TrackProblemEnum,
   TrackStatusEnum,
   TrackViaEnum,
-} from './enums.js';
+} from './owner-enums.js';
 import {
   BillingMessageSchema,
   PlanMoveSchema,

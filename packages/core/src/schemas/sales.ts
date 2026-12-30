@@ -9,7 +9,7 @@ import {
   IsoDateTimeSchema,
   MediaRefSchema,
 } from './common.js';
-import { HomeStepEnum } from './enums.js';
+import { HomeStepEnum } from './owner-enums.js';
 import { HomeBuyerMixSchema, HomeMoneySchema, HomeTypeMixSchema } from './owner-home.js';
 import { StaffFaceSchema } from './team.js';
 

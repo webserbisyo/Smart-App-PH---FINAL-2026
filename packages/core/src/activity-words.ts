@@ -1,6 +1,7 @@
 // Words for Team › Activity and the payments on an order (T226). Their own file, so only the screens that use
 // them load them.
-import type { ActivityGroup, GiveBackCause, LoyaltyUnit } from './schemas/enums.js';
+import type { GiveBackCause, LoyaltyUnit } from './schemas/enums.js';
+import type { ActivityGroup } from './schemas/owner-enums.js';
 import type { ActivityLine } from './schemas/activity.js';
 
 const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
