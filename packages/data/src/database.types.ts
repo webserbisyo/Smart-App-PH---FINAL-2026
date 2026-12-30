@@ -1793,14 +1793,14 @@ isOneToOne: false
                   ]
                 },"shop_devices": {
                   Row: {
-                    "created_at": string,"id": string,"kind": string,"last_seen_at": string | null,"link_expires_at": string | null,"link_hash": string | null,"name": string | null,"revoked_at": string | null,"staff_id": string | null,"tenant_id": string,"token_hash": string | null
+                    "code_hash": string | null,"created_at": string,"id": string,"kind": string,"last_seen_at": string | null,"link_expires_at": string | null,"link_hash": string | null,"name": string | null,"revoked_at": string | null,"staff_id": string | null,"tenant_id": string,"token_hash": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"kind": string,"last_seen_at"?: string | null,"link_expires_at"?: string | null,"link_hash"?: string | null,"name"?: string | null,"revoked_at"?: string | null,"staff_id"?: string | null,"tenant_id": string,"token_hash"?: string | null
+                    "code_hash"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"last_seen_at"?: string | null,"link_expires_at"?: string | null,"link_hash"?: string | null,"name"?: string | null,"revoked_at"?: string | null,"staff_id"?: string | null,"tenant_id": string,"token_hash"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"kind"?: string,"last_seen_at"?: string | null,"link_expires_at"?: string | null,"link_hash"?: string | null,"name"?: string | null,"revoked_at"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"token_hash"?: string | null
+                    "code_hash"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"last_seen_at"?: string | null,"link_expires_at"?: string | null,"link_hash"?: string | null,"name"?: string | null,"revoked_at"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"token_hash"?: string | null
                   }
                   Relationships: [
                     {
