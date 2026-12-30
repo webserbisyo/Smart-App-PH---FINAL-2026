@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import {
+  AdminInboxSchema,
   AdminShopDetailSchema,
   PlanSchema,
   SupportSessionSchema,
@@ -189,6 +190,30 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
       .post(`/admin/shops/${owner.shopId}/payments/${paymentId}/undo`)
       .send({})
       .expect(409);
+  });
+
+  it('Messages: a chat stays unread until it is on screen, and opening the shop reads nothing (T253)', async () => {
+    const owner = await ownerWithShop(app, 'Inbox');
+    await owner.agent.post('/owner/plan/notes').send({ text: 'Paano po magbayad?' }).expect(201);
+    await sendPayment(owner.agent);
+    const row = async () => {
+      const inbox = AdminInboxSchema.parse(
+        (await adminAgent.get('/admin/messages').expect(200)).body,
+      );
+      return inbox.rows.find((r) => r.shopId === owner.shopId);
+    };
+    const first = await row();
+    expect(first).toMatchObject({ unseen: 2, last: { from: 'owner', kind: 'payment' } });
+    expect(first?.payment?.id).toBe(first?.last.paymentId);
+    expect(first?.waitingSince).not.toBeNull();
+
+    await adminAgent.get(`/admin/shops/${owner.shopId}`).expect(200);
+    expect((await row())?.unseen).toBe(2);
+    await adminAgent.post(`/admin/shops/${owner.shopId}/seen`).send({}).expect(200);
+    expect((await row())?.unseen).toBe(0);
+
+    await owner.agent.get('/admin/messages').expect(404);
+    await owner.agent.post(`/admin/shops/${owner.shopId}/seen`).send({}).expect(404);
   });
 
   it('skips a payment that is not approved, and every event of a test shop', async () => {

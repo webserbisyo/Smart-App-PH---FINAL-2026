@@ -4,6 +4,7 @@ import { LifeBuoyIcon, LockIcon, PackageIcon, UtensilsIcon } from 'lucide-react'
 import {
   adminPlanWords,
   adminWords,
+  aiSetupWords,
   CLOSE_REASONS,
   errorWords,
   extendPlan,
@@ -998,7 +999,8 @@ function OpenAsOwnerForm({ shop, onClose }: { shop: AdminShopDetail; onClose: ()
             onClose();
             // The owner's pages read fresh for this shop.
             qc.clear();
-            await navigate({ to: '/' });
+            // Setting up a shop starts where its menu goes in (T254); anything else at its Home.
+            await navigate({ to: reason === 'set_up' ? '/setup-ai' : '/' });
           })
           .catch(failed);
       }}
@@ -1020,7 +1022,12 @@ function OpenAsOwnerForm({ shop, onClose }: { shop: AdminShopDetail; onClose: ()
               className="flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-muted"
             >
               <RadioGroupItem value={r} />
-              <span className="text-sm">{supportWords.reasons[r]}</span>
+              <span className="flex flex-col text-sm">
+                {supportWords.reasons[r]}
+                {r === 'set_up' ? (
+                  <span className="text-muted-foreground">{aiSetupWords.opens}</span>
+                ) : null}
+              </span>
             </label>
           ))}
         </RadioGroup>

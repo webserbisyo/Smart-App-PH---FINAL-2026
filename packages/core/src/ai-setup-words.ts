@@ -4,6 +4,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export const aiSetupWords = {
   title: 'Set up with AI',
   only: 'Only you see this page, while you help this shop.',
+  opens: 'Opens Set up with AI',
   steps: ['Add', 'Check', 'Post'],
   stepsLabel: 'Steps',
   add: {

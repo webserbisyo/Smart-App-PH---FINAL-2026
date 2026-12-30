@@ -195,7 +195,7 @@ function PhonesGrid({
             </span>
           </span>
         ),
-        size: 220,
+        size: 200,
       },
       {
         id: 'state',
@@ -212,7 +212,7 @@ function PhonesGrid({
             </span>
           );
         },
-        size: 320,
+        size: 250,
       },
       {
         accessorKey: 'lastSeenAt',
@@ -243,7 +243,7 @@ function PhonesGrid({
             ) : null}
           </span>
         ),
-        size: 150,
+        size: 136,
       },
     ],
     [now],
