@@ -355,6 +355,10 @@ describe('launch guards (T136)', () => {
           method: 'cash',
           amount: 100,
         },
+        'PUT /owner/orders/:id/discount': {
+          version: 1,
+          discount: { kind: 'pesos', amount: 1000, why: 'suki', askId: null },
+        },
         'POST /owner/asks/:id/answer': { yes: true, reply: null },
         'POST /owner/asks/:id/later': { sendTo: '09171234567' },
         'POST /owner/asks/:id/sent': { method: 'cash' },
