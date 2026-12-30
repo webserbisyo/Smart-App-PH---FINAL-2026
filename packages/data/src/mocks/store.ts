@@ -148,6 +148,9 @@ import {
   PointsDraftSchema,
   pointsBack,
   prizeFor,
+  freePrice,
+  NO_PHONE_YET,
+  ownerVoucher,
 } from '@smartapp/core';
 import { ApiRequestError } from '../api-client';
 import { currentMockOwner, mockOwnerAuth } from './owner-auth';
@@ -190,6 +193,15 @@ import {
   type GoesBack,
   type SaleNow,
 } from './asks';
+import {
+  askVoucher,
+  createVouchersMock,
+  putVoucher,
+  readyVouchers,
+  sampleVouchers,
+  showVoucher,
+  voucherGifts,
+} from './vouchers';
 import { createDrawersMock, sampleDrawers } from './drawers';
 import { createStockMock, sampleStock, syncStock } from './stock';
 import { createSalesMock } from './sales';
@@ -566,6 +578,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     sampleLog(fresh, now());
     sampleAsks(fresh, now(), scenario());
     sampleDiscounts(fresh);
+    sampleVouchers(fresh, now());
     sampleDrawers(fresh, now());
     sampleStock(fresh, now());
     syncStock(fresh);
@@ -876,6 +889,16 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     mayGo: asksMock.mayGo,
     takeYes: asksMock.takeCashYes,
     empty: () => scenario().empty,
+    now: () => now(),
+    fail,
+  });
+
+  // Vouchers (T241).
+  const vouchersMock = createVouchersMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    requireShop: (slug) => requireShop(slug),
+    tier: (slug) => settingsMock.tierNow(slug),
     now: () => now(),
     fail,
   });
@@ -1472,7 +1495,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const s = requireShop(slug);
         const member = currentMember(s);
         const q = quote(
-          { shop: publicShop(s), now: now(), member: member ? accountFor(s, member) : null },
+          {
+            shop: publicShop(s),
+            now: now(),
+            member: member ? accountFor(s, member) : null,
+            voucher: shopVoucherAsk(s, payload, member),
+          },
           payload,
         );
         // A booked time that can't be taken is a problem on the quote, never a failed price check (T129).
@@ -1501,7 +1529,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
         const member = currentMember(s);
         const account = member ? accountFor(s, member) : null;
-        const q = quote({ shop: publicShop(s), now: now(), member: account }, body);
+        const voucher = shopVoucherAsk(s, body, member);
+        const q = quote({ shop: publicShop(s), now: now(), member: account, voucher }, body);
         const flagged = q.lines.find((l) => l.problems.length > 0);
         if (flagged) {
           const code = flagged.problems[0]?.code;
@@ -1583,9 +1612,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
             at: iso,
           });
         }
+        putVoucher(s, record, q.voucher);
         s.orders.push(record);
         persist();
         return { orderId: record.id, orderNo, token: record.receipt.token };
+      }),
+
+    getMyVouchers: ({ slug }) =>
+      run('storefront', () => {
+        const s = requireShop(slug);
+        const member = currentMember(s);
+        return member ? readyVouchers(s, { email: member.email, phone: member.phone }, now()) : [];
       }),
 
     getOrder: ({ slug, token }) =>
@@ -2088,6 +2125,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   // The customer on an owner-made order: the picked member, or a guest ("Walk-in" without a name).
+  /** What the shop knows about the code at checkout: whose order it is, once their mobile is typed. */
+  function shopVoucherAsk(s: ShopState, payload: OrderPayload, member: MemberRecord | null) {
+    const typed = normalisePhPhone(payload.customer.phone);
+    const ask = askVoucher(s, payload.voucherCode, {
+      email: member?.email ?? null,
+      phone: typed.ok && typed.e164 !== NO_PHONE_YET ? typed.e164 : (member?.phone ?? null),
+    });
+    // The page asks for the mobile itself; until then the price check doesn't say "who".
+    return ask && { ...ask, facts: { ...ask.facts, unknown: false } };
+  }
+
   function ownerCustomer(
     s: ShopState,
     body: OwnerOrderPayload,
@@ -2212,6 +2260,48 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         problem('zone_required');
       const zone = sf.delivery.zones.find((z) => z.id === body.delivery?.zoneId);
       fee = body.deliveryFee ?? zone?.fee ?? 0;
+      // An order with free delivery says ₱0, and an edit sends that back: its fee is what the voucher took off.
+      if (fee === 0 && editing?.voucher?.gives.kind === 'delivery') fee = editing.voucher.amount;
+    }
+    const onOrder = editing?.voucher ?? null;
+    const buyer = ownerCustomer(s, body);
+    const ask = editing
+      ? null
+      : askVoucher(s, body.voucherCode, {
+          email: buyer.member?.email ?? null,
+          phone: buyer.phone || null,
+        });
+    const code = ownerVoucher(
+      {
+        kept: onOrder,
+        code: editing ? null : body.voucherCode,
+        ask,
+        other: body.useReward || Boolean(body.discount),
+      },
+      {
+        subtotal,
+        lines: good,
+        freePrice: freePrice(onOrder?.gives ?? ask?.voucher?.gives, shop.catalog.items, () => true),
+        deliveryFee: body.type === 'delivery' ? fee : null,
+        now: now(),
+      },
+    );
+    if (code.problem) problems.push(code.problem);
+    if (code.voucher) {
+      return {
+        ...base,
+        given: 0,
+        lines,
+        subtotal,
+        discount: code.off,
+        voucher: code.voucher,
+        deliveryFee: fee - code.fee,
+        total: subtotal - code.off + fee - code.fee,
+        distanceM: null,
+        slots: [],
+        readyEstimate: at ?? base.readyEstimate,
+        problems,
+      };
     }
     // The prize first, then the discount from the counter on what is left (T231). An edit keeps both.
     const prize = Math.min(editing ? prizeOff(editing) : base.discount, subtotal);
@@ -2607,7 +2697,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const t = now();
         const iso = t.toISOString();
         const card = s.shop.storefront.stampCard;
-        const prize = q.discount - q.given;
+        const prize = q.voucher ? 0 : q.discount - q.given;
         const redeemed = who.member && prize > 0 ? (q.prize?.uses ?? 0) : 0;
         const { discount } = body;
         const given =
@@ -2653,6 +2743,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           seenAt: iso,
         });
         record.source = 'owner';
+        putVoucher(s, record, q.voucher);
         if (given) {
           putOn(record, given, q.given, iso);
           labelDiscount(record);
@@ -2718,6 +2809,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           total: q.total,
         };
         resizeGiven(order, q.given, at);
+        if (order.voucher) showVoucher(order, { ...order.voucher, amount: q.voucher?.amount ?? 0 });
         labelDiscount(order);
         const keptAddress = keepsAddress(order, body) ? r.deliveryAddress : deliveryText(body);
         r.type = body.type;
@@ -3067,8 +3159,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       }),
   };
 
+  /** What is given away, as a prize or with a voucher: it stays on the menu. */
+  function giftsOf(s: ShopState) {
+    return [...prizeSizes(s.shop.storefront.stampCard), ...voucherGifts(s)];
+  }
+
   function isRewardItem(s: ShopState, itemId: string): boolean {
-    return prizeSizes(s.shop.storefront.stampCard).some((p) => p.itemId === itemId);
+    return giftsOf(s).some((p) => p.itemId === itemId);
   }
 
   const ownerCatalog: DataAdapters['ownerCatalog'] = {
@@ -3141,7 +3238,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       const slug = await resolveOwnerShopSlug();
       const parsed = ItemDraftSchema.parse(draft);
       return runMenu(slug, (s) => {
-        const gifts = prizeSizes(s.shop.storefront.stampCard).filter((p) => p.itemId === id);
+        const gifts = giftsOf(s).filter((p) => p.itemId === id);
         if (gifts.length > 0) {
           if (gifts.some((p) => !parsed.variants.some((v) => v.id === p.variantId))) {
             fail('variant_is_reward', 400);
@@ -3372,7 +3469,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           if (applied.soldOut) result.soldOutItemIds.push(item.id);
           return applied.item;
         });
-        for (const gift of prizeSizes(s.shop.storefront.stampCard)) {
+        for (const gift of giftsOf(s)) {
           const prizeItem = nextItems.find((i) => i.id === gift.itemId);
           if (prizeItem && !prizeItem.variants.some((v) => v.id === gift.variantId)) {
             fail('variant_is_reward', 400);
@@ -4102,6 +4199,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerTeam: { ...teamMock, ...peopleMock.adapter },
     ownerAsks: asksMock.adapter,
     ownerDrawers: drawersMock,
+    ownerVouchers: vouchersMock,
     ownerStock: stockMock,
     ownerSales: salesMock,
     ownerBoard: boardMock,

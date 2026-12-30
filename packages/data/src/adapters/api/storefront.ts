@@ -13,6 +13,7 @@ import {
   RewardClaimSchema,
   ScheduleSchema,
   ShopNewsItemSchema,
+  MemberVouchersSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
 import { ApiRequestError, fetchApi } from '../../api-client';
@@ -94,6 +95,7 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
     getSchedule: ({ slug, type, lines }) =>
       call(`${shop(slug)}/schedule`, ScheduleSchema, 'POST', { type, lines }),
     quoteOrder: ({ slug, payload }) => call(`${shop(slug)}/quote`, QuoteSchema, 'POST', payload),
+    getMyVouchers: ({ slug }) => call(`${shop(slug)}/vouchers`, MemberVouchersSchema, 'GET'),
     // One body with the clientKey: a retry gives back the first order.
     placeOrder: ({ slug, payload, clientKey }) =>
       call(`${shop(slug)}/orders`, PlacedOrderSchema, 'POST', { ...payload, clientKey }),

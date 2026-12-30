@@ -303,7 +303,7 @@ describe('vouchers (T241)', () => {
         landmark: null,
       },
       deliveryFee: 5000,
-      paymentMethod: 'cod',
+      paymentMethod: 'gcash',
       voucherCode: 'HATID',
       override: true,
     });

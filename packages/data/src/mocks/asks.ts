@@ -46,7 +46,7 @@ import { addGiveBack, paymentsOf } from './order-payments';
 import type { MockScenario } from './scenario-state';
 import {
   addMinutes,
-  givenOn,
+  sharedOn,
   lineIdOf,
   paidOf,
   prizeLineOf,
@@ -264,7 +264,7 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       const left = lines.map((l) => ({ qty: l.qty, back: 0 }));
       if (!canReturnItems({ ...r, lastStepAt, lines: left }, deps.now()))
         deps.fail('invalid_transition', 409);
-      const given = givenOn(o)?.amount ?? 0;
+      const given = sharedOn(o);
       if (returnAmount(lines, r.totals.discount, back, input.picks, given) !== input.amount)
         deps.fail('order_changed', 409);
       return;
@@ -731,7 +731,7 @@ export function sampleAsks(s: ShopState, now: Date, scenario: MockScenario): voi
     // One item, or as many lines as it takes to be more than a cashier may give back alone.
     for (const line of sold.filter((l) => !l.isReward && l.lineTotal > 0)) {
       picks.push({ lineId: line.id, qty: over > 0 ? line.qty : 1 });
-      const given = givenOn(o)?.amount ?? 0;
+      const given = sharedOn(o);
       amount = returnAmount(sold, o.receipt.totals.discount, new Map(), picks, given);
       if (amount !== null && amount > over) break;
     }

@@ -211,6 +211,9 @@ import type {
   UploadResult,
   UseHereInput,
   VoidPlanPaymentInput,
+  MemberVoucher,
+  OwnerVouchers,
+  VoucherInput,
 } from '@smartapp/core';
 
 export interface PlacedOrder {
@@ -228,6 +231,8 @@ export interface StorefrontAdapter {
   getStorefront(input: { slug: string }): Promise<PublicShop | null>;
   getStorefrontPreview(input: { slug: string; previewToken: string }): Promise<PublicShop>;
   quoteOrder(input: { slug: string; payload: OrderPayload }): Promise<Quote>;
+  // The vouchers this member can use now; empty when nobody is logged in (T241).
+  getMyVouchers(input: { slug: string }): Promise<MemberVoucher[]>;
   placeOrder(input: {
     slug: string;
     payload: OrderPayload;
@@ -640,6 +645,18 @@ export interface OwnerStockAdapter {
   stopStock(input: StopStockInput): Promise<StockBook>;
 }
 
+// Vouchers (T241), part of Pro. Every change answers with the whole page.
+export interface OwnerVouchersAdapter {
+  listVouchers(): Promise<OwnerVouchers>;
+  // The ones that are on, for the counter; no sums of money.
+  listReady(): Promise<MemberVoucher[]>;
+  createVoucher(input: { input: VoucherInput }): Promise<OwnerVouchers>;
+  // `voucher_locked`: somebody used it, so only its last day and how many in all can change.
+  changeVoucher(input: { id: string; input: VoucherInput }): Promise<OwnerVouchers>;
+  turnVoucher(input: { id: string; on: boolean }): Promise<OwnerVouchers>;
+  removeVoucher(input: { id: string }): Promise<OwnerVouchers>;
+}
+
 // The cash drawer (T232), part of Pro. What should be inside never reaches whoever counts it.
 export interface OwnerDrawersAdapter {
   getMyDrawer(): Promise<MyDrawer>;
@@ -778,6 +795,7 @@ export interface DataAdapters {
   ownerTeam: OwnerTeamAdapter;
   ownerAsks: OwnerAsksAdapter;
   ownerDrawers: OwnerDrawersAdapter;
+  ownerVouchers: OwnerVouchersAdapter;
   ownerStock: OwnerStockAdapter;
   ownerSales: OwnerSalesAdapter;
   ownerBoard: OwnerBoardAdapter;

@@ -5,6 +5,8 @@ export const qk = {
   storefront: (slug: string) => ['storefront', slug] as const,
   quote: (slug: string, payload: OrderPayload | null) =>
     ['storefront', slug, 'quote', payload] as const,
+  // T241: under the account, so it refreshes when somebody logs in or out.
+  myVouchers: (slug: string) => ['storefront', slug, 'account', 'vouchers'] as const,
   ordersAll: (slug: string) => ['storefront', slug, 'order'] as const,
   order: (slug: string, token: string) => ['storefront', slug, 'order', token] as const,
   myOrdersAll: (slug: string) => ['storefront', slug, 'my-orders'] as const,

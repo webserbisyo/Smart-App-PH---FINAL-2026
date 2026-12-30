@@ -16,6 +16,7 @@ import type {
   OwnerBoardAdapter,
   OwnerAsksAdapter,
   OwnerDrawersAdapter,
+  OwnerVouchersAdapter,
   OwnerStockAdapter,
   OwnerSalesAdapter,
   OwnerTeamAdapter,
@@ -42,6 +43,7 @@ export function lazyShopAdapters(load: () => Promise<ShopAdapters>): ShopAdapter
     getStorefrontPreview: async (input) => (await real()).storefront.getStorefrontPreview(input),
     quoteOrder: async (input) => (await real()).storefront.quoteOrder(input),
     placeOrder: async (input) => (await real()).storefront.placeOrder(input),
+    getMyVouchers: async (input) => (await real()).storefront.getMyVouchers(input),
     getOrder: async (input) => (await real()).storefront.getOrder(input),
     listMyOrders: async (input) => (await real()).storefront.listMyOrders(input),
     createProofUploadUrl: async (input) => (await real()).storefront.createProofUploadUrl(input),
@@ -284,6 +286,14 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     lookAtDrawer: async (input) => (await real()).ownerDrawers.lookAtDrawer(input),
     skipDrawer: async (input) => (await real()).ownerDrawers.skipDrawer(input),
   };
+  const ownerVouchers: OwnerVouchersAdapter = {
+    listVouchers: async () => (await real()).ownerVouchers.listVouchers(),
+    listReady: async () => (await real()).ownerVouchers.listReady(),
+    createVoucher: async (input) => (await real()).ownerVouchers.createVoucher(input),
+    changeVoucher: async (input) => (await real()).ownerVouchers.changeVoucher(input),
+    turnVoucher: async (input) => (await real()).ownerVouchers.turnVoucher(input),
+    removeVoucher: async (input) => (await real()).ownerVouchers.removeVoucher(input),
+  };
   const ownerTeam: OwnerTeamAdapter = {
     getTeam: async () => (await real()).ownerTeam.getTeam(),
     addPerson: async (input) => (await real()).ownerTeam.addPerson(input),
@@ -383,6 +393,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     ownerTeam,
     ownerAsks,
     ownerDrawers,
+    ownerVouchers,
     ownerStock,
     ownerSales,
     ownerBoard,
