@@ -2263,6 +2263,7 @@ export const orders = pgTable(
     downpayment: integer(),
     balanceMethod: text('balance_method'),
     returnedAmount: integer('returned_amount').default(0).notNull(),
+    prizeId: uuid('prize_id'),
   },
   (table) => [
     check(
@@ -2409,6 +2410,11 @@ export const orders = pgTable(
       name: 'orders_tenant_id_payment_account_id_fkey',
     }).onDelete('restrict'),
     foreignKey({
+      columns: [table.prizeId, table.tenantId],
+      foreignColumns: [pointPrizes.id, pointPrizes.tenantId],
+      name: 'orders_prize_fk',
+    }),
+    foreignKey({
       columns: [table.tenantId, table.zoneId],
       foreignColumns: [deliveryZones.id, deliveryZones.tenantId],
       name: 'orders_tenant_id_zone_id_fkey',
@@ -2426,6 +2432,9 @@ export const orders = pgTable(
       .using('btree', table.tenantId.asc().nullsLast(), table.placedAt.desc().nullsFirst())
       .where(sql`(offline_flags <> '{}'::text[])`),
     index('orders_payment_account').using('btree', table.paymentAccountId.asc().nullsLast()),
+    index('orders_prize')
+      .using('btree', table.prizeId.asc().nullsLast())
+      .where(sql`(prize_id IS NOT NULL)`),
     index('orders_tenant_day').using(
       'btree',
       table.tenantId.asc().nullsLast(),
@@ -2808,6 +2817,67 @@ export const platformSettings = pgTable(
     ),
     check('platform_settings_price_monthly_check', sql`price_monthly >= 100`),
     check('platform_settings_trial_days_check', sql`(trial_days >= 0) AND (trial_days <= 60)`),
+  ],
+);
+
+export const pointPrizes = pgTable(
+  'point_prizes',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    points: integer().notNull(),
+    kind: text().notNull(),
+    amount: integer(),
+    itemId: uuid('item_id'),
+    variantId: uuid('variant_id'),
+    title: text().notNull(),
+    offAt: timestamp('off_at', { withTimezone: true, mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check('point_prizes_amount_check', sql`(amount >= 1) AND (amount <= 100000000)`),
+    check('point_prizes_discount', sql`(kind = 'discount'::text) = (amount IS NOT NULL)`),
+    check(
+      'point_prizes_item',
+      sql`((item_id IS NULL) = (variant_id IS NULL)) AND
+CASE
+    WHEN ((kind = 'free_item'::text) AND (off_at IS NULL)) THEN (item_id IS NOT NULL)
+    ELSE (item_id IS NULL)
+END`,
+    ),
+    check('point_prizes_kind_check', sql`kind = ANY (ARRAY['discount'::text, 'free_item'::text])`),
+    check('point_prizes_points_check', sql`(points >= 1) AND (points <= 5000)`),
+    check(
+      'point_prizes_title_check',
+      sql`(char_length(title) >= 1) AND (char_length(title) <= 60)`,
+    ),
+    foreignKey({
+      columns: [table.itemId, table.tenantId, table.variantId],
+      foreignColumns: [itemVariants.id, itemVariants.itemId, itemVariants.tenantId],
+      name: 'point_prizes_variant_fk',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.itemId, table.tenantId],
+      foreignColumns: [items.id, items.tenantId],
+      name: 'point_prizes_item_fk',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'point_prizes_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('point_prizes_item')
+      .using('btree', table.itemId.asc().nullsLast())
+      .where(sql`(item_id IS NOT NULL)`),
+    index('point_prizes_variant')
+      .using('btree', table.variantId.asc().nullsLast())
+      .where(sql`(variant_id IS NOT NULL)`),
+    unique('point_prizes_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('point_prizes_points')
+      .using('btree', table.tenantId.asc().nullsLast(), table.points.asc().nullsLast())
+      .where(sql`(off_at IS NULL)`),
   ],
 );
 
@@ -3788,6 +3858,9 @@ export const stampCards = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    unit: text().default('stamp').notNull(),
+    pesosPerPoint: integer('pesos_per_point'),
+    pointsPerStamp: integer('points_per_stamp').default(10).notNull(),
   },
   (table) => [
     check('stamp_cards_check', sql`(max_earned IS NULL) = (period IS NULL)`),
@@ -3808,6 +3881,12 @@ export const stampCards = pgTable(
       'stamp_cards_period_check',
       sql`period = ANY (ARRAY['day'::text, 'week'::text, 'month'::text])`,
     ),
+    check('stamp_cards_pesos_per_point', sql`(pesos_per_point >= 1) AND (pesos_per_point <= 1000)`),
+    check(
+      'stamp_cards_points_per_stamp',
+      sql`(points_per_stamp >= 1) AND (points_per_stamp <= 100)`,
+    ),
+    check('stamp_cards_points', sql`(unit = 'stamp'::text) OR (pesos_per_point IS NOT NULL)`),
     check('stamp_cards_quantity_left_check', sql`quantity_left >= 0`),
     check('stamp_cards_quantity_total_check', sql`quantity_total >= 1`),
     check('stamp_cards_reward_amount_check', sql`reward_amount > 0`),
@@ -3825,6 +3904,7 @@ export const stampCards = pgTable(
       'stamp_cards_status_check',
       sql`status = ANY (ARRAY['off'::text, 'on'::text, 'paused'::text])`,
     ),
+    check('stamp_cards_unit', sql`unit = ANY (ARRAY['stamp'::text, 'point'::text])`),
     check('stamp_cards_welcome_stamps_check', sql`welcome_stamps = ANY (ARRAY[0, 1])`),
     foreignKey({
       columns: [table.rewardItemId, table.rewardVariantId, table.tenantId],
@@ -3871,6 +3951,7 @@ export const stampEntries = pgTable(
       .defaultNow()
       .notNull(),
     staffId: uuid('staff_id'),
+    unit: text().default('stamp').notNull(),
   },
   (table) => [
     check(
@@ -3898,11 +3979,15 @@ export const stampEntries = pgTable(
     ),
     check(
       'stamp_entries_delta_check',
-      sql`((delta >= '-50'::integer) AND (delta <= 50)) AND (delta <> 0)`,
+      sql`(delta <> 0) AND
+CASE
+    WHEN ((unit = 'stamp'::text) AND (kind <> 'converted'::text)) THEN ((delta >= '-50'::integer) AND (delta <= 50))
+    ELSE ((delta >= '-10000000'::integer) AND (delta <= 10000000))
+END`,
     ),
     check(
       'stamp_entries_kind_check',
-      sql`kind = ANY (ARRAY['welcome'::text, 'earned'::text, 'used'::text, 'claimed'::text, 'returned'::text, 'reversed'::text, 'given'::text, 'removed'::text, 'undone'::text])`,
+      sql`kind = ANY (ARRAY['welcome'::text, 'earned'::text, 'used'::text, 'claimed'::text, 'returned'::text, 'reversed'::text, 'given'::text, 'removed'::text, 'undone'::text, 'converted'::text])`,
     ),
     check('stamp_entries_one_actor', sql`num_nonnulls(by_user_id, staff_id) <= 1`),
     check(
@@ -3913,6 +3998,7 @@ export const stampEntries = pgTable(
       'stamp_entries_reason_category_check',
       sql`reason_category = ANY (ARRAY['counter_purchase'::text, 'correction'::text, 'goodwill'::text, 'other'::text])`,
     ),
+    check('stamp_entries_unit', sql`unit = ANY (ARRAY['stamp'::text, 'point'::text])`),
     foreignKey({
       columns: [table.byUserId],
       foreignColumns: [authUsers.id],
@@ -3975,7 +4061,7 @@ export const stampEntries = pgTable(
       .where(sql`(kind = 'earned'::text)`),
     uniqueIndex('stamp_entries_reversed')
       .using('btree', table.orderId.asc().nullsLast())
-      .where(sql`(kind = 'reversed'::text)`),
+      .where(sql`((kind = 'reversed'::text) AND (unit = 'stamp'::text))`),
     uniqueIndex('stamp_entries_undoes')
       .using('btree', table.undoesId.asc().nullsLast())
       .where(sql`(undoes_id IS NOT NULL)`),
