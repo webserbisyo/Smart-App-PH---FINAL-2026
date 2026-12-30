@@ -92,13 +92,18 @@ function ReceiptForm({ settings }: { settings: ReceiptSettings }) {
   const save = useSaveReceipt();
   const section = useSectionSave(W.title);
   const set = (patch: Partial<ReceiptLook>) => setDraft((d) => ({ ...d, ...patch }));
+
   // Served by names a staff member: only Pro has staff, so Starter does not see the switch (T256).
   const { pro } = useIsPro();
-
   const sample = React.useMemo(() => sampleReceipt(items ?? [], goal, unit), [items, goal, unit]);
   const doc = React.useMemo(
-    () => receiptDoc({ ...facts, ...sample, settings: { ...settings, look: draft } }),
-    [facts, sample, settings, draft],
+    () =>
+      receiptDoc({
+        ...facts,
+        ...sample,
+        settings: { ...settings, look: { ...draft, served: pro && draft.served } },
+      }),
+    [facts, sample, settings, draft, pro],
   );
   const link: Readonly<Record<ReceiptQr, string | null>> = {
     app: facts.shopUrl,
