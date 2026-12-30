@@ -63,7 +63,7 @@ export function PageTabs({
     void document.fonts.ready.then(center);
   }, [active, bar]);
   return (
-    <Tabs value={active} className={cn('min-w-0', fill ? 'w-full' : 'md:shrink-0')}>
+    <Tabs value={active} className={cn('min-w-0', fill && 'w-full')}>
       {/* The edge fades where more tabs hide. */}
       <Scroller ref={bar} orientation="horizontal" hideScrollbar size={28} className="rounded-xl">
         <TabBar
@@ -119,7 +119,9 @@ export function PageHead({ title, tabs, tabsLabel, fillTabs, actions }: PageHead
             <PageTabs tabs={tabs} label={tabsLabel ?? title} fill={fillTabs === true} />
           ) : null}
           {actions ? (
-            <div className="flex items-center justify-end gap-2 md:ml-auto">{actions}</div>
+            <div className="flex items-center justify-end gap-2 md:ml-auto md:shrink-0">
+              {actions}
+            </div>
           ) : null}
         </PageBar>
       ) : null}

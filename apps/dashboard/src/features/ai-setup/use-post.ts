@@ -267,9 +267,10 @@ export function useSetupPost(api: DraftApi) {
     },
   });
 
-  const post = async (parts: readonly Part[]) => {
+  /** Yes when everything went in; else the run stays, finished, with what failed and why. */
+  const post = async (parts: readonly Part[]): Promise<boolean> => {
     const { draft } = api;
-    if (!draft || !ready) return;
+    if (!draft || !ready) return false;
     const jobs = parts.flatMap((part) =>
       part === 'menu' ? menuJobs(draft) : [partJob(part, draft)],
     );
@@ -283,7 +284,10 @@ export function useSetupPost(api: DraftApi) {
         failed.push({ name: job.name, why: errorWords(errorCodeOf(err)) });
       }
     }
+    // The caller closes a good run together with its window, so neither flashes.
+    if (failed.length === 0) return true;
     setRun({ done: jobs.length, all: jobs.length, now: '', failed, finished: true });
+    return false;
   };
 
   /** The parts Post all sends: something was read, it is not in the shop yet, and nobody left it out. */

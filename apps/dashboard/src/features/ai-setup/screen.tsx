@@ -131,23 +131,18 @@ function Check({
         isPartEmpty(draft.reading, p),
     );
 
+  // A run that went well closes itself; one with problems stays open and names them.
+  const send = async (parts: readonly Part[]) => {
+    setAsking((now) => now ?? []);
+    if (!(await poster.post(parts))) return;
+    poster.close();
+    setAsking(null);
+    notify({ title: W.part.posted, tone: 'success' });
+  };
   const postOne = (p: Part) => {
     if (p === 'menu') setAsking(['menu']);
-    else void poster.post([p]);
+    else void send([p]);
   };
-
-  // A run that went well closes itself; one with problems stays and names them.
-  const { run } = poster;
-  const [seen, setSeen] = React.useState(run);
-  if (run !== seen) {
-    setSeen(run);
-    if (run && !run.finished) setAsking((now) => now ?? []);
-    if (run?.finished && run.failed.length === 0) {
-      setAsking(null);
-      poster.close();
-      notify({ title: W.part.posted, tone: 'success' });
-    }
-  }
 
   const tabs = TABS.map((id) => {
     const Icon = id === 'pay' ? LockIcon : PART_ICONS[id];
@@ -278,6 +273,7 @@ function Check({
         parts={asking}
         draft={draft}
         poster={poster}
+        onPost={(parts) => void send(parts)}
         onClose={() => {
           setAsking(null);
           poster.close();

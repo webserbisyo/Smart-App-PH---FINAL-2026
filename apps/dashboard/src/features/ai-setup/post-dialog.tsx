@@ -24,12 +24,14 @@ export function PostDialog({
   parts,
   draft,
   poster,
+  onPost,
   onClose,
 }: {
   // null while closed.
   parts: readonly Part[] | null;
   draft: SetupDraft;
   poster: SetupPost;
+  onPost: (parts: readonly Part[]) => void;
   onClose: () => void;
 }) {
   const { run } = poster;
@@ -75,7 +77,7 @@ export function PostDialog({
           </Button>
         </div>
       ) : parts ? (
-        <Summary parts={parts} draft={draft} poster={poster} onClose={onClose} />
+        <Summary parts={parts} draft={draft} poster={poster} onPost={onPost} onClose={onClose} />
       ) : null}
     </ResponsiveDialog>
   );
@@ -85,11 +87,13 @@ function Summary({
   parts,
   draft,
   poster,
+  onPost,
   onClose,
 }: {
   parts: readonly Part[];
   draft: SetupDraft;
   poster: SetupPost;
+  onPost: (parts: readonly Part[]) => void;
   onClose: () => void;
 }) {
   const menu = parts.includes('menu') ? poster.planMenu(draft) : null;
@@ -135,7 +139,7 @@ function Summary({
         <Button variant="outline" className="h-12 md:h-10" onClick={onClose}>
           {aiSetupWords.reading.cancel}
         </Button>
-        <Button className="h-12 font-bold md:h-10" onClick={() => void poster.post(parts)}>
+        <Button className="h-12 font-bold md:h-10" onClick={() => onPost(parts)}>
           <SendIcon aria-hidden="true" />
           {P.go}
         </Button>
