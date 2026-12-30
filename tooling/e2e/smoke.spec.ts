@@ -892,8 +892,14 @@ test.describe('pull to refresh (R46)', () => {
       cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const main = page.locator('main');
 
-    await drag({ x: 195, y: 300 }, { x: 195, y: 360 });
-    await expect(main).toHaveAttribute('data-pull', 'pulling');
+    // A quiet network does not mean the page listens yet: on a busy machine React wires the pull up later, and
+    // a finger that was already down is never heard. So an unheard first pull lifts the finger and tries again.
+    await expect(async () => {
+      await drag({ x: 195, y: 300 }, { x: 195, y: 360 });
+      const heard = await main.getAttribute('data-pull');
+      if (heard === null) await release();
+      expect(heard).toBe('pulling');
+    }).toPass({ timeout: 15_000 });
     await release();
     await expect(main).toHaveAttribute('data-pull', 'settling');
     await expect(main).not.toHaveAttribute('data-pull');
