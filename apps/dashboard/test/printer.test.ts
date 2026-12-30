@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrintDoc } from '../src/app/print/print-doc';
 import { print, wordsOf } from './pretend-printer';
 
@@ -59,6 +59,9 @@ async function openPage() {
   vi.resetModules();
   return import('../src/app/print/printer');
 }
+
+// The first load reads every file the page uses, which takes seconds on a busy machine: it is no part of any test.
+beforeAll(openPage, 60_000);
 
 beforeEach(() => {
   port = new Port();
