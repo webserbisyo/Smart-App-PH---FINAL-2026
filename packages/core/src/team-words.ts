@@ -102,8 +102,8 @@ export const teamWords = {
     tablet: 'On the shop’s tablet',
     tabletLine: (name: string) => `Tap ${name}’s face, then type this PIN.`,
     phone: (name: string) => `On ${name}’s own phone`,
-    phoneLine: 'Scan this with the phone’s camera. It works once, for 15 minutes.',
-    phoneButton: 'Show a QR for their phone',
+    phoneLine: 'Scan the QR with the phone’s camera, or copy the link and send it.',
+    phoneButton: 'Show the QR and link',
     noTablet: 'No shop tablet yet. Open Devices to set one up.',
     done: 'Done',
     once: 'You will not see this PIN again.',
@@ -173,7 +173,7 @@ export const teamWords = {
     neverSeen: 'Not opened yet',
     usedBy: (name: string) => `${name} is on it`,
     locked: 'Locked',
-    waiting: (when: string) => `Waiting for the QR to be scanned, until ${when}`,
+    waiting: (when: string) => `Waiting for the link to be opened, until ${when}`,
     logOut: 'Log out',
     logOutConfirm: {
       title: (name: string) => `Log out ${name}?`,
@@ -191,7 +191,9 @@ export const teamWords = {
     names: ['Counter tablet', 'Laptop'],
     hereButton: 'Use this device',
     otherButton: 'Show the QR',
-    qrLine: (until: string) => `Works once, until ${until}.`,
+    qrLine: (until: string) => `Works until ${until}, or until someone logs in with it.`,
+    qrLineOwn: (name: string, until: string) =>
+      `Works until ${until}, or until ${name} logs in. Send it to ${name} only.`,
     copy: 'Copy link',
     copied: 'Link copied',
     needPerson: 'Add a person or set your own PIN first, so someone can log in.',
@@ -280,7 +282,13 @@ export const doorWords = {
   link: {
     opening: 'Opening the shop',
     endedTitle: 'This link is over',
-    endedBody: 'It works once, for 15 minutes. Ask the owner to show a new one.',
+    endedBody:
+      'Someone already logged in with it, or its time ran out. Ask the owner for a new one.',
+    // The link opened inside Messenger or Facebook, whose browser forgets the login.
+    inApp:
+      'Your login can get lost inside another app. Copy the link and open it in Safari or Chrome.',
+    inAppCopy: 'Copy link',
+    inAppStay: 'Open it here anyway',
     login: 'Go to log in',
     home: 'Go to your shop',
     failed: 'Can’t open this link',

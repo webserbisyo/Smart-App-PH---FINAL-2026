@@ -58,7 +58,7 @@ const DeviceRowSchema = z.array(
     staff_id: z.string().nullable(),
     used_by: z.string().nullable(),
     last_seen_at: z.string().nullable(),
-    link_expires_at: z.string().nullable(),
+    waiting_until: z.string().nullable(),
   }),
 );
 
@@ -307,16 +307,21 @@ export class TeamService {
     });
   }
 
-  /** Devices that can open, and links nobody opened yet. */
+  /** Devices that can open, and links nobody logged in with yet: one a person, the newest. */
   private async shopDevices(people: readonly TeamPerson[]): Promise<TeamDevice[]> {
     const result = await this.db.tx.execute(sql`
-      select d.id, d.kind, d.name, d.staff_id, d.last_seen_at, d.link_expires_at,
+      select d.id, d.kind, d.name, d.staff_id, d.last_seen_at,
+        case when d.token_hash is null then d.link_expires_at end as waiting_until,
         (select n.staff_id from public.staff_sessions n
           where n.device_id = d.id and n.ended_at is null and n.kind = 'in' and n.expires_at > now()
             and n.used_at > now() - make_interval(mins => ${ON_NOW_MINUTES})) as used_by
       from public.shop_devices d
       where d.tenant_id = ${this.db.shopId}::uuid and d.revoked_at is null
-        and (d.link_expires_at is null or d.link_expires_at > now())
+        and (d.link_hash is null or d.token_hash is not null or d.link_expires_at > now())
+        and not (d.kind = 'own' and d.link_hash is not null and exists (
+          select 1 from public.shop_devices l
+          where l.staff_id = d.staff_id and l.link_hash is not null and l.revoked_at is null
+            and l.link_expires_at > now() and (l.created_at, l.id) > (d.created_at, d.id)))
       order by d.kind = 'own', d.created_at, d.id`);
     return DeviceRowSchema.parse(result.rows).map((d) => ({
       id: d.id,
@@ -325,7 +330,7 @@ export class TeamService {
       staffId: d.staff_id,
       usedBy: d.used_by,
       lastSeenAt: isoOf(d.last_seen_at),
-      waitingUntil: isoOf(d.link_expires_at),
+      waitingUntil: isoOf(d.waiting_until),
     }));
   }
 

@@ -140,5 +140,6 @@ function PhoneQr({ person }: { person: TeamPerson }) {
         <Spinner className="size-6" />
       </div>
     );
-  return <DeviceQr made={made} label={W.firstPin.phone(callName(person.name, []))} />;
+  const name = callName(person.name, []);
+  return <DeviceQr made={made} label={W.firstPin.phone(name)} person={name} />;
 }

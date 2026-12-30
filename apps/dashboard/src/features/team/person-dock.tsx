@@ -234,7 +234,7 @@ function PhoneCard({
 }
 
 function phoneLine(phone: TeamDevice, now: Date): string {
-  if (phone.waitingUntil) return W.device.waiting(formatClock(phone.waitingUntil));
+  if (phone.waitingUntil) return W.device.waiting(dayInLine(phone.waitingUntil, now));
   return phone.lastSeenAt ? W.device.seen(dayInLine(phone.lastSeenAt, now)) : W.device.neverSeen;
 }
 

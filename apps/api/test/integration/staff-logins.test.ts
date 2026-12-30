@@ -380,7 +380,7 @@ describe('staff logins (T227)', () => {
     ]);
   });
 
-  it('a link lets one phone in, once, and it opens only for its person', async () => {
+  it('a link lets one phone in until its person logs in, and opens only for them (T242)', async () => {
     const shop = await proShop('staff-link');
     const [jen, marco] = [await add(shop, JEN), await add(shop, MARCO)];
     const make = async (staffId: string) =>
@@ -397,13 +397,13 @@ describe('staff logins (T227)', () => {
     expect(link.device).toMatchObject({ name: 'Jen’s phone', staffId: jen.person.id });
     expect((await team(shop)).devices.map((d) => d.id)).toEqual([link.device.id]);
 
-    // The newer link replaced the older one, and two phones that scan it at once get in once.
+    // Both links work and Team shows one phone. Opened again (Messenger first, then Chrome), the last browser has it.
     const open = (agent: Agent, code: string) => agent.post('/staff/link').send({ code });
-    expect((await open(phone(app), old.code).expect(410)).body.code).toBe('link_ended');
-    const [one, two] = [phone(app), phone(app)];
-    const both = await Promise.all([open(one, link.code), open(two, link.code)]);
-    expect(both.map((r) => r.status).toSorted()).toEqual([200, 410]);
-    const mine = both[0]?.status === 200 ? one : two;
+    await open(phone(app), old.code).expect(200);
+    const [chat, mine] = [phone(app), phone(app)];
+    await open(chat, link.code).expect(200);
+    await open(mine, link.code).expect(200);
+    expect(await doorOf(chat)).toEqual({ state: 'none', unlinked: true });
     const door = await doorOf(mine);
     if (door.state !== 'locked') throw new Error(door.state);
     expect(door.device).toEqual({ kind: 'own', name: 'Jen’s phone' });
@@ -411,6 +411,16 @@ describe('staff logins (T227)', () => {
     await type(mine, marco.person.id, marco.pin).expect(401);
     await firstLogin(mine, jen);
     await mine.get('/owner/orders?open=true').expect(200);
+    // Jen is in: neither link opens anything any more, and Jen's phone stays.
+    for (const { code } of [old, link])
+      expect((await open(phone(app), code).expect(410)).body.code).toBe('link_ended');
+    expect((await team(shop)).devices.map((d) => d.id)).toEqual([link.device.id]);
+    await mine.get('/owner/orders?open=true').expect(200);
+
+    // Stopped by the owner, a person's links all stop.
+    const [first, second] = [await make(marco.person.id), await make(marco.person.id)];
+    await shop.agent.post(`/owner/team/devices/${second.device.id}/unlink`).expect(200);
+    await open(phone(app), first.code).expect(410);
 
     const late = await make(marco.person.id);
     await change(

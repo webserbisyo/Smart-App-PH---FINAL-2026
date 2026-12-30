@@ -10,8 +10,14 @@ export const STAFF_PIN_LENGTH = 4;
 /** The first PIN, handed over by the owner, works for a day and only opens "pick your own PIN". */
 export const FIRST_PIN_HOURS = 24;
 
-/** A link or QR that lets one phone or tablet in, once. */
-export const DEVICE_LINK_MINUTES = 15;
+/**
+ * How long a link or QR lets a device in, until someone logs in on it (T242). A tablet is scanned on the spot; a
+ * person's own phone gets it by chat, so it lasts as long as their first PIN.
+ */
+export const DEVICE_LINK_MINUTES: Readonly<Record<ShopDeviceKind, number>> = {
+  shared: 15,
+  own: FIRST_PIN_HOURS * 60,
+};
 
 /** The screen locks after this long without a tap. */
 export const LOCK_AFTER_MINUTES: Readonly<Record<ShopDeviceKind, number>> = { shared: 2, own: 30 };

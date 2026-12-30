@@ -75,7 +75,7 @@ export function FirstPinView({
           </span>
         </div>
         {phone ? (
-          <DeviceQr made={phone} label={W.phone(name)} />
+          <DeviceQr made={phone} label={W.phone(name)} person={name} />
         ) : (
           <Button
             variant="outline"
