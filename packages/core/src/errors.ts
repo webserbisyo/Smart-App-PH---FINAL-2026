@@ -93,6 +93,10 @@ export const ErrorCode = [
   'draft_conflict',
   // Sign-up, going live and Super Admin (T88 to T91)
   'setup_incomplete',
+  // Set up with AI (T254): no key on the server yet, today's free reads are used up, or nothing could be read.
+  'ai_not_set',
+  'ai_busy',
+  'ai_unreadable',
   'support_locked',
   // Help mode moved to another shop in another tab (T134, audit M3).
   'support_moved',

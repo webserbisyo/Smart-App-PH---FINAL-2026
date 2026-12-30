@@ -167,3 +167,7 @@ export * from './rules/push-read.js';
 export * from './share-words.js';
 export * from './news-remove-words.js';
 export * from './allow-words.js';
+export * from './schemas/ai-setup.js';
+export * from './rules/ai-setup.js';
+export * from './ai-setup-words.js';
+export { sampleReading } from './demo/ai-reading.js';

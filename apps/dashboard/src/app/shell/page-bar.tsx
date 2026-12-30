@@ -53,7 +53,7 @@ export function PageTabs({
   React.useEffect(() => {
     const center = () => {
       const box = bar.current;
-      const open = box?.querySelector('[aria-current=page]');
+      const open = box?.querySelector('[data-active]');
       if (!box || !open) return;
       const a = box.getBoundingClientRect();
       const b = open.getBoundingClientRect();

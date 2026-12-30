@@ -5,15 +5,11 @@ import {
   catalogWords,
   errorWords,
   guessIconKey,
-  ICON_KEYS,
   IconKeyEnum,
-  iconPath,
-  searchIcons,
   vocab,
   type Category,
   type CategoryIcon as CategoryIconType,
   type CategoryIconStyle,
-  type IconKey,
 } from '@smartapp/core';
 import {
   useSaveCategory,
@@ -45,11 +41,10 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { useShop } from '@/app/shop';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { Notice } from '@/app/notice';
-import { SearchField } from '@/app/search-field';
 import { env } from '@/app/env';
 import { DeleteCategoryDialog } from './delete-category-dialog.js';
+import { IconGrid } from './icon-grid.js';
 import { shopIconStyle } from './icon-style.js';
-import { cn } from 'cn';
 
 export interface CategorySheetProps {
   open: boolean;
@@ -63,8 +58,6 @@ export interface CategorySheetProps {
 
 type IconTab = 'icons' | 'emoji' | 'upload';
 const ICON_TABS: readonly IconTab[] = ['icons', 'emoji', 'upload'];
-const SUGGESTED_COUNT = 12;
-const SEARCH_LIMIT = 36;
 
 // Category form: one dialog on desktop, one bottom drawer on phone, with the icon picker inside it
 // (decision T42: no second dialog on top of the first).
@@ -311,95 +304,6 @@ function CategoryForm({
         onDeleted={onClose}
       />
     </form>
-  );
-}
-
-function IconGrid({
-  selected,
-  iconStyle: style,
-  suggestions,
-  onPick,
-}: {
-  selected: IconKey | null;
-  iconStyle: CategoryIconStyle;
-  suggestions: readonly IconKey[];
-  onPick: (key: IconKey) => void;
-}) {
-  const [query, setQuery] = React.useState('');
-  const [showAll, setShowAll] = React.useState(false);
-  const trimmed = query.trim();
-
-  const keys = React.useMemo((): readonly IconKey[] => {
-    if (trimmed) return searchIcons(trimmed).slice(0, SEARCH_LIMIT);
-    if (showAll) return ICON_KEYS;
-    // The picked icon stays in view even when it is not one of the suggestions.
-    const first =
-      selected && selected !== 'other' && !suggestions.includes(selected) ? [selected] : [];
-    return [...first, ...suggestions].slice(0, SUGGESTED_COUNT);
-  }, [trimmed, showAll, selected, suggestions]);
-
-  const origin = env.VITE_STOREFRONT_URL.replace(/\/+$/, '');
-
-  return (
-    <div className="space-y-2.5">
-      <SearchField
-        value={query}
-        onChange={setQuery}
-        ariaLabel={catalogWords.iconSearchPlaceholder}
-        placeholder={catalogWords.iconSearchPlaceholder}
-        clearLabel={catalogWords.clearSearch}
-      />
-
-      {keys.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-          {catalogWords.iconNoMatch}
-        </p>
-      ) : (
-        // The installed Toggle Group: one pick, arrow keys move between icons (decision T43).
-        <ToggleGroup
-          value={selected ? [selected] : []}
-          onValueChange={(value) => {
-            const next = IconKeyEnum.safeParse(value[0]);
-            if (next.success) onPick(next.data);
-          }}
-          aria-label={catalogWords.categoryIconLabel}
-          spacing={0}
-          className={cn(
-            'grid w-full grid-cols-6 gap-1.5 sm:grid-cols-8',
-            (showAll || trimmed) &&
-              'max-h-64 overflow-y-auto rounded-xl border border-border/60 bg-muted/20 p-1.5',
-          )}
-        >
-          {keys.map((key) => (
-            <ToggleGroupItem
-              key={key}
-              value={key}
-              aria-label={catalogWords.selectIconAria(key.replaceAll('_', ' '))}
-              title={key.replaceAll('_', ' ')}
-              className="aspect-square h-auto min-h-11 rounded-xl border border-border/50 bg-card p-1.5 hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:ring-2 aria-pressed:ring-primary/30"
-            >
-              <img
-                src={`${origin}${iconPath({ kind: 'fluent', key, style }, style)}`}
-                alt=""
-                className="size-7 object-contain"
-                loading="lazy"
-              />
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
-
-      {!trimmed ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-11 w-full text-primary md:h-9"
-          onClick={() => setShowAll((v) => !v)}
-        >
-          {showAll ? catalogWords.iconShowFewer : catalogWords.iconShowAll}
-        </Button>
-      ) : null}
-    </div>
   );
 }
 

@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 import {
   adminDeskWords,
+  aiSetupWords,
   adminWords,
   membersWords,
   newOrderWords,
@@ -27,6 +28,7 @@ import { HomeSearchSchema } from '../features/home/search.js';
 // Insights is hidden for launch (decision T69); its screen stays for later.
 // import { InsightsScreen } from '../features/insights/screens/insights.js';
 import { InsightsSearchSchema } from '../features/insights/tabs.js';
+import { SetupAiSearchSchema } from '../features/ai-setup/search.js';
 import { MessagesSearchSchema } from '../features/messages/search.js';
 import { NewsComposeSearchSchema } from '../features/members/news-search.js';
 import { MembersSearchSchema } from '../features/members/search.js';
@@ -562,6 +564,14 @@ const orderRoute = createRoute({
 });
 
 // Messages (T192): the page draws the list and the open chat itself, so its child only holds the address.
+// Set up with AI (T254): only while the founder helps the shop; the screen says Not found to anyone else.
+const setupAiRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/setup-ai',
+  validateSearch: SetupAiSearchSchema,
+  component: lazyPage(() => import('../features/ai-setup/screen.js'), 'SetupAiScreen'),
+  staticData: fromYourShop(() => aiSetupWords.title),
+});
 const messagesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/messages',
@@ -926,6 +936,7 @@ const baseRoutes = [
     editOrderRoute,
     orderRoute,
     messagesRoute.addChildren([messageRoute]),
+    setupAiRoute,
     salesRoute,
     salesItemsRoute,
     salesTeamRoute,

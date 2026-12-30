@@ -150,6 +150,8 @@ import {
   freePrice,
   NO_PHONE_YET,
   ownerVoucher,
+  AiReadingSchema,
+  sampleReading,
 } from '@smartapp/core';
 import { ApiRequestError } from '../api-client';
 import { currentMockOwner, mockOwnerAuth } from './owner-auth';
@@ -3112,6 +3114,18 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       }),
   };
 
+  const ownerAiSetup: DataAdapters['ownerAiSetup'] = {
+    readSetup: async () => {
+      const slug = await resolveOwnerShopSlug();
+      return run('orders', () => {
+        // Only the founder helping a shop reads with AI (T254), as the API refuses everyone else.
+        if (!helping()) fail('not_allowed', 403);
+        const s = requireShop(slug);
+        return AiReadingSchema.parse(sampleReading(s.shop.storefront.info.kind));
+      });
+    },
+  };
+
   const ownerSamples: DataAdapters['ownerSamples'] = {
     applySamplePack: ({ slug, packSlug }) =>
       run('orders', () => {
@@ -4232,6 +4246,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     customerAuth,
     ownerOrders,
     ownerSamples,
+    ownerAiSetup,
     ownerOffline,
     ownerCatalog,
     uploads,

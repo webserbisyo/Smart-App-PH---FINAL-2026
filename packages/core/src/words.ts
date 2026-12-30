@@ -3222,6 +3222,9 @@ export const planEmailWords = {
     subject: (date: string) => `Smart App PH daily summary, ${date}`,
     line: (parts: {
       live: number;
+      // T253: shops waiting for your yes, and chats where the owner wrote last.
+      asked: number;
+      unread: number;
       toCheck: number;
       sent: number;
       failed: number;
@@ -3243,6 +3246,16 @@ export const planEmailWords = {
         ...(parts.oldChecks > 0
           ? [
               `${parts.oldChecks} ${parts.oldChecks === 1 ? 'payment has' : 'payments have'} waited over a day. Check them in Super Admin › Payments.`,
+            ]
+          : []),
+        ...(parts.asked > 0
+          ? [
+              `${parts.asked} ${parts.asked === 1 ? 'shop asked' : 'shops asked'} to go live. Approve in Super Admin › Today.`,
+            ]
+          : []),
+        ...(parts.unread > 0
+          ? [
+              `${parts.unread} ${parts.unread === 1 ? 'chat waits' : 'chats wait'} for your reply in Super Admin › Messages.`,
             ]
           : []),
         `Live shops: ${parts.live}`,
@@ -3341,6 +3354,13 @@ export const founderEmailWords = {
   deleteNext:
     'Reply to them, offer a data export first, then close the shop in Super Admin › Shops.',
   open: 'Open the shop in Super Admin',
+  // T253: a shop waits for an answer.
+  goLiveSubject: (shop: string) => `${shop} asked to go live`,
+  goLiveLine: (shop: string) =>
+    `${shop} finished its setup and asked to go live. Look, then approve it.`,
+  noteSubject: (shop: string) => `New message from ${shop}`,
+  noteLine: (shop: string, text: string) => `${shop} wrote: ${text}`,
+  photoLine: (shop: string) => `${shop} sent a photo in the Billing chat.`,
   // T134 (audit S10): where owners send plan money changed in Setup.
   payToSubject: 'Where owners pay you was changed',
   payToLine: (before: string, after: string) =>

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  founderEmailWords,
   metaEventId,
   planAmount,
   planBackFrom,
@@ -28,6 +29,7 @@ import type { CallerUser } from '../auth/caller.js';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { EmailOutbox } from '../email/email-outbox.service.js';
+import { FounderAlert } from '../email/founder-alert.js';
 import { MediaService } from '../media/media.service.js';
 import { PlanReader, type PlanBookRow } from './plan-reader.js';
 import { TrackWriter } from './track-writer.js';
@@ -73,6 +75,7 @@ export class OwnerPlanService {
     @Inject(Db) private readonly db: Db,
     @Inject(PlanReader) private readonly reader: PlanReader,
     @Inject(MediaService) private readonly media: MediaService,
+    @Inject(FounderAlert) private readonly founder: FounderAlert,
     @Inject(TrackWriter) private readonly track: TrackWriter,
     @Inject(EmailOutbox) private readonly email: EmailOutbox,
     @Inject(ConfigService) config: ConfigService,
@@ -239,6 +242,7 @@ export class OwnerPlanService {
     await this.db.tx.execute(sql`
       insert into public.billing_messages (tenant_id, "from", kind, text)
       values (${shopId}::uuid, 'owner', 'note', ${input.text})`);
+    await this.tellFounder(shopId, input.text);
     return this.planOf(shopId);
   }
 
@@ -249,7 +253,36 @@ export class OwnerPlanService {
     await this.db.tx.execute(sql`
       insert into public.billing_messages (tenant_id, "from", kind, photo_media_id, reference)
       values (${shopId}::uuid, 'owner', 'photo', ${file.id}::uuid, ${input.reference ?? null})`);
+    await this.tellFounder(shopId, null);
     return this.planOf(shopId);
+  }
+
+  /**
+   * The founder hears about an owner's message at once (T253), one email for a few in a row: none while another
+   * one from the last hour still waits for a reply. A sample shop sends none.
+   */
+  private async tellFounder(shopId: string, text: string | null): Promise<void> {
+    const result = await this.db.tx.execute(sql`
+      select t.name, t.is_demo,
+        (select count(*) from public.billing_messages m
+          where m.tenant_id = t.id and m."from" = 'owner' and m.created_at > now() - interval '1 hour'
+            and m.created_at > coalesce((select max(f.created_at) from public.billing_messages f
+              where f.tenant_id = t.id and f."from" <> 'owner'), '-infinity')) as waiting
+      from public.tenants t where t.id = ${shopId}::uuid`);
+    const [shop] = z
+      .array(z.object({ name: z.string(), is_demo: z.boolean(), waiting: z.coerce.number() }))
+      .parse(result.rows);
+    // The one just saved counts itself.
+    if (!shop || shop.is_demo || shop.waiting > 1 || this.db.helping !== null) return;
+    const w = founderEmailWords;
+    this.founder.tell(
+      {
+        subject: w.noteSubject(shop.name),
+        line: text === null ? w.photoLine(shop.name) : w.noteLine(shop.name, text),
+        path: `/admin/messages/${shopId}`,
+      },
+      `smartapp-note-${shopId}-${Date.now()}`,
+    );
   }
 
   /** The owner read our lines. Help mode never marks them: the founder is not the owner. */

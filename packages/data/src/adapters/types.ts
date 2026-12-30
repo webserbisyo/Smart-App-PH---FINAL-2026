@@ -1,6 +1,8 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  AiReading,
+  ReadSetupInput,
   ActivityGroup,
   ActivityPage,
   ActivityToday,
@@ -443,6 +445,11 @@ export interface OwnerSamplesAdapter {
   clearSamples(input: { slug: string }): Promise<PublicShop>;
 }
 
+// Set up with AI (T254): reads photos, PDFs and text into a draft. Help mode only; it saves nothing.
+export interface OwnerAiSetupAdapter {
+  readSetup(input: ReadSetupInput): Promise<AiReading>;
+}
+
 export interface OwnerCatalogAdapter {
   listCategories(): Promise<Category[]>;
   saveCategory(input: CategoryDraft): Promise<Category>;
@@ -802,6 +809,7 @@ export interface DataAdapters {
   customerAuth: CustomerAuthAdapter;
   ownerOrders: OwnerOrdersAdapter;
   ownerSamples: OwnerSamplesAdapter;
+  ownerAiSetup: OwnerAiSetupAdapter;
   ownerOffline: OwnerOfflineAdapter;
   ownerCatalog: OwnerCatalogAdapter;
   uploads: UploadsAdapter;

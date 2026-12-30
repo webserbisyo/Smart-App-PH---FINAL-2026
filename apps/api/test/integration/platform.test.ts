@@ -248,7 +248,14 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
       true,
     );
 
+    // Set up with AI (T254): only here. The owner's own login does not have the page, and this run has no key.
+    const menu = { text: 'Tapsilog 99', files: [] };
+    await owner.agent.post('/owner/ai-setup/read').send(menu).expect(404);
+    const unread = await adminAgent.post('/owner/ai-setup/read').send(menu).expect(503);
+    expect(unread.body).toMatchObject({ code: 'ai_not_set' });
+
     await adminAgent.post('/admin/support/end').send({}).expect(200);
+    await adminAgent.post('/owner/ai-setup/read').send(menu).expect(404);
     // The founder has no shop of their own: help ended, the owner's pages are Not found again.
     await adminAgent.get('/owner/plan').expect(404);
   });
