@@ -298,9 +298,10 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T235 Pro step 9: stock counts. Menu › Stock (how many are left, how long they last, what to buy), sold out by itself at zero, "Only 3 left" for customers, the count at the counter, the kitchen and the order window; one migration, two tables (needs a yes)
 - [x] T236 Offline sales checked against every Pro part (staff logins, kitchen, asks, discounts, drawer, sales, receipt, stock, going back to Starter); a late sale goes in the drawer it was sold in, and closing a drawer warns about sales not sent yet; no migration
 - [x] T237 Back online after a lost connection (founder's iPhone test): broken pages open by themselves, Home's chart is kept on the phone, waiting sales send at once, Devices says Ready, a sale over the limit is refused before Save
-- [ ] T238 The 6 sample shops on live: the copy is built and tested on two local databases; the founder runs it
+- [x] T238 The 6 sample shops on live: the copy is built and tested on two local databases; the founder ran it on 2026-12-30 (all 12 pages open)
 
 ### 5.3 First paying shop
 
+- [x] T239 Fresh sample data: one GitHub button gives the 6 sample shops a new day (about 160 orders each), for filming
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)
