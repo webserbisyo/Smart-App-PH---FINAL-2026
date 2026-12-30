@@ -9,14 +9,14 @@ const READ_LIMIT = { default: { limit: 6, ttl: 60_000 } };
 
 /**
  * api.md "Set up with AI" (T254). Reading takes up to a minute, so no transaction is held open for it: the
- * service checks the caller itself, in a short one.
+ * service checks the founder and the help session itself, in a short one.
  */
 @Controller('owner/ai-setup')
 export class AiSetupController {
   constructor(@Inject(AiSetupService) private readonly setup: AiSetupService) {}
 
   @Post('read')
-  @Can('menu:manage')
+  @Can('platform:admin')
   @NoTransaction()
   @Throttle(READ_LIMIT)
   @HttpCode(200)
