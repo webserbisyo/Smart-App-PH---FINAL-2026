@@ -8,6 +8,7 @@ import {
   CheckIcon,
   EyeIcon,
   EyeOffIcon,
+  WifiOffIcon,
 } from 'lucide-react';
 import {
   activityWords,
@@ -37,6 +38,7 @@ import { ActorFace, useActorName } from '@/app/activity/activity-row';
 import { DrawerResult } from '@/app/drawers/drawer-result';
 import { dayInText, dayText, whoseDrawer } from '@/app/drawers/drawer-text';
 import { LookButton, useMayLook } from '@/app/drawers/look-button';
+import { Notice } from '@/app/notice';
 import { PageError } from '@/app/page-state';
 import { useSupport } from '@/app/support';
 import { Confirm, type Question } from './confirm.js';
@@ -86,6 +88,11 @@ export function DrawerSheet({
           <div className="flex flex-col gap-5">
             <Head drawer={drawer} now={now} />
             <Sums drawer={drawer} />
+            {drawer.late ? (
+              <Notice tone="info" icon={<WifiOffIcon className="size-4" />}>
+                {W.late(formatPeso(drawer.late.amount), drawer.late.times)}
+              </Notice>
+            ) : null}
             <Before drawer={drawer} />
             <Moves drawer={drawer} />
             {drawer.looked ? (

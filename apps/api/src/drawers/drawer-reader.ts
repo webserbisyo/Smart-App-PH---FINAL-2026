@@ -63,6 +63,8 @@ const MoveRowSchema = z.object({
   yes_id: z.string().nullable(),
 });
 
+const LateRowSchema = z.object({ amount: z.number(), times: z.number() });
+
 const CursorSchema = z.object({
   at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/),
   id: z.uuid(),
@@ -177,6 +179,7 @@ export class DrawerReader {
       where m.tenant_id = ${this.db.shopId}::uuid and m.shift_id = ${row.id}::uuid
       order by m.at, m.id`);
     const moves = z.array(MoveRowSchema).parse(result.rows);
+    const late = await this.late(row);
     const people = await this.faces.byId([
       ...peopleOf(row),
       ...moves.flatMap((m) => [m.staff_id, m.yes_id]),
@@ -195,6 +198,7 @@ export class DrawerReader {
               movedIn: row.moved_in,
               movedOut: row.moved_out,
             },
+      late: drawer.shouldBe === null ? null : late,
       moves: moves.map((m) => ({
         id: m.id,
         kind: m.kind,
@@ -206,6 +210,18 @@ export class DrawerReader {
         yes: m.yes_id === null ? null : actorOf(false, people.get(m.yes_id)),
       })),
     });
+  }
+
+  /** Cash of sales made without internet that came after the count (T236): why a counted drawer adds up to more now. */
+  private async late(row: Row): Promise<{ amount: number; times: number } | null> {
+    if (row.closed_at === null) return null;
+    const result = await this.db.tx.execute(sql`
+      select sum(p.amount)::integer as amount, count(distinct p.order_id)::integer as times
+      from public.order_payments p join public.orders o on o.id = p.order_id
+      where p.shift_id = ${row.id}::uuid and p.kind = 'payment' and o.synced_at > ${row.closed_at}::timestamptz
+      having count(*) > 0`);
+    const [late] = z.array(LateRowSchema).parse(result.rows);
+    return late ?? null;
   }
 
   /** What should be inside, for the count alone: nothing that answers a request may send it. */

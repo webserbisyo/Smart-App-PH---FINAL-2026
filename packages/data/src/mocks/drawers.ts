@@ -324,6 +324,7 @@ export function createDrawersMock(deps: DrawersMockDeps): OwnerDrawersAdapter {
     return DrawerDetailSchema.parse({
       ...drawer,
       sums: drawer.shouldBe === null ? null : partsOf(s, d),
+      late: null,
       moves: d.moves,
     });
   }

@@ -5,6 +5,7 @@ import {
   ArrowLeftRightIcon,
   BanknoteArrowDownIcon,
   BanknoteArrowUpIcon,
+  CloudOffIcon,
   EyeOffIcon,
   FlameIcon,
   ListChecksIcon,
@@ -25,6 +26,7 @@ import {
   formatPeso,
   leftOpen,
   manilaDate,
+  offlineWords,
   ordersWords,
   type CashCount as Count,
   type MyDrawer,
@@ -43,6 +45,7 @@ import { holdLock } from '@/app/lock';
 import { jobOf, useStaff } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { useNow } from '@/app/orders/use-now';
+import { useOfflineSales } from '@/app/offline/offline-context';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { ProOnly } from '@/app/pro/pro-only';
 import { PageHead } from '@/app/shell/page-bar';
@@ -287,6 +290,8 @@ function End({
   const [count, setCount] = React.useState<Count>({});
   const total = countTotal(count);
   const { again } = drawer;
+  // Sales made without internet on this phone that the drawer does not know yet (T236).
+  const offline = useOfflineSales();
   React.useEffect(() => holdLock(), []);
   // The second try starts with their eyes on the new line, not on the button they just tapped.
   const alert = React.useRef<HTMLDivElement>(null);
@@ -353,6 +358,19 @@ function End({
           </div>
         )}
       </div>
+      {offline.unsent > 0 ? (
+        <Notice
+          tone="warning"
+          icon={<CloudOffIcon className="size-4" />}
+          action={
+            <Button variant="outline" className="h-11 md:h-9" onClick={offline.openList}>
+              {offlineWords.home.open}
+            </Button>
+          }
+        >
+          {W.unsent(offline.unsent)}
+        </Notice>
+      ) : null}
       <CashCount count={count} onChange={setCount} disabled={saving.busy} />
       <CountButton
         icon={how === 'over' ? ArrowLeftRightIcon : LockIcon}

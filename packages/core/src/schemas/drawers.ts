@@ -149,6 +149,8 @@ export const DrawerDetailSchema = DrawerSchema.extend({
       movedOut: CentavosSchema,
     })
     .nullable(),
+  // Cash of sales made without internet that reached us after the count (T236); part of `cashIn`. Null when there is none.
+  late: z.object({ amount: CentavosSchema, times: TimesSchema }).nullable().default(null),
   moves: z.array(DrawerMoveSchema),
 });
 export type DrawerDetail = z.infer<typeof DrawerDetailSchema>;
