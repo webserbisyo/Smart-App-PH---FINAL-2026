@@ -510,14 +510,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
 
   // ---------- the printed receipt (T234) ----------
 
-  async function onPro(s: ShopState): Promise<boolean> {
-    const o = await owner(s.shop.storefront.slug);
-    proState(o);
-    return planView(o, deps.setup().priceMonthly, now()).tier !== 'starter';
-  }
-
-  function printedReceipt(s: ShopState, pro: boolean) {
-    if (!pro) fail('plan_needed', 403);
+  // Every plan has its own receipt since T256.
+  function printedReceipt(s: ShopState) {
     const { contact } = s.shop.storefront.info;
     return ReceiptSettingsSchema.parse({
       look: receipts.get(s.shop.storefront.slug) ?? RECEIPT_START,
@@ -1008,19 +1002,16 @@ export function createSettingsMock(deps: SettingsMockDeps) {
 
     getReceipt: async () => {
       const s = await shopNow();
-      const pro = await onPro(s);
-      return run('settings', () => printedReceipt(s, pro));
+      return run('settings', () => printedReceipt(s));
     },
 
     saveReceipt: async (input) => {
       const s = await shopNow();
-      const pro = await onPro(s);
       return run('settings', () => {
         const parsed = SaveReceiptInputSchema.safeParse(input);
         if (!parsed.success) fail('invalid_input', 400);
-        printedReceipt(s, pro);
         receipts.set(s.shop.storefront.slug, parsed.data);
-        return printedReceipt(s, pro);
+        return printedReceipt(s);
       });
     },
 
