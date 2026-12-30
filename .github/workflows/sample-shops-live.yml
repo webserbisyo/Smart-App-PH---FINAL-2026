@@ -1,0 +1,92 @@
+name: Copy the sample shops to live
+
+# Decision T238 (founder, 2026-12-30): the 6 sample shops at their own live addresses, for posters. The founder
+# starts it here AND approves the `production` environment. Staging is only read. Live is only added to: a shop
+# that is already there is left as it is, and all rows go in one transaction. Nothing starts it by itself.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type COPY to add the 6 sample shops to the live database'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-deploy-live
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    name: Copy the sample shops to live
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'COPY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SOURCE_REF: ${{ secrets.SUPABASE_DEV_PROJECT_REF }}
+      SOURCE_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      TARGET_REF: ${{ secrets.SUPABASE_LIVE_PROJECT_REF }}
+      TARGET_PASSWORD: ${{ secrets.SUPABASE_LIVE_DB_PASSWORD }}
+      # Only needed when the access token may not read the project's keys.
+      LIVE_SECRET_KEY: ${{ secrets.SUPABASE_LIVE_SECRET_KEY }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          for name in SOURCE_REF SOURCE_PASSWORD TARGET_REF TARGET_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::A database secret is missing ($name)."; exit 1; fi
+          done
+          if [ "$SOURCE_REF" = "$TARGET_REF" ]; then echo "::error::Staging and live are the same project."; exit 1; fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read the live Storage key and the addresses (masked)
+        run: |
+          set -euo pipefail
+          key="$LIVE_SECRET_KEY"
+          if [ -z "$key" ]; then
+            keys="$(curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              "https://api.supabase.com/v1/projects/$TARGET_REF/api-keys?reveal=true")"
+            key="$(echo "$keys" | jq -r 'if type == "array" then ([.[] | select(.type == "secret")][0].api_key // [.[] | select(.name == "service_role")][0].api_key // empty) else empty end')"
+          fi
+          if [ -z "$key" ]; then
+            echo "::error::GitHub may not read the live project's secret key. Add it as SUPABASE_LIVE_SECRET_KEY in Settings, Environments, production, then run this again. Nothing was changed."
+            exit 1
+          fi
+          echo "::add-mask::$key"
+          address() {
+            local password
+            password="$(P="$2" python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["P"], safe=""))')"
+            echo "::add-mask::$password" >&2
+            echo "postgresql://postgres.$1:$password@aws-{n}-ap-southeast-1.pooler.supabase.com:5432/postgres"
+          }
+          source_url="$(address "$SOURCE_REF" "$SOURCE_PASSWORD")"
+          target_url="$(address "$TARGET_REF" "$TARGET_PASSWORD")"
+          echo "::add-mask::$source_url"
+          echo "::add-mask::$target_url"
+          {
+            echo "SOURCE_DB_URL=$source_url"
+            echo "TARGET_DB_URL=$target_url"
+            echo "SOURCE_SUPABASE_URL=https://$SOURCE_REF.supabase.co"
+            echo "TARGET_SUPABASE_URL=https://$TARGET_REF.supabase.co"
+            echo "TARGET_SECRET_KEY=$key"
+          } >> "$GITHUB_ENV"
+
+      - name: Copy the shops
+        run: pnpm --filter @smartapp/api run copy:samples
