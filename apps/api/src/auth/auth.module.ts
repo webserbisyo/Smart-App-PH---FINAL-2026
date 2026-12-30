@@ -4,6 +4,7 @@ import { AuthController } from './auth.controller.js';
 import { MemberAuthController } from './member-auth.controller.js';
 import { MemberSessions } from './member-sessions.js';
 import { PinVault } from './pin-vault.js';
+import { PasswordDates } from './password-dates.service.js';
 import { SessionService } from './session.service.js';
 import { StaffSessions } from './staff-sessions.js';
 import { SupabaseAuthProvider } from './supabase-auth.provider.js';
@@ -17,6 +18,7 @@ import { SupabaseAuthProvider } from './supabase-auth.provider.js';
     MemberSessions,
     StaffSessions,
     PinVault,
+    PasswordDates,
   ],
   exports: [AUTH_PROVIDER, SessionService, MemberSessions, StaffSessions, PinVault],
 })

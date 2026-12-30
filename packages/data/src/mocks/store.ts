@@ -123,7 +123,6 @@ import {
   ShowcaseSchema,
   type Showcase,
   type ShowcaseStory,
-  type SupportSession,
   balanceOf,
   CreateOwnerOrderInputSchema,
   editBlock,
@@ -236,6 +235,7 @@ import { createMockOwnerOffline } from './owner-offline';
 import { createSettingsMock } from './settings';
 import type { PlatformMock } from './platform';
 import { defaultPlatformSetup } from './platform-setup';
+import { mockOwnerSlug, mockSupportSession, setMockSupportSession } from './session';
 import { registerTrickleHandler } from './scenario';
 import { getMockScenario, type DemoCustomerState, type MockScenario } from './scenario-state';
 import {
@@ -416,21 +416,9 @@ export type MockStore = DataAdapters & {
   inspect(slug: string): ShopState | null;
 };
 
-let activeMockOwnerSlug: string | null = null;
-// The founder's help-mode session (T91) while it lasts; the dashboard keeps it for the tab.
-let activeSupport: SupportSession | null = null;
-
-/** Help mode (T91): the dashboard tells the mock which shop the founder is helping in, or null. */
-export function setMockSupportSession(session: SupportSession | null): void {
-  activeSupport = session;
-}
-
-export function setMockOwnerSlug(slug: string | null): void {
-  activeMockOwnerSlug = slug;
-}
-
 async function resolveOwnerShopSlug(): Promise<string> {
-  if (activeMockOwnerSlug) return activeMockOwnerSlug;
+  const picked = mockOwnerSlug();
+  if (picked) return picked;
   return currentMockOwner()?.demoShop ?? mockTeamBrowser()?.slug ?? 'kanto-smash';
 }
 
@@ -493,7 +481,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   registerTrickleHandler(() => {
-    const slug = activeMockOwnerSlug ?? 'kanto-smash';
+    const slug = mockOwnerSlug() ?? 'kanto-smash';
     const s = state.shops.get(slug);
     if (!s || s.shop.catalog.items.length === 0) return;
     const t = now();
@@ -769,8 +757,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
   // The founder's Setup (T92): price, trial days, the 6-month bonus and where owners pay.
   let platformSetup = defaultPlatformSetup(STARTER_PRICE_MONTHLY);
-  const helping = () =>
-    activeSupport !== null && new Date(activeSupport.endsAt).getTime() > now().getTime();
+  const liveSupport = () => {
+    const session = mockSupportSession();
+    return session !== null && new Date(session.endsAt).getTime() > now().getTime()
+      ? session
+      : null;
+  };
+  const helping = () => liveSupport() !== null;
 
   // Owner Settings, storage and plan (T64 to T68); shop facts stay in the shop's storefront.
   const settingsMock = createSettingsMock({
@@ -1015,11 +1008,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         billingLine: settingsMock.billingLine,
         storageUsed: (slug) => settingsMock.storageUsed(slug),
         shopFacts,
+        ownerFacts: (slug) => settingsMock.ownerFacts(slug),
         support: {
-          get: () => (helping() ? activeSupport : null),
-          set: (session) => {
-            activeSupport = session;
-          },
+          get: liveSupport,
+          set: setMockSupportSession,
         },
       }),
     ));

@@ -7,7 +7,7 @@ import {
   type OwnerOrderPayload,
   type VoucherInput,
 } from '@smartapp/core';
-import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/store';
+import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/session';
 import { errorCode, mnl, pickupPayload, testStore } from './helpers';
 
 const NOW = mnl('2026-12-29 12:00');

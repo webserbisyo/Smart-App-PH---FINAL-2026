@@ -227,6 +227,41 @@ export function shopJsonLd({ storefront, catalog, url, catalogUrl, origin }: Sho
   };
 }
 
+export interface PlatformTagsInput {
+  title: string;
+  description: string;
+  /** The page's own full address, for its canonical link. */
+  url: string;
+  picture: string;
+}
+
+/**
+ * A platform page's search and link preview tags (T213, shared with the landing page in T214): its canonical
+ * link, the share picture and the large X card. The shape is Next's Metadata; core does not import Next.
+ */
+export function platformTags({ title, description, url, picture }: PlatformTagsInput) {
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: 'website' as const,
+      locale: 'en_PH',
+      siteName: seoWords.platformName,
+      url,
+      title,
+      description,
+      images: [picture],
+    },
+    twitter: {
+      card: 'summary_large_image' as const,
+      title,
+      description,
+      images: [picture],
+    },
+  };
+}
+
 /** The landing page as structured data: who we are, the site, and the app with the Starter price. */
 export function platformJsonLd(siteUrl: string, logoUrl: string): JsonLd {
   const site = siteUrl.replace(/\/+$/, '');

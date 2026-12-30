@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  Building2Icon,
   ExternalLinkIcon,
   EyeIcon,
   LinkIcon,
@@ -51,7 +52,15 @@ import { shortLink } from '../use-status.js';
 const W = settingsWords.shop;
 
 type RowId =
-  'name' | 'phone' | 'messenger' | 'facebook' | 'review' | 'address' | 'pin' | 'pickup-note';
+  | 'name'
+  | 'city'
+  | 'phone'
+  | 'messenger'
+  | 'facebook'
+  | 'review'
+  | 'address'
+  | 'pin'
+  | 'pickup-note';
 
 /** Where each row shows in the Shop info sheet, so the preview can go there while it is edited (T229). */
 const PART_OF: Record<RowId, ShopInfoPart | null> = {
@@ -61,6 +70,8 @@ const PART_OF: Record<RowId, ShopInfoPart | null> = {
   facebook: 'contact',
   // Its own card under the sheet.
   review: null,
+  // Not on the sheet: only the founder's check reads it.
+  city: null,
   address: 'address',
   pin: 'address',
   'pickup-note': 'address',
@@ -316,6 +327,27 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
         </RowsCard>
 
         <RowsCard title={W.whereCard}>
+          <TextRow
+            id="city"
+            icon={<Building2Icon />}
+            title={W.city}
+            value={draft.city}
+            empty={W.cityEmpty}
+            open={editing === 'city' || problems.city !== undefined}
+            onFlip={() => flip('city')}
+            error={problems.city ?? serverError(section.fieldErrors, 'city', W.cityBad)}
+          >
+            <Input
+              id="shop-city"
+              className={INPUT}
+              value={draft.city}
+              maxLength={60}
+              autoComplete="address-level2"
+              placeholder={W.cityPlaceholder}
+              aria-invalid={problems.city ? true : undefined}
+              onChange={(e) => set({ city: e.target.value })}
+            />
+          </TextRow>
           <TextRow
             id="address"
             icon={<MapPinIcon />}

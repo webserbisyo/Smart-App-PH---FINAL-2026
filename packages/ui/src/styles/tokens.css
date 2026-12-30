@@ -642,3 +642,29 @@
   --primary-ink: var(--card-link);
   color: var(--card-foreground);
 }
+
+/* The landing page's own look (T214, founder's exception to the shop and dashboard tokens): torn paper, one
+   light theme, used only by apps/landing. */
+:root {
+  --land-red: #f4431f;
+  --land-red-deep: #d22f0e;
+  --land-blue: #1440f0;
+  --land-yellow: #ffd21f;
+  --land-cream: #f7f0e1;
+  --land-ink: #0b1633;
+  --land-mint: #2de8b3;
+  --land-pink: #ffb5c9;
+  --land-sky: #bcd0ff;
+  --land-peach: #ffc6a1;
+  --land-white: #ffffff;
+  --land-paper: #fffdf6;
+  --land-mist: #e7ecff;
+  --land-tape: #f3e6a8;
+  --land-go: #08744f;
+  --land-frame: #0c0d11;
+  --land-shop-kanto: #b3261e;
+  --land-shop-kape: #6d4c35;
+  --land-shop-lola: #8a5200;
+  --land-shop-aqua: #0b69aa;
+  --land-shop-tala: #26358c;
+}
