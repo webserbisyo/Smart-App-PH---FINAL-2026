@@ -102,6 +102,7 @@ export * from './rules/schedule.js';
 export * from './rules/when-picker.js';
 export * from './rules/day-periods.js';
 export * from './rules/day-loads.js';
+export * from './rules/points.js';
 export * from './rules/stamps.js';
 export * from './rules/stamp-orders.js';
 export * from './rules/order-edits.js';

@@ -17,6 +17,7 @@ import {
 import { lineIdentity, unitPrice, validateLinePicks, variantLabel } from './options.js';
 import { isTransfer } from './order-rules.js';
 import { fewLeft } from './stock-left.js';
+import { goalOf, prizeFor } from './points.js';
 import { rewardState } from './stamps.js';
 
 export interface QuoteContext {
@@ -64,6 +65,7 @@ export function quote(
     | 'paymentMethod'
     | 'paymentAccountId'
     | 'useReward'
+    | 'prizeId'
   >,
 ): Quote {
   const { shop, now } = ctx;
@@ -179,12 +181,15 @@ export function quote(
   }
 
   let discount = 0;
+  let prize: Quote['prize'] = null;
   if (payload.useReward) {
     const card = sf.stampCard;
-    const reward = card.reward;
+    // A shop with points has more than one prize: the member picked this one (T240).
+    const picked = card.points && prizeFor(card.points, payload.prizeId, ctx.member?.balance ?? 0);
+    const reward = card.points ? picked : card.reward;
     const freeItem =
-      reward.kind === 'free_item' ? items.find((i) => i.id === reward.itemId) : undefined;
-    const freeVariant = freeItem?.variants.find((v) => v.id === reward.variantId);
+      reward?.kind === 'free_item' ? items.find((i) => i.id === reward.itemId) : undefined;
+    const freeVariant = freeItem?.variants.find((v) => v.id === reward?.variantId);
     const freeAvailable = freeVariant
       ? variantAvailability(freeVariant, stockAt) === 'available'
       : false;
@@ -192,14 +197,17 @@ export function quote(
       card.status === 'off'
         ? 'not_ready'
         : rewardState({ card, member: ctx.member, freeItemAvailable: freeAvailable });
-    if (rs !== 'ready' || reward.kind === 'custom') {
+    if (!reward || rs !== 'ready' || reward.kind === 'custom') {
       problems.push(problem('reward_unavailable'));
     } else if (reward.kind === 'discount') {
       discount = Math.min(reward.amount ?? 0, subtotal);
     } else {
       const inBasket = good.find((l) => l.variantId === reward.variantId);
-      if (!inBasket || !freeVariant) problems.push(problem('reward_unavailable'));
+      if (!inBasket || !freeVariant || !freeAvailable) problems.push(problem('reward_unavailable'));
       else discount = Math.min(freeVariant.price, subtotal);
+    }
+    if (reward && discount > 0) {
+      prize = { id: picked?.id ?? null, uses: picked?.points ?? goalOf(card), title: reward.title };
     }
   }
 
@@ -212,6 +220,7 @@ export function quote(
     lines,
     subtotal,
     discount,
+    prize,
     deliveryFee: fee,
     total,
     distanceM: distance,

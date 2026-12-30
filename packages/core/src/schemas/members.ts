@@ -7,6 +7,7 @@ import {
   CountedFilterEnum,
   CustomerFilterEnum,
   LedgerKindEnum,
+  LoyaltyUnitEnum,
   ManualReasonEnum,
   MemberActivityKindEnum,
   MemberChangeByEnum,
@@ -18,11 +19,36 @@ import {
   StampCardStatusEnum,
 } from './enums.js';
 import { OwnerAvatarSchema } from './owner-avatar.js';
+import { POINT_PRIZES_MAX, PointPrizeSchema } from './loyalty.js';
 import { PublicStampCardSchema } from './storefront.js';
 
 // The whole stamp card as the owner saves it: status, earn rule and reward (pieces included).
 export const StampCardSettingsSchema = PublicStampCardSchema;
 export type StampCardSettings = z.infer<typeof StampCardSettingsSchema>;
+
+// The points a shop gives, as the owner saves them (T240, Pro). A prize that keeps its id is changed, one without is new,
+// and one left out is taken off. `perStamp` counts only at the moment the shop changes over from stamps.
+export const PointsDraftSchema = z
+  .object({
+    pesosPerPoint: z.number().int().min(1).max(1000),
+    perStamp: z.number().int().min(1).max(100),
+    prizes: z
+      .array(PointPrizeSchema.omit({ image: true }).extend({ id: IdSchema.nullable() }).strict())
+      .min(1)
+      .max(POINT_PRIZES_MAX),
+  })
+  .strict()
+  .refine((d) => new Set(d.prizes.map((p) => p.points)).size === d.prizes.length, {
+    message: 'Two prizes need the same points',
+  })
+  .refine(
+    (d) =>
+      d.prizes.every((p) =>
+        p.kind === 'discount' ? (p.amount ?? 0) > 0 : p.itemId !== null && p.variantId !== null,
+      ),
+    { message: 'A prize needs its amount or its item' },
+  );
+export type PointsDraft = z.infer<typeof PointsDraftSchema>;
 
 // What a change would do before it is saved, both ways (rule M9).
 export const StampCardImpactSchema = z.object({
@@ -49,6 +75,8 @@ export const OwnerLedgerEntrySchema = z.object({
   byOwner: z.boolean(),
   // A counter change that was undone within the undo window; it and its `undone` line cancel out.
   undone: z.boolean(),
+  // What it was counted in; left out means a stamp.
+  unit: LoyaltyUnitEnum.optional(),
 });
 export type OwnerLedgerEntry = z.infer<typeof OwnerLedgerEntrySchema>;
 

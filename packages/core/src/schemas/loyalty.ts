@@ -10,6 +10,7 @@ import { OwnerAvatarSchema } from './owner-avatar.js';
 import {
   ClaimStatusEnum,
   LedgerKindEnum,
+  LoyaltyUnitEnum,
   ManualReasonEnum,
   RewardKindEnum,
   StampPeriodEnum,
@@ -60,6 +61,31 @@ export const RewardSchema = z
   });
 export type Reward = z.infer<typeof RewardSchema>;
 
+// Points (T240): a shop that gives points instead of stamps. Up to 6 prizes, lowest points first.
+export const POINT_PRIZES_MAX = 6;
+
+export const PointPrizeSchema = z.object({
+  id: IdSchema,
+  points: z.number().int().min(1).max(5000),
+  kind: z.enum(['discount', 'free_item']),
+  // Centavos off (discount only).
+  amount: CentavosSchema.nullable(),
+  itemId: IdSchema.nullable(),
+  variantId: IdSchema.nullable(),
+  title: z.string().min(1).max(60),
+  image: MediaRefSchema.nullable(),
+});
+export type PointPrize = z.infer<typeof PointPrizeSchema>;
+
+export const PointsCardSchema = z.object({
+  // 1 point for every so many whole pesos really paid for the items.
+  pesosPerPoint: z.number().int().min(1).max(1000),
+  // What one stamp was worth when the shop changed over. The welcome stamp and one tap at the counter give this.
+  perStamp: z.number().int().min(1).max(100),
+  prizes: z.array(PointPrizeSchema),
+});
+export type PointsCard = z.infer<typeof PointsCardSchema>;
+
 export const LedgerEntrySchema = z.object({
   kind: LedgerKindEnum,
   delta: z.number().int(),
@@ -67,6 +93,8 @@ export const LedgerEntrySchema = z.object({
   reasonCategory: ManualReasonEnum.nullable(),
   orderNo: z.number().int().min(1).nullable(),
   at: IsoDateTimeSchema,
+  // What it was counted in; left out means a stamp.
+  unit: LoyaltyUnitEnum.optional(),
 });
 export type LedgerEntry = z.infer<typeof LedgerEntrySchema>;
 

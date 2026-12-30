@@ -217,6 +217,8 @@ export const OwnerOrderPayloadSchema = z
       .nullable(),
     // The member's ready prize goes on this order (members only).
     useReward: z.boolean(),
+    // Which prize, in a shop that gives points (T240).
+    prizeId: IdSchema.nullish(),
     // "Allow anyway": the owner may go over slot caps, daily limits and notice days (never closed days
     // or hours), like Change time (T85, P6).
     override: z.boolean(),

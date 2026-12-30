@@ -7,8 +7,9 @@ import {
   type PublicShop,
   type PublicStampCard,
   planStatus,
-  withPrizePhoto,
+  withPrizePhotos,
   savedMessenger,
+  type PointPrize,
 } from '@smartapp/core';
 import { and, asc, count, eq, gte, isNull, sql } from 'drizzle-orm';
 import { CatalogReader } from '../catalog/catalog-reader.js';
@@ -22,6 +23,7 @@ import {
   openingHours,
   paymentAccounts,
   shopSettings,
+  pointPrizes,
   stampCards,
   storefrontContent,
   tenants,
@@ -271,7 +273,7 @@ export class ShopReader {
         },
         // A free-item prize with no prize photo shows the item's photo (T143). Customers' read only: the
         // owner's card settings keep their own choice.
-        stampCard: withPrizePhoto(await this.stampCard(), catalog.items),
+        stampCard: withPrizePhotos(await this.stampCard(), catalog.items),
         membersCount: joined?.n ?? 0,
       },
       catalog,
@@ -285,6 +287,7 @@ export class ShopReader {
       .from(stampCards)
       .where(eq(stampCards.tenantId, this.db.shopId));
     if (!card) return OFF_CARD;
+    const prizes = card.unit === 'point' ? await this.pointPrizes() : [];
     return {
       status: card.status === 'on' || card.status === 'paused' ? card.status : 'off',
       rule: {
@@ -312,7 +315,30 @@ export class ShopReader {
         quantityLeft: card.quantityLeft,
         onePerCustomer: card.onePerCustomer,
       },
+      points:
+        prizes.length > 0
+          ? { pesosPerPoint: card.pesosPerPoint ?? 1, perStamp: card.pointsPerStamp, prizes }
+          : null,
     };
+  }
+
+  /** The prizes of a points shop (T240), lowest points first. */
+  private async pointPrizes(): Promise<PointPrize[]> {
+    const rows = await this.db.tx
+      .select()
+      .from(pointPrizes)
+      .where(and(eq(pointPrizes.tenantId, this.db.shopId), isNull(pointPrizes.offAt)))
+      .orderBy(pointPrizes.points);
+    return rows.map((p) => ({
+      id: p.id,
+      points: p.points,
+      kind: p.kind === 'free_item' ? 'free_item' : 'discount',
+      amount: p.amount,
+      itemId: p.itemId,
+      variantId: p.variantId,
+      title: p.title,
+      image: null,
+    }));
   }
 
   /**

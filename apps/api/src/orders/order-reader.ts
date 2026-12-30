@@ -289,7 +289,14 @@ export class OrderReader {
             )
             .groupBy(stampEntries.memberId);
     const [card] = await tx
-      .select({ status: stampCards.status, needed: stampCards.stampsNeeded })
+      .select({
+        status: stampCards.status,
+        // What a first prize needs: the stamps on the card, or the points of the cheapest prize (T240).
+        needed: sql<number>`case ${stampCards.unit} when 'point'
+          then coalesce((select min(p.points) from public.point_prizes p
+            where p.tenant_id = ${shopId} and p.off_at is null), 5000)
+          else ${stampCards.stampsNeeded} end`.mapWith(Number),
+      })
       .from(stampCards)
       .where(eq(stampCards.tenantId, shopId));
     const memberOf = new Map(memberRows.map((m) => [m.id, m]));

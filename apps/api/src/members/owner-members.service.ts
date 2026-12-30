@@ -28,7 +28,14 @@ import {
   recentCounterStamp,
   STAMP_WEEK_DAYS,
   StampCardImpactSchema,
+  goalOf,
+  prizeFor,
   stampImpact,
+  stepOf,
+  unitOf,
+  LoyaltyUnitEnum,
+  stepsOf,
+  type PointsDraft,
   TOP_SUKI,
   UNDO_SECONDS,
   usuallyBuys,
@@ -52,12 +59,19 @@ import {
   type StampCardImpact,
   type StampCardSettings,
   type StampCardStatus,
+  type LoyaltyUnit,
 } from '@smartapp/core';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Actors } from '../activity/actors.js';
 import { Db } from '../db/db.service.js';
-import { members, rewardClaims, stampCards, stampEntries } from '../db/generated/schema.js';
+import {
+  members,
+  pointPrizes,
+  rewardClaims,
+  stampCards,
+  stampEntries,
+} from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { uuidOrNull } from '../orders/order-book.js';
@@ -90,10 +104,16 @@ interface Person {
   recentSpent: number;
 }
 
+type PrizeRow = Pick<
+  typeof pointPrizes.$inferSelect,
+  'points' | 'kind' | 'amount' | 'itemId' | 'variantId' | 'title'
+>;
+
 interface Entry {
   id: string;
   kind: string;
   delta: number;
+  unit: LoyaltyUnit;
   reasonCategory: string | null;
   privateNote: string | null;
   orderNo: number | null;
@@ -164,16 +184,7 @@ export class OwnerMembersService {
     let itemId: string | null = null;
     let variantId: string | null = null;
     if (reward.kind === 'free_item') {
-      itemId = uuidOrNull(reward.itemId ?? undefined);
-      variantId = uuidOrNull(reward.variantId ?? undefined);
-      const found =
-        itemId && variantId
-          ? await this.db.tx.execute(sql`
-              select 1 from public.items i join public.item_variants v on v.item_id = i.id
-              where i.tenant_id = ${shopId} and i.id = ${itemId}::uuid and v.id = ${variantId}::uuid
-                and i.status = 'active'`)
-          : { rows: [] };
-      if (found.rows.length === 0) throw new ApiFailure('item_unavailable', 409);
+      ({ itemId, variantId } = await this.prizeItem(reward));
     }
     const held =
       card.reward.quantityTotal !== null && card.reward.quantityLeft !== null
@@ -216,6 +227,102 @@ export class OwnerMembersService {
     return this.shops.stampCard();
   }
 
+  /**
+   * Gives points instead of stamps (T240, Pro), or changes what a points shop gives. The first time, every stamp
+   * becomes `perStamp` points; after that the worth of a stamp is fixed, so going back is fair. A prize that changed is
+   * a new prize: orders that used the old one keep its name and its points.
+   */
+  async savePoints(draft: PointsDraft): Promise<StampCardSettings> {
+    const shopId = this.db.shopId;
+    const before = await this.shops.stampCard();
+    const [saved] = await this.db.tx
+      .select({ unit: stampCards.unit })
+      .from(stampCards)
+      .where(eq(stampCards.tenantId, shopId));
+    if (!saved) await this.saveStampCard({ ...before, status: 'on' });
+    // Every member is held first and the card after them, like the ledger does.
+    await this.db.tx.execute(
+      sql`select private.convert_loyalty('point', ${draft.pesosPerPoint}::int, ${draft.perStamp}::int)`,
+    );
+    await this.db.tx.execute(
+      sql`select 1 from public.stamp_cards where tenant_id = ${shopId} for update`,
+    );
+    await this.db.tx
+      .update(stampCards)
+      .set({ pesosPerPoint: draft.pesosPerPoint, updatedAt: new Date().toISOString() })
+      .where(eq(stampCards.tenantId, shopId));
+
+    const wanted: PrizeRow[] = [];
+    for (const prize of draft.prizes) {
+      const gift = prize.kind === 'free_item' ? await this.prizeItem(prize) : null;
+      wanted.push({
+        points: prize.points,
+        kind: prize.kind,
+        amount: gift ? null : prize.amount,
+        itemId: gift?.itemId ?? null,
+        variantId: gift?.variantId ?? null,
+        title: prize.title.trim().slice(0, 60),
+      });
+    }
+    const live = await this.db.tx
+      .select()
+      .from(pointPrizes)
+      .where(and(eq(pointPrizes.tenantId, shopId), isNull(pointPrizes.offAt)));
+    const same = (a: PrizeRow, b: PrizeRow) =>
+      a.points === b.points &&
+      a.kind === b.kind &&
+      a.amount === b.amount &&
+      a.variantId === b.variantId &&
+      a.title === b.title;
+    await this.takeOffPrizes(live.filter((l) => !wanted.some((w) => same(w, l))).map((l) => l.id));
+    const fresh = wanted.filter((w) => !live.some((l) => same(w, l)));
+    if (fresh.length > 0) {
+      await this.db.tx.insert(pointPrizes).values(fresh.map((w) => ({ tenantId: shopId, ...w })));
+    }
+    await this.pages.shopChanged();
+    return this.shops.stampCard();
+  }
+
+  /** Back to the stamp card as it was. Points become stamps at the same worth, rounded up. Not Pro: a shop can leave. */
+  async backToStamps(): Promise<StampCardSettings> {
+    await this.db.tx.execute(sql`select private.convert_loyalty('stamp', null, null)`);
+    const live = await this.db.tx
+      .select({ id: pointPrizes.id })
+      .from(pointPrizes)
+      .where(and(eq(pointPrizes.tenantId, this.db.shopId), isNull(pointPrizes.offAt)));
+    await this.takeOffPrizes(live.map((l) => l.id));
+    await this.pages.shopChanged();
+    return this.shops.stampCard();
+  }
+
+  private async takeOffPrizes(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.db.tx
+      .update(pointPrizes)
+      .set({ offAt: new Date().toISOString(), itemId: null, variantId: null })
+      .where(and(eq(pointPrizes.tenantId, this.db.shopId), inArray(pointPrizes.id, [...ids])));
+  }
+
+  /** The free item of a prize: its size must be on the menu now. */
+  private async prizeItem(prize: {
+    itemId: string | null;
+    variantId: string | null;
+  }): Promise<{ itemId: string; variantId: string }> {
+    const itemId = uuidOrNull(prize.itemId ?? undefined);
+    const variantId = uuidOrNull(prize.variantId ?? undefined);
+    const found =
+      itemId && variantId
+        ? await this.db.tx.execute(sql`
+            select 1 from public.items i join public.item_variants v on v.item_id = i.id
+            where i.tenant_id = ${this.db.shopId} and i.id = ${itemId}::uuid and v.id = ${variantId}::uuid
+              and i.status = 'active'`)
+        : { rows: [] };
+    if (!itemId || !variantId || found.rows.length === 0) {
+      throw new ApiFailure('item_unavailable', 409);
+    }
+    return { itemId, variantId };
+  }
+
   async setStampCardStatus(status: StampCardStatus): Promise<StampCardSettings> {
     const card = await this.shops.stampCard();
     const updated = await this.db.tx
@@ -237,10 +344,10 @@ export class OwnerMembersService {
     const people = await this.people();
     const rows = people.map((p) => this.row(p, card, now));
     const memberRows = rows.filter((r) => r.isMember);
-    const goal = card.rule.stampsNeeded;
-    const progress = Array.from({ length: goal + 1 }, () => 0);
+    const goal = goalOf(card);
+    const progress = Array.from({ length: stepsOf(card) + 1 }, () => 0);
     for (const r of memberRows) {
-      const at = Math.min(r.balance, goal);
+      const at = stepOf(card, r.balance);
       progress[at] = (progress[at] ?? 0) + 1;
     }
     const counts = Object.fromEntries(
@@ -288,14 +395,13 @@ export class OwnerMembersService {
     const now = new Date();
     const card = await this.shops.stampCard();
     const rows = (await this.people()).map((p) => this.row(p, card, now));
-    const goal = card.rule.stampsNeeded;
     const filtered = sortRows(
       rows.filter(
         (r) =>
           inFilter(r, input.filter) &&
           matchesQuery(r, input.q) &&
           (input.stamps === null ||
-            (input.stamps >= goal ? r.balance >= goal : r.balance === input.stamps)),
+            stepOf(card, r.balance) === Math.min(input.stamps, stepsOf(card))),
       ),
       input.sort,
     );
@@ -397,7 +503,7 @@ export class OwnerMembersService {
       {
         memberId: member.id,
         kind: 'given',
-        delta: 1,
+        ...(await this.ledger.worth(1)),
         reasonCategory: 'counter_purchase',
         clientKey,
         byHand: true,
@@ -420,6 +526,7 @@ export class OwnerMembersService {
       !undone &&
       (entry.kind === 'given' || entry.kind === 'used' || entry.kind === 'claimed');
     if (!undoable || !canUndo(entry.at, new Date())) throw new ApiFailure('undo_expired', 409);
+    if (entry.unit !== (await this.ledger.rate()).unit) throw new ApiFailure('undo_expired', 409);
     if (balance - entry.delta < 0) throw new ApiFailure('undo_expired', 409);
     if (entry.kind === 'claimed' && entry.claimId) {
       await this.db.tx
@@ -455,12 +562,16 @@ export class OwnerMembersService {
     if (input.delta > 0 && card.status !== 'on') throw new ApiFailure('stamp_card_off', 409);
     const counter = counterEntries(await this.entries(member.id));
     if (changesLeftToday(counter, new Date()) <= 0) throw new ApiFailure('stamp_cap_reached', 429);
+    const worth = await this.ledger.worth(1);
+    // Points left on the card can be fewer than one stamp was worth: then all of them go.
+    const delta = input.delta > 0 ? worth.delta : -Math.max(1, Math.min(worth.delta, balance));
     const note = input.note?.trim() ? input.note.trim().slice(0, 120) : null;
     await this.ledger.add(
       {
         memberId: member.id,
         kind: input.delta > 0 ? 'given' : 'removed',
-        delta: input.delta,
+        delta,
+        unit: worth.unit,
         reasonCategory: input.reason,
         privateNote: note,
         byHand: true,
@@ -474,17 +585,24 @@ export class OwnerMembersService {
    * The reward at the counter (D8): a discount or free item is used now; a custom prize is handed over now
    * (a claim marked given, holding one piece). Paused keeps ready rewards usable (M1); Off stops them (M2).
    */
-  async useReward(customerId: string, clientKey: string): Promise<CounterChange> {
+  async useReward(
+    customerId: string,
+    clientKey: string,
+    prizeId: string | null = null,
+  ): Promise<CounterChange> {
     const member = await this.memberOf(customerId);
     const balance = await this.ledger.lock(member.id);
     const again = await this.byClientKey(clientKey, member.id);
     if (again) return this.counterChange(member.id, again);
     const card = await this.shops.stampCard();
     if (card.status === 'off') throw new ApiFailure('reward_unavailable', 409);
-    const goal = card.rule.stampsNeeded;
-    if (balance < goal) throw new ApiFailure('stamps_insufficient', 409);
+    if (balance < goalOf(card)) throw new ApiFailure('stamps_insufficient', 409);
+    // In a points shop the member picked one of the prizes (T240).
+    const prize = card.points ? prizeFor(card.points, prizeId, balance) : null;
+    if (card.points && !prize) throw new ApiFailure('reward_unavailable', 409);
+    const uses = prize?.points ?? card.rule.stampsNeeded;
     let claimId: string | null = null;
-    if (card.reward.kind === 'custom') {
+    if (!card.points && card.reward.kind === 'custom') {
       if (card.reward.onePerCustomer && (await this.hasClaim(member.id))) {
         throw new ApiFailure('reward_unavailable', 409);
       }
@@ -513,7 +631,8 @@ export class OwnerMembersService {
       {
         memberId: member.id,
         kind: claimId ? 'claimed' : 'used',
-        delta: -goal,
+        delta: -uses,
+        unit: unitOf(card),
         claimId,
         clientKey,
         byHand: true,
@@ -607,7 +726,7 @@ export class OwnerMembersService {
         {
           memberId: claim.memberId,
           kind: 'returned',
-          delta: back,
+          ...(await this.ledger.worth(back)),
           claimId: claim.id,
           byHand: true,
         },
@@ -754,7 +873,7 @@ export class OwnerMembersService {
   }
 
   private row(p: Person, card: StampCardSettings, now: Date): CustomerRow {
-    const goal = card.rule.stampsNeeded;
+    const goal = goalOf(card);
     const m = p.member;
     const avatar = m ? OwnerAvatarSchema.safeParse(m.avatar) : null;
     return CustomerRowSchema.parse({
@@ -833,6 +952,7 @@ export class OwnerMembersService {
       id: string;
       kind: string;
       delta: number;
+      unit: string;
       reason_category: string | null;
       private_note: string | null;
       order_no: number | null;
@@ -842,7 +962,7 @@ export class OwnerMembersService {
       claim_id: string | null;
       created_at: string;
     }>(sql`
-      select e.id, e.kind, e.delta, e.reason_category, e.private_note, o.order_no, e.undoes_id,
+      select e.id, e.kind, e.delta, e.unit, e.reason_category, e.private_note, o.order_no, e.undoes_id,
         num_nonnulls(e.by_user_id, e.staff_id) > 0 as by_hand, e.client_key, e.claim_id, e.created_at
       from public.stamp_entries e
       left join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
@@ -852,6 +972,7 @@ export class OwnerMembersService {
       id: e.id,
       kind: e.kind,
       delta: num(e.delta),
+      unit: LoyaltyUnitEnum.parse(e.unit),
       reasonCategory: e.reason_category,
       privateNote: e.private_note,
       orderNo: e.order_no === null ? null : num(e.order_no),
@@ -1115,6 +1236,7 @@ function ownerLedger(entries: readonly Entry[]): OwnerLedgerEntry[] {
       id: e.id,
       kind: LedgerKindEnum.parse(e.kind),
       delta: e.delta,
+      unit: e.unit,
       reasonCategory: reason.success ? reason.data : null,
       orderNo: e.orderNo,
       at: e.at,

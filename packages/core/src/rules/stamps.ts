@@ -1,6 +1,7 @@
 // Stamp card rules (N5, N27, S20 to S26, S34).
-import type { Reward, StampRule } from '../schemas/loyalty.js';
+import type { PointsCard, Reward, StampRule } from '../schemas/loyalty.js';
 import type { RewardState, StampCardStatus, StampPeriod } from '../schemas/enums.js';
+import { goalOf, type LoyaltyCard } from './points.js';
 import { addDays, manilaDate, manilaToDate, weekdayOf } from './time.js';
 
 export interface StampProgress {
@@ -61,7 +62,7 @@ export function periodEnd(period: StampPeriod, at: string | Date): string {
 }
 
 export interface RewardStateInput {
-  card: { status: StampCardStatus; rule: Pick<StampRule, 'stampsNeeded'>; reward: Reward };
+  card: LoyaltyCard & { status: StampCardStatus; reward: Reward };
   member: { balance: number; pendingStamps: number } | null;
   // For a free-item reward: whether that item can be ordered right now.
   freeItemAvailable?: boolean | undefined;
@@ -78,8 +79,9 @@ export function rewardState({
 }: RewardStateInput): RewardState {
   const balance = member?.balance ?? 0;
   const pending = member?.pendingStamps ?? 0;
-  const needed = card.rule.stampsNeeded;
+  const needed = goalOf(card);
   const ready = balance >= needed;
+  if (ready && card.points) return 'ready';
   if (ready) {
     if (card.reward.quantityLeft === 0) return 'all_claimed';
     if (card.reward.kind === 'free_item' && !freeItemAvailable) return 'free_item_sold_out';
@@ -120,6 +122,22 @@ export function withPrizePhoto<Card extends { reward: Pick<Reward, 'kind' | 'ite
   if (reward.image || reward.kind !== 'free_item' || !reward.itemId) return card;
   const photo = items.find((item) => item.id === reward.itemId)?.photos[0];
   return photo ? { ...card, reward: { ...reward, image: photo } } : card;
+}
+
+/** The same for a points shop (T240): every free item shows its menu photo. */
+export function withPrizePhotos<
+  Card extends {
+    reward: Pick<Reward, 'kind' | 'itemId' | 'image'>;
+    points?: PointsCard | null | undefined;
+  },
+>(card: Card, items: readonly { id: string; photos: readonly string[] }[]): Card {
+  const { points } = card;
+  if (!points) return withPrizePhoto(card, items);
+  const photo = (id: string | null) => items.find((item) => item.id === id)?.photos[0] ?? null;
+  return {
+    ...card,
+    points: { ...points, prizes: points.prizes.map((p) => ({ ...p, image: photo(p.itemId) })) },
+  };
 }
 
 /**

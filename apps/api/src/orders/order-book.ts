@@ -189,22 +189,26 @@ export class OrderBook {
 
   /**
    * Writes an order's lines and add-ons with the names and prices of this moment (history, not a copy). An edit
-   * hands over the kitchen's ticks to keep (T228).
+   * hands over the kitchen's ticks to keep (T228) and the size its prize gave free, or null (T240).
    */
   async writeLines(
     orderId: string,
     shop: PublicShop,
-    q: Pick<OwnerQuote, 'lines' | 'discount'> & { given?: number },
+    q: Pick<OwnerQuote, 'lines' | 'discount'> & { prize?: Quote['prize']; given?: number },
     ticks: ReadonlyMap<QuoteLine, Tick> = new Map(),
+    gift?: string | null,
   ): Promise<void> {
     const shopId = this.db.shopId;
     const options = new Map(
       shop.catalog.optionGroups.flatMap((g) => g.options).map((o) => [o.id, o]),
     );
+    const card = shop.storefront.stampCard;
+    const reward = card.points ? card.points.prizes.find((p) => p.id === q.prize?.id) : card.reward;
     const prize = prizeLine(
       q.lines.filter((l) => l.problems.length === 0),
       q.discount - (q.given ?? 0),
-      shop.storefront.stampCard.reward,
+      // An edited order keeps the prize it had, whatever the card gives today.
+      gift === undefined ? (reward ?? null) : gift ? { kind: 'free_item', variantId: gift } : null,
     );
     for (const [sort, line] of q.lines.entries()) {
       if (line.problems.length > 0) continue;

@@ -1107,6 +1107,7 @@ export const words = {
       given: 'Given by the shop',
       removed: 'Removed by the shop',
       undone: 'Undone by the shop',
+      converted: 'Your card changed over',
     },
     reason: {
       counter_purchase: 'Counter purchase',
@@ -3158,12 +3159,15 @@ export const pushWords = {
     // Completed is one push with the stamp (T106): sent only when the order earned one.
     doneStamp: (no: string, have: number, goal: number) =>
       `Order ${no} is done. You got a stamp: ${have} of ${goal}.`,
+    donePoints: (no: string, got: number, have: number) =>
+      `Order ${no} is done. You got ${got} ${got === 1 ? 'point' : 'points'} and have ${have} now.`,
     doneReward: (no: string, reward: string) =>
       `Order ${no} is done. Your reward is ready: ${reward}.`,
   },
   // The push that proves notifications work and brings the welcome stamp (T141).
   welcome: (have: number, goal: number) =>
     `Thanks for joining. Your welcome stamp is in: ${have} of ${goal}.`,
+  welcomePoints: (points: number) => `Thanks for joining. Your first ${points} points are in.`,
   owner: {
     newOrder: (no: string, total: string) => `New order ${no} · ${total}`,
     newOrderBody: (name: string, type: string) => `${name} · ${type}. Open Orders to accept it.`,
