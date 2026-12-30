@@ -18,6 +18,7 @@ import {
   variantAvailability,
   words,
   type BasketLine as SavedLine,
+  type Item,
   type OrderPayload,
   type PaymentMethod,
   type PointPrize,
@@ -186,6 +187,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   const [useReward, setUseReward] = useState(draft?.useReward ?? false);
   // Which prize, in a shop with points (T240).
   const [prizeId, setPrizeId] = useState(draft?.prizeId ?? null);
+  // One prize or voucher for each order (T241).
+  const [voucherCode, setVoucherCode] = useState(draft?.voucherCode ?? null);
   const [note, setNote] = useState(draft?.note ?? '');
 
   // Order type: the customer's pick, or the only way this shop takes orders. Never a silent default.
@@ -303,6 +306,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       scheduledAt,
       useReward,
       prizeId,
+      voucherCode,
     };
     const serialized = JSON.stringify(payload);
     if (serialized === lastSavedJsonRef.current) return;
@@ -321,6 +325,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     scheduledAt,
     useReward,
     prizeId,
+    voucherCode,
     slug,
   ]);
 
@@ -371,15 +376,26 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     prize?.kind === 'free_item' && !basket.lines.some((l) => l.variantId === prize.variantId)
       ? catalog.items.find((i) => i.id === prize.itemId)
       : undefined;
-  const usesPrize = prize !== null;
+  const usesPrize = prize !== null && !voucherCode;
   // The free item to add first, for either kind of card.
-  const missingName = points ? prizeItem?.name : useReward ? readyReward?.missing?.name : undefined;
+  const missingName = voucherCode
+    ? undefined
+    : points
+      ? prizeItem?.name
+      : useReward
+        ? readyReward?.missing?.name
+        : undefined;
 
   const pickPrize = (next: PointPrize | null) => {
     setPrizeId(next?.id ?? null);
+    setVoucherCode(null);
     // Its free item goes in the basket at once.
     if (next?.kind === 'free_item' && !basket.lines.some((l) => l.variantId === next.variantId))
       addRewardItem(next);
+  };
+  const pickReward = (on: boolean) => {
+    setUseReward(on);
+    if (on) setVoucherCode(null);
   };
 
   /** Puts the free item in the basket: straight in when it needs no choice, else its sheet opens. */
@@ -388,14 +404,13 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   ) => {
     const item = catalog.items.find((i) => i.id === reward.itemId);
     if (!item || reward.kind !== 'free_item') return;
+    pickReward(true);
+    addFree(item, reward.variantId);
+  };
+  const addFree = (item: Item, variantId: string | null) => {
     const line = quickAddLine(item, catalog.optionGroups, stockAt);
-    if (line && line.variantId === reward.variantId) {
-      basket.add(line);
-      setUseReward(true);
-    } else {
-      setUseReward(true);
-      openSheet({ itemId: item.id, edit: null });
-    }
+    if (line && line.variantId === variantId) basket.add(line);
+    else openSheet({ itemId: item.id, edit: null });
   };
 
   // Construct quote payload
@@ -426,8 +441,10 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       paymentMethod: paymentMethod ?? (orderType === 'delivery' ? 'cod' : 'cash'),
       paymentAccountId,
       note: note.trim() || null,
-      useReward: usesPrize || (readyReward && !readyReward.soldOutToday ? useReward : false),
+      useReward:
+        usesPrize || (!voucherCode && readyReward && !readyReward.soldOutToday ? useReward : false),
       prizeId: usesPrize ? prizeId : null,
+      voucherCode,
     };
   }, [
     basket.lines,
@@ -444,6 +461,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     useReward,
     usesPrize,
     prizeId,
+    voucherCode,
   ]);
 
   const quoteQuery = useQuote(slug, quotePayload);
@@ -642,7 +660,13 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
         return;
       default:
         // The way to pay, or the basket lines at the top.
-        goTo(field === 'payment' ? 'checkout-pay-title' : 'checkout-summary');
+        goTo(
+          field === 'payment'
+            ? 'checkout-pay-title'
+            : field === 'voucher'
+              ? 'checkout-voucher'
+              : 'checkout-summary',
+        );
     }
   }
 
@@ -664,6 +688,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
           note: '',
           useReward: false,
           prizeId: null,
+          voucherCode: null,
         });
       }
     }
@@ -849,8 +874,8 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
           sf={sf}
           items={catalog.items}
           readyReward={readyReward}
-          useReward={useReward}
-          onUseRewardChange={setUseReward}
+          useReward={useReward && !voucherCode}
+          onUseRewardChange={pickReward}
           onAddRewardItem={() => addRewardItem()}
           prizes={
             points && member
@@ -866,8 +891,27 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
                 }
               : null
           }
+          vouchers={
+            sf.vouchers || voucherCode
+              ? {
+                  slug,
+                  member: Boolean(member),
+                  items: catalog.items,
+                  payload: quotePayload,
+                  quote,
+                  loading: isQuoteLoading,
+                  code: voucherCode,
+                  onCode: (code, gift) => {
+                    setVoucherCode(code);
+                    if (code) setUseReward(false);
+                    const item = gift && catalog.items.find((i) => i.id === gift.itemId);
+                    if (item) addFree(item, gift.variantId);
+                  },
+                }
+              : null
+          }
           earns={sf.stampCard.status === 'on' ? points : null}
-          discountName={points ? (quote?.prize?.title ?? null) : null}
+          discountName={quote?.voucher?.code ?? (points ? (quote?.prize?.title ?? null) : null)}
           note={note}
           onNoteChange={setNote}
           subtotalCentavos={subtotal}

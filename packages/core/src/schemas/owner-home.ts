@@ -11,17 +11,14 @@ import {
   MediaRefSchema,
 } from './common.js';
 import { BoardOrderSchema } from './owner-orders.js';
+import { OrderTypeEnum, PaceVerdictEnum, PaymentMethodEnum, PhBankEnum } from './enums.js';
 import {
   HomeBuyerEnum,
   HomePlaceKindEnum,
   HomeRangeEnum,
   HomeStepEnum,
-  OrderTypeEnum,
-  PaceVerdictEnum,
-  PaymentMethodEnum,
-  PhBankEnum,
   SetupStepEnum,
-} from './enums.js';
+} from './owner-enums.js';
 
 const CountSchema = z.number().int().min(0);
 // A median of whole counts can end in .5, so usual order counts are plain numbers.

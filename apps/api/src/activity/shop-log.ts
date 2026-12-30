@@ -19,11 +19,18 @@ export type TeamLogEntry =
     }
   | { action: 'limit_changed'; subject: CashierLimit };
 
+/** A voucher made, changed, stopped or removed (T241): its code. */
+export interface VoucherLogEntry {
+  action: 'voucher_added' | 'voucher_changed' | 'voucher_off' | 'voucher_on' | 'voucher_removed';
+  subject: string;
+}
+
 export type LogEntry =
   | { action: 'order_changed'; orderId: string; before: number; after: number }
   | MenuLogLine
   | AccountLogLine
   | TeamLogEntry
+  | VoucherLogEntry
   | { action: PauseLogAction };
 
 const SUBJECT_MAX = 120;

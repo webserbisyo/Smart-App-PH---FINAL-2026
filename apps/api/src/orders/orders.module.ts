@@ -14,10 +14,12 @@ import { OrderMoney } from './order-money.js';
 import { OrderReader } from './order-reader.js';
 import { OrderReturns } from './order-returns.js';
 import { OrderSteps } from './order-steps.service.js';
+import { OrderVouchers } from './order-vouchers.js';
 import { OwnerOrdersController } from './owner-orders.controller.js';
 import { OwnerOrdersService } from './owner-orders.service.js';
 import { SaleMoney, SaleTakers } from './sale-rows.js';
 import { StockCounts } from './stock-counts.js';
+import { VoucherPicks } from './voucher-picks.js';
 
 /**
  * Orders: what every order path shares (the shop as customers see it, the order book, the order views and
@@ -36,6 +38,8 @@ import { StockCounts } from './stock-counts.js';
     GiveBackLimit,
     OpenDrawer,
     OrderDiscounts,
+    OrderVouchers,
+    VoucherPicks,
     OrderReturns,
     StockCounts,
     OrderSteps,
@@ -55,6 +59,8 @@ import { StockCounts } from './stock-counts.js';
     GiveBackLimit,
     OpenDrawer,
     OrderDiscounts,
+    OrderVouchers,
+    VoucherPicks,
     OrderReturns,
     StockCounts,
     OrderSteps,

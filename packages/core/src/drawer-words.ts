@@ -238,3 +238,34 @@ export const teamDrawerWords = {
     openLine: 'Count it, or close it.',
   },
 } as const;
+
+/** The end-of-day slip (T247): printed, saved as a picture, and signed. */
+export const daySlipWords = {
+  title: 'End-of-day slip',
+  // On the button.
+  print: 'Print slip',
+  see: 'Print the day’s slip',
+  save: 'Save picture',
+  hint: 'Put it in the envelope with the cash.',
+  owner: 'Owner',
+  support: 'Smart App PH',
+  open: 'Open',
+  drawerOf: 'Drawer of',
+  countedBy: 'Counted by',
+  closedBy: 'Closed by',
+  cash: 'Cash in the drawer',
+  late: (amount: string) => `${amount} came from sales made without internet, after the count.`,
+  sales: {
+    title: 'Sales of the day',
+    soFar: (time: string) => `Sales of the day until ${time}`,
+    cash: 'Cash',
+    toCheck: 'Payments to check',
+    toCollect: 'Still to collect',
+    total: (n: number) => `Total, ${orders(n)}`,
+    // Taken off already, so they are said and never added.
+    discounts: 'Discounts given',
+    givenBack: 'Given back',
+  },
+  sign: { counted: 'Signed by who counted', checked: 'Signed by who checked' },
+  footer: 'For the shop’s own records. Not an official receipt.',
+} as const;

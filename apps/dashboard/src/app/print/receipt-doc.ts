@@ -1,4 +1,5 @@
 import {
+  freeDeliveryLabel,
   formatClock,
   formatManila,
   formatPeso,
@@ -33,6 +34,7 @@ export type ReceiptOrder = Pick<
   | 'customerName'
   | 'totals'
   | 'discountLabel'
+  | 'voucher'
   | 'rewardTitle'
   | 'paymentMethod'
   | 'balanceMethod'
@@ -143,7 +145,8 @@ export function receiptDoc({
   const { subtotal, discount, deliveryFee, total } = order.totals;
   if (discount > 0 || deliveryFee > 0) pair(P.subtotal, formatPeso(subtotal), 18);
   if (discount > 0) pair(order.discountLabel ?? P.discount, formatPeso(-discount), 18);
-  if (deliveryFee > 0) pair(P.delivery, formatPeso(deliveryFee), 18);
+  const free = freeDeliveryLabel(order.voucher);
+  if (deliveryFee > 0 || free) pair(free ?? P.delivery, formatPeso(deliveryFee), 18);
   pair(P.total, formatPeso(total), 24, true);
   if (order.returnedAmount > 0) pair(P.givenBack, formatPeso(-order.returnedAmount), 18);
   if (!isVoid) doc.push(...payment(order, received));

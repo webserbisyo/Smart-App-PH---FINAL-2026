@@ -1,6 +1,12 @@
 import * as React from 'react';
 import { PlusIcon, WifiOffIcon } from 'lucide-react';
-import { catalogWords, choiceWords, errorWords, type OwnerItem } from '@smartapp/core';
+import {
+  catalogWords,
+  choiceWords,
+  errorWords,
+  type DeletedSet,
+  type OwnerItem,
+} from '@smartapp/core';
 import { errorCodeOf } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
@@ -18,6 +24,7 @@ import { PhoneAddButton } from './phone-add-button.js';
 import { useCatalogTabs } from './tabs.js';
 import { ChoiceDock, ReadyDock } from './choice-dock.js';
 import { ChoiceRow } from './choice-row.js';
+import { DeletedList } from './deleted-list.js';
 import { ReadyList } from './ready-list.js';
 import { isInShop, readyAsSet, type ChoiceSet, type ReadySet } from './sets.js';
 
@@ -37,6 +44,8 @@ export interface ChoicesPageProps<Show extends string> {
   inTile: (set: ChoiceSet, tile: Show) => boolean;
   first: Show;
   ready: readonly ReadySet[];
+  // Deleted in the last 30 days.
+  gone: readonly DeletedSet[];
   busy: boolean;
   // Open and light up this one (just made or copied).
   freshId: string | null;
@@ -45,12 +54,13 @@ export interface ChoicesPageProps<Show extends string> {
   onCopy: (set: ChoiceSet) => void;
   onDelete: (set: ChoiceSet) => void;
   onAddReady: (ready: ReadySet) => void;
+  onPutBack: (deleted: DeletedSet) => void;
 }
 
 /**
  * Menu › Add-ons and Variants, one design for both: the sets as a list with the photos of the items they are
  * on, and beside it the picked one exactly as customers meet it, live. Below the list wait the ready-made
- * sets, so nobody starts from a blank page.
+ * sets and what was deleted lately, so nobody starts from a blank page and nothing is lost by one wrong tap.
  */
 export function ChoicesPage<Show extends string>({
   sets,
@@ -67,6 +77,7 @@ export function ChoicesPage<Show extends string>({
   inTile,
   first,
   ready: allReady,
+  gone,
   busy,
   freshId,
   onNew,
@@ -74,6 +85,7 @@ export function ChoicesPage<Show extends string>({
   onCopy,
   onDelete,
   onAddReady,
+  onPutBack,
 }: ChoicesPageProps<Show>) {
   const { kind } = useShop();
   const tabs = useCatalogTabs();
@@ -207,6 +219,7 @@ export function ChoicesPage<Show extends string>({
           onPick={setPicked}
           onAdd={onAddReady}
         />
+        <DeletedList gone={gone} items={items} busy={busy} onPutBack={onPutBack} />
       </>
     );
   }

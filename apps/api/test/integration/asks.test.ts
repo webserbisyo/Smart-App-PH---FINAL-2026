@@ -5,6 +5,7 @@ import {
   ActivityTodaySchema,
   AskHelperSchema,
   AskSchema,
+  DeviceLinkSchema,
   FirstPinSchema,
   HomeSummarySchema,
   OwnerOrderCreatedSchema,
@@ -26,6 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ActivityJobs } from '../../src/activity/activity-jobs.js';
 import { Db } from '../../src/db/db.service.js';
+import { PushSender, RecordingPushSender } from '../../src/push/push-sender.js';
 import { integrationApp, liveShop, nextPhone, phone, putOnPro, signedIn } from './support.js';
 
 type Shop = Awaited<ReturnType<typeof liveShop>>;
@@ -635,6 +637,109 @@ describe('a yes for big money, and items that come back (T230)', () => {
         ).rows,
     );
     expect(kinds.map((r) => r.kind)).toEqual(['earned', 'reversed']);
+  });
+
+  it("a question rings on the manager's own phone, and stops when the phone or the job is not theirs (T246)", async () => {
+    const c = await crew('ask-ring');
+    const recorder = app.get(PushSender);
+    if (!(recorder instanceof RecordingPushSender)) throw new Error('pushes are not recorded');
+    const alerts = (agent: Agent, path = '') => agent.post(`/owner/push${path}`);
+    const device = () => ({
+      endpoint: `https://fcm.googleapis.com/fcm/send/${randomUUID()}`,
+      expirationTime: null,
+      keys: { p256dh: `B${'a'.repeat(86)}`, auth: 'abcdefghijklmnopqrstuv' },
+    });
+    const heard = async (id: string) => {
+      const rows = await asAdmin(() =>
+        db.tx.execute<{ endpoint: string }>(sql`
+          select s.endpoint from public.push_outbox o
+          join public.push_subscriptions s on s.id = o.subscription_id
+          where o.dedupe_key = ${`ask:${id}`} order by s.endpoint`),
+      );
+      return rows.rows.map((r) => r.endpoint);
+    };
+
+    // The tablet at the counter is for everybody, and a cashier answers nothing: neither can ring.
+    expect((await alerts(c.marco).send({ subscription: device() })).body.code).toBe('not_allowed');
+    expect((await alerts(c.jen).send({ subscription: device() })).body.code).toBe('not_allowed');
+
+    const link = DeviceLinkSchema.parse(
+      (
+        await c.shop.agent
+          .post('/owner/team/devices/link')
+          .send({ kind: 'own', staffId: c.ids.marco })
+          .expect(201)
+      ).body,
+    );
+    const mine = phone(app);
+    await mine.post('/staff/link').send({ code: link.code }).expect(200);
+    await mine.post('/staff/login').send({ staffId: c.ids.marco, pin: PINS.marco }).expect(200);
+    const his = device();
+    await alerts(mine).send({ subscription: his }).expect(200, { on: true });
+    // Twice is still one phone.
+    await alerts(mine).send({ subscription: his }).expect(200, { on: true });
+    await alerts(mine, '/check').send({ endpoint: his.endpoint }).expect(200, { on: true });
+    await alerts(mine, '/test').send({ endpoint: his.endpoint }).expect(200, { sent: true });
+    // The owner's login does not see or stop a phone that is not theirs.
+    await alerts(c.shop.agent, '/check')
+      .send({ endpoint: his.endpoint })
+      .expect(200, { on: false });
+    await alerts(c.shop.agent, '/off').send({ endpoint: his.endpoint }).expect(200);
+    await alerts(mine, '/check').send({ endpoint: his.endpoint }).expect(200, { on: true });
+
+    const helpers = async () =>
+      z
+        .array(AskHelperSchema)
+        .parse((await c.jen.get('/owner/asks/helpers').expect(200)).body)
+        .map((h) => [h.role, h.rings]);
+    expect(await helpers()).toEqual([
+      ['owner', false],
+      ['manager', true],
+    ]);
+    const owners = device();
+    await alerts(c.shop.agent).send({ subscription: owners }).expect(200);
+
+    // Locked or not, his phone rings, and the tap opens the order.
+    await mine.post('/staff/lock').expect(200);
+    const id = await sell(c, 3);
+    const first = await asked(c.jen, id, 2);
+    expect(await heard(first.id)).toEqual([his.endpoint, owners.endpoint].toSorted());
+    const ring = () =>
+      recorder.sent.find((p) => p.target.endpoint === his.endpoint && p.body.includes(id));
+    for (let i = 0; i < 40 && !ring(); i++) await new Promise((r) => setTimeout(r, 50));
+    const push = ring();
+    expect(push?.body).toContain('Jen');
+    expect(push?.body).toContain('300');
+    await c.jen.post(`/owner/asks/${first.id}/stop`).expect(200);
+
+    // Only questions: a new order rings on the owner's phone alone.
+    const extra = await asAdmin(() =>
+      db.tx.execute<{ kind: string }>(sql`
+        select distinct o.kind from public.push_outbox o
+        join public.push_subscriptions s on s.id = o.subscription_id
+        where s.endpoint = ${his.endpoint}`),
+    );
+    expect(extra.rows).toEqual([{ kind: 'owner_ask' }]);
+
+    // Marco is a cashier from now on: his phone stays quiet at once.
+    const marco = person('Marco Diaz', 'manager');
+    await c.shop.agent
+      .patch(`/owner/team/${c.ids.marco}`)
+      .send({ ...marco, role: 'cashier' })
+      .expect(200);
+    const second = await asked(c.jen, id, 2);
+    expect(await heard(second.id)).toEqual([owners.endpoint]);
+    await c.jen.post(`/owner/asks/${second.id}/stop`).expect(200);
+
+    // A manager again, but the owner logged his phone out.
+    await c.shop.agent.patch(`/owner/team/${c.ids.marco}`).send(marco).expect(200);
+    await c.shop.agent.post(`/owner/team/devices/${link.device.id}/unlink`).expect(200);
+    expect(await helpers()).toEqual([
+      ['owner', true],
+      ['manager', false],
+    ]);
+    const third = await asked(c.jen, id, 2);
+    expect(await heard(third.id)).toEqual([owners.endpoint]);
   });
 
   it('after all of it, every order says exactly what its payment rows say', async () => {

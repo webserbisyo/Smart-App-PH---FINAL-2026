@@ -104,7 +104,7 @@ export const offlineWords = {
   sale: {
     banner: (label: string) =>
       `No internet. Selling offline as phone ${label}: walk-in customers paying cash.`,
-    needsInternet: 'Pickup, delivery, GCash, Maya and prizes need internet.',
+    needsInternet: 'Pickup, delivery, GCash, Maya, prizes and vouchers need internet.',
     // T190: the short line on New order, with a close button; the top bar keeps an Offline sign.
     bannerShort: (label: string) => `No internet · phone ${label} · walk-in cash only`,
     hideBanner: 'Hide this note',
@@ -136,7 +136,8 @@ export const offlineWords = {
     problems: {
       not_walk_in: 'Only walk-in sales can be saved without internet.',
       not_cash: 'Only cash sales can be saved without internet.',
-      prize: 'Prizes need internet.',
+      prize: 'Prizes and vouchers need internet.',
+      discount: 'This discount needs internet. Take it off, or connect first.',
       missing_price:
         'An item on this sale has no saved price on this phone. Remove it, or connect to the internet to refresh the menu.',
       over_sale_cap: (max: string) =>

@@ -382,6 +382,31 @@ describe('ownerCatalog variants (T46)', () => {
     expect(classic?.variants.map((v) => v.price)).toEqual([14900, 20900, 26900]);
   });
 
+  it('a deleted variant waits, and goes back behind the same items (T245)', async () => {
+    const { store, patty } = await kanto();
+    await store.ownerCatalog.removeVariantTemplate({ id: patty.id });
+    const [gone] = await store.ownerCatalog.listDeletedSets();
+    expect(gone).toMatchObject({ id: patty.id, kind: 'variant', name: patty.name });
+    expect(gone?.itemIds).toHaveLength(2);
+    expect(await store.ownerCatalog.putBackSet({ id: patty.id })).toEqual({ missed: 0 });
+    expect(await store.ownerCatalog.listDeletedSets()).toEqual([]);
+    const classic = (await store.ownerCatalog.listItems()).find((i) => i.id === 'ks-classic-smash');
+    expect(classic?.axes[0]?.templateId).toBe(patty.id);
+    expect(await errorCode(store.ownerCatalog.putBackSet({ id: patty.id }))).toBe('not_found');
+  });
+
+  it('a deleted add-on goes back with its options, on the same items (T245)', async () => {
+    const { store, items } = await kanto();
+    const groups = await store.ownerCatalog.listOptionGroups();
+    const used = groups.find((g) => g.usedBy > 0);
+    if (!used) throw new Error('no used add-on');
+    await store.ownerCatalog.removeOptionGroup({ id: used.id });
+    expect(await store.ownerCatalog.putBackSet({ id: used.id })).toEqual({ missed: 0 });
+    expect(await store.ownerCatalog.listOptionGroups()).toEqual(groups);
+    const now = await store.ownerCatalog.listItems();
+    expect(now.map((i) => i.optionGroupIds)).toEqual(items.map((i) => i.optionGroupIds));
+  });
+
   it('rejects a linked choice that is out of step with its variant', async () => {
     const { store, items } = await kanto();
     const fries = items.find((i) => i.id === 'ks-kanto-fries');

@@ -53,6 +53,8 @@ const StampHistory = lazy(() =>
 const PointsRewards = lazy(() =>
   import('./points-rewards').then((m) => ({ default: m.PointsRewards })),
 );
+// Only while the shop has a voucher on (T241).
+const MyVouchers = lazy(() => import('./my-vouchers').then((m) => ({ default: m.MyVouchers })));
 // Only a shop with no stamp card shows it (T199).
 const SukiInvite = lazy(() => import('./suki-invite').then((m) => ({ default: m.SukiInvite })));
 const MemberQr = lazy(() => import('./rewards-parts').then((m) => ({ default: m.MemberQr })));
@@ -329,6 +331,11 @@ export function RewardsScreen() {
                   </p>
                 ) : null}
                 <RewardCard slug={slug} kind={kind} card={card} state={state} account={member} />
+                {shop.storefront.vouchers ? (
+                  <Suspense fallback={null}>
+                    <MyVouchers slug={slug} />
+                  </Suspense>
+                ) : null}
               </>
             )}
           </TabsContent>

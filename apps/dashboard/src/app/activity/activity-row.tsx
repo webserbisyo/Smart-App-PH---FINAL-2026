@@ -80,6 +80,12 @@ function lineLink(line: ActivityLine, job: StaffRole): LinkProps | null {
     case 'account_changed':
     case 'account_removed':
       return mayOpen(job, '/settings/payments') ? { to: '/settings/payments' } : null;
+    case 'voucher_added':
+    case 'voucher_changed':
+    case 'voucher_off':
+    case 'voucher_on':
+    case 'voucher_removed':
+      return mayOpen(job, '/members/vouchers') ? { to: '/members/vouchers' } : null;
     case 'cash_out':
     case 'cash_in':
     case 'drawer_opened':

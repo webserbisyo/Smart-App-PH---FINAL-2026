@@ -1,7 +1,14 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardOrder, OwnerOrder } from '@smartapp/core';
-import { errorWords, formatPeso, formatPhPhone, ordersWords, receiptWords } from '@smartapp/core';
+import {
+  freeDeliveryLabel,
+  errorWords,
+  formatPeso,
+  formatPhPhone,
+  ordersWords,
+  receiptWords,
+} from '@smartapp/core';
 import { slipStateWords } from '@smartapp/core/rules/order-summary';
 import { errorCodeOf, useFetchOrder, useOrderDetail } from '@smartapp/data';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
@@ -72,15 +79,16 @@ export function PrintTicket({
       details: lineDetails(line),
     }));
     // The delivery fee is a row above the subtotal, so the rows add up to it (like the customer's slip).
-    if (order.totals.deliveryFee > 0) {
+    const free = freeDeliveryLabel(order.voucher);
+    if (order.totals.deliveryFee > 0 || free) {
       rows.push({
         key: 'delivery-fee',
-        name: ordersWords.print.deliveryFee,
+        name: free ?? ordersWords.print.deliveryFee,
         price: formatPeso(order.totals.deliveryFee),
       });
     }
     return rows;
-  }, [order.lines, order.totals.deliveryFee]);
+  }, [order.lines, order.totals.deliveryFee, order.voucher]);
 
   const paymentLine = ticketPaymentLine(order);
   const stateLine = ticketStateLine(order);

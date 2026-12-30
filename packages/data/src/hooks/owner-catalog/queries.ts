@@ -38,6 +38,15 @@ export function useOwnerOptionGroup(id: string | null | undefined) {
   return { data: group, isLoading, error, refetch };
 }
 
+/** Recently deleted (T245): add-ons and variants, the newest first. */
+export function useDeletedSets() {
+  const { ownerCatalog } = useAdapters();
+  return useQuery({
+    queryKey: ownerCatalogQk.deletedSets(),
+    queryFn: () => ownerCatalog.listDeletedSets(),
+  });
+}
+
 export function useOwnerVariantTemplates() {
   const { ownerCatalog } = useAdapters();
   return useQuery({

@@ -25,6 +25,9 @@ const TEXT: Readonly<Record<TextSize, string>> = {
 const weight = (block: { size: TextSize; bold?: boolean }) =>
   block.bold ? (block.size >= 24 ? 'font-extrabold' : 'font-bold') : undefined;
 
+/** A small breath, a line's breath, or room to sign with a pen. */
+const gapOf = (size: number) => (size > 24 ? 'h-9' : size > 6 ? 'h-1.5' : 'h-0.5');
+
 /** A picture that has to be there before the browser prints: its picture is in, or never will be. */
 type OnPicture = (() => void) | undefined;
 
@@ -104,7 +107,7 @@ function Block({ block, onPicture }: { block: PrintBlock; onPicture: OnPicture }
     case 'rule':
       return <hr className="my-2 border-t border-dashed border-paper-foreground/40" />;
     case 'gap':
-      return <span aria-hidden="true" className={block.size > 6 ? 'h-1.5' : 'h-0.5'} />;
+      return <span aria-hidden="true" className={gapOf(block.size)} />;
   }
 }
 

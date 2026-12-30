@@ -2103,11 +2103,23 @@ export const choiceWords = {
     addOnUsed: (n: number) => (n === 1 ? '1 item loses it.' : `${n} items lose it.`),
     keep: 'Keep it',
     done: (name: string) => `${name} deleted`,
+    waits: 'It waits in Recently deleted.',
     undo: 'Undo',
     back: (name: string) => `${name} is back`,
     // The set came back but some items did not take it again.
     backPart: (name: string, n: number) =>
       `${name} is back, but not on ${n} ${n === 1 ? 'item' : 'items'}. Tap Edit to choose them again.`,
+    // A variant is chosen on the item itself.
+    backPartVariant: (name: string, n: number) =>
+      `${name} is back, but not on ${n} ${n === 1 ? 'item' : 'items'}. Open the item to choose it again.`,
+  },
+  deleted: {
+    title: 'Recently deleted',
+    keptFor: (days: number) => `Kept for ${days} days`,
+    // Its last day in the list.
+    until: (day: string) => `Until ${day}`,
+    putBack: 'Put back',
+    putBackOf: (name: string) => `Put back ${name}`,
   },
 } as const;
 
@@ -3370,6 +3382,7 @@ export const orderChangeWords = {
   details: 'updated the details',
   discount: (amount: string) => `gave you ${amount} off`,
   discountOff: 'took the discount off',
+  voucherOff: (code: string) => `took the voucher ${code} off`,
 } as const;
 
 // Picking one thing from the menu with a search, categories and photos (T200): the stamp card's prize and

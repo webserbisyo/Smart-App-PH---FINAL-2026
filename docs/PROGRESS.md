@@ -304,7 +304,13 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 
 - [x] T239 Fresh sample data: one GitHub button gives the 6 sample shops a new day (about 160 orders each), for filming
 - [x] T240 Points (Pro): a shop gives stamps or points; up to 6 prizes; customers earn on every peso and pick a prize at checkout; change over and back with nothing lost
+- [x] T241 Vouchers (Pro): ₱ off, percent off, a free item or free delivery with a code; the owner makes and shares one; customers use it at checkout, staff at New order
 - [x] T242 A team link opens again until its person logged in: 24 hours for someone's own phone, 15 minutes for a tablet; asks to leave Messenger's browser first
 - [x] T243 One window to hand over a new login (member or team): read the message, send it, or let them scan; device list fits the phone
+- [x] T244 A team login link can go to someone's email: an optional box under the message, only the link, the PIN stays in person
+- [x] T245 Recently deleted: add-ons and variants wait 30 days and go back whole with one tap
+- [x] T246 A cashier's question rings on a manager's own phone, with a test, and a way to log in to the app on an iPhone's Home Screen
+- [x] T247 End-of-day slip: a closed drawer and its day's sales on one paper, printed or saved as a picture
+- [x] T248 Discounts on sales made with no internet: senior, PWD and pesos off, on the slip and on the order once it is sent
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

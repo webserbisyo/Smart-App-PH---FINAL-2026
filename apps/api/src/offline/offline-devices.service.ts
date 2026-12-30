@@ -18,6 +18,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { members, offlineDevices, tenants } from '../db/generated/schema.js';
+import { shopTier } from '../platform/plan-columns.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { PackSigner } from './pack-signer.js';
 
@@ -216,6 +217,7 @@ export class OfflineDevicesService {
       members: people,
       caps: { ...OFFLINE_CAPS },
       planPaused,
+      pro: (await shopTier(this.db, shopId)) === 'pro',
     };
   }
 

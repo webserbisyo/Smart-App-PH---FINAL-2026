@@ -97,6 +97,7 @@ const BLANK_STOREFRONT: Storefront = {
     },
   },
   membersCount: 0,
+  vouchers: false,
 };
 
 export const TEST_BLANK_PACK: ShopPack = {
@@ -338,6 +339,7 @@ const STRESS_STOREFRONT: Storefront = {
     },
   },
   membersCount: 12345,
+  vouchers: false,
 };
 
 export const TEST_STRESS_PACK: ShopPack = {

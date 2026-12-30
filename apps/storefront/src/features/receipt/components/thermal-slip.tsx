@@ -1,7 +1,13 @@
 'use client';
 
 import { useMemo } from 'react';
-import { formatPeso, words, type OrderReceipt, type Storefront } from '@smartapp/core';
+import {
+  freeDeliveryLabel,
+  formatPeso,
+  words,
+  type OrderReceipt,
+  type Storefront,
+} from '@smartapp/core';
 import { paidWays, slipState, slipTotals, splitRows } from '@smartapp/core/rules/order-summary';
 import {
   ThermalReceiptCard,
@@ -31,6 +37,7 @@ export function ThermalSlip({ order, storefront, receiptUrl }: ThermalSlipProps)
 
   const addressProp = storeAddress ? { storeAddress } : {};
   const money = slipTotals(order.totals);
+  const free = freeDeliveryLabel(order.voucher);
   const state = slipState(order);
   const afterProp = money.after
     ? {
@@ -40,7 +47,9 @@ export function ThermalSlip({ order, storefront, receiptUrl }: ThermalSlipProps)
             : (order.discountLabel ?? words.basket.discount),
         tax: formatPeso(money.after.amount),
       }
-    : {};
+    : free
+      ? { taxLabel: free, tax: formatPeso(0) }
+      : {};
 
   return (
     <div id="receipt-thermal-slip" className="w-full px-1 py-2">

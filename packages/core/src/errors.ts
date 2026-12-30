@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { VOUCHER_PROBLEMS } from './schemas/voucher-enums.js';
 
 export const ErrorCode = [
   'invalid_login',
@@ -137,6 +138,10 @@ export const ErrorCode = [
   'link_ended',
   'over_limit',
   'email_login_needed',
+  // A team login link by email (T244)
+  'email_wait',
+  'email_limit',
+  'email_not_sent',
   // A yes for big money (T230)
   'ask_waiting',
   'ask_ended',
@@ -146,6 +151,10 @@ export const ErrorCode = [
   // Stock counts (T235)
   'few_left',
   'count_changed',
+  // Vouchers (T241)
+  ...VOUCHER_PROBLEMS,
+  'voucher_code_taken',
+  'voucher_locked',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

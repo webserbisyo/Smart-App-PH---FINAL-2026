@@ -347,6 +347,7 @@ export const LOLA_REMY_PACK: ShopPack = {
       },
     },
     membersCount: 503,
+    vouchers: false,
   },
   catalog: { categories, items, optionGroups, variantTemplates },
 };

@@ -5,6 +5,7 @@ import {
   CheckIcon,
   LockOpenIcon,
   PlusIcon,
+  PrinterIcon,
   ReceiptTextIcon,
   StampIcon,
   UserPlusIcon,
@@ -12,13 +13,21 @@ import {
   type LucideIcon,
   CoinsIcon,
 } from 'lucide-react';
-import { drawerWords, pointsWords, type Actor, type MyDrawer } from '@smartapp/core';
+import {
+  closesForOthers,
+  daySlipWords,
+  drawerWords,
+  pointsWords,
+  type Actor,
+  type MyDrawer,
+} from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { rewardReady } from '@smartapp/ui/compositions/celebrate';
 import { DrawnCheckIcon } from '@smartapp/ui/compositions/drawn-check';
 import { cn } from 'cn';
 import { ActorFace } from '@/app/activity/activity-row';
-import { useStaff } from '@/app/me';
+import { DaySlip } from '@/app/drawers/day-slip';
+import { jobOf, useStaff } from '@/app/me';
 import { useLock } from '@/app/shell/use-lock';
 import { useStampCard } from '@smartapp/data';
 
@@ -51,6 +60,8 @@ function Fact({ icon: Icon, value, label }: { icon: LucideIcon; value: number; l
 
 /** How a count ended. */
 export interface Counted {
+  // The drawer it closed.
+  id: string;
   exact: boolean;
   streak: number;
   // Whose drawer it was, and how to call them; `mine`: it was their own.
@@ -95,6 +106,9 @@ export function DrawerResultView({
   const lock = useLock();
   const { exact, tookOver, mine } = counted;
   const owner = staff === null || staff.person.role === 'owner';
+  // The slip says how much it was off: for the owner and a manager only, like Team, Drawers.
+  const seesSlip = closesForOthers(jobOf(staff));
+  const [slip, setSlip] = React.useState(false);
   const text = resultText(counted, owner);
   React.useEffect(() => {
     if (exact) void rewardReady();
@@ -144,6 +158,19 @@ export function DrawerResultView({
           <WalletIcon aria-hidden="true" />
           {W.seeAll}
         </Button>
+      ) : null}
+      {seesSlip ? (
+        <>
+          <Button
+            variant="outline"
+            className="h-13 w-full gap-2 text-base font-bold"
+            onClick={() => setSlip(true)}
+          >
+            <PrinterIcon aria-hidden="true" />
+            {daySlipWords.see}
+          </Button>
+          <DaySlip id={counted.id} open={slip} onClose={() => setSlip(false)} />
+        </>
       ) : null}
       <Button variant="ghost" className="h-11 gap-1.5" onClick={onAgain}>
         {tookOver ? <WalletIcon aria-hidden="true" /> : <LockOpenIcon aria-hidden="true" />}

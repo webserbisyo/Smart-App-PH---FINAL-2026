@@ -8,10 +8,12 @@ export const discountWords = {
   title: 'Discount',
   add: 'Add a discount',
   // What it is: the two cards, or pesos.
-  tiles: { senior: 'Senior', pwd: 'PWD', pesos: 'Pesos off' } satisfies Record<
-    CardKind | Exclude<DiscountKind, 'cards'>,
-    string
-  >,
+  tiles: {
+    senior: 'Senior',
+    pwd: 'PWD',
+    voucher: 'Voucher',
+    pesos: 'Pesos off',
+  } satisfies Record<CardKind | 'voucher' | Exclude<DiscountKind, 'cards'>, string>,
   tilesAria: 'What kind of discount',
   // Cards.
   look: 'Look at the card first. The law asks you to keep the name and number.',
@@ -48,6 +50,7 @@ export const discountWords = {
   takeOff: 'Take off',
   remove: 'Take the discount off',
   removed: 'Discount taken off',
+  voucherOff: 'Voucher taken off',
   keep: 'Keep it',
   // The yes ran out before the order was made.
   ended: 'The yes ended, so the discount is off. Ask again.',
@@ -86,6 +89,10 @@ export const discountWords = {
   confirmOff: {
     title: 'Take the discount off?',
     line: (total: string) => `The order goes back to ${total}.`,
+    // T241: their code still works another day.
+    voucherTitle: (code: string) => `Take ${code} off?`,
+    voucher: (total: string) =>
+      `The order goes back to ${total}, and the customer can use the code another time.`,
     button: 'Take it off',
   },
   // The food law, once, where the owner reads about it.

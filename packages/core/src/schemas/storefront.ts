@@ -290,6 +290,8 @@ export const StorefrontSchema = z.object({
   delivery: DeliverySettingsSchema,
   stampCard: PublicStampCardSchema,
   membersCount: z.number().int().min(0),
+  // A voucher is on (T241), so checkout has a place for a code.
+  vouchers: z.boolean().default(false),
 });
 export type Storefront = z.infer<typeof StorefrontSchema>;
 

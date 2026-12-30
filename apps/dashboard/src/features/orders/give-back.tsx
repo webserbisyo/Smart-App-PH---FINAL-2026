@@ -21,6 +21,7 @@ import {
   RETURN_REASONS,
   RETURN_WHY,
   returnAmount,
+  sharedOff,
   returnWays,
   type BoardOrder,
   type OwnerLine,
@@ -131,7 +132,7 @@ export function GiveBack({
       detail.totals.discount,
       back,
       [...picks].map(([lineId, qty]) => ({ lineId, qty })),
-      detail.given?.amount ?? 0,
+      sharedOff(detail.given, detail.voucher),
     ) ?? 0;
   const chosen = detail.lines.flatMap((l) => {
     const qty = picked.get(l.id) ?? 0;

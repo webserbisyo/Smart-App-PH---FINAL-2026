@@ -13,6 +13,7 @@ import {
   manilaDate,
   manilaToDate,
   offlineTotals,
+  type DiscountInput,
   type OfflinePack,
   type OfflineSaleUpload,
   type OwnerOrderPayload,
@@ -131,10 +132,11 @@ describe('offline sales upload (T178)', () => {
   ): OfflineSaleUpload {
     const pack = over.pack ?? s.pack;
     const payload = payloadOf(s, over.payload);
-    const priced = offlineTotals(payload.lines, pack.prices);
+    const discount = payload.discount ?? null;
+    const priced = offlineTotals(payload.lines, pack.prices, discount);
     if (!priced.ok) throw new Error('no price');
     const prices = over.prices ? over.prices(priced.used) : priced.used;
-    const totals = offlineTotals(payload.lines, prices);
+    const totals = offlineTotals(payload.lines, prices, discount);
     if (!totals.ok) throw new Error('no price');
     s.seq += 1;
     const body: OfflineSaleUpload = {
@@ -289,6 +291,62 @@ describe('offline sales upload (T178)', () => {
     };
     expect(await drawerOf(new Date(Date.now() - 20 * 60_000))).toBe(false);
     expect(await drawerOf(new Date(Date.now() + 1000))).toBe(true);
+  });
+
+  it('keeps the discount given on the phone, at the time it was given (T248)', async () => {
+    const s = await armedShop('ofs-off');
+    expect(s.pack.pro).toBe(false);
+    await putOnPro(app, s.shopId);
+    s.pack = OfflinePackSchema.parse(
+      (await s.agent.get(`/owner/offline/pack?deviceId=${s.deviceId}`).expect(200)).body,
+    );
+    expect(s.pack.pro).toBe(true);
+    const cards: DiscountInput = {
+      kind: 'cards',
+      people: 1,
+      cards: [{ kind: 'senior', idNo: 'OSCA-4567', name: 'Remedios Cruz' }],
+    };
+    const soldAt = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    s.pack = backdatedPack(s, new Date(soldAt.getTime() - 60_000));
+    const sale = saleOf(s, { payload: { discount: cards }, createdAt: soldAt });
+    const made = await answer(s, sale);
+    expect(made.flags).toEqual([]);
+    const row = await rowOf(made.orderId);
+    expect(row.total).toBe(row.subtotal - sale.totals.discount);
+    expect(row.paid_amount).toBe(row.total);
+    const [given] = z
+      .array(
+        z.object({ kind: z.string(), amount: z.number(), late: z.boolean(), id_no: z.string() }),
+      )
+      .parse(
+        (
+          await asAdmin(sql`
+            select d.kind, d.amount, d.at < now() - interval '1 hour' as late, c.id_no
+            from public.order_discounts d join public.order_discount_cards c on c.discount_id = d.id
+            where d.order_id = ${made.orderId}::uuid`)
+        ).rows,
+      );
+    expect(given).toEqual({
+      kind: 'cards',
+      amount: sale.totals.discount,
+      late: true,
+      id_no: 'OSCA-4567',
+    });
+    // Sent again: still one order, with one discount.
+    expect((await answer(s, sale)).replayed).toBe(true);
+
+    // Pesos off, sent after the shop went back to Starter: the customer paid already.
+    const pesos = { kind: 'pesos', amount: 1_000, why: 'suki', askId: null } as const;
+    const late = saleOf(s, { payload: { discount: pesos } });
+    await asAdmin(
+      sql`update public.tenants set plan_tier = 'starter' where id = ${s.shopId}::uuid`,
+    );
+    const kept = await rowOf((await answer(s, late)).orderId);
+    expect(kept.subtotal - kept.total).toBe(1_000);
+
+    // A yes only the server knows about never comes from a phone.
+    const asked = saleOf(s, { payload: { discount: { ...pesos, askId: randomUUID() } } });
+    expect((await send(s, asked, 422)).code).toBe('invalid_input');
   });
 
   it('makes a completed, paid, seen walk-in at the phone price (one order, one count, A1)', async () => {

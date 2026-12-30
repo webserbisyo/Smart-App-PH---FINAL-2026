@@ -1,6 +1,7 @@
 // Mock server state and the one builder that turns basket lines into an order record.
 import {
   prizeLine,
+  sharedOff,
   formatPeso,
   isTransfer,
   paymentAccountFor,
@@ -39,12 +40,15 @@ import {
   defaultMemberPicture,
   dueTimes,
   pickupCode,
+  type VoucherOnOrder,
 } from '@smartapp/core';
 import type { AskRecord, ReturnRecord } from './asks';
 import type { DrawerRecord } from './drawers';
+import type { VoucherRecord } from './vouchers';
 import type { StockState } from './stock';
 import type { GivenRecord } from './discounts';
 import type { ShopLogEntry } from './team';
+import type { DeletedSetRecord } from './deleted-sets';
 
 export interface OrderRecord {
   id: string;
@@ -80,6 +84,8 @@ export interface OrderRecord {
   returns?: ReturnRecord[] | undefined;
   // What the counter took off (T231): the one that is on it now, and the ones it had before.
   discounts?: GivenRecord[] | undefined;
+  // The voucher that is on it, and what it saves now (T241).
+  voucher?: VoucherOnOrder | undefined;
   // Cancelled with its items used up (T235): the made ones, or all of a finished order. Left out, they go back.
   itemsGone?: 'made' | 'all' | undefined;
 }
@@ -93,7 +99,18 @@ export const givenOn = (o: OrderRecord): GivenRecord | undefined =>
 
 /** What the member's prize takes off: the order's discount without the one from the counter. */
 export const prizeOff = (o: OrderRecord): number =>
-  o.receipt.totals.discount - (givenOn(o)?.amount ?? 0);
+  o.voucher ? 0 : o.receipt.totals.discount - (givenOn(o)?.amount ?? 0);
+
+/** What an open order's items cost before a discount from the counter: a voucher makes place for one, a prize stays. */
+export const leftForDiscount = (o: OrderRecord): number => o.receipt.totals.subtotal - prizeOff(o);
+
+/** The part of the discount every item of the order shares, for money back (T230). */
+export const sharedOn = (o: OrderRecord): number =>
+  sharedOff(givenOn(o), o.voucher && { kind: o.voucher.gives.kind, amount: o.voucher.amount });
+
+/** Cancelled or expired: it counts for nothing. */
+export const isOver = (o: OrderRecord): boolean =>
+  o.receipt.status === 'cancelled' || o.receipt.status === 'expired';
 
 /** The prize an order used: a points prize by its name, else the stamp card's. */
 const prizeOf = (s: ShopState, o: OrderRecord) => {
@@ -101,11 +118,17 @@ const prizeOf = (s: ShopState, o: OrderRecord) => {
   return points?.prizes.find((p) => p.title === o.receipt.rewardTitle) ?? reward;
 };
 
-/** The line whose one piece was the member's free prize. */
-export const prizeLineOf = (s: ShopState, o: OrderRecord): ReceiptLine | undefined =>
-  o.receipt.rewardTitle === null
+/** The line whose one piece was free: the member's prize, or a voucher's item. */
+export const prizeLineOf = (s: ShopState, o: OrderRecord): ReceiptLine | undefined => {
+  const gives = o.voucher?.gives;
+  if (gives)
+    return gives.kind === 'item' && o.voucher?.amount
+      ? o.receipt.lines.find((l) => l.variantId === gives.variantId)
+      : undefined;
+  return o.receipt.rewardTitle === null
     ? undefined
     : prizeLine(o.receipt.lines, prizeOff(o), prizeOf(s, o));
+};
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */
 export function paidOf(o: Pick<OrderRecord, 'paidAmount' | 'receipt'>): number {
@@ -211,12 +234,16 @@ export interface ShopState {
   members: MemberRecord[];
   archive?: ArchivedOrder[];
   variantTemplates?: VariantTemplate[];
+  // Add-ons and variants deleted lately (T245).
+  deletedSets?: DeletedSetRecord[];
   // What only the shop's log keeps (T226): menu, ways to pay and changed orders.
   log?: ShopLogEntry[];
   // Questions for big money, and money promised for later (T230).
   asks?: AskRecord[];
   // The cash drawers, open and closed (T232).
   drawers?: DrawerRecord[];
+  // The owner's vouchers (T241); a removed one keeps its place for its orders.
+  vouchers?: VoucherRecord[];
   // How many are left of each size that is counted (T235).
   stock?: StockState;
 }
@@ -486,6 +513,7 @@ export function buildOrder(shop: PublicShop, spec: OrderSpec): OrderRecord {
     dueAt: spec.dueAt ?? times.dueAt,
     startBy: spec.startBy ?? times.startBy,
     pickupCode: code,
+    voucher: null,
   };
   if (refund) {
     receipt.messages.push({

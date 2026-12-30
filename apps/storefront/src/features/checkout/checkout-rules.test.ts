@@ -51,6 +51,7 @@ describe('checkPlaceOrderEligibility', () => {
       subtotal: 30000,
       discount: 0,
       prize: null,
+      voucher: null,
       deliveryFee: 0,
       total: 30000,
       downpayment: null,

@@ -12,6 +12,7 @@ import { forgetShellSession } from '@/app/shell-session';
 import { usePageTitle } from '@/app/use-page-title';
 import { LockFrame } from '../frame.js';
 import { LockNotice } from '../notice.js';
+import { PasteLink } from '../paste-link.js';
 
 const W = doorWords.link;
 // Shorter than any code we make: a link that lost its end.
@@ -25,7 +26,7 @@ const CODE_MIN = 20;
 export function JoinScreen() {
   usePageTitle(W.opening);
   const navigate = useNavigate();
-  const [code] = React.useState(() => window.location.hash.replace(/^#/, ''));
+  const [code, setCode] = React.useState(() => window.location.hash.replace(/^#/, ''));
   const owner = useSession(ownerAuth);
   const open = useOpenDeviceLink(staffDoor);
   const [yes, setYes] = React.useState(false);
@@ -58,6 +59,7 @@ export function JoinScreen() {
     );
   }, [go, isIdle, mutate, code, navigate, loggedIn]);
 
+  if (code === '') return <PasteLink onCode={setCode} loggedIn={loggedIn} />;
   if (code.length < CODE_MIN || (open.isError && errorCodeOf(open.error) === 'link_ended'))
     return (
       <LockFrame shop={null}>

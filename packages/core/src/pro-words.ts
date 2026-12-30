@@ -112,6 +112,17 @@ export const proWords = {
       where: 'Team, Activity',
       open: 'Open Activity',
     },
+    vouchers: {
+      name: 'Vouchers',
+      line: 'Codes that bring people back on a slow day',
+      points: [
+        'Pesos off, percent off, a free item or free delivery',
+        'You see the most it can cost before you turn it on',
+        'Share one link: the code is already in when they order',
+      ],
+      where: 'Members, Vouchers',
+      open: 'Open Vouchers',
+    },
     stock: {
       name: 'Stock counts',
       line: 'Know what is running low before it runs out',

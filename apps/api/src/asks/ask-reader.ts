@@ -218,7 +218,7 @@ export class AskReader {
       .orderBy(sql`${staff.role} <> 'owner'`, asc(staff.createdAt), asc(staff.id));
     const people = await this.faces.byId(rows.map((r) => r.id));
     const owner = await this.faces.owner();
-    const rings = await this.ownerRings();
+    const rings = await this.rings();
     const now = new Date();
     return rows.map((r) => {
       const { kind } = r;
@@ -226,21 +226,27 @@ export class AskReader {
       return AskHelperSchema.parse({
         ...people.get(r.id),
         ...(r.role === 'owner' ? owner : {}),
-        rings: r.role === 'owner' && rings,
+        rings: rings.has(r.id),
         pin: state === 'own' ? 'ready' : state === 'waiting' ? 'waiting' : 'none',
       });
     });
   }
 
-  /** The owner turned order alerts on, on at least one phone or laptop. */
-  private async ownerRings(): Promise<boolean> {
-    const result = await this.db.tx.execute<{ rings: boolean }>(sql`
-      select exists (
-        select 1 from public.push_subscriptions s
-        join public.tenant_members m on m.tenant_id = s.tenant_id and m.user_id = s.user_id
-        where s.tenant_id = ${this.db.shopId}::uuid and m.role = 'owner'
-      ) as rings`);
-    return result.rows[0]?.rings === true;
+  /** Whose phone rings: the owner's devices with order alerts on, and a manager's own phone (T246). */
+  private async rings(): Promise<ReadonlySet<string>> {
+    const result = await this.db.tx.execute<{ id: string }>(sql`
+      select p.id from public.staff p
+      where p.tenant_id = ${this.db.shopId}::uuid and (
+        exists (
+          select 1 from public.shop_devices d
+          join public.push_subscriptions s on s.tenant_id = d.tenant_id and s.device_id = d.id
+          where d.tenant_id = p.tenant_id and d.staff_id = p.id and d.kind = 'own' and d.revoked_at is null
+        ) or (p.role = 'owner' and exists (
+          select 1 from public.push_subscriptions s
+          join public.tenant_members m on m.tenant_id = s.tenant_id and m.user_id = s.user_id
+          where s.tenant_id = p.tenant_id and m.role = 'owner'
+        )))`);
+    return new Set(result.rows.map((r) => r.id));
   }
 
   /**

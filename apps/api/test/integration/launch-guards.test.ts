@@ -8,8 +8,10 @@ import {
   DrawersPageSchema,
   FirstPinSchema,
   OfflineDevicesSchema,
+  DeletedSetSchema,
   OwnerOptionGroupSchema,
   MyDrawerSchema,
+  OwnerVouchersSchema,
   OwnerClaimSchema,
   PaymentSchema,
   SaveVariantTemplateResultSchema,
@@ -18,6 +20,7 @@ import {
   type OrderPayload,
   type PersonInput,
   type StampCardSettings,
+  type VoucherInput,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -55,6 +58,16 @@ const JEN: PersonInput = {
   name: 'Jen Flores',
   role: 'cashier',
   avatar: { kind: 'initials', theme: 'sky' },
+};
+
+const FIFTY: VoucherInput = {
+  code: 'KANTO50',
+  gives: { kind: 'pesos', amount: 5000 },
+  minOrder: 30000,
+  who: 'all',
+  eachMax: 1,
+  totalMax: null,
+  lastDay: null,
 };
 
 const CARD: StampCardSettings = {
@@ -158,6 +171,21 @@ describe('launch guards (T136)', () => {
             .expect(200)
         ).body,
       ).template.id;
+      // An add-on in B's Recently deleted (T245).
+      ids['deleted-sets'] = OwnerOptionGroupSchema.parse(
+        (
+          await b.agent
+            .post('/owner/option-groups')
+            .send({
+              name: 'Old extras',
+              min: 0,
+              max: 1,
+              options: [{ name: 'Ribbon', priceDelta: 1000, isDefault: false, soldOut: false }],
+            })
+            .expect(201)
+        ).body,
+      ).id;
+      await b.agent.delete(`/owner/option-groups/${ids['deleted-sets']}`).expect(200);
 
       // A GCash order with a payment photo waiting for B's check.
       const order = await place(b, 'gcash');
@@ -292,6 +320,12 @@ describe('launch guards (T136)', () => {
           (await b.agent.post('/owner/drawer').send({ opening: 100_000 }).expect(200)).body,
         ).open?.id ?? '';
 
+      // B's voucher (T241).
+      ids['vouchers'] =
+        OwnerVouchersSchema.parse(
+          (await b.agent.post('/owner/vouchers').send(FIFTY).expect(200)).body,
+        ).vouchers[0]?.id ?? '';
+
       for (const [kind, id] of Object.entries(ids)) expect(id, kind).not.toBe('');
       return { shop: b, ids };
     }
@@ -387,6 +421,9 @@ describe('launch guards (T136)', () => {
         'PUT /owner/members/:id/details': { name: 'Mine now', phone: '09171234567', email: null },
         'POST /owner/claims/:id/cancel': { reason: 'no_show' },
         'PATCH /owner/team/:id': JEN,
+        'POST /owner/team/devices/:id/email': { code: 'a'.repeat(40), email: 'me@example.com' },
+        'PUT /owner/vouchers/:id': { ...FIFTY, code: 'MINE' },
+        'POST /owner/vouchers/:id/turn': { on: false },
         'PATCH /owner/news/:id': {
           id: null,
           title: 'Mine now',
@@ -466,6 +503,14 @@ describe('launch guards (T136)', () => {
       expect(drawer).toMatchObject({ shouldBe: 100_000, closedAt: null });
       const waits = z.array(AskSchema).parse((await b.agent.get('/owner/asks').expect(200)).body);
       expect(waits.map((w) => [w.id, w.status])).toEqual([[ids['asks'], 'waiting']]);
+      const { vouchers } = OwnerVouchersSchema.parse(
+        (await b.agent.get('/owner/vouchers').expect(200)).body,
+      );
+      expect(vouchers).toMatchObject([{ id: ids['vouchers'], code: 'KANTO50', on: true }]);
+      const deleted = z
+        .array(DeletedSetSchema)
+        .parse((await b.agent.get('/owner/deleted-sets').expect(200)).body);
+      expect(deleted.map((d) => d.id)).toEqual([ids['deleted-sets']]);
     });
   });
 

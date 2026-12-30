@@ -19,6 +19,10 @@ import {
   type Schedule,
   customerCounts,
   unitOf,
+  NO_PHONE_YET,
+  voucherGift,
+  type MemberVoucher,
+  type VoucherAsk,
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
@@ -33,6 +37,8 @@ import { PushOutbox } from '../push/push-outbox.service.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { failOnQuote, OrderBook, uuidOrNull } from '../orders/order-book.js';
 import { ShopReader } from './shop-reader.js';
+import { OrderVouchers } from '../orders/order-vouchers.js';
+import { VoucherPicks } from '../orders/voucher-picks.js';
 import { StockCounts } from '../orders/stock-counts.js';
 
 // A transfer is paid within 30 minutes or the order expires (A-mvp, the expiry job).
@@ -64,6 +70,8 @@ export class StorefrontService {
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
     @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
+    @Inject(OrderVouchers) private readonly vouchers: OrderVouchers,
+    @Inject(VoucherPicks) private readonly picks: VoucherPicks,
     @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
@@ -118,7 +126,12 @@ export class StorefrontService {
     const now = new Date();
     const member = await this.memberOf(caller);
     const q = quote(
-      { shop, now, member: member ? await this.stampsOf(member, shop) : null },
+      {
+        shop,
+        now,
+        member: member ? await this.stampsOf(member, shop) : null,
+        voucher: await this.voucherAsk(payload, member, false),
+      },
       payload,
     );
     // A booked time it can't take is a problem on the quote, never a failed price check (T129): the
@@ -172,8 +185,10 @@ export class StorefrontService {
     // A signed-in member's order joins their card; their stamps are held while the reward is used.
     const member = await this.memberOf(caller);
     const stamps = member ? await this.ledger.lock(member.id) : 0;
+    // Held until the commit: the last use of a voucher can't go to two phones.
+    const ask = await this.voucherAsk(payload, member, true);
     const q = quote(
-      { shop, now, member: member ? await this.stampsOf(member, shop) : null },
+      { shop, now, member: member ? await this.stampsOf(member, shop) : null, voucher: ask },
       payload,
     );
     failOnQuote(q);
@@ -255,7 +270,14 @@ export class StorefrontService {
       })
       .returning({ id: orders.id });
     if (!order) throw new ApiFailure('unknown', 500);
-    await this.book.writeLines(order.id, shop, q);
+    await this.book.writeLines(
+      order.id,
+      shop,
+      q,
+      undefined,
+      q.voucher ? voucherGift(ask?.voucher?.gives) : undefined,
+    );
+    await this.vouchers.use(order.id, q.voucher);
     if (member && used) {
       await this.ledger.add(
         {
@@ -300,6 +322,32 @@ export class StorefrontService {
     // Two phones after the last one: the slower one gets nothing, and none of this is kept (T235).
     if ((await this.stock.settle(order.id)).short) throw new ApiFailure('few_left', 409);
     return { orderId: order.id, orderNo, token: ticket.token };
+  }
+
+  /**
+   * What the rules need to say yes or no to the code on this order. The price check runs before the customer typed their
+   * number: then only Place order can say "already used".
+   */
+  private async voucherAsk(
+    payload: OrderPayload,
+    member: MemberRow | null,
+    placing: boolean,
+  ): Promise<VoucherAsk | null> {
+    const typed = normalisePhPhone(payload.customer.phone);
+    const phone = typed.ok && typed.e164 !== NO_PHONE_YET ? typed.e164 : null;
+    const ask = await this.vouchers.ask(
+      payload.voucherCode,
+      { memberId: member?.id ?? null, phone },
+      placing,
+    );
+    return ask && { ...ask, facts: { ...ask.facts, unknown: false } };
+  }
+
+  /** The vouchers this member can use now, best to know before they order. */
+  async memberVouchers(slug: string, caller: MemberCaller): Promise<MemberVoucher[]> {
+    await this.shops.enterShop(slug);
+    const member = await this.memberOf(caller);
+    return member ? this.picks.forMember(member) : [];
   }
 
   private memberOf(caller: MemberCaller): Promise<MemberRow | null> {

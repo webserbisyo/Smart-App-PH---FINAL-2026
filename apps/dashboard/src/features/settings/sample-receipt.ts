@@ -49,6 +49,7 @@ export function sampleReceipt(
       lines,
       totals: { subtotal: total, discount: 0, deliveryFee: 0, total },
       discountLabel: null,
+      voucher: null,
       rewardTitle: null,
       paymentMethod: 'cash',
       balanceMethod: null,

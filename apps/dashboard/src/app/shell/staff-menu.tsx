@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   ArrowLeftRightIcon,
+  BellRingIcon,
   ChevronsUpDownIcon,
   EyeOffIcon,
   LockIcon,
@@ -8,7 +9,7 @@ import {
   PackageXIcon,
   SmartphoneIcon,
 } from 'lucide-react';
-import { doorWords, jobText, words } from '@smartapp/core';
+import { doorWords, jobText, ringWords, words } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import {
   DropdownMenu,
@@ -22,6 +23,8 @@ import {
 import { SidebarMenuButton } from '@smartapp/ui/components/sidebar';
 import type { NavItem } from '@smartapp/ui/lib/nav';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
+import { RingSheet } from '../asks/ring-sheet.js';
+import { useRingHere } from '../asks/use-ring-here.js';
 import { useCan, type StaffHere } from '../me.js';
 import { useShopKind } from '../shop.js';
 import { StaffFace, staffName } from '../team/staff-face.js';
@@ -51,6 +54,8 @@ export function StaffMenu({
   const maySayOut = useCan('menu:sold_out');
   const online = useOnlineStatus();
   const [ranOut, setRanOut] = React.useState(false);
+  const ring = useRingHere();
+  const [ringOpen, setRingOpen] = React.useState(false);
   // Kept once opened, so it closes with its motion.
   const [sheetReady, setSheetReady] = React.useState(false);
   const { person, device } = staff;
@@ -137,6 +142,12 @@ export function StaffMenu({
               </DropdownMenuItem>
             </>
           ) : null}
+          {ring.may ? (
+            <DropdownMenuItem className="min-h-11" onClick={() => setRingOpen(true)}>
+              <BellRingIcon aria-hidden="true" />
+              {ring.here.on ? ringWords.menuOn : ringWords.menuOff}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem className="min-h-11 font-bold" onClick={() => lock()}>
             {own ? <LockIcon aria-hidden="true" /> : <ArrowLeftRightIcon aria-hidden="true" />}
@@ -144,6 +155,7 @@ export function StaffMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {ring.may ? <RingSheet here={ring.here} open={ringOpen} onOpenChange={setRingOpen} /> : null}
       {sheetReady ? (
         <React.Suspense fallback={null}>
           <SoldOutSheet open={ranOut} onOpenChange={setRanOut} />

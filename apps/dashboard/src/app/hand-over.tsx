@@ -80,7 +80,9 @@ export function HandOver({
   problem = null,
   onWay,
   others = [],
+  steps = [W.scanFirst, W.thenPin],
   first = 'send',
+  more = null,
 }: {
   // Null while the link is being made.
   message: string | null;
@@ -95,7 +97,11 @@ export function HandOver({
   // Which way the owner opened.
   onWay?: ((id: string) => void) | undefined;
   others?: readonly HandOverWay[];
+  // What the one who scans does.
+  steps?: readonly string[];
   first?: string;
+  // Another way to send it, under the message.
+  more?: React.ReactNode;
 }) {
   const wait = problem ? (
     <p role="alert" className="py-8 text-center font-semibold text-destructive-text">
@@ -115,14 +121,17 @@ export function HandOver({
         message === null ? (
           wait
         ) : (
-          <Send message={message} strong={strong} to={to} phone={phone} note={note} />
+          <>
+            <Send message={message} strong={strong} to={to} phone={phone} note={note} />
+            {more}
+          </>
         ),
     },
     {
       id: 'scan',
       label: W.scan,
       icon: QrCodeIcon,
-      content: link === null ? wait : <Scan link={link} name={name} />,
+      content: link === null ? wait : <Scan link={link} name={name} steps={steps} />,
     },
     ...others,
   ];
@@ -246,7 +255,7 @@ function cut(part: string, word: string): string[] {
   return at < 0 ? [part] : [part.slice(0, at), word, part.slice(at + word.length)];
 }
 
-function Scan({ link, name }: { link: string; name: string }) {
+function Scan({ link, name, steps }: { link: string; name: string; steps: readonly string[] }) {
   return (
     <div className="flex flex-col items-center gap-4">
       {/* Black on white, so any phone camera reads it. */}
@@ -259,7 +268,7 @@ function Scan({ link, name }: { link: string; name: string }) {
           />
         </div>
       </QRCode>
-      <HandOverSteps steps={[W.scanFirst, W.thenPin]} />
+      <HandOverSteps steps={steps} />
     </div>
   );
 }

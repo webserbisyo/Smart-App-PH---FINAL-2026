@@ -18,6 +18,8 @@ import {
   formatPeso,
   lineIdentity,
   newOrderWords,
+  discountLabel,
+  discountWords,
   offlineTotals,
   offlineWords,
   priceRefsOf,
@@ -59,6 +61,7 @@ import { ChoicesSheet } from './choices-sheet.js';
 import {
   addLine,
   cashPresets,
+  emptied,
   emptyDraft,
   itemCount,
   payloadOf,
@@ -66,6 +69,7 @@ import {
   type Draft,
   type Step,
 } from './draft.js';
+import { OfflineDiscountRow } from '../discount-row.js';
 import { ItemGrid } from './item-grid.js';
 import { OrderLines } from './order-lines.js';
 import { StepBar } from './step-bar.js';
@@ -83,6 +87,8 @@ class SaleRefused extends Error {
     this.name = 'SaleRefused';
   }
 }
+
+const NO_TOTALS = { subtotal: 0, discount: 0, total: 0 };
 
 function problemWords(problem: SaveProblem, pack: OfflinePack): string {
   const P = W.problems;
@@ -196,8 +202,9 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
   const heading = React.useRef<HTMLHeadingElement>(null);
 
   const priced = React.useMemo(() => pricedLines(draft.lines, pack), [draft.lines, pack]);
-  const totals = offlineTotals(draft.lines, pack.prices);
-  const total = totals.ok ? totals.totals.total : 0;
+  const totals = offlineTotals(draft.lines, pack.prices, draft.discount);
+  const { subtotal, discount: off, total } = totals.ok ? totals.totals : NO_TOTALS;
+  const payload = payloadOf(draft);
   const matches = matchMembers(pack.members, memberQuery);
   const member = draft.customer.kind === 'member' ? draft.customer : null;
   const hasItems = draft.lines.length > 0;
@@ -210,7 +217,7 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
 
   const change = (patch: Partial<Draft>) => {
     setProblem(null);
-    setDraft((d) => ({ ...d, ...patch }));
+    setDraft((d) => emptied({ ...d, ...patch }));
   };
   const added = () => {
     if (step === 'final') setStep('cart');
@@ -257,7 +264,6 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
   });
 
   const save = () => {
-    const payload = payloadOf(draft);
     if (!payload || !offline.runtime) return;
     const runtime = offline.runtime;
     void action
@@ -466,7 +472,19 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
       <div className="flex flex-col items-center gap-0.5 py-1">
         <span className="text-sm font-medium text-muted-foreground">{offlineWords.slip.paid}</span>
         <span className="text-4xl font-bold tracking-tight tabular-nums">{formatPeso(total)}</span>
+        {off > 0 ? (
+          <s className="text-sm text-muted-foreground tabular-nums">{formatPeso(subtotal)}</s>
+        ) : null}
       </div>
+      {pack.pro && payload ? (
+        <OfflineDiscountRow
+          discount={draft.discount}
+          onChange={(discount) => change({ discount })}
+          items={subtotal}
+          off={off}
+          sale={payload}
+        />
+      ) : null}
       <CashReceived total={total} received={received} onReceived={setReceived} />
     </div>
   );
@@ -749,6 +767,12 @@ function SavedSale({
   );
 }
 
+/** "Senior discount", or the plain word for pesos off. Never the card's number or name (T231). */
+function slipDiscount({ payload: { discount } }: OfflineSale): string {
+  const cards = discount?.kind === 'cards' ? discount.cards.map((card) => card.kind) : [];
+  return discountLabel(cards, 0) ?? discountWords.title;
+}
+
 /** The slip of an offline sale (18A, T190): "Sale A-12" with an Offline tag, paid cash, no QR, "Not a receipt". */
 function OfflineSlip({
   sale,
@@ -790,6 +814,9 @@ function OfflineSlip({
       items={items}
       subtotalLabel={offlineWords.sale.basket}
       subtotal={formatPeso(sale.totals.subtotal)}
+      {...(sale.totals.discount > 0
+        ? { taxLabel: slipDiscount(sale), tax: formatPeso(-sale.totals.discount) }
+        : {})}
       totalLabel={S.paid}
       total={formatPeso(sale.totals.total)}
       footer={S.footer}

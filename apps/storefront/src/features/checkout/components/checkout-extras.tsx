@@ -14,6 +14,7 @@ import { Field, FieldLabel } from '@smartapp/ui/components/field';
 import { Separator } from '@smartapp/ui/components/separator';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import type { CheckoutPrizesProps } from './checkout-prizes';
+import type { CheckoutVouchersProps } from './checkout-vouchers';
 import type { ReadyReward } from './checkout-reward';
 import { CheckoutStep } from './checkout-step';
 
@@ -30,6 +31,12 @@ const CheckoutEarns = dynamic(() => import('./checkout-prizes').then((m) => m.Ch
   ssr: false,
 });
 
+// Only while the shop has a voucher on (T241).
+const CheckoutVouchers = dynamic(
+  () => import('./checkout-vouchers').then((m) => m.CheckoutVouchers),
+  { ssr: false },
+);
+
 const NOTE_MAX_CHARS = 300;
 
 interface CheckoutExtrasProps {
@@ -41,6 +48,8 @@ interface CheckoutExtrasProps {
   onAddRewardItem: () => void;
   /** A member's prizes in a shop with points (T240), else null. */
   prizes: CheckoutPrizesProps | null;
+  /** A code or a ticket (T241), or null in a shop with no voucher. */
+  vouchers: Omit<CheckoutVouchersProps, 'prizes'> | null;
   /** The points this order gives, or null when it gives none. */
   earns: PointsCard | null;
   /** What the discount line is called, when it is a prize. */
@@ -67,6 +76,7 @@ export function CheckoutExtras({
   onUseRewardChange,
   onAddRewardItem,
   prizes,
+  vouchers,
   earns,
   discountName,
   note,
@@ -82,7 +92,11 @@ export function CheckoutExtras({
 
   return (
     <>
-      {prizes ? <CheckoutPrizes {...prizes} /> : null}
+      {vouchers ? (
+        <CheckoutVouchers {...vouchers} prizes={prizes} />
+      ) : prizes ? (
+        <CheckoutPrizes {...prizes} />
+      ) : null}
       {readyReward ? (
         <CheckoutReward
           readyReward={readyReward}

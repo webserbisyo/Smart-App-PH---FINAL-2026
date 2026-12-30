@@ -138,6 +138,10 @@ const NewsDetailScreen = lazyPage(
   () => import('../features/members/screens/news-detail.js'),
   'NewsDetailScreen',
 );
+const VouchersScreen = lazyPage(
+  () => import('../features/members/screens/vouchers.js'),
+  'VouchersScreen',
+);
 const NewsScreen = lazyPage(() => import('../features/members/screens/news.js'), 'NewsScreen');
 const StampCardScreen = lazyPage(
   () => import('../features/members/screens/stamp-card.js'),
@@ -700,6 +704,12 @@ const claimsRoute = shellPage(
   PrizeClaimsScreen,
   page(() => s.members.title),
 );
+// Codes that take something off an order (T241), on Pro.
+const vouchersRoute = shellPage(
+  '/members/vouchers',
+  VouchersScreen,
+  page(() => s.members.title),
+);
 // The numbers behind the stamp card (T194), off the People list.
 const membersInsightsRoute = shellPage(
   '/members/insights',
@@ -904,6 +914,7 @@ const baseRoutes = [
     catalogItemRoute,
     membersRoute,
     membersInsightsRoute,
+    vouchersRoute,
     stampCardRoute,
     claimsRoute,
     newsRoute,

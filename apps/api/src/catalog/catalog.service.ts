@@ -52,6 +52,7 @@ import {
 import { MediaService } from '../media/media.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { CatalogReader, isUuid } from './catalog-reader.js';
+import { DeletedSets } from './deleted-sets.service.js';
 
 // An item can show any picture the shop already has (T205), never a payment photo or a member's face.
 const ITEM_PHOTO_KINDS: readonly MediaKind[] = ['item', 'category', 'logo', 'banner', 'news_photo'];
@@ -89,6 +90,7 @@ export class CatalogService {
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly storefront: StorefrontCache,
     @Inject(ShopLog) private readonly log: ShopLog,
+    @Inject(DeletedSets) private readonly deleted: DeletedSets,
   ) {}
 
   // ---------- categories ----------
@@ -365,7 +367,8 @@ export class CatalogService {
 
   async removeOptionGroup(id: string): Promise<void> {
     if (!isUuid(id)) throw notFound();
-    // Its links to items go with it (cascade); ordered lines keep their words (X1).
+    // It waits in Recently deleted (T245). Its links to items go with it (cascade); ordered lines keep their words (X1).
+    await this.deleted.keepAddOn(id);
     const gone = await this.db.tx
       .delete(optionGroups)
       .where(and(eq(optionGroups.tenantId, this.db.shopId), eq(optionGroups.id, id)))
@@ -444,13 +447,15 @@ export class CatalogService {
       .selectDistinct({ itemId: itemAxes.itemId })
       .from(itemAxes)
       .where(and(eq(itemAxes.tenantId, shopId), eq(itemAxes.templateId, id)));
+    const unlinkedItemIds = linked.map((l) => l.itemId);
+    await this.deleted.keepVariant(id, unlinkedItemIds);
     // Linked choices keep their options and price changes as the item's own (the key sets template_id null).
     const gone = await this.db.tx
       .delete(variantTemplates)
       .where(and(eq(variantTemplates.tenantId, shopId), eq(variantTemplates.id, id)))
       .returning({ id: variantTemplates.id });
     if (gone.length === 0) throw notFound();
-    return { unlinkedItemIds: linked.map((l) => l.itemId) };
+    return { unlinkedItemIds };
   }
 
   // ---------- order on screen ----------
@@ -792,6 +797,9 @@ export class CatalogService {
         where tenant_id = ${this.db.shopId} and reward_item_id is not null
       union all
       select item_id, variant_id from public.point_prizes
+        where tenant_id = ${this.db.shopId} and item_id is not null
+      union all
+      select item_id, variant_id from public.vouchers
         where tenant_id = ${this.db.shopId} and item_id is not null`);
     return {
       items: new Set(rows.rows.map((r) => r.item)),

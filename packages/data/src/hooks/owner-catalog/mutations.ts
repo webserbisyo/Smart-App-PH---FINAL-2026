@@ -196,6 +196,7 @@ export function useRemoveOptionGroup() {
     mutationFn: (input: { id: string }) => ownerCatalog.removeOptionGroup(input),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ownerCatalogQk.optionGroups() });
+      qc.invalidateQueries({ queryKey: ownerCatalogQk.deletedSets() });
       qc.invalidateQueries({ queryKey: ownerCatalogQk.items() });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
     },
@@ -224,9 +225,26 @@ export function useRemoveVariantTemplate() {
     mutationFn: (input: { id: string }) => ownerCatalog.removeVariantTemplate(input),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ownerCatalogQk.variantTemplates() });
+      qc.invalidateQueries({ queryKey: ownerCatalogQk.deletedSets() });
       qc.invalidateQueries({ queryKey: ownerCatalogQk.items() });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
     },
+  });
+}
+
+/** A deleted add-on or variant is back, on the items that still take it (T245). */
+export function usePutBackSet() {
+  const { ownerCatalog } = useAdapters();
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { id: string }) => ownerCatalog.putBackSet(input),
+    // Waits for the lists, so the set never shows in both places.
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ownerCatalogQk.all }),
+        qc.invalidateQueries({ queryKey: ownerHomeQk.all }),
+      ]),
   });
 }
 

@@ -504,7 +504,8 @@ const NOBODY = sql`null::uuid as yes_id`;
 
 const LOG_ACTIONS = {
   log_menu: sql`('price_changed', 'item_sold_out', 'item_back')`,
-  log_account: sql`('account_added', 'account_changed', 'account_removed')`,
+  log_account: sql`('account_added', 'account_changed', 'account_removed', 'voucher_added', 'voucher_changed',
+    'voucher_off', 'voucher_on', 'voucher_removed')`,
   log_team: sql`('person_added', 'job_changed', 'person_off', 'person_on', 'pin_new', 'device_added',
     'device_off', 'limit_changed')`,
   log_shop: sql`('shop_busy', 'shop_paused', 'shop_opened')`,

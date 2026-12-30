@@ -25,6 +25,8 @@ import {
   PaymentMethodEnum,
   PaymentSchema,
   unseenCount,
+  usedVoucher,
+  voucherLabel,
   waitingSince,
   words,
   type BoardOrder,
@@ -39,6 +41,7 @@ import {
   type Payment,
   type Proof,
   type MemberStamps,
+  type VoucherOnOrder,
 } from '@smartapp/core';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
 import { actorOf, StaffFaces } from '../activity/staff-faces.js';
@@ -64,6 +67,7 @@ import {
 import { MediaService } from '../media/media.service.js';
 import { OrderDiscounts, shownCards, type Given } from './order-discounts.js';
 import { OrderReturns, type SoldLine } from './order-returns.js';
+import { OrderVouchers } from './order-vouchers.js';
 import { SaleTakers } from './sale-rows.js';
 
 // A size or add-on removed from the menu after the sale (X1): the line keeps its words, the link is gone.
@@ -89,6 +93,8 @@ export interface OrderView {
   lines: SoldLine[];
   // The discount given at the counter: a part of the row's `discount`; the rest is the member's prize (T231).
   given: Given | null;
+  // The voucher on it, and what it saves (T241).
+  voucher: VoucherOnOrder | null;
 }
 
 function iso(value: string): string;
@@ -147,6 +153,7 @@ export class OrderReader {
     @Inject(StaffFaces) private readonly faces: StaffFaces,
     @Inject(OrderReturns) private readonly returns: OrderReturns,
     @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
+    @Inject(OrderVouchers) private readonly vouchers: OrderVouchers,
     @Inject(SaleTakers) private readonly takers: SaleTakers,
   ) {}
 
@@ -320,6 +327,8 @@ export class OrderReader {
 
     const givenOf = await this.discounts.on(rows.filter((r) => r.discount > 0).map((r) => r.id));
 
+    const voucherOf = await this.vouchers.on(ids);
+
     const linesOf = groupBy(lineRows, (l) => l.orderId);
     const optionsOf = groupBy(optionRows, (o) => o.lineId);
     const eventsOf = groupBy(eventRows, (e) => e.orderId);
@@ -434,6 +443,7 @@ export class OrderReader {
       const method = PaymentMethodEnum.parse(row.paymentMethod);
       const rating = ratingOf.get(row.id);
       const given = givenOf.get(row.id) ?? null;
+      const voucher = voucherOf.get(row.id) ?? null;
       const receipt = OrderReceiptSchema.parse({
         slug,
         orderNo: row.orderNo,
@@ -469,7 +479,10 @@ export class OrderReader {
                 given.cards.map((c) => c.kind),
                 row.discount - given.amount,
               )
-            : null,
+            : voucher && voucher.gives.kind !== 'delivery'
+              ? voucherLabel(voucher.code)
+              : null,
+        voucher: voucher && usedVoucher(voucher),
         payment: isTransfer(method)
           ? {
               method,
@@ -534,6 +547,7 @@ export class OrderReader {
           isReward: l.isReward,
         })),
         given,
+        voucher,
       };
     });
   }

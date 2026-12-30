@@ -15,6 +15,7 @@ import { useNow } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Progress } from '@smartapp/ui/components/progress';
 import { usePrizePick } from '../use-prize-pick';
+import { MyVouchers } from './my-vouchers';
 import { PrizePhoto } from './prize-photo';
 import { ShopPointsCard } from './shop-points-card';
 
@@ -102,6 +103,7 @@ export function PointsRewards({
   return (
     <div className="flex flex-col gap-6">
       <ShopPointsCard slug={slug} card={card} points={points} member={member} place="rewards" />
+      {member ? <MyVouchers slug={slug} /> : null}
       <section aria-labelledby="prizes-title" className="flex flex-col gap-3">
         <h2 id="prizes-title" className="text-lg font-bold">
           {W.prizes}

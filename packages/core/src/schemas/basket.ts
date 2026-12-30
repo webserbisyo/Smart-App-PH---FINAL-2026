@@ -35,6 +35,7 @@ export const CheckoutDraftSchema = z.object({
   scheduledAt: IsoDateTimeSchema.nullable(),
   useReward: z.boolean(),
   prizeId: z.string().max(64).nullish(),
+  voucherCode: z.string().max(40).nullish(),
   // The member who typed these details (T215): a member's changes for one order never show to anyone else
   // on this phone. None for a guest, and in older drafts.
   memberCode: z.string().max(16).nullable().optional(),

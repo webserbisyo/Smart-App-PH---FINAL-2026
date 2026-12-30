@@ -8,10 +8,15 @@ export const SALES_REFRESH_MS = 60_000;
 export const SALES_PAST_STALE_MS = 5 * 60_000;
 
 /** The Sales page for these days. The days before stay on screen while new ones load, so nothing jumps. */
-export function useSales(dates: { from: string; to: string }, today: string) {
+export function useSales(
+  dates: { from: string; to: string },
+  today: string,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const { ownerSales } = useAdapters();
   const live = dates.to >= today;
   return useQuery({
+    enabled,
     queryKey: ownerSalesQk.page(dates.from, dates.to),
     queryFn: () => ownerSales.getSales(dates),
     staleTime: live ? SALES_REFRESH_MS : SALES_PAST_STALE_MS,

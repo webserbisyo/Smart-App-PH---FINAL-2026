@@ -646,6 +646,32 @@ export const dataExports = pgTable(
   ],
 );
 
+export const deletedSets = pgTable(
+  'deleted_sets',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    id: uuid().notNull(),
+    kind: text().notNull(),
+    name: text().notNull(),
+    contents: jsonb().notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check('deleted_sets_contents_check', sql`jsonb_typeof(contents) = 'object'::text`),
+    check('deleted_sets_kind_check', sql`kind = ANY (ARRAY['add_on'::text, 'variant'::text])`),
+    check('deleted_sets_name_check', sql`(char_length(name) >= 1) AND (char_length(name) <= 40)`),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'deleted_sets_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('deleted_sets_when').using('btree', table.deletedAt.asc().nullsLast()),
+    primaryKey({ columns: [table.id, table.tenantId], name: 'deleted_sets_pkey' }),
+  ],
+);
+
 export const deliveryDistanceRows = pgTable(
   'delivery_distance_rows',
   {
@@ -3181,6 +3207,7 @@ export const pushSubscriptions = pgTable(
     lastOkAt: timestamp('last_ok_at', { withTimezone: true, mode: 'string' }),
     failCount: smallint('fail_count').default(0).notNull(),
     userId: uuid('user_id'),
+    deviceId: uuid('device_id'),
   },
   (table) => [
     check(
@@ -3192,7 +3219,7 @@ export const pushSubscriptions = pgTable(
       sql`(char_length(endpoint) >= 10) AND (char_length(endpoint) <= 1000)`,
     ),
     check('push_subscriptions_fail_count_check', sql`(fail_count >= 0) AND (fail_count <= 100)`),
-    check('push_subscriptions_owner_or_customer', sql`(user_id IS NULL) OR (member_id IS NULL)`),
+    check('push_subscriptions_one_holder', sql`num_nonnulls(user_id, member_id, device_id) <= 1`),
     check(
       'push_subscriptions_p256dh_check',
       sql`(char_length(p256dh) >= 10) AND (char_length(p256dh) <= 200)`,
@@ -3201,6 +3228,11 @@ export const pushSubscriptions = pgTable(
       'push_subscriptions_platform_check',
       sql`platform = ANY (ARRAY['android'::text, 'ios'::text, 'desktop'::text, 'other'::text])`,
     ),
+    foreignKey({
+      columns: [table.deviceId, table.tenantId],
+      foreignColumns: [shopDevices.id, shopDevices.tenantId],
+      name: 'push_subscriptions_device_fkey',
+    }).onDelete('cascade'),
     foreignKey({
       columns: [table.memberId, table.tenantId],
       foreignColumns: [members.id, members.tenantId],
@@ -3216,6 +3248,9 @@ export const pushSubscriptions = pgTable(
       foreignColumns: [authUsers.id],
       name: 'push_subscriptions_user_id_fkey',
     }).onDelete('cascade'),
+    index('push_subscriptions_device')
+      .using('btree', table.tenantId.asc().nullsLast(), table.deviceId.asc().nullsLast())
+      .where(sql`(device_id IS NOT NULL)`),
     index('push_subscriptions_member').using('btree', table.memberId.asc().nullsLast()),
     index('push_subscriptions_news')
       .using('btree', table.tenantId.asc().nullsLast())
@@ -3499,7 +3534,7 @@ export const shopLog = pgTable(
   (table) => [
     check(
       'shop_log_action_check',
-      sql`action = ANY (ARRAY['order_changed'::text, 'price_changed'::text, 'item_sold_out'::text, 'item_back'::text, 'account_added'::text, 'account_changed'::text, 'account_removed'::text, 'person_added'::text, 'job_changed'::text, 'person_off'::text, 'person_on'::text, 'pin_new'::text, 'device_added'::text, 'device_off'::text, 'limit_changed'::text, 'shop_busy'::text, 'shop_paused'::text, 'shop_opened'::text])`,
+      sql`action = ANY (ARRAY['order_changed'::text, 'price_changed'::text, 'item_sold_out'::text, 'item_back'::text, 'account_added'::text, 'account_changed'::text, 'account_removed'::text, 'person_added'::text, 'job_changed'::text, 'person_off'::text, 'person_on'::text, 'pin_new'::text, 'device_added'::text, 'device_off'::text, 'limit_changed'::text, 'shop_busy'::text, 'shop_paused'::text, 'shop_opened'::text, 'voucher_added'::text, 'voucher_changed'::text, 'voucher_off'::text, 'voucher_on'::text, 'voucher_removed'::text])`,
     ),
     check('shop_log_amount_after_check', sql`amount_after >= 0`),
     check('shop_log_amount_before_check', sql`amount_before >= 0`),
@@ -4263,6 +4298,34 @@ export const supportSessions = pgTable(
   ],
 );
 
+export const teamLinkEmails = pgTable(
+  'team_link_emails',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    staffId: uuid('staff_id').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.staffId, table.tenantId],
+      foreignColumns: [staff.id, staff.tenantId],
+      name: 'team_link_emails_tenant_id_staff_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'team_link_emails_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('team_link_emails_lately').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.sentAt.desc().nullsFirst(),
+    ),
+    index('team_link_emails_staff').using('btree', table.staffId.asc().nullsLast()),
+  ],
+);
+
 export const tenantMembers = pgTable(
   'tenant_members',
   {
@@ -4569,6 +4632,128 @@ export const variantTemplateValues = pgTable(
       'btree',
       sql`template_id`,
       sql`lower(label)`,
+    ),
+  ],
+);
+
+export const vouchers = pgTable(
+  'vouchers',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    code: text().notNull(),
+    kind: text().notNull(),
+    amount: integer(),
+    percent: smallint(),
+    most: integer(),
+    itemId: uuid('item_id'),
+    variantId: uuid('variant_id'),
+    title: text().notNull(),
+    minOrder: integer('min_order').default(0).notNull(),
+    who: text().default('all').notNull(),
+    eachMax: smallint('each_max').default(1),
+    totalMax: integer('total_max'),
+    lastDay: date('last_day'),
+    offAt: timestamp('off_at', { withTimezone: true, mode: 'string' }),
+    removedAt: timestamp('removed_at', { withTimezone: true, mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check('vouchers_amount_check', sql`(amount >= 100) AND (amount <= 10000000)`),
+    check('vouchers_code_check', sql`code ~ '^[A-Z0-9]{3,12}$'::text`),
+    check('vouchers_each_max_check', sql`(each_max >= 1) AND (each_max <= 100)`),
+    check(
+      'vouchers_kind_check',
+      sql`kind = ANY (ARRAY['pesos'::text, 'percent'::text, 'item'::text, 'delivery'::text])`,
+    ),
+    check('vouchers_min_order_check', sql`(min_order >= 0) AND (min_order <= 10000000)`),
+    check('vouchers_most_check', sql`(most >= 100) AND (most <= 10000000)`),
+    check('vouchers_percent_check', sql`(percent >= 1) AND (percent <= 100)`),
+    check(
+      'vouchers_shape',
+      sql`((kind = 'pesos'::text) = (amount IS NOT NULL)) AND ((kind = 'percent'::text) = (percent IS NOT NULL)) AND ((kind = 'percent'::text) = (most IS NOT NULL)) AND ((item_id IS NULL) = (variant_id IS NULL)) AND
+CASE
+    WHEN ((kind = 'item'::text) AND (removed_at IS NULL)) THEN (item_id IS NOT NULL)
+    ELSE (item_id IS NULL)
+END`,
+    ),
+    check('vouchers_title_check', sql`(char_length(title) >= 1) AND (char_length(title) <= 60)`),
+    check('vouchers_total_max_check', sql`(total_max >= 1) AND (total_max <= 100000)`),
+    check(
+      'vouchers_who_check',
+      sql`who = ANY (ARRAY['all'::text, 'members'::text, 'first'::text])`,
+    ),
+    foreignKey({
+      columns: [table.itemId, table.tenantId, table.variantId],
+      foreignColumns: [itemVariants.id, itemVariants.itemId, itemVariants.tenantId],
+      name: 'vouchers_variant_fk',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.itemId, table.tenantId],
+      foreignColumns: [items.id, items.tenantId],
+      name: 'vouchers_item_fk',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'vouchers_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('vouchers_item')
+      .using('btree', table.itemId.asc().nullsLast())
+      .where(sql`(item_id IS NOT NULL)`),
+    index('vouchers_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.createdAt.desc().nullsFirst(),
+    ),
+    index('vouchers_variant')
+      .using('btree', table.variantId.asc().nullsLast())
+      .where(sql`(variant_id IS NOT NULL)`),
+    unique('vouchers_tenant_id_id_key').on(table.id, table.tenantId),
+    uniqueIndex('vouchers_code')
+      .using('btree', table.tenantId.asc().nullsLast(), table.code.asc().nullsLast())
+      .where(sql`(removed_at IS NULL)`),
+  ],
+);
+
+export const voucherUses = pgTable(
+  'voucher_uses',
+  {
+    orderId: uuid('order_id').primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    voucherId: uuid('voucher_id').notNull(),
+    amount: integer().notNull(),
+    at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    undoneAt: timestamp('undone_at', { withTimezone: true, mode: 'string' }),
+  },
+  (table) => [
+    check('voucher_uses_amount_check', sql`amount >= 0`),
+    foreignKey({
+      columns: [table.orderId, table.tenantId],
+      foreignColumns: [orders.id, orders.tenantId],
+      name: 'voucher_uses_tenant_id_order_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.tenantId, table.voucherId],
+      foreignColumns: [vouchers.id, vouchers.tenantId],
+      name: 'voucher_uses_tenant_id_voucher_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'voucher_uses_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('voucher_uses_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
+    ),
+    index('voucher_uses_voucher').using(
+      'btree',
+      table.voucherId.asc().nullsLast(),
+      table.at.desc().nullsFirst(),
     ),
   ],
 );

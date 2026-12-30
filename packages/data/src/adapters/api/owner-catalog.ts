@@ -4,8 +4,10 @@ import {
   BulkItemsResultSchema,
   CategorySchema,
   OwnerItemSchema,
+  DeletedSetSchema,
   OwnerOptionGroupSchema,
   OwnerVariantTemplateSchema,
+  PutBackResultSchema,
   RemoveVariantTemplateResultSchema,
   SaveVariantTemplateResultSchema,
 } from '@smartapp/core';
@@ -92,6 +94,9 @@ export function createApiOwnerCatalogAdapter({
         : call('/owner/variant-templates', SaveVariantTemplateResultSchema, 'POST', input),
     removeVariantTemplate: ({ id }) =>
       call(`/owner/variant-templates/${part(id)}`, RemoveVariantTemplateResultSchema, 'DELETE'),
+    listDeletedSets: () => call('/owner/deleted-sets', z.array(DeletedSetSchema), 'GET'),
+    putBackSet: ({ id }) =>
+      call(`/owner/deleted-sets/${part(id)}/put-back`, PutBackResultSchema, 'POST'),
 
     saveSortOrder: async (input) => {
       await call('/owner/sort', OkSchema, 'PUT', input);

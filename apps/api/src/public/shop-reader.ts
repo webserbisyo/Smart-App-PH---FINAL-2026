@@ -6,12 +6,13 @@ import {
   StorefrontContentSchema,
   type PublicShop,
   type PublicStampCard,
+  manilaDate,
   planStatus,
   withPrizePhotos,
   savedMessenger,
   type PointPrize,
 } from '@smartapp/core';
-import { and, asc, count, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNull, or, sql } from 'drizzle-orm';
 import { CatalogReader } from '../catalog/catalog-reader.js';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
@@ -27,6 +28,7 @@ import {
   stampCards,
   storefrontContent,
   tenants,
+  vouchers,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
 import { downpaymentOf } from './downpayment-columns.js';
@@ -275,9 +277,27 @@ export class ShopReader {
         // owner's card settings keep their own choice.
         stampCard: withPrizePhotos(await this.stampCard(), catalog.items),
         membersCount: joined?.n ?? 0,
+        vouchers: await this.hasVoucher(shopId),
       },
       catalog,
     });
+  }
+
+  /** Whether a voucher is on today (T241). One that is all used still has its place: checkout says so. */
+  private async hasVoucher(shopId: string): Promise<boolean> {
+    const [row] = await this.db.tx
+      .select({ id: vouchers.id })
+      .from(vouchers)
+      .where(
+        and(
+          eq(vouchers.tenantId, shopId),
+          isNull(vouchers.removedAt),
+          isNull(vouchers.offAt),
+          or(isNull(vouchers.lastDay), gte(vouchers.lastDay, manilaDate(new Date()))),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   /** The public stamp card: the shop's saved card, or Off until the owner sets it up. */

@@ -46,6 +46,7 @@ export function packFor(shop: PublicShop, issuedAt: Date): OfflinePack {
     members: [],
     caps: { ...OFFLINE_CAPS },
     planPaused: false,
+    pro: true,
   };
 }
 

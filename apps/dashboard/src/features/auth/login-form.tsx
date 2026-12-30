@@ -7,6 +7,7 @@ import {
   authWords,
   errorWords,
   LoginSchema,
+  pasteLinkWords,
   PLAN_TRIAL_DAYS,
   previewWords,
   signupWords,
@@ -36,6 +37,7 @@ import { cn } from '@smartapp/ui/lib/utils';
 import { writePreviewViewer } from '@/app/preview';
 import { env } from '@/app/env';
 import type { LoginNextPath } from '@/app/guards';
+import { isStandalone } from '@/app/install';
 import { ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { PasswordInput } from './password-input.js';
@@ -190,6 +192,18 @@ export function LoginForm({
                     {authWords.startFree(PLAN_TRIAL_DAYS)}
                   </Link>
                 </FieldDescription>
+                {/* The app on a Home Screen has its own login, and a link from a chat never opens there (T246). */}
+                {isStandalone() ? (
+                  <FieldDescription className="text-center">
+                    {pasteLinkWords.ask}{' '}
+                    <Link
+                      to="/join"
+                      className="font-medium text-foreground underline underline-offset-4"
+                    >
+                      {pasteLinkWords.open}
+                    </Link>
+                  </FieldDescription>
+                ) : null}
               </Field>
               {/* Sample sign-in (T100): development and preview builds on sample data only. */}
               {(import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'preview') &&

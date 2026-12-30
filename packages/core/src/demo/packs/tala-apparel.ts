@@ -351,6 +351,7 @@ export const TALA_APPAREL_PACK: ShopPack = {
       },
     },
     membersCount: 87,
+    vouchers: false,
   },
   catalog: { categories, items, optionGroups, variantTemplates },
 };
