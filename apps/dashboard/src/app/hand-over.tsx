@@ -12,7 +12,7 @@ import { Bubble, BubbleContent } from '@smartapp/ui/components/bubble';
 import { Button } from '@smartapp/ui/components/button';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { Spinner } from '@smartapp/ui/components/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@smartapp/ui/components/tabs';
+import { TabBar, TabBarItem, Tabs, TabsContent } from '@smartapp/ui/compositions/tab-bar';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useIsMobile } from '@smartapp/ui/hooks/use-mobile';
@@ -134,17 +134,14 @@ export function HandOver({
       }}
       className="gap-4"
     >
-      <TabsList
-        aria-label={W.ways}
-        className="grid w-full auto-cols-fr grid-flow-col rounded-xl p-1 group-data-horizontal/tabs:h-12"
-      >
+      <TabBar aria-label={W.ways} className="grid w-full auto-cols-fr grid-flow-col rounded-xl p-1">
         {ways.map(({ id, label, icon: Icon }) => (
-          <TabsTrigger key={id} value={id} className="gap-1.5 rounded-lg px-1 font-semibold">
+          <TabBarItem key={id} value={id} className="gap-1.5 rounded-lg px-1 font-semibold">
             <Icon aria-hidden="true" />
             {label}
-          </TabsTrigger>
+          </TabBarItem>
         ))}
-      </TabsList>
+      </TabBar>
       {ways.map(({ id, content }) => (
         <TabsContent key={id} value={id}>
           {content}
