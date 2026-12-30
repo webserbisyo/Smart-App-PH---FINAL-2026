@@ -1,5 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { OwnerVouchers, VoucherInput } from '@smartapp/core';
+import {
+  type OwnerOrderPayload,
+  type OwnerVouchers,
+  type VoucherInput,
+  voucherProblemOf,
+} from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 import type { OwnerVouchersAdapter } from '../../adapters/types';
 import { ownerTeamQk } from '../owner-team/qk';
@@ -34,3 +39,15 @@ export const useTurnVoucher = () =>
 
 export const useRemoveVoucher = () =>
   useVoucherChange((vouchers, input: { id: string }) => vouchers.removeVoucher(input));
+
+/** Why a code can't be used on the sale on the screen, or null when it can. Nothing is saved. */
+export function useCheckVoucher(slug: string) {
+  const { ownerOrders } = useAdapters();
+  return useMutation({
+    retry: false,
+    mutationFn: async (payload: OwnerOrderPayload) => {
+      const { problems } = await ownerOrders.quoteOwnerOrder({ slug, payload });
+      return voucherProblemOf(problems);
+    },
+  });
+}

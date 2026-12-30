@@ -29,6 +29,7 @@ import {
   UserXIcon,
   WalletCardsIcon,
   type LucideIcon,
+  TicketPercentIcon,
 } from 'lucide-react';
 import {
   activityWords,
@@ -84,6 +85,11 @@ const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   stock_started: { icon: ClipboardListIcon, tone: QUIET },
   stock_counted: { icon: ClipboardListIcon, tone: QUIET },
   stock_added: { icon: PackagePlusIcon, tone: QUIET },
+  voucher_added: { icon: TicketPercentIcon, tone: MONEY },
+  voucher_changed: { icon: TicketPercentIcon, tone: MONEY },
+  voucher_off: { icon: TicketPercentIcon, tone: QUIET },
+  voucher_on: { icon: TicketPercentIcon, tone: MONEY },
+  voucher_removed: { icon: TicketPercentIcon, tone: QUIET },
   account_added: { icon: WalletCardsIcon, tone: MONEY },
   account_changed: { icon: WalletCardsIcon, tone: MONEY },
   account_removed: { icon: WalletCardsIcon, tone: MONEY },
@@ -238,6 +244,11 @@ export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string):
         look: gap === 0 ? null : gapText(gap),
       };
     }
+    case 'voucher_added':
+    case 'voucher_changed':
+    case 'voucher_off':
+    case 'voucher_on':
+    case 'voucher_removed':
     case 'person_added':
     case 'job_changed':
     case 'person_off':

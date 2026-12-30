@@ -1,6 +1,7 @@
 // What a customer reads when money goes back to them (T230). Its own file, with only the words every shop page
 // already carries: the sample shop writes these lines, and the owner's order words must not follow them into the
 // customer's download (the 300 KB budget, T31).
+import type { UsedVoucher } from './schemas/order.js';
 import type { CardKind } from './schemas/ask-enums.js';
 import type { PaymentMethod } from './schemas/enums.js';
 import { words } from './words.js';
@@ -21,6 +22,10 @@ export function discountLabel(cards: readonly CardKind[], prize: number): string
 
 /** The discount row of an order with a voucher (T241). */
 export const voucherLabel = (code: string) => `Voucher ${code}`;
+
+/** The delivery row when a voucher paid it: its fee is ₱0 on the order (T241). */
+export const freeDeliveryLabel = (voucher: UsedVoucher | null | undefined): string | null =>
+  voucher?.kind === 'delivery' && voucher.amount > 0 ? `Free delivery (${voucher.code})` : null;
 
 /** What the customer reads on their order, and on their phone. */
 export const customerMoneyWords = {

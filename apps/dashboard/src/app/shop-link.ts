@@ -11,6 +11,10 @@ export function storefrontUrl(slug: string): string {
     : `${env.VITE_STOREFRONT_URL}/${slug}`;
 }
 
+/** A voucher's link (T241): opens the shop with the code already in. Shared in chats, so `/v` must never move. */
+export const storefrontVoucherUrl = (slug: string, code: string): string =>
+  `${storefrontUrl(slug)}/v/${code}`;
+
 /**
  * The shop's App link (T161): its Get the app page, the steps to add the shop to a phone. Printed on the App
  * poster and the App QR, so `/app` must never move.

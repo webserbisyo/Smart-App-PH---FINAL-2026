@@ -6,12 +6,14 @@ import {
   HeartHandshakeIcon,
   HeartIcon,
   PackagePlusIcon,
+  TicketPercentIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
   cardEnding,
   DISCOUNT_WHY,
   discountWords,
+  voucherLabel,
   type CardKind,
   type DiscountInput,
   type DiscountWhy,
@@ -21,12 +23,13 @@ import {
 const W = discountWords;
 
 // What the first row of the window offers. Pesos off is the only one a shop without food has.
-export const DISCOUNT_TILES = ['senior', 'pwd', 'pesos'] as const;
+export const DISCOUNT_TILES = ['senior', 'pwd', 'voucher', 'pesos'] as const;
 export type DiscountTile = (typeof DISCOUNT_TILES)[number];
 
 export const TILE_LOOK: Readonly<Record<DiscountTile, { icon: LucideIcon; tone: string }>> = {
   senior: { icon: HandHeartIcon, tone: 'bg-chart-1/15 text-chart-1' },
   pwd: { icon: AccessibilityIcon, tone: 'bg-chart-3/15 text-chart-3' },
+  voucher: { icon: TicketPercentIcon, tone: 'bg-chart-5/15 text-chart-5' },
   pesos: { icon: BadgePercentIcon, tone: 'bg-chart-2/15 text-chart-2' },
 };
 
@@ -80,6 +83,13 @@ export const lookOfInput = (input: DiscountInput, yes: string | null): DiscountL
         input.people,
       )
     : pesosLook(input.why, yes);
+
+/** A voucher (T241): what it gives, and its code. Until the price check knows it, the code alone. */
+export const lookOfVoucher = (code: string, title: string | null): DiscountLook => ({
+  ...TILE_LOOK.voucher,
+  label: title ?? W.tiles.voucher,
+  line: title === null ? code : voucherLabel(code),
+});
 
 /** The discount on an order. Who gave it and who said yes have their own line there. */
 export const lookOfGiven = (given: OrderDiscount): DiscountLook =>

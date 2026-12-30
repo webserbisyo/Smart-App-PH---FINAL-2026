@@ -67,6 +67,8 @@ export const NewOrderDraftSchema = z.object({
   handedOver: z.boolean(),
   // The discount from the counter (T231), and a question about one that nobody used yet. A copy from before has none.
   discount: DiscountInputSchema.nullable().default(null),
+  // A voucher's code (T241), in the place of a discount.
+  voucherCode: z.string().max(40).nullable().default(null),
   asking: z
     .object({ askId: z.string().min(1), amount: z.number().int().min(1), why: DiscountWhyEnum })
     .nullable()

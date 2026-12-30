@@ -6,6 +6,8 @@ import {
   type PaymentMethod,
   type OwnerQuote,
   type Storefront,
+  freeDeliveryLabel,
+  voucherLabel,
 } from '@smartapp/core';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { PayMethodIcon } from '@smartapp/ui/compositions/pay-method-icon';
@@ -139,7 +141,8 @@ export function Totals({
       : draft.paidKind === 'part'
         ? draft.partAmount
         : 0;
-  const prize = quote.discount - quote.given;
+  const { voucher } = quote;
+  const prize = voucher ? 0 : quote.discount - quote.given;
   const row = 'flex items-center justify-between gap-3 text-sm tabular-nums';
   return (
     <dl className={cn('flex flex-col gap-1.5', className)}>
@@ -153,6 +156,12 @@ export function Totals({
           <dd className="text-member-text">−{formatPeso(prize)}</dd>
         </div>
       ) : null}
+      {voucher && quote.discount > 0 ? (
+        <div className={row}>
+          <dt className="text-muted-foreground">{voucherLabel(voucher.code)}</dt>
+          <dd>−{formatPeso(quote.discount)}</dd>
+        </div>
+      ) : null}
       {quote.given > 0 ? (
         <div className={row}>
           <dt className="text-muted-foreground">{givenLabel}</dt>
@@ -161,7 +170,9 @@ export function Totals({
       ) : null}
       {draft.type === 'delivery' ? (
         <div className={row}>
-          <dt className="text-muted-foreground">{W.totals.deliveryFee}</dt>
+          <dt className="text-muted-foreground">
+            {freeDeliveryLabel(voucher) ?? W.totals.deliveryFee}
+          </dt>
           <dd>{formatPeso(quote.deliveryFee)}</dd>
         </div>
       ) : null}

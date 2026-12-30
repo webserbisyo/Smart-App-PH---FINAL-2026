@@ -42,6 +42,7 @@ const draft: NewOrderDraft = {
   partAmount: 0,
   handedOver: false,
   discount: null,
+  voucherCode: null,
   asking: null,
 };
 
@@ -64,6 +65,7 @@ const beforeDiscounts = (order: SavedNewOrder) => {
   const old: Record<string, unknown> = { ...order.draft };
   delete old.discount;
   delete old.asking;
+  delete old.voucherCode;
   return { ...order, draft: old };
 };
 
@@ -147,7 +149,7 @@ describe('New order saved copy (T175)', () => {
       JSON.stringify({ v: 1, data: beforeDiscounts(saved()) }),
     );
     const back = createSavedNewOrderStore(backend).read(slug);
-    expect(back?.draft).toMatchObject({ discount: null, asking: null });
+    expect(back?.draft).toMatchObject({ discount: null, asking: null, voucherCode: null });
   });
 
   it('a copy kept before the T185 steps comes back on the matching step', () => {

@@ -24,6 +24,7 @@ import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
+import { cn } from 'cn';
 import { AskFlow, type SaleCost } from '@/app/asks/ask-flow';
 import { useMoneyRule, useMostAlone } from '@/app/asks/use-money-rule';
 import { ChoiceChips } from '@/app/choice-chips';
@@ -32,9 +33,15 @@ import { useShopKind } from '@/app/shop';
 import type { TrackStep } from '@/app/step-track';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { CardsFields, cardsInput, firstGap, newCards, type CardsDraft } from './discount-cards.js';
+import { VoucherPick } from './voucher-pick.js';
 import { DISCOUNT_TILES, TILE_LOOK, WHY_ICON, type DiscountTile } from './discount-look.js';
 
 const W = discountWords;
+const COLUMNS: Readonly<Record<number, string>> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+};
 const QUICK = [2_000, 5_000, 10_000, 20_000] as const;
 const PICK: TrackStep = { icon: TILE_LOOK.pesos.icon, label: askWords.steps.pick };
 const TILE =
@@ -55,6 +62,8 @@ export interface DiscountSheetProps {
   onAsking: (asking: AskingDiscount | null) => void;
   // Puts it on. A promise when the server has to say yes first.
   onTake: (discount: DiscountInput) => void | Promise<void>;
+  // A sale can have a voucher instead (T241); an order that is made already can't.
+  onVoucher?: ((code: string) => void) | undefined;
 }
 
 /**
@@ -92,12 +101,15 @@ function DiscountBody({
   asking,
   onAsking,
   onTake,
+  onVoucher,
 }: DiscountSheetProps) {
   const online = useOnlineStatus();
   const askForYes = useAskForYes();
   const take = useAsyncAction();
   const cards = TAKES_CARDS[useShopKind()];
-  const [tile, setTile] = React.useState<'cards' | 'pesos'>(cards ? 'cards' : 'pesos');
+  const [tile, setTile] = React.useState<'cards' | 'voucher' | 'pesos'>(
+    cards ? 'cards' : onVoucher ? 'voucher' : 'pesos',
+  );
   const [holders, setHolders] = React.useState<CardsDraft>(() => newCards('senior'));
   const [amount, setAmount] = React.useState(0);
   const [why, setWhy] = React.useState<DiscountWhy | null>(null);
@@ -218,7 +230,10 @@ function DiscountBody({
     );
   }
 
-  const picked: DiscountTile = pesos ? 'pesos' : (holders.cards[0]?.kind ?? 'senior');
+  const tiles = DISCOUNT_TILES.filter((t) =>
+    t === 'voucher' ? onVoucher !== undefined : cards || t === 'pesos',
+  );
+  const picked: DiscountTile = tile === 'cards' ? (holders.cards[0]?.kind ?? 'senior') : tile;
   const label = pesos
     ? amount === 0 || tooMuch
       ? W.howMuch
@@ -231,15 +246,15 @@ function DiscountBody({
   const Icon = rule.asks ? ShieldCheckIcon : CheckIcon;
   return (
     <div className="flex flex-col gap-5">
-      {cards ? (
+      {tiles.length > 1 ? (
         <ToggleGroup
           value={[picked]}
           onValueChange={(v) => {
-            const to = DISCOUNT_TILES.find((t) => t === v[0]);
+            const to = tiles.find((t) => t === v[0]);
             if (!to) return;
             setTried(false);
-            if (to === 'pesos') {
-              setTile('pesos');
+            if (to === 'pesos' || to === 'voucher') {
+              setTile(to);
               return;
             }
             setTile('cards');
@@ -250,9 +265,9 @@ function DiscountBody({
           }}
           aria-label={W.tilesAria}
           spacing={2}
-          className="grid w-full grid-cols-3"
+          className={cn('grid w-full', COLUMNS[tiles.length])}
         >
-          {DISCOUNT_TILES.map((t) => {
+          {tiles.map((t) => {
             const { icon: TileIcon } = TILE_LOOK[t];
             return (
               <ToggleGroupItem key={t} value={t} className={`h-20 ${TILE}`}>
@@ -264,7 +279,16 @@ function DiscountBody({
         </ToggleGroup>
       ) : null}
 
-      {pesos ? (
+      {tile === 'voucher' && 'sale' in target && onVoucher ? (
+        <VoucherPick
+          sale={target.sale}
+          items={cost.items}
+          onPick={(code) => {
+            onVoucher(code);
+            onClose();
+          }}
+        />
+      ) : pesos ? (
         <>
           <div className="flex flex-col gap-3">
             <PesoInput
@@ -323,43 +347,45 @@ function DiscountBody({
         />
       )}
 
-      <ResponsiveDialogFooter>
-        <div className="mb-3 flex items-baseline justify-between gap-3 rounded-2xl bg-muted/60 px-4 py-3">
-          <span className="text-sm font-semibold">{W.theyPay}</span>
-          <span className="flex items-baseline gap-2 tabular-nums">
-            {off > 0 ? (
-              <s className="text-sm text-muted-foreground">{formatPeso(cost.items + cost.fee)}</s>
-            ) : null}
-            <span className="text-2xl font-extrabold">
-              {formatPeso(cost.items - off + cost.fee)}
+      {tile === 'voucher' ? null : (
+        <ResponsiveDialogFooter>
+          <div className="mb-3 flex items-baseline justify-between gap-3 rounded-2xl bg-muted/60 px-4 py-3">
+            <span className="text-sm font-semibold">{W.theyPay}</span>
+            <span className="flex items-baseline gap-2 tabular-nums">
+              {off > 0 ? (
+                <s className="text-sm text-muted-foreground">{formatPeso(cost.items + cost.fee)}</s>
+              ) : null}
+              <span className="text-2xl font-extrabold">
+                {formatPeso(cost.items - off + cost.fee)}
+              </span>
             </span>
-          </span>
-        </div>
-        {rule.line ? (
-          <p className="flex items-center justify-center gap-1.5 pb-2 text-center text-sm text-muted-foreground">
-            {rule.asks ? (
-              <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
-            ) : (
-              <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-success-text" />
-            )}
-            {rule.line}
-          </p>
-        ) : null}
-        <AsyncButton
-          type="button"
-          status={take.status}
-          busyLabel={W.saving}
-          doneLabel={W.saved(formatPeso(off))}
-          disabled={
-            !online || askForYes.isPending || (pesos && (amount === 0 || why === null || tooMuch))
-          }
-          className="h-12 w-full gap-2 text-base font-bold tabular-nums"
-          onClick={next}
-        >
-          <Icon aria-hidden="true" />
-          {label}
-        </AsyncButton>
-      </ResponsiveDialogFooter>
+          </div>
+          {rule.line ? (
+            <p className="flex items-center justify-center gap-1.5 pb-2 text-center text-sm text-muted-foreground">
+              {rule.asks ? (
+                <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+              ) : (
+                <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-success-text" />
+              )}
+              {rule.line}
+            </p>
+          ) : null}
+          <AsyncButton
+            type="button"
+            status={take.status}
+            busyLabel={W.saving}
+            doneLabel={W.saved(formatPeso(off))}
+            disabled={
+              !online || askForYes.isPending || (pesos && (amount === 0 || why === null || tooMuch))
+            }
+            className="h-12 w-full gap-2 text-base font-bold tabular-nums"
+            onClick={next}
+          >
+            <Icon aria-hidden="true" />
+            {label}
+          </AsyncButton>
+        </ResponsiveDialogFooter>
+      )}
     </div>
   );
 }

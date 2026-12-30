@@ -23,8 +23,9 @@ export function voucherTitle(gives: VoucherGives, itemName: string | null): stri
   }
 }
 
-/** A day like "Thu 31 Dec". */
-export const voucherDay = (day: string) => receiptDate(`${day}T04:00:00Z`).split(',')[0] ?? day;
+/** A day as receipts write it: "Thu, Dec 31". */
+export const voucherDay = (day: string) =>
+  receiptDate(`${day}T04:00:00Z`).split(',').slice(0, 2).join(',');
 
 const WHO: Readonly<Record<VoucherWho, string>> = {
   all: 'Everyone',

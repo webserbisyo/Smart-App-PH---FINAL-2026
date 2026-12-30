@@ -17,6 +17,10 @@ import {
 import {
   discountLabel,
   discountWords,
+  voucherLabel,
+  voucherNo,
+  isVoucherProblem,
+  voucherProblemOf,
   editBlock,
   errorWords,
   formatClock,
@@ -478,8 +482,12 @@ function SavedStart({ shop }: { shop: PublicShop }) {
 const withoutDiscount = (draft: Draft): Draft =>
   draft.discount ? { ...draft, discount: null, asking: null } : draft;
 
+/** Every other problem of the price check; the voucher's own is said beside it (T241). */
+
 function problemWords(quote: Quote | undefined): string[] {
-  return (quote?.problems ?? []).map((p) => W.problems[p.code]);
+  return (quote?.problems ?? []).flatMap((p) =>
+    isVoucherProblem(p.code) ? [] : [W.problems[p.code]],
+  );
 }
 
 function Composer({
@@ -543,9 +551,15 @@ function Composer({
   const total = quote?.total ?? 0;
   // A discount at the counter (T231): what it comes off, and the question that has to be answered first.
   const cost: SaleCost = {
-    items: (quote?.subtotal ?? 0) - ((quote?.discount ?? 0) - (quote?.given ?? 0)),
+    items: quote?.voucher
+      ? quote.subtotal
+      : (quote?.subtotal ?? 0) - ((quote?.discount ?? 0) - (quote?.given ?? 0)),
     fee: quote?.deliveryFee ?? 0,
   };
+  const voucher = quote?.voucher ?? null;
+  const noVoucher = voucherProblemOf(quote?.problems ?? []);
+  const voucherLine =
+    noVoucher && draft.voucherCode ? voucherNo(noVoucher, draft.voucherCode, true) : null;
   const discountWaits = useDiscountWaits(draft.asking);
   const dropAsking = useDropAsking();
   const from = draft.discount ?? editing?.given;
@@ -617,6 +631,7 @@ function Composer({
     quoted.isFetching ||
     lineProblems ||
     quoteProblems.length > 0 ||
+    voucherLine !== null ||
     finalProblem !== null ||
     discountWaits ||
     (editing !== null && !dirty);
@@ -735,7 +750,11 @@ function Composer({
       handedOver,
       customer: customerName,
       scheduledAt: draft.type !== 'walk_in' && draft.later ? draft.scheduledAt : null,
-      given: quote?.given ? { label: givenLabel, amount: quote.given } : null,
+      given: quote?.given
+        ? { label: givenLabel, amount: quote.given }
+        : voucher
+          ? { label: voucherLabel(voucher.code), amount: voucher.amount }
+          : null,
     };
     // Saved as sending before it goes out: a reload now sends this same order again, never a second one.
     sending.current = true;
@@ -939,7 +958,9 @@ function Composer({
         onChange={change}
         cost={cost}
         off={quote.given}
-        sale={{ ...payload, discount: null }}
+        voucher={voucher}
+        voucherNo={voucherLine}
+        sale={{ ...payload, discount: null, voucherCode: null }}
       />
     ) : null;
   const finalFields = (

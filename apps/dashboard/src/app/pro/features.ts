@@ -8,6 +8,7 @@ import {
   PackageIcon,
   ReceiptTextIcon,
   ShieldCheckIcon,
+  TicketPercentIcon,
   WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -40,7 +41,8 @@ export interface ProFeature {
     | '/kitchen'
     | '/orders/new'
     | '/sales'
-    | '/catalog/stock';
+    | '/catalog/stock'
+    | '/members/vouchers';
 }
 
 /**
@@ -119,6 +121,14 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     icon: PackageIcon,
     tone: 'bg-chart-2/15 text-chart-2',
     to: '/catalog/stock',
+  },
+  {
+    ...F.vouchers,
+    id: 'vouchers',
+    group: 'back',
+    icon: TicketPercentIcon,
+    tone: 'bg-chart-5/15 text-chart-5',
+    to: '/members/vouchers',
   },
   {
     ...F.emails,

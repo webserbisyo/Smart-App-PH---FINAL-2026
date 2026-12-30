@@ -18,6 +18,8 @@ export const ownerVoucherWords = {
   states: { off: 'Off', ended: 'Ended', all_used: 'All used' },
   lately: 'Used lately',
   ideas: 'Ready to use',
+  offline: 'No internet. You can look, but not change a voucher.',
+  errorTitle: 'Vouchers did not load',
   empty: {
     title: 'Give people a reason to order today',
     body: 'Pick one to start. You can change everything before it is on.',
@@ -43,7 +45,8 @@ export const ownerVoucherWords = {
   percent: 'Percent',
   most: 'At most',
   item: 'Which item',
-  size: 'Which size',
+  pick: 'Pick',
+  useItem: 'Use this item',
   other: 'Other',
   who: 'For who',
   each: 'How often can one person use it?',
@@ -58,9 +61,10 @@ export const ownerVoucherWords = {
   lastMonth: '1 month',
   lastPick: 'Pick a day',
   code: 'Code',
+  codeEmpty: 'YOUR CODE',
   codeHint: '3 to 12 letters and numbers. Short ones are easy to say.',
   mostItCosts: (amount: string) => `It can cost you ${amount} at most.`,
-  noEndCost: 'No limit, so it can cost any amount. Turn it off any time.',
+  noEndCost: 'With no limit it can cost any amount. Turn it off any time.',
   delivery: 'Only for delivery orders, and up to the fee of the order.',
   locked:
     'People used it already, so what it gives stays. You can change how many and the last day.',
@@ -83,14 +87,16 @@ export const ownerVoucherWords = {
     percent: 'Type a number from 1 to 100.',
     item: 'Pick an item.',
     total: 'Type how many.',
+    totalUsed: (used: number) => `People used it ${used} times. Type ${used} or more.`,
     day: 'Pick a day from today on.',
   },
   // Sharing.
+  to: 'customers',
   shareTitle: (code: string) => `Share ${code}`,
   shareLine: 'The link opens your shop with the code already in.',
   shareMessage: (v: { title: string; code: string; shop: string; rule: string; link: string }) =>
     `${v.title} at ${v.shop}! Use code ${v.code}.\n${v.rule}\n\nOrder here: ${v.link}`,
-  shareNews: 'Send as shop news',
+  scanSteps: ['Open their phone’s camera and scan', 'Pick what to order'],
   // The counter (New order).
   tile: 'Voucher',
   counterCode: 'Code from the customer',

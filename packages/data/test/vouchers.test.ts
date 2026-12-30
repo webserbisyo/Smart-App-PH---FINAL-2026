@@ -96,7 +96,7 @@ describe.each(['kanto-smash', 'tala-apparel'])('vouchers on sample data (T241), 
     expect(nobody.problems.map((p) => p.code)).toEqual(['voucher_who']);
     const input = {
       payload: {
-        ...known,
+        ...payload,
         customer: { kind: 'guest' as const, name: 'Bea', phone: '09175550111' },
       },
       pay: { kind: 'unpaid' as const, amount: null },

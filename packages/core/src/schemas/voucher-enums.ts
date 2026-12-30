@@ -20,3 +20,17 @@ export const VOUCHER_PROBLEMS = [
   'voucher_alone',
 ] as const;
 export type VoucherProblem = (typeof VOUCHER_PROBLEMS)[number];
+
+export const isVoucherProblem = (code: string): code is VoucherProblem =>
+  VOUCHER_PROBLEMS.some((c) => c === code);
+
+/** The voucher's problem out of everything a price check found. */
+export function voucherProblemOf<P extends { code: string; amount: number | null }>(
+  problems: readonly P[],
+): (P & { code: VoucherProblem }) | null {
+  for (const problem of problems) {
+    const { code } = problem;
+    if (isVoucherProblem(code)) return { ...problem, code };
+  }
+  return null;
+}

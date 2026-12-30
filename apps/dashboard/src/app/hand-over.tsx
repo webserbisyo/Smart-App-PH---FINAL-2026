@@ -80,6 +80,7 @@ export function HandOver({
   problem = null,
   onWay,
   others = [],
+  steps = [W.scanFirst, W.thenPin],
   first = 'send',
 }: {
   // Null while the link is being made.
@@ -95,6 +96,8 @@ export function HandOver({
   // Which way the owner opened.
   onWay?: ((id: string) => void) | undefined;
   others?: readonly HandOverWay[];
+  // What the one who scans does.
+  steps?: readonly string[];
   first?: string;
 }) {
   const wait = problem ? (
@@ -122,7 +125,7 @@ export function HandOver({
       id: 'scan',
       label: W.scan,
       icon: QrCodeIcon,
-      content: link === null ? wait : <Scan link={link} name={name} />,
+      content: link === null ? wait : <Scan link={link} name={name} steps={steps} />,
     },
     ...others,
   ];
@@ -246,7 +249,7 @@ function cut(part: string, word: string): string[] {
   return at < 0 ? [part] : [part.slice(0, at), word, part.slice(at + word.length)];
 }
 
-function Scan({ link, name }: { link: string; name: string }) {
+function Scan({ link, name, steps }: { link: string; name: string; steps: readonly string[] }) {
   return (
     <div className="flex flex-col items-center gap-4">
       {/* Black on white, so any phone camera reads it. */}
@@ -259,7 +262,7 @@ function Scan({ link, name }: { link: string; name: string }) {
           />
         </div>
       </QRCode>
-      <HandOverSteps steps={[W.scanFirst, W.thenPin]} />
+      <HandOverSteps steps={steps} />
     </div>
   );
 }
