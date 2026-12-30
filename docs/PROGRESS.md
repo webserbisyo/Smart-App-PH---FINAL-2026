@@ -297,6 +297,7 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T234 Pro step 8: the shop's own receipt and the Bluetooth printer. Settings › Receipt (logo, address, who served, stamp card, QR, last line, with the paper beside it), a receipt that prints by itself after a sale, order tickets straight to the printer, and a receipt picture for an iPhone; one migration (needs a yes). Still to do: one real 58 mm and one real 80 mm printer
 - [x] T235 Pro step 9: stock counts. Menu › Stock (how many are left, how long they last, what to buy), sold out by itself at zero, "Only 3 left" for customers, the count at the counter, the kitchen and the order window; one migration, two tables (needs a yes)
 - [x] T236 Offline sales checked against every Pro part (staff logins, kitchen, asks, discounts, drawer, sales, receipt, stock, going back to Starter); a late sale goes in the drawer it was sold in, and closing a drawer warns about sales not sent yet; no migration
+- [x] T237 Back online after a lost connection (founder's iPhone test): broken pages open by themselves, Home's chart is kept on the phone, waiting sales send at once, Devices says Ready, a sale over the limit is refused before Save
 
 ### 5.3 First paying shop
 

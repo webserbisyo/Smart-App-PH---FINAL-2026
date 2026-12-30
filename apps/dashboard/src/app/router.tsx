@@ -4,7 +4,6 @@ import {
   createRouter,
   isNotFound,
   isRedirect,
-  lazyRouteComponent,
   Outlet,
   redirect,
   type RouteComponent,
@@ -42,6 +41,7 @@ import { requireAdmin, requireSecondStepOwed } from './admin.js';
 import { NotFoundPage } from './not-found.js';
 import { offlineShellSession } from './offline/cold-start.js';
 import { JOB_HOME, mayOpen } from './job-pages.js';
+import { lazyPage } from './lazy-page.js';
 import { setLockWanted } from './lock.js';
 import { jobOf, staffClaims, staffOf } from './me.js';
 import { logoutBlocked } from './offline/unsent-count.js';
@@ -73,220 +73,184 @@ import { ShopContext, resolveShop, shopOfDoor } from './shop.js';
 
 // Every page loads its own file when first opened (decision T110), so the first visit downloads only the
 // shell and that page. Links preload the next page when hovered or touched (defaultPreload 'intent').
-const ForgotScreen = lazyRouteComponent(
-  () => import('../features/auth/screens/forgot.js'),
-  'ForgotScreen',
-);
-const SecondStepScreen = lazyRouteComponent(
+const ForgotScreen = lazyPage(() => import('../features/auth/screens/forgot.js'), 'ForgotScreen');
+const SecondStepScreen = lazyPage(
   () => import('../features/auth/screens/second-step.js'),
   'SecondStepScreen',
 );
-const LoginScreen = lazyRouteComponent(
-  () => import('../features/auth/screens/login.js'),
-  'LoginScreen',
-);
-const SignupScreen = lazyRouteComponent(
-  () => import('../features/auth/screens/signup.js'),
-  'SignupScreen',
-);
-const DemoMissingScreen = lazyRouteComponent(
+const LoginScreen = lazyPage(() => import('../features/auth/screens/login.js'), 'LoginScreen');
+const SignupScreen = lazyPage(() => import('../features/auth/screens/signup.js'), 'SignupScreen');
+const DemoMissingScreen = lazyPage(
   () => import('../features/auth/screens/demo-missing.js'),
   'DemoMissingScreen',
 );
-const CatalogAddOnsScreen = lazyRouteComponent(
+const CatalogAddOnsScreen = lazyPage(
   () => import('../features/catalog/screens/add-ons.js'),
   'CatalogAddOnsScreen',
 );
-const CatalogCategoriesScreen = lazyRouteComponent(
+const CatalogCategoriesScreen = lazyPage(
   () => import('../features/catalog/screens/categories.js'),
   'CatalogCategoriesScreen',
 );
-const CatalogItemScreen = lazyRouteComponent(
+const CatalogItemScreen = lazyPage(
   () => import('../features/catalog/screens/item-detail.js'),
   'CatalogItemScreen',
 );
-const CatalogItemsScreen = lazyRouteComponent(
+const CatalogItemsScreen = lazyPage(
   () => import('../features/catalog/screens/items.js'),
   'CatalogItemsScreen',
 );
-const CatalogVariantsScreen = lazyRouteComponent(
+const CatalogVariantsScreen = lazyPage(
   () => import('../features/catalog/screens/variants.js'),
   'CatalogVariantsScreen',
 );
-const CatalogStockScreen = lazyRouteComponent(
+const CatalogStockScreen = lazyPage(
   () => import('../features/catalog/screens/stock.js'),
   'CatalogStockScreen',
 );
-const NewCatalogItemScreen = lazyRouteComponent(
+const NewCatalogItemScreen = lazyPage(
   () => import('../features/catalog/screens/new-item.js'),
   'NewCatalogItemScreen',
 );
-const EditorScreen = lazyRouteComponent(
-  () => import('../features/editor/screens/editor.js'),
-  'EditorScreen',
-);
-const HomeScreen = lazyRouteComponent(
-  () => import('../features/home/screens/home.js'),
-  'HomeScreen',
-);
-const PrizeClaimsScreen = lazyRouteComponent(
+const EditorScreen = lazyPage(() => import('../features/editor/screens/editor.js'), 'EditorScreen');
+const HomeScreen = lazyPage(() => import('../features/home/screens/home.js'), 'HomeScreen');
+const PrizeClaimsScreen = lazyPage(
   () => import('../features/members/screens/claims.js'),
   'PrizeClaimsScreen',
 );
-const FindMemberScreen = lazyRouteComponent(
+const FindMemberScreen = lazyPage(
   () => import('../features/members/screens/find-member.js'),
   'FindMemberScreen',
 );
-const MembersScreen = lazyRouteComponent(
+const MembersScreen = lazyPage(
   () => import('../features/members/screens/members.js'),
   'MembersScreen',
 );
-const MembersInsightsScreen = lazyRouteComponent(
+const MembersInsightsScreen = lazyPage(
   () => import('../features/members/screens/insights.js'),
   'MembersInsightsScreen',
 );
-const NewsComposeScreen = lazyRouteComponent(
+const NewsComposeScreen = lazyPage(
   () => import('../features/members/screens/news-compose.js'),
   'NewsComposeScreen',
 );
-const NewsDetailScreen = lazyRouteComponent(
+const NewsDetailScreen = lazyPage(
   () => import('../features/members/screens/news-detail.js'),
   'NewsDetailScreen',
 );
-const NewsScreen = lazyRouteComponent(
-  () => import('../features/members/screens/news.js'),
-  'NewsScreen',
-);
-const StampCardScreen = lazyRouteComponent(
+const NewsScreen = lazyPage(() => import('../features/members/screens/news.js'), 'NewsScreen');
+const StampCardScreen = lazyPage(
   () => import('../features/members/screens/stamp-card.js'),
   'StampCardScreen',
 );
-const OrdersScreen = lazyRouteComponent(
-  () => import('../features/orders/screens/orders.js'),
-  'OrdersScreen',
-);
-const LockScreen = lazyRouteComponent(
-  () => import('../features/lock/screens/lock.js'),
-  'LockScreen',
-);
-const KitchenScreen = lazyRouteComponent(
-  () => import('../features/kitchen/screen.js'),
-  'KitchenScreen',
-);
-const JoinScreen = lazyRouteComponent(
-  () => import('../features/lock/screens/join.js'),
-  'JoinScreen',
-);
-const TeamPeopleScreen = lazyRouteComponent(
+const OrdersScreen = lazyPage(() => import('../features/orders/screens/orders.js'), 'OrdersScreen');
+const LockScreen = lazyPage(() => import('../features/lock/screens/lock.js'), 'LockScreen');
+const KitchenScreen = lazyPage(() => import('../features/kitchen/screen.js'), 'KitchenScreen');
+const JoinScreen = lazyPage(() => import('../features/lock/screens/join.js'), 'JoinScreen');
+const TeamPeopleScreen = lazyPage(
   () => import('../features/team/screens/people.js'),
   'TeamPeopleScreen',
 );
-const TeamJobsScreen = lazyRouteComponent(
-  () => import('../features/team/screens/jobs.js'),
-  'TeamJobsScreen',
-);
-const TeamDrawersScreen = lazyRouteComponent(
+const TeamJobsScreen = lazyPage(() => import('../features/team/screens/jobs.js'), 'TeamJobsScreen');
+const TeamDrawersScreen = lazyPage(
   () => import('../features/team/screens/drawers.js'),
   'TeamDrawersScreen',
 );
-const SalesOverviewScreen = lazyRouteComponent(
+const SalesOverviewScreen = lazyPage(
   () => import('../features/sales/screens/overview.js'),
   'SalesOverviewScreen',
 );
-const SalesItemsScreen = lazyRouteComponent(
+const SalesItemsScreen = lazyPage(
   () => import('../features/sales/screens/items.js'),
   'SalesItemsScreen',
 );
-const SalesTeamScreen = lazyRouteComponent(
+const SalesTeamScreen = lazyPage(
   () => import('../features/sales/screens/team.js'),
   'SalesTeamScreen',
 );
-const SalesMoneyScreen = lazyRouteComponent(
+const SalesMoneyScreen = lazyPage(
   () => import('../features/sales/screens/money.js'),
   'SalesMoneyScreen',
 );
-const DrawerScreen = lazyRouteComponent(
-  () => import('../features/drawer/screen.js'),
-  'DrawerScreen',
-);
-const TeamActivityScreen = lazyRouteComponent(
+const DrawerScreen = lazyPage(() => import('../features/drawer/screen.js'), 'DrawerScreen');
+const TeamActivityScreen = lazyPage(
   () => import('../features/team/screens/activity.js'),
   'TeamActivityScreen',
 );
-const MessagesScreen = lazyRouteComponent(
+const MessagesScreen = lazyPage(
   () => import('../features/messages/screens/messages.js'),
   'MessagesScreen',
 );
-const YourShopScreen = lazyRouteComponent(
+const YourShopScreen = lazyPage(
   () => import('../features/shop-menu/screens/your-shop.js'),
   'YourShopScreen',
 );
-const NewOrderScreen = lazyRouteComponent(
+const NewOrderScreen = lazyPage(
   () => import('../features/orders/new-order/screen.js'),
   'NewOrderScreen',
 );
-const EditOrderScreen = lazyRouteComponent(
+const EditOrderScreen = lazyPage(
   () => import('../features/orders/new-order/screen.js'),
   'EditOrderScreen',
 );
-const AccountSettingsScreen = lazyRouteComponent(
+const AccountSettingsScreen = lazyPage(
   () => import('../features/settings/screens/account.js'),
   'AccountSettingsScreen',
 );
-const DevicesSettingsScreen = lazyRouteComponent(
+const DevicesSettingsScreen = lazyPage(
   () => import('../features/settings/screens/devices.js'),
   'DevicesSettingsScreen',
 );
-const DeliverySettingsScreen = lazyRouteComponent(
+const DeliverySettingsScreen = lazyPage(
   () => import('../features/settings/delivery/screen.js'),
   'DeliverySettingsScreen',
 );
-const HoursSettingsScreen = lazyRouteComponent(
+const HoursSettingsScreen = lazyPage(
   () => import('../features/settings/hours/screen.js'),
   'HoursSettingsScreen',
 );
-const NotificationsSettingsScreen = lazyRouteComponent(
+const NotificationsSettingsScreen = lazyPage(
   () => import('../features/settings/screens/notifications.js'),
   'NotificationsSettingsScreen',
 );
-const OrderingSettingsScreen = lazyRouteComponent(
+const OrderingSettingsScreen = lazyPage(
   () => import('../features/settings/screens/ordering.js'),
   'OrderingSettingsScreen',
 );
-const PaymentsSettingsScreen = lazyRouteComponent(
+const PaymentsSettingsScreen = lazyPage(
   () => import('../features/settings/screens/payments.js'),
   'PaymentsSettingsScreen',
 );
-const ReceiptSettingsScreen = lazyRouteComponent(
+const ReceiptSettingsScreen = lazyPage(
   () => import('../features/settings/screens/receipt.js'),
   'ReceiptSettingsScreen',
 );
-const StarterAndProScreen = lazyRouteComponent(
+const StarterAndProScreen = lazyPage(
   () => import('../features/settings/pro/screen.js'),
   'StarterAndProScreen',
 );
-const PlanSettingsScreen = lazyRouteComponent(
+const PlanSettingsScreen = lazyPage(
   () => import('../features/settings/plan/screen.js'),
   'PlanSettingsScreen',
 );
-const SettingsIndexScreen = lazyRouteComponent(
+const SettingsIndexScreen = lazyPage(
   () => import('../features/settings/screens/settings-index.js'),
   'SettingsIndexScreen',
 );
-const SettingsLayout = lazyRouteComponent(
+const SettingsLayout = lazyPage(
   () => import('../features/settings/screens/settings-layout.js'),
   'SettingsLayout',
 );
-const ShopSettingsScreen = lazyRouteComponent(
+const ShopSettingsScreen = lazyPage(
   () => import('../features/settings/screens/shop.js'),
   'ShopSettingsScreen',
 );
-const StorageSettingsScreen = lazyRouteComponent(
+const StorageSettingsScreen = lazyPage(
   () => import('../features/settings/library/screen.js'),
   'StorageSettingsScreen',
 );
 
-const GetAppSettingsScreen = lazyRouteComponent(
+const GetAppSettingsScreen = lazyPage(
   () => import('../features/settings/screens/get-app.js'),
   'GetAppSettingsScreen',
 );
@@ -855,10 +819,7 @@ const adminChildren = [
     getParentRoute: () => adminRoute,
     path: '/',
     // Owners never download Super Admin.
-    component: lazyRouteComponent(
-      () => import('../features/admin/screens/today.js'),
-      'AdminTodayScreen',
-    ),
+    component: lazyPage(() => import('../features/admin/screens/today.js'), 'AdminTodayScreen'),
     staticData: page(() => an.today),
   }),
   createRoute({
@@ -866,10 +827,7 @@ const adminChildren = [
     path: '/shops',
     validateSearch: AdminShopsSearchSchema,
     // Owners never download Super Admin.
-    component: lazyRouteComponent(
-      () => import('../features/admin/screens/shops.js'),
-      'AdminShopsScreen',
-    ),
+    component: lazyPage(() => import('../features/admin/screens/shops.js'), 'AdminShopsScreen'),
     staticData: page(() => an.shops),
   }),
   createRoute({
@@ -877,7 +835,7 @@ const adminChildren = [
     path: '/payments',
     validateSearch: AdminPaymentsSearchSchema,
     // Owners never download Super Admin.
-    component: lazyRouteComponent(
+    component: lazyPage(
       () => import('../features/admin/screens/payments.js'),
       'AdminPaymentsScreen',
     ),
@@ -887,7 +845,7 @@ const adminChildren = [
     getParentRoute: () => adminRoute,
     path: '/tracking',
     // Owners never download Super Admin.
-    component: lazyRouteComponent(
+    component: lazyPage(
       () => import('../features/admin/screens/tracking.js'),
       'AdminTrackingScreen',
     ),
@@ -897,20 +855,14 @@ const adminChildren = [
     getParentRoute: () => adminRoute,
     path: '/offline',
     // Owners never download Super Admin.
-    component: lazyRouteComponent(
-      () => import('../features/admin/screens/offline.js'),
-      'AdminOfflineScreen',
-    ),
+    component: lazyPage(() => import('../features/admin/screens/offline.js'), 'AdminOfflineScreen'),
     staticData: page(() => offlineWords.admin.title),
   }),
   createRoute({
     getParentRoute: () => adminRoute,
     path: '/setup',
     // Owners never download Super Admin.
-    component: lazyRouteComponent(
-      () => import('../features/admin/screens/setup.js'),
-      'AdminSetupScreen',
-    ),
+    component: lazyPage(() => import('../features/admin/screens/setup.js'), 'AdminSetupScreen'),
     staticData: page(() => an.setup),
   }),
 ] as const;
@@ -972,27 +924,27 @@ const routeTree =
         createRoute({
           getParentRoute: () => rootRoute,
           path: '/kit',
-          component: lazyRouteComponent(() => import('../features/kit/screens/kit.js')),
+          component: lazyPage(() => import('../features/kit/screens/kit.js')),
         }),
         createRoute({
           getParentRoute: () => rootRoute,
           path: '/kit/dashboard',
-          component: lazyRouteComponent(() => import('../features/kit/screens/kit-dashboard.js')),
+          component: lazyPage(() => import('../features/kit/screens/kit-dashboard.js')),
         }),
         createRoute({
           getParentRoute: () => rootRoute,
           path: '/kit/storefront',
-          component: lazyRouteComponent(() => import('../features/kit/screens/kit-storefront.js')),
+          component: lazyPage(() => import('../features/kit/screens/kit-storefront.js')),
         }),
         createRoute({
           getParentRoute: () => rootRoute,
           path: '/kit/tokens',
-          component: lazyRouteComponent(() => import('../features/kit/screens/kit-tokens.js')),
+          component: lazyPage(() => import('../features/kit/screens/kit-tokens.js')),
         }),
         createRoute({
           getParentRoute: () => rootRoute,
           path: '/kit/routes',
-          component: lazyRouteComponent(() => import('../features/kit/screens/kit-routes.js')),
+          component: lazyPage(() => import('../features/kit/screens/kit-routes.js')),
         }),
       ])
     : rootRoute.addChildren(baseRoutes);

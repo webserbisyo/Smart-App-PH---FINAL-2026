@@ -32,8 +32,19 @@ function answerOf(data: unknown): boolean | null {
   return 'ok' in data && data.ok === true;
 }
 
-/** Saves this build's files on the phone; true once every file is saved. */
-export async function keepOfflineShell(): Promise<boolean> {
+let saving: Promise<boolean> | null = null;
+
+/** Saves this build's files on the phone; true once every file is saved. One save at a time. */
+export function keepOfflineShell(): Promise<boolean> {
+  saving ??= askWorkerToSave()
+    .catch(() => false)
+    .finally(() => {
+      saving = null;
+    });
+  return saving;
+}
+
+async function askWorkerToSave(): Promise<boolean> {
   const active = await worker();
   if (!active) return false;
   return new Promise<boolean>((resolve) => {
@@ -56,9 +67,14 @@ export async function keepOfflineShell(): Promise<boolean> {
 export async function offlineShellSaved(): Promise<boolean> {
   if (!supported()) return false;
   const names = await caches.keys();
-  return (
-    names.includes(OFFLINE_ARMED_CACHE) && names.some((n) => n.startsWith(OFFLINE_SHELL_PREFIX))
-  );
+  if (!names.includes(OFFLINE_ARMED_CACHE)) return false;
+  // The page itself is saved last, so its copy says every other file is there.
+  const page = new URL('/index.html', window.location.origin).href;
+  for (const name of names) {
+    if (!name.startsWith(OFFLINE_SHELL_PREFIX)) continue;
+    if (await (await caches.open(name)).match(page, { ignoreVary: true })) return true;
+  }
+  return false;
 }
 
 /** Drops the saved files (the phone is turned off for offline sales); alerts keep working. */

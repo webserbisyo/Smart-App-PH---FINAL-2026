@@ -54,6 +54,22 @@ export function uploadBody(sale: Omit<OfflineSaleUploadV1, 'payloadHash'>): stri
   });
 }
 
+/** Why this sale can't be made offline, or null. Asked before a number is taken, so a refusal skips none (T237). */
+export function offlineSaleProblem(
+  pack: OfflinePack,
+  payload: OwnerOrderPayload,
+  createdAt: Date,
+): BuildProblem | null {
+  if (payload.type !== 'walk_in' || payload.scheduledAt !== null) return 'not_walk_in';
+  if (payload.paymentMethod !== 'cash') return 'not_cash';
+  if (payload.useReward) return 'prize';
+  if (pack.planPaused) return 'plan_paused';
+  if (createdAt.getTime() > new Date(pack.expiresAt).getTime()) return 'pack_expired';
+  const priced = offlineTotals(payload.lines, pack.prices);
+  if (!priced.ok) return 'missing_price';
+  return priced.totals.total > pack.caps.saleMax ? 'over_sale_cap' : null;
+}
+
 export async function buildOfflineSale(
   pack: OfflinePack,
   device: OfflineDeviceIdentity,
@@ -61,17 +77,10 @@ export async function buildOfflineSale(
   hash: Hasher,
 ): Promise<BuildResult> {
   const { payload } = input;
-  if (payload.type !== 'walk_in' || payload.scheduledAt !== null)
-    return { ok: false, problem: 'not_walk_in' };
-  if (payload.paymentMethod !== 'cash') return { ok: false, problem: 'not_cash' };
-  if (payload.useReward) return { ok: false, problem: 'prize' };
-  if (pack.planPaused) return { ok: false, problem: 'plan_paused' };
-  if (input.createdAt.getTime() > new Date(pack.expiresAt).getTime()) {
-    return { ok: false, problem: 'pack_expired' };
-  }
+  const problem = offlineSaleProblem(pack, payload, input.createdAt);
+  if (problem) return { ok: false, problem };
   const priced = offlineTotals(payload.lines, pack.prices);
   if (!priced.ok) return { ok: false, problem: 'missing_price' };
-  if (priced.totals.total > pack.caps.saleMax) return { ok: false, problem: 'over_sale_cap' };
 
   const body: Omit<OfflineSaleUploadV1, 'payloadHash'> = {
     v: 1,

@@ -66,6 +66,9 @@ export const offlineWords = {
     armedBody: (until: string) =>
       `Connect before ${until} to keep it on. It renews by itself whenever the phone is online.`,
     armedToast: (label: string) => `This phone can now sell offline as ${label}`,
+    // The app's own files are saved after the phone is turned on (T237).
+    filesSaving: 'Getting ready. Keep the app open and stay online until this says Ready.',
+    filesReady: 'Ready. The app opens without internet.',
     armFailed: "Couldn't turn on this phone. Check the lines above, then try again.",
     helpMode: "Help mode can't turn on a phone for offline sales.",
     listTitle: 'Phones',
@@ -136,7 +139,8 @@ export const offlineWords = {
       prize: 'Prizes need internet.',
       missing_price:
         'An item on this sale has no saved price on this phone. Remove it, or connect to the internet to refresh the menu.',
-      over_sale_cap: (max: string) => `A sale without internet can be up to ${max}.`,
+      over_sale_cap: (max: string) =>
+        `A sale without internet can be up to ${max}. Take some items out, or sell it when the internet is back.`,
       over_hour_cap:
         'This phone saved 60 sales in the last hour. Wait a little, or connect to the internet.',
       pack_expired:

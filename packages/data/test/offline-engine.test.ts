@@ -367,3 +367,59 @@ describe('arming checks (U13)', () => {
     ]);
   });
 });
+
+// T237: the founder's iPhone kept 3 sales waiting after the Wi-Fi came back.
+describe('waking up when the internet is back', () => {
+  it('sends at once, without the wait a lost connection left behind', async () => {
+    let online = false;
+    let n = 0;
+    const s = await setup(3, (sale) =>
+      Promise.resolve<UploadOutcome>(
+        online ? { kind: 'ok', answer: answer(sale, ++n) } : { kind: 'network' },
+      ),
+    );
+    await s.engine.runOnce();
+    expect((await s.store.list(['queued']))[0]?.nextTryAt).not.toBeNull();
+    online = true;
+    // Without waking, the oldest sale still waits.
+    expect((await s.engine.runOnce()).sent).toBe(0);
+    await s.engine.wake();
+    expect((await s.engine.runOnce()).sent).toBe(3);
+    s.engine.stop();
+  });
+
+  it('keeps a wait the server asked for', async () => {
+    const s = await setup(1, () =>
+      Promise.resolve<UploadOutcome>({ kind: 'rate_limited', retryAfterMs: 60_000 }),
+    );
+    await s.engine.runOnce();
+    await s.engine.wake();
+    expect((await s.store.list(['queued']))[0]?.nextTryAt).not.toBeNull();
+    s.engine.stop();
+  });
+});
+
+describe('a refused sale', () => {
+  it('takes no number, so the next sale follows the last one', async () => {
+    const s = await setup(1, () => Promise.resolve<UploadOutcome>({ kind: 'network' }));
+    const big = s.lines.map((line) => ({ ...line, qty: 99 }));
+    const pack = await s.snapshots.readPack();
+    if (!pack) throw new Error('no pack');
+    await s.snapshots.writePack({ ...pack, caps: { ...pack.caps, saleMax: 100 } });
+    const deps = { store: s.store, snapshots: s.snapshots, clock: s.clock, hash: nodeHasher };
+    const refused = await saveOfflineSale(deps, {
+      clientKey: key(),
+      userId: 'u1',
+      payload: walkIn(big),
+    });
+    expect(refused).toEqual({ ok: false, problem: 'over_sale_cap' });
+    await s.snapshots.writePack(pack);
+    const next = await saveOfflineSale(deps, {
+      clientKey: key(),
+      userId: 'u1',
+      payload: walkIn(s.lines),
+    });
+    expect(next.ok && next.sale.seq).toBe(2);
+    s.engine.stop();
+  });
+});

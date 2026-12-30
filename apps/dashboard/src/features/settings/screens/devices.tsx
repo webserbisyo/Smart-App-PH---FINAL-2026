@@ -30,12 +30,14 @@ import { Badge } from '@smartapp/ui/components/badge';
 import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldDescription, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
+import { Spinner } from '@smartapp/ui/components/spinner';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import { isIosDevice, isStandalone } from '@/app/install';
 import { Notice } from '@/app/notice';
 import { useOfflineSales } from '@/app/offline/offline-context';
+import { offlineShellSaved } from '@/app/offline-shell';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -168,6 +170,7 @@ function ThisPhone({ enabled }: { enabled: boolean }) {
           <CircleCheckIcon className="size-5 text-success-text" aria-hidden="true" />
           {W.armedTitle(identity.label)}
         </p>
+        <FilesLine />
       </SettingsCard>
     );
   }
@@ -220,6 +223,38 @@ function ThisPhone({ enabled }: { enabled: boolean }) {
         {W.arm}
       </AsyncButton>
     </SettingsCard>
+  );
+}
+
+/** Whether the app's files are on this phone yet: until then it can't open a page with no internet (T237). */
+function FilesLine() {
+  const [saved, setSaved] = React.useState<boolean | null>(null);
+  React.useEffect(() => {
+    if (saved === true) return;
+    let stopped = false;
+    const look = () =>
+      void offlineShellSaved()
+        .catch(() => false)
+        .then((now) => {
+          if (!stopped) setSaved(now);
+        });
+    look();
+    const timer = window.setInterval(look, 1500);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [saved]);
+  if (saved === null) return null;
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm" data-testid="offline-files">
+      {saved ? (
+        <CircleCheckIcon className="size-4 shrink-0 text-success-text" aria-hidden="true" />
+      ) : (
+        <Spinner className="size-4 shrink-0" aria-hidden="true" />
+      )}
+      {saved ? W.filesReady : W.filesSaving}
+    </p>
   );
 }
 
