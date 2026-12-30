@@ -15,7 +15,6 @@ import { ReceiptHeader } from './receipt-header';
 import { useWhenIdle } from '../../shell/use-when-idle';
 import { useChatSeen } from '../chat-seen';
 import { ChatHead } from './chat-head';
-import { ThermalSlip } from './thermal-slip';
 import { MessengerHandoff } from './messenger-handoff';
 import { ReceiptActions } from './receipt-actions';
 import { ReceiptSkeleton } from './receipt-skeleton';
@@ -29,6 +28,9 @@ const ChatSheet = dynamic(() => import('./chat-sheet').then((m) => m.ChatSheet),
 const RiderCard = dynamic(() => import('./rider-card').then((m) => m.RiderCard));
 // The same for the pay card: only while a transfer still has to be paid (T231).
 const PaymentCard = dynamic(() => import('./payment-card').then((m) => m.PaymentCard));
+// The paper slip sits below the order, the steps and the pay card, so its drawing (the shop's receipt, T256) comes
+// after the first paint; the server still renders it.
+const ThermalSlip = dynamic(() => import('./thermal-slip').then((m) => m.ThermalSlip));
 
 export interface ReceiptWrapperProps {
   readonly slug: string;

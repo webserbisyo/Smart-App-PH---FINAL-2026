@@ -3,16 +3,12 @@
 // can never disagree. Pure: no React, no drawing. The dashboard draws the blocks for its printer; the storefront draws
 // them on the receipt page.
 import { freeDeliveryLabel } from '../customer-money-words.js';
-import { pointsWords } from '../points-words.js';
 import { receiptWords } from '../receipt-words.js';
 import type { OwnerOrder } from '../schemas/owner-orders.js';
 import type { ReceiptLook, ReceiptSettings } from '../schemas/receipt.js';
-import { orderChangeWords, ordersWords, words } from '../words.js';
-import { balanceWay } from './downpayment.js';
+import { words } from '../words.js';
 import { formatPeso } from './money.js';
 import { paidWays, paymentStateWord } from './order-summary.js';
-import { isPartPaid } from './order-rules.js';
-import { ownerPaymentWord } from './owner-home.js';
 import { formatClock, formatManila, manilaDate } from './time.js';
 
 /**
@@ -63,66 +59,15 @@ export function lineDetails(
   if (line.variantLabel) details.push(line.variantLabel);
   for (const option of line.optionLabels) details.push(`+ ${option}`);
   const note = line.note.trim();
-  if (note) details.push(ordersWords.print.lineNote(note));
+  if (note) details.push(receiptWords.paper.lineNote(note));
   return details;
 }
 
-type TicketPayment = Pick<
-  OwnerOrder,
-  'type' | 'paymentMethod' | 'balanceMethod' | 'paymentStatus' | 'paidAmount' | 'totals'
->;
-
-/**
- * What the counter or rider still collects: unpaid cash or cash on delivery, or the rest after a downpayment
- * sent any way (T195); else 0.
- */
-function owedInCash(order: TicketPayment): number {
-  const collects =
-    order.paymentMethod === 'cash' || order.paymentMethod === 'cod' || isPartPaid(order);
-  const owed = order.totals.total - order.paidAmount;
-  return order.paymentStatus === 'unpaid' && collects && owed > 0 ? owed : 0;
-}
-
-/**
- * The ticket's payment line beside the QR (T131): cash or cash on delivery not yet paid says what the counter
- * or rider still collects ("Cash · COLLECT ₱457", less any part already paid); everything else says the
- * method and its status ("GCash · Paid").
- */
-export function ticketPaymentLine(order: TicketPayment): string {
-  const owed = owedInCash(order);
-  // What is left after a downpayment is collected in cash, whatever way the first part came.
-  const way = isPartPaid(order) ? balanceWay(order) : order.paymentMethod;
-  const method = words.shop.paymentMethod[way];
-  if (owed > 0) return ordersWords.print.collect(method, formatPeso(owed));
-  return ordersWords.print.payment(method, ownerPaymentWord(order.paymentStatus));
-}
-
-/**
- * The state box under the order number (T170), so the kitchen sees at a glance what it must not miss:
- * CANCELLED or EXPIRED first, then PAID, PAYMENT PHOTO TO CHECK, NOT PAID · COLLECT ₱x for cash, PART PAID ·
- * COLLECT ₱x after a downpayment (T195), or
- * NOT PAID YET · CHECK GCASH for an online payment that has not come in.
- */
-export function ticketStateLine(order: TicketPayment & Pick<OwnerOrder, 'status'>): string {
-  const S = ordersWords.print.state;
-  if (order.status === 'cancelled') {
-    return order.paymentStatus === 'refunded' ? S.cancelledRefunded : S.cancelled;
-  }
-  if (order.status === 'expired') return S.expired;
-  switch (order.paymentStatus) {
-    case 'paid':
-      return S.paid;
-    case 'refunded':
-      return S.refunded;
-    case 'pending':
-      return S.checking;
-    case 'unpaid': {
-      const owed = owedInCash(order);
-      if (owed > 0)
-        return isPartPaid(order) ? S.part(formatPeso(owed)) : S.collect(formatPeso(owed));
-      return S.notPaid(words.shop.paymentMethod[order.paymentMethod]);
-    }
-  }
+/** The frame on a cancelled or expired order's receipt (T170): it says so before anything else. */
+function voidLine(order: Pick<OwnerOrder, 'status' | 'paymentStatus'>): string {
+  const V = receiptWords.paper.void;
+  if (order.status === 'expired') return V.expired;
+  return order.paymentStatus === 'refunded' ? V.cancelledRefunded : V.cancelled;
 }
 
 /** A cancelled or expired order: its ticket hides the pickup code so nobody hands it over (T170). */
@@ -239,7 +184,7 @@ export function receiptDoc({
   if (by) pair(P.served(by), day, 18);
   else doc.push({ kind: 'text', text: day, size: 18 });
   const name = order.customerName.trim();
-  if (name && name !== orderChangeWords.walkIn)
+  if (name && name !== receiptWords.paper.walkIn)
     doc.push({ kind: 'text', text: P.for(name), size: 18 });
   if (order.scheduledAt && order.type !== 'walk_in' && !isVoid)
     doc.push({
@@ -250,7 +195,7 @@ export function receiptDoc({
     });
   if (isVoid) {
     doc.push({ kind: 'gap', size: 6 });
-    doc.push({ kind: 'box', text: ticketStateLine(order) });
+    doc.push({ kind: 'box', text: voidLine(order) });
   }
 
   rule();
@@ -282,9 +227,9 @@ export function receiptDoc({
     const { have, goal, unit } = order.memberStamps;
     rule();
     if (unit === 'point') {
-      const words = pointsWords.receipt;
-      middle(words.line(have), 18, true);
-      middle(have >= goal ? words.ready : words.more(goal - have), 16);
+      const points = receiptWords.paper.points;
+      middle(points.line(have), 18, true);
+      middle(have >= goal ? points.ready : points.more(goal - have), 16);
     } else {
       middle(P.stamps(have, goal), 18, true);
       doc.push({ kind: 'gap', size: 6 }, { kind: 'stamps', have, goal });

@@ -1,5 +1,6 @@
 // What the dashboard says in a shop that gives points (T240). Where a sentence names stamps, `pointsMembersWords` has the
 // same words for points, so a screen picks one of the two and never writes both.
+import { receiptWords } from './receipt-words.js';
 import { membersWords } from './words.js';
 
 const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
@@ -121,9 +122,7 @@ export const pointsWords = {
   receipt: {
     show: 'Their points',
     off: 'Shows once your points are on',
-    line: (n: number) => `You have ${points(n)}`,
-    ready: 'You can get a prize. Ask for it next time.',
-    more: (n: number) => `${n} more for your next prize`,
+    ...receiptWords.paper.points,
   },
   welcome: (n: number) => `New members start with ${points(n)}.`,
   newOrder: {
