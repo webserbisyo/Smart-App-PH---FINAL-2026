@@ -37,6 +37,7 @@ describe('contract: docs/api.md rows have mock methods with the same name', () =
     ['Samples (owner)', store.ownerSamples],
     ['Offline New order', store.ownerOffline],
     ['Members (owner)', store.ownerMembers],
+    ['Vouchers (Pro', store.ownerVouchers],
     ['Settings (owner)', store.ownerSettings],
     ['Home (owner)', store.ownerHome],
     ['Sign-up and going live', store.onboarding],
