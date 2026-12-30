@@ -23,6 +23,15 @@ export function readTicketPaper(): TicketPaper {
   }
 }
 
+/** Whether somebody chose the paper on this device, or it is still the usual one (T234). */
+export function ticketPaperPicked(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function saveTicketPaper(paper: TicketPaper): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, paper);

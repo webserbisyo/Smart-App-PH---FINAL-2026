@@ -3158,6 +3158,40 @@ export const pushSubscriptions = pgTable(
   ],
 );
 
+export const receiptSettings = pgTable(
+  'receipt_settings',
+  {
+    tenantId: uuid('tenant_id').primaryKey().notNull(),
+    showLogo: boolean('show_logo').default(true).notNull(),
+    showAddress: boolean('show_address').default(true).notNull(),
+    showServer: boolean('show_server').default(true).notNull(),
+    showStamps: boolean('show_stamps').default(true).notNull(),
+    qr: text().default('app').notNull(),
+    lastLine: text('last_line'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check(
+      'receipt_settings_last_line_size',
+      sql`(char_length(last_line) >= 1) AND (char_length(last_line) <= 80)`,
+    ),
+    check(
+      'receipt_settings_qr_known',
+      sql`qr = ANY (ARRAY['app'::text, 'review'::text, 'facebook'::text, 'none'::text])`,
+    ),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'receipt_settings_tenant_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
 export const requestKeys = pgTable(
   'request_keys',
   {

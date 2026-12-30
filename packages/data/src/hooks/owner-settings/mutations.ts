@@ -9,6 +9,7 @@ import type {
   OwnerSettings,
   PaymentSettings,
   SaveProfileInput,
+  SaveReceiptInput,
   SendBillingNoteInput,
   SendBillingPhotoInput,
   ShopFacts,
@@ -29,6 +30,8 @@ function settingsChanged(qc: QueryClient, settings: OwnerSettings): void {
   qc.setQueryData(ownerSettingsQk.settings(), settings);
   void qc.invalidateQueries({ queryKey: storefrontQk.storefront(settings.slug) });
   void qc.invalidateQueries({ queryKey: ownerOrdersQk.bookingRules(settings.slug) });
+  // The receipt prints the shop's address and links (T234).
+  void qc.invalidateQueries({ queryKey: ownerSettingsQk.receipt() });
 }
 
 export function useSaveShopFacts() {
@@ -55,6 +58,16 @@ export function useSaveOrdering() {
   return useMutation({
     mutationFn: (input: OrderingSettings) => ownerSettings.saveOrdering(input),
     onSuccess: (s) => settingsChanged(qc, s),
+  });
+}
+
+/** The receipt's look (T234); every device that prints reads it again within minutes. */
+export function useSaveReceipt() {
+  const { ownerSettings } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveReceiptInput) => ownerSettings.saveReceipt(input),
+    onSuccess: (receipt) => qc.setQueryData(ownerSettingsQk.receipt(), receipt),
   });
 }
 

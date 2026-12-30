@@ -5,6 +5,7 @@ import {
   GemIcon,
   ImagesIcon,
   MonitorDownIcon,
+  ReceiptTextIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
   SparklesIcon,
@@ -13,7 +14,7 @@ import {
   UserIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { offlineWords, proWords, settingsWords } from '@smartapp/core';
+import { offlineWords, proWords, receiptWords, settingsWords } from '@smartapp/core';
 
 const t = settingsWords.sectionTitles;
 const l = settingsWords.lines;
@@ -53,6 +54,15 @@ export const SETTINGS_SECTIONS = [
     label: t.payments,
     line: l.payments,
     icon: CreditCardIcon,
+  },
+  // The shop's printed receipt and this device's printer (T234): a part of Pro (useSections).
+  {
+    id: 'receipt',
+    group: 'shop',
+    to: '/settings/receipt',
+    label: receiptWords.title,
+    line: receiptWords.line,
+    icon: ReceiptTextIcon,
   },
   {
     id: 'account',

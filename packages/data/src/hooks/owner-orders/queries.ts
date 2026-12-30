@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   manilaDate,
   paymentInMotion,
@@ -185,4 +186,21 @@ export function useOwnerSchedule(
     enabled: Boolean(slug) && enabled && lines.length > 0,
     placeholderData: keepPreviousData,
   });
+}
+
+/**
+ * One order as it is right now, asked outside a screen (T234): a receipt prints by itself after a sale, also when the
+ * person has already gone on to the next order.
+ */
+export function useFetchOrder(slug: string) {
+  const { ownerOrders } = useAdapters();
+  const qc = useQueryClient();
+  return useCallback(
+    (orderId: string) =>
+      qc.fetchQuery({
+        queryKey: ownerOrdersQk.detail(slug, orderId),
+        queryFn: () => ownerOrders.getOrderDetail({ slug, orderId }),
+      }),
+    [qc, ownerOrders, slug],
+  );
 }

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type Actor,
   amountDueNow,
   askStatus,
   AskStateEnum,
@@ -62,9 +63,12 @@ import {
 import { MediaService } from '../media/media.service.js';
 import { OrderDiscounts, shownCards, type Given } from './order-discounts.js';
 import { OrderReturns, type SoldLine } from './order-returns.js';
+import { SaleTakers } from './sale-rows.js';
 
 // A size or add-on removed from the menu after the sale (X1): the line keeps its words, the link is gone.
 const GONE_ID = 'removed';
+// Stands for the owner where only the person's row is asked: orders from before the team had logins name nobody.
+const OWNER = 'owner';
 
 type OrderRowDb = typeof orders.$inferSelect;
 
@@ -136,6 +140,7 @@ export class OrderReader {
     @Inject(StaffFaces) private readonly faces: StaffFaces,
     @Inject(OrderReturns) private readonly returns: OrderReturns,
     @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
+    @Inject(SaleTakers) private readonly takers: SaleTakers,
   ) {}
 
   async byToken(token: string): Promise<OrderView | null> {
@@ -648,6 +653,8 @@ export class OrderReader {
       promises: await this.returns.promises(view.id, view.photos),
       askId: await this.openAsk(view.id),
       given: await this.given(view.given),
+      takenBy: await this.takenBy(view.id),
+      memberStamps: view.memberStamps,
       offline:
         row.origin === 'offline'
           ? {
@@ -661,6 +668,14 @@ export class OrderReader {
             }
           : null,
     });
+  }
+
+  /** Who took it at the counter, for "Served by" on the receipt (T234); null for an order from the app. */
+  private async takenBy(orderId: string): Promise<Actor | null> {
+    const id = (await this.takers.of([{ id: orderId }], OWNER)).get(orderId);
+    if (id === undefined) return null;
+    const people = id === OWNER ? null : await this.faces.byId([id]);
+    return actorOf(false, people?.get(id));
   }
 
   /** The discount given at the counter, by whom and with whose yes (T231). Never a whole card number. */

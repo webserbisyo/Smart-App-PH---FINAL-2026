@@ -112,6 +112,17 @@ export const proWords = {
       where: 'Team, Activity',
       open: 'Open Activity',
     },
+    receipt: {
+      name: 'Receipt editor',
+      line: 'Your logo, message and QR on every receipt',
+      points: [
+        'Your own last line, like “Salamat po!”',
+        'Shows how close they are to the prize',
+        'Prints by itself on a Bluetooth printer, on small or wide paper',
+      ],
+      where: 'Settings, Receipt',
+      open: 'Open Receipt',
+    },
     discounts: {
       name: 'Discounts',
       line: 'Senior, PWD and pesos off, right under the total',

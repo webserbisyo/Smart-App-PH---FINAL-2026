@@ -7,6 +7,7 @@ import { JobTag, StaffFace } from '@/app/team/staff-face';
 import { AskPrimitiveSections } from './ask-primitives.js';
 import { DrawerPrimitiveSections } from './drawer-primitives.js';
 import { KitSection } from './kit-section.js';
+import { PrintPrimitiveSections } from './print-primitives.js';
 import { SalesPrimitiveSections } from './sales-primitives.js';
 
 const MANAGER: StaffFaceData = {
@@ -104,6 +105,7 @@ export function TeamPrimitiveSections() {
       <AskPrimitiveSections cashier={CASHIER} manager={MANAGER} />
       <DrawerPrimitiveSections />
       <SalesPrimitiveSections />
+      <PrintPrimitiveSections />
     </>
   );
 }

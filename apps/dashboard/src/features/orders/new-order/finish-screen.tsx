@@ -14,6 +14,7 @@ import {
   newOrderWords,
   type OrderType,
   type OwnerOrderCreated,
+  receiptWords,
 } from '@smartapp/core';
 import { useOrderDetail } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -25,6 +26,8 @@ import { cn } from 'cn';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { PrintTicket, receiptLink, usePrintTicket } from '@/app/orders/print-ticket';
 import { useShop } from '@/app/shop';
+import { useIsPro } from '@/app/use-is-pro';
+import { FinishPrint, FinishReceipt, SaveReceipt } from './finish-receipt.js';
 
 const W = newOrderWords;
 
@@ -53,6 +56,7 @@ export interface FinishFacts {
  */
 export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: () => void }) {
   const shop = useShop();
+  const { pro } = useIsPro();
   const navigate = useNavigate();
   const printer = usePrintTicket(shop.slug);
   const detail = useOrderDetail(shop.slug, facts.made.orderId);
@@ -173,6 +177,9 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
             <PlusIcon aria-hidden="true" />
             {W.done.next}
           </Button>
+          {pro ? (
+            <FinishPrint orderId={facts.made.orderId} received={facts.received} paid={paid > 0} />
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
@@ -181,7 +188,7 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
               onClick={() => printer.print(facts.made.orderId)}
             >
               <PrinterIcon aria-hidden="true" />
-              {W.done.print}
+              {pro ? receiptWords.print.ticket : W.done.print}
             </Button>
             <Button
               type="button"
@@ -194,15 +201,19 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
               <ReceiptTextIcon aria-hidden="true" />
               {W.done.view}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-11 gap-2 md:h-9"
-              onClick={() => printer.save(facts.made.orderId)}
-            >
-              <ImageDownIcon aria-hidden="true" />
-              {W.done.save}
-            </Button>
+            {pro ? (
+              <SaveReceipt orderId={facts.made.orderId} received={facts.received} />
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 gap-2 md:h-9"
+                onClick={() => printer.save(facts.made.orderId)}
+              >
+                <ImageDownIcon aria-hidden="true" />
+                {W.done.save}
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -220,16 +231,23 @@ export function FinishScreen({ facts, onNext }: { facts: FinishFacts; onNext: ()
         </div>
       </section>
 
-      <section aria-label={W.done.slip} className="flex flex-col items-center gap-2">
+      <section
+        aria-label={pro ? receiptWords.print.paper : W.done.slip}
+        className="flex flex-col items-center gap-2"
+      >
         {detail.data ? (
-          <div className="w-full max-w-sm">
-            <PrintTicket
-              order={detail.data}
-              shopName={shop.name}
-              receiptUrl={receiptLink(detail.data.slug, detail.data.token)}
-              now={now}
-            />
-          </div>
+          pro ? (
+            <FinishReceipt order={detail.data} received={facts.received} />
+          ) : (
+            <div className="w-full max-w-sm">
+              <PrintTicket
+                order={detail.data}
+                shopName={shop.name}
+                receiptUrl={receiptLink(detail.data.slug, detail.data.token)}
+                now={now}
+              />
+            </div>
+          )
         ) : detail.isError ? (
           <p className="flex w-full max-w-sm items-start gap-2 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
             <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

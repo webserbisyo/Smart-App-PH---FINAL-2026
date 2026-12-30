@@ -6,6 +6,7 @@ import {
   maxDistanceKm,
   offlineWords,
   proWords,
+  receiptWords,
   settingsWords,
   storageLevel,
   todayHoursText,
@@ -122,6 +123,8 @@ export function sectionStatus(id: SettingsSectionId, input: StatusInputs): Secti
         tone: sample ? 'warning' : 'ok',
       };
     }
+    case 'receipt':
+      return { line: receiptWords.line, tone: 'ok' };
     case 'account':
       return profile
         ? {

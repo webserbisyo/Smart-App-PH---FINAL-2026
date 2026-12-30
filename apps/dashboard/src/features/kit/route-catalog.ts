@@ -126,6 +126,13 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
   { path: '/settings/ordering', open: '/settings/ordering', label: 'Ordering', scan: true },
   { path: '/settings/delivery', open: '/settings/delivery', label: 'Delivery', scan: true },
   { path: '/settings/payments', open: '/settings/payments', label: 'Payments', scan: true },
+  {
+    path: '/settings/receipt',
+    open: '/settings/receipt?mock=pro',
+    label: 'Receipt and printer (T234)',
+    scan: true,
+    note: 'Only a shop on Pro: opens Starter and Pro without ?mock=pro',
+  },
   { path: '/settings/account', open: '/settings/account', label: 'Account', scan: true },
   {
     path: '/settings/notifications',

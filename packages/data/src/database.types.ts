@@ -1621,6 +1621,26 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"receipt_settings": {
+                  Row: {
+                    "created_at": string,"last_line": string | null,"qr": string,"show_address": boolean,"show_logo": boolean,"show_server": boolean,"show_stamps": boolean,"tenant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"last_line"?: string | null,"qr"?: string,"show_address"?: boolean,"show_logo"?: boolean,"show_server"?: boolean,"show_stamps"?: boolean,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"last_line"?: string | null,"qr"?: string,"show_address"?: boolean,"show_logo"?: boolean,"show_server"?: boolean,"show_stamps"?: boolean,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "receipt_settings_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"request_keys": {
                   Row: {
                     "created_at": string,"id": string,"key": string,"response": Json | null,"route": string,"staff_id": string | null,"user_id": string | null

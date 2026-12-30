@@ -139,6 +139,8 @@ import type {
   PinSetupInput,
   PinYesInput,
   Plan,
+  ReceiptSettings,
+  SaveReceiptInput,
   PlatformSetup,
   PreviewToken,
   PublicShop,
@@ -506,6 +508,9 @@ export interface OwnerSettingsAdapter {
   saveOrdering(input: OrderingSettings): Promise<OwnerSettings>;
   saveDelivery(input: DeliverySettings): Promise<OwnerSettings>;
   savePayments(input: PaymentSettings): Promise<OwnerSettings>;
+  // The shop's printed receipt (T234), part of Pro: who sells reads it, only the owner changes it.
+  getReceipt(): Promise<ReceiptSettings>;
+  saveReceipt(input: SaveReceiptInput): Promise<ReceiptSettings>;
   getProfile(): Promise<OwnerProfile>;
   saveProfile(input: SaveProfileInput): Promise<OwnerProfile>;
   sendPasswordCode(): Promise<SendCodeResult>;

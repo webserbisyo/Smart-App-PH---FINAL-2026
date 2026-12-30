@@ -1,24 +1,27 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardOrder, OwnerOrder } from '@smartapp/core';
-import { errorWords, formatPeso, formatPhPhone, ordersWords } from '@smartapp/core';
+import { errorWords, formatPeso, formatPhPhone, ordersWords, receiptWords } from '@smartapp/core';
 import { slipStateWords } from '@smartapp/core/rules/order-summary';
-import { errorCodeOf, useOrderDetail } from '@smartapp/data';
+import { errorCodeOf, useFetchOrder, useOrderDetail } from '@smartapp/data';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { notify } from '@smartapp/ui/compositions/notify';
 import {
   ThermalReceiptCard,
   type ThermalReceiptItem,
 } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
+import { printDirect, usePrinter } from '../print/printer.js';
+import { ticketDoc } from '../print/ticket-doc.js';
 import { storefrontUrl } from '../shop-link.js';
 import { useShop } from '../shop.js';
+import { useIsPro } from '../use-is-pro.js';
 import { useTicketPaper } from './ticket-paper.js';
 import { orderNoLabel } from './order-ticket-label.js';
 import {
   clockOrDay,
   lineDetails,
-  ticketIsVoid,
   ticketPaymentLine,
+  ticketShowsCode,
   ticketStateLine,
   ticketWho,
 } from './ticket-lines.js';
@@ -81,7 +84,6 @@ export function PrintTicket({
 
   const paymentLine = ticketPaymentLine(order);
   const stateLine = ticketStateLine(order);
-  const isVoid = ticketIsVoid(order);
   const who = ticketWho(order, memberStamps);
   const note = order.note?.trim();
   const discountProps =
@@ -162,12 +164,12 @@ export function PrintTicket({
               <QRCodeSvg />
             </QRCode>
             <div className="flex flex-col items-center">
-              {isVoid || (order.type === 'walk_in' && order.status === 'completed') ? null : (
+              {ticketShowsCode(order) ? (
                 <>
                   <p className="text-xs">{P.code(order.type)}</p>
                   <p className="text-3xl font-bold tracking-widest">{order.pickupCode}</p>
                 </>
-              )}
+              ) : null}
               <p className="text-xs">{P.scan}</p>
             </div>
           </div>
@@ -304,10 +306,14 @@ type TicketJob = {
 /**
  * Print one order's ticket through the browser print dialog, or save it as a picture (T170). For print the
  * full order loads first (every line), then the ticket mounts at the end of <body> and the dialog opens
- * once its QR is drawn.
+ * once its QR is drawn. On Pro with a printer of its own on this device (T234) the ticket goes straight to it.
  */
 export function usePrintTicket(slug: string) {
   const [job, setJob] = React.useState<TicketJob | null>(null);
+  const shop = useShop();
+  const { pro } = useIsPro();
+  const direct = usePrinter().status === 'ready' && pro;
+  const fetchOrder = useFetchOrder(slug);
   const start = React.useCallback(
     (kind: TicketJob['kind'], orderId: string, memberStamps?: BoardOrder['memberStamps']) => {
       setJob((prev) => ({ kind, orderId, memberStamps, n: (prev?.n ?? 0) + 1 }));
@@ -315,9 +321,22 @@ export function usePrintTicket(slug: string) {
     [],
   );
   const print = React.useCallback(
-    (orderId: string, memberStamps?: BoardOrder['memberStamps']) =>
-      start('print', orderId, memberStamps),
-    [start],
+    (orderId: string, memberStamps?: BoardOrder['memberStamps']) => {
+      if (!direct) return start('print', orderId, memberStamps);
+      void printDirect(`ticket:${orderId}`, async () => {
+        const order = await fetchOrder(orderId);
+        return ticketDoc({
+          order,
+          shopName: shop.name,
+          receiptUrl: receiptLink(order.slug, order.token),
+          now: new Date(),
+          memberStamps,
+        });
+      }).then((sent) => {
+        if (sent) notify({ title: receiptWords.print.sent, tone: 'success' });
+      });
+    },
+    [start, direct, fetchOrder, shop.name],
   );
   const save = React.useCallback(
     (orderId: string, memberStamps?: BoardOrder['memberStamps']) =>

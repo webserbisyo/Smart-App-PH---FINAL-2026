@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema, MediaRefSchema } from './common.js';
-import { OrderPaymentSchema } from './activity.js';
+import { ActorSchema, OrderPaymentSchema } from './activity.js';
 import { BasketLineSchema, NOTE_MAX } from './basket.js';
 import {
   ChatLockEnum,
@@ -127,6 +127,13 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   askId: IdSchema.nullable().default(null),
   // T231: the discount given at the counter. It is part of totals.discount; the rest of that is the prize.
   given: OrderDiscountSchema.nullable().default(null),
+  // T234, for the printed receipt: who took it at the counter (null when the customer ordered in the app), and the
+  // member's stamps toward the prize as they are now.
+  takenBy: ActorSchema.nullable().default(null),
+  memberStamps: z
+    .object({ have: z.number().int().nonnegative(), goal: z.number().int().positive() })
+    .nullable()
+    .default(null),
 });
 export type OwnerOrder = z.infer<typeof OwnerOrderSchema>;
 

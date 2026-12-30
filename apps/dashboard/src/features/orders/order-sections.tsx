@@ -36,6 +36,7 @@ import {
   offlineWords,
   orderChangeWords,
   ordersWords,
+  receiptWords,
   payCountdown,
   soldFor,
   splitOf,
@@ -62,6 +63,11 @@ import { chatWaits } from '@/app/orders/order-chat';
 import { CustomerChip } from '@/app/orders/order-card';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { usePrintTicket } from '@/app/orders/print-ticket';
+import { useTicketPaper } from '@/app/orders/ticket-paper';
+import { PrintPaper } from '@/app/print/print-paper';
+import { rollOf } from '@/app/print/printer';
+import { useReceiptPaper, useReceiptPrinter } from '@/app/print/use-receipt';
+import { useIsPro } from '@/app/use-is-pro';
 import { ProofCard } from '@/app/orders/proof-card';
 import { useNow } from '@/app/orders/use-now';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -321,6 +327,49 @@ function slipAfter(
   };
 }
 
+/** On Pro the slip is the shop's own receipt (T234), as its printer prints it. */
+function OwnReceipt({ order }: { order: OwnerOrder }) {
+  const paper = rollOf(useTicketPaper());
+  const { doc } = useReceiptPaper(order);
+  const receipt = useReceiptPrinter();
+  const [saving, setSaving] = React.useState(false);
+  return (
+    <>
+      <div className="px-1 pt-2 pb-5">
+        {doc ? (
+          <PrintPaper doc={doc} paper={paper} />
+        ) : (
+          <Skeleton className="mx-auto h-96 w-64 max-w-full" />
+        )}
+      </div>
+      <div className="mb-2 flex flex-col gap-2 sm:flex-row">
+        <Button
+          type="button"
+          onClick={() => void receipt.print(order.id)}
+          className="h-11 gap-1.5 font-semibold sm:flex-1"
+        >
+          <PrinterIcon aria-hidden="true" />
+          {receiptWords.print.receipt}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={saving}
+          onClick={() => {
+            setSaving(true);
+            void receipt.save(order.id).then(() => setSaving(false));
+          }}
+          className="h-11 gap-1.5 font-semibold sm:flex-1"
+        >
+          <ImageDownIcon aria-hidden="true" />
+          {receiptWords.print.savePicture}
+        </Button>
+      </div>
+      {receipt.node}
+    </>
+  );
+}
+
 /** The order's slip as the customer sees it (T193), with Print ticket and Save ticket picture. */
 function ReceiptDialog({
   open,
@@ -338,6 +387,7 @@ function ReceiptDialog({
   shopName: string;
 }) {
   const printer = usePrintTicket(slug);
+  const { pro } = useIsPro();
   // Paid in parts, or money given back since: the same lines the customer's slip ends with.
   const split = splitRows(detail);
   const items: ThermalReceiptItem[] = [
@@ -363,35 +413,39 @@ function ReceiptDialog({
       title={P.receiptTitle(orderNoLabel(order.orderNo))}
       scroll
     >
-      <div className="px-1 pt-2 pb-5">
-        <ThermalReceiptCard
-          storeName={shopName}
-          orderId={orderNoLabel(detail.orderNo)}
-          date={formatManila(detail.placedAt, 'datetime')}
-          items={items}
-          subtotalLabel={P.subtotal}
-          subtotal={formatPeso(slipTotals(detail.totals).subtotal)}
-          {...slipAfter(detail.totals, {
-            discount: detail.discountLabel ?? P.discount,
-            deliveryFee: P.deliveryFee,
-          })}
-          totalLabel={P.total}
-          total={formatPeso(detail.totals.total)}
-          code={
-            split.length > 0 ? (
-              <div className="space-y-1 text-center">
-                {split.map((row) => (
-                  <p key={row.label} className="text-xs tabular-nums">
-                    {words.receipt.paidWith(row.label, row.amount)}
-                  </p>
-                ))}
-              </div>
-            ) : (
-              false
-            )
-          }
-        />
-      </div>
+      {pro ? (
+        <OwnReceipt order={detail} />
+      ) : (
+        <div className="px-1 pt-2 pb-5">
+          <ThermalReceiptCard
+            storeName={shopName}
+            orderId={orderNoLabel(detail.orderNo)}
+            date={formatManila(detail.placedAt, 'datetime')}
+            items={items}
+            subtotalLabel={P.subtotal}
+            subtotal={formatPeso(slipTotals(detail.totals).subtotal)}
+            {...slipAfter(detail.totals, {
+              discount: detail.discountLabel ?? P.discount,
+              deliveryFee: P.deliveryFee,
+            })}
+            totalLabel={P.total}
+            total={formatPeso(detail.totals.total)}
+            code={
+              split.length > 0 ? (
+                <div className="space-y-1 text-center">
+                  {split.map((row) => (
+                    <p key={row.label} className="text-xs tabular-nums">
+                      {words.receipt.paidWith(row.label, row.amount)}
+                    </p>
+                  ))}
+                </div>
+              ) : (
+                false
+              )
+            }
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           type="button"

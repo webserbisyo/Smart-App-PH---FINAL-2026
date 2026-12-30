@@ -5,6 +5,7 @@ import {
   ChefHatIcon,
   IdCardIcon,
   MailIcon,
+  ReceiptTextIcon,
   ShieldCheckIcon,
   WalletIcon,
   type LucideIcon,
@@ -30,6 +31,7 @@ export interface ProFeature {
   open: string;
   to:
     | '/settings/notifications'
+    | '/settings/receipt'
     | '/team'
     | '/team/jobs'
     | '/team/activity'
@@ -81,7 +83,7 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     id: 'discounts',
     group: 'counter',
     icon: BadgePercentIcon,
-    tone: 'bg-chart-3/15 text-chart-3',
+    tone: 'bg-chart-5/15 text-chart-5',
     to: '/orders/new',
   },
   {
@@ -91,6 +93,14 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     icon: ChefHatIcon,
     tone: 'bg-chart-2/15 text-chart-2',
     to: '/kitchen',
+  },
+  {
+    ...F.receipt,
+    id: 'receipt',
+    group: 'counter',
+    icon: ReceiptTextIcon,
+    tone: 'bg-chart-3/15 text-chart-3',
+    to: '/settings/receipt',
   },
   {
     ...F.sales,

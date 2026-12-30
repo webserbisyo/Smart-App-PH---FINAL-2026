@@ -30,7 +30,9 @@ export function ticketWho(
 }
 
 /** Size, then each add-on, then the line's own note: one indented line each on the printed ticket (T131). */
-export function lineDetails(line: OwnerOrder['lines'][number]): string[] {
+export function lineDetails(
+  line: Pick<OwnerOrder['lines'][number], 'variantLabel' | 'optionLabels' | 'note'>,
+): string[] {
   const details: string[] = [];
   if (line.variantLabel) details.push(line.variantLabel);
   for (const option of line.optionLabels) details.push(`+ ${option}`);
@@ -100,4 +102,9 @@ export function ticketStateLine(order: TicketPayment & Pick<OwnerOrder, 'status'
 /** A cancelled or expired order: its ticket hides the pickup code so nobody hands it over (T170). */
 export function ticketIsVoid(order: Pick<OwnerOrder, 'status'>): boolean {
   return order.status === 'cancelled' || order.status === 'expired';
+}
+
+/** Whether somebody still has to say the code at the counter: not for a void order, nor a walk-in already handed over. */
+export function ticketShowsCode(order: Pick<OwnerOrder, 'status' | 'type'>): boolean {
+  return !ticketIsVoid(order) && !(order.type === 'walk_in' && order.status === 'completed');
 }

@@ -2,6 +2,7 @@
 export const ownerSettingsQk = {
   all: ['owner-settings'] as const,
   settings: () => ['owner-settings', 'settings'] as const,
+  receipt: () => ['owner-settings', 'receipt'] as const,
   profile: () => ['owner-settings', 'profile'] as const,
   notifications: () => ['owner-settings', 'notifications'] as const,
   pushKey: () => ['owner-settings', 'push-key'] as const,

@@ -205,7 +205,7 @@ import {
   yesOfDiscount,
 } from './discounts';
 import { createTeamPeopleMock, OWNER_STAFF_ID } from './team-people';
-import { mockTeamBrowser } from './team-browser';
+import { mockActorAt, mockTeamBrowser } from './team-browser';
 import { readSampleTeamFrom } from './team-sample';
 import type { StaffDoorClient } from '../staff-door';
 import { createNewsMock } from './news';
@@ -1214,6 +1214,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       offline: o.offline ?? null,
       payments: paymentsOf(o),
       given: shownGiven(o),
+      takenBy: o.source === 'owner' ? mockActorAt(o.receipt.placedAt) : null,
+      memberStamps: toBoardOrder(s, o).memberStamps,
     });
   }
 

@@ -5,6 +5,9 @@ import {
   DEMO_SHOPS,
   BookingRulesSchema,
   CleanupPreviewSchema,
+  RECEIPT_START,
+  ReceiptSettingsSchema,
+  SaveReceiptInputSchema,
   CreateExportInputSchema,
   FilesDownloadSchema,
   StoredFileIdsInputSchema,
@@ -55,6 +58,7 @@ import {
   type NotificationPrefs,
   type OwnerProfile,
   type OwnerSettings,
+  type ReceiptLook,
   type PlanMove,
   type PlanPayment,
   type PlanPayTo,
@@ -254,6 +258,8 @@ export function createSettingsMock(deps: SettingsMockDeps) {
   // Typed here so a failed check narrows like a throw.
   const fail: SettingsMockDeps['fail'] = deps.fail;
   let owners = new Map<string, OwnerState>();
+  // The printed receipt each shop chose (T234); a shop that chose nothing has the starting look.
+  let receipts = new Map<string, ReceiptLook>();
   let seq = 0;
   const id = (prefix: string) => {
     seq += 1;
@@ -459,6 +465,25 @@ export function createSettingsMock(deps: SettingsMockDeps) {
 
   async function shopNow(): Promise<ShopState> {
     return requireShop(await ownerShop());
+  }
+
+  // ---------- the printed receipt (T234) ----------
+
+  async function onPro(s: ShopState): Promise<boolean> {
+    const o = await owner(s.shop.storefront.slug);
+    proState(o);
+    return planView(o, deps.setup().priceMonthly, now()).tier !== 'starter';
+  }
+
+  function printedReceipt(s: ShopState, pro: boolean) {
+    if (!pro) fail('plan_needed', 403);
+    const { contact } = s.shop.storefront.info;
+    return ReceiptSettingsSchema.parse({
+      look: receipts.get(s.shop.storefront.slug) ?? RECEIPT_START,
+      address: contact.showAddress ? contact.address : null,
+      reviewUrl: contact.googleReviewUrl,
+      facebookUrl: contact.facebookUrl,
+    });
   }
 
   // ---------- storage ----------
@@ -938,6 +963,24 @@ export function createSettingsMock(deps: SettingsMockDeps) {
     getSettings: async () => {
       const s = await shopNow();
       return run('settings', () => settingsOf(s));
+    },
+
+    getReceipt: async () => {
+      const s = await shopNow();
+      const pro = await onPro(s);
+      return run('settings', () => printedReceipt(s, pro));
+    },
+
+    saveReceipt: async (input) => {
+      const s = await shopNow();
+      const pro = await onPro(s);
+      return run('settings', () => {
+        const parsed = SaveReceiptInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        printedReceipt(s, pro);
+        receipts.set(s.shop.storefront.slug, parsed.data);
+        return printedReceipt(s, pro);
+      });
     },
 
     saveShopFacts: async (input) => {
@@ -1501,6 +1544,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
       for (const o of owners.values())
         for (const url of o.exportBlobs.values()) URL.revokeObjectURL(url);
       owners = new Map();
+      receipts = new Map();
     },
   };
 }

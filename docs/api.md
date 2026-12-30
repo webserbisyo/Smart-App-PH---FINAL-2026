@@ -431,6 +431,19 @@ Any days of the last year, at most 92 at once. `sales:view` (owner, manager); a 
 
 Codes: `plan_needed`, `not_allowed`, `not_found`, `invalid_input`, `support_locked`.
 
+## Receipt (Pro, T234)
+
+The shop's own printed receipt. A shop on Starter gets `plan_needed`. The printer itself is not here: it belongs to the device.
+
+| Method        | HTTP                 | Input → Output                                                                                                                                                                                                                                                                   |
+| ------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getReceipt`  | GET `/owner/receipt` | → `ReceiptSettings` `{ look: { logo, address, served, stamps, qr, lastLine }, address, reviewUrl, facebookUrl }`: how it looks and the shop's facts it prints. `address` is `null` when it is empty or hidden from customers. Who sells (`orders:sell`: owner, manager, cashier) |
+| `saveReceipt` | PUT `/owner/receipt` | the `look`: `qr` is `app\|review\|facebook\|none`, `lastLine` up to 80 letters, empty prints nothing → `ReceiptSettings`. Owner (`settings:manage`)                                                                                                                              |
+
+- `getOrderDetail` also gives `takenBy` (who took it at the counter; `null` for an order from the app) and `memberStamps` (`have`, `goal`), for the receipt.
+
+Codes: `plan_needed`, `not_allowed`, `invalid_input`, `support_locked`.
+
 ## Team (owner)
 
 Part of Pro: a shop on Starter gets `plan_needed` (403, `@NeedsPro()`). People and devices are the owner's (`team:manage`); our support can look, never change (`support_locked`).

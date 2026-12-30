@@ -6,13 +6,14 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CircleXIcon,
-  PencilIcon,
   ExternalLinkIcon,
   HandCoinsIcon,
+  ImageDownIcon,
   MessageSquareTextIcon,
   MoreHorizontalIcon,
+  PencilIcon,
   PrinterIcon,
-  ImageDownIcon,
+  ReceiptTextIcon,
   ShieldCheckIcon,
   TruckIcon,
   XIcon,
@@ -38,6 +39,7 @@ import {
   statusStage,
   timelineSteps,
   words,
+  receiptWords,
 } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -115,6 +117,7 @@ import { StageIcon } from '@/app/orders/stage-icon';
 import { stepLabels } from '@/app/orders/step-labels';
 import { useNow } from '@/app/orders/use-now';
 import { useStepChange } from '@/app/orders/use-step-change';
+import { useReceiptPrinter } from '@/app/print/use-receipt';
 import { useSupport } from '@/app/support';
 import { useIsPro } from '@/app/use-is-pro';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -890,6 +893,8 @@ function PanelFooter({
   const { advance, payAndComplete } = useStepChange({ slug, kind });
   const step = useAsyncAction();
   const printer = usePrintTicket(slug);
+  // Pro: the shop's own receipt, beside the kitchen's ticket (T234).
+  const receipt = useReceiptPrinter();
   const cancel = useCancelOrder(slug);
   const askForYes = useAskForYes();
   const [cancelOpen, setCancelOpen] = React.useState(false);
@@ -1083,6 +1088,12 @@ function PanelFooter({
             {w.changeTime}
           </DropdownMenuItem>
         ) : null}
+        {pro ? (
+          <DropdownMenuItem onClick={() => void receipt.print(order.id)}>
+            <ReceiptTextIcon />
+            {receiptWords.print.receipt}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onClick={() => printer.print(order.id, order.memberStamps)}>
           <PrinterIcon />
           {w.printTicket}
@@ -1136,6 +1147,7 @@ function PanelFooter({
       )}
 
       {printer.node}
+      {receipt.node}
       <RecordPayment order={order} slug={slug} open={collecting} onOpenChange={setCollecting} />
       {detail && pro ? (
         <GiveBack order={order} detail={detail} open={giving} onOpenChange={setGiving} />
