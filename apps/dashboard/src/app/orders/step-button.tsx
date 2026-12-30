@@ -15,6 +15,7 @@ import { HandCoinsIcon } from 'lucide-react';
 import { Button } from '@smartapp/ui/components/button';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { cn } from 'cn';
+import { useCan } from '../me.js';
 import { StageIcon } from './stage-icon.js';
 import { stepLabels } from './step-labels.js';
 
@@ -72,6 +73,7 @@ export function OrderStepButton({
 }) {
   const action = cardAction(order);
   const step = useAsyncAction();
+  const mayCheck = useCan('payments:check');
   if (action.kind === 'none') return null;
 
   if (action.kind === 'check_payment') {
@@ -88,7 +90,11 @@ export function OrderStepButton({
           className,
         )}
       >
-        {photo ? ordersWords.buttons.checkPhoto : ordersWords.buttons.seeOrder}
+        {photo
+          ? mayCheck
+            ? ordersWords.buttons.checkPhoto
+            : ordersWords.buttons.seePhoto
+          : ordersWords.buttons.seeOrder}
       </Button>
     );
   }

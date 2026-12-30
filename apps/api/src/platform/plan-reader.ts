@@ -1,10 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   BillingMessageSchema,
-  planTierOf,
+  PlanMonthsSchema,
+  planNext,
   PlanPaymentSchema,
+  planRenewal,
+  PlanTierEnum,
+  planTierOn,
   PlatformSetupSchema,
   type BillingMessage,
+  type PaidPart,
+  type PlanBook,
+  type PlanNext,
   type PlanPayment,
   type PlanTier,
   type PlatformSetup,
@@ -14,21 +21,10 @@ import { z } from 'zod';
 import { notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { MediaStorage } from '../media/media-storage.js';
+import { day, iso, PLAN_COLUMNS, planBookOf } from './plan-columns.js';
 
 // A receipt photo's link lives 10 minutes: long enough to look, short enough not to travel.
 const PHOTO_LINK_SECONDS = 600;
-
-export function iso(value: string | Date): string;
-export function iso(value: string | Date | null): string | null;
-export function iso(value: string | Date | null): string | null {
-  return value ? new Date(value).toISOString() : null;
-}
-
-/** A Postgres date (`2026-12-20`) as it comes back, as the Manila day string. */
-export function day(value: string | Date | null): string | null {
-  if (!value) return null;
-  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
-}
 
 const TimeSchema = z.union([z.string(), z.date()]);
 
@@ -46,6 +42,7 @@ const BookRowSchema = z.object({
   trial_ends_at: TimeSchema.nullable(),
   paid_until: TimeSchema.nullable(),
   closes_on: TimeSchema.nullable(),
+  ...PLAN_COLUMNS,
 });
 
 export interface PlanBookRow {
@@ -57,9 +54,14 @@ export interface PlanBookRow {
   stage: string;
   isDemo: boolean;
   isTest: boolean;
-  // Every shop is Starter until a second plan is sold (T136, T162).
+  // The plan today, a planned move that is still ahead, and what the next payment pays for (T225).
   tier: PlanTier;
+  next: PlanNext | null;
+  payFor: PlanTier;
+  // The price of `payFor`.
   priceMonthly: number;
+  // As the database keeps it, for the rules that change it.
+  plan: PlanBook;
   storageLimitBytes: number;
   trialEndsAt: string | null;
   paidUntil: string | null;
@@ -81,8 +83,19 @@ const PaymentRowSchema = z.object({
   recorded_by: z.string().nullable(),
   receipt_no: z.string().nullable(),
   void_reason: z.string().nullable(),
+  tier: PlanTierEnum,
+  credit: z.number(),
+  covers_from: TimeSchema.nullable(),
   bucket: z.string().nullable(),
   path: z.string().nullable(),
+});
+
+const PaidPartRowSchema = z.object({
+  tier: PlanTierEnum,
+  months: PlanMonthsSchema,
+  amount: z.number(),
+  covers_from: TimeSchema.nullable(),
+  covers_until: TimeSchema,
 });
 
 const LineRowSchema = z.object({
@@ -145,10 +158,13 @@ export class PlanReader {
   async book(shopId: string, lock = false): Promise<PlanBookRow> {
     const result = await this.db.tx.execute(sql`
       select id, slug, name, kind, city, stage, is_demo, is_test, price_monthly, storage_limit_bytes,
-        trial_ends_at, paid_until, closes_on
+        trial_ends_at, paid_until, closes_on, plan_tier, pro_price_monthly, next_tier, next_tier_from
       from public.tenants where id = ${shopId}::uuid ${lock ? sql`for update` : sql``}`);
     const row = BookRowSchema.array().parse(result.rows)[0];
     if (!row) throw notFound();
+    const now = new Date();
+    const plan = planBookOf(row);
+    const renewal = planRenewal(plan, now);
     return {
       id: row.id,
       slug: row.slug,
@@ -158,11 +174,14 @@ export class PlanReader {
       stage: row.stage,
       isDemo: row.is_demo,
       isTest: row.is_test,
-      tier: planTierOf(),
-      priceMonthly: row.price_monthly,
+      tier: planTierOn(plan, now),
+      next: planNext(plan, now),
+      payFor: renewal.tier,
+      priceMonthly: renewal.priceMonthly,
+      plan,
       storageLimitBytes: row.storage_limit_bytes,
-      trialEndsAt: iso(row.trial_ends_at),
-      paidUntil: day(row.paid_until),
+      trialEndsAt: plan.trialEndsAt,
+      paidUntil: plan.paidUntil,
       closesOn: day(row.closes_on),
     };
   }
@@ -196,7 +215,8 @@ export class PlanReader {
     const shop = shopId === null ? sql`p.tenant_id is null` : sql`p.tenant_id = ${shopId}::uuid`;
     const result = await this.db.tx.execute(sql`
       select p.id, p.months, p.amount, p.method, p.reference, p.status, p.reject_reason, p.covers_until,
-        p.created_at, p.decided_at, p.recorded_by, p.receipt_no, p.void_reason, m.bucket, m.path
+        p.created_at, p.decided_at, p.recorded_by, p.receipt_no, p.void_reason, p.tier, p.credit,
+        p.covers_from, m.bucket, m.path
       from public.plan_payments p
       left join public.media_files m on m.id = p.proof_media_id and m.deleted_at is null
       where ${shop}
@@ -217,10 +237,38 @@ export class PlanReader {
         proofUrl: linkOf(links, r),
         receiptNo: r.receipt_no,
         voidReason: r.void_reason,
+        tier: r.tier,
+        credit: r.credit,
+        coversFrom: day(r.covers_from),
       }),
       reviewedAt: iso(r.decided_at),
       recorded: r.recorded_by !== null,
     }));
+  }
+
+  /** The approved payments' days and money, for the bill of a move to Pro (T225). No photo links. */
+  async paidParts(shopId: string): Promise<PaidPart[]> {
+    const result = await this.db.tx.execute(sql`
+      select tier, months, amount, covers_from, covers_until from public.plan_payments
+      where tenant_id = ${shopId}::uuid and status = 'approved'`);
+    return PaidPartRowSchema.array()
+      .parse(result.rows)
+      .map((r) => ({
+        status: 'approved',
+        tier: r.tier,
+        months: r.months,
+        amount: r.amount,
+        coversFrom: day(r.covers_from),
+        coversUntil: day(r.covers_until),
+      }));
+  }
+
+  /** True while a payment waits for the founder; the plan stays as it is until it is checked. */
+  async waiting(shopId: string): Promise<boolean> {
+    const result = await this.db.tx.execute(sql`
+      select 1 from public.plan_payments
+      where tenant_id = ${shopId}::uuid and status = 'pending' limit 1`);
+    return result.rows.length > 0;
   }
 
   /** The Billing chat, oldest first. A deleted photo keeps its line without a link. */

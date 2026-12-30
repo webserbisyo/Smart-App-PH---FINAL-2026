@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { QrCodeIcon, SparklesIcon, WifiOffIcon } from 'lucide-react';
+import { BanknoteIcon, QrCodeIcon, ShieldCheckIcon, TrophyIcon, WifiOffIcon } from 'lucide-react';
 import { errorWords, formatClock, homeWords, words } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -13,8 +13,13 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
+import { AsksHome } from '@/app/asks/asks-home';
+import { DrawersHome } from '@/app/drawers/drawers-home';
+import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
-import { PageEmpty, PageError } from '@/app/page-state';
+import { PageError } from '@/app/page-state';
+import { ProHome } from '@/app/sales/pro-home';
+import { StartPage } from '@/app/start-page';
 import { useShareShop } from '@/app/shell/share-shop';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -56,10 +61,12 @@ export function HomeScreen() {
   const view = useHomeView();
   const storefront = useStorefront(shop.slug);
   // Going live (T89): until the founder approves, the go-live card leads the page.
-  const onboarding = useOnboarding();
+  // Setting up, the plan and News are the owner's (T227).
+  const owner = useCan('settings:manage');
+  const onboarding = useOnboarding(owner);
   // News that waits for the owner is one of the Needs you cards; Home waits for it so nothing is pushed
   // down after the page shows (T110). If News fails, the card is simply left out.
-  const news = useNewsOverview();
+  const news = useNewsOverview(owner);
   const { summary, home, now, needs, live, today } = view;
   const { period, dates } = useHomePeriodSearch(today);
   const setPeriod = useSetHomePeriod();
@@ -75,7 +82,7 @@ export function HomeScreen() {
   const updated = home.dataUpdatedAt > 0 ? formatClock(new Date(home.dataUpdatedAt)) : null;
 
   let body: React.ReactNode;
-  if (home.isPending || news.isPending) {
+  if (home.isPending || (owner && news.isPending)) {
     body = <HomeSkeleton />;
   } else if (home.isError && !summary) {
     body = (
@@ -99,9 +106,11 @@ export function HomeScreen() {
       <div className="flex flex-col gap-3 md:gap-4">
         {onboarding.data && onboarding.data.stage !== 'live' ? (
           <GoLiveCard onboarding={onboarding.data} />
-        ) : summary.setup ? (
+        ) : summary.setup && owner ? (
           <SetupCard steps={summary.setup} activeItems={activeItems} />
         ) : null}
+        <AsksHome now={now} />
+        <DrawersHome now={now} />
         {fresh ? (
           <FirstDay />
         ) : (
@@ -148,6 +157,7 @@ export function HomeScreen() {
                 <MoneySkeleton action={picker} className="lg:col-span-3" />
               )}
             </div>
+            <ProHome today={today} />
             <div className={cn(LOWER_ROW, booked && 'xl:grid-cols-3')}>
               {booked ? (
                 <ComingCard
@@ -175,7 +185,7 @@ export function HomeScreen() {
                 className={booked ? 'md:max-xl:col-span-2' : undefined}
               />
             </div>
-            <NewsHomeCard now={now} />
+            {owner ? <NewsHomeCard now={now} /> : null}
             {data ? (
               <SalesDetails
                 data={data}
@@ -197,7 +207,7 @@ export function HomeScreen() {
       <PageHead title={words.screens.home.title} />
       <div className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6 md:pt-4">
         <HomeHello name={ownerName} now={now} summary={summary} open={view.open} />
-        <PlanBanner now={now} />
+        {owner ? <PlanBanner now={now} /> : null}
         <OfflineHomeRow />
         <PauseNotice slug={shop.slug} open={view.open} online={online} />
         {!online ? (
@@ -237,17 +247,21 @@ function PeriodError({
   );
 }
 
-/** A new shop's first day: one calm card instead of empty charts. */
+const FIRST_DAY_ICONS = [ShieldCheckIcon, BanknoteIcon, TrophyIcon] as const;
+
+/** A new shop's first day: what this page will show, beside an example of it, instead of empty charts. */
 function FirstDay() {
   const share = useShareShop();
   return (
-    <PageEmpty
-      variant="box"
-      icon={<SparklesIcon className="size-8 text-muted-foreground" />}
+    <StartPage
+      picture="home"
+      page={words.screens.home.title}
       title={W.empty.title}
-      description={W.empty.body}
+      body={W.empty.body}
+      steps={W.empty.steps}
+      icons={FIRST_DAY_ICONS}
       action={
-        <Button className="h-11 gap-1.5 md:h-9" onClick={() => share()}>
+        <Button className="h-11 gap-1.5" onClick={() => share()}>
           <QrCodeIcon aria-hidden="true" />
           {W.hello.shareShop}
         </Button>

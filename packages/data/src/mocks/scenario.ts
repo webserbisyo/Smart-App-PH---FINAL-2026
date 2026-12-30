@@ -79,6 +79,15 @@ const MOCK_VALUES = [
   'plan-checking',
   'plan-held',
   'plan-rejected',
+  'pro-open',
+  'pro-checking',
+  'pro',
+  'pro-leaving',
+  'pro-fresh',
+  'pro-new',
+  'pro-ask',
+  'pro-ask-no',
+  'pro-ask-quiet',
   'storage-full',
   'export-fail',
   'stage-setting-up',
@@ -91,6 +100,8 @@ const MOCK_VALUES = [
   'offline-sales',
   'none',
 ] as const;
+
+const ASKS = { 'pro-ask': 'waiting', 'pro-ask-no': 'no', 'pro-ask-quiet': 'quiet' } as const;
 
 /** Reads `?mock=`, `?as=` and `?now=`. Only parses; the caller applies it with setMockScenario in dev builds. */
 export function parseMockScenario(params: URLSearchParams): UrlScenario {
@@ -151,6 +162,25 @@ export function parseMockScenario(params: URLSearchParams): UrlScenario {
       break;
     case 'plan-rejected':
       out.scenario.plan = 'rejected';
+      break;
+    case 'pro-open':
+    case 'pro-checking':
+    case 'pro':
+    case 'pro-leaving':
+    case 'pro-fresh':
+      out.scenario.plan = match;
+      break;
+    // A new shop that starts on Pro (T226).
+    case 'pro-new':
+      out.scenario.plan = 'pro';
+      out.scenario.empty = true;
+      break;
+    // A yes for big money (T230): a question waits; the manager says no; nobody answers.
+    case 'pro-ask':
+    case 'pro-ask-no':
+    case 'pro-ask-quiet':
+      out.scenario.plan = 'pro';
+      out.scenario.ask = ASKS[match];
       break;
     case 'storage-full':
       out.scenario.storage = 'full';
@@ -220,6 +250,7 @@ export function readMockScenarioFromUrl(
           storage: 'default' as const,
           exportFails: false,
           offlineSales: false,
+          ask: 'yes' as const,
           now: null,
         }
       : {};

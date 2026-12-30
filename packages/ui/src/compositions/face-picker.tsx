@@ -56,6 +56,7 @@ export function FacePicker({
   name,
   startStyle = 'soft',
   oneLetter = false,
+  customise: mayCustomise = true,
   onChange,
   className,
 }: {
@@ -65,6 +66,8 @@ export function FacePicker({
   startStyle?: OwnerAvatarStyle | undefined;
   // A member shows the first letter of their name (T192); an owner shows their initials.
   oneLetter?: boolean | undefined;
+  // False for the team (T227): only ready-made faces, because a face goes with every line a person did.
+  customise?: boolean | undefined;
   onChange: (avatar: OwnerAvatar) => void;
   className?: string | undefined;
 }) {
@@ -195,10 +198,12 @@ export function FacePicker({
             })}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" className="h-11 md:h-9" onClick={() => customise(style)}>
-              <PaletteIcon />
-              {W.customise}
-            </Button>
+            {mayCustomise ? (
+              <Button type="button" className="h-11 md:h-9" onClick={() => customise(style)}>
+                <PaletteIcon />
+                {W.customise}
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" className="h-11 md:h-9" onClick={surprise}>
               <ShuffleIcon />
               {W.surprise}

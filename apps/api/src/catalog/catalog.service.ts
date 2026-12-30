@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  addOnLog,
   applyTemplateToItem,
   buildVersions,
+  itemLog,
   HoursSettingsSchema,
   isInSync,
   soldOutTodayUntil,
@@ -25,6 +27,7 @@ import {
   type MediaKind,
 } from '@smartapp/core';
 import { and, count, eq, gte, inArray, notInArray, sql } from 'drizzle-orm';
+import { ShopLog } from '../activity/shop-log.js';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import {
@@ -86,6 +89,7 @@ export class CatalogService {
     @Inject(CatalogReader) private readonly reader: CatalogReader,
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly storefront: StorefrontCache,
+    @Inject(ShopLog) private readonly log: ShopLog,
   ) {}
 
   // ---------- categories ----------
@@ -145,7 +149,9 @@ export class CatalogService {
 
   async saveItem(id: string | null, draft: ItemDraft): Promise<OwnerItem> {
     if (id !== null && !isUuid(id)) throw notFound();
+    const before = id === null ? [] : await this.reader.listItems([id]);
     const itemId = await this.writeItem(id, draft, { checkTemplates: true });
+    await this.logItems(before);
     await this.storefront.shopChanged();
     return this.itemOrNotFound(itemId);
   }
@@ -209,13 +215,18 @@ export class CatalogService {
   ): Promise<OwnerItem> {
     if (!isUuid(variantId)) throw notFound();
     const until = await this.untilFor(availability, soldOutUntil);
-    const updated = await this.db.tx
+    const [row] = await this.db.tx
+      .select({ itemId: itemVariants.itemId })
+      .from(itemVariants)
+      .where(and(eq(itemVariants.tenantId, this.db.shopId), eq(itemVariants.id, variantId)))
+      .for('update');
+    if (!row) throw notFound();
+    const before = await this.reader.listItems([row.itemId]);
+    await this.db.tx
       .update(itemVariants)
       .set({ availability, soldOutUntil: until })
-      .where(and(eq(itemVariants.tenantId, this.db.shopId), eq(itemVariants.id, variantId)))
-      .returning({ itemId: itemVariants.itemId });
-    const row = updated[0];
-    if (!row) throw notFound();
+      .where(and(eq(itemVariants.tenantId, this.db.shopId), eq(itemVariants.id, variantId)));
+    await this.logItems(before);
     await this.storefront.shopChanged();
     return this.itemOrNotFound(row.itemId);
   }
@@ -232,6 +243,7 @@ export class CatalogService {
         .from(itemVariants)
         .where(and(eq(itemVariants.tenantId, shopId), inArray(itemVariants.id, ids)));
       if (found.length !== ids.length) throw notFound();
+      const before = await this.reader.listItems(uniq(found.map((f) => f.itemId)));
       // One update per distinct state: a typical bulk action is one or two statements.
       const byState = new Map<
         string,
@@ -251,6 +263,7 @@ export class CatalogService {
           .set({ availability: state.availability, soldOutUntil: state.until })
           .where(and(eq(itemVariants.tenantId, shopId), inArray(itemVariants.id, uniq(state.ids))));
       }
+      await this.logItems(before);
       await this.storefront.shopChanged();
       return { count: new Set(found.map((f) => f.itemId)).size };
     }
@@ -292,8 +305,9 @@ export class CatalogService {
     const shopId = this.db.shopId;
     const tx = this.db.tx;
     let groupId = id;
+    if (groupId && !isUuid(groupId)) throw notFound();
+    const [before] = groupId ? await this.reader.listOptionGroups([groupId]) : [];
     if (groupId) {
-      if (!isUuid(groupId)) throw notFound();
       const updated = await tx
         .update(optionGroups)
         .set({ name: draft.name, minPick: draft.min, maxPick: draft.max })
@@ -346,6 +360,7 @@ export class CatalogService {
     await this.storefront.shopChanged();
     const [saved] = await this.reader.listOptionGroups([groupId]);
     if (!saved) throw notFound();
+    if (before) await this.log.add(addOnLog(before, saved));
     return saved;
   }
 
@@ -407,7 +422,8 @@ export class CatalogService {
       .from(itemAxes)
       .where(and(eq(itemAxes.tenantId, shopId), eq(itemAxes.templateId, id)));
     const after = { id, name: draft.name, options: draft.options };
-    for (const item of await this.reader.listItems(linked.map((l) => l.itemId))) {
+    const items = await this.reader.listItems(linked.map((l) => l.itemId));
+    for (const item of items) {
       const applied = applyTemplateToItem(item, before, after, applyToItems ? 'update' : 'keep');
       if (applied.outcome === 'unchanged') continue;
       if (applied.outcome === 'updated') result.updatedItemIds.push(item.id);
@@ -417,6 +433,7 @@ export class CatalogService {
       // The prize rule still holds: a removed prize size stops the whole save (variant_is_reward).
       await this.writeItem(item.id, applied.item, { checkTemplates: false });
     }
+    await this.logItems(items);
     if (linked.length > 0) await this.storefront.shopChanged();
     return { template: await this.templateOrNotFound(id), ...result };
   }
@@ -727,6 +744,19 @@ export class CatalogService {
   }
 
   // ---------- helpers ----------
+
+  /** Writes down each price and sold-out mark a change left different from `before` (T226). */
+  private async logItems(before: readonly OwnerItem[]): Promise<void> {
+    if (before.length === 0) return;
+    const after = await this.reader.listItems(before.map((i) => i.id));
+    const now = new Date();
+    await this.log.add(
+      before.flatMap((was) => {
+        const item = after.find((i) => i.id === was.id);
+        return item ? itemLog(was, item, now) : [];
+      }),
+    );
+  }
 
   private async itemOrNotFound(id: string): Promise<OwnerItem> {
     const item = await this.reader.item(id);

@@ -1,12 +1,13 @@
 import { CalendarClockIcon, ChevronRightIcon, ShieldAlertIcon } from 'lucide-react';
 import type { OrderType } from '@smartapp/core';
-import { formatPeso, ordersWords } from '@smartapp/core';
+import { ordersWords } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { IconTile } from '@smartapp/ui/components/reui/icon-tile';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { useScrollerRecheck } from '@smartapp/ui/hooks/use-scroller-recheck';
 import { cn } from 'cn';
+import { useCan, useTotalText } from '@/app/me';
 import { ORDER_TYPE_ICON } from '@/app/orders/order-type-icons';
 import { TYPE_LOOK } from '@/app/orders/type-look';
 import { ORDER_FILTERS, type OrderFilter } from './search.js';
@@ -43,6 +44,8 @@ export function TypeCards({
   onChange,
   onShowBooked,
 }: TypeCardsProps) {
+  const totalText = useTotalText();
+  const mayCheck = useCan('payments:check');
   const booked = types.reduce((n, type) => n + totals[type].booked, 0);
   // The cards load after the row, so the edge fade re-checks when they grow (T77).
   const scrollerRef = useScrollerRecheck<HTMLDivElement>();
@@ -88,8 +91,13 @@ export function TypeCards({
                     </span>
                   </span>
                   <span className="hidden text-xs text-muted-foreground tabular-nums sm:block">
-                    {ordersWords.typeCards.openCount(t.count)} · {formatPeso(t.total)}
-                    {t.booked > 0 ? ` · ${ordersWords.typeCards.booked(t.booked)}` : ''}
+                    {[
+                      ordersWords.typeCards.openCount(t.count),
+                      totalText(t.total),
+                      t.booked > 0 ? ordersWords.typeCards.booked(t.booked) : null,
+                    ]
+                      .filter((part) => part !== null)
+                      .join(' · ')}
                   </span>
                 </span>
               </ToggleGroupItem>
@@ -116,7 +124,11 @@ export function TypeCards({
                 <span className="text-sm leading-tight font-semibold">
                   <span className="tabular-nums">{ordersWords.typeCards.toCheck(toCheck)}</span>
                 </span>
-                <span className="hidden text-xs sm:block">{ordersWords.typeCards.toCheckHint}</span>
+                <span className="hidden text-xs sm:block">
+                  {mayCheck
+                    ? ordersWords.typeCards.toCheckHint
+                    : ordersWords.typeCards.toCheckHintTeam}
+                </span>
               </span>
             </ToggleGroupItem>
           ) : null}

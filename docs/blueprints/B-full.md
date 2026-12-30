@@ -4,14 +4,14 @@ Starts after the MVP has paying shops. Same repo, same NestJS app, same rules (`
 
 ## 1. Who uses it
 
-| Person                | Where                        | Login                                                   |
-| --------------------- | ---------------------------- | ------------------------------------------------------- |
-| Customer              | Storefront                   | Guest, or member with a 6-digit email code              |
-| Owner                 | Dashboard                    | Email and password; two-factor later                    |
-| Staff (cashier, prep) | Dashboard on a shared device | Username plus shop code; change password on first login |
-| Platform admin        | Dashboard `/admin`           | The founder                                             |
+| Person         | Where                                           | Login                                                                                |
+| -------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Customer       | Storefront                                      | Guest, or member with a 6-digit email code                                           |
+| Owner          | Dashboard                                       | Email and password; two-factor later                                                 |
+| Staff          | Dashboard on a shared device or their own phone | A face and 4 numbers; the first PIN from the owner only opens "pick your own" (T227) |
+| Platform admin | Dashboard `/admin`                              | The founder                                                                          |
 
-Roles: `owner`, `cashier`, `prep` (shown as Kitchen or Packer). Permissions are named (`orders.manage`, `sell.use`, `catalog.manage`...) and checked in Nest (`@Can`) and again in SQL.
+Roles: `owner`, `manager`, `cashier`, `kitchen` (shown as Kitchen or Packer, T228). Permissions are named (`orders.manage`, `sell.use`, `catalog.manage`...) and checked in Nest (`@Can`) and again in SQL.
 
 Anti-fraud, never cut: nothing is deleted (cancel and void keep a reason); voids after payment and manual discounts need the owner's PIN; blind cash count at shift close; audit log.
 
@@ -19,29 +19,31 @@ Anti-fraud, never cut: nothing is deleted (cancel and void keep a reason); voids
 
 Each module = one database task, one API task, then one task per screen.
 
-| #   | Module              | Adds                                                                                                 |
-| --- | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| M1  | Staff and roles     | seats, staff logins, permissions                                                                     |
-| M2  | Account and audit   | profile, security, activity log                                                                      |
-| M3  | Notifications       | alerts bell, more email and push events (the outbox and new-order email ship in A, N10)              |
-| M4  | Inventory           | stock movements with reasons, low stock                                                              |
-| M5  | Settings extras     | tables and QR, tax, approval PIN                                                                     |
-| M6  | Dine-in             | table ordering on the storefront                                                                     |
-| M7  | Shifts              | open, cash in and out, blind close                                                                   |
-| M8  | POS                 | sell screen, senior and PWD discount, slip                                                           |
-| M9  | Voids and approvals | void with PIN                                                                                        |
-| M10 | Kitchen and packing | prep board and staff kitchen logins (T54 removed the owner Kitchen view from A)                      |
-| M11 | Advance orders      | recurring orders, occasion reminders (days ahead, notice, limits moved to A, T48; downpayment, T195) |
-| M12 | Marketing           | vouchers, promotions, announcements                                                                  |
-| M13 | Customers extended  | notes, block, export, anonymize, synced favourites and carts, customer Google sign-in                |
-| M14 | Full reports        | breakdowns, CSV                                                                                      |
-| M15 | Shipping            | by region                                                                                            |
-| M16 | Platform            | `/admin`, approvals, support mode, billing states (moved into MVP A by T88 to T92)                   |
-| M17 | Integrations        | PayMongo, Google Sheets (the Meta Conversions API moved into A, T90)                                 |
-| M18 | Native app          | Capacitor build of the dashboard, Bluetooth printers                                                 |
-| M19 | Loyalty extras      | reward tiers, stamps per peso spent, stamp expiry, double-stamp days                                 |
-| M20 | AI                  | brand assistant from the logo, plain-language insight summaries                                      |
-| M21 | Editor extras       | section reorder, more templates, scheduled publishing, custom domains                                |
+| #   | Module              | Adds                                                                                                 | Plan                                   |
+| --- | ------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| M1  | Staff and roles     | seats, staff logins, permissions                                                                     | Pro (up to 5)                          |
+| M2  | Account and audit   | profile, security, activity log                                                                      | Pro (activity built)                   |
+| M3  | Notifications       | alerts bell, more email and push events (the outbox and new-order email ship in A, N10)              | Pro (emails built)                     |
+| M4  | Inventory           | stock movements with reasons, low stock                                                              | Pro (products); Business (ingredients) |
+| M5  | Settings extras     | tables and QR, tax, approval PIN                                                                     | Pro; tables Business                   |
+| M6  | Dine-in             | table ordering on the storefront                                                                     | Business                               |
+| M7  | Shifts              | open, cash in and out, blind close                                                                   | Pro                                    |
+| M8  | POS                 | sell screen, senior and PWD discount, slip                                                           | Pro                                    |
+| M9  | Voids and approvals | void with PIN                                                                                        | Pro                                    |
+| M10 | Kitchen and packing | the board and its own login, one for food and retail (T228)                                          | Pro (built)                            |
+| M11 | Advance orders      | recurring orders, occasion reminders (days ahead, notice, limits moved to A, T48; downpayment, T195) | open                                   |
+| M12 | Marketing           | vouchers, promotions, announcements                                                                  | Pro (vouchers)                         |
+| M13 | Customers extended  | notes, block, export, anonymize, synced favourites and carts, customer Google sign-in                | open                                   |
+| M14 | Full reports        | breakdowns, CSV                                                                                      | Pro (Sales)                            |
+| M15 | Shipping            | by region                                                                                            | open                                   |
+| M16 | Platform            | `/admin`, approvals, support mode, billing states (moved into MVP A by T88 to T92)                   | in A                                   |
+| M17 | Integrations        | PayMongo, Google Sheets (the Meta Conversions API moved into A, T90)                                 | open                                   |
+| M18 | Native app          | Capacitor build of the dashboard, Bluetooth printers                                                 | Pro (printer); Business (own app)      |
+| M19 | Loyalty extras      | reward tiers, stamps per peso spent, stamp expiry, double-stamp days                                 | Pro (points); rest open                |
+| M20 | AI                  | brand assistant from the logo, plain-language insight summaries                                      | open                                   |
+| M21 | Editor extras       | section reorder, more templates, scheduled publishing, custom domains                                | open; custom domain Business           |
+
+**Plans (T225):** Pro is ₱999 a month for one branch with up to 5 staff; what it holds is the Plan column. Business (₱2,999) keeps branches, ingredients, table QR codes, more staff, the shop's own domain and own app. The full Pro plan (screens, tables, routes, build order): https://claude.ai/artifact/3s46fDZ2HEU5tt65L8ider.
 
 ## 3. Architecture additions
 

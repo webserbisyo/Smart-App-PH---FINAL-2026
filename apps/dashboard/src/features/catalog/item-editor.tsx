@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useNavigate, useBlocker } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import {
   ArchiveIcon,
   BanIcon,
@@ -36,6 +36,7 @@ import {
   useOwnerItems,
   errorCodeOf,
 } from '@smartapp/data';
+import { useLeaveGuard } from '@/app/use-leave-guard';
 import { env } from '@/app/env';
 import { useShop } from '@/app/shop';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -82,6 +83,7 @@ import { AddOnSheet } from './add-on-sheet.js';
 import { CategorySheet } from '@/app/catalog/category-sheet';
 import { CatalogPhoto } from './catalog-photo.js';
 import { ItemPreview } from './item-preview.js';
+import { ItemCostRow } from '@/app/sales/item-cost-row';
 import { PesoInput } from '@/app/peso-input';
 import { PickedChip, PickRow } from './pick-list.js';
 import { BookingSection } from './booking-section.js';
@@ -245,11 +247,7 @@ function ItemEditorForm({
     JSON.stringify(toDraft(form, form.categoryId)) !==
       JSON.stringify(toDraft(initial, initial.categoryId));
 
-  const blocker = useBlocker({
-    shouldBlockFn: () => isDirty && !leaving.current,
-    enableBeforeUnload: () => isDirty && !leaving.current,
-    withResolver: true,
-  });
+  const blocker = useLeaveGuard(() => isDirty && !leaving.current);
 
   const showError = (message: string) => {
     setErrorMsg(message);
@@ -568,6 +566,7 @@ function ItemEditorForm({
                 </div>
               ) : null}
             </div>
+            {initialItem ? <ItemCostRow itemId={initialItem.id} /> : null}
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">

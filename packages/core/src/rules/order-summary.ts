@@ -54,8 +54,10 @@ export type OrderSummaryInput = Pick<
   | 'paidAmount'
   | 'downpayment'
   | 'balanceMethod'
+  | 'returnedAmount'
   | 'pickupCode'
   | 'rewardTitle'
+  | 'discountLabel'
   | 'note'
 >;
 
@@ -104,10 +106,18 @@ export function slipState(
   return { word: paymentStateWord(order), void: false };
 }
 
-/** The two amounts of an order paid in parts, with their words, for the slip, the picture and the copy. */
+/**
+ * What stands under the total, with its words, for the receipt, the slip, the picture and the copy: the two
+ * amounts of an order paid in parts (T195), or what went back for items that came back (T230).
+ */
 export function splitRows(
-  order: Pick<OrderReceipt, 'type' | 'paymentStatus' | 'paidAmount' | 'downpayment' | 'totals'>,
+  order: Pick<
+    OrderReceipt,
+    'type' | 'paymentStatus' | 'paidAmount' | 'downpayment' | 'totals' | 'returnedAmount'
+  >,
 ): { label: string; amount: string }[] {
+  if (order.returnedAmount > 0)
+    return [{ label: S.givenBack, amount: formatPeso(-order.returnedAmount) }];
   const split = splitOf({ ...order, total: order.totals.total });
   if (!split) return [];
   const D = words.shop.downpayment;
@@ -151,7 +161,7 @@ export function orderSummaryText(input: {
   const money = [
     t.deliveryFee > 0 || t.discount > 0 ? W.subtotal(formatPeso(t.subtotal)) : null,
     t.deliveryFee > 0 ? W.deliveryFee(formatPeso(t.deliveryFee)) : null,
-    t.discount > 0 ? W.discount(formatPeso(t.discount)) : null,
+    t.discount > 0 ? W.discount(formatPeso(t.discount), order.discountLabel) : null,
     order.rewardTitle ? W.reward(order.rewardTitle) : null,
     W.total(formatPeso(t.total)),
     ...splitRows(order).map((row) => W.part(row.label, row.amount)),

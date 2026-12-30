@@ -30,6 +30,11 @@ export function newRequestKey(): string {
   return crypto.randomUUID();
 }
 
+/** The header that carries the key; without a key, no header. */
+export function sendOnce(requestKey: string | undefined): Record<string, string> {
+  return requestKey ? { 'Idempotency-Key': requestKey } : {};
+}
+
 export async function fetchApi<T>(
   url: string,
   schema: z.ZodType<T>,
@@ -66,4 +71,27 @@ export async function fetchApi<T>(
   }
   const json: unknown = await res.json();
   return schema.parse(json);
+}
+
+/**
+ * fetchApi that gives up after a while. On weak wifi a request can hang for minutes without failing, and a screen
+ * that asks again by itself would stand still without saying so (T228).
+ */
+export async function fetchApiWithin<T>(
+  ms: number,
+  url: string,
+  schema: z.ZodType<T>,
+  options?: RequestInit,
+): Promise<T> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ms);
+  try {
+    return await fetchApi(url, schema, { ...options, signal: stop.signal });
+  } catch (error) {
+    if (!stop.signal.aborted || error instanceof ApiRequestError) throw error;
+    // Cut off in the middle of the answer.
+    throw new ApiRequestError({ status: 0, code: 'offline', message: shopErrorWords('offline') });
+  } finally {
+    clearTimeout(timer);
+  }
 }

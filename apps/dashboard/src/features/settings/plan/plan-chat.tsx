@@ -25,18 +25,9 @@ import {
   type OutboxLine,
   type SendPhotoInput,
 } from '@/app/billing-thread';
+import { SmartAppLogo } from '@/app/smart-app-logo';
 
 const W = billingWords;
-
-function SmartAppLogo({ className }: { className?: string }) {
-  return (
-    <img
-      src="/brand/smartappph-mark-gradient.webp"
-      alt=""
-      className={cn('size-10 shrink-0 rounded-full bg-muted object-contain p-1.5', className)}
-    />
-  );
-}
 
 /**
  * The Billing chat on the Plan page (T107, T203): beside the plan from top to bottom on a laptop, in a card on a

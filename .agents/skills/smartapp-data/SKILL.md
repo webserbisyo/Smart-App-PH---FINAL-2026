@@ -49,17 +49,22 @@ Redundancy is one fact saved twice; sooner or later the two disagree.
 | Insert  | a fact can't be saved without inventing another  | `payment_accounts` stands alone, so a new shop saves GCash before its first order |
 | Delete  | removing one row wipes another fact              | `categories` is its own table; items point at it with `restrict`                  |
 
-Computed, never stored: plan status, member stamp balance, member segments and counts, every Home number, variant price, storage used. The rule lives once in `packages/core` and the SQL that reads it.
+Computed, never stored: plan status and the plan today (`planTierOn`), unused plan days, member stamp balance, member segments and counts, every Home number, variant price, storage used. The rule lives once in `packages/core` and the SQL that reads it.
 
 **Copies kept on purpose** (each one is history or a guarded counter, and each has a guard):
 
-| Copy                                                   | Why                                                | Guard                                                                      |
-| ------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------- |
-| item name, variant label, prices on `order_lines`      | the receipt shows what was paid, not today's price | written once at placement, never updated                                   |
-| customer name, phone, address on `orders`              | guests have no member row                          | written once at placement                                                  |
-| `orders.subtotal`, `discount`, `delivery_fee`, `total` | Home adds up thousands of orders                   | `CHECK total = subtotal - discount + delivery_fee`; test that lines add up |
-| `orders.business_date`, `pickup_code`                  | order numbers, "today", counter search             | written by one core function; tested                                       |
-| `stamp_cards.quantity_left`, `item_daily_counts.qty`   | checked and changed in one step under load         | changed only inside place, cancel and expire, same transaction             |
+| Copy                                                                                             | Why                                                                                                           | Guard                                                                                                         |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| item name, variant label, prices, and what it cost the shop (`unit_cost`, T233) on `order_lines` | the receipt shows what was paid, not today's price                                                            | written once at placement, never updated                                                                      |
+| customer name, phone, address on `orders`                                                        | guests have no member row                                                                                     | written once at placement                                                                                     |
+| `orders.subtotal`, `discount`, `delivery_fee`, `total`                                           | Home adds up thousands of orders                                                                              | `CHECK total = subtotal - discount + delivery_fee`; test that lines add up                                    |
+| `orders.business_date`, `pickup_code`                                                            | order numbers, "today", counter search                                                                        | written by one core function; tested                                                                          |
+| `plan_payments.covers_from`                                                                      | extra days or a pause can sit between two payments, so a payment's own days are history (T225)                | written once when the payment counts, never updated; CHECK `covers_from <= covers_until`                      |
+| `orders.paid_amount`, `refund_amount`                                                            | the board and Home read thousands of orders; the rows are in `order_payments` (T226)                          | written with their row in one transaction; `private.order_payment_differences()` in the tests and every night |
+| `shop_log.subject`                                                                               | the item or account as it was called on that day (T226)                                                       | written once, never updated                                                                                   |
+| `order_discount_cards.name`, `ask_lines.name`                                                    | the card as read that day (tax record); a sale that is not an order yet has no lines (T231)                   | written once, never updated                                                                                   |
+| `order_discounts.amount`                                                                         | lists, Home and receipts read `orders.discount`; this row says how much of it was given at the counter (T231) | changed only with `orders.discount`, same transaction; tested                                                 |
+| `stamp_cards.quantity_left`, `item_daily_counts.qty`                                             | checked and changed in one step under load                                                                    | changed only inside place, cancel and expire, same transaction                                                |
 
 A new copy needs a line in this table (and in database.md) with its guard, or it is a bug. A summary table for Home is added only when a measured read is slow (T70).
 
@@ -77,7 +82,7 @@ A new copy needs a line in this table (and in database.md) with its guard, or it
 
 - `on delete cascade` from `tenants` down (closing a shop removes its rows).
 - `on delete restrict` where history needs the parent: an ordered item or variant, a prize item, a file in use. Archive (`status = 'archived'`) instead of deleting something that has orders.
-- Append-only tables (`stamp_entries`, `order_events`, `consents`, `shop_activity`, `audit_log`) get only `select, insert` grants. A correction is a new row (`undone`, `given = false`), never an update.
+- Append-only tables (`stamp_entries`, `order_events`, `order_payments`, `shop_log`, `consents`, `shop_activity`, `audit_log`) get only `select, insert` grants. A correction is a new row (`undone`, `given = false`), never an update.
 
 ## 6. SQL by kind, transactions and concurrency
 

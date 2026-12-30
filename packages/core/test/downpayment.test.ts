@@ -182,6 +182,7 @@ describe('Home counts each part where it was paid', () => {
   const sale: HomeSale = {
     dueAt: BOOKED,
     total: 269700,
+    returned: [],
     type: 'pickup',
     method: 'gcash',
     pay: 'not_paid',

@@ -15,7 +15,7 @@ import {
   AdminOfflineDevicesSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { fetchApi } from '../../api-client';
+import { fetchApi, sendOnce } from '../../api-client';
 import type { PlatformAdapter, RequestKeyed } from '../types';
 
 export interface ApiPlatformOptions {
@@ -43,7 +43,7 @@ export function createApiPlatformAdapter({
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         // The same key from a second tap or a retry answers the first result (T134, audit S6).
-        ...(requestKey ? { 'Idempotency-Key': requestKey } : {}),
+        ...sendOnce(requestKey),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -104,6 +104,8 @@ export function createApiPlatformAdapter({
       call(`${shop(input.shopId)}/test`, AdminShopDetailSchema, 'PUT', { isTest: input.isTest }),
     setOfflineSales: (input) =>
       call(`${shop(input.shopId)}/offline`, AdminShopDetailSchema, 'PUT', { on: input.on }),
+    setShopPlan: (input) =>
+      call(`${shop(input.shopId)}/plan`, AdminShopDetailSchema, 'PUT', { tier: input.tier }),
     testPlan: (input) =>
       call(`${shop(input.shopId)}/test-plan`, AdminShopDetailSchema, 'POST', {
         action: input.action,

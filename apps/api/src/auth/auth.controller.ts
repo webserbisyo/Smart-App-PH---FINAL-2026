@@ -96,9 +96,14 @@ export class AuthController {
   @Public()
   async getSession(
     @MaybeUser() user: CallerUser | null,
-  ): Promise<{ session: OwnerSession | null }> {
+    @Req() req: Request,
+  ): Promise<{ session: OwnerSession | null; teamDevice: boolean }> {
     // Wrapped: a bare null would go out as an empty body, which is not JSON.
-    return { session: user ? await sessionWithStep(this.auth, this.secondStep, user) : null };
+    return {
+      session: user ? await sessionWithStep(this.auth, this.secondStep, user) : null,
+      // The shop's tablet or a work phone (T227): with no owner logged in, the dashboard asks for a face and PIN.
+      teamDevice: this.sessions.staffCard(req, 'device') !== null,
+    };
   }
 
   @Post('sign-in')

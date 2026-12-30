@@ -37,7 +37,7 @@ export function BasketDrawer() {
       <DrawerContent
         aria-label={words.basket.title}
         aria-description={words.basket.description}
-        className="overflow-hidden"
+        className="overflow-clip"
       >
         <RootMark mark="sheet" />
         <BasketPanel onBrowse={() => setBasketOpen(false)} />

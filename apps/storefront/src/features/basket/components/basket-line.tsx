@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangleIcon, PencilIcon, XIcon } from 'lucide-react';
+import { AlertTriangleIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { formatPeso, QTY_MAX, words, orderFlowWords } from '@smartapp/core';
 import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { Button } from '@smartapp/ui/components/button';
@@ -53,104 +53,103 @@ export function BasketLine({ row, basket, onEdit }: BasketLineProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Item
-        variant="outline"
-        className={`items-start gap-3 rounded-xl p-3 transition-colors ${
-          row.isFlagged ? 'border-warning/50 bg-warning/5' : ''
-        }`}
-      >
-        <ItemMedia className="size-14 shrink-0 overflow-hidden rounded-md">
+      <Item className={`items-start gap-3 p-0 ${row.isFlagged ? 'opacity-90' : ''}`}>
+        <ItemMedia className="size-20 shrink-0 overflow-hidden rounded-xl">
           <ShopImage
             src={row.photo}
             alt=""
             ratio="1:1"
-            sizes="56px"
+            sizes="80px"
             fallbackText={row.name}
-            className="size-14"
+            className="size-20"
           />
         </ItemMedia>
 
-        <ItemContent className="min-w-0 flex-1 gap-1">
-          <ItemTitle className="w-full items-start justify-between gap-2">
-            <span
-              className={`line-clamp-2 min-w-0 flex-1 font-medium text-foreground ${
-                row.isFlagged ? 'text-muted-foreground line-through' : ''
-              }`}
-            >
-              {row.name}
-            </span>
-            <span
-              className={`shrink-0 text-sm font-semibold whitespace-nowrap tabular ${
-                row.isFlagged ? 'text-muted-foreground line-through' : ''
-              }`}
-            >
-              {formatPeso(row.lineTotal)}
-            </span>
-          </ItemTitle>
-
-          {row.details ? (
-            <ItemDescription className="truncate text-xs">{row.details}</ItemDescription>
-          ) : null}
-
-          {row.note ? (
-            <ItemDescription className="line-clamp-2 text-xs italic">“{row.note}”</ItemDescription>
-          ) : null}
-
-          <ItemActions className="mt-2 items-center justify-between">
-            {row.isFlagged ? (
-              <span className="text-xs text-muted-foreground">Qty: {row.qty}</span>
-            ) : (
-              <NumberField
-                value={row.qty}
-                min={1}
-                max={QTY_MAX}
-                size="sm"
-                className="w-28"
-                onValueChange={(value) => {
-                  if (value !== null) basket.setQty(row.identity, value);
-                }}
+        {/* As tall as the photo: name and price on top, the buttons on its bottom edge. */}
+        <ItemContent className="min-h-20 min-w-0 flex-1 justify-between gap-1">
+          <div className="flex w-full flex-col gap-0.5">
+            <ItemTitle className="w-full items-start justify-between gap-2">
+              <span
+                className={`line-clamp-2 min-w-0 flex-1 font-semibold ${
+                  row.isFlagged ? 'text-muted-foreground line-through' : 'text-foreground'
+                }`}
               >
-                <NumberFieldGroup>
-                  <NumberFieldDecrement />
-                  <NumberFieldInput
-                    aria-label={words.basket.quantity(row.name)}
-                    className="text-base"
-                  />
-                  <NumberFieldIncrement />
-                </NumberFieldGroup>
-              </NumberField>
-            )}
+                {row.name}
+              </span>
+              <span
+                className={`shrink-0 text-sm font-semibold whitespace-nowrap tabular ${
+                  row.isFlagged ? 'text-muted-foreground line-through' : ''
+                }`}
+              >
+                {formatPeso(row.lineTotal)}
+              </span>
+            </ItemTitle>
 
-            {!row.isFlagged ? (
-              <div className="flex items-center gap-2">
-                {onEdit && row.canEdit ? (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    className="h-8 gap-1 px-2 text-xs"
-                    aria-label={orderFlowWords.editItem(row.name)}
-                    onClick={() => onEdit(row)}
-                  >
-                    <PencilIcon aria-hidden="true" className="size-3.5" />
-                    {orderFlowWords.edit}
-                  </Button>
-                ) : null}
-                <Hitbox
-                  size="lg"
-                  radius="full"
-                  render={
-                    <Button
-                      size="icon-xs"
-                      variant="outline"
-                      aria-label={words.basket.remove(row.name)}
-                      onClick={remove}
-                    >
-                      <XIcon aria-hidden="true" className="size-3.5" />
-                    </Button>
-                  }
-                />
-              </div>
+            {row.details ? (
+              <ItemDescription className="line-clamp-2 text-xs">{row.details}</ItemDescription>
             ) : null}
+
+            {row.note ? (
+              <ItemDescription className="line-clamp-2 text-xs italic">
+                “{row.note}”
+              </ItemDescription>
+            ) : null}
+          </div>
+
+          <ItemActions className="w-full items-center justify-between gap-2">
+            {row.isFlagged ? (
+              <span className="text-xs text-muted-foreground">{words.basket.qty(row.qty)}</span>
+            ) : (
+              <>
+                <div className="-ml-2 flex items-center">
+                  {onEdit && row.canEdit ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-9 gap-1 px-2 text-xs text-muted-foreground"
+                      aria-label={orderFlowWords.editItem(row.name)}
+                      onClick={() => onEdit(row)}
+                    >
+                      <PencilIcon aria-hidden="true" className="size-3.5" />
+                      {orderFlowWords.edit}
+                    </Button>
+                  ) : null}
+                  <Hitbox
+                    size="lg"
+                    render={
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        className="text-muted-foreground hover:text-destructive-text"
+                        aria-label={words.basket.remove(row.name)}
+                        onClick={remove}
+                      >
+                        <Trash2Icon aria-hidden="true" className="size-4" />
+                      </Button>
+                    }
+                  />
+                </div>
+                <NumberField
+                  value={row.qty}
+                  min={1}
+                  max={QTY_MAX}
+                  size="sm"
+                  className="w-28 shrink-0"
+                  onValueChange={(value) => {
+                    if (value !== null) basket.setQty(row.identity, value);
+                  }}
+                >
+                  <NumberFieldGroup>
+                    <NumberFieldDecrement />
+                    <NumberFieldInput
+                      aria-label={words.basket.quantity(row.name)}
+                      className="text-base"
+                    />
+                    <NumberFieldIncrement />
+                  </NumberFieldGroup>
+                </NumberField>
+              </>
+            )}
           </ItemActions>
         </ItemContent>
       </Item>
@@ -177,9 +176,19 @@ export function BasketLine({ row, basket, onEdit }: BasketLineProps) {
             >
               {words.basket.remove(row.name)}
             </Button>
-            {onEdit &&
-            row.canEdit &&
-            (isFixableProblem(firstProblem) || isSoldOut(firstProblem)) ? (
+            {/* One tap to what is still there (T235). */}
+            {row.fit ? (
+              <Button
+                size="xs"
+                variant="default"
+                className="h-7 text-xs"
+                onClick={() => basket.setQty(row.identity, row.fit ?? 1)}
+              >
+                {orderFlowWords.makeIt(row.fit)}
+              </Button>
+            ) : onEdit &&
+              row.canEdit &&
+              (isFixableProblem(firstProblem) || isSoldOut(firstProblem)) ? (
               <Button
                 size="xs"
                 variant="default"

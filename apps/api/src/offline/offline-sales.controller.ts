@@ -23,7 +23,7 @@ export class OfflineSalesController {
   // Help mode never sends a phone's sales (decision 17A).
   @Post('offline')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('offline:sell')
   @NotInHelp()
   @Throttle(UPLOAD_LIMIT)
   upload(

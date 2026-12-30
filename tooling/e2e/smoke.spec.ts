@@ -27,8 +27,26 @@ function watch(page: Page, expectedStatus: 200 | 404 = 200): string[] {
   return problems;
 }
 
+// What each page is still loading, so a page that never goes quiet says which request kept it busy.
+const loading = new WeakMap<Page, Set<string>>();
+
+test.beforeEach(({ page }) => {
+  const open = new Set<string>();
+  loading.set(page, open);
+  page.on('request', (request) => open.add(request.url()));
+  page.on('requestfinished', (request) => open.delete(request.url()));
+  page.on('requestfailed', (request) => open.delete(request.url()));
+});
+
+async function quiet(page: Page) {
+  await page.waitForLoadState('networkidle', { timeout: 45_000 }).catch(() => {
+    const open = [...(loading.get(page) ?? [])].join(', ') || 'no request';
+    throw new Error(`The page never went quiet. Still open: ${open}`);
+  });
+}
+
 async function settle(page: Page) {
-  await page.waitForLoadState('networkidle');
+  await quiet(page);
   // Scroll through once so lazy images load before they are checked.
   await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
@@ -37,7 +55,7 @@ async function settle(page: Page) {
     }
     window.scrollTo(0, 0);
   });
-  await page.waitForLoadState('networkidle');
+  await quiet(page);
 }
 
 // Opens the order chat from the pay card. A tap that lands before the page is ready does nothing, so tap
@@ -48,6 +66,23 @@ async function openOrderChat(page: Page) {
     if (!(await chat.isVisible())) await page.locator('#receipt-open-chat').click();
     await expect(chat).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 15_000 });
+}
+
+// Checkout opens with one button per order type (T220). Walk-in and pickup for now need one tap; delivery and
+// anything booked open the "How and where" sheet on that type.
+async function chooseHow(page: Page, type: 'Walk-in' | 'Pickup' | 'Delivery') {
+  await page
+    .getByRole('group', { name: 'How you’ll get it' })
+    .getByRole('button', { name: type })
+    .click({ timeout: 20_000 });
+}
+
+// The basket lines only: "Goes well with" is a list too.
+function basketLines(page: Page) {
+  return page
+    .getByRole('dialog', { name: 'Your basket' })
+    .getByRole('list', { name: 'Your basket' })
+    .getByRole('listitem');
 }
 
 async function layoutProblems(page: Page): Promise<string[]> {
@@ -104,7 +139,7 @@ test.describe('scenarios (dev server, ?mock=)', () => {
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Your basket' });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('listitem')).toHaveCount(3);
+    await expect(basketLines(page)).toHaveCount(3);
     if (isMobile) await expect(page.locator('[data-slot="storefront-dock"]')).toBeVisible();
     expect(problems).toEqual([]);
   });
@@ -135,9 +170,9 @@ test.describe('remembered on the phone', () => {
       .getByRole('button', { name: /^Remove / })
       .first()
       .click();
-    await expect(sheet.getByRole('listitem')).toHaveCount(2);
+    await expect(basketLines(page)).toHaveCount(2);
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(sheet.getByRole('listitem')).toHaveCount(3);
+    await expect(basketLines(page)).toHaveCount(3);
     await page.goto(urlFor('dev', '/kanto-smash'));
     await expect(page.getByRole('button', { name: /^Basket, 3 items/ })).toBeVisible({
       timeout: 15_000,
@@ -582,11 +617,10 @@ test.describe('basket (T08)', () => {
     await page.goto(urlFor('dev', '/kanto-smash/menu?now=2026-10-25T12:00:00%2B08:00'));
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
 
-    // Switch to walk-in
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-walk_in"]').click();
-    await page.locator('#how-where-save').click();
-    await expect(page.locator('#how-where-save')).not.toBeVisible({ timeout: 10_000 });
+    // Walk-in is one tap while the shop is open: no sheet, and Change takes the buttons' place.
+    await chooseHow(page, 'Walk-in');
+    await expect(page.locator('#checkout-change-location')).toBeVisible();
+    await expect(page.locator('#how-where-save')).toHaveCount(0);
 
     // Fill customer info
     await page.locator('#checkout-name').fill('Juan dela Cruz');
@@ -628,9 +662,8 @@ test.describe('basket (T08)', () => {
     // Sunday noon, shop open: a closed shop can't take the order.
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
 
-    // Switch to delivery
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-delivery"]').click();
+    // Delivery opens the sheet at the address
+    await chooseHow(page, 'Delivery');
     await page.locator('#rider-address').fill('123 Kalayaan Ave');
     await page.locator('#rider-landmark').fill('Near Barangay Hall');
     await page.locator('#how-where-save').click();
@@ -671,9 +704,8 @@ test.describe('basket (T08)', () => {
     // Sunday noon, shop open: a closed shop can't take the order.
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
 
-    // Switch to delivery
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-delivery"]').click();
+    // Delivery opens the sheet at the address
+    await chooseHow(page, 'Delivery');
     await page.locator('#rider-address').fill('123 Kalayaan Ave');
     await page.locator('#rider-landmark').fill('Near Barangay Hall');
     await page.locator('#how-where-save').click();
@@ -709,13 +741,48 @@ test.describe('basket (T08)', () => {
     });
     await page.goto(urlFor('dev', '/kanto-smash/checkout'));
 
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-delivery"]').click();
+    await chooseHow(page, 'Delivery');
 
     // Input coordinates near Makati within range (14.5547, 121.0244)
     await page.locator('#maps-link-input').fill('https://maps.google.com/?q=14.5547,121.0244');
     await expect(page.getByText('Link verified')).toBeVisible({ timeout: 15_000 });
 
+    expect(problems).toEqual([]);
+  });
+
+  // The sheet puts the cursor in the street address once it has opened, but never takes it out of a box
+  // the customer already tapped: what they type would land in the wrong one.
+  test('the delivery sheet leaves the cursor where the customer put it', async ({ page }) => {
+    const problems = watch(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'smartapp:basket:kanto-smash',
+        JSON.stringify({
+          v: 1,
+          data: [
+            {
+              itemId: 'ks-classic-smash',
+              variantId: 'ks-classic-smash--single',
+              optionIds: [],
+              note: '',
+              qty: 1,
+            },
+          ],
+        }),
+      );
+      // Taps the link box the moment it exists, before the sheet has finished opening.
+      new MutationObserver((_, observer) => {
+        const box = document.getElementById('maps-link-input');
+        if (!box) return;
+        observer.disconnect();
+        requestAnimationFrame(() => box.focus());
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto(urlFor('dev', '/kanto-smash/checkout'));
+    await chooseHow(page, 'Delivery');
+    await expect(page.locator('#maps-link-input')).toBeVisible();
+    await page.waitForTimeout(700);
+    await expect(page.locator('#maps-link-input')).toBeFocused();
     expect(problems).toEqual([]);
   });
 
@@ -825,8 +892,14 @@ test.describe('pull to refresh (R46)', () => {
       cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const main = page.locator('main');
 
-    await drag({ x: 195, y: 300 }, { x: 195, y: 360 });
-    await expect(main).toHaveAttribute('data-pull', 'pulling');
+    // A quiet network does not mean the page listens yet: on a busy machine React wires the pull up later, and
+    // a finger that was already down is never heard. So an unheard first pull lifts the finger and tries again.
+    await expect(async () => {
+      await drag({ x: 195, y: 300 }, { x: 195, y: 360 });
+      const heard = await main.getAttribute('data-pull');
+      if (heard === null) await release();
+      expect(heard).toBe('pulling');
+    }).toPass({ timeout: 15_000 });
     await release();
     await expect(main).toHaveAttribute('data-pull', 'settling');
     await expect(main).not.toHaveAttribute('data-pull');
@@ -852,6 +925,8 @@ test.describe('order receipt and payment proof (T10)', () => {
     await expect(page.locator('#receipt-order-number')).toBeVisible();
     await expect(page.locator('#receipt-pay-countdown')).toBeVisible();
     await expect(page.locator('#receipt-thermal-slip')).toBeVisible();
+    // A pickup receipt says how to find the shop (T229), as Settings promises.
+    await expect(page.getByText('Near the Concepcion Uno barangay hall.')).toBeVisible();
     expect(problems).toEqual([]);
   });
 
@@ -970,8 +1045,7 @@ test.describe('scheduling (O6)', () => {
     await page.goto(urlFor('dev', `/lola-remy/menu${now}`));
     await page.goto(urlFor('dev', `/lola-remy/checkout${now}`));
 
-    await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-pickup"]').click();
+    await chooseHow(page, 'Pickup');
     const sheet = page.getByRole('dialog', { name: 'How and where' });
     await expect(page.locator('#when-asap')).toBeDisabled();
     await expect(sheet.getByText(/needs 2 days’ notice/).first()).toBeVisible();
@@ -1032,8 +1106,9 @@ test.describe('scheduling (O6)', () => {
       );
     });
     await page.goto(urlFor('dev', '/kanto-smash/checkout?now=2026-10-25T12:00:00%2B08:00'));
+    // Pickup for now is one tap; Change opens the sheet to book a time.
+    await chooseHow(page, 'Pickup');
     await page.locator('#checkout-change-location').click();
-    await page.locator('label[for="how-pickup"]').click();
     await expect(page.locator('#when-asap')).toBeEnabled();
     await page.locator('label[for="when-schedule"]').click();
     const sheet = page.getByRole('dialog', { name: 'How and where' });
@@ -1125,9 +1200,7 @@ test.describe('A member changes their own details (T217)', () => {
     await page.goto(
       urlFor('dev', '/kanto-smash/checkout?as=member&now=2026-10-25T12:00:00%2B08:00'),
     );
-    await page.locator('#checkout-change-location').click({ timeout: 20_000 });
-    await page.locator('label[for="how-pickup"]').click();
-    await page.locator('#how-where-save').click();
+    await chooseHow(page, 'Pickup');
     await page.locator('#checkout-edit-details').click();
     await expect(page.locator('#checkout-keep')).toHaveCount(0);
     await page.locator('#checkout-name').fill('Juan M. Reyes');

@@ -7,15 +7,10 @@ import {
   countsAsSale,
   HOME_HISTORY_DAYS,
   HomePeriodDataSchema,
-  homePayState,
   HomeSummarySchema,
   HomeTrendsSchema,
   isFinal,
   manilaDate,
-  OrderStatusEnum,
-  OrderTypeEnum,
-  PaymentMethodEnum,
-  PaymentStatusEnum,
   setupSteps,
   sharePercent,
   variantAvailability,
@@ -35,6 +30,14 @@ import { Db } from '../db/db.service.js';
 import { members, orders } from '../db/generated/schema.js';
 import { OwnerMembersService } from '../members/owner-members.service.js';
 import { OrderReader } from '../orders/order-reader.js';
+import {
+  SALE_COLUMNS,
+  saleCheck,
+  SaleMoney,
+  saleOf,
+  SaleRowSchema,
+  uuidList,
+} from '../orders/sale-rows.js';
 import { ShopReader } from '../public/shop-reader.js';
 
 const UPCOMING_MAX = 5;
@@ -46,23 +49,6 @@ const LineSchema = z.object({
   qty: z.number(),
   lineTotal: z.number(),
 });
-
-const OrderSchema = z.object({
-  due_at: z.string(),
-  pay_by: z.string().nullable(),
-  total: z.number(),
-  type: OrderTypeEnum,
-  status: OrderStatusEnum,
-  payment_method: PaymentMethodEnum,
-  payment_status: PaymentStatusEnum,
-  payment_account_id: z.string().nullable(),
-  paid_amount: z.number(),
-  downpayment: z.number().nullable(),
-  balance_method: PaymentMethodEnum.nullable(),
-  member: z.boolean(),
-  lines: z.array(LineSchema),
-});
-type OrderRead = z.infer<typeof OrderSchema>;
 
 interface Read {
   now: Date;
@@ -86,6 +72,7 @@ export class OwnerHomeService {
     @Inject(ShopReader) private readonly shops: ShopReader,
     @Inject(OrderReader) private readonly reader: OrderReader,
     @Inject(OwnerMembersService) private readonly members: OwnerMembersService,
+    @Inject(SaleMoney) private readonly money: SaleMoney,
   ) {}
 
   async getHome(): Promise<HomeSummary> {
@@ -149,26 +136,34 @@ export class OwnerHomeService {
     // lines by order id through the (order_id, sort) index. Joining lines to the picked orders in one
     // statement let a stale row estimate pick a nested loop over 10,000 x 10,000 rows and time out.
     const picked = await this.db.tx.execute(sql`
-      select o.id, o.due_at, o.pay_by, o.total, o.type, o.status, o.payment_method,
-        o.payment_status, o.payment_account_id, o.paid_amount, o.downpayment, o.balance_method,
-        o.member_id is not null as member
+      select ${SALE_COLUMNS}
       from public.orders o
       where o.tenant_id = ${this.db.shopId}
         and o.status not in ('cancelled', 'expired')
         and (o.business_date >= ${since}::date
           or (o.status not in ('completed') and o.due_at > now())
           or o.scheduled_at >= ${`${since}T00:00:00+08:00`}::timestamptz)`);
-    const orders = z
-      .array(OrderSchema.omit({ lines: true }).extend({ id: z.string() }))
-      .parse(picked.rows);
+    const orders = z.array(SaleRowSchema).parse(picked.rows);
     const byOrder = new Map<string, z.infer<typeof LineSchema>[]>();
     if (orders.length > 0) {
-      const ids = `{${orders.map((o) => o.id).join(',')}}`;
+      const ids = uuidList(orders);
+      // Less the items that came back and were paid for (T230).
       const found = await this.db.tx.execute(sql`
-        select l.order_id, coalesce(l.item_id::text, '') as "itemId", l.name, l.qty,
-          l.line_total as "lineTotal"
+        with back as (
+          select rl.line_id, sum(rl.qty)::integer as qty
+          from public.order_returns r
+          join public.order_return_lines rl on rl.return_id = r.id
+          where r.tenant_id = ${this.db.shopId} and r.order_id = any(${ids}::uuid[])
+            and exists (select 1 from public.order_payments p where p.return_id = r.id)
+          group by rl.line_id
+        )
+        select l.order_id, coalesce(l.item_id::text, '') as "itemId", l.name,
+          l.qty - coalesce(b.qty, 0) as qty,
+          (l.line_total::bigint * (l.qty - coalesce(b.qty, 0)) / l.qty)::integer as "lineTotal"
         from public.order_lines l
+        left join back b on b.line_id = l.id
         where l.tenant_id = ${this.db.shopId} and l.order_id = any(${ids}::uuid[])
+          and l.qty > coalesce(b.qty, 0)
         order by l.order_id, l.sort`);
       for (const row of z.array(LineSchema.extend({ order_id: z.string() })).parse(found.rows)) {
         const { order_id: orderId, ...line } = row;
@@ -177,24 +172,21 @@ export class OwnerHomeService {
         else byOrder.set(orderId, [line]);
       }
     }
-    const rows: OrderRead[] = orders.map(({ id, ...o }) => ({
-      ...o,
-      lines: byOrder.get(id) ?? [],
-    }));
-    const live = rows.filter((o) => countsAsSale(saleCheck(o), now));
+    const returned = await this.money.returnedBy(orders.filter((o) => o.returned_amount > 0));
+    const live = orders.filter((o) => countsAsSale(saleCheck(o), now));
     const sales = live
       .filter((o) => {
         const day = manilaDate(o.due_at);
         return day >= since && day <= today;
       })
-      .map(saleOf);
+      .map((o) => saleOf(o, returned.get(o.id) ?? [], byOrder.get(o.id) ?? []));
     const notice = new Set(shop.catalog.items.filter((i) => i.noticeDays > 0).map((i) => i.id));
     const bookings = live
       .filter((o) => !isFinal(o.status) && manilaDate(o.due_at) > today)
       .map((o) => ({
         dueAt: iso(o.due_at),
         total: o.total,
-        needsNotice: o.lines.some((l) => notice.has(l.itemId)),
+        needsNotice: (byOrder.get(o.id) ?? []).some((l) => notice.has(l.itemId)),
       }));
     const items: HomeItem[] = shop.catalog.items.map((i) => ({
       id: i.id,
@@ -222,8 +214,8 @@ export class OwnerHomeService {
         (select count(*) from public.members m where m.tenant_id = ${this.db.shopId}
           and m.erased_at is null
           and (m.joined_at at time zone 'Asia/Manila')::date = ${today}::date)::int as joined,
-        (select coalesce(sum(e.delta), 0) from public.stamp_entries e
-          where e.tenant_id = ${this.db.shopId} and e.kind in ('earned', 'given') and e.delta > 0
+        (select greatest(coalesce(sum(e.delta), 0), 0) from public.stamp_entries e
+          where e.tenant_id = ${this.db.shopId} and e.kind in ('earned', 'given', 'reversed')
             and (e.created_at at time zone 'Asia/Manila')::date = ${today}::date
             and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id))::int as stamps,
         (select count(*) from public.stamp_entries e
@@ -308,29 +300,4 @@ export class OwnerHomeService {
       count: Number(count?.n ?? 0),
     };
   }
-}
-
-function saleCheck(o: OrderRead) {
-  return {
-    status: o.status,
-    paymentStatus: o.payment_status,
-    paymentMethod: o.payment_method,
-    expiresAt: o.status === 'placed' && o.payment_status === 'unpaid' && o.pay_by ? o.pay_by : null,
-  };
-}
-
-function saleOf(o: OrderRead): HomeSale {
-  return {
-    dueAt: iso(o.due_at),
-    total: o.total,
-    type: o.type,
-    method: o.payment_method,
-    pay: homePayState(o.payment_status, o.payment_method),
-    accountId: o.payment_account_id,
-    paidAmount: o.paid_amount,
-    downpayment: o.downpayment,
-    balanceMethod: o.balance_method,
-    member: o.member,
-    lines: o.lines,
-  };
 }

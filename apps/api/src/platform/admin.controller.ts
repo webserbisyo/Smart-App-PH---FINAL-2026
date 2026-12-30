@@ -29,6 +29,7 @@ import {
   SetupQrConfirmInputSchema,
   SetupQrUploadInputSchema,
   RecordPlanPaymentInputSchema,
+  SetShopPlanInputSchema,
   ReviewPlanPaymentInputSchema,
   SetTrackingInputSchema,
   StartSupportInputSchema,
@@ -95,6 +96,8 @@ const NotYetBodySchema = NotYetInputSchema.omit({ shopId: true });
 type NotYetBody = z.infer<typeof NotYetBodySchema>;
 const TestBodySchema = z.object({ isTest: z.boolean() });
 const OfflineBodySchema = z.object({ on: z.boolean() }).strict();
+const PlanBodySchema = SetShopPlanInputSchema.omit({ shopId: true });
+type PlanBody = z.infer<typeof PlanBodySchema>;
 type OfflineBody = z.infer<typeof OfflineBodySchema>;
 type TestBody = z.infer<typeof TestBodySchema>;
 
@@ -311,6 +314,16 @@ export class AdminController {
     @Body({ schema: OfflineBodySchema }) body: OfflineBody,
   ): Promise<AdminShopDetail> {
     return this.admin.setOfflineSales(id, body.on);
+  }
+
+  /** To Pro or back to Starter now, without a payment (T225). */
+  @Put('shops/:id/plan')
+  @Can('platform:admin')
+  setPlan(
+    @Param('id', UUID) id: string,
+    @Body({ schema: PlanBodySchema }) body: PlanBody,
+  ): Promise<AdminShopDetail> {
+    return this.admin.setPlan(id, body.tier);
   }
 
   @Post('shops/:id/payments')

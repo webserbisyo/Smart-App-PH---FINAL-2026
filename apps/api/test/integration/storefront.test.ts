@@ -122,7 +122,7 @@ describe('storefront ordering (phase 5)', () => {
       );
       await db.tx.execute(sql`
         insert into public.opening_hours (tenant_id, weekday, opens, closes)
-        select ${owner.shopId}::uuid, d, '00:00', '23:59' from generate_series(0, 6) d`);
+        select ${owner.shopId}::uuid, d, '00:00', '24:00' from generate_series(0, 6) d`);
     });
     return { ...owner, itemId: item.id, variantId };
   }
@@ -150,6 +150,10 @@ describe('storefront ordering (phase 5)', () => {
     expect(read.catalog.items.map((i) => i.name)).toEqual(['Smash burger']);
     // No way to pay yet: cash at the counter.
     expect(read.storefront.payments.map((p) => p.method)).toEqual(['cash']);
+    // T229: an address the owner hides is not in what a phone reads, so nobody finds it in the page's data.
+    await settings(shop.shopId, sql`address = '12 Rizal St, Calamba', show_address = false`);
+    const hidden = await guest.get(`/s/${shop.slug}`).expect(200);
+    expect(JSON.stringify(hidden.body)).not.toContain('Rizal');
   });
 
   it('quotes on the server and places an order once per tap', async () => {
@@ -318,6 +322,34 @@ describe('storefront ordering (phase 5)', () => {
       .query({ token: `${made.token}x` })
       .expect(410)
       .expect((res) => expect(res.body.code).toBe('preview_expired'));
+    // T229: a hidden address never reaches a phone, not even the preview; the owner's own read keeps it.
+    const contact = {
+      phone: null,
+      messengerUsername: null,
+      facebookUrl: null,
+      googleReviewUrl: null,
+      address: '12 Rizal St, Calamba',
+      pin: null,
+      pickupNote: 'Blue gate beside the bakery',
+    };
+    for (const showAddress of [true, false]) {
+      await owner.agent
+        .put('/owner/settings/shop')
+        .send({ name: 'Home Baker', contact: { ...contact, showAddress } })
+        .expect(200);
+      const draft = PublicShopSchema.parse(
+        (await guest.get(`/s/${owner.slug}/preview`).query({ token: made.token }).expect(200)).body,
+      );
+      expect(draft.storefront.info.contact).toMatchObject({
+        address: showAddress ? contact.address : null,
+        showAddress,
+        pickupNote: contact.pickupNote,
+      });
+      const own = PublicShopSchema.parse(
+        (await owner.agent.get('/owner/storefront').expect(200)).body,
+      );
+      expect(own.storefront.info.contact.address).toBe(contact.address);
+    }
     // Another shop's link with this token is Not found.
     const other = await ownerWithShop(app, 'sf-preview-b');
     await guest.get(`/s/${other.slug}/preview`).query({ token: made.token }).expect(404);

@@ -2,6 +2,9 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
+import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
 import { createClient } from '@supabase/supabase-js';
 import request from 'supertest';
 import {
@@ -9,11 +12,13 @@ import {
   ConfirmUploadResultSchema,
   OwnerItemSchema,
   UploadResultSchema,
+  type Permission,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
+import { Can, NEEDS_PRO_KEY } from '../../src/auth/decorators.js';
 import { configureApp } from '../../src/configure-app.js';
 import { Db } from '../../src/db/db.service.js';
 
@@ -240,7 +245,7 @@ export async function liveShop(
     await db.tx.execute(sql`delete from public.opening_hours where tenant_id = ${id}::uuid`);
     await db.tx.execute(sql`
       insert into public.opening_hours (tenant_id, weekday, opens, closes)
-      select ${id}::uuid, d, '00:00', '23:59' from generate_series(0, 6) d`);
+      select ${id}::uuid, d, '00:00', '24:00' from generate_series(0, 6) d`);
     if (options.gcash) {
       await db.tx.execute(sql`
         insert into public.payment_accounts (tenant_id, method, account_name, account_number, sort)
@@ -248,6 +253,16 @@ export async function liveShop(
     }
   });
   return { ...owner, itemId: item.id, variantId: item.variants[0]?.id ?? '' };
+}
+
+/** Puts a shop on Pro, as a paid Pro month does (T225). */
+export async function putOnPro(app: NestExpressApplication, shopId: string): Promise<void> {
+  const db = app.get(Db);
+  await db.run({ userId: null, shopId: null, role: 'admin' }, async () => {
+    await db.tx.execute(
+      sql`update public.tenants set plan_tier = 'pro', pro_price_monthly = 99900 where id = ${shopId}::uuid`,
+    );
+  });
 }
 
 let phoneSeq = Math.floor(Math.random() * 9_000_000);
@@ -274,4 +289,56 @@ export async function welcomeOn(
   subscription = pushSubscription(),
 ): Promise<void> {
   await agent.post(`/s/${slug}/me/welcome`).send({ subscription, news: true }).expect(200);
+}
+
+export interface ApiRoute {
+  method: string;
+  path: string;
+  permission: Permission | null;
+  needsPro: boolean;
+}
+
+/** Every route of the API, found by Nest itself so a new one is never missed by a sweep. */
+export function apiRoutes(app: NestExpressApplication): ApiRoute[] {
+  const discovery = app.get(DiscoveryService);
+  const scanner = app.get(MetadataScanner);
+  const reflector = app.get(Reflector);
+  const found: ApiRoute[] = [];
+  for (const wrapper of discovery.getControllers()) {
+    const instance: unknown = wrapper.instance;
+    if (typeof instance !== 'object' || instance === null) continue;
+    const base: unknown = Reflect.getMetadata(PATH_METADATA, instance.constructor);
+    const proto: object = Object.getPrototypeOf(instance);
+    for (const name of scanner.getAllMethodNames(proto)) {
+      const handler: unknown = Reflect.get(proto, name);
+      if (typeof handler !== 'function') continue;
+      const sub: unknown = Reflect.getMetadata(PATH_METADATA, handler);
+      const verb: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
+      if (typeof sub !== 'string' || typeof verb !== 'number') continue;
+      const method = RequestMethod[verb];
+      if (!method) continue;
+      const targets = [handler, instance.constructor];
+      found.push({
+        method,
+        path: `/${[base, sub].filter((p) => typeof p === 'string' && p !== '' && p !== '/').join('/')}`,
+        permission: reflector.getAllAndOverride(Can, targets) ?? null,
+        needsPro: reflector.getAllAndOverride<boolean>(NEEDS_PRO_KEY, targets) === true,
+      });
+    }
+  }
+  return found;
+}
+
+/** Calls one route the way its method needs. */
+export function callRoute(
+  agent: Pick<Agent, 'get' | 'delete' | 'put' | 'patch' | 'post'>,
+  method: string,
+  url: string,
+  body: object = {},
+) {
+  if (method === 'GET') return agent.get(url);
+  if (method === 'DELETE') return agent.delete(url);
+  if (method === 'PUT') return agent.put(url).send(body);
+  if (method === 'PATCH') return agent.patch(url).send(body);
+  return agent.post(url).send(body);
 }

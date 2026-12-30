@@ -72,6 +72,9 @@ export const VariantSchema = z.object({
   availability: AvailabilityEnum,
   // "Sold out today" turns back on by itself at this time (the next opening).
   soldOutUntil: IsoDateTimeSchema.nullable(),
+  // How many can still be sold (T235). Left out when the shop does not count this one; below zero when it sold more than
+  // it had. Customers get it only when there are few.
+  left: z.number().int().optional(),
 });
 export type Variant = z.infer<typeof VariantSchema>;
 

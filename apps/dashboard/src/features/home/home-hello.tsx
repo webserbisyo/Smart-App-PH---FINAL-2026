@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { CoffeeIcon, PauseCircleIcon } from 'lucide-react';
 import {
   errorWords,
@@ -43,12 +44,21 @@ export function HomeHello({
   summary: HomeSummary | undefined;
   open: OpenState | null;
 }) {
+  const line = helloLine(summary, open, now);
   return (
-    <div className="flex min-w-0 flex-col md:flex-row md:items-baseline md:justify-between md:gap-4">
+    <div
+      className={cn(
+        'flex min-w-0 flex-col',
+        // The welcome line is a whole sentence: beside the name it cut the name short, so it stays under it.
+        line === W.hello.welcome
+          ? 'gap-1'
+          : 'md:flex-row md:items-baseline md:justify-between md:gap-4',
+      )}
+    >
       <h2 className="truncate text-lg font-extrabold tracking-tight md:text-2xl">
         {W.hello.greeting(manilaParts(now).hour, name)}
       </h2>
-      <p className="text-sm text-muted-foreground tabular-nums">{helloLine(summary, open, now)}</p>
+      <p className="text-sm text-muted-foreground tabular-nums">{line}</p>
     </div>
   );
 }

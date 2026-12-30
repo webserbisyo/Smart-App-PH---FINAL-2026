@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { StaffRole } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type * as schema from './generated/schema.js';
@@ -21,6 +22,8 @@ export interface TxScope {
   role: 'api' | 'admin';
   // Help mode (T91, D8): the founder's open support session, when the request acts as a shop's owner.
   supportSessionId?: string | null;
+  // A person of the team logged in with their PIN (T227); `userId` is null then.
+  staff?: { id: string; role: StaffRole } | null;
 }
 
 interface TxStore {
@@ -74,6 +77,11 @@ export class Db {
   /** The open support session when the request runs in help mode, else null. */
   get helping(): string | null {
     return this.current().scope.supportSessionId ?? null;
+  }
+
+  /** The person of the team this request acts as, or null for a login with an email. */
+  get staff(): { id: string; role: StaffRole } | null {
+    return this.current().scope.staff ?? null;
   }
 
   inTransaction(): boolean {
@@ -131,6 +139,14 @@ export class Db {
     const store = this.current();
     await store.tx.execute(sql`select set_config('app.tenant_id', ${shopId}, true)`);
     store.scope = { ...store.scope, shopId };
+  }
+
+  /** From here on this transaction acts as this person of the team (a PIN login found in the shop, T227). */
+  async useStaff(staff: { id: string; role: StaffRole }): Promise<void> {
+    if (!UUID.test(staff.id)) throw new Error('Scope ids must be uuids.');
+    const store = this.current();
+    await store.tx.execute(sql`select set_config('app.staff_id', ${staff.id}, true)`);
+    store.scope = { ...store.scope, staff };
   }
 
   private current(): TxStore {

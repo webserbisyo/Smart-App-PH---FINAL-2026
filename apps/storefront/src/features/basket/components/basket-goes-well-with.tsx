@@ -5,15 +5,28 @@ import { imageSources, itemPriceLabel, words, type Item } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Hitbox } from '@smartapp/ui/components/hitbox';
 import { ShopImage } from '@smartapp/ui/compositions/shop-image';
+import { cn } from '@smartapp/ui/lib/utils';
 import { useQuickAdd } from '../../menu/use-quick-add';
 
 export interface BasketGoesWellWithProps {
   items: readonly Item[];
   // An item with choices opens over the basket and comes back to it (T127).
   onOpenItem: (itemId: string) => void;
+  // One row high from tablets up, for checkout where the page is about finishing.
+  compact?: boolean | undefined;
+  className?: string | undefined;
 }
 
-export function BasketGoesWellWith({ items, onOpenItem }: BasketGoesWellWithProps) {
+/**
+ * "Goes well with" (T127): photo tiles side by side on a tinted band, so it never reads as more lines of
+ * the order. The "+" sits on the photo, like the menu.
+ */
+export function BasketGoesWellWith({
+  items,
+  onOpenItem,
+  compact = false,
+  className,
+}: BasketGoesWellWithProps) {
   const quickAdd = useQuickAdd();
   if (items.length === 0) return null;
 
@@ -23,59 +36,66 @@ export function BasketGoesWellWith({ items, onOpenItem }: BasketGoesWellWithProp
   };
 
   return (
-    <div className="flex flex-col gap-2 pt-2">
-      <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {words.basket.goesWellWith}
-      </h3>
-      <div className="flex flex-col gap-2">
-        {items.map((item) => {
-          const photo = item.photos[0] ? imageSources(item.photos[0]) : null;
-
-          return (
-            <div
-              key={item.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-card/60 p-2 text-xs"
+    <section
+      aria-label={words.basket.goesWellWith}
+      className={cn('flex flex-col gap-2.5 bg-muted/60', className)}
+    >
+      <h3 className="text-sm font-semibold text-foreground">{words.basket.goesWellWith}</h3>
+      <ul className="grid grid-cols-3 gap-2.5">
+        {items.map((item) => (
+          <li key={item.id} className="relative min-w-0">
+            <button
+              type="button"
+              onClick={() => onOpenItem(item.id)}
+              className={cn(
+                'flex w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden',
+                compact &&
+                  'sm:max-lg:flex-row sm:max-lg:items-center sm:max-lg:gap-2.5 sm:max-lg:pr-9',
+              )}
             >
-              <button
-                type="button"
-                onClick={() => onOpenItem(item.id)}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
-              >
-                <div className="size-10 shrink-0 overflow-hidden rounded-md">
-                  <ShopImage
-                    src={photo}
-                    alt=""
-                    ratio="1:1"
-                    sizes="40px"
-                    fallbackText={item.name}
-                    className="size-10"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-foreground">{item.name}</p>
-                  <p className="text-muted-foreground tabular">{itemPriceLabel(item)}</p>
-                </div>
-              </button>
-
-              <Hitbox
-                size="md"
-                radius="full"
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="outline"
-                    className="size-7 rounded-full border-primary/20 text-primary hover:bg-primary hover:text-primary-foreground"
-                    aria-label={words.storefrontShell.menu.addItem(item.name)}
-                    onClick={() => handleAdd(item)}
-                  >
-                    <PlusIcon className="size-3.5" aria-hidden="true" />
-                  </Button>
-                }
+              <ShopImage
+                src={item.photos[0] ? imageSources(item.photos[0]) : null}
+                alt=""
+                ratio="4:3"
+                sizes="200px"
+                fallbackText={item.name}
+                className={cn('rounded-xl', compact && 'sm:max-lg:w-16 sm:max-lg:shrink-0')}
               />
-            </div>
-          );
-        })}
-      </div>
-    </div>
+              <span className="flex w-full min-w-0 flex-col">
+                <span
+                  className={cn(
+                    'truncate text-xs font-medium text-foreground',
+                    compact && 'sm:max-lg:line-clamp-2 sm:max-lg:whitespace-normal',
+                  )}
+                >
+                  {item.name}
+                </span>
+                <span className="text-xs text-muted-foreground tabular">
+                  {itemPriceLabel(item)}
+                </span>
+              </span>
+            </button>
+            <Hitbox
+              size="lg"
+              radius="full"
+              className={cn(
+                'absolute top-1.5 right-1.5',
+                compact && 'sm:max-lg:top-1/2 sm:max-lg:right-0 sm:max-lg:-translate-y-1/2',
+              )}
+              render={
+                <Button
+                  size="icon-sm"
+                  className="rounded-full shadow-sm"
+                  aria-label={words.storefrontShell.menu.addItem(item.name)}
+                  onClick={() => handleAdd(item)}
+                >
+                  <PlusIcon aria-hidden="true" className="size-4" />
+                </Button>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

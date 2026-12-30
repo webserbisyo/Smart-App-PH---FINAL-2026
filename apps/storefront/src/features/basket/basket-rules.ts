@@ -28,6 +28,8 @@ export function lineProblemMessage(
       return words.shop.lineProblem.sold_out;
     case 'sold_out_today':
       return words.shop.lineProblem.sold_out_today;
+    case 'few_left':
+      return words.shop.lineProblem.few_left(problem.left ?? 1);
     case 'option_missing':
       return words.shop.lineProblem.option_missing;
     case 'option_sold_out':
@@ -66,6 +68,7 @@ export function isFixableProblem(problem: LineProblem): boolean {
     problem.code === 'option_missing' ||
     problem.code === 'variant_missing' ||
     problem.code === 'option_sold_out' ||
+    problem.code === 'few_left' ||
     problem.code === 'price_changed'
   );
 }
@@ -191,6 +194,8 @@ export function closedStateDecision({
 
 export interface StampProgressDecision {
   earns: boolean;
+  // How far this order is from a stamp (0 to 1); null when a bar would say nothing.
+  progress: number | null;
   text: string;
 }
 
@@ -206,6 +211,7 @@ export function stampProgressDecision(
   if (check.earns) {
     return {
       earns: true,
+      progress: 1,
       text: words.basket.earnsStamp,
     };
   }
@@ -213,6 +219,7 @@ export function stampProgressDecision(
   if (check.reason === 'cap_reached') {
     return {
       earns: false,
+      progress: null,
       text: words.basket.capReached(stampCard.rule),
     };
   }
@@ -220,6 +227,7 @@ export function stampProgressDecision(
   const diff = Math.max(0, stampCard.rule.minOrderTotal - subtotal);
   return {
     earns: false,
+    progress: stampCard.rule.minOrderTotal > 0 ? subtotal / stampCard.rule.minOrderTotal : null,
     text: words.basket.spendMoreToEarnStamp(formatPeso(diff)),
   };
 }

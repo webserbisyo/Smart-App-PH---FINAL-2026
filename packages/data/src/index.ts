@@ -1,10 +1,18 @@
 export * from './owner-auth';
+export * from './staff-door';
 export * from './api-client';
 export * from './hooks/auth';
+export * from './hooks/staff-door';
 export * from './device-storage';
 export * from './saved-new-order';
 export * from './adapters/types';
-export { createAdapters, createOwnerAuth, planOf, type AdapterOptions } from './adapters/create';
+export {
+  createAdapters,
+  createOwnerAuth,
+  createStaffDoor,
+  planOf,
+  type AdapterOptions,
+} from './adapters/create';
 export { createShopAdapters, type ShopAdapterOptions } from './adapters/create-shop';
 export {
   DataProvider,
@@ -70,6 +78,15 @@ export {
   type ApiOwnerSettingsOptions,
 } from './adapters/api/owner-settings';
 export { createApiOwnerHomeAdapter, type ApiOwnerHomeOptions } from './adapters/api/owner-home';
+export { createApiOwnerBoardAdapter, type ApiOwnerBoardOptions } from './adapters/api/owner-board';
+export { createApiOwnerAsksAdapter, type ApiOwnerAsksOptions } from './adapters/api/owner-asks';
+export {
+  createApiOwnerDrawersAdapter,
+  type ApiOwnerDrawersOptions,
+} from './adapters/api/owner-drawers';
+export { createApiOwnerStockAdapter, type ApiOwnerStockOptions } from './adapters/api/owner-stock';
+export { createApiOwnerSalesAdapter, type ApiOwnerSalesOptions } from './adapters/api/owner-sales';
+export { createApiOwnerTeamAdapter, type ApiOwnerTeamOptions } from './adapters/api/owner-team';
 export {
   createApiOwnerEditorAdapter,
   type ApiOwnerEditorOptions,
@@ -83,6 +100,12 @@ export * from './hooks/owner-offline/index';
 export * from './hooks/owner-news/index';
 export * from './hooks/owner-settings/index';
 export * from './hooks/owner-home/index';
+export * from './hooks/owner-asks/index';
+export * from './hooks/owner-drawers/index';
+export * from './hooks/owner-stock/index';
+export * from './hooks/owner-sales/index';
+export * from './hooks/owner-team/index';
+export * from './hooks/owner-board/index';
 export * from './hooks/owner-editor/index';
 export * from './hooks/onboarding/index';
 export * from './hooks/platform/index';

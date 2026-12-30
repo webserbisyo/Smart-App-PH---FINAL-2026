@@ -175,7 +175,7 @@ export function ItemSheetGroups({
                           <CheckboxGroupItem
                             value={option.id}
                             disabled={isDisabled}
-                            className="flex size-5 items-center justify-center rounded-md"
+                            className="flex size-5 items-center justify-center rounded-sm"
                           >
                             <span className="font-medium text-foreground">{option.name}</span>
                             <span className="ml-auto text-xs font-semibold whitespace-nowrap text-muted-foreground">

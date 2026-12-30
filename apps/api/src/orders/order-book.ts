@@ -3,19 +3,29 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   manilaDate,
   pickupCode,
+  prizeLine,
   type BasketLine,
   type PublicShop,
+  type OwnerQuote,
   type Quote,
+  type QuoteLine,
   type QuoteProblem,
   type ErrorCode,
   type ScheduleBookingsInput,
+  type Tick,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { orderLineOptions, orderLines } from '../db/generated/schema.js';
+import { costNow } from './line-cost.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Items in one order for everybody, so two orders for the same items never wait for each other in a circle. */
+function inOrder(perItem: ReadonlyMap<string, number>): [string, number][] {
+  return [...perItem].sort(([a], [b]) => a.localeCompare(b));
+}
 
 /** An order's receipt link: 24 random URL-safe characters (the column takes 16 to 64). */
 export function newToken(): string {
@@ -49,7 +59,9 @@ export function failOnQuote(q: Quote, slotCode: ErrorCode = 'slot_unavailable'):
         ? 'out_of_stock'
         : code === 'item_missing' || code === 'variant_missing'
           ? 'item_unavailable'
-          : 'invalid_options',
+          : code === 'few_left'
+            ? 'few_left'
+            : 'invalid_options',
       409,
     );
   }
@@ -128,7 +140,7 @@ export class OrderBook {
   ): Promise<void> {
     const perItem = new Map<string, number>();
     for (const l of lines) perItem.set(l.itemId, (perItem.get(l.itemId) ?? 0) + l.qty);
-    for (const [itemId, qty] of perItem) {
+    for (const [itemId, qty] of inOrder(perItem)) {
       if (qty <= 0 || !uuidOrNull(itemId)) continue;
       const result = await this.db.tx.execute<{ ok: boolean }>(
         sql`select private.take_daily_count(${itemId}::uuid, ${day}::date, ${qty}) as ok`,
@@ -150,7 +162,7 @@ export class OrderBook {
     const perItem = new Map<string, number>();
     for (const l of lines) perItem.set(l.itemId, (perItem.get(l.itemId) ?? 0) + l.qty);
     let over = false;
-    for (const [itemId, qty] of perItem) {
+    for (const [itemId, qty] of inOrder(perItem)) {
       if (qty <= 0 || !uuidOrNull(itemId)) continue;
       const result = await this.db.tx.execute<{ ok: boolean }>(
         sql`select private.take_daily_count(${itemId}::uuid, ${day}::date, ${qty}) as ok`,
@@ -167,7 +179,7 @@ export class OrderBook {
   ): Promise<void> {
     const perItem = new Map<string, number>();
     for (const l of lines) perItem.set(l.itemId, (perItem.get(l.itemId) ?? 0) + l.qty);
-    for (const [itemId, qty] of perItem) {
+    for (const [itemId, qty] of inOrder(perItem)) {
       if (qty <= 0 || !uuidOrNull(itemId)) continue;
       await this.db.tx.execute(
         sql`select private.give_back_daily_count(${itemId}::uuid, ${day}::date, ${qty})`,
@@ -175,14 +187,28 @@ export class OrderBook {
     }
   }
 
-  /** Writes an order's lines and add-ons with the names and prices of this moment (history, not a copy). */
-  async writeLines(orderId: string, shop: PublicShop, q: Quote): Promise<void> {
+  /**
+   * Writes an order's lines and add-ons with the names and prices of this moment (history, not a copy). An edit
+   * hands over the kitchen's ticks to keep (T228).
+   */
+  async writeLines(
+    orderId: string,
+    shop: PublicShop,
+    q: Pick<OwnerQuote, 'lines' | 'discount'> & { given?: number },
+    ticks: ReadonlyMap<QuoteLine, Tick> = new Map(),
+  ): Promise<void> {
     const shopId = this.db.shopId;
     const options = new Map(
       shop.catalog.optionGroups.flatMap((g) => g.options).map((o) => [o.id, o]),
     );
+    const prize = prizeLine(
+      q.lines.filter((l) => l.problems.length === 0),
+      q.discount - (q.given ?? 0),
+      shop.storefront.stampCard.reward,
+    );
     for (const [sort, line] of q.lines.entries()) {
       if (line.problems.length > 0) continue;
+      const made = ticks.get(line);
       const [written] = await this.db.tx
         .insert(orderLines)
         .values({
@@ -196,7 +222,12 @@ export class OrderBook {
           qty: line.qty,
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
+          unitCost: costNow(shopId, line.variantId),
+          // The discount is this line's price, so money back for the others is never too little (T230).
+          isReward: line === prize,
           sort,
+          madeAt: made?.at ?? null,
+          madeByStaff: made?.by ?? null,
         })
         .returning({ id: orderLines.id });
       if (!written) throw new ApiFailure('unknown', 500);

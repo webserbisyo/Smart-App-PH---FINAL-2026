@@ -81,7 +81,7 @@ export function WeekRing({ pulse }: { pulse: MembersPulse }) {
           {W.week.title}
         </h2>
         <p className="text-sm text-muted-foreground tabular-nums">
-          {pulse.stampsBefore > 0 ? W.week.of(pulse.stampsBefore) : W.week.firstWeek}
+          {pulse.stampsBefore > 0 ? W.week.of(pulse.stampsBefore, pulse.stamps) : W.week.firstWeek}
         </p>
         {pulse.stampsBefore > 0 ? (
           <p

@@ -279,6 +279,23 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [ ] 6. The storefront installs on Android and iPhone, opens the saved copy, shows an offline page
 - [ ] 7. Lighthouse mobile 90+ on home and menu; at most 300 KB JS per page; CLS under 0.1 (T14 Lighthouse table filled)
 - [ ] 8. A privacy page per shop is linked from checkout, account and the footer; marketing opt-ins unticked
+- [x] Outside tap closes every dialog, even one opened from another; no strip kept free for scrollbars; a fade above a sheet's Save; page tabs keep the open one in the middle (T219, 2026-12-27)
+- [x] Shop app basket and checkout: tidy lines, the stamp line on top, Goes well with as photos, one tap on Walk-in or Pickup, order beside the steps on a laptop (T220, 2026-12-27)
+- [x] Menu › Add-ons and Variants: one page design with number tiles, item photos, a preview to tap, ready-made sets and Undo; ready-made categories for a new shop (T221, 2026-12-27)
+- [x] New order cart with bigger photos; Orders calendar: Show less, + on every part of a day, Schedule on the Day view, one loading shape (T222, 2026-12-27)
+- [x] Start pages for a new shop: Home, Orders, Messages, Members, Insights, Items and New order show three steps beside an example; setup checklist with icons and Do this next (T223, 2026-12-27)
+- [x] The API waits for its migration before it takes requests (T224, 2026-12-27)
+- [x] Pro 1: Starter and Pro. Which plan a shop is on, Move to Pro with unused Starter days taken off, Go back to Starter, and the same in Super Admin for a pilot shop (T225, migration `20261228100000_plan_tier.sql`, 2026-12-27)
+- [x] T226 Pro step 2: payments and the activity log. Every amount on an order is its own row (all shops), Team › Activity shows who did what (Pro), one migration (needs a yes)
+- [x] T227 Pro step 3: staff logins. Up to 5 people with a face, a job and a 4-number PIN on a shared tablet or their own phone; a money limit for cashiers; Activity with a name on every line; one migration (needs a yes)
+- [x] T228 Pro step 4: the Kitchen screen (Packing in a retail shop) with its own login. Only what to make, ticks, Start and Mark ready, what ran out, a sound for each new order; cashiers may say what ran out too; one migration (needs a yes)
+- [x] T229 Settings "Customers see" previews draw the shop's own parts, so they always match the shop: Shop, Hours, Ordering, Delivery and Payments. A hidden address stays on the server, and pickup receipts show the pickup note (no migration)
+- [x] T230 Pro step 5a: a yes for big money. Give money back for items of a finished order, a cashier's question over their limit, the answer on the owner's or a manager's phone or by PIN, Give it back later, all in Activity and on the receipt; one migration (needs a yes)
+- [x] T231 Pro step 5b: discounts at the counter. Senior and PWD (20% off the card holder's own share, name and card number kept), pesos off with a reason and the same limit as money back, in New order and on an open order, on receipts, in Activity and in the owner's download; one migration (needs a yes)
+- [x] T232 Pro step 6: the cash drawer. My drawer (count at the start by tapping bills, take cash out or put it in, count and close, take over), Team › Drawers for the owner and managers with how each one adds up, a row on Home when one was off, lines in Activity; one migration (needs a yes)
+- [x] T233 Pro step 7: the Sales page. Overview, Items, Team and Money for any days of the last year, what each item costs and what is left, a goal for the week, who sold what, an Excel file for the bookkeeper, and Your team today and the goal on Home; one migration (needs a yes)
+- [x] T234 Pro step 8: the shop's own receipt and the Bluetooth printer. Settings › Receipt (logo, address, who served, stamp card, QR, last line, with the paper beside it), a receipt that prints by itself after a sale, order tickets straight to the printer, and a receipt picture for an iPhone; one migration (needs a yes). Still to do: one real 58 mm and one real 80 mm printer
+- [x] T235 Pro step 9: stock counts. Menu › Stock (how many are left, how long they last, what to buy), sold out by itself at zero, "Only 3 left" for customers, the count at the counter, the kitchen and the order window; one migration, two tables (needs a yes)
 
 ### 5.3 First paying shop
 

@@ -72,6 +72,12 @@ export const ErrorCode = [
   'slug_invalid',
   'already_has_shop',
   'not_allowed',
+  // Starter and Pro (T225): a payment is still being checked, the bill or plan moved on, and (Super Admin) a
+  // payment whose days a later move to Pro already used.
+  'plan_needed',
+  'plan_payment_waiting',
+  'plan_changed',
+  'plan_void_newer',
   // Settings, storage and plan (owner)
   'storage_full',
   'file_not_image',
@@ -120,6 +126,26 @@ export const ErrorCode = [
   // A member changing their own mobile or PIN (T217)
   'pin_wrong',
   'confirm_needed',
+  // Staff logins (T227)
+  'staff_limit',
+  'person_name_taken',
+  'person_changed',
+  'staff_pin_wrong',
+  'staff_waiting',
+  'staff_pin_blocked',
+  'device_unlinked',
+  'link_ended',
+  'over_limit',
+  'email_login_needed',
+  // A yes for big money (T230)
+  'ask_waiting',
+  'ask_ended',
+  // The cash drawer (T232)
+  'drawer_open',
+  'drawer_closed',
+  // Stock counts (T235)
+  'few_left',
+  'count_changed',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

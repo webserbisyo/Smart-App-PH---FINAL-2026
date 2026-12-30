@@ -93,6 +93,13 @@ function StampTile({
   );
 }
 
+// Rows that come out even for the usual cards (6, 8, 10, 12), so no half-empty last row.
+function gridColumns(needed: number): string {
+  if (needed % 6 === 0) return 'grid-cols-6';
+  if (needed === 4 || needed === 7 || needed === 8 || needed === 16) return 'grid-cols-4';
+  return 'grid-cols-5';
+}
+
 /**
  * The stamp card (composition C2): title, prize photo, the grid of stamps on a grid pattern (c-frame-1
  * look), and one action. Ready: Magic UI shine border and shiny text.
@@ -151,7 +158,7 @@ export function StampCard(props: StampCardProps) {
       <div
         role="img"
         aria-label={progressLabel}
-        className="mt-4 grid grid-cols-5 justify-items-center gap-2"
+        className={cn('mt-4 grid justify-items-center gap-2', gridColumns(needed))}
       >
         {Array.from({ length: needed }, (_, index) =>
           index === props.pressIndex ? (

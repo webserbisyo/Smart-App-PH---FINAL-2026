@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isPushArrived } from '@smartapp/core';
+import { ownerBoardQk } from '../owner-board/qk';
 import { ownerHomeQk } from '../owner-home/qk';
 import { ownerOrdersQk } from '../owner-orders/qk';
 import { qk } from '../storefront/qk';
@@ -25,6 +26,7 @@ export function useOwnerLiveRefresh(): void {
   const refresh = useCallback(() => {
     void client.invalidateQueries({ queryKey: ownerOrdersQk.all });
     void client.invalidateQueries({ queryKey: ownerHomeQk.all });
+    void client.invalidateQueries({ queryKey: ownerBoardQk.all });
   }, [client]);
   usePushArrived(refresh);
 }

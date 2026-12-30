@@ -111,7 +111,12 @@ function RecordForm({
   const save = () =>
     action
       .run(async () => {
-        await record.mutateAsync({ orderId: order.id, method, amount });
+        await record.mutateAsync({
+          orderId: order.id,
+          method,
+          amount,
+          paidSoFar: order.paidAmount,
+        });
         notify({ title: R.saved(formatPeso(amount)), tone: 'success' });
         onDone();
       })

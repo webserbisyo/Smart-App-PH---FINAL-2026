@@ -1,9 +1,12 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { catalogWords } from '@smartapp/core';
+import { catalogWords, stockWords } from '@smartapp/core';
 import type { NavItem } from '@smartapp/ui/lib/nav';
+import { mayOpen } from '@/app/job-pages';
+import { jobOf, useStaff } from '@/app/me';
 import { usePathTabs, type PathTab } from '@/app/tabs';
+import { useIsPro } from '@/app/use-is-pro';
 
 const CATALOG_TABS: readonly PathTab[] = [
   { id: 'items', label: catalogWords.tabItems, to: '/catalog' },
@@ -11,9 +14,17 @@ const CATALOG_TABS: readonly PathTab[] = [
   { id: 'add-ons', label: catalogWords.tabAddOns, to: '/catalog/add-ons' },
   { id: 'variants', label: catalogWords.tabVariants, to: '/catalog/variants' },
 ];
+// Stock counts are part of Pro (T235).
+const PRO_TABS: readonly PathTab[] = [
+  ...CATALOG_TABS,
+  { id: 'stock', label: stockWords.tab, to: '/catalog/stock' },
+];
 
+/** Only the pages this shop and this job have: a manager's Menu is the Stock page alone. */
 export function useCatalogTabs(): NavItem[] {
-  return usePathTabs(CATALOG_TABS);
+  const { pro } = useIsPro();
+  const job = jobOf(useStaff());
+  return usePathTabs((pro ? PRO_TABS : CATALOG_TABS).filter((t) => mayOpen(job, t.to)));
 }
 
 // The Items list keeps its search, group, filter and open item in the address

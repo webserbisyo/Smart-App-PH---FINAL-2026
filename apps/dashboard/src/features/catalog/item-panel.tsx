@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { PencilIcon, RotateCcwIcon, XIcon } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { PackageXIcon, PencilIcon, RotateCcwIcon, XIcon } from 'lucide-react';
 import {
   catalogWords,
   formatPeso,
@@ -7,6 +8,8 @@ import {
   type Category,
   type OptionGroup,
   type OwnerItem,
+  stockSellWords,
+  stockWords,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
@@ -15,7 +18,8 @@ import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { CategoryMark } from '@/app/catalog/category-mark';
-import { isItemSoldOut } from '@/app/catalog/sold-out';
+import { isItemSoldOut, isOutByCount, isSizeOut } from '@/app/catalog/sold-out';
+import { Notice } from '@/app/notice';
 import { CatalogPhoto } from './catalog-photo.js';
 import type { ItemActions } from './components/item-actions.js';
 import { ItemMenu } from './components/item-menu.js';
@@ -126,7 +130,11 @@ function PanelBody({
     .map((id) => items.find((i) => i.id === id)?.name)
     .filter((name) => name !== undefined);
   const category = categories.find((c) => c.id === item.categoryId);
+  const outByCount = isOutByCount(item);
+  const counted = item.variants.flatMap((v) => (v.left === undefined ? [] : [v.left]));
+  const inStock = counted.reduce((n, left) => n + Math.max(0, left), 0);
   const facts = [
+    [stockWords.tab, counted.length === 0 ? undefined : stockSellWords.left(inStock)],
     [W.sectionAddOns, addOns.join(', ')],
     [W.goesWith, pairs.join(', ')],
     [W.dailyLimitFact, item.dailyLimit === null ? undefined : String(item.dailyLimit)],
@@ -152,14 +160,36 @@ function PanelBody({
 
       {item.status === 'archived' ? null : (
         <div className="flex flex-col">
-          <SwitchRow
-            title={W.availableToday}
-            hint={soldOut ? (today ? W.backTomorrowHint : W.backByHandHint) : W.availableTodayHint}
-            checked={!soldOut}
-            disabled={!online}
-            onChange={(on) => actions.setAvailability(item, on ? 'available' : 'sold_out_today')}
-          />
-          {soldOut ? (
+          {outByCount ? (
+            <Notice
+              tone="warning"
+              icon={<PackageXIcon />}
+              className="mb-2"
+              action={
+                <Button
+                  variant="outline"
+                  className="h-11 font-bold md:h-9"
+                  nativeButton={false}
+                  render={<Link to="/catalog/stock" />}
+                >
+                  {stockWords.openStock}
+                </Button>
+              }
+            >
+              {stockWords.outByCount}
+            </Notice>
+          ) : (
+            <SwitchRow
+              title={W.availableToday}
+              hint={
+                soldOut ? (today ? W.backTomorrowHint : W.backByHandHint) : W.availableTodayHint
+              }
+              checked={!soldOut}
+              disabled={!online}
+              onChange={(on) => actions.setAvailability(item, on ? 'available' : 'sold_out_today')}
+            />
+          )}
+          {soldOut && !outByCount ? (
             <ToggleGroup
               value={[today ? 'sold_out_today' : 'sold_out']}
               onValueChange={(next) => {
@@ -222,13 +252,20 @@ function PanelBody({
 /** One choice reads as a price list; two or more as their options, since every pair has its own price. */
 function Prices({ item, onEdit }: { item: OwnerItem; onEdit: () => void }) {
   const [axis] = item.axes;
-  const rows: { key: string; label: string; value: string; off: boolean }[] =
+  const rows: {
+    key: string;
+    label: string;
+    value: string;
+    off: boolean;
+    left?: number | undefined;
+  }[] =
     item.axes.length === 1
       ? item.variants.map((v) => ({
           key: v.id,
           label: v.values[0] ?? '',
           value: formatPeso(v.price),
-          off: v.availability !== 'available',
+          off: isSizeOut(v),
+          left: v.left,
         }))
       : [
           { key: 'price', label: W.priceRow, value: itemPriceRange(item), off: false },
@@ -257,6 +294,10 @@ function Prices({ item, onEdit }: { item: OwnerItem; onEdit: () => void }) {
               {row.off ? (
                 <span className="ml-2 text-xs font-semibold text-destructive-text">
                   {W.soldOutBadge}
+                </span>
+              ) : row.left !== undefined ? (
+                <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
+                  {stockSellWords.left(row.left)}
                 </span>
               ) : null}
             </dt>

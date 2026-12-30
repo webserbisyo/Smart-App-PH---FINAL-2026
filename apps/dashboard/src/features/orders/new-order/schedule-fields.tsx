@@ -25,6 +25,7 @@ import { SlotTimeColumns, columnSlotsFromChips } from '@smartapp/ui/compositions
 import { cn } from 'cn';
 import { dayChipLabel, dayLong, whenLong } from '@/app/orders/calendar-days';
 import { PesoInput } from '@/app/peso-input';
+import { clockOf } from '../calendar-facts.js';
 import { ADDRESS_MAX, partValid, type Draft } from './draft.js';
 
 const W = newOrderWords;
@@ -59,6 +60,7 @@ export function WhenPicker({
   loading,
   today,
   startDay,
+  startFrom,
 }: {
   draft: Draft;
   onChange: (patch: Partial<Draft>) => void;
@@ -67,6 +69,7 @@ export function WhenPicker({
   today: string;
   // "+ Schedule" on a Calendar day (T190): the sheet opens on that day.
   startDay?: string | undefined;
+  startFrom?: number | undefined;
 }) {
   // Opens only on a tap; a day from the Calendar is already picked inside.
   const [open, setOpen] = React.useState(false);
@@ -132,6 +135,7 @@ export function WhenPicker({
         loading={loading}
         today={today}
         startDay={startDay}
+        startFrom={startFrom}
       />
     </div>
   );
@@ -146,6 +150,7 @@ function WhenSheet({
   loading,
   today,
   startDay,
+  startFrom,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -155,10 +160,17 @@ function WhenSheet({
   loading: boolean;
   today: string;
   startDay: string | undefined;
+  startFrom: number | undefined;
 }) {
   const days = schedule?.days ?? [];
   const pickable = (state: Schedule['days'][number]['state']) =>
     state === 'open' || (draft.override && state !== 'closed' && state !== 'no_times');
+  // The + of the Calendar's afternoon suggests the first free time of that afternoon.
+  const firstFree = (): string | null => {
+    if (startFrom === undefined) return null;
+    const slots = days.find((d) => d.date === startDay)?.slots ?? [];
+    return slots.find((s) => s.state !== 'full' && clockOf(s.at) >= startFrom)?.at ?? null;
+  };
   // What the sheet holds until Use; the order changes only then.
   const [day, setDay] = React.useState<string | null>(
     draft.scheduledAt ? manilaDate(draft.scheduledAt) : (startDay ?? null),
@@ -169,7 +181,7 @@ function WhenSheet({
     setWasOpen(open);
     if (open) {
       setDay(draft.scheduledAt ? manilaDate(draft.scheduledAt) : (day ?? startDay ?? null));
-      setAt(draft.scheduledAt);
+      setAt(draft.scheduledAt ?? firstFree());
     }
   }
   const shownDay = day ?? days.find((d) => pickable(d.state))?.date ?? null;

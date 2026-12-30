@@ -4,6 +4,7 @@ import {
   BellIcon,
   ChevronRightIcon,
   ExternalLinkIcon,
+  IdCardIcon,
   LayoutDashboardIcon,
   LogOutIcon,
   MoonIcon,
@@ -13,7 +14,7 @@ import {
   SmartphoneIcon,
   UserIcon,
 } from 'lucide-react';
-import { adminWords, ownerAppWords, shopMenuWords, vocab, words } from '@smartapp/core';
+import { adminWords, boardNames, ownerAppWords, shopMenuWords, vocab, words } from '@smartapp/core';
 import { useOwnerItems, useOwnerProfile, useStorefrontDraft } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import {
@@ -36,6 +37,8 @@ import { useShareShop } from '@/app/shell/share-shop';
 import { ShopMark, ShopStatusLine } from '@/app/shell/shop-status';
 import { useShop } from '@/app/shop';
 import { storefrontUrl } from '@/app/shop-link';
+import { JOB_ICONS } from '@/app/team/job-look';
+import { useIsPro } from '@/app/use-is-pro';
 
 const W = shopMenuWords;
 
@@ -125,11 +128,13 @@ export function YourShopScreen() {
   const sound = useToggleSound();
   const installGuide = useInstallGuide();
   const { claims } = useRouteContext({ from: '/shell' });
+  const { pro } = useIsPro();
   const ownerName = useOwnerProfile().data?.name ?? claims.fullName ?? claims.email;
   const items = (useOwnerItems().data ?? []).filter((i) => i.status !== 'archived');
   const hasDraft = (useStorefrontDraft().data?.savedAt ?? null) !== null;
   const shopVocab = vocab(shop.kind);
   const CatalogIcon = CATALOG_ICONS[shopVocab.catalogIcon];
+  const BoardIcon = JOB_ICONS[shop.kind].kitchen;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-3 p-4 md:p-6">
@@ -170,6 +175,22 @@ export function YourShopScreen() {
             items.length > 0 ? W.items(items.length, items.filter(isItemSoldOut).length) : undefined
           }
         />
+        {pro ? (
+          <LinkRow
+            link={<Link to="/team" preload="intent" />}
+            icon={<IdCardIcon />}
+            title={words.nav.team}
+            line={W.teamLine}
+          />
+        ) : null}
+        {pro ? (
+          <LinkRow
+            link={<Link to="/kitchen" preload="intent" />}
+            icon={<BoardIcon />}
+            title={boardNames[shop.kind].screen}
+            line={W.boardLine[shop.kind]}
+          />
+        ) : null}
         <LinkRow
           link={<Link to="/editor" preload="intent" />}
           icon={<RocketIcon />}

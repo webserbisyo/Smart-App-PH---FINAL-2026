@@ -34,7 +34,9 @@ export class MemberCardsController {
     return this.cards.saveSettings(body);
   }
 
+  // The counter adds a member too (T227); everything else here is the owner's.
   @Post('members')
+  @Can('members:serve')
   @HttpCode(200)
   addMember(@Body({ schema: AddMemberInputSchema }) body: AddMemberInput): Promise<StarterPin> {
     return this.cards.add(body);

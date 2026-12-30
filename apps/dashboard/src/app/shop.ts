@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import { redirect } from '@tanstack/react-router';
-import { DEMO_SHOPS, words, type ShopKind } from '@smartapp/core';
+import { DEMO_SHOPS, words, type MyShop, type PlanTier, type ShopKind } from '@smartapp/core';
 import { setMockOwnerSlug, type UserClaims } from '@smartapp/data';
 import { adapters, realShops } from './data.js';
 import { clearSupport, currentSupport } from './support.js';
@@ -11,6 +11,8 @@ export interface CurrentShop {
   name: string;
   kind: ShopKind;
   initials: string;
+  // The plan when the dashboard opened; useIsPro has the newest.
+  plan: PlanTier;
 }
 
 function makeInitials(name: string): string {
@@ -21,11 +23,21 @@ function makeInitials(name: string): string {
   return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }
 
-function shopOf(slug: string, name: string, kind: ShopKind): CurrentShop {
+/** The shop's name and letters from a team device's answer, for its lock screen (T227). */
+export function shopFace({ slug, name, kind, plan }: MyShop): CurrentShop {
+  return { slug, name, kind, plan, initials: makeInitials(name) };
+}
+
+function shopOf(
+  slug: string,
+  name: string,
+  kind: ShopKind,
+  plan: PlanTier = 'starter',
+): CurrentShop {
   // Areas still on sample data follow a sample shop; a real shop's own slug changes nothing there.
   if (DEMO_SHOPS.some((shop) => shop.slug === slug)) setMockOwnerSlug(slug);
   if (slug) warmPreview(slug);
-  return { slug, name, kind, initials: makeInitials(name) };
+  return { slug, name, kind, plan, initials: makeInitials(name) };
 }
 
 function sampleShop(slug0: string | undefined): CurrentShop {
@@ -43,6 +55,11 @@ export function shopFromCopy(slug: string, name: string, kind: ShopKind): Curren
   return shopOf(slug, name, kind);
 }
 
+/** The shop a team device belongs to (T227): it comes with the staff login's answer. */
+export function shopOfDoor({ slug, name, kind, plan }: MyShop): CurrentShop {
+  return shopOf(slug, name, kind, plan);
+}
+
 export async function resolveShop(claims: UserClaims): Promise<CurrentShop> {
   const helping = claims.isAdmin ? currentSupport() : null;
   if (helping && realShops) {
@@ -52,17 +69,22 @@ export async function resolveShop(claims: UserClaims): Promise<CurrentShop> {
       clearSupport();
       throw redirect({ to: '/admin' });
     }
-    return shopOf(helped.slug, helped.name, helped.kind);
+    return shopOf(helped.slug, helped.name, helped.kind, helped.plan);
   }
   if (helping || claims.demoShop || !realShops) {
     return sampleShop(helping?.slug ?? claims.demoShop);
   }
   const mine = await adapters.onboarding.getMyShop();
   if (!mine) throw redirect({ to: '/signup' });
-  return shopOf(mine.slug, mine.name, mine.kind);
+  return shopOf(mine.slug, mine.name, mine.kind, mine.plan);
 }
 
 export const ShopContext = createContext<CurrentShop | null>(null);
+
+/** The words and icons of this kind of shop. Outside a shop (the lock screen while it loads, /kit) it is food. */
+export function useShopKind(): ShopKind {
+  return useContext(ShopContext)?.kind ?? 'food';
+}
 
 export function useShop(): CurrentShop {
   const shop = useContext(ShopContext);

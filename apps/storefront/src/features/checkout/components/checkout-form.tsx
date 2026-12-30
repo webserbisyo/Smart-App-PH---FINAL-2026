@@ -12,6 +12,7 @@ import {
   lineIdentity,
   normalisePhPhone,
   quickAddLine,
+  resolvePaymentOptions,
   rewardState,
   variantAvailability,
   words,
@@ -39,7 +40,6 @@ import { Alert, AlertDescription } from '@smartapp/ui/components/reui/alert';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { AlertTriangleIcon } from 'lucide-react';
-import { formatManilaDateTime } from '../../receipt/receipt-rules';
 import { useBasketView, type BasketRow } from '../../basket/components/use-basket-view';
 import { removeRowsWithUndo } from '../../basket/remove-lines';
 import { closeAddedToast } from '../../menu/use-added-toast';
@@ -53,7 +53,6 @@ import {
   type WhoDetails,
   type WhoField,
   generateClientKey,
-  resolvePaymentOptions,
 } from '../checkout-rules';
 import { CheckoutExtras } from './checkout-extras';
 import { CheckoutHow } from './checkout-how';
@@ -93,13 +92,12 @@ const STOCK_CODES: ReadonlySet<string> = new Set([
   'out_of_stock',
   'item_unavailable',
   'invalid_options',
+  'few_left',
 ]);
 
 // The printer's slip takes 1.6 s to feed out (decision R32); the receipt opens once it has, or at
 // once on Skip or under reduced motion.
 const PRINT_MS = 1600;
-// The slip shows the first few lines and "+ N more".
-const SLIP_LINES = 4;
 
 function DrawnCheck() {
   return (
@@ -136,7 +134,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
 
   const isOnline = useOnline();
   const basket = useBasket(slug);
-  const { choice, address } = useLocationChoice(slug);
+  const { choice, address, save: saveLocation } = useLocationChoice(slug);
   const { draft } = useCheckoutDraft(slug);
   const { data: member, isPending: accountPending } = useMyAccount(slug);
   const saveAddress = useSaveAddress(slug);
@@ -681,13 +679,26 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     { exclude: basketItemIds, limit: 3 },
   );
 
+  // The item that needs the most notice, so picking Pickup asks for its day (T220).
+  const noticeItem = catalog.items
+    .filter((i) => basketItemIds.has(i.id) && i.noticeDays > 0)
+    .reduce<{ name: string; noticeDays: number } | null>(
+      (most, i) => (most && most.noticeDays >= i.noticeDays ? most : i),
+      null,
+    );
+
   // The jam names what sold out and removes it in one tap, back to checkout with the new total (T127).
+  const goneRows = flaggedRows.filter((r) => !r.fit);
   const jamFix =
     stockJam && flaggedRows.length > 0
       ? {
-          label: orderFlowWords.removeSoldOut(flaggedRows.length),
+          label:
+            goneRows.length > 0
+              ? orderFlowWords.removeSoldOut(goneRows.length)
+              : orderFlowWords.takeLeft,
           onClick: () => {
-            removeRowsWithUndo(basket, flaggedRows);
+            removeRowsWithUndo(basket, goneRows);
+            for (const r of flaggedRows) if (r.fit) basket.setQty(r.identity, r.fit);
             setStockJam(false);
             setPrinter(null);
           },
@@ -695,31 +706,12 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       : null;
   const jamError =
     stockJam && flaggedRows.length > 0
-      ? orderFlowWords.soldOutHint(flaggedRows.map((r) => r.name).join(', '))
+      ? goneRows.length > 0
+        ? orderFlowWords.soldOutHint(goneRows.map((r) => r.name).join(', '))
+        : orderFlowWords.fewHint(flaggedRows.map((r) => r.name).join(', '))
       : submitError;
 
-  const slipLines = quoteLines.map((line) => ({
-    key: line.identity,
-    name: `${line.qty}x ${line.name}`,
-    price: formatPeso(line.lineTotal),
-  }));
-  const slip: PrinterSlip = {
-    storeName: sf.info.name,
-    date: formatManilaDateTime(now),
-    items:
-      slipLines.length > SLIP_LINES
-        ? [
-            ...slipLines.slice(0, SLIP_LINES - 1),
-            {
-              key: 'more',
-              name: words.checkout.printer.more(slipLines.length - SLIP_LINES + 1),
-              price: '',
-            },
-          ]
-        : slipLines,
-    subtotal: formatPeso(subtotal),
-    total: formatPeso(total),
-  };
+  const slip: PrinterSlip = { storeName: sf.info.name, now, lines: quoteLines, subtotal, total };
 
   const busy = placeOrder.isPending || placedOk;
   // Every reason with a place to go keeps the button tappable (T173); only sending, offline, a paused
@@ -743,7 +735,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-160 flex-col gap-4 pt-2 pb-40">
+    <div className="mx-auto flex w-full max-w-160 flex-col gap-4 pt-2 pb-40 lg:grid lg:max-w-5xl lg:grid-cols-5 lg:items-start lg:gap-x-6">
       <CheckoutSummary
         slug={slug}
         lines={quoteLines}
@@ -755,115 +747,121 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
             <BasketGoesWellWith
               items={pairings}
               onOpenItem={(itemId) => openSheet({ itemId, edit: null })}
+              compact
+              className="rounded-3xl px-4 py-4 sm:px-5"
             />
           ) : null
         }
       />
 
-      {flaggedRows.length > 0 ? (
-        <CheckoutFixLines basket={basket} rows={flaggedRows} onEdit={editRow} />
-      ) : null}
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-3 lg:row-start-2">
+        {flaggedRows.length > 0 ? (
+          <CheckoutFixLines basket={basket} rows={flaggedRows} onEdit={editRow} />
+        ) : null}
 
-      <CheckoutHow
-        sf={sf}
-        choice={choice}
-        now={now}
-        rejectedAt={rejected.at}
-        rejectedFull={rejected.full}
-        rejectKey={rejected.key}
-        askKey={askKey}
-        askFocus={askFocus}
-        address={address}
-        onAsk={(focus) => {
-          setAskFocus(focus);
-          setAskKey((k) => k + 1);
-        }}
-      />
+        <CheckoutHow
+          sf={sf}
+          choice={choice}
+          now={now}
+          rejectedAt={rejected.at}
+          rejectedFull={rejected.full}
+          rejectKey={rejected.key}
+          askKey={askKey}
+          askFocus={askFocus}
+          address={address}
+          noticeItem={noticeItem}
+          onPickType={(type) => saveLocation({ type, scheduledAt: null })}
+          onAsk={(focus) => {
+            setAskFocus(focus);
+            setAskKey((k) => k + 1);
+          }}
+        />
 
-      <CheckoutWho
-        slug={slug}
-        member={Boolean(member)}
-        summary={summary}
-        onEdit={() => setEditing(true)}
-        offerLogin={!member && !accountPending && !start.name && !start.phone}
-        name={name}
-        onNameChange={(v) => changeWho('name', v)}
-        phone={phone}
-        onPhoneChange={(v) => changeWho('phone', v)}
-        email={email}
-        onEmailChange={(v) => changeWho('email', v)}
-        onLeave={showWhoError}
-        rememberMe={rememberMe}
-        onRememberMeChange={setRememberMe}
-        keep={
-          member && (keptName || keptPhone || keptEmail) ? (
-            <KeepDetails
-              slug={slug}
-              member={member}
-              name={keptName}
-              contact={Boolean(keptPhone || keptEmail)}
-              placedRef={keepRef}
-            />
-          ) : null
-        }
-        errors={fieldErrors}
-      />
+        <CheckoutWho
+          slug={slug}
+          member={Boolean(member)}
+          summary={summary}
+          onEdit={() => setEditing(true)}
+          offerLogin={!member && !accountPending && !start.name && !start.phone}
+          name={name}
+          onNameChange={(v) => changeWho('name', v)}
+          phone={phone}
+          onPhoneChange={(v) => changeWho('phone', v)}
+          email={email}
+          onEmailChange={(v) => changeWho('email', v)}
+          onLeave={showWhoError}
+          rememberMe={rememberMe}
+          onRememberMeChange={setRememberMe}
+          keep={
+            member && (keptName || keptPhone || keptEmail) ? (
+              <KeepDetails
+                slug={slug}
+                member={member}
+                name={keptName}
+                contact={Boolean(keptPhone || keptEmail)}
+                placedRef={keepRef}
+              />
+            ) : null
+          }
+          errors={fieldErrors}
+        />
 
-      <CheckoutPay
-        sf={sf}
-        options={paymentOptions}
-        selected={selectedOption?.accountId ?? null}
-        onSelect={(option) => {
-          setPaymentMethod(option.method);
-          setPaymentAccountId(option.accountId);
-        }}
-        totalCentavos={total}
-        downpaymentCentavos={downpayment}
-        orderType={orderType}
-      />
+        <CheckoutPay
+          sf={sf}
+          options={paymentOptions}
+          selected={selectedOption?.accountId ?? null}
+          onSelect={(option) => {
+            setPaymentMethod(option.method);
+            setPaymentAccountId(option.accountId);
+          }}
+          totalCentavos={total}
+          downpaymentCentavos={downpayment}
+          orderType={orderType}
+        />
 
-      <CheckoutExtras
-        sf={sf}
-        items={catalog.items}
-        readyReward={readyReward}
-        useReward={useReward}
-        onUseRewardChange={setUseReward}
-        onAddRewardItem={addRewardItem}
-        note={note}
-        onNoteChange={setNote}
-        subtotalCentavos={subtotal}
-        discountCentavos={discount}
-        deliveryFeeCentavos={deliveryFee}
-        totalCentavos={total}
-        downpaymentCentavos={downpayment}
-        orderType={orderType}
-      />
+        <CheckoutExtras
+          sf={sf}
+          items={catalog.items}
+          readyReward={readyReward}
+          useReward={useReward}
+          onUseRewardChange={setUseReward}
+          onAddRewardItem={addRewardItem}
+          note={note}
+          onNoteChange={setNote}
+          subtotalCentavos={subtotal}
+          discountCentavos={discount}
+          deliveryFeeCentavos={deliveryFee}
+          totalCentavos={total}
+          downpaymentCentavos={downpayment}
+          orderType={orderType}
+        />
 
-      {/* A failed price check never passes for "no problems" (T129): it says so, with Try again. */}
-      {quotePayload && quoteQuery.isError && isOnline ? (
-        <Alert variant="destructive" role="alert">
-          <AlertTriangleIcon aria-hidden="true" />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span>{closedShopWords.priceCheckFailed}</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-11 rounded-full px-4"
-              onClick={() => void quoteQuery.refetch()}
-            >
-              {closedShopWords.tryAgain}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+        {/* A failed price check never passes for "no problems" (T129): it says so, with Try again. */}
+        {quotePayload && quoteQuery.isError && isOnline ? (
+          <Alert variant="destructive" role="alert">
+            <AlertTriangleIcon aria-hidden="true" />
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>{closedShopWords.priceCheckFailed}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11 rounded-full px-4"
+                onClick={() => void quoteQuery.refetch()}
+              >
+                {closedShopWords.tryAgain}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {submitError ? (
-        <Alert variant="destructive" role="alert">
-          <AlertTriangleIcon aria-hidden="true" />
-          <AlertDescription>{submitError}</AlertDescription>
-        </Alert>
-      ) : null}
+        {submitError ? (
+          <Alert variant="destructive" role="alert">
+            <AlertTriangleIcon aria-hidden="true" />
+            <AlertDescription>{submitError}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
 
       {printerLoaded ? (
         <OrderPrinter
@@ -897,8 +895,9 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       ) : null}
 
       {/* Fixed bar: the total and Place order (c-button-9 large + c-button-44 states in DiceUI Pending). */}
-      <div className="fixed inset-x-0 bottom-0 z-basket border-t glass pb-safe">
-        <div className="mx-auto flex w-full max-w-160 items-center gap-4 px-4 py-3">
+      {/* The page fades into the bar, so a cut-off step says there is more below. */}
+      <div className="fixed inset-x-0 bottom-0 z-basket border-t glass pb-safe before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-12 before:bg-linear-to-t before:from-background before:to-transparent">
+        <div className="mx-auto flex w-full max-w-160 items-center gap-4 px-4 py-3 lg:max-w-5xl lg:justify-end">
           <div className="flex shrink-0 flex-col">
             <span className="text-xs text-muted-foreground">
               {downpayment === null ? words.checkout.totals.total : words.shop.downpayment.payNow}
@@ -907,7 +906,7 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
               {formatPeso(downpayment ?? total)}
             </span>
           </div>
-          <Pending isPending={placeOrder.isPending} className="min-w-0 flex-1">
+          <Pending isPending={placeOrder.isPending} className="min-w-0 flex-1 lg:max-w-sm">
             <Button
               id="checkout-place-order"
               type="button"

@@ -149,6 +149,11 @@ export const PlanPaymentSchema = z.object({
     .default(null),
   // Why an approved payment was taken back (T134).
   voidReason: z.string().max(120).nullable().default(null),
+  // The plan it pays for, and the paid Starter days taken off a move to Pro, in centavos (T225).
+  tier: PlanTierEnum.default('starter'),
+  credit: CentavosSchema.default(0),
+  // The day it counts on from; null on a payment sent before T225.
+  coversFrom: IsoDateSchema.nullable().default(null),
 });
 export type PlanPayment = z.infer<typeof PlanPaymentSchema>;
 
@@ -187,10 +192,40 @@ export const BillingMessageSchema = z.object({
 });
 export type BillingMessage = z.infer<typeof BillingMessageSchema>;
 
-export const PlanSchema = z.object({
-  // Starter ₱399, Pro ₱999, Business ₱2,999 a month (T136). Only Starter is sold until the others are built.
-  name: PlanTierEnum,
+/** The bill for moving to Pro today (T225): Pro's price less the paid Starter days not used yet. */
+export const PlanMoveSchema = z.object({
+  tier: PlanTierEnum,
   priceMonthly: CentavosSchema,
+  // The Manila day this bill is for; it goes back with the payment, so midnight never changes the amount.
+  asOf: IsoDateSchema,
+  // Paid days not used yet and what they are worth, and free days that stay as days.
+  days: z.number().int().min(0),
+  credit: CentavosSchema,
+  freeDays: z.number().int().min(0),
+  // Empty when the paid days are worth more than 6 months of Pro: the owner messages us.
+  choices: z.array(
+    z.object({ months: PlanMonthsSchema, amount: CentavosSchema, coversUntil: IsoDateSchema }),
+  ),
+});
+export type PlanMove = z.infer<typeof PlanMoveSchema>;
+
+export const PlanNextSchema = z.object({ tier: PlanTierEnum, from: IsoDateSchema });
+export type PlanNext = z.infer<typeof PlanNextSchema>;
+
+export const PlanSchema = z.object({
+  // The plan the shop is on today: Starter ₱399, Pro ₱999, Business ₱2,999 a month (T136, T225).
+  name: PlanTierEnum,
+  // What the next payment pays for, and its monthly price: the plan after the paid days (T225).
+  payFor: PlanTierEnum.default('starter'),
+  priceMonthly: CentavosSchema,
+  // This shop's own monthly prices, for the page that shows both plans.
+  prices: z.object({ starter: CentavosSchema, pro: CentavosSchema }).nullable().default(null),
+  // A planned move back to Starter and its first day, else null.
+  next: PlanNextSchema.nullable().default(null),
+  // True when the owner sees Starter and Pro; Pro is not sold yet, so only test shops and shops already on it.
+  proOpen: z.boolean().default(false),
+  // The bill for moving up now, or null: already on Pro, a payment is waiting, or not live yet.
+  move: PlanMoveSchema.nullable().default(null),
   // Pay 6 months, get 1 free (T92): 6 months cost 5 times the monthly price.
   sixMonthBonus: z.boolean().default(false),
   storageLimitBytes: z.number().int().positive(),
@@ -232,8 +267,14 @@ export const SubmitPlanPaymentInputSchema = z.object({
   // the same number is refused twice (T134, audit S12; it was optional from T107).
   reference: z.string().trim().min(6).max(40),
   proofPath: z.string().min(1),
+  // Set on a move to Pro (T225): the bill's day. Without it the payment is for `payFor`.
+  moveAsOf: IsoDateSchema.nullable().default(null),
 });
 export type SubmitPlanPaymentInput = z.input<typeof SubmitPlanPaymentInputSchema>;
+
+/** Where the plan goes after its paid days (T225): `starter` plans the way back, `pro` keeps Pro. */
+export const SetPlanNextInputSchema = z.object({ tier: z.enum(['starter', 'pro']) });
+export type SetPlanNextInput = z.infer<typeof SetPlanNextInputSchema>;
 
 // ---------- storage and data (T66) ----------
 

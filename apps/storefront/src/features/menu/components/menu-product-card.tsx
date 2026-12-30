@@ -3,6 +3,7 @@
 import { memo } from 'react';
 import {
   imageSources,
+  itemLeft,
   itemPriceLabel,
   itemSoldOutLabel,
   words,
@@ -48,14 +49,18 @@ export const MenuProductCard = memo(function MenuProductCard({
   const icon = catalog.categories.find((c) => c.id === item.categoryId)?.icon;
   const photo = item.photos[0];
 
-  // One badge per card, the most useful first: Sold out, then Best seller, then New (decision R29).
+  const left = itemLeft(item);
+
+  // One badge per card, the most useful first: Sold out, Only 3 left (T235), Best seller, then New (decision R29).
   const badges: ProductBadge[] = soldOut
     ? [{ tone: 'soldOut', label: soldOut }]
-    : item.featured
-      ? [{ tone: 'bestSeller', label: words.storefrontShell.menu.badges.bestSeller }]
-      : item.isNew
-        ? [{ tone: 'new', label: words.storefrontShell.menu.badges.new }]
-        : [];
+    : left
+      ? [{ tone: 'few', label: words.shop.lineProblem.few_left(left) }]
+      : item.featured
+        ? [{ tone: 'bestSeller', label: words.storefrontShell.menu.badges.bestSeller }]
+        : item.isNew
+          ? [{ tone: 'new', label: words.storefrontShell.menu.badges.new }]
+          : [];
 
   return (
     <ProductCard

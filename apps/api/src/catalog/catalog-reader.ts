@@ -28,10 +28,12 @@ import {
   optionGroups,
   options,
   orderLines,
+  stockUnits,
   variantTemplates,
   variantTemplateValues,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
+import { shopTier } from '../platform/plan-columns.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -196,6 +198,7 @@ export class CatalogReader {
       .from(itemPairings)
       .where(and(eq(itemPairings.tenantId, shopId), inArray(itemPairings.itemId, itemIds)))
       .orderBy(asc(itemPairings.itemId), asc(itemPairings.sort));
+    const left = await this.stockLeft();
     const ordered = await tx
       .selectDistinct({ itemId: orderLines.itemId })
       .from(orderLines)
@@ -245,6 +248,7 @@ export class CatalogReader {
           priceOverride: variant.priceOverride,
           availability: state.availability,
           soldOutUntil: state.soldOutUntil,
+          left: left.get(variant.id),
         };
       });
       return OwnerItemSchema.parse({
@@ -270,6 +274,17 @@ export class CatalogReader {
         hasOrders: hasOrders.has(item.id),
       });
     });
+  }
+
+  /** What is left of each size the shop counts (T235); nothing on Starter, where counts wait for the shop to come back. */
+  private async stockLeft(): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.db.tx
+      .select({ id: stockUnits.variantId, left: stockUnits.available })
+      .from(stockUnits)
+      .where(and(eq(stockUnits.tenantId, this.db.shopId), eq(stockUnits.counting, true)));
+    if (rows.length === 0 || (await shopTier(this.db, this.db.shopId)) === 'starter')
+      return new Map();
+    return new Map(rows.map((r) => [r.id, r.left]));
   }
 
   async item(id: string): Promise<OwnerItem | null> {

@@ -6,6 +6,7 @@ import {
   linePrice,
   newOrderWords,
   possibleValues,
+  stockSellWords,
   validateLinePicks,
   variantAvailability,
   words,
@@ -28,6 +29,7 @@ import {
 import { ItemSheetPhotos } from '@smartapp/ui/compositions/item-photos';
 import { cn } from 'cn';
 import { env } from '@/app/env';
+import { useCounts } from './counts.js';
 import { QtyField } from './qty-field.js';
 
 const W = newOrderWords.choices;
@@ -107,6 +109,13 @@ function ChoicesBody({
     .filter((g): g is OptionGroup => g !== undefined);
   const missing = problems.find((p) => p.groupId !== null);
   const variant = item.variants.find((v) => v.id === variantId) ?? item.variants[0];
+  const counts = useCounts();
+  const leftOf = (id: string | undefined) => {
+    const left = id === undefined ? undefined : counts.get(id);
+    if (left === undefined) return null;
+    return left > 0 ? stockSellWords.left(left) : stockSellWords.noneLeft;
+  };
+  const leftNow = leftOf(variant?.id);
   const categoryIcon = catalog.categories.find((c) => c.id === item.categoryId)?.icon;
   const optionPrice = (o: { soldOut: boolean; priceDelta: number }) =>
     o.soldOut ? W.soldOut : o.priceDelta === 0 ? words.shop.free : `+${formatPeso(o.priceDelta)}`;
@@ -211,6 +220,9 @@ function ChoicesBody({
                   <span className="flex items-center gap-3">
                     <RadioGroupItem id={`nv-${v.id}`} value={v.id} disabled={off} />
                     {v.values.join(' · ')}
+                    {!off && leftOf(v.id) ? (
+                      <span className="text-xs font-bold text-warning-text">{leftOf(v.id)}</span>
+                    ) : null}
                   </span>
                   <span className="text-sm font-semibold tabular-nums">{formatPeso(v.price)}</span>
                 </FieldLabel>
@@ -281,7 +293,7 @@ function ChoicesBody({
                         <CheckboxGroupItem
                           value={o.id}
                           disabled={(o.soldOut && !chosen.includes(o.id)) || atMax}
-                          className="flex size-5 items-center justify-center rounded-md"
+                          className="flex size-5 items-center justify-center rounded-sm"
                         >
                           <span>{o.name}</span>
                           <span className="ml-auto text-xs font-semibold text-muted-foreground">
@@ -309,7 +321,12 @@ function ChoicesBody({
           />
         </Field>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-semibold">{W.qty}</span>
+          <span className="text-sm font-semibold">
+            {W.qty}
+            {leftNow ? (
+              <span className="ml-2 font-bold text-warning-text tabular-nums">{leftNow}</span>
+            ) : null}
+          </span>
           <QtyField
             value={qty}
             onChange={setQty}

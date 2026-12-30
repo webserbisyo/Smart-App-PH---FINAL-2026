@@ -207,3 +207,13 @@ export function directionsUrl(contact: {
   }
   return null;
 }
+
+/**
+ * The contact a customer's phone may read (T229). A shop that turned Show my address off, like one run from
+ * home, keeps its address to itself: it never leaves the API, so nobody finds it in the page's data either.
+ */
+export function customerContact<T extends { showAddress: boolean; address: string | null }>(
+  contact: T,
+): T {
+  return contact.showAddress ? contact : { ...contact, address: null };
+}

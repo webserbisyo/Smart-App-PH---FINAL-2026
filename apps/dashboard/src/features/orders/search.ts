@@ -44,6 +44,8 @@ const DaySchema = z.union([z.enum(LIST_PERIODS), DateSchema]);
 // /orders/new?day=2026-12-19 (T190): "+ Schedule" on a Calendar day starts an order for later on that day.
 export const NewOrderSearchSchema = z.object({
   day: DateSchema.optional().catch(undefined),
+  // Minutes after midnight: the first free time from here is suggested.
+  from: z.number().int().min(0).max(1440).optional().catch(undefined),
 });
 
 export const OrdersSearchSchema = z.object({

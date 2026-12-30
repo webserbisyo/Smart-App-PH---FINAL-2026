@@ -1,16 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type Actor,
   amountDueNow,
+  askStatus,
+  AskStateEnum,
   BoardOrderSchema,
   chatKey,
   ChatSummarySchema,
   chatLock,
   defaultMemberPicture,
+  discountLabel,
   formatPeso,
   isTransfer,
   lastLine,
   NO_REFERENCE,
   orderProofs,
+  OrderPaymentSchema,
   OrderReceiptSchema,
   OrderRowSchema,
   OrderStatusEnum,
@@ -24,17 +29,21 @@ import {
   words,
   type BoardOrder,
   type ChatSummary,
+  type OrderDiscount,
   type OrderMessage,
   type OrderReceipt,
   type OrderRow,
   type OwnerAvatar,
+  type OrderPayment,
   type OwnerOrder,
   type Payment,
   type Proof,
 } from '@smartapp/core';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
+import { actorOf, StaffFaces } from '../activity/staff-faces.js';
 import { Db } from '../db/db.service.js';
 import {
+  asks,
   itemPhotos,
   mediaFiles,
   members,
@@ -42,6 +51,7 @@ import {
   orderLineOptions,
   orderLines,
   orderMessages,
+  orderPayments,
   orderRatings,
   orders,
   paymentAccounts,
@@ -51,9 +61,14 @@ import {
   tenants,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
+import { OrderDiscounts, shownCards, type Given } from './order-discounts.js';
+import { OrderReturns, type SoldLine } from './order-returns.js';
+import { SaleTakers } from './sale-rows.js';
 
 // A size or add-on removed from the menu after the sale (X1): the line keeps its words, the link is gone.
 const GONE_ID = 'removed';
+// Stands for the owner where only the person's row is asked: orders from before the team had logins name nobody.
+const OWNER = 'owner';
 
 type OrderRowDb = typeof orders.$inferSelect;
 
@@ -69,6 +84,10 @@ export interface OrderView {
   customerAvatar: OwnerAvatar | null;
   lastStepAt: string;
   photos: Map<string, string>;
+  // The receipt's lines as the money rules read them, in the same order (T230).
+  lines: SoldLine[];
+  // The discount given at the counter: a part of the row's `discount`; the rest is the member's prize (T231).
+  given: Given | null;
 }
 
 function iso(value: string): string;
@@ -118,6 +137,10 @@ export class OrderReader {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(MediaService) private readonly media: MediaService,
+    @Inject(StaffFaces) private readonly faces: StaffFaces,
+    @Inject(OrderReturns) private readonly returns: OrderReturns,
+    @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
+    @Inject(SaleTakers) private readonly takers: SaleTakers,
   ) {}
 
   async byToken(token: string): Promise<OrderView | null> {
@@ -273,22 +296,14 @@ export class OrderReader {
     const balanceOf = new Map(balances.map((b) => [b.memberId, Number(b.n)]));
 
     // The first photo of each ordered item, for the ticket's photo stack and My orders.
-    const itemIds = [...new Set(lineRows.map((l) => l.itemId))];
-    const photoRows =
-      itemIds.length === 0
-        ? []
-        : await tx
-            .select({ itemId: itemPhotos.itemId, bucket: mediaFiles.bucket, path: mediaFiles.path })
-            .from(itemPhotos)
-            .innerJoin(mediaFiles, eq(mediaFiles.id, itemPhotos.mediaId))
-            .where(and(eq(itemPhotos.tenantId, shopId), inArray(itemPhotos.itemId, itemIds)))
-            .orderBy(asc(itemPhotos.itemId), asc(itemPhotos.sort));
-    const photos = new Map<string, string>();
-    for (const p of photoRows) {
-      if (photos.has(p.itemId)) continue;
-      const ref = this.media.refFor(p.bucket, p.path);
-      if (ref) photos.set(p.itemId, ref);
-    }
+    const photos = await this.photosOf(lineRows.map((l) => l.itemId));
+
+    // Only an order that is over can have money that went back later.
+    const told = await this.returns.told(
+      rows.filter((r) => r.status === 'completed' || r.status === 'cancelled').map((r) => r.id),
+    );
+
+    const givenOf = await this.discounts.on(rows.filter((r) => r.discount > 0).map((r) => r.id));
 
     const linesOf = groupBy(lineRows, (l) => l.orderId);
     const optionsOf = groupBy(optionRows, (o) => o.lineId);
@@ -374,12 +389,15 @@ export class OrderReader {
         thread.push(
           message(`${row.id}-cancel`, at, {
             text:
-              row.refundAmount !== null && row.refundReason
+              row.refundAmount !== null && row.refundReason && !told.sentLater.has(row.id)
                 ? words.shop.thread.refunded(formatPeso(row.refundAmount), row.refundReason)
                 : words.shop.thread.cancelled(row.cancelReason ?? ''),
             from: 'shop',
           }),
         );
+      }
+      for (const line of told.lines.get(row.id) ?? []) {
+        thread.push(message(line.id, line.at, { text: line.text, from: 'shop' }));
       }
       for (const m of messagesOf.get(row.id) ?? []) {
         thread.push(
@@ -400,6 +418,7 @@ export class OrderReader {
       const account = row.paymentAccountId ? accountOf.get(row.paymentAccountId) : undefined;
       const method = PaymentMethodEnum.parse(row.paymentMethod);
       const rating = ratingOf.get(row.id);
+      const given = givenOf.get(row.id) ?? null;
       const receipt = OrderReceiptSchema.parse({
         slug,
         orderNo: row.orderNo,
@@ -427,7 +446,15 @@ export class OrderReader {
         paidAmount: row.paidAmount,
         downpayment: row.downpayment,
         balanceMethod: row.balanceMethod,
+        returnedAmount: row.returnedAmount,
         rewardTitle: row.rewardTitle,
+        discountLabel:
+          given?.kind === 'cards'
+            ? discountLabel(
+                given.cards.map((c) => c.kind),
+                row.discount - given.amount,
+              )
+            : null,
         payment: isTransfer(method)
           ? {
               method,
@@ -484,8 +511,35 @@ export class OrderReader {
           : null,
         lastStepAt: iso(row.lastStepAt),
         photos,
+        lines: (linesOf.get(row.id) ?? []).map((l) => ({
+          id: l.id,
+          itemId: l.itemId,
+          qty: l.qty,
+          lineTotal: l.lineTotal,
+          isReward: l.isReward,
+        })),
+        given,
       };
     });
+  }
+
+  /** The first photo of each of these items. */
+  async photosOf(items: readonly string[]): Promise<Map<string, string>> {
+    const photos = new Map<string, string>();
+    const ids = [...new Set(items)];
+    if (ids.length === 0) return photos;
+    const rows = await this.db.tx
+      .select({ itemId: itemPhotos.itemId, bucket: mediaFiles.bucket, path: mediaFiles.path })
+      .from(itemPhotos)
+      .innerJoin(mediaFiles, eq(mediaFiles.id, itemPhotos.mediaId))
+      .where(and(eq(itemPhotos.tenantId, this.db.shopId), inArray(itemPhotos.itemId, ids)))
+      .orderBy(asc(itemPhotos.itemId), asc(itemPhotos.sort));
+    for (const p of rows) {
+      if (photos.has(p.itemId)) continue;
+      const ref = this.media.refFor(p.bucket, p.path);
+      if (ref) photos.set(p.itemId, ref);
+    }
+    return photos;
   }
 
   board(view: OrderView): BoardOrder {
@@ -532,16 +586,59 @@ export class OrderReader {
       paidAmount: row.paidAmount,
       downpayment: row.downpayment,
       balanceMethod: r.balanceMethod,
+      returnedAmount: row.returnedAmount,
     });
   }
 
-  owner(view: OrderView): OwnerOrder {
+  /** Every amount that came in or went back on an order, oldest first (T226). */
+  private async payments(view: OrderView): Promise<OrderPayment[]> {
+    const rows = await this.db.tx
+      .select({ ...getTableColumns(orderPayments), yes: asks.answeredBy })
+      .from(orderPayments)
+      .leftJoin(asks, eq(asks.id, orderPayments.askId))
+      .where(and(eq(orderPayments.tenantId, this.db.shopId), eq(orderPayments.orderId, view.id)))
+      .orderBy(asc(orderPayments.at), desc(orderPayments.kind), asc(orderPayments.id));
+    const people = await this.faces.byId(rows.flatMap((r) => [r.staffId, r.yes]));
+    const came = await this.returns.items(
+      rows.map((r) => r.returnId),
+      view.photos,
+    );
+    return rows.map((r) =>
+      OrderPaymentSchema.parse({
+        id: r.id,
+        kind: r.kind,
+        cause: r.cause,
+        method: r.method,
+        amount: r.amount,
+        at: iso(r.at),
+        by: r.by === 'copied' ? null : actorOf(r.by === 'support', people.get(r.staffId ?? '')),
+        photo: r.proofId !== null,
+        // Sent by the person who said yes: a promise has one name, not two.
+        yes: r.yes === null || r.yes === r.staffId ? null : actorOf(false, people.get(r.yes)),
+        back: r.returnId === null ? null : came.get(r.returnId),
+      }),
+    );
+  }
+
+  async owner(view: OrderView): Promise<OwnerOrder> {
     const row = view.row;
+    const back = await this.returns.back(view.id);
     return OwnerOrderSchema.parse({
       ...view.receipt,
       id: view.id,
+      lines: view.receipt.lines.map((line, i) => {
+        const sold = view.lines[i];
+        return {
+          ...line,
+          id: sold?.id,
+          isReward: sold?.isReward,
+          back: back.get(sold?.id ?? '') ?? 0,
+          photo: view.photos.get(line.itemId) ?? null,
+        };
+      }),
       customerPhone: row.customerPhone || null,
       customerEmail: row.customerEmail,
+      customerAvatar: view.customerAvatar,
       isFirstOrder: view.isFirstOrder,
       isMember: view.isMember,
       proofs: view.proofs,
@@ -552,6 +649,12 @@ export class OrderReader {
       version: row.version,
       editedAt: iso(row.editedAt),
       memberId: view.isMember ? row.memberId : null,
+      payments: await this.payments(view),
+      promises: await this.returns.promises(view.id, view.photos),
+      askId: await this.openAsk(view.id),
+      given: await this.given(view.given),
+      takenBy: await this.takenBy(view.id),
+      memberStamps: view.memberStamps,
       offline:
         row.origin === 'offline'
           ? {
@@ -565,6 +668,62 @@ export class OrderReader {
             }
           : null,
     });
+  }
+
+  /** Who took it at the counter, for "Served by" on the receipt (T234); null for an order from the app. */
+  private async takenBy(orderId: string): Promise<Actor | null> {
+    const id = (await this.takers.of([{ id: orderId }], OWNER)).get(orderId);
+    if (id === undefined) return null;
+    const people = id === OWNER ? null : await this.faces.byId([id]);
+    return actorOf(false, people?.get(id));
+  }
+
+  /** The discount given at the counter, by whom and with whose yes (T231). Never a whole card number. */
+  private async given(given: Given | null): Promise<OrderDiscount | null> {
+    if (given === null) return null;
+    const boss = given.kind === 'pesos' ? (given.yes?.by ?? null) : null;
+    const people = await this.faces.byId([given.staffId, boss]);
+    const base = {
+      amount: given.amount,
+      at: iso(given.at),
+      by: actorOf(false, people.get(given.staffId)),
+    };
+    return given.kind === 'cards'
+      ? {
+          ...base,
+          kind: 'cards',
+          percent: given.percent,
+          people: given.people,
+          cards: shownCards(given.cards),
+        }
+      : {
+          ...base,
+          kind: 'pesos',
+          why: given.why,
+          yes: boss === null ? null : actorOf(false, people.get(boss)),
+        };
+  }
+
+  /** The question this person is waiting on, or has a yes for, so the screen goes on after a reload (T230). */
+  private async openAsk(orderId: string): Promise<string | null> {
+    const me = this.db.staff;
+    if (!me) return null;
+    const [ask] = await this.db.tx
+      .select()
+      .from(asks)
+      .where(
+        and(
+          eq(asks.tenantId, this.db.shopId),
+          eq(asks.orderId, orderId),
+          eq(asks.askedBy, me.id),
+          isNull(asks.promisedAt),
+        ),
+      )
+      .orderBy(desc(asks.askedAt))
+      .limit(1);
+    if (!ask) return null;
+    const now = askStatus({ ...ask, state: AskStateEnum.parse(ask.state) }, new Date());
+    return now === 'waiting' || now === 'yes' ? ask.id : null;
   }
 
   payment(view: OrderView): Payment {

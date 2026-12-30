@@ -117,7 +117,7 @@ export function peopleOf(s: ShopState): Person[] {
       orderNo: o.receipt.orderNo,
       placedAt: o.receipt.placedAt,
       status: o.receipt.status,
-      total: o.receipt.totals.total,
+      total: o.receipt.totals.total - o.receipt.returnedAmount,
       lines: o.receipt.lines.map((l) => ({ name: l.name, qty: l.qty })),
     });
   }
@@ -367,7 +367,7 @@ function salesIn(people: readonly Person[], end: Date, days: number): MemberSale
   return sales;
 }
 
-const STAMP_KINDS = new Set(['earned', 'given']);
+const STAMP_KINDS = new Set(['earned', 'given', 'reversed']);
 
 function stampsIn(s: ShopState, end: Date, days: number): number {
   return s.members.reduce(

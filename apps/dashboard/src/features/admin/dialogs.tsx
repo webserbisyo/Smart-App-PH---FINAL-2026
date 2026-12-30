@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { LifeBuoyIcon, LockIcon, PackageIcon, UtensilsIcon } from 'lucide-react';
 import {
+  adminPlanWords,
   adminWords,
   CLOSE_REASONS,
   errorWords,
@@ -12,6 +13,7 @@ import {
   PLAN_PAID_VIA,
   planAmount,
   planCoversUntil,
+  settingsWords,
   ShopKind,
   SUPPORT_MINUTES,
   SUPPORT_REASONS,
@@ -35,6 +37,7 @@ import {
   usePlatformSetup,
   useQueryClient,
   useRecordPlanPayment,
+  useSetShopPlan,
   useStartSupport,
   useVoidPlanPayment,
 } from '@smartapp/data';
@@ -64,6 +67,7 @@ import { saveSupport } from '@/app/support';
 import { useOnlineStatus } from '@/app/use-online-status';
 
 const A = adminWords;
+const T = adminPlanWords;
 const EXTRA_CHOICES = [3, 7, 14, 30] as const;
 
 const failed = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
@@ -211,8 +215,17 @@ function RecordForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => v
   const [amount, setAmount] = React.useState<number>(shop.priceMonthly);
   const [note, setNote] = React.useState('');
   const [tried, setTried] = React.useState(false);
+  // Money for the move to Pro, or for more of the plan they are on (T225).
+  const move = shop.move;
+  const [moves, setMoves] = React.useState(false);
   const refBad = reference.trim().length < 4;
-  const covers = planCoversUntil(shop.paidUntil, months, new Date(), shop.trialEndsAt);
+  const bill = moves ? move?.choices.find((c) => c.months === months) : undefined;
+  const covers =
+    bill?.coversUntil ?? planCoversUntil(shop.paidUntil, months, new Date(), shop.trialEndsAt);
+  const priceOf = (n: PlanMonths, up: boolean) =>
+    (up ? move?.choices.find((c) => c.months === n)?.amount : undefined) ??
+    planAmount(n, shop.priceMonthly, bonus);
+  const monthChoices = moves && move ? move.choices.map((c) => c.months) : PLAN_MONTH_CHOICES;
 
   return (
     <form
@@ -231,6 +244,7 @@ function RecordForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => v
               reference: reference.trim(),
               amount,
               note: note.trim() === '' ? null : note.trim(),
+              move: moves,
             });
             notify({ title: A.record.saved, tone: 'success' });
             onClose();
@@ -239,6 +253,47 @@ function RecordForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => v
       }}
     >
       <FieldGroup>
+        {move ? (
+          <Field>
+            <FieldLabel id="rec-for-label">{T.payFor}</FieldLabel>
+            <ToggleGroup
+              aria-labelledby="rec-for-label"
+              value={[moves ? 'move' : 'stay']}
+              onValueChange={(value) => {
+                const up = value[0] === 'move';
+                if (value.length === 0) return;
+                const first = up ? (move.choices[0]?.months ?? months) : months;
+                setMoves(up);
+                setMonths(first);
+                setAmount(priceOf(first, up));
+              }}
+              className="grid w-full grid-cols-2"
+            >
+              <ToggleGroupItem value="stay" className="h-11 md:h-9">
+                {T.stay(settingsWords.plan.tier[shop.payFor])}
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="move"
+                className="h-11 md:h-9"
+                disabled={move.choices.length === 0}
+              >
+                {T.move}
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {move.choices.length === 0 ? (
+              <FieldDescription>{T.moveNone}</FieldDescription>
+            ) : moves && (move.credit > 0 || move.freeDays > 0) ? (
+              <FieldDescription className="tabular-nums">
+                {[
+                  move.credit > 0 ? T.moveLine(formatPeso(move.credit), move.days) : null,
+                  move.freeDays > 0 ? T.moveFree(move.freeDays) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              </FieldDescription>
+            ) : null}
+          </Field>
+        ) : null}
         <Field>
           <FieldLabel id="rec-months-label">{A.record.months}</FieldLabel>
           <ToggleGroup
@@ -248,13 +303,17 @@ function RecordForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => v
               const n = PLAN_MONTH_CHOICES.find((m) => String(m) === value[0]);
               if (n) {
                 setMonths(n);
-                setAmount(planAmount(n, shop.priceMonthly, bonus));
+                setAmount(priceOf(n, moves));
               }
             }}
-            className="grid w-full grid-cols-3"
+            className="flex w-full"
           >
-            {PLAN_MONTH_CHOICES.map((n) => (
-              <ToggleGroupItem key={n} value={String(n)} className="h-11 tabular-nums md:h-9">
+            {monthChoices.map((n) => (
+              <ToggleGroupItem
+                key={n}
+                value={String(n)}
+                className="h-11 min-w-0 flex-1 tabular-nums md:h-9"
+              >
                 {A.payments.months(n)}
               </ToggleGroupItem>
             ))}
@@ -320,6 +379,57 @@ function RecordForm({ shop, onClose }: { shop: AdminShopDetail; onClose: () => v
         </AsyncButton>
       </Footer>
     </form>
+  );
+}
+
+// ---------------------------------------------------------------- move between plans
+
+/** Pro or Starter from now, with no payment (T225): said once before it happens, because the shop feels it. */
+export function SetPlanDialog({
+  shop,
+  tier,
+  onOpenChange,
+}: {
+  shop: AdminShopDetail;
+  tier: 'pro' | 'starter' | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const set = useSetShopPlan();
+  const action = useAsyncAction();
+  const online = useOnlineStatus();
+  // Keeps its words while it closes.
+  const [last, setLast] = React.useState<{ to: 'pro' | 'starter'; words: keyof typeof T.confirm }>({
+    to: 'pro',
+    words: 'pro',
+  });
+  const asked = tier === 'pro' && shop.planTier !== 'starter' ? 'keep' : tier;
+  if (tier && asked && asked !== last.words && !action.busy) setLast({ to: tier, words: asked });
+  const { to } = last;
+  const C = T.confirm[last.words];
+  return (
+    <ResponsiveDialog open={tier !== null} onOpenChange={onOpenChange} title={C.title(shop.name)}>
+      <p className="pb-4 text-sm text-muted-foreground max-md:text-center">{C.line}</p>
+      <Footer onCancel={() => onOpenChange(false)}>
+        <AsyncButton
+          status={action.status}
+          busyLabel={C.button}
+          doneLabel={C.button}
+          disabled={!online}
+          className="h-11 font-semibold md:h-9"
+          onClick={() =>
+            void action
+              .run(async () => {
+                await set.mutateAsync({ shopId: shop.id, tier: to });
+                notify({ title: C.done(shop.name), tone: 'success' });
+                onOpenChange(false);
+              })
+              .catch(failed)
+          }
+        >
+          {C.button}
+        </AsyncButton>
+      </Footer>
+    </ResponsiveDialog>
   );
 }
 

@@ -72,6 +72,8 @@ export const LineProblemSchema = z.object({
   // The add-on group a problem is about, so the screen can name it.
   groupId: IdSchema.nullable(),
   groupName: z.string().nullable(),
+  // `few_left`: how many there still are.
+  left: z.number().int().min(1).optional(),
 });
 export type LineProblem = z.infer<typeof LineProblemSchema>;
 
@@ -251,7 +253,11 @@ export const OrderReceiptSchema = z.object({
   paidAmount: CentavosSchema.default(0),
   downpayment: CentavosSchema.nullable().default(null),
   balanceMethod: PaymentMethodEnum.nullable().default(null),
+  // T230: money that went back for items after the order was finished.
+  returnedAmount: CentavosSchema.default(0),
   rewardTitle: z.string().nullable(),
+  // T231: what the discount row says when it is more than "Discount": "Senior discount".
+  discountLabel: z.string().nullable().default(null),
   payment: PaymentInstructionsSchema.nullable(),
   rider: RiderSchema.nullable(),
   trackingUrl: z.url().nullable(),

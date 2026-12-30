@@ -22,6 +22,10 @@ export interface ItemSheetFooterProps {
   problems: readonly LineProblem[];
   onAdd: () => void;
   onMissingClick: (problem: LineProblem) => void;
+  /** How many there still are, when there are few (T235): the count stops there. */
+  left?: number | undefined;
+  /** The list of sizes says how many are left already. */
+  leftSaid?: boolean | undefined;
   /** Editing one of several copies: the count stays at 1. */
   qtyLocked?: boolean | undefined;
   /** Words for a sold-out pick ("Sold out today · back tomorrow 9 AM"): the button can't be pressed. */
@@ -42,11 +46,14 @@ export function ItemSheetFooter({
   problems,
   onAdd,
   onMissingClick,
+  left,
+  leftSaid = false,
   qtyLocked = false,
   soldOut = null,
   mode = 'add',
 }: ItemSheetFooterProps) {
   const sheet = words.storefrontShell.menu.itemSheet;
+  const max = Math.min(99, left || 99);
   const price = formatPeso(totalPrice);
   const firstProblem = problems.find(
     (p) => p.code === 'required_missing' || p.code === 'too_few' || p.code === 'option_sold_out',
@@ -54,12 +61,17 @@ export function ItemSheetFooter({
 
   return (
     <div className="shrink-0 border-t bg-popover pb-safe">
+      {left && !leftSaid && !soldOut ? (
+        <p className="px-4 pt-3 text-sm font-semibold text-warning-text">
+          {words.shop.lineProblem.few_left(left)}
+        </p>
+      ) : null}
       <div className="flex w-full items-center gap-3 px-4 py-3">
         <NumberField
           value={qty}
-          onValueChange={(val) => onQtyChange(Math.min(99, Math.max(1, val ?? 1)))}
+          onValueChange={(val) => onQtyChange(Math.min(max, Math.max(1, val ?? 1)))}
           min={1}
-          max={99}
+          max={max}
           size="lg"
           disabled={qtyLocked}
           className="w-32 shrink-0"

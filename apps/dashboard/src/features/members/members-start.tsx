@@ -6,7 +6,7 @@ import {
   TrophyIcon,
   UserPlusIcon,
 } from 'lucide-react';
-import { addMemberWords, membersWords, milestoneJustReached } from '@smartapp/core';
+import { addMemberWords, membersWords, milestoneJustReached, startWords } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { QRCode, QRCodeDownload, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { rewardReady } from '@smartapp/ui/compositions/celebrate';
@@ -14,6 +14,7 @@ import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { DrawnCheckIcon } from '@smartapp/ui/compositions/drawn-check';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
+import { StartExample } from '@/app/start-page';
 
 const W = membersWords;
 
@@ -25,7 +26,7 @@ function Step({
 }: {
   done: boolean;
   title: string;
-  body?: string;
+  body?: string | undefined;
   children?: React.ReactNode;
 }) {
   return (
@@ -70,75 +71,87 @@ export function MembersStart({
   slug: string;
   online: boolean;
   turningOn: boolean;
-  onTurnOn: () => void;
+  // Only the owner turns the card on (T227).
+  onTurnOn: (() => void) | undefined;
   onAdd: () => void;
 }) {
   return (
     <section
       aria-labelledby="start-title"
-      className="mx-auto flex w-full max-w-xl flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-xs md:p-6"
+      className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-xs lg:grid-cols-2"
     >
-      <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-member-soft text-member-text">
-          <PartyPopperIcon className="size-5" aria-hidden="true" />
-        </span>
-        <div>
-          <h2 id="start-title" className="text-lg font-bold">
-            {W.start.title}
-          </h2>
-          <p className="text-sm text-muted-foreground">{W.start.body}</p>
+      <div className="flex flex-col gap-5 p-4 md:p-6 lg:p-8">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-member-soft text-member-text">
+            <PartyPopperIcon className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="start-title" className="text-lg font-bold">
+              {W.start.title}
+            </h2>
+            <p className="text-sm text-muted-foreground">{W.start.body}</p>
+          </div>
         </div>
-      </div>
-      <ol className="flex flex-col gap-5">
-        <Step done={cardOn} title={cardOn ? W.start.stepCardDone : W.start.stepCard}>
-          {cardOn ? null : (
-            <Button
-              className="h-11 self-start md:h-10"
-              disabled={!online || turningOn}
-              onClick={onTurnOn}
-            >
-              {W.states.turnOn}
-            </Button>
-          )}
-        </Step>
-        <Step done={false} title={W.start.stepQr} body={W.start.stepQrBody}>
-          {/* The QR stays black on white so any phone camera reads it. */}
-          <QRCode value={url} size={512} className="flex flex-col items-start gap-3">
-            <figure className="flex flex-col items-center gap-2 rounded-2xl bg-paper p-3 text-paper-foreground ring-1 ring-foreground/8">
-              <QRCodeSvg
-                role="img"
-                aria-label={W.start.qrLabel}
-                className="size-40! overflow-hidden rounded-sm *:size-full"
-              />
-              <figcaption className="text-center text-xs font-semibold">
-                {W.start.qrLabel}
-              </figcaption>
-            </figure>
-            <div className="flex flex-wrap gap-2">
-              <QRCodeDownload
-                filename={`${slug}-counter-qr`}
-                format="png"
-                render={<Button variant="outline" className="h-11 gap-1.5 md:h-10" />}
-              >
-                <DownloadIcon aria-hidden="true" />
-                {W.start.download}
-              </QRCodeDownload>
-              <CopyButton value={url} label={W.start.copy} className="h-11 md:h-10" />
-            </div>
-          </QRCode>
-        </Step>
-        <Step done={false} title={W.start.stepFirst} body={W.start.stepFirstBody(welcome)}>
-          <Button
-            variant="outline"
-            className="h-11 gap-2 self-start md:h-10"
-            disabled={!online}
-            onClick={onAdd}
+        <ol className="flex flex-col gap-5">
+          <Step
+            done={cardOn}
+            title={cardOn ? W.start.stepCardDone : W.start.stepCard}
+            body={cardOn || onTurnOn ? undefined : W.states.offBodyTeam}
           >
-            <UserPlusIcon aria-hidden="true" />
-            {addMemberWords.add}
-          </Button>
-        </Step>
-      </ol>
+            {cardOn || !onTurnOn ? null : (
+              <Button
+                className="h-11 self-start md:h-10"
+                disabled={!online || turningOn}
+                onClick={onTurnOn}
+              >
+                {W.states.turnOn}
+              </Button>
+            )}
+          </Step>
+          <Step done={false} title={W.start.stepQr} body={W.start.stepQrBody}>
+            {/* The QR stays black on white so any phone camera reads it. */}
+            <QRCode value={url} size={512} className="flex flex-col items-start gap-3">
+              <figure className="flex flex-col items-center gap-2 rounded-2xl bg-paper p-3 text-paper-foreground ring-1 ring-foreground/8">
+                <QRCodeSvg
+                  role="img"
+                  aria-label={W.start.qrLabel}
+                  className="size-40! overflow-hidden rounded-sm *:size-full"
+                />
+                <figcaption className="text-center text-xs font-semibold">
+                  {W.start.qrLabel}
+                </figcaption>
+              </figure>
+              <div className="flex flex-wrap gap-2">
+                <QRCodeDownload
+                  filename={`${slug}-counter-qr`}
+                  format="png"
+                  render={<Button variant="outline" className="h-11 gap-1.5 md:h-10" />}
+                >
+                  <DownloadIcon aria-hidden="true" />
+                  {W.start.download}
+                </QRCodeDownload>
+                <CopyButton value={url} label={W.start.copy} className="h-11 md:h-10" />
+              </div>
+            </QRCode>
+          </Step>
+          <Step done={false} title={W.start.stepFirst} body={W.start.stepFirstBody(welcome)}>
+            <Button
+              variant="outline"
+              className="h-11 gap-2 self-start md:h-10"
+              disabled={!online}
+              onClick={onAdd}
+            >
+              <UserPlusIcon aria-hidden="true" />
+              {addMemberWords.add}
+            </Button>
+          </Step>
+        </ol>
+      </div>
+      <StartExample
+        picture="members"
+        page={startWords.members.label}
+        className="@container max-lg:hidden"
+      />
     </section>
   );
 }

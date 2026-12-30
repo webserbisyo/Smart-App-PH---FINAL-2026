@@ -48,6 +48,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { notify } from '@smartapp/ui/compositions/notify';
 import type { Point } from '@smartapp/ui/compositions/celebrate';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
+import { useCan } from '@/app/me';
 import { PageHead } from '@/app/shell/page-bar';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
@@ -93,6 +94,7 @@ export function MembersScreen() {
   const online = useOnlineStatus();
   const now = useNow(30_000);
   const tabs = useMembersTabs();
+  const manage = useCan('members:manage');
   const wide = useMediaQuery('(min-width: 1280px)');
   const share = useShareShop();
   const [adding, setAdding] = React.useState(false);
@@ -331,7 +333,8 @@ export function MembersScreen() {
             <XIcon aria-hidden="true" />
           </Button>
         ) : null}
-        {filter !== 'all' &&
+        {manage &&
+        filter !== 'all' &&
         filter !== 'guests' &&
         filter !== 'waiting' &&
         (view?.counts[filter] ?? 0) > 0 ? (
@@ -396,16 +399,18 @@ export function MembersScreen() {
       <PageEmpty
         variant="box"
         icon={<StampIcon className="size-8 text-muted-foreground" />}
-        title={W.states.offTitle}
-        description={W.states.offBody}
+        title={manage ? W.states.offTitle : W.states.offTitleTeam}
+        description={manage ? W.states.offBody : W.states.offBodyTeam}
         action={
-          <Button
-            className="h-11 md:h-9"
-            disabled={!online || setStatus.isPending}
-            onClick={turnOn}
-          >
-            {W.states.turnOn}
-          </Button>
+          manage ? (
+            <Button
+              className="h-11 md:h-9"
+              disabled={!online || setStatus.isPending}
+              onClick={turnOn}
+            >
+              {W.states.turnOn}
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -418,7 +423,7 @@ export function MembersScreen() {
         slug={shop.slug}
         online={online}
         turningOn={setStatus.isPending}
-        onTurnOn={turnOn}
+        onTurnOn={manage ? turnOn : undefined}
         onAdd={() => setAdding(true)}
       />
     );
@@ -435,7 +440,7 @@ export function MembersScreen() {
     onRedeem: (m: { id: string }, prize: boolean) => void counter.redeem(m, prize),
     onClose: () => setSearch({ member: undefined }, { replace: true }),
   };
-  const turnOnButton = (
+  const turnOnButton = manage ? (
     <Button
       variant="outline"
       className="h-11 w-full sm:w-auto md:h-8"
@@ -444,7 +449,7 @@ export function MembersScreen() {
     >
       {W.states.turnOn}
     </Button>
-  );
+  ) : undefined;
 
   return (
     <div className={cn('flex flex-col', docked ? 'h-pane' : 'min-h-full pb-24 md:pb-8')}>
@@ -454,7 +459,7 @@ export function MembersScreen() {
         actions={
           isPhone ? undefined : (
             <>
-              <span className="hidden xl:inline-flex">{statusChip}</span>
+              <span className="hidden 2xl:inline-flex">{statusChip}</span>
               <Button
                 variant="outline"
                 className="h-11 gap-2 font-bold md:h-10"
@@ -462,7 +467,7 @@ export function MembersScreen() {
               >
                 <QrCodeIcon aria-hidden="true" />
                 {/* A tablet's top row has room for the icon only. */}
-                <span className="max-lg:sr-only">{W.shareJoin}</span>
+                <span className="max-xl:sr-only">{W.shareJoin}</span>
               </Button>
               <Button
                 className="h-11 gap-2 font-bold md:h-10"

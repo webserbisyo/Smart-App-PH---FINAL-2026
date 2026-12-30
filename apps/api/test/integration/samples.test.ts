@@ -166,7 +166,7 @@ describe('Start with samples and Clear samples (phase 4, X4)', () => {
       );
       await db.tx.execute(sql`
         insert into public.opening_hours (tenant_id, weekday, opens, closes)
-        select ${owner.shopId}::uuid, d, '00:00', '23:59' from generate_series(0, 6) d`);
+        select ${owner.shopId}::uuid, d, '00:00', '24:00' from generate_series(0, 6) d`);
       // Customers of a real shop never see samples: this one is shown for the order, then marked again.
       await db.tx.execute(
         sql`update public.items set is_sample = false where id = ${sold.id}::uuid`,

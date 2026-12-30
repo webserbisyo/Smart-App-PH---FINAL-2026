@@ -34,6 +34,7 @@ function sale(dueAt: string, total: number, patch: Partial<HomeSale> = {}): Home
   return {
     dueAt,
     total,
+    returned: [],
     type: 'pickup',
     method: 'gcash',
     pay: 'paid',
@@ -107,12 +108,13 @@ describe('sales rule (H2)', () => {
     expect(
       salesTotal(
         [
-          { ...base, total: 100 },
-          { ...base, status: 'cancelled', total: 50 },
+          { ...base, total: 100, returnedAmount: 0 },
+          { ...base, status: 'cancelled', total: 50, returnedAmount: 0 },
+          { ...base, total: 80, returnedAmount: 30 },
         ],
         now,
       ),
-    ).toBe(100);
+    ).toBe(150);
   });
 
   it('a sent transfer needs a check', () => {
@@ -426,6 +428,70 @@ describe('one period (T83)', () => {
       { buyer: 'guest', orders: 5, sales: 40500 },
     ]);
     expect(p.earliest).toBe('2026-09-14');
+  });
+
+  describe('money for items that came back (T230)', () => {
+    const today = at('2026-11-12', '11:00');
+    const gcash = { method: 'gcash', accountId: 'g1', paidAmount: 50000 } as const;
+    const cashBack = [{ method: 'cash', accountId: null, amount: 15000 }] as const;
+    const money = (sales: HomeSale[], shop = accounts) =>
+      buildHomePeriod({
+        now,
+        dates: { from: '2026-11-12', to: '2026-11-12' },
+        storefront: sf,
+        sales,
+        items: [],
+        accounts: shop,
+      }).money;
+    const places = (m: ReturnType<typeof money>) =>
+      m.places.filter((x) => x.orders > 0 || x.sales > 0).map((x) => [x.key, x.sales, x.paid]);
+
+    it('leaves the place it was given from, and the total is what is left', () => {
+      const m = money([
+        sale(today, 35000, { ...gcash, returned: cashBack }),
+        sale(today, 40000, { method: 'cash' }),
+      ]);
+      expect(m).toMatchObject({ sales: 75000, paid: 75000, orders: 2 });
+      expect(places(m)).toEqual([
+        ['drawer', 25000, 25000],
+        ['g1', 50000, 50000],
+      ]);
+    });
+
+    it('never shows a place with less than nothing', () => {
+      const alone = money([sale(today, 35000, { ...gcash, returned: cashBack })]);
+      expect(places(alone)).toEqual([['g1', 35000, 35000]]);
+      const unpaid = money([
+        sale(today, 35000, { ...gcash, returned: cashBack }),
+        sale(today, 9000, { method: 'cash', pay: 'not_paid' }),
+      ]);
+      expect(unpaid).toMatchObject({ sales: 44000, paid: 35000, notPaid: 9000 });
+      expect(places(unpaid)).toEqual([
+        ['drawer', 9000, 0],
+        ['g1', 35000, 35000],
+      ]);
+    });
+
+    it('comes off the order’s own way in a shop that takes no cash', () => {
+      const noCash = accounts.filter((a) => a.id !== 'cash');
+      const m = money([sale(today, 35000, { ...gcash, returned: cashBack })], noCash);
+      expect(places(m)).toEqual([['g1', 35000, 35000]]);
+    });
+
+    it('works with a downpayment by GCash and the rest in cash', () => {
+      const m = money([
+        sale(today, 35000, {
+          ...gcash,
+          downpayment: 20000,
+          balanceMethod: 'cash',
+          returned: [{ method: 'gcash', accountId: 'g1', amount: 15000 }],
+        }),
+      ]);
+      expect(places(m)).toEqual([
+        ['drawer', 30000, 30000],
+        ['g1', 5000, 5000],
+      ]);
+    });
   });
 
   it('puts money paid to a removed account under Other, and past five places folds the rest', () => {

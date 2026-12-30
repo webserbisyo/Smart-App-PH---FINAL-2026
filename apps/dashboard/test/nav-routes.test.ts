@@ -19,6 +19,16 @@ const SPEC_ROUTES = [
   '/orders/$orderId',
   '/messages',
   '/messages/$orderId',
+  '/team',
+  '/team/activity',
+  '/team/drawers',
+  '/team/jobs',
+  '/drawer',
+  '/sales',
+  '/sales/items',
+  '/sales/team',
+  '/sales/money',
+  '/kitchen',
   '/more',
   '/catalog',
   '/catalog/categories',
@@ -68,11 +78,24 @@ describe('dashboard routes', () => {
       'orders',
       'messages',
       'members',
+      // My drawer (T232): only in a cashier's menu.
+      'drawer',
     ]);
+    expect(NAV.filter((item) => 'job' in item).map((item) => item.id)).toEqual(['drawer']);
     expect(NAV.filter((item) => item.placement === 'more').map((item) => item.id)).toEqual([
       'catalog',
+      'sales',
+      'team',
       'editor',
       'settings',
+    ]);
+  });
+
+  it('marks My drawer, Sales and Team as pages of Pro, so a Starter shop never sees them in the menu (T226)', () => {
+    expect(NAV.filter((item) => 'pro' in item).map((item) => item.id)).toEqual([
+      'drawer',
+      'sales',
+      'team',
     ]);
   });
 

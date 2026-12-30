@@ -11,8 +11,8 @@ export interface ScrollHintProps {
 
 /**
  * A scrolling body that says it scrolls (T77, T191): the installed DiceUI Scroller fades the edge where
- * more is hidden, and a mouse gets a thin scrollbar back (touch keeps none). useScrollerRecheck keeps the
- * fade right when content grows.
+ * more is hidden. In the dashboard a mouse also gets a thin bar drawn over the edge (lib/quiet-scrollbars).
+ * useScrollerRecheck keeps the fade right when content grows.
  */
 export function ScrollHint({ children, className }: ScrollHintProps) {
   const ref = useScrollerRecheck<HTMLDivElement>();
@@ -20,6 +20,7 @@ export function ScrollHint({ children, className }: ScrollHintProps) {
     <div className="relative flex min-h-0 flex-1 flex-col">
       <Scroller
         ref={ref}
+        data-slot="scroll-hint"
         size={32}
         className={cn('scrollbar-fine min-h-0 flex-1 overscroll-contain', className)}
       >

@@ -91,7 +91,7 @@ describe('receipts (phase 5)', () => {
       await db.tx.execute(sql`delete from public.opening_hours where tenant_id = ${id}::uuid`);
       await db.tx.execute(sql`
         insert into public.opening_hours (tenant_id, weekday, opens, closes)
-        select ${id}::uuid, d, '00:00', '23:59' from generate_series(0, 6) d`);
+        select ${id}::uuid, d, '00:00', '24:00' from generate_series(0, 6) d`);
       await db.tx.execute(sql`
         insert into public.payment_accounts (tenant_id, method, account_name, account_number, sort)
         values (${id}::uuid, 'cash', null, null, 0), (${id}::uuid, 'gcash', 'Ana Cruz', '09171234567', 1)`);

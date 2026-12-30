@@ -23,6 +23,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { cn } from 'cn';
+import { useTotalText } from '@/app/me';
 import { dayChipLabel, dayLong } from '@/app/orders/calendar-days';
 import { customerTitle } from '@/app/orders/customer-avatar';
 import { ItemPhotos } from '@/app/orders/order-card';
@@ -138,6 +139,7 @@ export function MonthView({
   const counts = shown.map((d) => facts.byDay.get(d)?.length ?? 0);
   const busiest = Math.max(0, ...counts);
   const totals = monthTotals(date, facts, firstDay, lastDay);
+  const pesos = useTotalText()(totals.pesos);
 
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
@@ -211,7 +213,10 @@ export function MonthView({
       />
       {/* The month's 3 numbers under the day on a phone (T189); a laptop has them beside the month name. */}
       {compact ? (
-        <dl data-slot="month-summary" className="grid grid-cols-3 gap-2">
+        <dl
+          data-slot="month-summary"
+          className={cn('grid gap-2', pesos === null ? 'grid-cols-2' : 'grid-cols-3')}
+        >
           <MonthStat
             icon={ReceiptTextIcon}
             tone="bg-primary/10 text-primary"
@@ -224,12 +229,14 @@ export function MonthView({
             label={W.monthBooked}
             value={String(totals.booked)}
           />
-          <MonthStat
-            icon={WalletIcon}
-            tone="bg-success-soft text-success-text"
-            label={W.monthPesos}
-            value={formatPeso(totals.pesos)}
-          />
+          {pesos === null ? null : (
+            <MonthStat
+              icon={WalletIcon}
+              tone="bg-success-soft text-success-text"
+              label={W.monthPesos}
+              value={pesos}
+            />
+          )}
         </dl>
       ) : null}
     </div>
@@ -282,6 +289,7 @@ function DayTile({
   busiest: number;
   compact: boolean;
 }) {
+  const totalText = useTotalText();
   const list = facts.byDay.get(day) ?? [];
   const closed = isClosedDay(rules, day);
   const full = isFullDay(rules, facts, day);
@@ -298,7 +306,12 @@ function DayTile({
     <ToggleGroupItem
       value={day}
       disabled={out}
-      aria-label={W.dayTileAria(dayLong(day), daySummary(rules, facts, day), isToday, extra)}
+      aria-label={W.dayTileAria(
+        dayLong(day),
+        daySummary(rules, facts, day, totalText),
+        isToday,
+        extra,
+      )}
       className={cn(
         'relative flex h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg border border-border/60 bg-card whitespace-normal hover:bg-muted aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-primary/5',
         compact
@@ -368,6 +381,7 @@ function MonthDayList({
   onWhatToMake: (date: string) => void;
   className?: string | undefined;
 }) {
+  const totalText = useTotalText();
   const list = facts.byDay.get(day) ?? [];
   const open = stillOpenCount(list, today);
   const closed = isClosedDay(rules, day);
@@ -394,7 +408,7 @@ function MonthDayList({
             {isToday ? `${dayChipLabel(day, today)} · ${long}` : long}
           </h3>
           <p className="text-sm text-muted-foreground tabular-nums">
-            {closed && list.length === 0 ? W.closed : daySummary(rules, facts, day)}
+            {closed && list.length === 0 ? W.closed : daySummary(rules, facts, day, totalText)}
             {more ? (
               <>
                 {' · '}

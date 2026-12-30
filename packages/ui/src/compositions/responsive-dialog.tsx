@@ -35,13 +35,14 @@ export interface ResponsiveDialogProps {
 /**
  * The pinned bottom row of a scrolling ResponsiveDialog (Save), inside the form it submits. The body drops
  * its bottom padding when it holds one, so the row sits flush on the sheet's edge with nothing showing
- * under it; the sheet itself keeps the phone's safe area.
+ * under it; the sheet itself keeps the phone's safe area. What scrolls under it fades out just above it, so
+ * it always shows when more is below. At the end the fade covers only the empty gap over the row.
  */
 export function ResponsiveDialogFooter({ children }: { children: ReactNode }) {
   return (
     <div
       data-slot="responsive-dialog-footer"
-      className="sticky bottom-0 z-10 -mx-4 mt-6 border-t bg-popover px-4 py-3 sm:-mx-6 sm:px-6"
+      className="pointer-events-auto sticky bottom-0 z-10 -mx-4 mt-6 bg-popover px-4 pt-1 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-popover before:to-transparent sm:-mx-6 sm:px-6"
     >
       {children}
     </div>
@@ -56,6 +57,9 @@ function keepSubmitInside(event: FormEvent) {
 }
 
 // Overlays: Dialog on tablet and desktop, bottom Drawer on phone, same content.
+// On phones only the body scrolls, and the sheet itself is clipped, never hidden: the installed drawer paints a
+// spare strip under its edge, and a box that can scroll would let a finger or the keyboard move up to it, an
+// empty band under the last button (T230).
 export function ResponsiveDialog({
   open,
   onOpenChange,
@@ -69,7 +73,7 @@ export function ResponsiveDialog({
   const formFactor = useFormFactor();
 
   if (scroll) {
-    // A thin scrollbar for a mouse (T77). No fade here: the sticky footer sits inside the scroll.
+    // The sticky footer sits inside the scroll and brings its own fade.
     const body = (
       <div
         onSubmit={keepSubmitInside}
@@ -86,7 +90,7 @@ export function ResponsiveDialog({
         <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle={!full}>
           <DrawerContent
             className={cn(
-              'overflow-hidden pb-safe',
+              'overflow-clip pb-safe',
               full ? 'h-dvh max-h-dvh rounded-none' : 'max-h-vh-92',
               // The drag handle sits on the photo instead of above it.
               bleed &&
@@ -122,13 +126,16 @@ export function ResponsiveDialog({
   if (formFactor === 'phone') {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent className="max-h-vh-85 overflow-y-auto pb-safe">
+        <DrawerContent className="max-h-vh-85 overflow-clip pb-safe">
           <RootMark mark="sheet" />
           <DrawerHeader>
             <DrawerTitle>{title}</DrawerTitle>
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}
           </DrawerHeader>
-          <div onSubmit={keepSubmitInside} className="px-4 pb-4">
+          <div
+            onSubmit={keepSubmitInside}
+            className="-mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
+          >
             {children}
           </div>
         </DrawerContent>

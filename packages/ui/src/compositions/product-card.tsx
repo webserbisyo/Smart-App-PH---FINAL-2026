@@ -1,6 +1,13 @@
 'use client';
 
-import { BanIcon, FlameIcon, PlusIcon, SparklesIcon, type LucideIcon } from 'lucide-react';
+import {
+  BanIcon,
+  FlameIcon,
+  HourglassIcon,
+  PlusIcon,
+  SparklesIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from 'cn';
 import type { IconKey, CategoryIcon } from '@smartapp/core';
 import type { ImageSources } from '@smartapp/core/media';
@@ -11,7 +18,7 @@ import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { HeartToggle, type HeartToggleProps } from './heart-toggle';
 import { ShopImage } from './shop-image';
 
-export const PRODUCT_BADGE_TONES = ['new', 'bestSeller', 'soldOut', 'sample'] as const;
+export const PRODUCT_BADGE_TONES = ['new', 'bestSeller', 'soldOut', 'few', 'sample'] as const;
 export type ProductBadgeTone = (typeof PRODUCT_BADGE_TONES)[number];
 
 // Solid badges so they read on any photo.
@@ -19,6 +26,7 @@ const BADGE_VARIANT = {
   new: 'default',
   bestSeller: 'warning',
   soldOut: 'invert',
+  few: 'warning',
   sample: 'secondary',
 } as const satisfies Record<ProductBadgeTone, 'default' | 'warning' | 'invert' | 'secondary'>;
 
@@ -27,6 +35,7 @@ const BADGE_ICON = {
   new: SparklesIcon,
   bestSeller: FlameIcon,
   soldOut: BanIcon,
+  few: HourglassIcon,
   sample: null,
 } as const satisfies Record<ProductBadgeTone, LucideIcon | null>;
 

@@ -16,6 +16,7 @@ import {
 } from './hours.js';
 import { lineIdentity, unitPrice, validateLinePicks, variantLabel } from './options.js';
 import { isTransfer } from './order-rules.js';
+import { fewLeft } from './stock-left.js';
 import { rewardState } from './stamps.js';
 
 export interface QuoteContext {
@@ -72,6 +73,7 @@ export function quote(
   // Stock is judged at the booked time (T127), so "Sold out today" can still be booked for tomorrow.
   const stockAt = availabilityAt(payload.scheduledAt, now);
 
+  const few = fewLeft(items, payload.lines);
   const lines: QuoteLine[] = payload.lines.map((line) => {
     const item = items.find((i) => i.id === line.itemId);
     const base = {
@@ -107,7 +109,10 @@ export function quote(
       unitPrice: price,
       lineTotal: price * line.qty,
       photo: item.photos[0] ?? null,
-      problems: validateLinePicks(item, optionGroups, line, stockAt),
+      problems: [
+        ...validateLinePicks(item, optionGroups, line, stockAt),
+        ...(few.get(line.variantId) ?? []),
+      ],
     };
   });
 

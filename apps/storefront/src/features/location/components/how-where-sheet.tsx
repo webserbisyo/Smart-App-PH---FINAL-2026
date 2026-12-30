@@ -22,17 +22,18 @@ import {
   pastLastOrder,
   readyEstimate,
   roundKm,
+  whenSummary,
   words,
   OrderTypeEnum,
   type LatLng,
   type OrderType,
+  type WhenMode,
 } from '@smartapp/core';
 import { useResolveMapsLink } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
@@ -67,7 +68,7 @@ import { useShop } from '../../shell/components/shop-context';
 import { ORDER_TYPE_ICON } from './order-type-icons';
 import { useLocationChoice } from './use-location-choice';
 import { WhenPicker, type WhenValue } from './when-picker';
-import { whenSummary, type WhenMode } from '../when-rules';
+import { AreaChoice } from '@smartapp/ui/compositions/area-choice';
 import { notify } from '@smartapp/ui/compositions/notify';
 
 const TYPE_COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' };
@@ -88,6 +89,15 @@ type SheetFocus = 'address' | 'zone' | null | undefined;
 
 // Waits for the sheet to finish opening, then brings the box into view (and the cursor into a text box).
 const SHEET_OPEN_MS = 320;
+/** The customer already tapped a text box in this sheet: moving the cursor would send their typing elsewhere. */
+function isTyping(): boolean {
+  const at = document.activeElement;
+  return (
+    at instanceof HTMLElement &&
+    at.closest('#how-where-form') !== null &&
+    at.matches('textarea, input:not([type="radio"], [type="checkbox"])')
+  );
+}
 function bringIntoView(id: string, focus: boolean) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -102,6 +112,7 @@ function HowWhereForm({
   rejectedAt,
   rejectedFull,
   focus,
+  startType,
   requireAddress = false,
 }: {
   now: string;
@@ -110,6 +121,7 @@ function HowWhereForm({
   rejectedAt?: string | null | undefined;
   rejectedFull?: boolean | undefined;
   focus?: SheetFocus;
+  startType?: OrderType | null | undefined;
   requireAddress?: boolean | undefined;
 }) {
   const { slug, shop } = useShop();
@@ -125,7 +137,7 @@ function HowWhereForm({
   const walkInOpens =
     walkInOff && shopState.nextOpening ? openingWhen(shopState.nextOpening, now) : null;
   const firstType = sf.orderTypes.find((t) => !(walkInOff && t === 'walk_in'));
-  const savedType = chosenOrderType(sf, choice.type);
+  const savedType = startType ?? chosenOrderType(sf, choice.type);
 
   const [type, setType] = useState<OrderType>(
     (savedType === 'walk_in' && walkInOff ? null : savedType) ??
@@ -156,10 +168,10 @@ function HowWhereForm({
   // Opened from checkout at a missing box: show it, cursor in the street address.
   useEffect(() => {
     if (!focus) return;
-    const timer = setTimeout(
-      () => bringIntoView(focus === 'address' ? 'rider-address' : 'how-area', focus === 'address'),
-      SHEET_OPEN_MS,
-    );
+    const timer = setTimeout(() => {
+      if (isTyping()) return;
+      bringIntoView(focus === 'address' ? 'rider-address' : 'how-area', focus === 'address');
+    }, SHEET_OPEN_MS);
     return () => clearTimeout(timer);
   }, [focus]);
 
@@ -480,35 +492,16 @@ function HowWhereForm({
               {words.location.fixPinInMaps}
             </Button>
 
-            {/* Zones: compact cards (pattern c-radio-group-8). */}
             {sf.delivery.zones.length > 0 ? (
-              <RadioGroup
+              <AreaChoice
+                zones={sf.delivery.zones}
                 value={zoneId}
-                onValueChange={(value) => {
-                  if (typeof value === 'string') {
-                    setZoneId(value);
-                    setSpot(null); // Switching to zone clears spot override
-                  }
+                onValueChange={(id) => {
+                  setZoneId(id);
+                  setSpot(null); // Switching to zone clears spot override
                 }}
-                className="grid gap-2 sm:grid-cols-2"
-              >
-                {sf.delivery.zones.map((z) => (
-                  <FieldLabel key={z.id} htmlFor={`zone-${z.id}`} className="rounded-2xl">
-                    <Field orientation="horizontal" className="min-h-14 items-start gap-2.5">
-                      <RadioGroupItem value={z.id} id={`zone-${z.id}`} />
-                      <FieldContent className="min-w-0">
-                        <FieldTitle className="w-full">
-                          <span className="min-w-0 flex-1 truncate">{z.name}</span>
-                          <span className="shrink-0 whitespace-nowrap tabular">
-                            {z.fee === 0 ? words.shop.free : formatPeso(z.fee)}
-                          </span>
-                        </FieldTitle>
-                        <FieldDescription>{z.etaText}</FieldDescription>
-                      </FieldContent>
-                    </Field>
-                  </FieldLabel>
-                ))}
-              </RadioGroup>
+                className="sm:grid-cols-2"
+              />
             ) : null}
           </FieldSet>
 
@@ -676,6 +669,7 @@ export function HowWhereSheet({
   rejectedAt,
   rejectedFull,
   focus,
+  startType,
   requireAddress,
 }: {
   open: boolean;
@@ -689,6 +683,8 @@ export function HowWhereSheet({
   rejectedFull?: boolean | undefined;
   /** Checkout sent the customer here for a missing box (T173). */
   focus?: SheetFocus;
+  /** The type the customer just tapped on the page; nothing is saved until they tap Save (T220). */
+  startType?: OrderType | null | undefined;
   /** Save waits for a street address (checkout only; the top pill can save a delivery area alone). */
   requireAddress?: boolean | undefined;
 }) {
@@ -708,6 +704,7 @@ export function HowWhereSheet({
           rejectedAt={rejectedAt}
           rejectedFull={rejectedFull}
           focus={focus}
+          startType={startType}
           requireAddress={requireAddress}
         />
       ) : null}

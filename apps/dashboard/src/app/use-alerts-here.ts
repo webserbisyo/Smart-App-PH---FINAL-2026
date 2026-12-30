@@ -12,7 +12,7 @@ import {
  * Order alerts on this phone or computer (T153): what the browser allows, this device's push address and
  * whether the shop has it. Read by Settings › Notifications and by Home's "off on this phone" row.
  */
-export function useAlertsHere() {
+export function useAlertsHere(enabled = true) {
   // Follows the browser: a No shows at once, and an Allow made in Settings shows when the owner comes back.
   const state = useSyncExternalStore<DeviceAlertState>(
     subscribeDeviceAlertState,
@@ -21,9 +21,9 @@ export function useAlertsHere() {
   );
   const [endpoint, setEndpoint] = useState<string | null>(null);
   const [looked, setLooked] = useState(false);
-  const key = useOwnerPushKey(state === 'ready');
+  const key = useOwnerPushKey(enabled && state === 'ready');
   const sampleData = key.data?.key === null;
-  const device = endpoint ?? (sampleData ? SAMPLE_DEVICE : null);
+  const device = enabled ? (endpoint ?? (sampleData ? SAMPLE_DEVICE : null)) : null;
   const alerts = useDeviceAlerts(device);
 
   useEffect(() => {

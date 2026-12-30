@@ -1,9 +1,8 @@
-import { isTransfer, orderProofs, words, type OrderReceipt } from '@smartapp/core';
+import { orderProofs, words, type OrderReceipt } from '@smartapp/core';
 import { receiptChatWords } from '@smartapp/core/order-summary-words';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { Button } from '@smartapp/ui/components/button';
 import { Camera, CheckCircle2, MessageCircle, XCircle } from 'lucide-react';
-import { isOrderCancelled } from '../receipt-rules';
 import { PayCountdown } from './pay-countdown';
 
 export interface PaymentCardProps {
@@ -15,23 +14,8 @@ export interface PaymentCardProps {
   readonly onWarmChat: () => void;
 }
 
-/**
- * True while a transfer is unpaid or being checked: the pay card shows and the chat takes photos. Once a
- * downpayment is in (T195), the shop collects the rest itself.
- */
-export function paymentOpen(order: OrderReceipt): boolean {
-  return (
-    isTransfer(order.paymentMethod) &&
-    !isOrderCancelled(order.status) &&
-    order.paidAmount === 0 &&
-    (order.paymentStatus === 'unpaid' || order.paymentStatus === 'pending')
-  );
-}
-
 /** One card while a transfer is unpaid or being checked: the countdown and details, then the photo step. */
 export function PaymentCard({ order, shopName, onOpenChat, onWarmChat }: PaymentCardProps) {
-  if (!paymentOpen(order)) return null;
-
   const W = words.receipt.proof;
   const C = receiptChatWords;
   const proofs = orderProofs(order.messages);

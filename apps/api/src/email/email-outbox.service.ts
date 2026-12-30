@@ -11,7 +11,6 @@ import {
   PLAN_REMINDER_STAGES,
   PlanRejectReasonEnum,
   pushWords,
-  planTierOf,
   type PlanTier,
 } from '@smartapp/core';
 import { sql } from 'drizzle-orm';
@@ -20,6 +19,7 @@ import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { Db, type TxScope } from '../db/db.service.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { mapLimit } from '../push/push-delivery.service.js';
+import { shopTier } from '../platform/plan-columns.js';
 import { orderNoText } from '../push/push-messages.js';
 import { EmailCounter } from './email-counter.js';
 import { EmailSender, type EmailMessage, type EmailResult } from './email-sender.js';
@@ -199,7 +199,7 @@ export class EmailOutbox {
     key: string,
   ): Promise<string[]> {
     // T139: order emails come with Pro and Business; a Starter shop hears by push and on the dashboard.
-    if (!orderEmailsIncluded(await this.planTier())) return [];
+    if (!orderEmailsIncluded(await this.planTier(shopId))) return [];
     // Near Resend's 100 a day the extras stop first, so login codes keep their room.
     if ((await this.counter.sentOn()) >= EMAIL_EXTRAS_STOP_AT) return [];
     const flag = kind === 'new_order' ? sql`notify_new_order` : sql`notify_payment_to_check`;
@@ -216,9 +216,9 @@ export class EmailOutbox {
     return this.insertRows(shopId, kind, email, key, recipients);
   }
 
-  /** The plan: Starter for every shop until a second plan is sold and stored (T136). */
-  planTier(): Promise<PlanTier> {
-    return Promise.resolve(planTierOf());
+  /** The plan the shop is on now (T225). */
+  planTier(shopId: string): Promise<PlanTier> {
+    return this.db.run(ADMIN, () => shopTier(this.db, shopId));
   }
 
   @Interval('email-outbox', 30_000)

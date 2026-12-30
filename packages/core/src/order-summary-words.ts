@@ -12,7 +12,7 @@ export const orderSummaryWords = {
   orderNote: (note: string) => `Note: ${note}`,
   subtotal: (amount: string) => `Subtotal · ${amount}`,
   deliveryFee: (amount: string) => `Delivery fee · ${amount}`,
-  discount: (amount: string) => `Discount · −${amount}`,
+  discount: (amount: string, label: string | null) => `${label ?? 'Discount'} · −${amount}`,
   reward: (title: string) => `Reward: ${title}`,
   total: (amount: string) => `Total · ${amount}`,
   payment: (method: string, status: string) => `Payment: ${method} · ${status}`,
@@ -29,6 +29,7 @@ export const slipStateWords = {
   cancelled: 'Cancelled',
   cancelledRefunded: 'Cancelled · Refunded',
   expired: 'Expired · Not placed',
+  givenBack: 'Given back',
   // The receipt's Save image while the picture is still on its way (T170).
   making: 'Making your picture…',
 } as const;

@@ -5,6 +5,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from '@smartapp/ui/
 import { Switch } from '@smartapp/ui/components/switch';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { cn } from 'cn';
+import { NoDrawer } from '@/app/drawers/no-drawer';
 import { Notice } from '@/app/notice';
 import { PesoInput, pesoText } from '@/app/peso-input';
 import { cashPresets, partValid, type Draft } from './draft.js';
@@ -98,6 +99,7 @@ export function ChargeFields({
               </Notice>
             )
           ) : null}
+          <NoDrawer />
         </div>
       ) : null}
 

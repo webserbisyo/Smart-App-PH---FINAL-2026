@@ -1,362 +1,213 @@
 import * as React from 'react';
+import { CircleDashedIcon, HandIcon, ListChecksIcon, ListPlusIcon } from 'lucide-react';
+import { catalogWords, choiceWords, errorWords, type OwnerOptionGroup } from '@smartapp/core';
 import {
-  BanIcon,
-  ListPlusIcon,
-  MoreHorizontalIcon,
-  PlusIcon,
-  CopyIcon,
-  PencilIcon,
-  Trash2Icon,
-  WifiOffIcon,
-} from 'lucide-react';
-import {
-  actionWords,
-  catalogWords,
-  groupRuleLabel,
-  errorWords,
-  type OwnerOptionGroup,
-} from '@smartapp/core';
-import {
+  errorCodeOf,
+  useOwnerItems,
   useOwnerOptionGroups,
   useRemoveOptionGroup,
+  useSaveItem,
   useSaveOptionGroup,
-  errorCodeOf,
 } from '@smartapp/data';
-import { useShop } from '@/app/shop';
-import { useOnlineStatus } from '@/app/use-online-status';
-import { PageHead } from '@/app/shell/page-bar';
-import { Button } from '@smartapp/ui/components/button';
-import { Badge } from '@smartapp/ui/components/badge';
-import { Skeleton } from '@smartapp/ui/components/skeleton';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@smartapp/ui/components/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@smartapp/ui/components/alert-dialog';
-import { PhoneAddButton } from '../phone-add-button.js';
+import { useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
-import { Notice } from '@/app/notice';
-import { PageEmpty, PageError } from '@/app/page-state';
-
-import { cn } from 'cn';
-import { useCatalogTabs } from '../tabs.js';
+import type { Tile } from '@/app/number-tiles';
+import { useShop } from '@/app/shop';
 import { AddOnSheet } from '../add-on-sheet.js';
+import { ChoicesPage } from '../choices-page.js';
+import { DeleteSet } from '../delete-set.js';
+import {
+  addOnSets,
+  readyAddOns,
+  readyAsGroup,
+  withAddOns,
+  type ChoiceSet,
+  type ReadySet,
+} from '../sets.js';
 
+const W = choiceWords;
+
+type Show = 'all' | 'must' | 'may' | 'unused';
+
+/** Menu › Add-ons: extras a customer picks on an item. */
 export function CatalogAddOnsScreen() {
   const { kind } = useShop();
-  const isOnline = useOnlineStatus();
-
-  const {
-    data: optionGroups = [],
-    isLoading: groupsLoading,
-    error: groupsError,
-    refetch: refetchGroups,
-  } = useOwnerOptionGroups();
-
+  const groups = useOwnerOptionGroups();
+  const items = useOwnerItems();
   const saveGroup = useSaveOptionGroup();
   const removeGroup = useRemoveOptionGroup();
-  const deleteAction = useAsyncAction();
-  const [deleteTarget, setDeleteTarget] = React.useState<OwnerOptionGroup | null>(null);
+  const saveItem = useSaveItem();
+  const deleting = useAsyncAction();
+  // What the sheet edits: a group, a new one, or nothing.
+  const [editing, setEditing] = React.useState<OwnerOptionGroup | 'new' | null>(null);
+  const [asking, setAsking] = React.useState<ChoiceSet | null>(null);
+  const [fresh, setFresh] = React.useState<string | null>(null);
 
-  async function handleDelete() {
-    if (!deleteTarget) return;
+  const list = groups.data ?? [];
+  const sets = addOnSets(list, items.data ?? []);
+  const fail = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+
+  const add = async (ready: ReadySet) => {
     try {
-      await deleteAction.run(() => removeGroup.mutateAsync({ id: deleteTarget.id }));
-      notify({ title: catalogWords.groupDeleted(deleteTarget.name), tone: 'success' });
-      setDeleteTarget(null);
+      const saved = await saveGroup.mutateAsync(readyAsGroup(ready));
+      setFresh(saved.id);
+      notify({
+        title: W.ready.added(ready.name),
+        description: W.ready.addedAddOn,
+        tone: 'success',
+        action: { label: W.ready.chooseItems, onClick: () => setEditing(saved) },
+      });
     } catch (err: unknown) {
-      setDeleteTarget(null);
-      notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+      fail(err);
     }
-  }
+  };
 
-  const [sheetOpen, setSheetOpen] = React.useState(false);
-  const [selectedGroup, setSelectedGroup] = React.useState<OwnerOptionGroup | null>(null);
-  const [highlightId, setHighlightId] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!highlightId) return;
-    document
-      .getElementById(`group-${highlightId}`)
-      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const timer = window.setTimeout(() => setHighlightId(null), 2400);
-    return () => window.clearTimeout(timer);
-  }, [highlightId]);
-
-  function handleOpenAdd() {
-    setSelectedGroup(null);
-    setSheetOpen(true);
-  }
-
-  function handleOpenEdit(group: OwnerOptionGroup) {
-    setSelectedGroup(group);
-    setSheetOpen(true);
-  }
-
-  async function handleDuplicate(group: OwnerOptionGroup) {
+  const copy = async (set: ChoiceSet) => {
+    const group = list.find((g) => g.id === set.id);
+    if (!group) return;
     try {
-      const copy = await saveGroup.mutateAsync({
+      const saved = await saveGroup.mutateAsync({
         name: catalogWords.groupCopyName(group.name).slice(0, 40),
         min: group.min,
         max: group.max,
-        options: group.options.map((opt) => ({
-          name: opt.name,
-          priceDelta: opt.priceDelta,
-          isDefault: opt.isDefault,
-          soldOut: opt.soldOut,
+        options: group.options.map(({ name, priceDelta, isDefault, soldOut }) => ({
+          name,
+          priceDelta,
+          isDefault,
+          soldOut,
         })),
       });
-      setHighlightId(copy.id);
+      setFresh(saved.id);
+      notify({ title: catalogWords.groupCopied(group.name), tone: 'success' });
+    } catch (err: unknown) {
+      fail(err);
+    }
+  };
+
+  /** Back in the shop with its options and prices, and on the same items as before. */
+  const undo = async (set: ChoiceSet) => {
+    try {
+      const saved = await saveGroup.mutateAsync({
+        name: set.name,
+        min: set.min,
+        max: Math.max(1, set.max),
+        options: set.options.map((o) => ({
+          name: o.name,
+          priceDelta: o.plus ?? 0,
+          isDefault: false,
+          soldOut: o.soldOut,
+        })),
+      });
+      const now = items.data ?? [];
+      const tries = await Promise.allSettled(
+        set.items.map((was) => {
+          const item = now.find((i) => i.id === was.id) ?? was;
+          const ids = item.optionGroupIds.filter((id) => id !== set.id);
+          return saveItem.mutateAsync({ id: item.id, draft: withAddOns(item, [...ids, saved.id]) });
+        }),
+      );
+      const missed = tries.filter((t) => t.status === 'rejected').length;
+      setFresh(saved.id);
+      if (missed > 0) notify({ title: W.remove.backPart(set.name, missed), tone: 'error' });
+      else notify({ title: W.remove.back(set.name), tone: 'success' });
+    } catch (err: unknown) {
+      fail(err);
+    }
+  };
+
+  const remove = async (set: ChoiceSet) => {
+    try {
+      await deleting.run(() => removeGroup.mutateAsync({ id: set.id }));
+      setAsking(null);
       notify({
-        title: catalogWords.groupCopied(group.name),
+        title: W.remove.done(set.name),
         tone: 'success',
-        action: { label: catalogWords.edit, onClick: () => handleOpenEdit(copy) },
+        action: { label: W.remove.undo, onClick: () => void undo(set) },
       });
     } catch (err: unknown) {
-      notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+      setAsking(null);
+      fail(err);
     }
-  }
+  };
+
+  const count = (show: Show) => sets.filter((s) => inTile(s, show)).length;
+  const tiles: Tile<Show>[] = [
+    {
+      id: 'all',
+      icon: ListPlusIcon,
+      tone: 'bg-primary text-primary-foreground',
+      label: W.tiles.all,
+      value: String(count('all')),
+    },
+    {
+      id: 'must',
+      icon: ListChecksIcon,
+      tone: 'bg-chart-2/15 text-chart-2',
+      label: W.tiles.must,
+      value: String(count('must')),
+    },
+    {
+      id: 'may',
+      icon: HandIcon,
+      tone: 'bg-success-soft text-success-text',
+      label: W.tiles.may,
+      value: String(count('may')),
+    },
+    {
+      id: 'unused',
+      icon: CircleDashedIcon,
+      tone: 'bg-muted text-muted-foreground',
+      label: W.tiles.unused,
+      value: String(count('unused')),
+    },
+  ];
 
   return (
-    <div className="flex min-h-full flex-col">
-      <PageHead title={catalogWords.title(kind)} tabs={useCatalogTabs()} />
-
-      <div className="mx-auto w-full max-w-6xl flex-1 space-y-4 p-4 pb-24 md:p-6 md:pb-16">
-        {optionGroups.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
-              {catalogWords.addOnsHint}
-            </p>
-            <Button
-              type="button"
-              className="hidden h-9 gap-1.5 font-semibold md:inline-flex"
-              onClick={handleOpenAdd}
-            >
-              <PlusIcon className="size-4" />
-              {catalogWords.addAddOnGroup}
-            </Button>
-          </div>
-        ) : null}
-
-        {groupsLoading ? (
-          // The hint row, held while loading so the groups don't jump (T110).
-          <Skeleton className="h-10 w-full rounded-lg md:h-9" aria-hidden="true" />
-        ) : null}
-
-        {/* Offline Banner */}
-        {!isOnline && (
-          <Notice tone="warning" icon={<WifiOffIcon />}>
-            {catalogWords.offlineNotice}
-          </Notice>
-        )}
-
-        {/* Loading Skeleton */}
-        {groupsLoading ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="space-y-4 rounded-2xl border border-border/60 bg-card p-5">
-                <div className="space-y-2">
-                  <Skeleton className="h-5 w-36" />
-                  <Skeleton className="h-4 w-24" />
-                </div>
-                <Skeleton className="h-12 w-full rounded-xl" />
-                <div className="flex items-center justify-between pt-2">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-8 w-16" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : groupsError ? (
-          <PageError
-            title={catalogWords.loadFailed}
-            message={errorWords(errorCodeOf(groupsError))}
-            retryLabel={catalogWords.tryAgain}
-            onRetry={() => void refetchGroups()}
-          />
-        ) : optionGroups.length === 0 ? (
-          <PageEmpty
-            variant="box"
-            icon={<ListPlusIcon />}
-            title={catalogWords.emptyAddOns}
-            description={catalogWords.addOnsHint}
-            action={
-              <Button className="h-11 gap-1.5 font-semibold md:h-9" onClick={handleOpenAdd}>
-                <PlusIcon className="size-4" />
-                {catalogWords.addAddOnGroup}
-              </Button>
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {optionGroups.map((group) => {
-              const ruleLabel = groupRuleLabel(group.min, group.max, group.options.length);
-              const usedByCount = group.usedBy;
-
-              return (
-                <div
-                  key={group.id}
-                  id={`group-${group.id}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleOpenEdit(group)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleOpenEdit(group);
-                    }
-                  }}
-                  className={cn(
-                    'group relative flex cursor-pointer flex-col justify-between rounded-2xl border border-border/80 bg-card p-4 text-left shadow-xs transition-all duration-180 hover:border-primary/40 hover:shadow-sm md:p-5',
-                    highlightId === group.id && 'border-primary ring-2 ring-primary/30',
-                  )}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-base font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
-                          {group.name}
-                        </h3>
-                        <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                          {ruleLabel}
-                        </p>
-                      </div>
-
-                      <Badge variant="outline" className="shrink-0 tabular">
-                        {catalogWords.optionCount(group.options.length)}
-                      </Badge>
-                    </div>
-
-                    {/* Options Preview Pills */}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {group.options.slice(0, 5).map((opt) => (
-                        <span
-                          key={opt.name}
-                          className="inline-flex items-center rounded-md border border-border/40 bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          {opt.name}
-                          {opt.soldOut ? (
-                            <span className="ml-1 inline-flex items-center gap-0.5 text-warning-text">
-                              <BanIcon className="size-3" />
-                              {catalogWords.optionSoldOut}
-                            </span>
-                          ) : null}
-                        </span>
-                      ))}
-                      {group.options.length > 5 && (
-                        <span className="inline-flex items-center rounded-md bg-muted/30 px-1.5 py-0.5 text-xs text-muted-foreground">
-                          {catalogWords.moreOptions(group.options.length - 5)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-2">
-                    <span className="truncate text-sm text-muted-foreground">
-                      {usedByCount > 0
-                        ? catalogWords.usedByCount(usedByCount)
-                        : catalogWords.notUsedYet}
-                    </span>
-
-                    <span className="contents" onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-9"
-                              aria-label={catalogWords.groupActionsAria(group.name)}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                          }
-                        >
-                          <MoreHorizontalIcon className="size-5" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
-                          <DropdownMenuItem onClick={() => handleOpenEdit(group)}>
-                            <PencilIcon className="size-4" />
-                            {catalogWords.edit}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => void handleDuplicate(group)}>
-                            <CopyIcon className="size-4" />
-                            {catalogWords.duplicate}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => setDeleteTarget(group)}
-                          >
-                            <Trash2Icon className="size-4" />
-                            {catalogWords.delete}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <AddOnSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        group={selectedGroup}
-        onSaved={(saved) => setHighlightId(saved.id)}
+    <>
+      <ChoicesPage<Show>
+        sets={sets}
+        items={items.data ?? []}
+        loading={groups.isPending || items.isPending}
+        error={groups.error}
+        onRetry={() => void groups.refetch()}
+        addLabel={W.add.addOn}
+        introTitle={W.intro.addOn.title}
+        introLine={W.intro.addOn.line}
+        putHint={null}
+        rule
+        tiles={tiles}
+        inTile={inTile}
+        first="all"
+        ready={readyAddOns(kind)}
+        busy={saveGroup.isPending}
+        freshId={fresh}
+        onNew={() => setEditing('new')}
+        onEdit={(id) => setEditing(list.find((g) => g.id === id) ?? null)}
+        onCopy={(set) => void copy(set)}
+        // Nothing uses it: gone in one tap, back in one tap.
+        onDelete={(set) => (set.items.length > 0 ? setAsking(set) : void remove(set))}
+        onAddReady={(ready) => void add(ready)}
       />
-
-      <AlertDialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {catalogWords.deleteGroupTitle(deleteTarget?.name ?? '')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget && deleteTarget.usedBy > 0
-                ? catalogWords.deleteGroupUsed(deleteTarget.usedBy)
-                : catalogWords.confirmDeleteDescription}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="h-11 md:h-9">{catalogWords.cancel}</AlertDialogCancel>
-            <AsyncButton
-              variant="destructive"
-              status={deleteAction.status}
-              busyLabel={actionWords.deleting}
-              doneLabel={actionWords.deleted}
-              onClick={() => void handleDelete()}
-              className="h-11 font-semibold md:h-9"
-            >
-              {catalogWords.delete}
-            </AsyncButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {optionGroups.length > 0 ? (
-        <PhoneAddButton label={catalogWords.addAddOnGroup} onClick={handleOpenAdd} />
-      ) : null}
-    </div>
+      <AddOnSheet
+        open={editing !== null}
+        onOpenChange={(o) => (o ? undefined : setEditing(null))}
+        group={editing === 'new' ? null : editing}
+        onSaved={(saved) => setFresh(saved.id)}
+      />
+      <DeleteSet
+        set={asking}
+        effect={(set) => W.remove.addOnUsed(set.items.length)}
+        status={deleting.status}
+        onDelete={() => (asking ? void remove(asking) : undefined)}
+        onClose={() => setAsking(null)}
+      />
+    </>
   );
+}
+
+function inTile(set: ChoiceSet, show: Show): boolean {
+  if (show === 'must') return set.min > 0;
+  if (show === 'may') return set.min === 0;
+  if (show === 'unused') return set.items.length === 0;
+  return true;
 }

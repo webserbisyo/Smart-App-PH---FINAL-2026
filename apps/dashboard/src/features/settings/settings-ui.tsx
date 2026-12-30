@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { useBlocker } from '@tanstack/react-router';
 import { CircleCheckIcon, EyeIcon, PencilLineIcon, WifiOffIcon } from 'lucide-react';
 import { errorWords, settingsWords, type ErrorCode, type OwnerSettings } from '@smartapp/core';
 import { ApiRequestError, errorCodeOf, useOwnerSettings } from '@smartapp/data';
@@ -29,6 +28,7 @@ import { Switch } from '@smartapp/ui/components/switch';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { useLeaveGuard } from '@/app/use-leave-guard';
 import { PageHead } from '@/app/shell/page-bar';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
@@ -285,11 +285,7 @@ export function SaveBar({
   // The bar stays up while the check shows after a save.
   const open = dirty || status === 'success' || status === 'loading';
   const slot = React.use(SaveSlot);
-  const blocker = useBlocker({
-    shouldBlockFn: () => dirty,
-    enableBeforeUnload: () => dirty,
-    withResolver: true,
-  });
+  const blocker = useLeaveGuard(() => dirty);
 
   return (
     <>

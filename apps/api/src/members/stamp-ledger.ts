@@ -8,6 +8,7 @@ import {
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
+import { Actors } from '../activity/actors.js';
 import { Db } from '../db/db.service.js';
 import { stampEntries } from '../db/generated/schema.js';
 
@@ -33,7 +34,8 @@ export interface NewEntry {
   reasonCategory?: ManualReason | null;
   privateNote?: string | null;
   clientKey?: string | null;
-  byUserId?: string | null;
+  // Done by hand at the counter: the entry says who. Stamps an order earns by itself have nobody.
+  byHand?: boolean;
 }
 
 /** What earning a stamp for an order did: the member's balance after it, or why it did not earn. */
@@ -47,7 +49,10 @@ export type EarnResult =
  */
 @Injectable()
 export class StampLedger {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(Actors) private readonly actors: Actors,
+  ) {}
 
   /** The member's balance, with the member row held until the commit. */
   async lock(memberId: string): Promise<number> {
@@ -62,6 +67,7 @@ export class StampLedger {
     const before = balance ?? (await this.lock(entry.memberId));
     const after = before + entry.delta;
     if (after < 0) throw new ApiFailure('stamps_insufficient', 409);
+    const who = entry.byHand ? this.actors.login() : null;
     const [row] = await this.db.tx
       .insert(stampEntries)
       .values({
@@ -75,7 +81,8 @@ export class StampLedger {
         reasonCategory: entry.reasonCategory ?? null,
         privateNote: entry.privateNote ?? null,
         clientKey: entry.clientKey ?? null,
-        byUserId: entry.byUserId ?? null,
+        byUserId: who?.userId ?? null,
+        staffId: who?.staffId ?? null,
       })
       .returning({ id: stampEntries.id });
     if (!row) throw new ApiFailure('unknown', 500);
@@ -116,7 +123,9 @@ export class StampLedger {
       left join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
       where e.tenant_id = ${this.db.shopId} and e.member_id = ${memberId}::uuid and e.kind = 'earned'
         and (case when o.origin = 'offline' then o.placed_at else e.created_at end) >= ${from}::timestamptz
-        and (case when o.origin = 'offline' then o.placed_at else e.created_at end) < ${until}::timestamptz`);
+        and (case when o.origin = 'offline' then o.placed_at else e.created_at end) < ${until}::timestamptz
+        and not exists (select 1 from public.stamp_entries r
+          where r.order_id = e.order_id and r.kind = 'reversed')`);
     const count = counted.rows[0];
     if (!earnsStamp(card.rule, order.subtotal, Number(count?.n ?? 0)).earns) {
       return { earned: false, memberId };
@@ -147,5 +156,27 @@ export class StampLedger {
       }
     }
     return gave;
+  }
+
+  /**
+   * A finished order came back whole, so its stamp goes too (T230), once. A stamp that was used for a prize already
+   * can't be taken: the card never goes below zero.
+   */
+  async takeBackEarned(orderId: string): Promise<void> {
+    const [earned] = await this.db.tx
+      .select({ memberId: stampEntries.memberId, delta: stampEntries.delta })
+      .from(stampEntries)
+      .where(
+        and(
+          eq(stampEntries.tenantId, this.db.shopId),
+          eq(stampEntries.orderId, orderId),
+          eq(stampEntries.kind, 'earned'),
+        ),
+      );
+    if (!earned) return;
+    const balance = await this.lock(earned.memberId);
+    if (balance < earned.delta) return;
+    const { memberId, delta } = earned;
+    await this.add({ memberId, kind: 'reversed', delta: -delta, orderId }, balance);
   }
 }

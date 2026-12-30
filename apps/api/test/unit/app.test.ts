@@ -63,7 +63,7 @@ describe('the API shell', () => {
 
   it('GET /auth/session without a session answers null', async () => {
     const res = await request(app.getHttpServer()).get('/auth/session').expect(200);
-    expect(res.body).toEqual({ session: null });
+    expect(res.body).toEqual({ session: null, teamDevice: false });
   });
 
   it('a write without our header is refused (CSRF)', async () => {

@@ -28,12 +28,20 @@ export interface UserClaims {
   adminStep?: AdminStep | null | undefined;
 }
 
+export interface OwnerLogin {
+  claims: UserClaims | null;
+  // This browser is the team's tablet or a work phone (T227): with no owner logged in, ask the staff door.
+  teamDevice: boolean;
+}
+
 export interface OwnerAuth {
   /**
    * The signed-in owner, or null when the API answers with no session. With no connection it throws the
    * `offline` ApiRequestError (T158), so a dropped signal never counts as signed out.
    */
   getSession(): Promise<UserClaims | null>;
+  /** The same answer, and whether the team logs in on this browser. */
+  getLogin(): Promise<OwnerLogin>;
   signIn(input: LoginInput): Promise<UserClaims>;
   signOut(): Promise<void>;
   /** Makes the account and emails the 6-digit code (T89). */

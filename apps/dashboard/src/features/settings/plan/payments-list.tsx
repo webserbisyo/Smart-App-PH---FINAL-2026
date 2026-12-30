@@ -3,6 +3,7 @@ import { CheckIcon, HourglassIcon, XIcon } from 'lucide-react';
 import {
   formatManila,
   formatPeso,
+  proWords,
   settingsWords,
   words,
   type PlanPayment,
@@ -59,7 +60,9 @@ const STATUS: Record<PlanPaymentStatus, { icon: React.ReactNode; chip: string; t
 
 /** "1 month, until Fri 22 Jan"; only an approved payment pays up to a day. */
 function paidFor(p: PlanPayment): string {
-  const months = W.monthsOption(p.months);
+  const length = W.monthsOption(p.months);
+  // Starter is what every shop pays for, so only a payment for another plan names it (T225).
+  const months = p.tier === 'starter' ? length : proWords.plan.paidFor(W.tier[p.tier], length);
   return p.status === 'approved' ? `${months}, ${W.until(dayLabel(p.coversUntil))}` : months;
 }
 
@@ -126,6 +129,11 @@ function PaymentTable({ payments }: { payments: readonly PlanPayment[] }) {
                 </TableCell>
                 <TableCell className="py-3 whitespace-normal tabular-nums">
                   {paidFor(p)}
+                  {p.credit > 0 ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {proWords.plan.less(formatPeso(p.credit))}
+                    </span>
+                  ) : null}
                   {p.receiptNo ? (
                     <span className="block text-xs text-muted-foreground">
                       {W.receipt(p.receiptNo)}
@@ -172,6 +180,11 @@ function PaymentRows({ payments }: { payments: readonly PlanPayment[] }) {
               {formatManila(p.submittedAt, 'date')}
             </ItemTitle>
             <ItemDescription className="text-xs tabular-nums">{paidFor(p)}</ItemDescription>
+            {p.credit > 0 ? (
+              <ItemDescription className="text-xs tabular-nums">
+                {proWords.plan.less(formatPeso(p.credit))}
+              </ItemDescription>
+            ) : null}
             {p.receiptNo || p.reference ? (
               <ItemDescription className="text-xs tabular-nums">
                 {p.receiptNo ? W.receipt(p.receiptNo) : p.reference}

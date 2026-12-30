@@ -28,6 +28,11 @@ export const orderFlowWords = {
   // A sold-out line stopped the order: name it and take it out in one tap.
   soldOutHint: (names: string) =>
     `${names} just sold out. Remove it, check your new total, then place your order.`,
+  // Fewer left than they want (T235).
+  makeIt: (left: number) => `Make it ${left}`,
+  fewHint: (names: string) =>
+    `There are fewer ${names} left now. Take what is there, check your new total, then place your order.`,
+  takeLeft: 'Take what is left',
   removeSoldOut: (count: number) =>
     count === 1 ? 'Remove sold-out item' : `Remove ${count} sold-out items`,
 } as const;

@@ -4,6 +4,7 @@ import { errorWords, type ErrorCode, type SendCodeResult } from '@smartapp/core'
 import { z } from 'zod';
 import { ApiRequestError } from '../api-client';
 import type { OwnerAuth, UserClaims } from '../owner-auth';
+import { mockTeamBrowser } from './team-browser';
 
 export const MOCK_CODE = '123456';
 const RESEND_MS = 60_000;
@@ -82,6 +83,7 @@ const clean = (email: string) => email.trim().toLowerCase();
 
 export const mockOwnerAuth: OwnerAuth = {
   getSession: async () => currentMockOwner(),
+  getLogin: async () => ({ claims: currentMockOwner(), teamDevice: mockTeamBrowser() !== null }),
   signIn: async ({ email, password }) => {
     const state = load();
     const account = state.accounts.find((a) => a.email === clean(email));

@@ -5,6 +5,7 @@ import {
   addDays,
   manilaDate,
   manilaToDate,
+  planCoversFrom,
   planCoversUntil,
   type AdminShopDetail,
   type TestPlanInput,
@@ -17,7 +18,7 @@ import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminReader } from './admin-reader.js';
 import { AdminService } from './admin.service.js';
 import { PlanJobs } from './plan-jobs.js';
-import { PlanReader } from './plan-reader.js';
+import { PlanReader, type PlanBookRow } from './plan-reader.js';
 import { testToolsAllowed } from './test-tools-env.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -124,15 +125,16 @@ export class TestToolsService {
   private async addPayment(
     shopId: string,
     at: Date,
-    book: { paidUntil: string | null; trialEndsAt: string | null; priceMonthly: number },
+    book: Pick<PlanBookRow, 'paidUntil' | 'trialEndsAt' | 'priceMonthly' | 'payFor'>,
   ): Promise<void> {
     if (await this.hasPending(shopId)) throw new ApiFailure('payment_not_pending', 409);
     const id = randomUUID();
     await this.db.tx.execute(sql`
-      insert into public.plan_payments (id, tenant_id, months, amount, method, reference, covers_until, created_at)
+      insert into public.plan_payments (id, tenant_id, months, amount, method, reference, tier, covers_from,
+        covers_until, created_at)
       values (${id}::uuid, ${shopId}::uuid, 1, ${book.priceMonthly}, 'gcash',
-        ${`TEST${id.slice(0, 8).toUpperCase()}`},
-        ${planCoversUntil(book.paidUntil, 1, at, book.trialEndsAt)}::date, ${at.toISOString()}::timestamptz)`);
+        ${`TEST${id.slice(0, 8).toUpperCase()}`}, ${book.payFor},
+        ${planCoversFrom(book, at)}::date, ${planCoversUntil(book.paidUntil, 1, at, book.trialEndsAt)}::date, ${at.toISOString()}::timestamptz)`);
     await this.db.tx.execute(sql`
       insert into public.billing_messages (tenant_id, "from", kind, payment_id, created_at)
       values (${shopId}::uuid, 'owner', 'payment', ${id}::uuid, ${at.toISOString()}::timestamptz)`);

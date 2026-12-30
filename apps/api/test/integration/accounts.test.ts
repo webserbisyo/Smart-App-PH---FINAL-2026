@@ -51,7 +51,10 @@ describe('owner accounts through NestJS (phase 2)', () => {
       .expect(200);
 
     // Not signed in until the code is typed.
-    expect((await agent.get('/auth/session').expect(200)).body).toEqual({ session: null });
+    expect((await agent.get('/auth/session').expect(200)).body).toEqual({
+      session: null,
+      teamDevice: false,
+    });
 
     await agent
       .post('/auth/sign-up/verify')
@@ -259,7 +262,7 @@ describe('owner accounts through NestJS (phase 2)', () => {
     const agent = await signedIn(app, await withAccount('nena'));
     expect((await agent.get('/auth/session')).body.session).not.toBeNull();
     await agent.post('/auth/sign-out').set('x-smartapp', '1').expect(200);
-    expect((await agent.get('/auth/session')).body).toEqual({ session: null });
+    expect((await agent.get('/auth/session')).body).toEqual({ session: null, teamDevice: false });
   });
 
   it('an expired access cookie is renewed from the refresh cookie', async () => {

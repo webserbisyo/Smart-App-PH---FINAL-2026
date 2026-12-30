@@ -130,6 +130,134 @@ export const VARIANT_DEFAULTS: Record<ShopKind, readonly VariantDefault[]> = {
   ],
 };
 
+// The add-ons a shop can add in one tap. The prices are a first guess the owner changes.
+export interface AddOnDefault {
+  key: string;
+  name: string;
+  min: number;
+  max: number;
+  // Added to the item's price, in centavos.
+  options: readonly { name: string; plus: number }[];
+}
+
+export const ADD_ON_DEFAULTS: Record<ShopKind, readonly AddOnDefault[]> = {
+  food: [
+    {
+      key: 'extras',
+      name: 'Extras',
+      min: 0,
+      max: 3,
+      options: [
+        { name: 'Cheese', plus: 2_000 },
+        { name: 'Egg', plus: 2_000 },
+        { name: 'Bacon', plus: 3_500 },
+      ],
+    },
+    {
+      key: 'sauce',
+      name: 'Sauce',
+      min: 0,
+      max: 2,
+      options: [
+        { name: 'Ketchup', plus: 0 },
+        { name: 'Garlic mayo', plus: 0 },
+        { name: 'Hot sauce', plus: 0 },
+      ],
+    },
+    {
+      key: 'spice',
+      name: 'How spicy?',
+      min: 1,
+      max: 1,
+      options: [
+        { name: 'Not spicy', plus: 0 },
+        { name: 'Mild', plus: 0 },
+        { name: 'Very spicy', plus: 0 },
+      ],
+    },
+    {
+      key: 'drink',
+      name: 'Add a drink',
+      min: 0,
+      max: 1,
+      options: [
+        { name: 'Iced tea', plus: 3_500 },
+        { name: 'Soda in can', plus: 4_500 },
+        { name: 'Bottled water', plus: 2_000 },
+      ],
+    },
+    {
+      key: 'without',
+      name: 'Leave out',
+      min: 0,
+      max: 3,
+      options: [
+        { name: 'No onions', plus: 0 },
+        { name: 'No pickles', plus: 0 },
+        { name: 'No mayo', plus: 0 },
+      ],
+    },
+  ],
+  retail: [
+    {
+      key: 'wrap',
+      name: 'Gift wrap',
+      min: 0,
+      max: 1,
+      options: [
+        { name: 'Box and ribbon', plus: 6_000 },
+        { name: 'Paper bag', plus: 2_000 },
+      ],
+    },
+    {
+      key: 'card',
+      name: 'Message card',
+      min: 0,
+      max: 1,
+      options: [
+        { name: 'Happy birthday', plus: 2_500 },
+        { name: 'Thank you', plus: 2_500 },
+        { name: 'Blank card', plus: 1_500 },
+      ],
+    },
+    {
+      key: 'care',
+      name: 'Finishing',
+      min: 0,
+      max: 2,
+      options: [
+        { name: 'Ironed', plus: 3_000 },
+        { name: 'Shorten the hem', plus: 8_000 },
+      ],
+    },
+  ],
+};
+
+// The groups a new shop can add in one tap; owners can rename, edit or delete them.
+export interface CategoryDefault {
+  name: string;
+  icon: IconKey;
+}
+
+export const CATEGORY_DEFAULTS: Record<ShopKind, readonly CategoryDefault[]> = {
+  food: [
+    { name: 'Best sellers', icon: 'bestseller' },
+    { name: 'Meals', icon: 'rice' },
+    { name: 'Snacks', icon: 'fries' },
+    { name: 'Drinks', icon: 'soda' },
+    { name: 'Coffee', icon: 'coffee' },
+    { name: 'Desserts', icon: 'cake' },
+  ],
+  retail: [
+    { name: 'New in', icon: 'new' },
+    { name: 'Tops', icon: 'tshirt' },
+    { name: 'Bottoms', icon: 'trousers' },
+    { name: 'Dresses', icon: 'dress' },
+    { name: 'Shoes', icon: 'sneakers' },
+    { name: 'Bags', icon: 'backpack' },
+  ],
+};
+
 // The only place that looks at the shop kind.
 export function vocab(kind: ShopKind): ShopVocab {
   return kind === 'retail' ? RETAIL_VOCAB : FOOD_VOCAB;
@@ -144,6 +272,10 @@ function stampCapReached(rule: {
     rule.period === 'week' ? 'this week’s' : rule.period === 'month' ? 'this month’s' : 'today’s';
   return `You already earned ${when} ${rule.maxEarned === 1 ? 'stamp' : 'stamps'}`;
 }
+
+/** A count with what it adds up to, or only the count for someone who doesn't see the shop's totals (T227). */
+const withTotal = (line: string, total: string | null): string =>
+  total === null ? line : `${line} · ${total}`;
 
 export const words = {
   appName: 'Smart App PH',
@@ -169,6 +301,12 @@ export const words = {
     messages: 'Messages',
     catalog: (kind: ShopKind) => vocab(kind).catalog,
     members: 'Members',
+    // How the shop sells (T233), for shops on Pro.
+    sales: 'Sales',
+    // Who works in the shop and what was done (T226), for shops on Pro.
+    team: 'Team',
+    // The cash count of whoever sells (T232).
+    drawer: 'My drawer',
     // The shop's own app, the main thing we sell (T113: was Editor).
     editor: 'My App',
     insights: 'Insights',
@@ -543,6 +681,8 @@ export const words = {
     rewardUse: (title: string) => `Use my reward: ${title}`,
     rewardSoldOutToday: 'Free item sold out today. Your reward is saved.',
     orderNote: 'Order note',
+    // The delivery fee before an address or area is picked.
+    deliveryFeeNoAddress: 'After your address',
     notePlaceholder: 'Notes for the shop, or who will receive the order',
     totals: {
       subtotal: 'Subtotal',
@@ -610,7 +750,8 @@ export const words = {
     undo: 'Undo',
     subtotal: 'Subtotal',
     deliveryFee: 'Delivery fee',
-    deliveryFeeAtCheckout: 'Delivery fee at checkout',
+    deliveryFeeAtCheckout: 'Set at checkout',
+    qty: (n: number) => `Qty ${n}`,
     discount: 'Discount',
     total: 'Total',
     close: 'Close basket',
@@ -1072,6 +1213,7 @@ export const words = {
         'What you ordered, when, how you paid and your rating.',
         'Photos of your payment proof, if you pay by transfer.',
         'Your stamps and prizes, if you are a member.',
+        'The name and number on your senior or PWD card, if you get that discount.',
       ],
     },
     why: {
@@ -1093,6 +1235,7 @@ export const words = {
       items: [
         'Orders are kept as the shop’s sales records.',
         'Payment proof photos are deleted after your order ends.',
+        'Senior and PWD card numbers stay with the order, because the law asks the shop to keep them.',
         'Member details and stamps are kept until you ask the shop to delete them.',
       ],
     },
@@ -1204,6 +1347,7 @@ export const words = {
       variant_missing: 'This choice is no longer available',
       sold_out: 'Sold out',
       sold_out_today: 'Sold out today',
+      few_left: (n: number) => `Only ${n} left`,
       option_missing: 'An add-on was removed',
       option_sold_out: (group: string) => `${group}: one choice is sold out`,
       required_missing: (group: string) => `Choose ${group}`,
@@ -1299,11 +1443,11 @@ export const words = {
     invalidLogin: 'Incorrect email or password. Please check your credentials and try again.',
     emailTaken: 'An account with this email already exists. Try logging in instead.',
     weakPassword: 'Password must be at least 8 characters long.',
-    invalidCode: 'The code you entered is invalid. Please double check and try again.',
-    codeExpired: 'This code has expired. Request a new code to continue.',
-    rateLimited: 'Too many attempts. Please wait a few minutes before trying again.',
+    invalidCode: 'That code is not right. Check it, then try again.',
+    codeExpired: 'That code is too old. Ask for a new one.',
+    rateLimited: 'Too many tries. Wait a few minutes, then try again.',
     notSignedIn: 'Please sign in to view this page.',
-    invalidInput: 'Please check the information you entered and try again.',
+    invalidInput: 'Check what you typed, then try again.',
     unknown: 'Something went wrong on our end. Please try again.',
     // Every other code a customer can meet, worded once. Each says what to do next. The codes only an owner or
     // Super Admin can meet are in owner-error-words.ts, so shop pages do not carry them.
@@ -1321,6 +1465,7 @@ export const words = {
       zone_required: 'Pick your delivery area to see the fee.',
       out_of_range: 'Too far for delivery. Switch to pickup.',
       item_unavailable: 'An item in your basket is no longer available. Check your basket.',
+      few_left: 'There are fewer left than you picked. Look at your basket.',
       out_of_stock: 'An item in your basket is sold out. Remove it to continue.',
       invalid_options: 'Some choices are missing or changed. Open the item and choose again.',
       reward_unavailable: 'Your reward cannot be used on this order. Turn it off to continue.',
@@ -1332,7 +1477,7 @@ export const words = {
       phone_in_use: 'This number is already used by another member. Use your own number.',
       slot_unavailable: "That time isn't open. Pick another.",
       stamps_insufficient: 'Not enough stamps yet. Keep ordering to fill your card.',
-      preview_expired: 'This preview link expired. Open a new preview from the Editor.',
+      preview_expired: 'This preview link expired. Open a new preview from My App.',
       thread_rate_limited: 'Too many messages. Wait a minute and try again.',
       not_found: 'We could not find it. It may have been removed.',
       invalid_transition: 'This order already moved on. Refresh to see its status.',
@@ -1741,7 +1886,6 @@ export const catalogWords = {
   versionCount: (count: number) => `${count} ${count === 1 ? 'version' : 'versions'}`,
   noFilterMatch: 'Nothing here right now. Pick another filter.',
   showAll: 'Show all',
-  emptyItemsHint: 'Add your first one, or start with samples you can edit later.',
   loadFailed: 'We could not load this page.',
   itemNotFound: 'This item is gone',
   itemNotFoundHint: 'It may have been deleted. Go back to see the rest.',
@@ -1973,6 +2117,77 @@ export const catalogWords = {
   duplicatedCategory: (name: string) => `Copied ${name}`,
 } as const;
 
+// Menu › Add-ons and Variants (T221): one page design for both.
+export const choiceWords = {
+  add: { addOn: 'Add an add-on', variant: 'Add a variant' },
+  intro: {
+    addOn: {
+      title: 'Small extras, bigger orders',
+      line: 'Cheese, sauce, a drink, gift wrap. Make it once, then put it on any item.',
+    },
+    variant: {
+      title: 'One item, many sizes',
+      line: 'Small or large, hot or iced, black or white. Make it once, then pick it on any item.',
+    },
+  },
+  makeOwn: 'Make my own',
+  show: 'Show',
+  tiles: {
+    all: 'All',
+    must: 'Must pick',
+    may: 'Up to them',
+    used: 'On items',
+    unused: 'Not used',
+  },
+  nothingHere: 'Nothing here',
+  // "Must pick 1", "Pick up to 2": short enough for a tag.
+  pick: ({ min, max, options }: { min: number; max: number; options: number }) => {
+    if (min > 0) return min === max ? `Must pick ${min}` : `Must pick ${min} to ${max}`;
+    if (max === 1) return 'Pick 1 or none';
+    return max >= options ? 'Pick any' : `Pick up to ${max}`;
+  },
+  onItems: (n: number) =>
+    n === 0 ? 'Not on any item yet' : `On ${n} ${n === 1 ? 'item' : 'items'}`,
+  itemsWithThis: 'Items with this',
+  pickedOne: 'The picked one',
+  edit: (name: string) => `Edit ${name}`,
+  more: (name: string) => `More for ${name}`,
+  makeCopy: 'Make a copy',
+  delete: 'Delete',
+  variantHint:
+    'To use it on an item, open the item and tap Variants. Each item keeps its own prices.',
+  ready: {
+    title: 'Ready-made, add in one tap',
+    titleFirst: 'Ready-made. Tap one to try it',
+    add: (name: string) => `Add ${name}`,
+    changeLater: 'Change the names and prices anytime after you add it.',
+    added: (name: string) => `${name} added`,
+    addedAddOn: 'Next, choose the items it goes on.',
+    chooseItems: 'Choose items',
+    addedVariant: 'Pick it on any item, then set the prices there.',
+  },
+  tryIt: {
+    label: 'What customers see',
+    title: 'Customers see this. Tap to try it',
+    yourItem: 'Your item',
+    soldOut: 'Sold out',
+    free: 'Free',
+    pickMore: (n: number) => `Pick ${n} more`,
+    add: (price: string) => `Add to basket · ${price}`,
+  },
+  remove: {
+    title: (name: string) => `Delete ${name}?`,
+    addOnUsed: (n: number) => (n === 1 ? '1 item loses it.' : `${n} items lose it.`),
+    keep: 'Keep it',
+    done: (name: string) => `${name} deleted`,
+    undo: 'Undo',
+    back: (name: string) => `${name} is back`,
+    // The set came back but some items did not take it again.
+    backPart: (name: string, n: number) =>
+      `${name} is back, but not on ${n} ${n === 1 ? 'item' : 'items'}. Tap Edit to choose them again.`,
+  },
+} as const;
+
 // The demo's sample receipt picture (T87): never a real app's look, and it says so. Its own export, so
 // the storefront bundle (which carries the mock store) never pulls in all of ordersWords.
 // The QR card on checkout and the receipt (T107). Its own export so it loads only with the QR card.
@@ -2053,8 +2268,8 @@ export const ordersWords = {
     keyBarNote: 'Bar = how busy (orange), red = Full',
     keyStruck: 'Struck number = Closed',
     // T190: the month in one line beside its name on a laptop.
-    monthLine: (orders: number, booked: number, pesos: string) =>
-      `${orders} ${orders === 1 ? 'order' : 'orders'} · ${booked} booked · ${pesos}`,
+    monthLine: (orders: number, booked: number, pesos: string | null) =>
+      withTotal(`${orders} ${orders === 1 ? 'order' : 'orders'} · ${booked} booked`, pesos),
     // T190: book an order for the picked day straight from the Calendar.
     scheduleDay: 'Schedule',
     // T190: a long day shows its first 4 orders; the rest are a tap away in the Day view.
@@ -2101,15 +2316,19 @@ export const ordersWords = {
     hintWeek: 'Drag an order to another day or time.',
     parts: { morning: 'Morning', lunch: 'Lunch', afternoon: 'Afternoon', evening: 'Evening' },
     partHours: (from: string, to: string) => `${from} to ${to}`,
+    // The column and the row already say which part of which day; the long one is read out.
+    moreShort: (n: number) => `+${n} more`,
+    showLess: 'Show less',
     morePart: (n: number, part: string) => `+${n} more in the ${part}`,
     moreLunch: (n: number) => `+${n} more at lunch`,
-    dayLine: (open: number, done: number, total: string) =>
-      [open > 0 ? `${open} open` : '', done > 0 ? `${done} done` : '', total]
+    dayLine: (open: number, done: number, total: string | null) =>
+      [open > 0 ? `${open} open` : '', done > 0 ? `${done} done` : '', total ?? '']
         .filter(Boolean)
         .join(' · '),
-    foldedDone: (day: string, n: number, total: string) =>
-      `${day} · ${n} ${n === 1 ? 'order' : 'orders'} done · ${total}`,
-    foldedOpen: (day: string, n: number, total: string) => `${day} · ${n} still open · ${total}`,
+    foldedDone: (day: string, n: number, total: string | null) =>
+      withTotal(`${day} · ${n} ${n === 1 ? 'order' : 'orders'} done`, total),
+    foldedOpen: (day: string, n: number, total: string | null) =>
+      withTotal(`${day} · ${n} still open`, total),
     bookAria: (day: string, part: string) => `Book an order for ${day}, ${part}`,
     cellAria: (day: string, part: string) => `${day}, ${part}`,
     midnight: 'midnight',
@@ -2156,7 +2375,8 @@ export const ordersWords = {
     },
     viewLabel: 'Calendar view',
     dayStrip: 'Pick a day',
-    dayTotal: (n: number, total: string) => `${n} ${n === 1 ? 'order' : 'orders'} · ${total}`,
+    dayTotal: (n: number, total: string | null) =>
+      withTotal(`${n} ${n === 1 ? 'order' : 'orders'}`, total),
     dayCount: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'}`,
     noOrdersDay: (day: string) => `No orders on ${day} yet.`,
     closedDay: (day: string) => `Closed on ${day}.`,
@@ -2260,6 +2480,8 @@ export const ordersWords = {
       approved: 'Approved',
       rejected: 'Not approved',
     },
+    // The same photo for a cashier, who doesn't check it (T227).
+    photoWaits: 'Waiting for a check',
     approve: (amount: string) => `Approve ${amount}`,
     approving: 'Approving…',
     approved: 'Payment approved',
@@ -2271,6 +2493,8 @@ export const ordersWords = {
     sending: 'Sending…',
     sent: 'Sent. The customer can send a new photo.',
     back: 'Back',
+    // A cashier sees the photo, the manager or the owner says if the money came (T227).
+    teamChecks: 'The manager or the owner checks this payment.',
     locked: 'Photos and your answers only, for now. For anything else, open Messenger.',
     lockedClosed: 'This order is finished. Its chat stays here to look back on.',
     used: (n: number, max: number) => `${n} of ${max} photos used`,
@@ -2290,6 +2514,7 @@ export const ordersWords = {
     label: 'Filter by order type',
     toCheck: (n: number) => `${n} ${plural(n, 'photo', 'photos')} to check`,
     toCheckHint: 'Approve or say why not',
+    toCheckHintTeam: 'The manager or owner checks them',
     openCount: (count: number) => `${count} open`,
     // Booked for later, not on today's Board (T95).
     booked: (count: number) => `+${count} booked`,
@@ -2312,7 +2537,7 @@ export const ordersWords = {
   },
   time: {
     due: (time: string) => `Due ${time}`,
-    dueOn: (date: string, time: string) => `Due ${date}, ${time}`,
+    dueOn: (date: string, time: string) => `${date}, ${time}`,
     soon: (minutes: number) => `${minutes} min left`,
     // Minutes up to an hour, then hours, then days (T147): never "Late 936 min".
     late: (minutes: number) => `Late ${spanText(minutes)}`,
@@ -2469,6 +2694,7 @@ export const ordersWords = {
     completed: 'Done',
     paidAndDone: 'Cash received',
     checkPhoto: 'Check photo',
+    seePhoto: 'See photo',
     // A List row whose payment photo has not come: nothing to check yet, so it only opens.
     seeOrder: 'See order',
   },
@@ -2478,8 +2704,8 @@ export const ordersWords = {
       `${count} scheduled ${count === 1 ? 'order' : 'orders'} later. Open the list.`,
     doneToday: 'Done today',
     dropToFinish: 'Drop here to finish',
-    doneAria: (count: number, total: string) =>
-      `Done today: ${count} ${count === 1 ? 'order' : 'orders'}, ${total}. Open the list.`,
+    doneAria: (count: number, total: string | null) =>
+      `Done today: ${count} ${count === 1 ? 'order' : 'orders'}${total ? `, ${total}` : ''}. Open the list.`,
     emptyStage: 'Nothing here right now.',
     columnTotal: (total: string) => total,
   },
@@ -2506,7 +2732,7 @@ export const ordersWords = {
     itemsSection: 'Items',
     customerSection: 'Customer',
     deliverySection: 'Delivery',
-    noteSection: 'Your note',
+    noteSection: 'Shop note',
     activitySection: 'Activity',
     subtotal: 'Subtotal',
     discount: 'Discount',
@@ -2621,7 +2847,7 @@ export const ordersWords = {
     trackingUrl: 'Tracking link',
     trackingUrlPlaceholder: 'https://',
     trackDelivery: 'Track delivery',
-    ownerNotePlaceholder: 'Only you see this',
+    ownerNotePlaceholder: 'Customers don’t see this',
     saveOwnerNote: 'Save note',
     savingOwnerNote: 'Saving…',
     ownerNoteSaved: 'Note saved',
@@ -2675,9 +2901,11 @@ export const ordersWords = {
     sortLabel: 'Sort by',
     sorts: { time: 'Time', order: 'Order number', total: 'Biggest total' },
     // The list's groups (T193), by the day each order is due.
-    dayOpen: (open: number, total: string) => (open > 0 ? `${open} open · ${total}` : 'All done'),
-    dayBooked: (n: number, total: string) => `${n} booked · ${total}`,
-    dayAll: (n: number, total: string) => `${n} ${n === 1 ? 'order' : 'orders'} · ${total}`,
+    dayOpen: (open: number, total: string | null) =>
+      open > 0 ? withTotal(`${open} open`, total) : 'All done',
+    dayBooked: (n: number, total: string | null) => withTotal(`${n} booked`, total),
+    dayAll: (n: number, total: string | null) =>
+      withTotal(`${n} ${n === 1 ? 'order' : 'orders'}`, total),
     dayEmpty: 'Nothing to make right now.',
     showDone: (n: number) => `Show ${n} done`,
     showFinished: (n: number) => `Show ${n} finished`,
@@ -2725,8 +2953,8 @@ export const ordersWords = {
     // A search with no dates picked looks through every day (T126).
     allDays: 'All days',
     itemCount: (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`,
-    footer: (count: number, total: string) =>
-      `${count} ${count === 1 ? 'order' : 'orders'} · ${total}`,
+    footer: (count: number, total: string | null) =>
+      withTotal(`${count} ${count === 1 ? 'order' : 'orders'}`, total),
   },
   print: {
     due: (time: string) => `Due ${time}`,
@@ -2761,8 +2989,8 @@ export const ordersWords = {
     memberStamps: (have: number, goal: number) => `Member ${have}/${goal}`,
   },
   states: {
-    emptyBoard: 'No orders yet. New orders show here as soon as customers place them.',
-    emptyBoardTitle: 'No orders yet',
+    emptyBoard: 'New orders show here as soon as customers place them.',
+    emptyTodayTitle: 'No orders yet today',
     noMatches: 'No orders match',
     clearFilters: 'Clear filters',
     // A Board search also looks through earlier and finished orders (T126).
@@ -2895,6 +3123,12 @@ export const shopMenuWords = {
   shareQr: 'Share QR',
   items: (n: number, soldOut: number) =>
     `${n} ${n === 1 ? 'item' : 'items'}${soldOut > 0 ? ` · ${soldOut} sold out` : ''}`,
+  // Team (T227) and the kitchen or packing screen (T228), for shops on Pro.
+  teamLine: 'Logins, and who did what',
+  boardLine: {
+    food: 'Only what to cook, for a tablet',
+    retail: 'Only what to pack, for a tablet',
+  } satisfies Record<ShopKind, string>,
   appLine: 'Logo, colours and home page',
   appDraft: 'Changes not live yet',
   settingsLine: 'Hours, delivery, payments',
@@ -3082,6 +3316,19 @@ export const planEmailWords = {
     line: (count: number) =>
       `${count} ${count === 1 ? 'shop was' : 'shops were'} skipped because of an error. The other shops went through. Check the API logs in Railway; the job tries again tomorrow.`,
   },
+  // The nightly look at money (T226): an order says something else than its payments.
+  paymentsCheck: {
+    subject: (_job: string, date: string) => `Smart App PH: some payments do not add up on ${date}`,
+    line: (count: number) =>
+      `${count} ${count === 1 ? 'order says' : 'orders say'} another amount than ${count === 1 ? 'its' : 'their'} payments. Nothing was changed. Send this email to whoever looks after the code.`,
+  },
+  // The nightly look at stock counts (T235): a count says something else than what was sold and added.
+  stockCheck: {
+    subject: (_job: string, date: string) =>
+      `Smart App PH: some stock counts do not add up on ${date}`,
+    line: (count: number) =>
+      `${count} stock ${count === 1 ? 'count is' : 'counts are'} not the sum of what was counted, added and sold. Nothing was changed. Send this email to whoever looks after the code.`,
+  },
 } as const;
 
 // The owner's data export (T66, phase 6): the spreadsheet headings inside the ZIP. Its own export, so no
@@ -3119,6 +3366,20 @@ export const exportWords = {
     'Checked (Manila)',
     'Proof file',
   ],
+  // Senior and PWD discounts, one row for each card (T231).
+  cardsHeader: [
+    'Order',
+    'Placed (Manila)',
+    'Card',
+    'Name on the card',
+    'Card number',
+    'Their share (PHP)',
+    'Discount (PHP)',
+    'They paid (PHP)',
+    'Given by',
+  ],
+  card: { senior: 'Senior', pwd: 'PWD' },
+  owner: 'Owner',
   proofStatus: { pending: 'Checking', approved: 'Approved', rejected: 'Not accepted' },
   partPaid: (amount: string) => `Part paid (${amount})`,
   proofFile: (orderNo: number, n: number, ext: string) =>
@@ -3178,6 +3439,8 @@ export const orderChangeWords = {
   added: (qty: number, name: string) => `added ${qty} ${name}`,
   removed: (qty: number, name: string) => `removed ${qty} ${name}`,
   details: 'updated the details',
+  discount: (amount: string) => `gave you ${amount} off`,
+  discountOff: 'took the discount off',
 } as const;
 
 // Picking one thing from the menu with a search, categories and photos (T200): the stamp card's prize and
@@ -3344,6 +3607,8 @@ export const newOrderWords = {
     body: 'Your plan is paused, so new orders are off. Orders you already have still work.',
     pay: 'Pay plan',
     button: 'Pay your plan first',
+    bodyTeam: 'New orders are off for now. Tell the owner. Orders you already have still work.',
+    buttonTeam: 'New orders are off',
   },
   items: {
     search: 'Search items',
@@ -3387,6 +3652,7 @@ export const newOrderWords = {
     empty: 'No items yet. Tap an item to add it.',
     remove: (name: string) => `Remove ${name}`,
     edit: (name: string) => `Change ${name}`,
+    editShort: 'Edit',
     qtyLabel: (name: string) => `How many ${name}`,
     less: (name: string) => `One less ${name}`,
     more: (name: string) => `One more ${name}`,
@@ -3565,7 +3831,7 @@ export const membersWords = {
   stats: {
     label: 'Members at a glance',
     members: 'Members',
-    joined: (n: number) => (n > 0 ? `+${n} in 30 days` : 'None new in 30 days'),
+    joined: (n: number) => (n > 0 ? `${n} new in 30 days` : 'None new in 30 days'),
     ready: 'Rewards ready',
     readyNote: (n: number) => (n > 0 ? 'Use them at the counter' : 'None waiting'),
     almost: 'Almost there',
@@ -3604,7 +3870,6 @@ export const membersWords = {
     body: 'Show your join QR at the counter.',
     see: 'See guests',
   },
-  insightsEmpty: 'Your numbers show here once your first member joins.',
   pick: 'Pick a member',
   pickHint: 'Their stamp card, notes and orders show here.',
   // Member sales, the week ring, Top suki and the feed (T63).
@@ -3622,7 +3887,7 @@ export const membersWords = {
   },
   week: {
     title: 'Stamps this week',
-    of: (n: number) => `of ${n} last week`,
+    of: (n: number, now: number) => (now >= n ? `${n} last week` : `of ${n} last week`),
     hint: (left: number) =>
       left > 0 ? `${left} more to beat last week` : 'You beat last week. Nice work.',
     firstWeek: 'Last 7 days',
@@ -3763,6 +4028,9 @@ export const membersWords = {
     linkCopied: 'Shop link copied',
     offTitle: 'Turn on your stamp card to reward your suki',
     offBody: 'Members collect a stamp with each order and get a reward when the card is full.',
+    // What the counter's team reads: only the owner turns the card on (T227).
+    offTitleTeam: 'The stamp card is off',
+    offBodyTeam: 'The owner can turn it on.',
     turnOn: 'Turn on',
     offline: 'You’re offline. Stamps and prizes wait until you’re back.',
     paused: 'Paused. New stamps stop; ready rewards still work.',
@@ -3864,7 +4132,7 @@ export const membersWords = {
     remove: 'Remove one',
     reason: 'Reason',
     note: 'Private note',
-    notePlaceholder: 'Only you see this',
+    notePlaceholder: 'Customers don’t see this',
     save: 'Save',
     saving: 'Saving',
     saved: 'Saved',
@@ -4098,7 +4366,7 @@ export const settingsWords = {
   title: 'Settings',
   sections: 'Settings sections',
   groups: { shop: 'Your shop', you: 'You', plan: 'Smart App' },
-  elsewhere: 'The look of your shop, the stamp card and Busy live in Editor, Members and Orders.',
+  elsewhere: 'The look of your shop, the stamp card and Busy live in My App, Members and Orders.',
   unsaved: 'Unsaved changes',
   unsavedShort: 'Unsaved',
   discard: 'Discard',
@@ -4163,7 +4431,7 @@ export const settingsWords = {
     app: 'Get the app',
   },
   lines: {
-    shop: 'The facts customers use to find and reach you. Your look and words are in the Editor.',
+    shop: 'The facts customers use to find and reach you. Your look and words are in My App.',
     hours: 'When customers can order. Busy and Pause are on the Orders page.',
     ordering:
       "How customers can order and how far ahead. The Orders page's Order times opens this same form.",
@@ -4230,7 +4498,7 @@ export const settingsWords = {
     address: 'Address',
     addressEmpty: 'Where customers find you',
     showAddress: 'Show my address',
-    showAddressHelp: 'Off shows only the area, for home-based shops',
+    showAddressHelp: 'Off hides it, for home-based shops',
     pin: 'Map pin',
     pinMove: 'Move pin',
     pinRow: 'Set. Delivery distance starts here.',
@@ -4246,7 +4514,7 @@ export const settingsWords = {
     pickupNote: 'Pickup note',
     pickupNoteEmpty: 'How to find you, on pickup receipts',
     pickupNoteHelp: 'Shows on the receipt for pickup orders. Up to 200 letters.',
-    addressHidden: 'Address hidden. Customers see the area only.',
+    addressHidden: 'Address hidden. Pickup orders still show your pickup note.',
   },
   hours: {
     card: 'Your week',
@@ -4331,12 +4599,8 @@ export const settingsWords = {
     turnOff: 'Turn off',
     keepOn: 'Keep on',
     timingCard: 'When they can order for',
-    // The picture beside the rules (T204): the first days and times a customer could pick now.
-    pvTitle: 'When do you want it?',
-    pvReady: (mins: number) => `Ready in about ${mins} minutes`,
-    pvOpens: (time: string) => `Opens ${time}`,
-    pvMoreDays: (n: number) => `and ${n} more ${n === 1 ? 'day' : 'days'}`,
-    pvToday: 'Today',
+    // Beside the rules (T204, T229): the shop's own When picker, working from the rules on the page.
+    pvWalkIn: 'Walk-in orders are made right away, so customers pick no time.',
     pvNone: 'No times to pick right now. Check your Hours, or turn on Take orders while closed.',
     pvNote: 'Changes as you pick on the left.',
     // Printed order tickets (T131): the paper this laptop or phone prints on, kept on the device only.
@@ -4415,6 +4679,8 @@ export const settingsWords = {
     pvTooFarAreas: 'Too far to go by distance. They pick one of your areas instead.',
     pvTooFar: "Too far. They can't order delivery, only pickup.",
     pvPickArea: 'They pick their area:',
+    pvOrArea: 'Or they pick their area:',
+    pvMoreAreas: (n: number) => `and ${n} more ${n === 1 ? 'area' : 'areas'}`,
     pvNothing: 'No delivery yet. Add a distance or an area.',
     pvNote: 'Drag to try a distance.',
   },
@@ -4485,11 +4751,9 @@ export const settingsWords = {
       bank: 'Customers send to your bank account',
       qr_ph: 'One QR for every bank and e-wallet',
     },
-    pvTitle: 'How do you want to pay?',
     // The Payments preview (T156) shows a pickup order, like the checkout; tapping a way shows its details.
     pvHint: 'A pickup order. Tap a way to pay to see what customers see.',
     pvBooked: 'An order booked for later. Tap a way to pay to see what customers see.',
-    pvQrAlt: (method: string) => `${method} QR code`,
     pvNoQr: 'No QR yet. Customers type the number.',
   },
   account: {
@@ -4582,7 +4846,7 @@ export const settingsWords = {
     deviceTurnedOff: 'Alerts turned off',
   },
   plan: {
-    // The plan names (T136); every shop is on Starter until Pro and Business are built.
+    // The plan names (T136).
     tier: { starter: 'Starter', pro: 'Pro', business: 'Business' },
     perMonth: (price: string) => `${price} a month`,
     state: {
@@ -4656,7 +4920,7 @@ export const settingsWords = {
       "We already have a payment from you waiting for our check. We'll answer within 1 working day.",
     seePlan: 'See plan',
     seeIncluded: (tier: string) => `See what is in ${tier}`,
-    // What each plan includes (T162). Pro and Business are not sold yet, so they list nothing here.
+    // What each plan includes (T162). Pro names what works today (T225); Business is not built, so it lists nothing.
     included: {
       starter: [
         'Your own ordering app and dashboard',
@@ -4666,7 +4930,7 @@ export const settingsWords = {
         'Order alerts on your phone',
         '500 MB for photos and payment proofs',
       ],
-      pro: [],
+      pro: ['Everything in Starter', 'New orders by email too'],
       business: [],
     },
     historyCard: 'Your payments',
@@ -4883,6 +5147,8 @@ export const settingsWords = {
     exportLine: 'Orders, payments and photos',
     dates: 'Dates',
     ranges: { this_month: 'This month', last_month: 'Last month', everything: 'Everything' },
+    /** For a shop that gives senior and PWD discounts (T231): the list the law asks a shop to keep. */
+    ordersAndCards: 'Every order, and your list of senior and PWD discounts',
     parts: {
       orders: { label: 'Orders', help: 'A spreadsheet of every order' },
       payments: { label: 'Payments', help: 'Who paid, how much and how' },
@@ -5012,13 +5278,14 @@ export const homeWords = {
     steps: {
       items: { title: 'Add 5 items', hint: (n: number) => `${Math.min(n, 5)} of 5 added` },
       look: { title: 'Logo and colour', hint: () => 'Customers know it’s you' },
-      hours: { title: 'Opening hours', hint: () => 'So customers know when to order' },
+      hours: { title: 'Opening hours', hint: () => 'When people can order' },
       payments: { title: 'How customers pay', hint: () => 'GCash, Maya, cash' },
       stamp_card: { title: 'Turn on the stamp card', hint: () => 'Members come back for it' },
       alerts: { title: 'Get order alerts on your phone', hint: () => 'So no order waits unseen' },
       first_order: { title: 'Get your first order', hint: () => 'Share your link or the QR' },
     },
     go: 'Open',
+    next: 'Do this next',
     doneAria: 'Done',
     todoAria: 'Not done yet',
   },
@@ -5098,7 +5365,7 @@ export const homeWords = {
     pickFirst: 'Tap the first day, then the last.',
     pickLast: 'Now tap the last day.',
     apply: 'Show these dates',
-    limit: 'Home keeps the last 60 days. Older numbers come with Insights.',
+    limit: 'Home keeps the last 60 days. Sales, part of Pro, goes back a year.',
     live: 'Live',
   },
   money: {
@@ -5258,7 +5525,12 @@ export const homeWords = {
   },
   empty: {
     title: 'Your numbers start here',
-    body: 'Share your shop link. Sales, best sellers and busy hours fill in as orders come in.',
+    body: 'Share your shop link. This page fills itself in as orders come in.',
+    steps: [
+      { title: 'What needs you', body: 'A payment to check, an order that is late.' },
+      { title: 'Sales today', body: 'Cash, GCash and Maya, each on its own line.' },
+      { title: 'Your best sellers', body: 'With photos, for any day you pick.' },
+    ],
   },
   states: {
     errorTitle: 'Couldn’t load Home.',
@@ -5752,7 +6024,7 @@ export const editorWords = {
   contact: {
     phonePlaceholder: 'Add your number',
     showAddress: 'Show my address',
-    showAddressHelp: 'Off shows only your area',
+    showAddressHelp: 'Off hides it from customers',
     pin: 'Map pin in Settings',
     save: 'Save contact',
   },
@@ -5887,7 +6159,7 @@ export const editorWords = {
     frameTitle: 'Live preview of your shop',
   },
   load: {
-    error: 'Couldn’t open the Editor.',
+    error: 'Couldn’t open My App.',
     tryAgain: 'Try again',
   },
   saveFailed: 'Couldn’t save your change. We kept it here and will try again.',
@@ -5970,7 +6242,7 @@ export const signupWords = {
     facebookPlaceholder: 'facebook.com/yourshop',
     facebookHelp: 'Helps us check your shop faster.',
     colour: 'Pick a colour',
-    colourHelp: 'Your app takes this colour. You can change it later in Editor.',
+    colourHelp: 'Your app takes this colour. You can change it later in My App.',
     colourName: (n: number) => `Colour ${n}`,
     password: 'Make a password',
     passwordHelp: 'At least 8 characters. You log in with your email and this.',
@@ -6782,6 +7054,7 @@ export const adminWords = {
       'Recorded by you',
       'Note',
       'Receipt',
+      'Plan',
     ],
   },
   tracking: {
@@ -6964,6 +7237,12 @@ export const previewWords = {
     'plan-checking': 'Plan: payment being checked',
     'plan-held': 'Plan: paused, payment waiting',
     'plan-rejected': 'Plan: payment rejected',
+    'pro-open': 'Pro: can move up',
+    'pro-checking': 'Pro: payment waiting',
+    pro: 'Pro: on Pro',
+    'pro-leaving': 'Pro: going back to Starter',
+    'pro-fresh': 'Pro: just moved',
+    'pro-new': 'Pro: a new shop',
     'storage-full': 'Storage full',
     'export-fail': 'Export fails',
     'stage-setting-up': 'Shop still setting up',
@@ -7351,3 +7630,85 @@ export const samplesWords = {
   readyLine: (days: number) => `Your own link, stamp card and dashboard. ${days} days free.`,
   start: (days: number) => `Start ${days} days free`,
 };
+
+export interface StartStep {
+  title: string;
+  body: string;
+}
+
+// A page before its first order, member or item: what it will do, in three steps, beside an example of it.
+export const startWords = {
+  example: 'Example',
+  exampleOf: (page: string) => `An example of ${page} once it fills up`,
+  orders: {
+    title: 'Your orders land here',
+    body: 'Share your shop once. Every order then shows here by itself.',
+    steps: [
+      { title: 'A customer orders', body: 'In your app. You type nothing.' },
+      { title: 'Your phone rings', body: 'Even when the dashboard is closed.' },
+      { title: 'Tap to move it along', body: 'They see each step on their phone.' },
+    ],
+    share: 'Share my shop',
+    own: 'Make one yourself',
+  },
+  messages: {
+    title: 'Payment photos come here',
+    body: 'Every order has its own chat, so nothing gets lost in Messenger.',
+    steps: [
+      { title: 'They send a photo', body: 'Of the GCash or Maya payment.' },
+      { title: 'You check the amount', body: 'It sits right beside the order.' },
+      { title: 'Tap Approve', body: 'The customer knows right away.' },
+    ],
+    // A cashier looks at the photo; the money is the manager's or the owner's to check (T227).
+    teamSteps: [
+      { title: 'They send a photo', body: 'Of the GCash or Maya payment.' },
+      { title: 'It waits here', body: 'It sits right beside the order.' },
+      { title: 'It gets approved', body: 'By the manager or the owner.' },
+    ],
+  },
+  insights: {
+    title: 'See who comes back',
+    body: 'This page fills in once your first member joins.',
+    steps: [
+      { title: 'Who is new', body: 'And who already ordered twice.' },
+      { title: 'Who is close to a prize', body: 'One more visit fills their card.' },
+      { title: 'Who has gone quiet', body: 'So you can invite them back.' },
+    ],
+  },
+  members: {
+    label: 'Your member list',
+  },
+  // T233
+  sales: {
+    title: 'Your first sale starts this page',
+    body: 'Every order counts itself, from your app and from the counter.',
+    steps: [
+      { title: 'What sells', body: 'Your best sellers, with photos.' },
+      { title: 'When it is busy', body: 'So you know when you need a hand.' },
+      { title: 'What is left for you', body: 'After what your items cost.' },
+    ],
+  },
+  items: {
+    title: (catalog: string) => `Build your ${catalog.toLowerCase()}`,
+    body: 'Customers can order as soon as the first item is in.',
+    steps: [
+      { title: 'Add a photo', body: 'From your phone. We crop it for you.' },
+      { title: 'Name it and set the price', body: 'Sizes and add-ons can wait.' },
+      { title: 'It shows in your app', body: 'Change it any time.' },
+    ],
+  },
+  sell: {
+    title: 'Sell at the counter',
+    body: 'Add your items first. Then every one is a photo you can tap.',
+    steps: [
+      { title: 'Tap what they buy', body: 'The total adds itself up.' },
+      { title: 'Pick how they pay', body: 'Cash shows the change.' },
+      { title: 'Give the stamp', body: 'Members get it on the same screen.' },
+    ],
+  },
+  categories: {
+    title: 'Group your items',
+    body: 'Customers tap a group instead of scrolling a long list.',
+    ready: 'Ready-made, add in one tap',
+  },
+} as const;

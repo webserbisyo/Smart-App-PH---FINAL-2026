@@ -23,7 +23,89 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "audit_log": {
+            "ask_lines": {
+                  Row: {
+                    "ask_id": string,"item_id": string | null,"name": string,"qty": number,"sort": number,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ask_id": string,"item_id"?: string | null,"name": string,"qty": number,"sort": number,"tenant_id": string
+                  }
+                  Update: {
+                    "ask_id"?: string,"item_id"?: string | null,"name"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ask_lines_tenant_id_ask_id_fkey"
+      columns: ["tenant_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ask_lines_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ask_lines_tenant_id_item_id_fkey"
+      columns: ["tenant_id","item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"asks": {
+                  Row: {
+                    "amount": number,"answered_at": string | null,"answered_by": string | null,"asked_at": string,"asked_by": string,"basket_total": number | null,"cause": string,"id": string,"member_id": string | null,"method": string | null,"order_id": string | null,"promised_at": string | null,"reason": string | null,"reply": string | null,"return_id": string | null,"send_to": string | null,"state": string,"tenant_id": string,"used_at": string | null,"way": string | null,"why": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by": string,"basket_total"?: number | null,"cause": string,"id"?: string,"member_id"?: string | null,"method"?: string | null,"order_id"?: string | null,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id": string,"used_at"?: string | null,"way"?: string | null,"why"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"answered_at"?: string | null,"answered_by"?: string | null,"asked_at"?: string,"asked_by"?: string,"basket_total"?: number | null,"cause"?: string,"id"?: string,"member_id"?: string | null,"method"?: string | null,"order_id"?: string | null,"promised_at"?: string | null,"reason"?: string | null,"reply"?: string | null,"return_id"?: string | null,"send_to"?: string | null,"state"?: string,"tenant_id"?: string,"used_at"?: string | null,"way"?: string | null,"why"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "asks_member_fk"
+      columns: ["tenant_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "asks_order_id_return_id_fkey"
+      columns: ["order_id","return_id"]
+isOneToOne: false
+      referencedRelation: "order_returns"
+      referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "asks_tenant_id_answered_by_fkey"
+      columns: ["tenant_id","answered_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "asks_tenant_id_asked_by_fkey"
+      columns: ["tenant_id","asked_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "asks_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asks_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"audit_log": {
                   Row: {
                     "action": string,"actor_user_id": string | null,"at": string,"details": NonNullable<Json>,"id": number,"support_session_id": string | null,"target": string | null,"tenant_id": string | null
                   }
@@ -78,6 +160,82 @@ isOneToOne: false
       columns: ["tenant_id","photo_media_id"]
 isOneToOne: false
       referencedRelation: "media_files"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"cash_moves": {
+                  Row: {
+                    "amount": number,"ask_id": string | null,"at": string,"id": string,"kind": string,"note": string | null,"shift_id": string,"staff_id": string,"tenant_id": string,"why": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"ask_id"?: string | null,"at"?: string,"id"?: string,"kind": string,"note"?: string | null,"shift_id": string,"staff_id": string,"tenant_id": string,"why": string
+                  }
+                  Update: {
+                    "amount"?: number,"ask_id"?: string | null,"at"?: string,"id"?: string,"kind"?: string,"note"?: string | null,"shift_id"?: string,"staff_id"?: string,"tenant_id"?: string,"why"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cash_moves_tenant_id_ask_id_fkey"
+      columns: ["tenant_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_moves_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cash_moves_tenant_id_shift_id_fkey"
+      columns: ["tenant_id","shift_id"]
+isOneToOne: false
+      referencedRelation: "cash_shifts"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_moves_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"cash_shifts": {
+                  Row: {
+                    "closed_at": string | null,"closed_by": string | null,"counted": number | null,"first_count": number | null,"id": string,"looked_at": string | null,"looked_by": string | null,"opened_at": string,"opened_by": string,"opening": number,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string | null,"closed_by"?: string | null,"counted"?: number | null,"first_count"?: number | null,"id"?: string,"looked_at"?: string | null,"looked_by"?: string | null,"opened_at"?: string,"opened_by": string,"opening": number,"tenant_id": string
+                  }
+                  Update: {
+                    "closed_at"?: string | null,"closed_by"?: string | null,"counted"?: number | null,"first_count"?: number | null,"id"?: string,"looked_at"?: string | null,"looked_by"?: string | null,"opened_at"?: string,"opened_by"?: string,"opening"?: number,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cash_shifts_tenant_id_closed_by_fkey"
+      columns: ["tenant_id","closed_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_shifts_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cash_shifts_tenant_id_looked_by_fkey"
+      columns: ["tenant_id","looked_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "cash_shifts_tenant_id_opened_by_fkey"
+      columns: ["tenant_id","opened_by"]
+isOneToOne: false
+      referencedRelation: "staff"
       referencedColumns: ["tenant_id","id"]
     }
                   ]
@@ -447,14 +605,14 @@ isOneToOne: false
                   ]
                 },"item_variants": {
                   Row: {
-                    "availability": string,"combo_key": string,"id": string,"item_id": string,"price_override": number | null,"sold_out_until": string | null,"sort": number,"tenant_id": string
+                    "availability": string,"combo_key": string,"cost": number | null,"id": string,"item_id": string,"price_override": number | null,"sold_out_until": string | null,"sort": number,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "availability"?: string,"combo_key": string,"id"?: string,"item_id": string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id": string
+                    "availability"?: string,"combo_key": string,"cost"?: number | null,"id"?: string,"item_id": string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id": string
                   }
                   Update: {
-                    "availability"?: string,"combo_key"?: string,"id"?: string,"item_id"?: string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id"?: string
+                    "availability"?: string,"combo_key"?: string,"cost"?: number | null,"id"?: string,"item_id"?: string,"price_override"?: number | null,"sold_out_until"?: string | null,"sort"?: number,"tenant_id"?: string
                   }
                   Relationships: [
                     {
@@ -551,17 +709,23 @@ isOneToOne: false
                   ]
                 },"member_changes": {
                   Row: {
-                    "by_kind": string,"by_user_id": string | null,"created_at": string,"id": string,"member_id": string,"tenant_id": string,"what": string
+                    "by_kind": string,"by_user_id": string | null,"created_at": string,"id": string,"member_id": string,"staff_id": string | null,"tenant_id": string,"what": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "by_kind": string,"by_user_id"?: string | null,"created_at"?: string,"id"?: string,"member_id": string,"tenant_id": string,"what": string
+                    "by_kind": string,"by_user_id"?: string | null,"created_at"?: string,"id"?: string,"member_id": string,"staff_id"?: string | null,"tenant_id": string,"what": string
                   }
                   Update: {
-                    "by_kind"?: string,"by_user_id"?: string | null,"created_at"?: string,"id"?: string,"member_id"?: string,"tenant_id"?: string,"what"?: string
+                    "by_kind"?: string,"by_user_id"?: string | null,"created_at"?: string,"id"?: string,"member_id"?: string,"staff_id"?: string | null,"tenant_id"?: string,"what"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "member_changes_staff_fk"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "member_changes_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
@@ -779,16 +943,86 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"order_events": {
+                },"order_discount_cards": {
                   Row: {
-                    "at": string,"by": string,"id": string,"order_id": string,"status": string,"tenant_id": string,"undone_at": string | null
+                    "discount_id": string,"id_no": string,"kind": string,"name": string,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"by": string,"id"?: string,"order_id": string,"status": string,"tenant_id": string,"undone_at"?: string | null
+                    "discount_id": string,"id_no": string,"kind": string,"name": string,"tenant_id": string
                   }
                   Update: {
-                    "at"?: string,"by"?: string,"id"?: string,"order_id"?: string,"status"?: string,"tenant_id"?: string,"undone_at"?: string | null
+                    "discount_id"?: string,"id_no"?: string,"kind"?: string,"name"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_discount_cards_tenant_id_discount_id_fkey"
+      columns: ["tenant_id","discount_id"]
+isOneToOne: false
+      referencedRelation: "order_discounts"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_discount_cards_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"order_discounts": {
+                  Row: {
+                    "amount": number,"ask_id": string | null,"at": string,"ended_at": string | null,"ended_by": string | null,"id": string,"kind": string,"order_id": string,"people": number | null,"percent": number | null,"staff_id": string,"tenant_id": string,"why": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"ask_id"?: string | null,"at"?: string,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"kind": string,"order_id": string,"people"?: number | null,"percent"?: number | null,"staff_id": string,"tenant_id": string,"why"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"ask_id"?: string | null,"at"?: string,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"kind"?: string,"order_id"?: string,"people"?: number | null,"percent"?: number | null,"staff_id"?: string,"tenant_id"?: string,"why"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_discounts_order_id_ask_id_fkey"
+      columns: ["order_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_ended_by_fkey"
+      columns: ["tenant_id","ended_by"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_discounts_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"order_events": {
+                  Row: {
+                    "at": string,"by": string,"id": string,"order_id": string,"staff_id": string | null,"status": string,"tenant_id": string,"undone_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"by": string,"id"?: string,"order_id": string,"staff_id"?: string | null,"status": string,"tenant_id": string,"undone_at"?: string | null
+                  }
+                  Update: {
+                    "at"?: string,"by"?: string,"id"?: string,"order_id"?: string,"staff_id"?: string | null,"status"?: string,"tenant_id"?: string,"undone_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -802,6 +1036,12 @@ isOneToOne: false
       columns: ["tenant_id","order_id"]
 isOneToOne: false
       referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_events_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
       referencedColumns: ["tenant_id","id"]
     }
                   ]
@@ -839,17 +1079,23 @@ isOneToOne: false
                   ]
                 },"order_lines": {
                   Row: {
-                    "id": string,"is_reward": boolean,"item_id": string,"line_total": number,"name": string,"note": string,"order_id": string,"qty": number,"sort": number,"tenant_id": string,"unit_price": number,"variant_id": string | null,"variant_label": string | null
+                    "id": string,"is_reward": boolean,"item_id": string,"line_total": number,"made_at": string | null,"made_by_staff": string | null,"name": string,"note": string,"order_id": string,"qty": number,"sort": number,"tenant_id": string,"unit_cost": number | null,"unit_price": number,"variant_id": string | null,"variant_label": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"is_reward"?: boolean,"item_id": string,"line_total": number,"name": string,"note"?: string,"order_id": string,"qty": number,"sort"?: number,"tenant_id": string,"unit_price": number,"variant_id"?: string | null,"variant_label"?: string | null
+                    "id"?: string,"is_reward"?: boolean,"item_id": string,"line_total": number,"made_at"?: string | null,"made_by_staff"?: string | null,"name": string,"note"?: string,"order_id": string,"qty": number,"sort"?: number,"tenant_id": string,"unit_cost"?: number | null,"unit_price": number,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Update: {
-                    "id"?: string,"is_reward"?: boolean,"item_id"?: string,"line_total"?: number,"name"?: string,"note"?: string,"order_id"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string,"unit_price"?: number,"variant_id"?: string | null,"variant_label"?: string | null
+                    "id"?: string,"is_reward"?: boolean,"item_id"?: string,"line_total"?: number,"made_at"?: string | null,"made_by_staff"?: string | null,"name"?: string,"note"?: string,"order_id"?: string,"qty"?: number,"sort"?: number,"tenant_id"?: string,"unit_cost"?: number | null,"unit_price"?: number,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "order_lines_made_by_staff_fk"
+      columns: ["tenant_id","made_by_staff"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "order_lines_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
@@ -898,6 +1144,74 @@ isOneToOne: false
       columns: ["tenant_id","order_id"]
 isOneToOne: false
       referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"order_payments": {
+                  Row: {
+                    "account_id": string | null,"amount": number,"ask_id": string | null,"at": string,"by": string,"cause": string | null,"id": string,"kind": string,"method": string,"order_id": string,"proof_id": string | null,"return_id": string | null,"shift_id": string | null,"staff_id": string | null,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id"?: string | null,"amount": number,"ask_id"?: string | null,"at"?: string,"by": string,"cause"?: string | null,"id"?: string,"kind": string,"method": string,"order_id": string,"proof_id"?: string | null,"return_id"?: string | null,"shift_id"?: string | null,"staff_id"?: string | null,"tenant_id": string
+                  }
+                  Update: {
+                    "account_id"?: string | null,"amount"?: number,"ask_id"?: string | null,"at"?: string,"by"?: string,"cause"?: string | null,"id"?: string,"kind"?: string,"method"?: string,"order_id"?: string,"proof_id"?: string | null,"return_id"?: string | null,"shift_id"?: string | null,"staff_id"?: string | null,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_payments_ask_fk"
+      columns: ["order_id","ask_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "order_payments_ask_return_fk"
+      columns: ["ask_id","return_id"]
+isOneToOne: false
+      referencedRelation: "asks"
+      referencedColumns: ["id","return_id"]
+    },{
+      foreignKeyName: "order_payments_return_fk"
+      columns: ["order_id","return_id"]
+isOneToOne: false
+      referencedRelation: "order_returns"
+      referencedColumns: ["order_id","id"]
+    },{
+      foreignKeyName: "order_payments_shift_fk"
+      columns: ["tenant_id","shift_id"]
+isOneToOne: false
+      referencedRelation: "cash_shifts"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_payments_tenant_id_account_id_fkey"
+      columns: ["tenant_id","account_id"]
+isOneToOne: false
+      referencedRelation: "payment_accounts"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_payments_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_payments_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_payments_tenant_id_proof_id_fkey"
+      columns: ["tenant_id","proof_id"]
+isOneToOne: false
+      referencedRelation: "payment_proofs"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_payments_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
       referencedColumns: ["tenant_id","id"]
     }
                   ]
@@ -959,16 +1273,74 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
-                },"orders": {
+                },"order_return_lines": {
                   Row: {
-                    "address_line": string | null,"balance_method": string | null,"business_date": string,"cancel_reason": string | null,"client_key": string | null,"client_placed_at": string | null,"created_at": string,"customer_email": string | null,"customer_name": string,"customer_phone": string | null,"delivery_fee": number,"device_id": string | null,"device_seq": number | null,"discount": number,"distance_m": number | null,"downpayment": number | null,"due_at": string,"edited_at": string | null,"floor": string | null,"house_no": string | null,"id": string,"landmark": string | null,"last_step_at": string,"lat": number | null,"lng": number | null,"member_id": string | null,"note": string | null,"offline_flags": (string)[],"offline_label": string | null,"order_no": number,"origin": string,"owner_note": string | null,"paid_amount": number,"pay_by": string | null,"payload_hash": string | null,"payment_account_id": string | null,"payment_method": string,"payment_status": string,"pickup_code": string,"placed_at": string,"refund_amount": number | null,"refund_reason": string | null,"refunded_at": string | null,"reward_title": string | null,"rider_name": string | null,"rider_phone": string | null,"rider_provider": string | null,"scheduled_at": string | null,"seen_at": string | null,"source": string,"start_by": string,"status": string,"subtotal": number,"synced_at": string | null,"tenant_id": string,"token": string,"total": number,"tracking_url": string | null,"type": string,"version": number,"zone_id": string | null
+                    "line_id": string,"qty": number,"return_id": string,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line"?: string | null,"balance_method"?: string | null,"business_date": string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name": string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at": string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no": number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method": string,"payment_status"?: string,"pickup_code": string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by": string,"status"?: string,"subtotal": number,"synced_at"?: string | null,"tenant_id": string,"token": string,"total": number,"tracking_url"?: string | null,"type": string,"version"?: number,"zone_id"?: string | null
+                    "line_id": string,"qty": number,"return_id": string,"tenant_id": string
                   }
                   Update: {
-                    "address_line"?: string | null,"balance_method"?: string | null,"business_date"?: string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name"?: string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at"?: string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no"?: number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_code"?: string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by"?: string,"status"?: string,"subtotal"?: number,"synced_at"?: string | null,"tenant_id"?: string,"token"?: string,"total"?: number,"tracking_url"?: string | null,"type"?: string,"version"?: number,"zone_id"?: string | null
+                    "line_id"?: string,"qty"?: number,"return_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_return_lines_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_return_lines_tenant_id_line_id_fkey"
+      columns: ["tenant_id","line_id"]
+isOneToOne: false
+      referencedRelation: "order_lines"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "order_return_lines_tenant_id_return_id_fkey"
+      columns: ["tenant_id","return_id"]
+isOneToOne: false
+      referencedRelation: "order_returns"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"order_returns": {
+                  Row: {
+                    "created_at": string,"id": string,"order_id": string,"tenant_id": string,"why": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"order_id": string,"tenant_id": string,"why": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"order_id"?: string,"tenant_id"?: string,"why"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_returns_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_returns_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"orders": {
+                  Row: {
+                    "address_line": string | null,"balance_method": string | null,"business_date": string,"cancel_reason": string | null,"client_key": string | null,"client_placed_at": string | null,"created_at": string,"customer_email": string | null,"customer_name": string,"customer_phone": string | null,"delivery_fee": number,"device_id": string | null,"device_seq": number | null,"discount": number,"distance_m": number | null,"downpayment": number | null,"due_at": string,"edited_at": string | null,"floor": string | null,"house_no": string | null,"id": string,"landmark": string | null,"last_step_at": string,"lat": number | null,"lng": number | null,"member_id": string | null,"note": string | null,"offline_flags": (string)[],"offline_label": string | null,"order_no": number,"origin": string,"owner_note": string | null,"paid_amount": number,"pay_by": string | null,"payload_hash": string | null,"payment_account_id": string | null,"payment_method": string,"payment_status": string,"pickup_code": string,"placed_at": string,"refund_amount": number | null,"refund_reason": string | null,"refunded_at": string | null,"returned_amount": number,"reward_title": string | null,"rider_name": string | null,"rider_phone": string | null,"rider_provider": string | null,"scheduled_at": string | null,"seen_at": string | null,"source": string,"start_by": string,"status": string,"subtotal": number,"synced_at": string | null,"tenant_id": string,"token": string,"total": number,"tracking_url": string | null,"type": string,"version": number,"zone_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_line"?: string | null,"balance_method"?: string | null,"business_date": string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name": string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at": string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no": number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method": string,"payment_status"?: string,"pickup_code": string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by": string,"status"?: string,"subtotal": number,"synced_at"?: string | null,"tenant_id": string,"token": string,"total": number,"tracking_url"?: string | null,"type": string,"version"?: number,"zone_id"?: string | null
+                  }
+                  Update: {
+                    "address_line"?: string | null,"balance_method"?: string | null,"business_date"?: string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name"?: string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at"?: string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no"?: number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_code"?: string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by"?: string,"status"?: string,"subtotal"?: number,"synced_at"?: string | null,"tenant_id"?: string,"token"?: string,"total"?: number,"tracking_url"?: string | null,"type"?: string,"version"?: number,"zone_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1031,17 +1403,23 @@ isOneToOne: false
                   ]
                 },"payment_proofs": {
                   Row: {
-                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"media_id": string | null,"order_id": string,"reference_no": string | null,"reference_norm": string | null,"reject_reason": string | null,"seen_at": string | null,"status": string,"tenant_id": string
+                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"decided_by_staff": string | null,"id": string,"media_id": string | null,"order_id": string,"reference_no": string | null,"reference_norm": string | null,"reject_reason": string | null,"seen_at": string | null,"status": string,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"media_id"?: string | null,"order_id": string,"reference_no"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"seen_at"?: string | null,"status"?: string,"tenant_id": string
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decided_by_staff"?: string | null,"id"?: string,"media_id"?: string | null,"order_id": string,"reference_no"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"seen_at"?: string | null,"status"?: string,"tenant_id": string
                   }
                   Update: {
-                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"media_id"?: string | null,"order_id"?: string,"reference_no"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"seen_at"?: string | null,"status"?: string,"tenant_id"?: string
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decided_by_staff"?: string | null,"id"?: string,"media_id"?: string | null,"order_id"?: string,"reference_no"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"seen_at"?: string | null,"status"?: string,"tenant_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "payment_proofs_decided_by_staff_fk"
+      columns: ["tenant_id","decided_by_staff"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "payment_proofs_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
@@ -1063,14 +1441,14 @@ isOneToOne: false
                   ]
                 },"plan_payments": {
                   Row: {
-                    "amount": number,"covers_until": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"method": string,"months": number,"paid_until_after": string | null,"paid_until_before": string | null,"proof_media_id": string | null,"receipt_no": string | null,"recorded_by": string | null,"reference": string | null,"reference_norm": string | null,"reject_reason": string | null,"shop_name": string | null,"status": string,"tenant_id": string | null,"trial_ends_before": string | null,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                    "amount": number,"covers_from": string | null,"covers_until": string,"created_at": string,"credit": number,"decided_at": string | null,"decided_by": string | null,"id": string,"method": string,"months": number,"paid_until_after": string | null,"paid_until_before": string | null,"proof_media_id": string | null,"receipt_no": string | null,"recorded_by": string | null,"reference": string | null,"reference_norm": string | null,"reject_reason": string | null,"shop_name": string | null,"status": string,"tenant_id": string | null,"tier": string,"tier_before": string | null,"trial_ends_before": string | null,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"covers_until": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method": string,"months": number,"paid_until_after"?: string | null,"paid_until_before"?: string | null,"proof_media_id"?: string | null,"receipt_no"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"shop_name"?: string | null,"status"?: string,"tenant_id"?: string | null,"trial_ends_before"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "amount": number,"covers_from"?: string | null,"covers_until": string,"created_at"?: string,"credit"?: number,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method": string,"months": number,"paid_until_after"?: string | null,"paid_until_before"?: string | null,"proof_media_id"?: string | null,"receipt_no"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"shop_name"?: string | null,"status"?: string,"tenant_id"?: string | null,"tier"?: string,"tier_before"?: string | null,"trial_ends_before"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "amount"?: number,"covers_until"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method"?: string,"months"?: number,"paid_until_after"?: string | null,"paid_until_before"?: string | null,"proof_media_id"?: string | null,"receipt_no"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"shop_name"?: string | null,"status"?: string,"tenant_id"?: string | null,"trial_ends_before"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "amount"?: number,"covers_from"?: string | null,"covers_until"?: string,"created_at"?: string,"credit"?: number,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method"?: string,"months"?: number,"paid_until_after"?: string | null,"paid_until_before"?: string | null,"proof_media_id"?: string | null,"receipt_no"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"reference_norm"?: never,"reject_reason"?: string | null,"shop_name"?: string | null,"status"?: string,"tenant_id"?: string | null,"tier"?: string,"tier_before"?: string | null,"trial_ends_before"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1243,19 +1621,45 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
-                },"request_keys": {
+                },"receipt_settings": {
                   Row: {
-                    "created_at": string,"key": string,"response": Json | null,"route": string,"user_id": string
+                    "created_at": string,"last_line": string | null,"qr": string,"show_address": boolean,"show_logo": boolean,"show_server": boolean,"show_stamps": boolean,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"key": string,"response"?: Json | null,"route": string,"user_id": string
+                    "created_at"?: string,"last_line"?: string | null,"qr"?: string,"show_address"?: boolean,"show_logo"?: boolean,"show_server"?: boolean,"show_stamps"?: boolean,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"key"?: string,"response"?: Json | null,"route"?: string,"user_id"?: string
+                    "created_at"?: string,"last_line"?: string | null,"qr"?: string,"show_address"?: boolean,"show_logo"?: boolean,"show_server"?: boolean,"show_stamps"?: boolean,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "receipt_settings_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"request_keys": {
+                  Row: {
+                    "created_at": string,"id": string,"key": string,"response": Json | null,"route": string,"staff_id": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"key": string,"response"?: Json | null,"route": string,"staff_id"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"key"?: string,"response"?: Json | null,"route"?: string,"staff_id"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "request_keys_staff_id_fkey"
+      columns: ["staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"reserved_slugs": {
                   Row: {
@@ -1273,17 +1677,23 @@ isOneToOne: false
                   ]
                 },"reward_claims": {
                   Row: {
-                    "cancel_reason": string | null,"code": string,"created_at": string,"given_at": string | null,"given_by": string | null,"id": string,"member_id": string,"status": string,"tenant_id": string,"title": string
+                    "cancel_reason": string | null,"code": string,"created_at": string,"given_at": string | null,"given_by": string | null,"given_by_staff": string | null,"id": string,"member_id": string,"status": string,"tenant_id": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"code": string,"created_at"?: string,"given_at"?: string | null,"given_by"?: string | null,"id"?: string,"member_id": string,"status"?: string,"tenant_id": string,"title": string
+                    "cancel_reason"?: string | null,"code": string,"created_at"?: string,"given_at"?: string | null,"given_by"?: string | null,"given_by_staff"?: string | null,"id"?: string,"member_id": string,"status"?: string,"tenant_id": string,"title": string
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"code"?: string,"created_at"?: string,"given_at"?: string | null,"given_by"?: string | null,"id"?: string,"member_id"?: string,"status"?: string,"tenant_id"?: string,"title"?: string
+                    "cancel_reason"?: string | null,"code"?: string,"created_at"?: string,"given_at"?: string | null,"given_by"?: string | null,"given_by_staff"?: string | null,"id"?: string,"member_id"?: string,"status"?: string,"tenant_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "reward_claims_given_by_staff_fk"
+      columns: ["tenant_id","given_by_staff"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "reward_claims_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
@@ -1317,16 +1727,80 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"shop_settings": {
+                },"shop_devices": {
                   Row: {
-                    "address": string | null,"busy_until": string | null,"cod_max_total": number | null,"days_ahead": number,"delivery_on": boolean,"downpayment_kind": string | null,"downpayment_value": number | null,"facebook_url": string | null,"free_delivery_from": number | null,"google_review_url": string | null,"member_pin_length": number,"messenger_username": string | null,"orders_per_slot": number | null,"paused": boolean,"phone": string | null,"pickup_note": string | null,"pickup_on": boolean,"pin_lat": number | null,"pin_lng": number | null,"prep_minutes": number,"push_reward_ready": boolean,"push_stamp_added": boolean,"show_address": boolean,"slot_minutes": number,"starter_pin": string | null,"take_orders_while_closed": boolean,"tenant_id": string,"updated_at": string,"walk_in_on": boolean
+                    "created_at": string,"id": string,"kind": string,"last_seen_at": string | null,"link_expires_at": string | null,"link_hash": string | null,"name": string | null,"revoked_at": string | null,"staff_id": string | null,"tenant_id": string,"token_hash": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"busy_until"?: string | null,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id": string,"updated_at"?: string,"walk_in_on"?: boolean
+                    "created_at"?: string,"id"?: string,"kind": string,"last_seen_at"?: string | null,"link_expires_at"?: string | null,"link_hash"?: string | null,"name"?: string | null,"revoked_at"?: string | null,"staff_id"?: string | null,"tenant_id": string,"token_hash"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"busy_until"?: string | null,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id"?: string,"updated_at"?: string,"walk_in_on"?: boolean
+                    "created_at"?: string,"id"?: string,"kind"?: string,"last_seen_at"?: string | null,"link_expires_at"?: string | null,"link_hash"?: string | null,"name"?: string | null,"revoked_at"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"token_hash"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shop_devices_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shop_devices_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"shop_log": {
+                  Row: {
+                    "action": string,"amount_after": number | null,"amount_before": number | null,"at": string,"by": string,"id": string,"item_id": string | null,"order_id": string | null,"staff_id": string | null,"subject": string | null,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"amount_after"?: number | null,"amount_before"?: number | null,"at"?: string,"by": string,"id"?: string,"item_id"?: string | null,"order_id"?: string | null,"staff_id"?: string | null,"subject"?: string | null,"tenant_id": string
+                  }
+                  Update: {
+                    "action"?: string,"amount_after"?: number | null,"amount_before"?: number | null,"at"?: string,"by"?: string,"id"?: string,"item_id"?: string | null,"order_id"?: string | null,"staff_id"?: string | null,"subject"?: string | null,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shop_log_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shop_log_tenant_id_item_id_fkey"
+      columns: ["tenant_id","item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "shop_log_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "shop_log_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"shop_settings": {
+                  Row: {
+                    "address": string | null,"busy_until": string | null,"cashier_limit": string,"cod_max_total": number | null,"days_ahead": number,"delivery_on": boolean,"downpayment_kind": string | null,"downpayment_value": number | null,"facebook_url": string | null,"free_delivery_from": number | null,"google_review_url": string | null,"member_pin_length": number,"messenger_username": string | null,"orders_per_slot": number | null,"paused": boolean,"phone": string | null,"pickup_note": string | null,"pickup_on": boolean,"pin_lat": number | null,"pin_lng": number | null,"prep_minutes": number,"push_reward_ready": boolean,"push_stamp_added": boolean,"show_address": boolean,"slot_minutes": number,"starter_pin": string | null,"take_orders_while_closed": boolean,"tenant_id": string,"updated_at": string,"walk_in_on": boolean,"week_goal": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"busy_until"?: string | null,"cashier_limit"?: string,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id": string,"updated_at"?: string,"walk_in_on"?: boolean,"week_goal"?: number | null
+                  }
+                  Update: {
+                    "address"?: string | null,"busy_until"?: string | null,"cashier_limit"?: string,"cod_max_total"?: number | null,"days_ahead"?: number,"delivery_on"?: boolean,"downpayment_kind"?: string | null,"downpayment_value"?: number | null,"facebook_url"?: string | null,"free_delivery_from"?: number | null,"google_review_url"?: string | null,"member_pin_length"?: number,"messenger_username"?: string | null,"orders_per_slot"?: number | null,"paused"?: boolean,"phone"?: string | null,"pickup_note"?: string | null,"pickup_on"?: boolean,"pin_lat"?: number | null,"pin_lng"?: number | null,"prep_minutes"?: number,"push_reward_ready"?: boolean,"push_stamp_added"?: boolean,"show_address"?: boolean,"slot_minutes"?: number,"starter_pin"?: string | null,"take_orders_while_closed"?: boolean,"tenant_id"?: string,"updated_at"?: string,"walk_in_on"?: boolean,"week_goal"?: number | null
                   }
                   Relationships: [
                     {
@@ -1355,6 +1829,84 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "tenants"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"staff": {
+                  Row: {
+                    "avatar": Json | null,"created_at": string,"id": string,"name": string | null,"off_at": string | null,"role": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar"?: Json | null,"created_at"?: string,"id"?: string,"name"?: string | null,"off_at"?: string | null,"role"?: string,"tenant_id": string
+                  }
+                  Update: {
+                    "avatar"?: Json | null,"created_at"?: string,"id"?: string,"name"?: string | null,"off_at"?: string | null,"role"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"staff_pins": {
+                  Row: {
+                    "day_fails": number,"expires_at": string | null,"fails": number,"fails_on": string | null,"kind": string,"locked_until": string | null,"off_at": string | null,"pin_hash": string,"set_at": string,"staff_id": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day_fails"?: number,"expires_at"?: string | null,"fails"?: number,"fails_on"?: string | null,"kind": string,"locked_until"?: string | null,"off_at"?: string | null,"pin_hash": string,"set_at"?: string,"staff_id": string,"tenant_id": string
+                  }
+                  Update: {
+                    "day_fails"?: number,"expires_at"?: string | null,"fails"?: number,"fails_on"?: string | null,"kind"?: string,"locked_until"?: string | null,"off_at"?: string | null,"pin_hash"?: string,"set_at"?: string,"staff_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_pins_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_pins_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"staff_sessions": {
+                  Row: {
+                    "created_at": string,"device_id": string,"ended_at": string | null,"expires_at": string,"id": string,"kind": string,"staff_id": string,"tenant_id": string,"token_hash": string,"used_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"device_id": string,"ended_at"?: string | null,"expires_at": string,"id"?: string,"kind": string,"staff_id": string,"tenant_id": string,"token_hash": string,"used_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"device_id"?: string,"ended_at"?: string | null,"expires_at"?: string,"id"?: string,"kind"?: string,"staff_id"?: string,"tenant_id"?: string,"token_hash"?: string,"used_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_sessions_tenant_id_device_id_fkey"
+      columns: ["tenant_id","device_id"]
+isOneToOne: false
+      referencedRelation: "shop_devices"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "staff_sessions_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_sessions_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
     }
                   ]
                 },"stamp_cards": {
@@ -1397,17 +1949,23 @@ isOneToOne: false
                   ]
                 },"stamp_entries": {
                   Row: {
-                    "by_user_id": string | null,"claim_id": string | null,"client_key": string | null,"created_at": string,"delta": number,"id": string,"kind": string,"member_id": string,"order_id": string | null,"private_note": string | null,"reason_category": string | null,"tenant_id": string,"undoes_id": string | null
+                    "by_user_id": string | null,"claim_id": string | null,"client_key": string | null,"created_at": string,"delta": number,"id": string,"kind": string,"member_id": string,"order_id": string | null,"private_note": string | null,"reason_category": string | null,"staff_id": string | null,"tenant_id": string,"undoes_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta": number,"id"?: string,"kind": string,"member_id": string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"tenant_id": string,"undoes_id"?: string | null
+                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta": number,"id"?: string,"kind": string,"member_id": string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"staff_id"?: string | null,"tenant_id": string,"undoes_id"?: string | null
                   }
                   Update: {
-                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta"?: number,"id"?: string,"kind"?: string,"member_id"?: string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"tenant_id"?: string,"undoes_id"?: string | null
+                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta"?: number,"id"?: string,"kind"?: string,"member_id"?: string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"undoes_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "stamp_entries_staff_fk"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "stamp_entries_tenant_id_claim_id_fkey"
       columns: ["tenant_id","claim_id"]
 isOneToOne: false
@@ -1436,6 +1994,70 @@ isOneToOne: false
       columns: ["tenant_id","undoes_id"]
 isOneToOne: false
       referencedRelation: "stamp_entries"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"stock_moves": {
+                  Row: {
+                    "at": string,"available_after": number,"by": string | null,"delta": number,"id": string,"kind": string,"order_id": string | null,"staff_id": string | null,"tenant_id": string,"variant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"available_after": number,"by"?: string | null,"delta": number,"id"?: string,"kind": string,"order_id"?: string | null,"staff_id"?: string | null,"tenant_id": string,"variant_id": string
+                  }
+                  Update: {
+                    "at"?: string,"available_after"?: number,"by"?: string | null,"delta"?: number,"id"?: string,"kind"?: string,"order_id"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"variant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stock_moves_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stock_moves_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "stock_moves_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "stock_moves_tenant_id_variant_id_fkey"
+      columns: ["tenant_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "stock_units"
+      referencedColumns: ["tenant_id","variant_id"]
+    }
+                  ]
+                },"stock_units": {
+                  Row: {
+                    "available": number,"counting": boolean,"tenant_id": string,"variant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "available"?: number,"counting"?: boolean,"tenant_id": string,"variant_id": string
+                  }
+                  Update: {
+                    "available"?: number,"counting"?: boolean,"tenant_id"?: string,"variant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stock_units_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stock_units_tenant_id_variant_id_fkey"
+      columns: ["tenant_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "item_variants"
       referencedColumns: ["tenant_id","id"]
     }
                   ]
@@ -1527,14 +2149,14 @@ isOneToOne: false
                   ]
                 },"tenants": {
                   Row: {
-                    "asked_at": string | null,"campaign": string | null,"channel": string,"city": string,"close_reason": string | null,"closed_at": string | null,"closes_on": string | null,"created_at": string,"facebook_page": string | null,"id": string,"is_demo": boolean,"is_test": boolean,"kind": string,"live_at": string | null,"name": string,"offline_sales": boolean,"paid_until": string | null,"price_monthly": number,"reminded_at": string | null,"slug": string,"stage": string,"storage_limit_bytes": number,"trial_ends_at": string | null,"updated_at": string
+                    "asked_at": string | null,"campaign": string | null,"channel": string,"city": string,"close_reason": string | null,"closed_at": string | null,"closes_on": string | null,"created_at": string,"facebook_page": string | null,"id": string,"is_demo": boolean,"is_test": boolean,"kind": string,"live_at": string | null,"name": string,"next_tier": string | null,"next_tier_from": string | null,"offline_sales": boolean,"paid_until": string | null,"plan_tier": string,"price_monthly": number,"pro_price_monthly": number | null,"reminded_at": string | null,"slug": string,"stage": string,"storage_limit_bytes": number,"trial_ends_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind": string,"live_at"?: string | null,"name": string,"offline_sales"?: boolean,"paid_until"?: string | null,"price_monthly": number,"reminded_at"?: string | null,"slug": string,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
+                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind": string,"live_at"?: string | null,"name": string,"next_tier"?: string | null,"next_tier_from"?: string | null,"offline_sales"?: boolean,"paid_until"?: string | null,"plan_tier"?: string,"price_monthly": number,"pro_price_monthly"?: number | null,"reminded_at"?: string | null,"slug": string,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind"?: string,"live_at"?: string | null,"name"?: string,"offline_sales"?: boolean,"paid_until"?: string | null,"price_monthly"?: number,"reminded_at"?: string | null,"slug"?: string,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
+                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind"?: string,"live_at"?: string | null,"name"?: string,"next_tier"?: string | null,"next_tier_from"?: string | null,"offline_sales"?: boolean,"paid_until"?: string | null,"plan_tier"?: string,"price_monthly"?: number,"pro_price_monthly"?: number | null,"reminded_at"?: string | null,"slug"?: string,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     

@@ -9,6 +9,7 @@ import {
   LockIcon,
   ReceiptTextIcon,
   ShieldCheckIcon,
+  UserCheckIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -53,6 +54,7 @@ import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-but
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
+import { useCan } from '../me.js';
 import { whenAnyDay } from './calendar-days.js';
 import { CustomerKindChip, customerKind } from './customer-kind.js';
 import { orderNoLabel } from './order-ticket-label.js';
@@ -220,6 +222,7 @@ function CustomerPhoto({
   at: string;
   onZoom: (src: string) => void;
 }) {
+  const mayCheck = useCan('payments:check');
   const state = PHOTO_STATE[proof.status];
   const StateIcon = state.icon;
   return (
@@ -241,7 +244,9 @@ function CustomerPhoto({
         </Bubble>
         <MessageFooter className="gap-1.5 tabular-nums">
           <StateIcon aria-hidden="true" className={cn('size-3.5', state.className)} />
-          <span>{W.photoState[proof.status]}</span>
+          <span>
+            {proof.status === 'pending' && !mayCheck ? W.photoWaits : W.photoState[proof.status]}
+          </span>
           <span aria-hidden="true">·</span>
           <span>{at}</span>
         </MessageFooter>
@@ -451,6 +456,7 @@ export function ChatFooter({
   more?: React.ReactNode;
 }) {
   const online = useOnlineStatus();
+  const mayCheck = useCan('payments:check');
   const review = useReviewPayment(slug);
   const approve = useAsyncAction();
   const [rejecting, setRejecting] = React.useState(false);
@@ -459,6 +465,17 @@ export function ChatFooter({
   const amount = formatPeso(amountDueNow(order));
   const used = detail?.proofs.length ?? 0;
   const fail = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+
+  if (chatWaits(order) && !mayCheck)
+    return (
+      <div className="flex w-full items-center gap-2">
+        <p className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
+          <UserCheckIcon className="size-4 shrink-0" aria-hidden="true" />
+          {W.teamChecks}
+        </p>
+        {more}
+      </div>
+    );
 
   if (chatWaits(order) && !rejecting) {
     return (

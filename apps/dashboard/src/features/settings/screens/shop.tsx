@@ -27,6 +27,7 @@ import { Switch } from '@smartapp/ui/components/switch';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import { BrandMark, type BrandMarkName } from '@smartapp/ui/compositions/brand-mark';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
+import type { ShopInfoPart } from '@smartapp/ui/compositions/shop-info-view';
 import { cn } from 'cn';
 import { useShop } from '@/app/shop';
 import { ShopMark } from '@/app/shell/shop-status';
@@ -35,7 +36,7 @@ import { useShareShop } from '@/app/shell/share-shop';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { PinField } from '../pin-field.js';
 import { PostersCard } from '../posters-card.js';
-import { ShopPreview } from '../previews.js';
+import { ShopPreview } from '../shop-preview.js';
 import { EditButton, RowsCard, SettingsRow } from '../settings-row.js';
 import {
   SaveBar,
@@ -51,6 +52,19 @@ const W = settingsWords.shop;
 
 type RowId =
   'name' | 'phone' | 'messenger' | 'facebook' | 'review' | 'address' | 'pin' | 'pickup-note';
+
+/** Where each row shows in the Shop info sheet, so the preview can go there while it is edited (T229). */
+const PART_OF: Record<RowId, ShopInfoPart | null> = {
+  name: 'name',
+  phone: 'contact',
+  messenger: 'contact',
+  facebook: 'contact',
+  // Its own card under the sheet.
+  review: null,
+  address: 'address',
+  pin: 'address',
+  'pickup-note': 'address',
+};
 
 export function ShopSettingsScreen() {
   return <WithSettings>{(settings) => <ShopForm settings={settings} />}</WithSettings>;
@@ -92,7 +106,13 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
   return (
     <SettingsPage
       id="shop"
-      preview={<ShopPreview facts={shopFactsOf(draft)} slug={shop.slug} />}
+      preview={
+        <ShopPreview
+          facts={shopFactsOf(draft)}
+          slug={shop.slug}
+          editing={editing ? PART_OF[editing] : null}
+        />
+      }
       aside={<PostersCard slug={shop.slug} name={settings.shop.name} />}
     >
       <form

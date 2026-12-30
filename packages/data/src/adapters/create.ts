@@ -4,8 +4,10 @@
 import { dataPlan, usesApi, type ApiArea, type DataPlan } from '../api-areas';
 import type { AppEnv, DataSource } from '../env';
 import type { OwnerAuth } from '../owner-auth';
+import type { StaffDoorClient } from '../staff-door';
 import { createApiOnboardingAdapter } from './api/onboarding';
 import { createApiOwnerAuth } from './api/owner-auth';
+import { createApiOwnerBoardAdapter } from './api/owner-board';
 import { createApiOwnerCatalogAdapter } from './api/owner-catalog';
 import { createApiOwnerEditorAdapter, createApiOwnShopRead } from './api/owner-editor';
 import { createApiOwnerHomeAdapter } from './api/owner-home';
@@ -15,6 +17,12 @@ import { createApiOwnerOrdersAdapter } from './api/owner-orders';
 import { createApiOwnerSamplesAdapter } from './api/owner-samples';
 import { createApiOwnerOfflineAdapter } from './api/owner-offline';
 import { createApiOwnerSettingsAdapter } from './api/owner-settings';
+import { createApiOwnerAsksAdapter } from './api/owner-asks';
+import { createApiOwnerDrawersAdapter } from './api/owner-drawers';
+import { createApiOwnerStockAdapter } from './api/owner-stock';
+import { createApiOwnerSalesAdapter } from './api/owner-sales';
+import { createApiOwnerTeamAdapter } from './api/owner-team';
+import { createApiStaffDoor } from './api/staff-door';
 import { createApiPlatformAdapter } from './api/platform';
 import { createApiUploadsAdapter } from './api/uploads';
 import { lazyAdapters, loadMockStore } from './lazy';
@@ -73,6 +81,7 @@ export function createAdapters(source: DataSource, options: AdapterOptions = {})
       ? {
           ownerOrders: createApiOwnerOrdersAdapter({ baseUrl, getToken }),
           ownerOffline: createApiOwnerOfflineAdapter({ baseUrl, getToken }),
+          ownerBoard: createApiOwnerBoardAdapter({ baseUrl, getToken }),
         }
       : {}),
     ...(usesApi(plan, 'ownerMembers')
@@ -82,7 +91,18 @@ export function createAdapters(source: DataSource, options: AdapterOptions = {})
       ? { ownerNews: createApiOwnerNewsAdapter({ baseUrl, getToken }) }
       : {}),
     ...(usesApi(plan, 'ownerHome')
-      ? { ownerHome: createApiOwnerHomeAdapter({ baseUrl, getToken }) }
+      ? {
+          ownerHome: createApiOwnerHomeAdapter({ baseUrl, getToken }),
+          ownerSales: createApiOwnerSalesAdapter({ baseUrl, getToken }),
+        }
+      : {}),
+    ...(usesApi(plan, 'ownerTeam')
+      ? {
+          ownerTeam: createApiOwnerTeamAdapter({ baseUrl, getToken }),
+          ownerAsks: createApiOwnerAsksAdapter({ baseUrl, getToken }),
+          ownerDrawers: createApiOwnerDrawersAdapter({ baseUrl, getToken }),
+          ownerStock: createApiOwnerStockAdapter({ baseUrl, getToken }),
+        }
       : {}),
     ...(usesApi(plan, 'platform')
       ? { platform: createApiPlatformAdapter({ baseUrl, getToken }) }
@@ -102,6 +122,7 @@ export function createOwnerAuth(source: DataSource, options: AdapterOptions = {}
   const mock = () => import('../mocks/owner-auth').then((m) => m.mockOwnerAuth);
   return {
     getSession: async () => (await mock()).getSession(),
+    getLogin: async () => (await mock()).getLogin(),
     signIn: async (input) => (await mock()).signIn(input),
     signOut: async () => (await mock()).signOut(),
     signUp: async (input) => (await mock()).signUp(input),
@@ -111,5 +132,19 @@ export function createOwnerAuth(source: DataSource, options: AdapterOptions = {}
     resetPassword: async (input) => (await mock()).resetPassword(input),
     startSecondStep: async () => (await mock()).startSecondStep(),
     verifySecondStep: async (input) => (await mock()).verifySecondStep(input),
+  };
+}
+
+/** The team's login on a shared device (T227): NestJS, or the sample-data mock. */
+export function createStaffDoor(source: DataSource, options: AdapterOptions = {}): StaffDoorClient {
+  const plan = planOf(source, options);
+  if (usesApi(plan, 'ownerTeam')) return createApiStaffDoor(apiUrlOf(options));
+  const mock = async () => (await loadMockStore()).staffDoor;
+  return {
+    door: async () => (await mock()).door(),
+    login: async (input) => (await mock()).login(input),
+    setPin: async (input) => (await mock()).setPin(input),
+    lock: async () => (await mock()).lock(),
+    openLink: async (input) => (await mock()).openLink(input),
   };
 }

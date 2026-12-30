@@ -27,6 +27,12 @@ describe('basket rules and helpers', () => {
       );
     });
 
+    it('says how many are left when they want more (T235)', () => {
+      const few = { code: 'few_left', groupId: null, groupName: null, left: 3 } as const;
+      expect(lineProblemMessage(few)).toBe('Only 3 left');
+      expect(isFixableProblem(few)).toBe(true);
+    });
+
     it('formats group-related problem messages with group name', () => {
       expect(
         lineProblemMessage({ code: 'required_missing', groupId: 'g1', groupName: 'Patty' }),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  customerContact,
   directionsUrl,
   facebookPageUrl,
   googleReviewUrl,
@@ -114,5 +115,19 @@ describe('directionsUrl', () => {
       'https://www.google.com/maps/search/?api=1&query=Quezon%20City',
     );
     expect(directionsUrl({ showAddress: false, pin: null, address: 'x' })).toBeNull();
+  });
+});
+
+describe('customerContact (T229)', () => {
+  const contact = { address: '12 Rizal St, Calamba', showAddress: true, pickupNote: 'Blue gate' };
+  it('gives the address when the shop shows it', () => {
+    expect(customerContact(contact)).toEqual(contact);
+  });
+  it('leaves a hidden address out and keeps the rest', () => {
+    expect(customerContact({ ...contact, showAddress: false })).toEqual({
+      address: null,
+      showAddress: false,
+      pickupNote: 'Blue gate',
+    });
   });
 });

@@ -6,10 +6,10 @@ import { useNow } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { ContactTiles } from '@smartapp/ui/compositions/contact-tiles';
+import { ShopHead } from '@smartapp/ui/compositions/shop-head';
 import { OpenState } from '../../shell/components/open-state';
 import { useShop } from '../../shell/components/shop-context';
 import { ShareTile } from '../../shop-info/components/share-tile';
-import { ShopHead } from '../../shop-info/components/shop-head';
 
 const W = words.storefrontShell.info;
 

@@ -6,12 +6,12 @@ import {
   OpenStateSchema,
   OwnerOrderCreatedSchema,
   OwnerOrderSchema,
+  OwnerQuoteSchema,
   PaymentSchema,
-  QuoteSchema,
   ScheduleSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { fetchApi } from '../../api-client';
+import { fetchApi, sendOnce } from '../../api-client';
 import type { OwnerOrdersAdapter } from '../types';
 
 export interface ApiOwnerOrdersOptions {
@@ -137,7 +137,7 @@ export function createApiOwnerOrdersAdapter({
         PaymentSchema,
         {
           method: 'POST',
-          headers,
+          headers: { ...headers, ...sendOnce(input.requestKey) },
           body: JSON.stringify({ method: input.method, amount: input.amount }),
         },
       );
@@ -145,7 +145,7 @@ export function createApiOwnerOrdersAdapter({
 
     async quoteOwnerOrder(input) {
       const headers = await authHeaders();
-      return fetchApi(`${baseUrl}/owner/orders/quote`, QuoteSchema, {
+      return fetchApi(`${baseUrl}/owner/orders/quote`, OwnerQuoteSchema, {
         method: 'POST',
         headers,
         body: JSON.stringify({ payload: input.payload, orderId: input.orderId }),
@@ -170,6 +170,15 @@ export function createApiOwnerOrdersAdapter({
       );
     },
 
+    async setDiscount(input) {
+      const headers = await authHeaders();
+      return fetchApi(
+        `${baseUrl}/owner/orders/${encodeURIComponent(input.orderId)}/discount`,
+        OwnerOrderSchema,
+        { method: 'PUT', headers, body: JSON.stringify(input.input) },
+      );
+    },
+
     async getOwnerSchedule(input) {
       const headers = await authHeaders();
       return fetchApi(`${baseUrl}/owner/orders/schedule`, ScheduleSchema, {
@@ -184,7 +193,7 @@ export function createApiOwnerOrdersAdapter({
       return fetchApi(
         `${baseUrl}/owner/orders/${encodeURIComponent(input.orderId)}/payments/give-back`,
         PaymentSchema,
-        { method: 'POST', headers },
+        { method: 'POST', headers: { ...headers, ...sendOnce(input.requestKey) } },
       );
     },
 
@@ -256,7 +265,10 @@ export function createApiOwnerOrdersAdapter({
         {
           method: 'POST',
           headers,
-          body: JSON.stringify({ reason: input.reason }),
+          body: JSON.stringify({
+            reason: input.reason,
+            ...(input.itemsGone ? { itemsGone: true } : {}),
+          }),
         },
       );
     },

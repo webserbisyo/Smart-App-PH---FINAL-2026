@@ -72,7 +72,7 @@ export function ItemPicker({ open, onOpenChange, title, description, ...rest }: 
   if (isPhone) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent className="h-full max-h-vh-92 overflow-hidden pb-safe">
+        <DrawerContent className="h-full max-h-vh-92 overflow-clip pb-safe">
           <RootMark mark="sheet" />
           <PickerBody
             {...rest}

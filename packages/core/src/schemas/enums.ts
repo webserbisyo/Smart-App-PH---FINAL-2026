@@ -76,6 +76,71 @@ export const PAYMENT_METHODS = ['cash', 'cod', 'gcash', 'maya', 'bank', 'qr_ph']
 export const PaymentMethodEnum = z.enum(PAYMENT_METHODS);
 export type PaymentMethod = z.infer<typeof PaymentMethodEnum>;
 
+// One amount on an order (T226): money that came in, or went back and why. `copied` rows were made from the
+// order's own numbers, for money taken before every payment had its own row.
+export const ORDER_PAYMENT_KINDS = ['payment', 'give_back'] as const;
+export const OrderPaymentKindEnum = z.enum(ORDER_PAYMENT_KINDS);
+export type OrderPaymentKind = z.infer<typeof OrderPaymentKindEnum>;
+
+// Why money went back: change after the order got smaller, a cancelled order, or items that came back later (T230).
+export const GIVE_BACK_CAUSES = ['smaller_order', 'cancelled', 'returned'] as const;
+export const GiveBackCauseEnum = z.enum(GIVE_BACK_CAUSES);
+export type GiveBackCause = z.infer<typeof GiveBackCauseEnum>;
+
+export const ORDER_PAYMENT_BY = ['staff', 'support', 'copied'] as const;
+export const OrderPaymentByEnum = z.enum(ORDER_PAYMENT_BY);
+
+// What the shop's log keeps because no other table does (T226).
+export const SHOP_LOG_ACTIONS = [
+  'order_changed',
+  'price_changed',
+  'item_sold_out',
+  'item_back',
+  'account_added',
+  'account_changed',
+  'account_removed',
+  // The team (T227): the tables only know how things are now.
+  'person_added',
+  'job_changed',
+  'person_off',
+  'person_on',
+  'pin_new',
+  'device_added',
+  'device_off',
+  'limit_changed',
+  // Whoever stopped or slowed the orders.
+  'shop_busy',
+  'shop_paused',
+  'shop_opened',
+] as const;
+export const ShopLogActionEnum = z.enum(SHOP_LOG_ACTIONS);
+export type ShopLogAction = z.infer<typeof ShopLogActionEnum>;
+
+// The people of a shop (T227). The owner logs in with an email; everyone else with their face and a PIN.
+export const STAFF_ROLES = ['owner', 'manager', 'cashier', 'kitchen'] as const;
+export const StaffRoleEnum = z.enum(STAFF_ROLES);
+export type StaffRole = z.infer<typeof StaffRoleEnum>;
+
+// The jobs an owner can give. `kitchen` is the cook of a food shop and the packer of a retail shop (T228).
+export const STAFF_JOBS = ['cashier', 'kitchen', 'manager'] as const satisfies readonly StaffRole[];
+export const StaffJobEnum = z.enum(STAFF_JOBS);
+export type StaffJob = z.infer<typeof StaffJobEnum>;
+
+// A tablet or laptop the team shares, or one person's own phone (T227).
+export const SHOP_DEVICE_KINDS = ['shared', 'own'] as const;
+export const ShopDeviceKindEnum = z.enum(SHOP_DEVICE_KINDS);
+export type ShopDeviceKind = z.infer<typeof ShopDeviceKindEnum>;
+
+// How much money a cashier may give back alone (T227); the amounts are in rules/team.ts.
+export const CASHIER_LIMITS = ['ask', 'small', 'big', 'open'] as const;
+export const CashierLimitEnum = z.enum(CASHIER_LIMITS);
+export type CashierLimit = z.infer<typeof CashierLimitEnum>;
+
+// The kinds of the Activity page's filter (T226).
+export const ACTIVITY_GROUPS = ['all', 'money', 'orders', 'members', 'menu', 'team'] as const;
+export const ActivityGroupEnum = z.enum(ACTIVITY_GROUPS);
+export type ActivityGroup = z.infer<typeof ActivityGroupEnum>;
+
 // Methods paid by sending money first; only these expire unpaid (P3).
 export const TRANSFER_METHODS = ['gcash', 'maya', 'bank', 'qr_ph'] as const;
 
@@ -306,6 +371,8 @@ export const LINE_PROBLEMS = [
   'variant_missing',
   'sold_out',
   'sold_out_today',
+  // More than the shop has left of a size it counts (T235).
+  'few_left',
   'option_missing',
   'option_sold_out',
   'required_missing',
@@ -674,6 +741,11 @@ export const SHOP_ACTIVITY_KINDS = [
   'not_yet',
   'payment_voided',
   'close_cancelled',
+  // T225: moved to Pro, planned to go back, called that off, back on Starter.
+  'moved_to_pro',
+  'starter_planned',
+  'kept_pro',
+  'back_to_starter',
 ] as const;
 export const ShopActivityKindEnum = z.enum(SHOP_ACTIVITY_KINDS);
 export type ShopActivityKind = z.infer<typeof ShopActivityKindEnum>;

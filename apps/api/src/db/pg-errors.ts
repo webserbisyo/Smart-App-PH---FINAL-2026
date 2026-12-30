@@ -45,6 +45,8 @@ const UNIQUE_CODES: Record<string, ErrorCode> = {
   // A plan payment's reference across every shop (T88); one waiting payment per shop.
   plan_payments_reference: 'duplicate_reference',
   plan_payments_one_pending: 'payment_not_pending',
+  // Two people who can log in never share a name (T227).
+  staff_name_once: 'person_name_taken',
 };
 
 export interface MappedDbError {

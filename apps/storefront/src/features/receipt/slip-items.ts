@@ -12,7 +12,9 @@ export interface SlipItem {
   readonly details: readonly string[];
 }
 
-export function slipItems(order: Pick<OrderReceipt, 'lines' | 'totals'>): SlipItem[] {
+export function slipItems(
+  order: Pick<OrderReceipt, 'lines' | 'totals' | 'discountLabel'>,
+): SlipItem[] {
   const rows: SlipItem[] = order.lines.map((line, idx) => {
     const details: string[] = [];
     if (line.variantLabel) details.push(line.variantLabel);
@@ -29,7 +31,7 @@ export function slipItems(order: Pick<OrderReceipt, 'lines' | 'totals'>): SlipIt
   if (discountRow > 0) {
     rows.push({
       key: 'discount',
-      name: words.basket.discount,
+      name: order.discountLabel ?? words.basket.discount,
       price: formatPeso(-discountRow),
       details: [],
     });

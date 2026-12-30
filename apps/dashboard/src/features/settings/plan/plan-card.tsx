@@ -15,6 +15,7 @@ import {
   formatManila,
   formatPeso,
   planTimeLeft,
+  proWords,
   settingsWords,
   words,
   type Plan,
@@ -95,6 +96,12 @@ function headline(plan: Plan, time: ReturnType<typeof planTimeLeft>) {
   }
 }
 
+/** The price of the plan they are on; `priceMonthly` is what the next payment is for, which may be Starter (T225). */
+function priceNow(plan: Plan): number {
+  if (plan.name === plan.payFor || plan.name === 'business') return plan.priceMonthly;
+  return plan.prices?.[plan.name] ?? plan.priceMonthly;
+}
+
 /**
  * The plan, first thing on the page (T203): its name and price, and how many days are left with a bar, or the
  * three steps while we check a payment.
@@ -119,7 +126,7 @@ export function PlanCard({ plan, now }: { plan: Plan; now: string }) {
           <div className="flex min-w-0 flex-1 flex-col">
             <h3 className="text-base font-extrabold">{W.tier[plan.name]}</h3>
             <p className="text-sm text-muted-foreground tabular-nums">
-              {W.perMonth(formatPeso(plan.priceMonthly))}
+              {W.perMonth(formatPeso(priceNow(plan)))}
             </p>
           </div>
           <Badge className={cn('h-6.5 gap-1 px-2.5 font-bold [&_svg]:size-3.5', look.chip)}>
@@ -128,14 +135,23 @@ export function PlanCard({ plan, now }: { plan: Plan; now: string }) {
           </Badge>
         </div>
         {plan.pending ? (
-          <CheckSteps payment={plan.pending} paused={plan.status === 'paused'} now={now} />
+          <CheckSteps
+            payment={plan.pending}
+            moves={plan.pending.tier !== plan.name && plan.pending.tier !== 'starter'}
+            paused={plan.status === 'paused'}
+            now={now}
+          />
         ) : (
           <>
             <div className="flex flex-col gap-1">
               <p className={cn('text-2xl font-extrabold tracking-tight tabular-nums', look.title)}>
                 {text.title}
               </p>
-              <p className="text-sm font-medium text-muted-foreground tabular-nums">{text.line}</p>
+              <p className="text-sm font-medium text-muted-foreground tabular-nums">
+                {plan.next
+                  ? `${text.line} · ${proWords.plan.next(W.tier[plan.next.tier], dayLabel(plan.next.from))}`
+                  : text.line}
+              </p>
             </div>
             {time ? (
               <Progress
@@ -160,10 +176,13 @@ function sentWhen(at: string, now: string): string {
 /** A payment on its way (T203): sent, being checked, then paid. */
 function CheckSteps({
   payment,
+  moves,
   paused,
   now,
 }: {
   payment: PlanPayment;
+  // It pays for a higher plan than today's: Pro opens once we say yes (T225).
+  moves: boolean;
   paused: boolean;
   now: string;
 }) {
@@ -187,7 +206,9 @@ function CheckSteps({
     {
       icon: <GemIcon />,
       look: 'bg-muted text-muted-foreground',
-      title: W.thenPaid(dayLabel(payment.coversUntil)),
+      title: moves
+        ? proWords.plan.movedUntil(W.tier[payment.tier], dayLabel(payment.coversUntil))
+        : W.thenPaid(dayLabel(payment.coversUntil)),
       line: W.thenPaidLine,
     },
   ];

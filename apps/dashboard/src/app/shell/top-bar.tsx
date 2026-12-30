@@ -11,7 +11,10 @@ import type { usePageMeta } from '../page-meta.js';
 import { useBackToParent, usePhoneBack } from '../back.js';
 import { OfflineChip } from '../offline/offline-chip.js';
 import { MyAvatar } from '../owner-avatar.js';
+import type { NavItems } from '../use-nav-items.js';
+import { useStaff } from '../me.js';
 import { AccountMenu } from './account-menu.js';
+import { StaffMenu } from './staff-menu.js';
 
 /**
  * The top row (T192): the page's name, big, with the page's own tabs and tools beside it on tablets and
@@ -22,6 +25,7 @@ export function TopBar({
   formFactor,
   page,
   claims,
+  nav,
   onOpenMenu,
   onFind,
   slotRef,
@@ -33,6 +37,8 @@ export function TopBar({
   formFactor: FormFactor;
   page: ReturnType<typeof usePageMeta>;
   claims: UserClaims;
+  // The pages a phone's dock has no room for, behind the face of someone of the team (T227).
+  nav?: NavItems | undefined;
   onOpenMenu: () => void;
   onFind?: (() => void) | undefined;
   slotRef?: React.Ref<HTMLDivElement> | undefined;
@@ -42,6 +48,7 @@ export function TopBar({
   // Super Admin's own pages (T88): the account menu has no owner Account link, and no Find.
   admin?: boolean | undefined;
 }) {
+  const staff = useStaff();
   const onBack = useBackToParent(page.parent?.to);
   const onPhoneBack = usePhoneBack(page.parent?.to);
   if (formFactor === 'phone') {
@@ -86,7 +93,15 @@ export function TopBar({
                 <SearchIcon className="size-5" />
               </Button>
             ) : null}
-            {page.parent ? null : (
+            {/* The page's own button (PhoneActions, T194), before the face, which stays in its corner. */}
+            <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
+            {page.parent ? null : staff ? (
+              <StaffMenu
+                staff={staff}
+                placement="top-bar"
+                more={nav?.board ? [nav.board, ...nav.more] : (nav?.more ?? [])}
+              />
+            ) : (
               <Button
                 variant="ghost"
                 size="icon"
@@ -98,8 +113,6 @@ export function TopBar({
                 <MyAvatar fallbackName={claims.fullName ?? claims.email} className="size-9" />
               </Button>
             )}
-            {/* The page's own button (PhoneActions, T194). */}
-            <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
           </>
         )}
       </header>

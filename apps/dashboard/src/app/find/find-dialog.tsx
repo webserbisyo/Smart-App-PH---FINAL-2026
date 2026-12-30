@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogTitle } from '@smartapp/ui/components/dial
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@smartapp/ui/components/input-group';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { isItemSoldOut } from '../catalog/sold-out.js';
 import { originOf, useCounterActions } from '../members/use-counter-actions.js';
@@ -31,6 +32,7 @@ import { orderNoLabel } from '../orders/order-ticket-label.js';
 import { OrderStateChip } from '../orders/order-state-chip.js';
 import { useNow } from '../orders/use-now.js';
 import { CustomerFace } from '../owner-avatar.js';
+import { useCan } from '../me.js';
 import { useShop } from '../shop.js';
 import { useDebouncedValue } from '../use-search-text.js';
 import { useOnlineStatus } from '../use-online-status.js';
@@ -97,6 +99,8 @@ function Results({
   });
   const items = useOwnerItems();
   const groups = useOwnerOptionGroups();
+  // An item opens its own page, where only the owner changes things (T227).
+  const canEditMenu = useCan('menu:manage');
   const counter = useCounterActions();
 
   // A receipt or a Member QR typed by a handheld scanner opens at once (T151).
@@ -115,15 +119,17 @@ function Results({
 
   const foundOrders: readonly BoardOrder[] = orders.data ?? [];
   const foundMembers: readonly CustomerRow[] = scan ? [] : (members.data?.rows ?? []);
-  const foundItems: readonly OwnerItem[] = scan
-    ? []
-    : (items.data ?? []).filter((i) => i.status !== 'archived' && matchesWords(i.name, q));
-  const foundAddOns = scan
-    ? []
-    : (groups.data ?? [])
-        .flatMap((g) => g.options)
-        .filter((o) => matchesWords(o.name, q))
-        .filter((o, i, all) => all.findIndex((x) => x.name === o.name) === i);
+  const foundItems: readonly OwnerItem[] =
+    scan || !canEditMenu
+      ? []
+      : (items.data ?? []).filter((i) => i.status !== 'archived' && matchesWords(i.name, q));
+  const foundAddOns =
+    scan || !canEditMenu
+      ? []
+      : (groups.data ?? [])
+          .flatMap((g) => g.options)
+          .filter((o) => matchesWords(o.name, q))
+          .filter((o, i, all) => all.findIndex((x) => x.name === o.name) === i);
   const shownItems = foundItems.slice(0, MAX_ITEMS);
   const shownAddOns = foundAddOns.slice(0, Math.max(0, MAX_ITEMS - shownItems.length));
   const count = foundOrders.length + foundMembers.length + foundItems.length + foundAddOns.length;
@@ -383,9 +389,9 @@ export default function FindDialog({
             {W.close}
           </Button>
         </div>
-        <div className="scrollbar-fine min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe">
+        <ScrollHint className="pb-safe">
           {q === '' ? <FindStart onDone={close} /> : <Results q={q} onDone={close} />}
-        </div>
+        </ScrollHint>
         <FindKeys />
       </DialogContent>
     </Dialog>

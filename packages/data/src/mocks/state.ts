@@ -1,5 +1,6 @@
 // Mock server state and the one builder that turns basket lines into an order record.
 import {
+  prizeLine,
   formatPeso,
   isTransfer,
   paymentAccountFor,
@@ -25,11 +26,13 @@ import {
   type PaymentMethod,
   type PaymentStatus,
   type PinTries,
+  type OrderPayment,
   type Proof,
   type PublicShop,
   type ReceiptLine,
   type RewardClaim,
   type Rider,
+  type Tick,
   type OwnerOfflineInfo,
   type VariantTemplate,
   amountDueNow,
@@ -37,6 +40,11 @@ import {
   dueTimes,
   pickupCode,
 } from '@smartapp/core';
+import type { AskRecord, ReturnRecord } from './asks';
+import type { DrawerRecord } from './drawers';
+import type { StockState } from './stock';
+import type { GivenRecord } from './discounts';
+import type { ShopLogEntry } from './team';
 
 export interface OrderRecord {
   id: string;
@@ -64,7 +72,34 @@ export interface OrderRecord {
   editedAt?: string | null | undefined;
   // A sale sent from a phone that sold without internet (T180).
   offline?: OwnerOfflineInfo | null | undefined;
+  // Each amount that came in or went back (T226); left out, paymentsOf reads them from the numbers above.
+  payments?: OrderPayment[] | undefined;
+  // The kitchen's tick on each line, in the order of the receipt's lines (T228).
+  made?: (Tick | null)[] | undefined;
+  // Items that came back and were paid for (T230).
+  returns?: ReturnRecord[] | undefined;
+  // What the counter took off (T231): the one that is on it now, and the ones it had before.
+  discounts?: GivenRecord[] | undefined;
+  // Cancelled with its items used up (T235): the made ones, or all of a finished order. Left out, they go back.
+  itemsGone?: 'made' | 'all' | undefined;
 }
+
+/** A line's id: the same on the kitchen's screen and in the order. */
+export const lineIdOf = (o: OrderRecord, index: number) => `${o.id}:${o.version ?? 1}:${index}`;
+
+/** The discount from the counter that is on the order now (T231). */
+export const givenOn = (o: OrderRecord): GivenRecord | undefined =>
+  o.discounts?.find((d) => d.ended === null);
+
+/** What the member's prize takes off: the order's discount without the one from the counter. */
+export const prizeOff = (o: OrderRecord): number =>
+  o.receipt.totals.discount - (givenOn(o)?.amount ?? 0);
+
+/** The line whose one piece was the member's free prize. */
+export const prizeLineOf = (s: ShopState, o: OrderRecord): ReceiptLine | undefined =>
+  o.receipt.rewardTitle === null
+    ? undefined
+    : prizeLine(o.receipt.lines, prizeOff(o), s.shop.storefront.stampCard.reward);
 
 /** What the customer paid so far (T111): the stored amount, else all of it once the order is paid. */
 export function paidOf(o: Pick<OrderRecord, 'paidAmount' | 'receipt'>): number {
@@ -170,6 +205,14 @@ export interface ShopState {
   members: MemberRecord[];
   archive?: ArchivedOrder[];
   variantTemplates?: VariantTemplate[];
+  // What only the shop's log keeps (T226): menu, ways to pay and changed orders.
+  log?: ShopLogEntry[];
+  // Questions for big money, and money promised for later (T230).
+  asks?: AskRecord[];
+  // The cash drawers, open and closed (T232).
+  drawers?: DrawerRecord[];
+  // How many are left of each size that is counted (T235).
+  stock?: StockState;
 }
 
 export interface CodeRecord {
@@ -414,6 +457,8 @@ export function buildOrder(shop: PublicShop, spec: OrderSpec): OrderRecord {
     downpayment: spec.downpayment ?? null,
     balanceMethod: null,
     rewardTitle: spec.rewardTitle ?? null,
+    discountLabel: null,
+    returnedAmount: 0,
     payment: isTransfer(spec.paymentMethod)
       ? {
           method: spec.paymentMethod,

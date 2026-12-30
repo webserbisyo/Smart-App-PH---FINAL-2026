@@ -212,6 +212,7 @@ export function ReceiptHeader({
     ? `${words.shop.orderType[order.type]} · ${words.receipt.scheduled(formatManilaDateTime(order.scheduledAt, now))}`
     : words.shop.orderType[order.type];
   const T = words.receipt.ticket;
+  const { pickupNote } = storefront.info.contact;
 
   return (
     <section aria-labelledby="receipt-title" className="flex flex-col gap-4">
@@ -291,6 +292,12 @@ export function ReceiptHeader({
               {order.deliveryAddress ? (
                 <TicketRow icon={MapPinIcon}>
                   <span className="text-muted-foreground">{order.deliveryAddress}</span>
+                </TicketRow>
+              ) : null}
+              {/* How to find the shop (T229). Its address is on the slip below, so the QR stays in view. */}
+              {order.type === 'pickup' && !cancelled && pickupNote ? (
+                <TicketRow icon={MapPinIcon}>
+                  <span className="text-muted-foreground">{pickupNote}</span>
                 </TicketRow>
               ) : null}
             </ul>

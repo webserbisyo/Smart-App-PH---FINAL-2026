@@ -1,162 +1,215 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  ActivityGroup,
+  ActivityPage,
+  ActivityToday,
+  ActivityWho,
   AddMemberInput,
   AddMemberListInput,
   AddMemberListResult,
+  AdjustStampsInput,
+  AdminLead,
+  AdminOfflineDevices,
+  AdminPaymentList,
+  AdminShopDetail,
+  AdminShopList,
+  AdminToday,
+  AnswerAskInput,
+  ArmDeviceInput,
+  ArmedDevice,
+  Ask,
+  AskHelper,
+  AskInput,
+  Availability,
+  BillingNoteInput,
+  BoardItem,
+  BoardOrder,
+  BoardSoldOutInput,
+  BoardStepInput,
+  BookingRules,
+  BulkItemsInput,
+  BulkItemsResult,
+  CashierLimitInput,
+  Category,
+  CategoryDraft,
+  ChatSummary,
   CheckMemberListInput,
-  MemberListCheck,
+  ClaimCancelReason,
+  CleanupKind,
+  CleanupPreview,
+  CloseShopInput,
+  ConfirmUploadResult,
+  ContentVersion,
+  AddStockInput,
+  CountStockInput,
+  StockBook,
+  StopStockInput,
+  CountDrawerInput,
+  CountedDrawer,
+  CounterChange,
+  CreateClientInput,
+  CreateExportInput,
+  CreateOwnerOrderInput,
+  CustomerAddress,
+  CustomerPage,
+  DataExport,
+  DayLoad,
+  DeleteShopInput,
+  DeliverySettings,
+  DeviceLink,
+  DeviceLinkInput,
+  DrawerDetail,
+  DrawerMoveInput,
+  DrawersPage,
   EditMemberInput,
+  EditOrderInput,
+  ExtendDaysInput,
+  FilePictures,
+  FilePicturesInput,
+  FilesDownload,
+  FirstPin,
+  FoundMember,
+  GiveBackLimitNow,
+  GiveLaterInput,
+  HomePeriodData,
+  HomeRange,
+  HomeSummary,
+  HomeTrends,
+  HoursSettings,
+  ItemCost,
+  ItemDraft,
+  ItemStatus,
+  KitchenBoard,
+  LatLng,
+  LeadIdInput,
+  LineMadeInput,
+  ListAdminPaymentsInput,
+  ListAdminShopsInput,
+  ListCustomersInput,
+  MemberAccount,
+  MemberDetail,
+  MemberListCheck,
+  MembersOverview,
+  MoneySentInput,
   MyDetailsInput,
+  MyDrawer,
   MyEmailInput,
   MyLogin,
   MyPinInput,
-  PinLoginInput,
-  PinLoginResult,
-  PinSettings,
-  PinSetupInput,
-  StarterPin,
-  ArmDeviceInput,
-  ArmedDevice,
+  MyShop,
+  NewsOverview,
+  NewsTestInput,
+  NotificationPrefs,
+  NotYetInput,
   OfflineDevices,
   OfflineHeartbeatInput,
   OfflinePack,
   OfflineSaleUpload,
   OfflineUploadAnswer,
-  NewsOverview,
-  OwnerNews,
-  PushSettings,
-  SaveNewsInput,
-  NewsTestInput,
-  ShopNewsItem,
-  HomeRange,
-  HomeSummary,
-  HomePeriodData,
-  HomeTrends,
-  AdjustStampsInput,
-  Availability,
-  BulkItemsInput,
-  BulkItemsResult,
-  ClaimCancelReason,
-  CounterChange,
-  CustomerPage,
-  FoundMember,
-  ListCustomersInput,
-  MemberDetail,
-  MembersOverview,
-  OwnerClaim,
-  StampCardImpact,
-  StampCardSettings,
-  StampCardStatus,
-  BoardOrder,
-  BookingRules,
-  Category,
-  CategoryDraft,
-  CustomerAddress,
-  DayLoad,
-  ItemDraft,
-  ItemStatus,
-  LatLng,
-  MemberAccount,
-  OwnerAvatar,
+  Ok,
+  OpenDrawerInput,
   OpenState,
   OptionGroupDraft,
+  OrderingSettings,
   OrderPayload,
   OrderRating,
   OrderReceipt,
   OrderRow,
   OrderStatus,
   OrderType,
+  OwnerAvatar,
+  OwnerClaim,
   OwnerItem,
+  OwnerNews,
+  OwnerOnboarding,
   OwnerOptionGroup,
   OwnerOrder,
   OwnerOrderCreated,
   OwnerOrderPayload,
-  CreateOwnerOrderInput,
-  EditOrderInput,
-  ChatSummary,
+  OwnerProfile,
+  OwnerQuote,
+  OwnerSettings,
   OwnerVariantTemplate,
   PauseMode,
   Payment,
   PaymentMethod,
+  PaymentSettings,
+  PersonInput,
+  PinInput,
+  PinLoginInput,
+  PinLoginResult,
+  PinSettings,
+  PinSetupInput,
+  PinYesInput,
+  Plan,
+  ReceiptSettings,
+  SaveReceiptInput,
+  PlatformSetup,
+  PreviewToken,
   PublicShop,
+  PublishStorefrontInput,
+  PushSettings,
   Quote,
-  RewardClaim,
+  RecordPlanPaymentInput,
+  RegisterShopInput,
   RemoveVariantTemplateResult,
+  ReturnItemsInput,
+  ReviewPlanPaymentInput,
+  RewardClaim,
+  SalesData,
+  SalesExport,
+  SalesExportInput,
+  SalesWeek,
+  SaveCostsInput,
+  SaveGoalInput,
+  SaveNewsInput,
+  SaveProfileInput,
+  SaveStorefrontDraftInput,
   SaveVariantTemplateInput,
   SaveVariantTemplateResult,
   Schedule,
-  SendCodeResult,
-  SortOrderInput,
-  ConfirmUploadResult,
-  UploadKind,
-  UploadResult,
-  CleanupKind,
-  CleanupPreview,
-  CreateExportInput,
-  DataExport,
-  DeliverySettings,
-  HoursSettings,
-  NotificationPrefs,
-  OrderingSettings,
-  OwnerProfile,
-  OwnerSettings,
-  PaymentSettings,
-  Plan,
-  SaveProfileInput,
-  ShopFacts,
-  StorageSummary,
-  FilePictures,
-  FilePicturesInput,
-  StoredFileList,
-  StoredFileIdsInput,
-  FilesDownload,
-  SubmitPlanPaymentInput,
-  ContentVersion,
-  PreviewToken,
-  PublishStorefrontInput,
-  SaveStorefrontDraftInput,
-  StorefrontDraftState,
-  AdminLead,
-  AdminPaymentList,
-  AdminShopDetail,
-  AdminShopList,
-  AdminToday,
-  BillingNoteInput,
-  CloseShopInput,
-  CreateClientInput,
-  DeleteShopInput,
-  ExtendDaysInput,
-  NotYetInput,
-  LeadIdInput,
-  ListAdminPaymentsInput,
-  ListAdminShopsInput,
-  OwnerOnboarding,
-  MyShop,
-  PlatformSetup,
-  SetupQrConfirmInput,
-  SetupQrUploadInput,
-  RecordPlanPaymentInput,
-  VoidPlanPaymentInput,
-  RegisterShopInput,
-  ReviewPlanPaymentInput,
-  SetOfflineSalesInput,
-  SetTestShopInput,
-  TestPlanInput,
-  UndoApprovalInput,
   SendBillingNoteInput,
   SendBillingPhotoInput,
+  SendCodeResult,
+  SetDiscountInput,
+  SetOfflineSalesInput,
+  SetPlanNextInput,
+  SetShopPlanInput,
+  SetTestShopInput,
   SetTrackingInput,
+  SetupQrConfirmInput,
+  SetupQrUploadInput,
+  ShopFacts,
   ShopIdInput,
+  ShopNewsItem,
+  Showcase,
   SignupLeadInput,
   SignupLeadResult,
+  SortOrderInput,
+  StaffDoor,
+  StampCardImpact,
+  StampCardSettings,
+  StampCardStatus,
+  StarterPin,
   StartSupportInput,
-  SupportSession,
-  TrackInput,
-  TrackingSummary,
-  AdminOfflineDevices,
-  Showcase,
+  StorageSummary,
+  StoredFileIdsInput,
+  StoredFileList,
+  StorefrontDraftState,
+  SubmitPlanPaymentInput,
   SupportEnd,
+  SupportSession,
+  Team,
+  TeamPerson,
+  TestPlanInput,
+  TrackingSummary,
+  TrackInput,
+  UndoApprovalInput,
+  UploadKind,
+  UploadResult,
+  UseHereInput,
+  VoidPlanPaymentInput,
 } from '@smartapp/core';
 
 export interface PlacedOrder {
@@ -292,24 +345,32 @@ export interface OwnerOrdersAdapter {
     rejectReason?: string | undefined;
   }): Promise<Payment>;
   // `amount` (T111): what the customer paid now, for a part payment or the rest; left out = all of it.
-  recordPayment(input: {
-    slug: string;
-    orderId: string;
-    method: PaymentMethod;
-    amount?: number | undefined;
-  }): Promise<Payment>;
+  recordPayment(
+    input: {
+      slug: string;
+      orderId: string;
+      method: PaymentMethod;
+      amount?: number | undefined;
+    } & RequestKeyed,
+  ): Promise<Payment>;
   // New order and Edit order (T111). The quote prices the lines and checks them the server's way;
   // `orderId` quotes an edit (its own lines, time and items count as free).
   quoteOwnerOrder(input: {
     slug: string;
     payload: OwnerOrderPayload;
     orderId?: string | undefined;
-  }): Promise<Quote>;
+  }): Promise<OwnerQuote>;
   createOwnerOrder(input: {
     slug: string;
     input: CreateOwnerOrderInput;
   }): Promise<OwnerOrderCreated>;
   editOrder(input: { slug: string; orderId: string; input: EditOrderInput }): Promise<OwnerOrder>;
+  // Puts a discount on an open order, or takes it off with null (T231). Pro; taking off works on every plan.
+  setDiscount(input: {
+    slug: string;
+    orderId: string;
+    input: SetDiscountInput;
+  }): Promise<OwnerOrder>;
   // The days and times New order and Edit order can pick (the owner's 60 days, like Change time).
   getOwnerSchedule(input: {
     slug: string;
@@ -317,7 +378,7 @@ export interface OwnerOrdersAdapter {
     orderId?: string | undefined;
   }): Promise<Schedule>;
   // The money was given back after an edit made the order smaller (T111).
-  recordGiveBack(input: { slug: string; orderId: string }): Promise<Payment>;
+  recordGiveBack(input: { slug: string; orderId: string } & RequestKeyed): Promise<Payment>;
   advanceOrder(input: {
     slug: string;
     orderId: string;
@@ -334,7 +395,13 @@ export interface OwnerOrdersAdapter {
   // The days and times this order can move to (T85): its own spot and items count as free.
   getRescheduleSchedule(input: { slug: string; orderId: string }): Promise<Schedule>;
   saveOwnerNote(input: { slug: string; orderId: string; note: string | null }): Promise<OwnerOrder>;
-  cancelOrder(input: { slug: string; orderId: string; reason: string }): Promise<OwnerOrder>;
+  // `itemsGone` (T235): what was made is used up, so it does not go back in the stock count.
+  cancelOrder(input: {
+    slug: string;
+    orderId: string;
+    reason: string;
+    itemsGone?: boolean | undefined;
+  }): Promise<OwnerOrder>;
   saveDeliveryInfo(input: {
     slug: string;
     orderId: string;
@@ -451,6 +518,9 @@ export interface OwnerSettingsAdapter {
   saveOrdering(input: OrderingSettings): Promise<OwnerSettings>;
   saveDelivery(input: DeliverySettings): Promise<OwnerSettings>;
   savePayments(input: PaymentSettings): Promise<OwnerSettings>;
+  // The shop's printed receipt (T234), part of Pro: who sells reads it, only the owner changes it.
+  getReceipt(): Promise<ReceiptSettings>;
+  saveReceipt(input: SaveReceiptInput): Promise<ReceiptSettings>;
   getProfile(): Promise<OwnerProfile>;
   saveProfile(input: SaveProfileInput): Promise<OwnerProfile>;
   sendPasswordCode(): Promise<SendCodeResult>;
@@ -469,6 +539,8 @@ export interface OwnerSettingsAdapter {
   testDeviceAlert(input: { endpoint: string }): Promise<{ sent: boolean }>;
   getPlan(): Promise<Plan>;
   submitPlanPayment(input: SubmitPlanPaymentInput): Promise<Plan>;
+  // Back to Starter after the paid days, or keep Pro (T225).
+  setPlanNext(input: SetPlanNextInput): Promise<Plan>;
   // The Billing chat (T88): a short note to Smart App PH.
   sendPlanNote(input: SendBillingNoteInput): Promise<Plan>;
   // A photo (payment proof or reference) with an optional reference number (T107).
@@ -498,6 +570,109 @@ export interface OwnerHomeAdapter {
   getHomePeriod(input: { from: string; to: string }): Promise<HomePeriodData>;
 }
 
+// Team (T226): who did what in the shop. Pro only: a Starter shop gets `plan_needed`. People, their logins and the
+// shop's devices (T227) are for the owner's email login alone.
+export interface OwnerTeamAdapter {
+  getTeam(): Promise<Team>;
+  // The first PIN is in the answer once, to hand over; it is never sent again.
+  addPerson(input: PersonInput): Promise<FirstPin>;
+  changePerson(input: PersonInput & { id: string }): Promise<TeamPerson>;
+  // A new first PIN: the old one stops and they are logged out everywhere.
+  newPin(input: { id: string }): Promise<FirstPin>;
+  turnOffPerson(input: { id: string }): Promise<TeamPerson>;
+  turnOnPerson(input: { id: string }): Promise<FirstPin>;
+  setMyPin(input: PinInput): Promise<Ok>;
+  setCashierLimit(input: CashierLimitInput): Promise<Ok>;
+  // This browser is the team's from now on; the owner is logged out on it.
+  useThisDevice(input: UseHereInput): Promise<StaffDoor>;
+  linkDevice(input: DeviceLinkInput): Promise<DeviceLink>;
+  unlinkDevice(input: { id: string }): Promise<Ok>;
+  // Newest first; `cursor` is the last answer's `next`, for older lines.
+  // `who`: only one person's lines, by actorKey (T227).
+  listActivity(input: {
+    group: ActivityGroup;
+    who?: ActivityWho | undefined;
+    cursor: string | null;
+  }): Promise<ActivityPage>;
+  getActivityToday(): Promise<ActivityToday>;
+}
+
+// A yes for big money, and money back for items of a finished order (T230).
+export interface OwnerAsksAdapter {
+  // For the owner and the managers: what waits for an answer, then money promised for later.
+  listAsks(): Promise<Ask[]>;
+  // What this person may still give back alone today.
+  getLimit(): Promise<GiveBackLimitNow>;
+  // Who can say yes, and whose PIN can be typed on this device.
+  listHelpers(): Promise<AskHelper[]>;
+  getAsk(input: { id: string }): Promise<Ask>;
+  ask(input: AskInput & RequestKeyed): Promise<Ask>;
+  // The first answer counts; whoever is second gets the question as it stands.
+  answer(input: AnswerAskInput & { id: string }): Promise<Ask>;
+  // The owner's or a manager's PIN, typed on the device of the person who asks.
+  pinYes(input: PinYesInput & { id: string }): Promise<Ask>;
+  stop(input: { id: string }): Promise<Ask>;
+  // Nobody could answer: the customer leaves their number.
+  later(input: GiveLaterInput & { id: string }): Promise<Ask>;
+  // The money goes now, with the yes. Answers the order as it is after it.
+  use(input: { id: string } & RequestKeyed): Promise<OwnerOrder>;
+  // "I sent it": promised money.
+  sent(input: MoneySentInput & { id: string } & RequestKeyed): Promise<Ask>;
+  // Money back for items, without a yes: `over_limit` when a cashier has to ask.
+  returnItems(input: ReturnItemsInput & { orderId: string } & RequestKeyed): Promise<OwnerOrder>;
+}
+
+// Stock counts (T235), part of Pro. Every answer is the whole book as it is now.
+export interface OwnerStockAdapter {
+  getStock(): Promise<StockBook>;
+  // `count_changed`: one was sold since the person looked, and nothing is saved.
+  countStock(input: CountStockInput & RequestKeyed): Promise<StockBook>;
+  addStock(input: AddStockInput & RequestKeyed): Promise<StockBook>;
+  stopStock(input: StopStockInput): Promise<StockBook>;
+}
+
+// The cash drawer (T232), part of Pro. What should be inside never reaches whoever counts it.
+export interface OwnerDrawersAdapter {
+  getMyDrawer(): Promise<MyDrawer>;
+  // The count at the start; `drawer_open` when somebody was faster.
+  openDrawer(input: OpenDrawerInput & RequestKeyed): Promise<MyDrawer>;
+  // `again` closes nothing: count once more. `takeOver` opens the next one with the same cash.
+  countDrawer(input: CountDrawerInput & { id: string } & RequestKeyed): Promise<CountedDrawer>;
+  // Cash out or in; `over_limit` when a cashier has to ask.
+  moveCash(input: DrawerMoveInput & { id: string } & RequestKeyed): Promise<MyDrawer>;
+  // For the owner and the managers.
+  listDrawers(input: { cursor: string | null }): Promise<DrawersPage>;
+  getDrawer(input: { id: string }): Promise<DrawerDetail>;
+  // "I talked to them."
+  lookAtDrawer(input: { id: string }): Promise<DrawerDetail>;
+  // Closed without counting: somebody forgot it.
+  skipDrawer(input: { id: string }): Promise<DrawerDetail>;
+}
+
+// The Sales page (T233), part of Pro. Costs, the goal and the Excel file are the owner's alone.
+export interface OwnerSalesAdapter {
+  getSales(input: { from: string; to: string }): Promise<SalesData>;
+  getSalesWeek(): Promise<SalesWeek>;
+  // Null goes back to the goal we suggest.
+  saveGoal(input: SaveGoalInput): Promise<SalesWeek>;
+  // Every item that is not archived, in the menu's order.
+  getCosts(): Promise<ItemCost[]>;
+  // Only the sizes that changed; all of them or none.
+  saveCosts(input: SaveCostsInput): Promise<ItemCost[]>;
+  makeSalesFile(input: SalesExportInput): Promise<SalesExport>;
+}
+
+// The kitchen and packing screen (T228), part of Pro. Every change answers the whole board as it is after it.
+export interface OwnerBoardAdapter {
+  getBoard(): Promise<KitchenBoard>;
+  setMade(input: LineMadeInput & { lineId: string }): Promise<KitchenBoard>;
+  // Ready on an order that is Ready already ticks what was added to it since.
+  step(input: BoardStepInput & { orderId: string }): Promise<KitchenBoard>;
+  undo(input: { orderId: string }): Promise<KitchenBoard>;
+  listItems(): Promise<BoardItem[]>;
+  setSoldOut(input: BoardSoldOutInput & { itemId: string }): Promise<BoardItem>;
+}
+
 // Owner Editor (decisions T72 to T75): one draft per shop, saved with the version it started from.
 export interface OwnerEditorAdapter {
   getStorefrontDraft(): Promise<StorefrontDraftState>;
@@ -519,7 +694,7 @@ export interface OnboardingAdapter {
   askToGoLive(): Promise<OwnerOnboarding>;
 }
 
-// A write the founder may tap twice or the network may send again: the same key runs it once (T134, S6).
+// A write that may be tapped twice or that the network may send again: the same key runs it once (T134, S6).
 // The API adapter sends it as the Idempotency-Key header, never in the body.
 export interface RequestKeyed {
   requestKey?: string;
@@ -544,6 +719,8 @@ export interface PlatformAdapter {
   setTestShop(input: SetTestShopInput): Promise<AdminShopDetail>;
   // Offline New order for a test or sample shop (T177); off turns every phone of the shop off.
   setOfflineSales(input: SetOfflineSalesInput): Promise<AdminShopDetail>;
+  // Moves a shop to Pro or back to Starter now, with no payment (T225): a pilot shop, or a fix.
+  setShopPlan(input: SetShopPlanInput): Promise<AdminShopDetail>;
   // Billing Test tools on a test shop (T140): staging and sample data only.
   testPlan(input: TestPlanInput): Promise<AdminShopDetail>;
   recordPlanPayment(input: RecordPlanPaymentInput & RequestKeyed): Promise<AdminShopDetail>;
@@ -589,6 +766,12 @@ export interface DataAdapters {
   ownerNews: OwnerNewsAdapter;
   ownerSettings: OwnerSettingsAdapter;
   ownerHome: OwnerHomeAdapter;
+  ownerTeam: OwnerTeamAdapter;
+  ownerAsks: OwnerAsksAdapter;
+  ownerDrawers: OwnerDrawersAdapter;
+  ownerStock: OwnerStockAdapter;
+  ownerSales: OwnerSalesAdapter;
+  ownerBoard: OwnerBoardAdapter;
   ownerEditor: OwnerEditorAdapter;
   onboarding: OnboardingAdapter;
   platform: PlatformAdapter;

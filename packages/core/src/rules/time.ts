@@ -86,10 +86,16 @@ export function formatClock(value: string | Date): string {
   return minute === 0 ? `${h12} ${suffix}` : `${h12}:${pad(minute)} ${suffix}`;
 }
 
-export type ManilaFormat = 'time' | 'day' | 'date' | 'datetime' | 'long';
+/** A clock on the wall, always with its minutes: "1:00 PM", so it does not change shape on the hour (T228). */
+export function formatWallClock(value: string | Date): string {
+  const { hour, minute } = manilaParts(value);
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+export type ManilaFormat = 'time' | 'day' | 'date' | 'datetime' | 'full' | 'long';
 
 /** Display in Manila time: time "3:40 PM", day "Sat", date "Sat 25 Oct", datetime "Sat 25 Oct, 3:40 PM",
- *  long "25 Oct 2026, 3:40 PM". */
+ *  full "25 Oct 2026", long "25 Oct 2026, 3:40 PM". */
 export function formatManila(value: string | Date, format: ManilaFormat = 'datetime'): string {
   const p = manilaParts(value);
   const day = DAY_NAMES[p.weekday] ?? '';
@@ -103,6 +109,8 @@ export function formatManila(value: string | Date, format: ManilaFormat = 'datet
       return `${day} ${p.day} ${month}`;
     case 'datetime':
       return `${day} ${p.day} ${month}, ${formatClock(value)}`;
+    case 'full':
+      return `${p.day} ${month} ${p.year}`;
     case 'long':
       return `${p.day} ${month} ${p.year}, ${formatClock(value)}`;
   }

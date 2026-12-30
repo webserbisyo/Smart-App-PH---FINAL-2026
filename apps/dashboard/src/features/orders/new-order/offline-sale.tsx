@@ -43,6 +43,7 @@ import {
   ThermalReceiptCard,
   type ThermalReceiptItem,
 } from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
 import { useStepBack } from '@/app/back';
 import { Notice } from '@/app/notice';
@@ -505,9 +506,9 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
           </Button>
         </div>
       )}
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-5 lg:items-start">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start xl:grid-cols-5">
         <div
-          className={cn(desktop || step === 'items' ? 'block' : 'hidden', 'min-w-0 lg:col-span-3')}
+          className={cn(desktop || step === 'items' ? 'block' : 'hidden', 'min-w-0 xl:col-span-3')}
         >
           <ItemGrid
             catalog={catalog}
@@ -519,14 +520,14 @@ function OfflineComposer({ pack, label, now }: { pack: OfflinePack; label: strin
         {desktop ? (
           <aside
             aria-label={W.basket}
-            className="sticky top-20 col-span-2 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm"
+            className="sticky top-20 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm xl:col-span-2"
           >
             <div className="shrink-0 border-b px-3 pt-3 pb-2">
               <StepBar step={shown} final="charge" canMove={hasItems} subs={subs} onStep={goTo} />
             </div>
-            <div className="scrollbar-fine min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+            <ScrollHint key={shown} className="min-h-24 px-4 py-4">
               {shown === 'final' ? chargeStep : cartStep}
-            </div>
+            </ScrollHint>
             <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
               {problemNotice}
               {primary('h-11 w-full text-base font-semibold')}

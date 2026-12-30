@@ -8,6 +8,7 @@ import {
   formatPeso,
   manilaParts,
   monthName,
+  settingsWords,
   words,
   type AdminPayment,
 } from '@smartapp/core';
@@ -32,7 +33,7 @@ import { Notice } from '@/app/notice';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { AdminGrid, sortHeader, type AdminColumn } from '@/app/admin-grid';
-import { PaymentBadge, TestBadge } from '../look.js';
+import { paidForText, PaymentBadge, TestBadge } from '../look.js';
 import { useAdminPaymentsSearch, useSetAdminPaymentsSearch } from '../search.js';
 import { ShopPanel } from '../shop-panel.js';
 
@@ -134,7 +135,7 @@ export function AdminPaymentsScreen() {
                 <span className="shrink-0 font-bold tabular-nums">{formatPeso(p.amount)}</span>
               </ItemTitle>
               <ItemDescription className="truncate">
-                {P.months(p.months)} · {method(p)}
+                {paidForText(p)} · {method(p)}
                 {p.reference ? ` · ${p.reference}` : ''}
               </ItemDescription>
               <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -274,7 +275,7 @@ function PaymentsGrid({
         header: sortHeader<AdminPayment>(C.method),
         cell: ({ row }) => (
           <span className="text-sm">
-            {P.months(row.original.months)} · {method(row.original)}
+            {paidForText(row.original)} · {method(row.original)}
           </span>
         ),
         size: 160,
@@ -371,6 +372,7 @@ function saveCsv(rows: AdminPayment[], now: Date) {
         p.recorded ? 'yes' : '',
         p.note ?? '',
         p.receiptNo ?? '',
+        settingsWords.plan.tier[p.tier],
       ]
         .map(csvCell)
         .join(','),

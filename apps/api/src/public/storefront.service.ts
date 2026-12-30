@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   bookingProblem,
+  customerContact,
   dueTimes,
   isTransfer,
   manilaDate,
@@ -16,6 +17,7 @@ import {
   type PublicShop,
   type Quote,
   type Schedule,
+  customerCounts,
 } from '@smartapp/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { ApiFailure } from '../common/api-failure.js';
@@ -30,6 +32,7 @@ import { PushOutbox } from '../push/push-outbox.service.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { failOnQuote, OrderBook, uuidOrNull } from '../orders/order-book.js';
 import { ShopReader } from './shop-reader.js';
+import { StockCounts } from '../orders/stock-counts.js';
 
 // A transfer is paid within 30 minutes or the order expires (A-mvp, the expiry job).
 const PAY_MINUTES = 30;
@@ -60,12 +63,13 @@ export class StorefrontService {
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
     @Inject(StampLedger) private readonly ledger: StampLedger,
     @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
+    @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
   /** A live or demo shop as customers see it; anything else is Not found (rule 12). */
   async getStorefront(slug: string): Promise<PublicShop> {
     await this.shops.enterShop(slug);
-    return this.shops.readForCustomers();
+    return this.forCustomers(await this.shops.readForCustomers());
   }
 
   /**
@@ -83,7 +87,17 @@ export class StorefrontService {
     if (!shop || shop.slug !== slug.trim().toLowerCase()) {
       throw new ApiFailure('shop_not_found', 404);
     }
-    return this.shops.read('draft');
+    return this.forCustomers(await this.shops.read('draft'));
+  }
+
+  /** The owner's dashboard reads the same shape with a hidden address and every stock count; a customer's phone never does. */
+  private forCustomers(shop: PublicShop): PublicShop {
+    const { storefront } = shop;
+    const contact = customerContact(storefront.info.contact);
+    return {
+      storefront: { ...storefront, info: { ...storefront.info, contact } },
+      catalog: customerCounts(shop.catalog),
+    };
   }
 
   /** The days and times a basket can be booked for, counting what is already booked (T85). */
@@ -275,6 +289,8 @@ export class StorefrontService {
       { orderId: order.id, orderNo, total: q.total, shop: shop.storefront.info.name },
       `new_order:${order.id}`,
     );
+    // Two phones after the last one: the slower one gets nothing, and none of this is kept (T235).
+    if ((await this.stock.settle(order.id)).short) throw new ApiFailure('few_left', 409);
     return { orderId: order.id, orderNo, token: ticket.token };
   }
 

@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   addDays,
+  CardKindEnum,
   csv,
   DataExportSchema,
   exportFileMonth,
@@ -98,6 +99,28 @@ const ProofRowSchema = z.object({
   bytes: z.union([z.number(), z.string()]).nullable(),
 });
 type ProofRow = z.infer<typeof ProofRowSchema>;
+
+// One card of a senior or PWD discount (T231).
+const CardRowSchema = z.object({
+  order_no: z.number(),
+  placed_at: z.string(),
+  kind: CardKindEnum,
+  id_no: z.string(),
+  name: z.string(),
+  // Null = the owner, whose name is not kept in the team.
+  by_name: z.string().nullable(),
+  // The items after a free prize, how many people shared them, and what this order's cards took off together.
+  bill: z.number(),
+  people: z.number(),
+  amount: z.number(),
+  cards: z.number(),
+  nth: z.number(),
+});
+type CardRow = z.infer<typeof CardRowSchema>;
+
+/** Equal parts that always add up to the whole: the first ones carry the centavos left over. */
+export const partOf = (whole: number, parts: number, nth: number): number =>
+  Math.floor(whole / parts) + (nth <= whole % parts ? 1 : 0);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -251,9 +274,10 @@ export class ExportsService {
     try {
       const data = await this.db.run(scope, () => this.read(id));
       if (!data) return;
-      const { row, orders, proofs } = data;
+      const { row, orders, proofs, cards } = data;
       const files: Zippable = {};
       if (row.part_orders) files['orders.csv'] = strToU8(this.ordersCsv(orders));
+      if (row.part_orders && cards.length > 0) files['senior-pwd.csv'] = strToU8(cardsCsv(cards));
       const photos = row.part_proofs
         ? this.photoNames(orders, proofs)
         : new Map<ProofRow, string>();
@@ -298,7 +322,7 @@ export class ExportsService {
 
   private async read(
     id: string,
-  ): Promise<{ row: ExportRow; orders: OrderRow[]; proofs: ProofRow[] } | null> {
+  ): Promise<{ row: ExportRow; orders: OrderRow[]; proofs: ProofRow[]; cards: CardRow[] } | null> {
     const shopId = this.db.shopId;
     const [row] = await this.rows(sql`and id = ${id}::uuid and status = 'preparing'`);
     if (!row) return null;
@@ -321,7 +345,7 @@ export class ExportsService {
             concat_ws(', ', nullif(o.house_no, ''), nullif(o.floor, ''), nullif(o.address_line, ''),
               nullif(o.landmark, '')) as address,
             o.subtotal, o.discount, o.delivery_fee, o.total, o.payment_method, o.payment_status,
-            o.paid_amount, o.refund_amount, o.note, o.reward_title, coalesce(i.items, '') as items
+            o.paid_amount, coalesce(o.refund_amount, nullif(o.returned_amount, 0)) as refund_amount, o.note, o.reward_title, coalesce(i.items, '') as items
           from public.orders o
           left join items i on i.order_id = o.id
           left join public.members m on m.tenant_id = o.tenant_id and m.id = o.member_id
@@ -342,7 +366,22 @@ export class ExportsService {
           order by p.created_at`)
       ).rows,
     );
-    return { row, orders, proofs };
+    const cards = z.array(CardRowSchema).parse(
+      (
+        await this.db.tx.execute(sql`
+          select o.order_no, o.placed_at, c.kind, c.id_no, c.name, s.name as by_name,
+            o.subtotal - (o.discount - d.amount) as bill, d.people, d.amount,
+            count(*) over (partition by d.id)::integer as cards,
+            row_number() over (partition by d.id order by c.kind desc, c.name, c.id_no)::integer as nth
+          from public.order_discounts d
+          join public.order_discount_cards c on c.discount_id = d.id
+          join public.orders o on o.tenant_id = d.tenant_id and o.id = d.order_id
+          join public.staff s on s.tenant_id = d.tenant_id and s.id = d.staff_id
+          where d.tenant_id = ${shopId} and d.ended_at is null and o.status = 'completed' and ${days}
+          order by o.placed_at, o.order_no, nth`)
+      ).rows,
+    );
+    return { row, orders, proofs, cards };
   }
 
   private ordersCsv(orders: readonly OrderRow[]): string {
@@ -464,4 +503,26 @@ export class ExportsService {
       url,
     });
   }
+}
+
+/** The senior and PWD discounts of finished orders, a row for each card, as the tax office wants them kept (T231). */
+function cardsCsv(rows: readonly CardRow[]): string {
+  return csv([
+    exportWords.cardsHeader,
+    ...rows.map((r) => {
+      const share = partOf(r.bill, r.people, r.nth);
+      const off = partOf(r.amount, r.cards, r.nth);
+      return [
+        r.order_no,
+        manilaStamp(r.placed_at),
+        exportWords.card[r.kind],
+        r.name,
+        r.id_no,
+        peso(share),
+        peso(off),
+        peso(share - off),
+        r.by_name ?? exportWords.owner,
+      ];
+    }),
+  ]);
 }

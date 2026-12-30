@@ -1,10 +1,13 @@
 import * as React from 'react';
 import {
   ArrowRightIcon,
+  CheckCheckIcon,
   ClockIcon,
+  ImageIcon,
   ImageOffIcon,
   MessageCircleIcon,
   PhoneIcon,
+  SearchCheckIcon,
 } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
@@ -14,6 +17,7 @@ import {
   manilaDate,
   messagesWords,
   ordersWords,
+  startWords,
   words,
   type BoardOrder,
   type ChatSummary,
@@ -27,6 +31,7 @@ import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
 import { billingPreview } from '@/app/billing-preview';
+import { useCan } from '@/app/me';
 import { boardShape } from '@/app/orders/board-shape';
 import { whenAnyDay } from '@/app/orders/calendar-days';
 import { LinePhoto } from '@/app/orders/item-photo';
@@ -36,6 +41,7 @@ import { OrderMeta } from '@/app/orders/customer-avatar';
 import { MessengerOrderButton, PAGE_INBOX_URL } from '@/app/orders/messenger-inbox';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { StartPage } from '@/app/start-page';
 import { PageHead, PageTabs, PaneTitle } from '@/app/shell/page-bar';
 import { PhoneTitle } from '@/app/shell/phone-title';
 import { useShop } from '@/app/shop';
@@ -120,6 +126,7 @@ export function MessagesScreen() {
       <div className="flex flex-1 flex-col pb-6">
         <PageHead title={words.nav.messages} tabs={tabs} tabsLabel={W.tabsLabel} fillTabs />
         <div className="flex-1 pt-3">{rows}</div>
+        {chats.isSuccess && list.length === 0 ? <MessagesStart className="px-4 pt-4" /> : null}
         <div className="px-4 pt-4">
           <InboxButton />
         </div>
@@ -150,16 +157,32 @@ export function MessagesScreen() {
         <OrderChat key={orderId} orderId={orderId} chats={list} show={show} />
       ) : (
         <div className="flex flex-1 items-center justify-center">
-          {chats.isPending ? null : (
-            <PageEmpty
-              icon={<MessageCircleIcon />}
-              title={list.length === 0 ? L.empty : W.pick}
-              description={list.length === 0 ? L.emptyHint : W.pickHint}
-            />
+          {chats.isPending ? null : list.length === 0 ? (
+            <MessagesStart className="h-full p-4 xl:p-6" />
+          ) : (
+            <PageEmpty icon={<MessageCircleIcon />} title={W.pick} description={W.pickHint} />
           )}
         </div>
       )}
     </div>
+  );
+}
+
+const START_ICONS = [ImageIcon, SearchCheckIcon, CheckCheckIcon] as const;
+
+/** Before the first chat: what comes here and what to do with it. */
+function MessagesStart({ className }: { className?: string }) {
+  const mayCheck = useCan('payments:check');
+  return (
+    <StartPage
+      picture="messages"
+      page={words.nav.messages}
+      title={startWords.messages.title}
+      body={startWords.messages.body}
+      steps={mayCheck ? startWords.messages.steps : startWords.messages.teamSteps}
+      icons={START_ICONS}
+      className={className}
+    />
   );
 }
 
@@ -271,7 +294,8 @@ function byWait(a: ChatSummary, b: ChatSummary): number {
 
 /** Our chat with the shop about its plan sits with the rest, so every message has one home. */
 function PlanChatRow() {
-  const plan = usePlan();
+  // Only the owner pays the plan and talks about it (T227).
+  const plan = usePlan(useCan('settings:manage'));
   const now = useNow(60_000);
   const newest = plan.data?.thread.at(-1);
   if (!plan.data || !newest) return null;
@@ -300,13 +324,8 @@ function OrderChat({
   const shop = useShop();
   const open = useOpenOrders(shop.slug);
   const detail = useOrderDetail(shop.slug, orderId);
-  const summary = chats.find((c) => c.orderId === orderId);
   const card = open.data?.find((o) => o.id === orderId);
-  const order: BoardOrder | null =
-    card ??
-    (detail.data
-      ? { ...boardShape(detail.data), customerAvatar: summary?.customerAvatar ?? null }
-      : null);
+  const order: BoardOrder | null = card ?? (detail.data ? boardShape(detail.data) : null);
 
   if (!order) {
     return (

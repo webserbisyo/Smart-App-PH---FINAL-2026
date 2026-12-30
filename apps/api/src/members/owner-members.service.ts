@@ -55,6 +55,7 @@ import {
 } from '@smartapp/core';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
+import { Actors } from '../activity/actors.js';
 import { Db } from '../db/db.service.js';
 import { members, rewardClaims, stampCards, stampEntries } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
@@ -97,7 +98,8 @@ interface Entry {
   privateNote: string | null;
   orderNo: number | null;
   undoesId: string | null;
-  byUserId: string | null;
+  // Done at the counter, by the owner or one of the team.
+  byHand: boolean;
   clientKey: string | null;
   claimId: string | null;
   at: string;
@@ -126,6 +128,7 @@ export class OwnerMembersService {
     @Inject(MemberPins) private readonly pins: MemberPins,
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly pages: StorefrontCache,
+    @Inject(Actors) private readonly actors: Actors,
   ) {}
 
   // ---- The stamp card --------------------------------------------------------------------------
@@ -397,7 +400,7 @@ export class OwnerMembersService {
         delta: 1,
         reasonCategory: 'counter_purchase',
         clientKey,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -413,7 +416,7 @@ export class OwnerMembersService {
     if (!entry) throw notFound();
     const undone = entries.some((e) => e.undoesId === entry.id);
     const undoable =
-      entry.byUserId !== null &&
+      entry.byHand &&
       !undone &&
       (entry.kind === 'given' || entry.kind === 'used' || entry.kind === 'claimed');
     if (!undoable || !canUndo(entry.at, new Date())) throw new ApiFailure('undo_expired', 409);
@@ -421,7 +424,13 @@ export class OwnerMembersService {
     if (entry.kind === 'claimed' && entry.claimId) {
       await this.db.tx
         .update(rewardClaims)
-        .set({ status: 'cancelled', cancelReason: 'other', givenAt: null, givenBy: null })
+        .set({
+          status: 'cancelled',
+          cancelReason: 'other',
+          givenAt: null,
+          givenBy: null,
+          givenByStaff: null,
+        })
         .where(and(eq(rewardClaims.tenantId, this.db.shopId), eq(rewardClaims.id, entry.claimId)));
       await this.db.tx.execute(sql`select private.give_back_prize()`);
     }
@@ -431,7 +440,7 @@ export class OwnerMembersService {
         kind: 'undone',
         delta: -entry.delta,
         undoesId: entry.id,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -454,7 +463,7 @@ export class OwnerMembersService {
         delta: input.delta,
         reasonCategory: input.reason,
         privateNote: note,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -484,6 +493,7 @@ export class OwnerMembersService {
       );
       if (took.rows[0]?.ok !== true) throw new ApiFailure('reward_all_claimed', 409);
       const at = new Date().toISOString();
+      const who = this.actors.login();
       const [claim] = await this.db.tx
         .insert(rewardClaims)
         .values({
@@ -493,7 +503,8 @@ export class OwnerMembersService {
           status: 'given',
           title: card.reward.title,
           givenAt: at,
-          givenBy: this.db.scope.userId,
+          givenBy: who.userId,
+          givenByStaff: who.staffId,
         })
         .returning({ id: rewardClaims.id });
       claimId = claim?.id ?? null;
@@ -505,7 +516,7 @@ export class OwnerMembersService {
         delta: -goal,
         claimId,
         clientKey,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       },
       balance,
     );
@@ -538,6 +549,12 @@ export class OwnerMembersService {
     await this.db.tx.execute(sql`
       delete from public.member_addresses
       where tenant_id = ${this.db.shopId} and member_id = ${member.id}::uuid`);
+    // The number they left for money that went back (T230). One we still owe them stays until it is sent.
+    await this.db.tx.execute(sql`
+      update public.asks a set send_to = null
+      from public.orders o
+      where o.tenant_id = a.tenant_id and o.id = a.order_id and o.member_id = ${member.id}::uuid
+        and a.tenant_id = ${this.db.shopId} and a.state <> 'waiting' and a.send_to is not null`);
     await this.pins.forget(member.id);
     return { ok: true };
   }
@@ -560,9 +577,15 @@ export class OwnerMembersService {
 
   async giveClaim(claimId: string): Promise<OwnerClaim> {
     const claim = await this.lockClaim(claimId);
+    const who = this.actors.login();
     await this.db.tx
       .update(rewardClaims)
-      .set({ status: 'given', givenAt: new Date().toISOString(), givenBy: this.db.scope.userId })
+      .set({
+        status: 'given',
+        givenAt: new Date().toISOString(),
+        givenBy: who.userId,
+        givenByStaff: who.staffId,
+      })
       .where(and(eq(rewardClaims.tenantId, this.db.shopId), eq(rewardClaims.id, claim.id)));
     return this.claimById(claim.id);
   }
@@ -586,7 +609,7 @@ export class OwnerMembersService {
           kind: 'returned',
           delta: back,
           claimId: claim.id,
-          byUserId: this.db.scope.userId,
+          byHand: true,
         },
         balance,
       );
@@ -662,11 +685,11 @@ export class OwnerMembersService {
         case when o.member_id is null then o.customer_phone end as phone,
         (array_agg(o.customer_name order by o.placed_at desc))[1] as name,
         count(*) filter (where o.status = 'completed')::int as visits,
-        coalesce(sum(o.total) filter (where o.status = 'completed'), 0)::int as spent,
+        coalesce(sum(o.total - o.returned_amount) filter (where o.status = 'completed'), 0)::int as spent,
         max(o.placed_at) filter (where o.status = 'completed') as last_at,
         min(o.placed_at) filter (where o.status = 'completed') as first_at,
         count(*) filter (where o.status = 'completed' and o.placed_at > ${recent}::timestamptz)::int as recent_visits,
-        coalesce(sum(o.total) filter (where o.status = 'completed' and o.placed_at > ${recent}::timestamptz), 0)::int as recent_spent
+        coalesce(sum(o.total - o.returned_amount) filter (where o.status = 'completed' and o.placed_at > ${recent}::timestamptz), 0)::int as recent_spent
       from public.orders o
       where o.tenant_id = ${shopId} and (o.member_id is not null or o.customer_phone is not null)
         ${orderWhere}
@@ -777,7 +800,7 @@ export class OwnerMembersService {
       total: number;
       summary: string | null;
     }>(sql`
-      select o.id, o.order_no, o.placed_at, o.status, o.total,
+      select o.id, o.order_no, o.placed_at, o.status, o.total - o.returned_amount as total,
         (select string_agg(l.qty || ' × ' || l.name, ', ' order by l.sort, l.id)
            from public.order_lines l where l.order_id = o.id) as summary
       from public.orders o
@@ -814,13 +837,13 @@ export class OwnerMembersService {
       private_note: string | null;
       order_no: number | null;
       undoes_id: string | null;
-      by_user_id: string | null;
+      by_hand: boolean;
       client_key: string | null;
       claim_id: string | null;
       created_at: string;
     }>(sql`
       select e.id, e.kind, e.delta, e.reason_category, e.private_note, o.order_no, e.undoes_id,
-        e.by_user_id, e.client_key, e.claim_id, e.created_at
+        num_nonnulls(e.by_user_id, e.staff_id) > 0 as by_hand, e.client_key, e.claim_id, e.created_at
       from public.stamp_entries e
       left join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
       where e.tenant_id = ${this.db.shopId} and e.member_id = ${memberId}::uuid
@@ -833,7 +856,7 @@ export class OwnerMembersService {
       privateNote: e.private_note,
       orderNo: e.order_no === null ? null : num(e.order_no),
       undoesId: e.undoes_id,
-      byUserId: e.by_user_id,
+      byHand: e.by_hand,
       clientKey: e.client_key,
       claimId: e.claim_id,
       at: iso(e.created_at) ?? '',
@@ -973,20 +996,20 @@ export class OwnerMembersService {
           and m.joined_at > ${before}::timestamptz and m.joined_at <= ${end}::timestamptz)::int as joined,
         (select count(*) from public.members m where m.tenant_id = ${shopId} and m.erased_at is null
           and m.joined_at > ${twoBefore}::timestamptz and m.joined_at <= ${before}::timestamptz)::int as joined_before,
-        (select coalesce(sum(e.delta), 0) from public.stamp_entries e
-          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given')
+        (select greatest(coalesce(sum(e.delta), 0), 0) from public.stamp_entries e
+          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given', 'reversed')
             and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
             and e.created_at > ${week}::timestamptz and e.created_at <= ${end}::timestamptz)::int as stamps,
-        (select coalesce(sum(e.delta), 0) from public.stamp_entries e
-          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given')
+        (select greatest(coalesce(sum(e.delta), 0), 0) from public.stamp_entries e
+          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given', 'reversed')
             and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
             and e.created_at > ${twoWeeks}::timestamptz and e.created_at <= ${week}::timestamptz)::int as stamps_before`);
     const n = nums.rows[0] ?? {};
     const sales = async (from: string, to: string): Promise<MemberSales> => {
       const result = await this.db.tx.execute<Record<string, number>>(sql`
         select
-          coalesce(sum(total) filter (where member_id is not null), 0)::int as members,
-          coalesce(sum(total) filter (where member_id is null), 0)::int as guests,
+          coalesce(sum(total - returned_amount) filter (where member_id is not null), 0)::int as members,
+          coalesce(sum(total - returned_amount) filter (where member_id is null), 0)::int as guests,
           count(*) filter (where member_id is not null)::int as member_orders,
           count(*) filter (where member_id is null)::int as guest_orders
         from public.orders
@@ -1078,7 +1101,7 @@ function counterEntries(entries: readonly Entry[]): CounterEntry[] {
   return entries.map((e) => ({
     kind: LedgerKindEnum.parse(e.kind),
     at: e.at,
-    byOwner: e.byUserId !== null,
+    byOwner: e.byHand,
     undone: e.kind === 'undone' || undone.has(e.id),
     reasonCategory: e.reasonCategory,
   }));
@@ -1096,7 +1119,7 @@ function ownerLedger(entries: readonly Entry[]): OwnerLedgerEntry[] {
       orderNo: e.orderNo,
       at: e.at,
       note: e.privateNote ? e.privateNote.slice(0, 120) : null,
-      byOwner: e.byUserId !== null,
+      byOwner: e.byHand,
       undone: e.kind === 'undone' || undone.has(e.id),
     };
   });

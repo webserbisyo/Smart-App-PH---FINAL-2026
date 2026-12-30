@@ -5,8 +5,10 @@ import {
   ArchiveIcon,
   ArrowUpDownIcon,
   WifiOffIcon,
+  CameraIcon,
   SearchXIcon,
-  SparklesIcon,
+  SmartphoneIcon,
+  TagIcon,
   ListIcon,
   LayoutGridIcon,
   ListChecksIcon,
@@ -17,6 +19,7 @@ import {
   catalogWords,
   errorWords,
   samplePackFor,
+  startWords,
   type OwnerItem,
   type Category,
 } from '@smartapp/core';
@@ -43,6 +46,7 @@ import { PageHead } from '@/app/shell/page-bar';
 import { useMediaQuery } from '@/app/use-media-query';
 import { useSearchText } from '@/app/use-search-text';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { StartPage } from '@/app/start-page';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Sortable, SortableItem, SortableItemHandle } from '@smartapp/ui/components/reui/sortable';
@@ -79,6 +83,7 @@ import {
 // Table view is hidden for launch (decision T41); it comes back for big menus.
 type CatalogView = 'list' | 'grid';
 
+const START_ICONS = [CameraIcon, TagIcon, SmartphoneIcon] as const;
 const LOCAL_STORAGE_VIEW_KEY = 'smartapp:catalog:view';
 
 const FALLBACK_GENERAL_CATEGORY: Category = {
@@ -577,11 +582,13 @@ export function ItemsList() {
     body = <ListSkeleton />;
   } else if (!hasItems) {
     body = (
-      <PageEmpty
-        className="py-16"
-        icon={<SparklesIcon />}
-        title={catalogWords.emptyItems(kind)}
-        description={catalogWords.emptyItemsHint}
+      <StartPage
+        picture="items"
+        page={catalogWords.title(kind)}
+        title={startWords.items.title(catalogWords.title(kind))}
+        body={startWords.items.body}
+        steps={startWords.items.steps}
+        icons={START_ICONS}
         action={
           <>
             {addButton}

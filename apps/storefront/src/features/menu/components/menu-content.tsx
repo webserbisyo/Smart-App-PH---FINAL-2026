@@ -144,7 +144,7 @@ function MenuView({
     updateParams({ q: '', fav: false, show: null, cat: categoryId });
 
   if (!catalog.items.some((item) => item.status === 'active')) {
-    return <MenuCatalogEmpty catalogName={catalogTitle} />;
+    return <MenuCatalogEmpty catalogName={catalogTitle} rewardsHref={`/${slug}/rewards`} />;
   }
 
   const active = catalog.items.filter((item) => item.status === 'active');

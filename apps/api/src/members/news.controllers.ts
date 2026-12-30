@@ -40,7 +40,7 @@ export class OwnerNewsController {
   constructor(@Inject(OwnerNewsService) private readonly news: OwnerNewsService) {}
 
   @Get('news')
-  @Can('shop:view')
+  @Can('members:manage')
   overview(): Promise<NewsOverview> {
     return this.news.overview();
   }
@@ -55,7 +55,7 @@ export class OwnerNewsController {
   }
 
   @Get('news/:id')
-  @Can('shop:view')
+  @Can('members:manage')
   get(@Param('id') id: string): Promise<OwnerNews> {
     return this.news.get(id);
   }

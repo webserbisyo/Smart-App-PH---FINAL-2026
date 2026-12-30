@@ -42,6 +42,7 @@ import {
   variantTemplateValues,
 } from '../db/generated/schema.js';
 import type { CallerUser } from '../auth/caller.js';
+import { shopTier } from '../platform/plan-columns.js';
 import { TrackWriter } from '../platform/track-writer.js';
 
 const SavedLeadSchema = z.object({ lead_id: z.string(), is_new: z.boolean() });
@@ -93,7 +94,7 @@ export class ShopService {
       })
       .from(tenants)
       .where(eq(tenants.id, shopId));
-    return row ? MyShopSchema.parse(row) : null;
+    return row ? MyShopSchema.parse({ ...row, plan: await shopTier(this.db, shopId) }) : null;
   }
 
   /**

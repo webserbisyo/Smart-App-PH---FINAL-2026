@@ -44,6 +44,8 @@ export class MemberCardsService {
    */
   async add(input: AddMemberInput): Promise<StarterPin> {
     this.pins.needVault();
+    // Stamps from an old paper card are free stamps: only the owner's email login gives them (T227).
+    if (input.stamps > 0 && this.db.staff) throw new ApiFailure('email_login_needed', 403);
     const shopId = this.db.shopId;
     const phone = this.phoneOf(input.phone);
     await this.lockAdding();
@@ -193,7 +195,7 @@ export class MemberCardsService {
         delta: person.stamps,
         reasonCategory: 'other',
         privateNote: addMemberWords.stampsNote,
-        byUserId: this.db.scope.userId,
+        byHand: true,
       });
     }
     return member;

@@ -3,9 +3,11 @@ import { CalendarDaysIcon, KanbanSquareIcon, ListIcon } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { ordersWords, words } from '@smartapp/core';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { useCan, useStaff } from '@/app/me';
 import { BusyMenu } from '@/app/orders/busy-menu';
 import { SoundButton } from '@/app/orders/sound-button';
 import { PageHead } from '@/app/shell/page-bar';
+import { PhoneActions } from '@/app/shell/phone-title';
 import { BookingRulesSheet } from './booking-rules-sheet.js';
 import type { OrderView } from './search.js';
 
@@ -28,6 +30,9 @@ export function OrdersToolbar({
 }) {
   const [timesOpen, setTimesOpen] = React.useState(false);
   const phone = useFormFactor() === 'phone';
+  const staff = useStaff() !== null;
+  const canPause = useCan('orders:pause');
+  const canSetTimes = useCan('orders:rules');
   const tabs = views.map((id) => {
     const Icon = VIEW_ICON[id];
     return {
@@ -52,12 +57,26 @@ export function OrdersToolbar({
           phone ? undefined : (
             <>
               <SoundButton />
-              <BusyMenu slug={slug} onOrderTimes={() => setTimesOpen(true)} />
+              {canPause ? (
+                <BusyMenu
+                  slug={slug}
+                  onOrderTimes={canSetTimes ? () => setTimesOpen(true) : undefined}
+                />
+              ) : null}
             </>
           )
         }
       />
-      <BookingRulesSheet open={timesOpen} onOpenChange={setTimesOpen} slug={slug} />
+      {/* The owner's phone has these two on Your shop, a page the team doesn't open (T227). */}
+      {phone && staff ? (
+        <PhoneActions>
+          <SoundButton className="border-transparent bg-transparent" />
+          {canPause ? <BusyMenu slug={slug} className="border-transparent px-3" /> : null}
+        </PhoneActions>
+      ) : null}
+      {canSetTimes ? (
+        <BookingRulesSheet open={timesOpen} onOpenChange={setTimesOpen} slug={slug} />
+      ) : null}
     </>
   );
 }

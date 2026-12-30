@@ -1,17 +1,22 @@
 import * as React from 'react';
-import { Link, useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
   ArrowRightIcon,
+  BanknoteIcon,
   CircleAlertIcon,
   CirclePauseIcon,
   HistoryIcon,
   LockIcon,
   PackageOpenIcon,
   PlusIcon,
+  ShoppingBasketIcon,
+  StampIcon,
   UserRoundPlusIcon,
   WifiOffIcon,
 } from 'lucide-react';
 import {
+  discountLabel,
+  discountWords,
   editBlock,
   errorWords,
   formatClock,
@@ -20,6 +25,7 @@ import {
   manilaDate,
   newOrderWords,
   normalisePhPhone,
+  withoutCounts,
   words,
   type BasketLine,
   type Item,
@@ -27,6 +33,7 @@ import {
   type OwnerOrderCreated,
   type PublicShop,
   type Quote,
+  startWords,
 } from '@smartapp/core';
 import {
   browserTabId,
@@ -67,8 +74,12 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
 import { copyText } from '@smartapp/ui/lib/copy-text';
+import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
+import { useLeaveGuard } from '@/app/use-leave-guard';
+import type { SaleCost } from '@/app/asks/ask-flow';
 import { useStepBack } from '@/app/back';
+import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { PhotoStack } from '@/app/orders/item-photo';
 import { ORDER_TYPE_ICON as TYPE_ICON } from '@/app/orders/order-type-icons';
@@ -76,9 +87,11 @@ import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { receiptLink } from '@/app/orders/print-ticket';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
+import { StartPage } from '@/app/start-page';
 import { useShop } from '@/app/shop';
 import { useOfflineSales } from '@/app/offline/offline-context';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { SaleDiscountRow, useDiscountWaits, useDropAsking } from '../discount-row.js';
 import { CartStep } from './cart-step.js';
 import { ChargeFields } from './charge-fields.js';
 import { ChoicesSheet } from './choices-sheet.js';
@@ -88,6 +101,7 @@ import {
   addLine,
   addressKept,
   draftFromOrder,
+  emptied,
   emptyDraft,
   finalStepOf,
   itemCount,
@@ -101,6 +115,7 @@ import {
   type Step,
 } from './draft.js';
 import { FinishScreen, type FinishFacts } from './finish-screen.js';
+import { CountsContext, countsOf } from './counts.js';
 import { ItemGrid } from './item-grid.js';
 import { OfflineSale } from './offline-sale.js';
 import { OrderLines } from './order-lines.js';
@@ -111,6 +126,7 @@ import {
   scheduledStart,
   readSaved,
   saveProgress,
+  useCartKey,
   writeSaved,
   type ComposerStart,
 } from './saved.js';
@@ -124,10 +140,10 @@ const W = newOrderWords;
 function ComposerSkeleton() {
   return (
     <div
-      className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:grid lg:grid-cols-5 lg:gap-6"
+      className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:grid lg:grid-cols-2 lg:gap-6 xl:grid-cols-5"
       aria-busy="true"
     >
-      <div className="flex flex-col gap-3 lg:col-span-3">
+      <div className="flex flex-col gap-3 xl:col-span-3">
         <Skeleton className="h-11 w-full rounded-xl" />
         <Skeleton className="h-9 w-2/3 rounded-full" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -136,7 +152,7 @@ function ComposerSkeleton() {
           ))}
         </div>
       </div>
-      <Skeleton className="hidden h-96 w-full rounded-2xl lg:col-span-2 lg:block" />
+      <Skeleton className="hidden h-96 w-full rounded-2xl lg:block xl:col-span-2" />
     </div>
   );
 }
@@ -215,22 +231,34 @@ export function EditOrderScreen() {
   return <ShopGate key={detail.data.id} shop={shop.data} editing={detail.data} />;
 }
 
+const SELL_ICONS = [ShoppingBasketIcon, BanknoteIcon, StampIcon] as const;
+
 function ShopGate({ shop, editing }: { shop: PublicShop; editing: OwnerOrder | null }) {
   const { kind } = useShop();
+  const mayEditMenu = useCan('menu:manage');
   if (shop.catalog.items.length === 0) {
     const catalogName = words.screens.catalog.title(kind);
     return (
-      <PageEmpty
-        variant="box"
-        icon={<PackageOpenIcon />}
-        title={W.items.emptyTitle}
-        description={W.items.emptyBody}
+      <StartPage
+        picture="sell"
+        page={words.nav.newOrder}
+        title={startWords.sell.title}
+        body={startWords.sell.body}
+        steps={startWords.sell.steps}
+        icons={SELL_ICONS}
         action={
-          <Button className="h-11 md:h-9" nativeButton={false} render={<Link to="/catalog" />}>
-            {W.items.openMenu(catalogName)}
-          </Button>
+          mayEditMenu ? (
+            <Button
+              className="h-11 gap-2 font-bold"
+              nativeButton={false}
+              render={<Link to="/catalog" />}
+            >
+              <PackageOpenIcon aria-hidden="true" />
+              {W.items.openMenu(catalogName)}
+            </Button>
+          ) : undefined
         }
-        className="m-4 md:m-6"
+        className="p-4 md:p-6"
       />
     );
   }
@@ -264,21 +292,22 @@ type SavedPhase = 'ready' | 'sending' | 'failed' | 'expired';
  */
 function SavedStart({ shop }: { shop: PublicShop }) {
   const { slug } = useShop();
+  const cart = useCartKey();
   const navigate = useNavigate();
   const create = useCreateOwnerOrder(slug);
   const [plan] = React.useState(() =>
-    planSavedNewOrder(readSaved(slug), browserTabId(), new Date()),
+    planSavedNewOrder(readSaved(cart), browserTabId(), new Date()),
   );
   const pending = plan.kind === 'resend' || plan.kind === 'expired' ? plan.saved : null;
   // "+ Schedule" on a Calendar day (T190) starts a fresh order for later on that day.
-  const { day: startDay } = useSearch({ strict: false });
+  const { day: startDay, from: startFrom } = useSearch({ strict: false });
   const laterType = shop.storefront.orderTypes.includes('pickup') ? 'pickup' : 'delivery';
   const canLater =
     shop.storefront.orderTypes.includes('pickup') ||
     shop.storefront.orderTypes.includes('delivery');
   const [start, setStart] = React.useState<ComposerStart>(() => {
     if (plan.kind === 'fresh') {
-      return startDay && canLater ? scheduledStart(startDay, laterType) : freshStart();
+      return startDay && canLater ? scheduledStart(startDay, laterType, startFrom) : freshStart();
     }
     const { saved } = plan;
     const keep = plan.kind !== 'restore' || plan.keepKey;
@@ -297,14 +326,14 @@ function SavedStart({ shop }: { shop: PublicShop }) {
 
   React.useEffect(() => {
     // A day-old copy that was never sent goes quietly.
-    if (plan.kind === 'fresh' && plan.drop) clearUnsent(slug, readSaved(slug)?.clientKey ?? '');
-  }, [plan, slug]);
+    if (plan.kind === 'fresh' && plan.drop) clearUnsent(cart, readSaved(cart)?.clientKey ?? '');
+  }, [plan, cart]);
 
   const resend = React.useCallback(() => {
     if (!pending) return;
     const payload = payloadOf(pending.draft);
     if (!payload) {
-      clearKey(slug, pending.clientKey);
+      clearKey(cart, pending.clientKey);
       setStart(freshStart());
       setPhase('ready');
       return;
@@ -318,27 +347,30 @@ function SavedStart({ shop }: { shop: PublicShop }) {
         clientKey: pending.clientKey,
       })
       .then((made) => {
-        clearKey(slug, pending.clientKey);
+        clearKey(cart, pending.clientKey);
         notifyMade(slug, made);
         void navigate({ to: '/orders', search: { order: made.orderId } });
       })
       .catch((err: unknown) => {
         if (refusedForSure(err)) {
           // The server said no, so nothing was made: back to the order to fix it, with the same key.
+          const code = errorCodeOf(err);
+          const ended = code === 'ask_ended' && pending.draft.discount !== null;
           const back = {
             clientKey: pending.clientKey,
-            draft: pending.draft,
+            // The yes to its discount ran out: it comes off, and the owner sees the new total (T231).
+            draft: ended ? withoutDiscount(pending.draft) : pending.draft,
             step: 'final' as const,
           };
-          writeSaved(slug, back, 'editing');
+          writeSaved(cart, back, 'editing');
           setStart({ ...back, restored: true });
           setPhase('ready');
-          notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+          notify({ title: ended ? discountWords.ended : errorWords(code), tone: 'error' });
           return;
         }
         setPhase('failed');
       });
-  }, [create, navigate, pending, slug]);
+  }, [create, navigate, pending, slug, cart]);
 
   const sent = React.useRef(false);
   React.useEffect(() => {
@@ -413,7 +445,7 @@ function SavedStart({ shop }: { shop: PublicShop }) {
               variant="outline"
               className="h-11 md:h-9"
               onClick={() => {
-                clearKey(slug, pending.clientKey);
+                clearKey(cart, pending.clientKey);
                 setStart(freshStart());
                 setPhase('ready');
               }}
@@ -434,13 +466,17 @@ function SavedStart({ shop }: { shop: PublicShop }) {
       editing={null}
       start={start}
       onStartOver={() => {
-        clearUnsent(slug, start.clientKey);
+        clearUnsent(cart, start.clientKey);
         setStart(freshStart());
       }}
       onMade={setFinished}
     />
   );
 }
+
+/** The same sale at the full price. */
+const withoutDiscount = (draft: Draft): Draft =>
+  draft.discount ? { ...draft, discount: null, asking: null } : draft;
 
 function problemWords(quote: Quote | undefined): string[] {
   return (quote?.problems ?? []).map((p) => W.problems[p.code]);
@@ -462,11 +498,14 @@ function Composer({
   onMade?: (facts: FinishFacts) => void;
 }) {
   const { slug } = useShop();
+  const cart = useCartKey();
   const navigate = useNavigate();
   const online = useOnlineStatus();
   const now = useNow(60_000);
   const today = manilaDate(now);
-  const { storefront, catalog } = shop;
+  const { storefront } = shop;
+  // Only "Sold out" by hand stops a sale here; how many are left is shown beside it (T235).
+  const catalog = React.useMemo(() => withoutCounts(shop.catalog), [shop.catalog]);
 
   const initial = React.useMemo(
     () =>
@@ -474,6 +513,10 @@ function Composer({
     [editing, start],
   );
   const [draft, setDraft] = React.useState<Draft>(initial);
+  const counts = React.useMemo(
+    () => countsOf(shop.catalog.items, editing ? initial.lines : []),
+    [shop.catalog, editing, initial],
+  );
   const [step, setStep] = React.useState<Step>(start?.step ?? 'items');
   const [picking, setPicking] = React.useState<{ item: Item; index: number | null } | null>(null);
   const [tried, setTried] = React.useState(false);
@@ -490,7 +533,7 @@ function Composer({
   const edit = useEditOrder(slug);
   const heading = React.useRef<HTMLHeadingElement>(null);
 
-  const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const change = (patch: Partial<Draft>) => setDraft((d) => emptied({ ...d, ...patch }));
   const placedAddress = editing?.deliveryAddress ?? null;
   const payload = payloadOf(draft, placedAddress);
   const quoted = useOwnerQuote(slug, payload, editing?.id);
@@ -498,6 +541,17 @@ function Composer({
   const schedule = useOwnerSchedule(slug, draft.lines, draft.type !== 'walk_in', editing?.id);
   const count = itemCount(draft.lines);
   const total = quote?.total ?? 0;
+  // A discount at the counter (T231): what it comes off, and the question that has to be answered first.
+  const cost: SaleCost = {
+    items: (quote?.subtotal ?? 0) - ((quote?.discount ?? 0) - (quote?.given ?? 0)),
+    fee: quote?.deliveryFee ?? 0,
+  };
+  const discountWaits = useDiscountWaits(draft.asking);
+  const dropAsking = useDropAsking();
+  const from = draft.discount ?? editing?.given;
+  const givenLabel =
+    discountLabel(from?.kind === 'cards' ? from.cards.map((card) => card.kind) : [], 0) ??
+    discountWords.title;
   const summary = quote ? W.basket.summary(count, formatPeso(total)) : W.basket.count(count);
   const startPayload = JSON.stringify(payloadOf(initial, placedAddress));
   const dirty = editing
@@ -510,18 +564,14 @@ function Composer({
   const hasItems = draft.lines.length > 0;
   const shown: Step = desktop && step === 'items' && hasItems ? 'cart' : step;
 
-  const blocker = useBlocker({
-    shouldBlockFn: () => dirty && !leaving.current,
-    enableBeforeUnload: () => dirty && !leaving.current,
-    withResolver: true,
-  });
+  const blocker = useLeaveGuard(() => dirty && !leaving.current, editing === null);
 
   // New order keeps a copy on this phone as it changes (T175), so a reload brings it back with its key.
   React.useEffect(() => {
     if (editing || sending.current || leaving.current) return;
-    if (dirty) saveProgress(slug, { clientKey, draft, step });
-    else clearUnsent(slug, clientKey);
-  }, [editing, dirty, draft, step, slug, clientKey]);
+    if (dirty) saveProgress(cart, { clientKey, draft, step });
+    else clearUnsent(cart, clientKey);
+  }, [editing, dirty, draft, step, cart, clientKey]);
 
   // Step changes on a phone move focus to the step's heading, so a screen reader hears where it is.
   React.useEffect(() => {
@@ -538,6 +588,7 @@ function Composer({
   });
 
   // An unpaid plan paused the shop (T174): no New orders until the owner pays. Edit order still works.
+  const paysPlan = useCan('settings:manage');
   const planPaused = editing === null && storefront.pause.plan === true;
   const lineProblems = (quote?.lines ?? []).some((l) => l.problems.length > 0);
   const quoteProblems = problemWords(quote);
@@ -567,6 +618,7 @@ function Composer({
     lineProblems ||
     quoteProblems.length > 0 ||
     finalProblem !== null ||
+    discountWaits ||
     (editing !== null && !dirty);
 
   const checkPhone = (): boolean => {
@@ -683,15 +735,16 @@ function Composer({
       handedOver,
       customer: customerName,
       scheduledAt: draft.type !== 'walk_in' && draft.later ? draft.scheduledAt : null,
+      given: quote?.given ? { label: givenLabel, amount: quote.given } : null,
     };
     // Saved as sending before it goes out: a reload now sends this same order again, never a second one.
     sending.current = true;
-    writeSaved(slug, { clientKey, draft, step }, 'sending');
+    writeSaved(cart, { clientKey, draft, step }, 'sending');
     action
       .run(() => create.mutateAsync({ payload, pay: payOf(draft), handedOver, clientKey }))
       .then((made) => {
         leaving.current = true;
-        clearKey(slug, clientKey);
+        clearKey(cart, clientKey);
         if (onMade) {
           onMade({ ...facts, made });
           return;
@@ -703,13 +756,20 @@ function Composer({
         sending.current = false;
         // Refused by the server: nothing was made, so it is back to a copy being made. Otherwise it stays
         // marked sending (it may have been made) and a retry uses the same key.
-        if (refusedForSure(err)) writeSaved(slug, { clientKey, draft, step }, 'editing');
         const code = errorCodeOf(err);
+        // The yes to a discount ran out: it comes off, so the total on the screen is what they pay (T231).
+        const left = code === 'ask_ended' ? withoutDiscount(draft) : draft;
+        if (refusedForSure(err)) writeSaved(cart, { clientKey, draft: left, step }, 'editing');
+        if (left !== draft) {
+          setDraft(left);
+          notify({ title: discountWords.ended, tone: 'error' });
+          return;
+        }
         notify({
           title: errorWords(code),
           tone: 'error',
           action:
-            code === 'plan_paused'
+            code === 'plan_paused' && paysPlan
               ? {
                   label: W.planPaused.pay,
                   onClick: () => void navigate({ to: '/settings/plan' }),
@@ -728,18 +788,22 @@ function Composer({
       ? W.edit.save(formatPeso(editing.totals.total), formatPeso(quote.total))
       : W.edit.saveSame
     : planPaused
-      ? W.planPaused.button
+      ? paysPlan
+        ? W.planPaused.button
+        : W.planPaused.buttonTeam
       : !hasItems
         ? W.problems.empty_basket
-        : final === 'charge'
-          ? draft.paidKind === 'paid'
-            ? W.charge.complete(formatPeso(total))
-            : draft.paidKind === 'part'
-              ? W.charge.savePart(formatPeso(draft.partAmount))
-              : W.charge.saveUnpaid(formatPeso(total))
-          : draft.later && !draft.scheduledAt
-            ? W.schedule.pickTime
-            : W.schedule.save(W.how[draft.type], whenWord);
+        : discountWaits
+          ? discountWords.finishFirst
+          : final === 'charge'
+            ? draft.paidKind === 'paid'
+              ? W.charge.complete(formatPeso(total))
+              : draft.paidKind === 'part'
+                ? W.charge.savePart(formatPeso(draft.partAmount))
+                : W.charge.saveUnpaid(formatPeso(total))
+            : draft.later && !draft.scheduledAt
+              ? W.schedule.pickTime
+              : W.schedule.save(W.how[draft.type], whenWord);
   const cartLabel = !hasItems
     ? W.problems.empty_basket
     : final === 'charge'
@@ -772,7 +836,11 @@ function Composer({
       onQty={(index, qty) =>
         change({ lines: draft.lines.map((l, i) => (i === index ? { ...l, qty } : l)) })
       }
-      onRemove={(index) => change({ lines: draft.lines.filter((_, i) => i !== index) })}
+      onRemove={(index) => {
+        const left = draft.lines.filter((_, i) => i !== index);
+        if (left.length === 0) dropAsking(draft.asking);
+        change({ lines: left });
+      }}
       onEdit={(index) => {
         const line = draft.lines[index];
         const item = catalog.items.find((it) => it.id === line?.itemId);
@@ -815,7 +883,10 @@ function Composer({
               variant="ghost"
               size="sm"
               className="h-9 shrink-0 text-muted-foreground"
-              onClick={() => change({ lines: [] })}
+              onClick={() => {
+                dropAsking(draft.asking);
+                change({ lines: [] });
+              }}
             >
               {W.basket.clear}
             </Button>
@@ -859,6 +930,16 @@ function Composer({
       </Button>
     </div>
   );
+  const discountRow =
+    editing === null && payload && quote ? (
+      <SaleDiscountRow
+        value={draft}
+        onChange={change}
+        cost={cost}
+        off={quote.given}
+        sale={{ ...payload, discount: null }}
+      />
+    ) : null;
   const finalFields = (
     <div className="flex flex-col gap-6">
       <h2 ref={desktop ? undefined : heading} tabIndex={-1} className="sr-only outline-none">
@@ -875,6 +956,7 @@ function Composer({
               </span>
             </div>
           ) : null}
+          {discountRow}
           <ChargeFields
             draft={draft}
             onChange={change}
@@ -916,6 +998,7 @@ function Composer({
                 loading={schedule.isPending}
                 today={today}
                 startDay={start?.startDay}
+                startFrom={start?.startFrom}
               />
             </section>
           ) : null}
@@ -927,6 +1010,7 @@ function Composer({
               <DeliveryFields draft={draft} onChange={change} storefront={storefront} />
             </section>
           ) : null}
+          {discountRow}
           {final === 'schedule' ? (
             <PaidSoFar draft={draft} onChange={change} total={total} storefront={storefront} />
           ) : null}
@@ -955,7 +1039,13 @@ function Composer({
     ) : null;
   const totals = (className?: string) =>
     shown === 'items' ? null : (
-      <Totals quote={quote} draft={draft} editing={editing !== null} className={className} />
+      <Totals
+        quote={quote}
+        givenLabel={givenLabel}
+        draft={draft}
+        editing={editing !== null}
+        className={className}
+      />
     );
   const primaryButton = (className: string) =>
     shown === 'final' ? (
@@ -985,198 +1075,215 @@ function Composer({
       </Button>
     );
 
-  return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-6 md:px-6 md:pt-6">
-      <h1 className="sr-only">{editing ? W.editTitle(orderNoLabel(editing.orderNo)) : W.title}</h1>
-
-      {desktop ? null : (
-        <StepBar
-          step={step}
-          final={final}
-          canMove={hasItems}
-          subs={subs}
-          onStep={goTo}
-          className="mb-4"
-        />
-      )}
-
-      {start?.restored && onStartOver ? (
-        <Notice
-          tone="info"
-          icon={<HistoryIcon className="size-4" />}
-          className="mb-4"
-          action={
-            <Button
-              variant="outline"
-              className="h-11 w-full sm:w-auto md:h-8"
-              onClick={onStartOver}
-            >
-              {W.saved.startOver}
-            </Button>
-          }
-        >
-          {W.saved.restored}
-        </Notice>
-      ) : null}
-
-      {planPaused ? (
-        <Notice
-          tone="error"
-          icon={<CirclePauseIcon className="size-4" />}
-          className="mb-4"
-          action={
-            <Button
-              className="h-11 w-full sm:w-auto md:h-8"
-              nativeButton={false}
-              render={<Link to="/settings/plan" />}
-            >
-              {W.planPaused.pay}
-            </Button>
-          }
-        >
-          {W.planPaused.body}
-        </Notice>
-      ) : null}
-
-      <div className="lg:grid lg:grid-cols-5 lg:items-start lg:gap-6">
-        <div
-          className={cn(
-            desktop || step === 'items' ? 'flex' : 'hidden',
-            'min-w-0 flex-col lg:col-span-3',
-          )}
-        >
-          <ItemGrid
-            catalog={catalog}
-            now={now}
-            countOf={(id) => qtyOfItem(draft.lines, id)}
-            onPick={pick}
-          />
-        </div>
-
-        {desktop ? (
-          /* Laptop (T185): the steps on top, the cart or the last step in the middle (only it scrolls),
-             and the total with the next button at the bottom. */
-          <aside
-            aria-label={W.basket.title}
-            className="sticky top-20 col-span-2 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm"
+  // Above the items on a laptop, not above both sides: the cart then still ends at the bottom of the screen.
+  const keptNotice =
+    start?.restored && onStartOver ? (
+      <Notice
+        tone="info"
+        icon={<HistoryIcon className="size-4" />}
+        className="mb-4"
+        action={
+          <Button
+            variant="outline"
+            className="h-11 w-full sm:w-auto md:h-8"
+            onClick={() => {
+              dropAsking(draft.asking);
+              onStartOver();
+            }}
           >
-            <div className="shrink-0 border-b px-3 pt-3 pb-2">
-              <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />
-            </div>
-            <div className="scrollbar-fine min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
-              {shown === 'final' ? finalFields : cartStep}
-            </div>
-            <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
-              {totals()}
+            {W.saved.startOver}
+          </Button>
+        }
+      >
+        {W.saved.restored}
+      </Notice>
+    ) : null;
+
+  return (
+    <CountsContext value={counts}>
+      <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-6 md:px-6 md:pt-6">
+        <h1 className="sr-only">
+          {editing ? W.editTitle(orderNoLabel(editing.orderNo)) : W.title}
+        </h1>
+
+        {desktop ? null : (
+          <StepBar
+            step={step}
+            final={final}
+            canMove={hasItems}
+            subs={subs}
+            onStep={goTo}
+            className="mb-4"
+          />
+        )}
+
+        {desktop ? null : keptNotice}
+
+        {planPaused ? (
+          <Notice
+            tone="error"
+            icon={<CirclePauseIcon className="size-4" />}
+            className="mb-4"
+            action={
+              paysPlan ? (
+                <Button
+                  className="h-11 w-full sm:w-auto md:h-8"
+                  nativeButton={false}
+                  render={<Link to="/settings/plan" />}
+                >
+                  {W.planPaused.pay}
+                </Button>
+              ) : undefined
+            }
+          >
+            {paysPlan ? W.planPaused.body : W.planPaused.bodyTeam}
+          </Notice>
+        ) : null}
+
+        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:grid-cols-5">
+          <div
+            className={cn(
+              desktop || step === 'items' ? 'flex' : 'hidden',
+              'min-w-0 flex-col xl:col-span-3',
+            )}
+          >
+            {desktop ? keptNotice : null}
+            <ItemGrid
+              catalog={catalog}
+              now={now}
+              countOf={(id) => qtyOfItem(draft.lines, id)}
+              onPick={pick}
+            />
+          </div>
+
+          {desktop ? (
+            /* Laptop (T185): the steps on top, the cart or the last step in the middle (only it scrolls),
+             and the total with the next button at the bottom. */
+            <aside
+              aria-label={W.basket.title}
+              className="sticky top-20 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm xl:col-span-2"
+            >
+              <div className="shrink-0 border-b px-3 pt-3 pb-2">
+                <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />
+              </div>
+              {/* The bottom fades while more waits below, so nobody misses the customer or the note. */}
+              <ScrollHint key={shown} className="min-h-24 px-4 py-4">
+                {shown === 'final' ? finalFields : cartStep}
+              </ScrollHint>
+              <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
+                {totals()}
+                {problemList}
+                {offlineNote}
+                {primaryButton('h-11 w-full text-base font-semibold')}
+                {editing && !dirty ? (
+                  <p className="text-center text-sm text-muted-foreground">{W.edit.noChanges}</p>
+                ) : null}
+              </div>
+            </aside>
+          ) : step === 'cart' ? (
+            <div className="flex flex-col gap-6">
+              {cartStep}
+              {totals('pt-1')}
               {problemList}
               {offlineNote}
-              {primaryButton('h-11 w-full text-base font-semibold')}
-              {editing && !dirty ? (
-                <p className="text-center text-sm text-muted-foreground">{W.edit.noChanges}</p>
-              ) : null}
             </div>
-          </aside>
-        ) : step === 'cart' ? (
-          <div className="flex flex-col gap-6">
-            {cartStep}
-            {totals('pt-1')}
-            {problemList}
-            {offlineNote}
-          </div>
-        ) : step === 'final' ? (
-          <div className="flex flex-col gap-6">
-            {finalFields}
-            {totals('pt-1')}
-            {problemList}
-            {offlineNote}
-          </div>
-        ) : null}
-      </div>
+          ) : step === 'final' ? (
+            <div className="flex flex-col gap-6">
+              {finalFields}
+              {totals('pt-1')}
+              {problemList}
+              {offlineNote}
+            </div>
+          ) : null}
+        </div>
 
-      {/* Phone and tablet: the step's bar on the bottom edge (the dock steps aside on this page). The
+        {/* Phone and tablet: the step's bar on the bottom edge (the dock steps aside on this page). The
           Preview pill sits above it (globals.css reads the mark, T171). After Items the button takes the
           whole bar, so a long label never gets cut (iPhone, T185). */}
-      <RootMark mark="step-bar" on={!desktop} />
-      <div
-        className={cn(
-          'pointer-events-none sticky bottom-4 z-30 mt-6 flex justify-center pb-safe',
-          desktop && 'hidden',
-        )}
-      >
+        <RootMark mark="step-bar" on={!desktop} />
         <div
-          role="region"
-          data-slot="new-order-bar"
-          aria-label={W.stepsLabel}
-          className="pointer-events-auto flex w-full items-center gap-2 rounded-full border border-border bg-card p-1.5 elevation-md"
-        >
-          {step === 'items' ? (
-            <>
-              {hasItems ? (
-                <PhotoStack
-                  lines={basketPhotos}
-                  label={W.basket.photosAria(count)}
-                  className="pl-1.5"
-                />
-              ) : null}
-              {/* The hint takes two lines on a small phone; it used to be cut (T199). */}
-              <span
-                className={cn(
-                  'min-w-0 flex-1 text-sm font-semibold tabular-nums',
-                  hasItems ? 'truncate pl-1' : 'line-clamp-2 pl-3 leading-tight',
-                )}
-              >
-                {hasItems ? summary : W.basket.empty}
-              </span>
-              <Button
-                type="button"
-                className="h-11 shrink-0 gap-1.5 rounded-full px-5 font-semibold"
-                disabled={!hasItems}
-                onClick={() => goTo('cart')}
-              >
-                {W.next}
-                <ArrowRightIcon aria-hidden="true" />
-              </Button>
-            </>
-          ) : (
-            primaryButton('h-12 w-full min-w-0 rounded-full px-5 text-base font-semibold')
+          className={cn(
+            'pointer-events-none sticky bottom-4 z-30 mt-6 flex justify-center pb-safe',
+            desktop && 'hidden',
           )}
+        >
+          <div
+            role="region"
+            data-slot="new-order-bar"
+            aria-label={W.stepsLabel}
+            className="pointer-events-auto flex w-full items-center gap-2 rounded-full border border-border bg-card p-1.5 elevation-md"
+          >
+            {step === 'items' ? (
+              <>
+                {hasItems ? (
+                  <PhotoStack
+                    lines={basketPhotos}
+                    label={W.basket.photosAria(count)}
+                    className="pl-1.5"
+                  />
+                ) : null}
+                {/* The hint takes two lines on a small phone; it used to be cut (T199). */}
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 text-sm font-semibold tabular-nums',
+                    hasItems ? 'truncate pl-1' : 'line-clamp-2 pl-3 leading-tight',
+                  )}
+                >
+                  {hasItems ? summary : W.basket.empty}
+                </span>
+                <Button
+                  type="button"
+                  className="h-11 shrink-0 gap-1.5 rounded-full px-5 font-semibold"
+                  disabled={!hasItems}
+                  onClick={() => goTo('cart')}
+                >
+                  {W.next}
+                  <ArrowRightIcon aria-hidden="true" />
+                </Button>
+              </>
+            ) : (
+              primaryButton('h-12 w-full min-w-0 rounded-full px-5 text-base font-semibold')
+            )}
+          </div>
         </div>
+
+        <ChoicesSheet
+          item={picking?.item ?? null}
+          catalog={catalog}
+          now={now}
+          line={picking && picking.index !== null ? (draft.lines[picking.index] ?? null) : null}
+          onClose={() => setPicking(null)}
+          onDone={doneChoices}
+        />
+
+        <AlertDialog
+          open={blocker.status === 'blocked'}
+          onOpenChange={(open) => {
+            if (!open && blocker.status === 'blocked') blocker.reset();
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{W.leave.title}</AlertDialogTitle>
+              <AlertDialogDescription>{W.leave.body}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => blocker.reset?.()}>
+                {W.leave.stay}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (!editing) clearUnsent(cart, clientKey);
+                  blocker.proceed?.();
+                }}
+              >
+                {W.leave.leave}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
-
-      <ChoicesSheet
-        item={picking?.item ?? null}
-        catalog={catalog}
-        now={now}
-        line={picking && picking.index !== null ? (draft.lines[picking.index] ?? null) : null}
-        onClose={() => setPicking(null)}
-        onDone={doneChoices}
-      />
-
-      <AlertDialog
-        open={blocker.status === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open && blocker.status === 'blocked') blocker.reset();
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{W.leave.title}</AlertDialogTitle>
-            <AlertDialogDescription>{W.leave.body}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>{W.leave.stay}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (!editing) clearUnsent(slug, clientKey);
-                blocker.proceed?.();
-              }}
-            >
-              {W.leave.leave}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+    </CountsContext>
   );
 }

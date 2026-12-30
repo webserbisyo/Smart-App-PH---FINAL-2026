@@ -5,10 +5,10 @@ import {
   awaitsTransfer,
   boardColumn,
   canAdvance,
-  formatPeso,
   ordersWords,
   scrollWords,
   stageStatus,
+  soldFor,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import {
@@ -27,6 +27,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { useHiddenBelow } from '@smartapp/ui/hooks/use-hidden-below';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
 import { cn } from 'cn';
+import { useTotalText } from '@/app/me';
 import { OrderCard, orderNoLabel } from '@/app/orders/order-card';
 import { AnimatePresence, FadeUp } from '@/app/orders/order-motion';
 import { STAGE_LOOK, stageLabel } from '@/app/orders/stage';
@@ -60,7 +61,7 @@ export interface BoardProps {
 }
 
 function columnTotal(orders: readonly BoardOrder[]): number {
-  return orders.reduce((sum, o) => sum + o.total, 0);
+  return orders.reduce((sum, o) => sum + soldFor(o), 0);
 }
 
 /** A card that can't be picked up: an unpaid transfer waits for its payment check. */
@@ -393,12 +394,13 @@ function StageColumn({
   // A long column fades at the bottom and says how many cards are below (T77).
   const [contentRef, hidden] = useHiddenBelow<HTMLDivElement>();
   const reduced = useReducedMotion();
+  const totalText = useTotalText();
   return (
     <KanbanColumn
       value={stage}
       data-stage={stage}
       className={cn(
-        'flex w-72 shrink-0 flex-col rounded-2xl border border-transparent bg-muted/50 transition duration-base lg:w-auto lg:min-w-0 lg:flex-1',
+        'flex w-72 shrink-0 flex-col rounded-2xl border border-transparent bg-muted/50 transition duration-base lg:w-auto lg:min-w-52 lg:flex-1',
         dropping && cn('border-dashed', look.border, look.soft),
         dimmed && 'opacity-40',
       )}
@@ -408,7 +410,7 @@ function StageColumn({
         <StageChip stage={stage} kind={kind} />
         <span className="text-sm font-bold tabular-nums">{orders.length}</span>
         <span className="ml-auto truncate text-xs font-medium text-muted-foreground tabular-nums">
-          {formatPeso(columnTotal(orders))}
+          {totalText(columnTotal(orders))}
         </span>
       </div>
       <KanbanColumnContent
@@ -458,6 +460,7 @@ interface DoneRailProps {
 /** A narrow Done rail: today's count and total, and a place to drop a finished order. */
 function DoneRail({ kind, count, total, dropping, dimmed, items, onShowDone }: DoneRailProps) {
   const look = STAGE_LOOK.done;
+  const totalText = useTotalText();
   return (
     <KanbanColumn
       value="done"
@@ -471,14 +474,14 @@ function DoneRail({ kind, count, total, dropping, dimmed, items, onShowDone }: D
       <button
         type="button"
         onClick={onShowDone}
-        aria-label={ordersWords.board.doneAria(count, formatPeso(total))}
+        aria-label={ordersWords.board.doneAria(count, totalText(total))}
         className="flex flex-1 flex-col items-center gap-2 rounded-2xl px-2 py-4 text-center hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <CircleCheckIcon className={cn('size-6', look.text)} aria-hidden="true" />
         <span className={cn('text-xs font-semibold', look.text)}>{stageLabel('done', kind)}</span>
         <span className="text-2xl font-bold tabular-nums">{count}</span>
         <span className="text-xs font-medium text-muted-foreground tabular-nums">
-          {formatPeso(total)}
+          {totalText(total)}
         </span>
         <span className="mt-auto text-xs leading-snug text-muted-foreground">
           {ordersWords.board.dropToFinish}

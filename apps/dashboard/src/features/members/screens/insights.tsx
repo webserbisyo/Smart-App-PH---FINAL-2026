@@ -1,14 +1,15 @@
 import * as React from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { ChartNoAxesColumnIcon, QrCodeIcon } from 'lucide-react';
-import { errorWords, membersWords, words, type CustomerFilter } from '@smartapp/core';
+import { MoonIcon, QrCodeIcon, TrophyIcon, UserRoundPlusIcon } from 'lucide-react';
+import { errorWords, membersWords, startWords, words, type CustomerFilter } from '@smartapp/core';
 import { errorCodeOf, useMembersOverview, useStampCard } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { useNow } from '@/app/orders/use-now';
-import { PageEmpty, PageError } from '@/app/page-state';
+import { PageError } from '@/app/page-state';
 import { PageHead } from '@/app/shell/page-bar';
 import { useShareShop } from '@/app/shell/share-shop';
+import { StartPage } from '@/app/start-page';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { useCounterActions } from '@/app/members/use-counter-actions';
@@ -18,6 +19,7 @@ import { NearList } from '../near-list.js';
 import { useMembersTabs } from '../tabs.js';
 
 const W = membersWords;
+const ICONS = [UserRoundPlusIcon, TrophyIcon, MoonIcon] as const;
 // Recharts loads only when the chart shows (T57).
 const ProgressChart = React.lazy(() => import('../progress-chart.js'));
 
@@ -78,12 +80,15 @@ export function MembersInsightsScreen() {
     );
   } else if (view.members === 0) {
     body = (
-      <PageEmpty
-        icon={<ChartNoAxesColumnIcon className="size-8 text-muted-foreground" />}
-        title={W.states.emptyTitle}
-        description={W.insightsEmpty}
+      <StartPage
+        picture="insights"
+        page={W.tabs.insights}
+        title={startWords.insights.title}
+        body={startWords.insights.body}
+        steps={startWords.insights.steps}
+        icons={ICONS}
         action={
-          <Button className="h-11 gap-2 md:h-10" onClick={() => share('join')}>
+          <Button className="h-11 gap-2 font-bold" onClick={() => share('join')}>
             <QrCodeIcon aria-hidden="true" />
             {W.shareJoin}
           </Button>

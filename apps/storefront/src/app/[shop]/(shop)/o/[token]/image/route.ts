@@ -94,7 +94,9 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
   const after = slipMoney.after
     ? {
         label:
-          slipMoney.after.kind === 'deliveryFee' ? words.basket.deliveryFee : words.basket.discount,
+          slipMoney.after.kind === 'deliveryFee'
+            ? words.basket.deliveryFee
+            : (order.discountLabel ?? words.basket.discount),
         amount: formatPeso(slipMoney.after.amount),
       }
     : null;

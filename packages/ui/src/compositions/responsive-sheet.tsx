@@ -77,7 +77,7 @@ export function ResponsiveSheet({
         onSnapPointChange={(next) => setSnap(next)}
       >
         <DrawerContent
-          className={cn('overflow-hidden pt-safe drawer-snap-room', className)}
+          className={cn('overflow-clip pt-safe drawer-snap-room', className)}
           style={cssVars({
             '--drawer-content-max-height': '100dvh',
             // How far below the screen the panel's bottom sits at this stop (Base UI's own offset does

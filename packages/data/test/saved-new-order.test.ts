@@ -41,6 +41,8 @@ const draft: NewOrderDraft = {
   paidKind: 'paid',
   partAmount: 0,
   handedOver: false,
+  discount: null,
+  asking: null,
 };
 
 function saved(over: Partial<SavedNewOrder> = {}, ageMs = HOUR): SavedNewOrder {
@@ -56,6 +58,14 @@ function saved(over: Partial<SavedNewOrder> = {}, ageMs = HOUR): SavedNewOrder {
     ...over,
   };
 }
+
+/** A copy saved before discounts (T231) has no fields for one. */
+const beforeDiscounts = (order: SavedNewOrder) => {
+  const old: Record<string, unknown> = { ...order.draft };
+  delete old.discount;
+  delete old.asking;
+  return { ...order, draft: old };
+};
 
 function mapBackend() {
   const map = new Map<string, string>();
@@ -128,6 +138,16 @@ describe('New order saved copy (T175)', () => {
     );
     expect(createSavedNewOrderStore(backend).read(slug)).toBeNull();
     expect(backend.map.has(storageKey('newOrder', slug))).toBe(false);
+  });
+
+  it('a copy kept before discounts (T231) comes back with none', () => {
+    const backend = mapBackend();
+    backend.map.set(
+      storageKey('newOrder', slug),
+      JSON.stringify({ v: 1, data: beforeDiscounts(saved()) }),
+    );
+    const back = createSavedNewOrderStore(backend).read(slug);
+    expect(back?.draft).toMatchObject({ discount: null, asking: null });
   });
 
   it('a copy kept before the T185 steps comes back on the matching step', () => {

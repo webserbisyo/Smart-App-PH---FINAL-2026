@@ -37,7 +37,10 @@ import {
   type OnboardingStep,
   type ShopActivity,
   type TrackingSummary,
-  planTierOf,
+  planMove,
+  planNext,
+  planRenewal,
+  planTierOn,
   AdminOfflineDevicesSchema,
   offlineDeviceAlarm,
   type AdminOfflineDevices,
@@ -49,7 +52,8 @@ import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { notFound } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { MetaSender } from './meta-sender.js';
-import { PlanReader, day, iso } from './plan-reader.js';
+import { day, iso, PLAN_COLUMNS, planBookOf } from './plan-columns.js';
+import { PlanReader } from './plan-reader.js';
 import { testToolsAllowed } from './test-tools-env.js';
 
 const TimeSchema = z.union([z.string(), z.date()]);
@@ -96,6 +100,7 @@ const ShopRowSchema = z.object({
   step_payments: z.boolean().nullable(),
   pending_id: z.string().nullable(),
   paid_ever: z.boolean(),
+  ...PLAN_COLUMNS,
 });
 type ShopDbRow = z.infer<typeof ShopRowSchema>;
 
@@ -144,7 +149,8 @@ const phoneOrNull = (value: string | null) => (value && PHONE.test(value) ? valu
 function shopsQuery(where: SQL): SQL {
   return sql`
     select t.id, t.slug, t.name, t.kind, t.city, t.stage, t.price_monthly, t.storage_limit_bytes,
-      t.trial_ends_at, t.paid_until, t.created_at, t.asked_at, t.live_at, t.closed_at, t.closes_on,
+      t.trial_ends_at, t.paid_until, t.plan_tier, t.pro_price_monthly, t.next_tier, t.next_tier_from,
+      t.created_at, t.asked_at, t.live_at, t.closed_at, t.closes_on,
       t.close_reason, t.channel, t.campaign, t.facebook_page, t.is_demo, t.is_test, t.offline_sales,
       t.reminded_at,
       o.user_id as owner_id, o.notify_email, p.full_name, p.phone,
@@ -248,8 +254,9 @@ export class AdminReader {
     const now = new Date();
     const out: { row: AdminShopRow; db: ShopDbRow }[] = [];
     for (const r of rows) {
-      const trialEndsAt = iso(r.trial_ends_at);
-      const paidUntil = day(r.paid_until);
+      const plan = planBookOf(r);
+      const renewal = planRenewal(plan, now);
+      const { trialEndsAt, paidUntil } = plan;
       const end = paidUntil ?? (trialEndsAt ? manilaDate(trialEndsAt) : null);
       const steps = stepsOf(r);
       const storageUsed = r.storage_used;
@@ -277,8 +284,10 @@ export class AdminReader {
         trialEndsAt,
         paidUntil,
         graceUntil: planGraceUntil(end, p?.submittedAt ?? null),
-        planTier: planTierOf(),
-        priceMonthly: r.price_monthly,
+        planTier: planTierOn(plan, now),
+        planNext: planNext(plan, now),
+        payFor: renewal.tier,
+        priceMonthly: renewal.priceMonthly,
         storageUsedBytes: storageUsed,
         storageLimitBytes: r.storage_limit_bytes,
         orders7d: r.orders7d,
@@ -317,6 +326,9 @@ export class AdminReader {
               proofUrl: p.proofUrl,
               receiptNo: p.receiptNo,
               voidReason: p.voidReason,
+              tier: p.tier,
+              credit: p.credit,
+              coversFrom: p.coversFrom,
             }
           : null,
         setupDone: setupDoneCount(steps),
@@ -377,6 +389,15 @@ export class AdminReader {
       activity,
       remindedAt: iso(found.db.reminded_at),
       undo: await this.undoOf(shopId),
+      move:
+        found.row.stage === 'live' && found.row.planTier === 'starter' && !found.row.pending
+          ? planMove(
+              planBookOf(found.db),
+              payments,
+              (await this.plans.setup()).sixMonthBonus,
+              new Date(),
+            )
+          : null,
       testTools: this.testTools && found.row.isTest && found.row.stage === 'live',
       offlineSales: found.db.offline_sales,
     });

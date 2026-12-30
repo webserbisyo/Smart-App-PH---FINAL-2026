@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   ArrowLeftIcon,
   ClockIcon,
@@ -76,6 +76,7 @@ import { Textarea } from '@smartapp/ui/components/textarea';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
+import { useLeaveGuard } from '@/app/use-leave-guard';
 import { ItemPicker } from '@/app/catalog/item-picker';
 import { ChoiceChips, type Choice } from '@/app/choice-chips';
 import { ImageUploadRow } from '@/app/image-upload-row';
@@ -360,11 +361,7 @@ function Composer({
 
   const [form, setForm] = React.useState<Form>(initial);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
-  const blocker = useBlocker({
-    shouldBlockFn: () => dirty && !leaving.current,
-    enableBeforeUnload: () => dirty && !leaving.current,
-    withResolver: true,
-  });
+  const blocker = useLeaveGuard(() => dirty && !leaving.current);
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
 
   const phonesFor = (a: NewsAudience) =>

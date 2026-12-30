@@ -43,7 +43,13 @@ import { RootMark, useRootMark } from '@smartapp/ui/hooks/use-root-mark';
 const N = adminWords.nav;
 
 // The admin area has no shop of its own; the shared top bar reads its titles through this.
-const PLATFORM: CurrentShop = { slug: '', name: adminWords.area, kind: 'food', initials: 'SA' };
+const PLATFORM: CurrentShop = {
+  slug: '',
+  name: adminWords.area,
+  kind: 'food',
+  initials: 'SA',
+  plan: 'starter',
+};
 
 const ADMIN_NAV = [
   { id: 'today', path: '/admin', icon: LayoutDashboardIcon, label: N.today },

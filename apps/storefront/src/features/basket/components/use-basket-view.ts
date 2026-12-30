@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  fewLeft,
   formatPeso,
   imageSources,
   lineIdentity,
@@ -36,6 +37,8 @@ export interface BasketRow {
   isFlagged: boolean;
   oldPrice?: number | undefined;
   newPrice?: number | undefined;
+  // There are fewer left than this (T235): the most this line can still be, 0 when the others take them all.
+  fit?: number | undefined;
 }
 
 /**
@@ -51,6 +54,8 @@ export function useBasketView(
   const { items, optionGroups } = shop.catalog;
   const options = optionGroups.flatMap((g) => g.options);
   const nowDate = now ? new Date(now) : new Date();
+
+  const few = fewLeft(items, basket.lines);
 
   const rows: BasketRow[] = basket.lines.map((line) => {
     const id = lineIdentity(line);
@@ -110,6 +115,8 @@ export function useBasketView(
       problems.push({ code: 'sold_out_today', groupId: null, groupName: null });
     }
 
+    if (avail === 'available') problems.push(...(few.get(variant.id) ?? []));
+
     let oldPrice: number | undefined;
     let newPrice: number | undefined;
 
@@ -128,6 +135,10 @@ export function useBasketView(
       }
     }
 
+    const short = problems.find((p) => p.code === 'few_left')?.left;
+    const others = basket.lines
+      .filter((l) => l.variantId === variant.id && lineIdentity(l) !== id)
+      .reduce((n, l) => n + l.qty, 0);
     const isFlagged = problems.length > 0;
     const finalUnitPrice = newPrice ?? localPrice;
     // A sold-out pick can still be fixed by Edit when another size or colour can be ordered.
@@ -152,6 +163,7 @@ export function useBasketView(
       isFlagged,
       oldPrice,
       newPrice,
+      fit: short === undefined ? undefined : Math.max(0, short - others),
     };
   });
 

@@ -84,6 +84,7 @@ import type { Point } from '@smartapp/ui/compositions/celebrate';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
 import { cn } from 'cn';
 import { env } from '@/app/env';
+import { useCan } from '@/app/me';
 import { Notice } from '@/app/notice';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { storefrontUrl } from '@/app/use-nav-items';
@@ -250,6 +251,7 @@ function PanelFooter({
   onRedeem,
   onClose,
 }: MemberPanelProps & { member: MemberDetail }) {
+  const manage = useCan('members:manage');
   const [adjustOpen, setAdjustOpen] = React.useState(false);
   const [removeOpen, setRemoveOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
@@ -305,65 +307,83 @@ function PanelFooter({
         </Button>
       )}
       {call}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={W.panel.more}
-              className="size-12 shrink-0"
-            />
-          }
+      {manage ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={W.panel.more}
+                className="size-12 shrink-0"
+              />
+            }
+          >
+            <EllipsisIcon aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-52">
+            <DropdownMenuItem
+              className="min-h-11 md:min-h-9"
+              disabled={!canChange}
+              onClick={() => setAdjustOpen(true)}
+            >
+              <PencilLineIcon aria-hidden="true" />
+              {W.panel.adjust}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="min-h-11 md:min-h-9"
+              disabled={!online}
+              onClick={() => setEditOpen(true)}
+            >
+              <UserPenIcon aria-hidden="true" />
+              {addMemberWords.edit}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="min-h-11 md:min-h-9"
+              disabled={!online}
+              onClick={() => setPinOpen(true)}
+            >
+              <KeyRoundIcon aria-hidden="true" />
+              {addMemberWords.newPin}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              className="min-h-11 md:min-h-9"
+              disabled={!online}
+              onClick={() => setRemoveOpen(true)}
+            >
+              <Trash2Icon aria-hidden="true" />
+              {W.panel.remove}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        // The counter's team may fix a stamp and nothing else here, so it is one button instead of a menu (T227).
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={W.panel.adjust}
+          disabled={!canChange}
+          className="size-12 shrink-0"
+          onClick={() => setAdjustOpen(true)}
         >
-          <EllipsisIcon aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-52">
-          <DropdownMenuItem
-            className="min-h-11 md:min-h-9"
-            disabled={!canChange}
-            onClick={() => setAdjustOpen(true)}
-          >
-            <PencilLineIcon aria-hidden="true" />
-            {W.panel.adjust}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="min-h-11 md:min-h-9"
-            disabled={!online}
-            onClick={() => setEditOpen(true)}
-          >
-            <UserPenIcon aria-hidden="true" />
-            {addMemberWords.edit}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="min-h-11 md:min-h-9"
-            disabled={!online}
-            onClick={() => setPinOpen(true)}
-          >
-            <KeyRoundIcon aria-hidden="true" />
-            {addMemberWords.newPin}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            className="min-h-11 md:min-h-9"
-            disabled={!online}
-            onClick={() => setRemoveOpen(true)}
-          >
-            <Trash2Icon aria-hidden="true" />
-            {W.panel.remove}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <PencilLineIcon aria-hidden="true" />
+        </Button>
+      )}
       <AdjustDialog member={member} open={adjustOpen} onOpenChange={setAdjustOpen} />
-      <EditMemberDialog member={member} open={editOpen} onOpenChange={setEditOpen} />
-      <NewStarterPin member={member} open={pinOpen} onOpenChange={setPinOpen} />
-      <RemoveMember
-        member={member}
-        open={removeOpen}
-        onOpenChange={setRemoveOpen}
-        onRemoved={onClose}
-      />
+      {manage ? (
+        <>
+          <EditMemberDialog member={member} open={editOpen} onOpenChange={setEditOpen} />
+          <NewStarterPin member={member} open={pinOpen} onOpenChange={setPinOpen} />
+          <RemoveMember
+            member={member}
+            open={removeOpen}
+            onOpenChange={setRemoveOpen}
+            onRemoved={onClose}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

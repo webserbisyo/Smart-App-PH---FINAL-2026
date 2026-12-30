@@ -2,6 +2,7 @@ import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailCounter } from '../email/email-counter.js';
 import { EmailOutbox } from '../email/email-outbox.service.js';
+import { FounderAlert } from '../email/founder-alert.js';
 import { EmailSender, RecordingEmailSender, ResendEmailSender } from '../email/email-sender.js';
 import { PushController } from './push.controller.js';
 import { PushDelivery } from './push-delivery.service.js';
@@ -45,6 +46,7 @@ import { PushSubscriptions } from './push-subscriptions.service.js';
       },
     },
     EmailCounter,
+    FounderAlert,
     PushDelivery,
     PushOutbox,
     PushSubscriptions,
@@ -58,6 +60,7 @@ import { PushSubscriptions } from './push-subscriptions.service.js';
     EmailOutbox,
     EmailSender,
     EmailCounter,
+    FounderAlert,
   ],
 })
 export class PushModule {}

@@ -288,22 +288,6 @@ export function planCoversUntil(
 }
 
 /**
- * The day an approved payment pays up to (T162, audit M1). A payment the owner sent before the shop paused
- * counts as of the moment they sent it, so a slow check never adds free days and the receipt shows the date
- * the owner saw when sending. One sent after the pause counts from the approval day: the shop could not take
- * orders while it waited.
- */
-export function planApprovalCoversUntil(
-  plan: { paidUntil: string | null; trialEndsAt: string | null },
-  months: number,
-  sentAt: string | Date,
-  now: string | Date,
-): string {
-  const sentInTime = planStatus(plan, sentAt) !== 'paused';
-  return planCoversUntil(plan.paidUntil, months, sentInTime ? sentAt : now, plan.trialEndsAt);
-}
-
-/**
  * The newest payment when it was not approved and nothing newer was sent (T162, audit M4), so Plan and Home
  * can say why at the top. `history` is newest first.
  */

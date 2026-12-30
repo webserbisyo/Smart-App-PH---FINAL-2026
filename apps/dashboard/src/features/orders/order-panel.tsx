@@ -3,26 +3,34 @@ import { useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeftIcon,
   CalendarClockIcon,
+  CheckIcon,
   ChevronDownIcon,
   CircleXIcon,
-  PencilIcon,
   ExternalLinkIcon,
   HandCoinsIcon,
-  MoreHorizontalIcon,
-  PrinterIcon,
   ImageDownIcon,
+  MessageSquareTextIcon,
+  MoreHorizontalIcon,
+  PackageXIcon,
+  PencilIcon,
+  PrinterIcon,
+  ReceiptTextIcon,
+  ShieldCheckIcon,
   TruckIcon,
   XIcon,
 } from 'lucide-react';
 import type { BoardOrder, OrderStatus, OwnerOrder, ShopKind } from '@smartapp/core';
 import {
+  askWords,
   canCancel,
+  canReturnItems,
   editBlock,
   newOrderWords,
   canReschedule,
   errorWords,
   formatClock,
   formatPeso,
+  giveBackWords,
   isFinal,
   manilaDate,
   moveTargets,
@@ -30,14 +38,18 @@ import {
   ordersWords,
   OWNER_NOTE_MAX,
   statusStage,
+  stockSellWords,
   timelineSteps,
   words,
+  receiptWords,
 } from '@smartapp/core';
 import {
   errorCodeOf,
+  useAskForYes,
   useCancelOrder,
   useMarkSeen,
   useOrderDetail,
+  useOwnerItems,
   useSaveDeliveryInfo,
   useSaveOwnerNote,
 } from '@smartapp/data';
@@ -78,6 +90,7 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
+import { Switch } from '@smartapp/ui/components/switch';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import {
   Timeline,
@@ -97,6 +110,7 @@ import {
 import { ResponsiveSheet } from '@smartapp/ui/compositions/responsive-sheet';
 import { ScrollHint } from '@smartapp/ui/compositions/scroll-hint';
 import { cn } from 'cn';
+import { useMoneyRule } from '@/app/asks/use-money-rule';
 import { cardAction } from '@/app/orders/step-button';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
 import { boardShape } from '@/app/orders/board-shape';
@@ -107,7 +121,13 @@ import { StageIcon } from '@/app/orders/stage-icon';
 import { stepLabels } from '@/app/orders/step-labels';
 import { useNow } from '@/app/orders/use-now';
 import { useStepChange } from '@/app/orders/use-step-change';
+import { useReceiptPrinter } from '@/app/print/use-receipt';
+import { useSupport } from '@/app/support';
+import { useIsPro } from '@/app/use-is-pro';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { AskDialog } from './ask-dialog.js';
+import { GiveBack } from './give-back.js';
+import { OpenAsk } from './given-back.js';
 import {
   ChangeTimeBody,
   ChangeTimeFooter,
@@ -130,7 +150,7 @@ type CancelReasonKey = (typeof CANCEL_REASON_KEYS)[number];
 
 /** What the board and the full order must agree on: a difference means the panel is behind. */
 function liveKey(o: BoardOrder): string {
-  return [o.status, o.paymentStatus, o.lastStepAt, o.paidAmount].join('|');
+  return [o.status, o.paymentStatus, o.lastStepAt, o.paidAmount, o.total].join('|');
 }
 
 export interface OrderPanelProps {
@@ -207,14 +227,12 @@ export function OrderPanel({
   const open = orderId !== undefined;
   const detailQuery = useOrderDetail(slug, id);
   const detail = detailQuery.data && detailQuery.data.id === id ? detailQuery.data : undefined;
-  // The full order has no face or stamps; the tapped card does, so a done order keeps them too (T191).
+  // The full order has no stamps; the tapped card does, so a done order keeps them too (T191).
   const tapped = placeholder && placeholder.id === id ? placeholder : undefined;
-  const face = tapped?.customerAvatar ?? null;
   const stamps = tapped?.memberStamps ?? null;
   const fromDetail = React.useMemo(
-    () =>
-      detail ? { ...boardShape(detail), customerAvatar: face, memberStamps: stamps } : undefined,
-    [detail, face, stamps],
+    () => (detail ? { ...boardShape(detail), memberStamps: stamps } : undefined),
+    [detail, stamps],
   );
   const base = (seed && seed.id === id ? seed : undefined) ?? fromDetail ?? tapped;
   // The card copy is optimistic (moves show at once); the full order fills in what the card lacks.
@@ -471,6 +489,7 @@ function PanelBody({
 
   return (
     <div ref={top}>
+      {detail ? <OpenAsk detail={detail} /> : null}
       <WhenRow order={order} onChange={onChangeTime} />
       <StepsSection order={order} detail={detail} kind={kind} />
       {failed ? (
@@ -878,8 +897,32 @@ function PanelFooter({
   const { advance, payAndComplete } = useStepChange({ slug, kind });
   const step = useAsyncAction();
   const printer = usePrintTicket(slug);
+  // Pro: the shop's own receipt, beside the kitchen's ticket (T234).
+  const receipt = useReceiptPrinter();
   const cancel = useCancelOrder(slug);
+  // Made already, and in the stock count: is it still there to sell, or used up (T235)?
+  const items = useOwnerItems();
+  const [itemsGone, setItemsGone] = React.useState(false);
+  const counted = new Set(
+    (items.data ?? [])
+      .flatMap((i) => i.variants)
+      .flatMap((v) => (v.left === undefined ? [] : v.id)),
+  );
+  const mayBeGone =
+    order.status !== 'placed' && (detail?.lines.some((l) => counted.has(l.variantId)) ?? false);
+  const askForYes = useAskForYes();
   const [cancelOpen, setCancelOpen] = React.useState(false);
+  // Cancelling a paid order gives everything back, so a cashier may have to ask first (T230).
+  const rule = useMoneyRule(order.paidAmount, cancelOpen);
+  const [asked, setAsked] = React.useState<{ id: string; since: number } | null>(null);
+  const [asking, setAsking] = React.useState(false);
+  const { pro } = useIsPro();
+  const helping = useSupport() !== null;
+  const [giving, setGiving] = React.useState(false);
+  const now = useNow(60_000);
+  // Not while their question about it is open: that one goes on first, on the order itself.
+  const mayGiveBack =
+    pro && !helping && detail !== undefined && detail.askId === null && canReturnItems(detail, now);
   const [reasonKey, setReasonKey] = React.useState<CancelReasonKey>('sold_out');
   const [otherText, setOtherText] = React.useState('');
   const [collecting, setCollecting] = React.useState(false);
@@ -945,20 +988,64 @@ function PanelFooter({
     );
   }
 
+  // A finished order's bar has no next step, so giving money back takes the empty place.
+  if (mayGiveBack && main === null) {
+    main = (
+      <Button
+        variant="outline"
+        disabled={!online}
+        onClick={() => setGiving(true)}
+        className="h-12 flex-1 gap-2 text-base font-semibold md:h-11"
+      >
+        <HandCoinsIcon aria-hidden="true" />
+        {giveBackWords.title}
+      </Button>
+    );
+  }
+
+  const reason =
+    reasonKey === 'other' ? otherText.trim() || w.cancelReasons.other : w.cancelReasons[reasonKey];
+  const failed = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+  const cancelled = () => {
+    notify({ title: w.orderCancelled, tone: 'info' });
+    onClose();
+  };
   const confirmCancel = () => {
-    const reason =
-      reasonKey === 'other'
-        ? otherText.trim() || w.cancelReasons.other
-        : w.cancelReasons[reasonKey];
     cancel
-      .mutateAsync({ orderId: order.id, reason })
+      .mutateAsync({ orderId: order.id, reason, itemsGone: mayBeGone && itemsGone })
       .then(() => {
         setCancelOpen(false);
-        notify({ title: w.orderCancelled, tone: 'info' });
-        onClose();
+        cancelled();
       })
-      .catch((err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }));
+      .catch(failed);
   };
+  const askToCancel = () => {
+    const since = Date.now();
+    askForYes
+      .mutateAsync({ cause: 'cancelled', orderId: order.id, amount: order.paidAmount, reason })
+      .then((ask) => {
+        setCancelOpen(false);
+        setAsked({ id: ask.id, since });
+        setAsking(true);
+      })
+      .catch(failed);
+  };
+
+  const cancelButton = rule.asks ? (
+    <Button className="h-11 md:h-9" disabled={askForYes.isPending || !online} onClick={askToCancel}>
+      <ShieldCheckIcon aria-hidden="true" />
+      {askWords.askFor(formatPeso(order.paidAmount))}
+    </Button>
+  ) : (
+    <Button
+      variant="destructive"
+      className="h-11 md:h-9"
+      disabled={cancel.isPending}
+      onClick={confirmCancel}
+    >
+      {w.cancelOrder}
+    </Button>
+  );
 
   const more = (
     <DropdownMenu>
@@ -1015,6 +1102,12 @@ function PanelFooter({
             {w.changeTime}
           </DropdownMenuItem>
         ) : null}
+        {pro ? (
+          <DropdownMenuItem onClick={() => void receipt.print(order.id)}>
+            <ReceiptTextIcon />
+            {receiptWords.print.receipt}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onClick={() => printer.print(order.id, order.memberStamps)}>
           <PrinterIcon />
           {w.printTicket}
@@ -1026,6 +1119,12 @@ function PanelFooter({
           <ImageDownIcon />
           {w.saveTicket}
         </DropdownMenuItem>
+        {mayGiveBack ? (
+          <DropdownMenuItem disabled={!online} onClick={() => setGiving(true)}>
+            <HandCoinsIcon />
+            {giveBackWords.title}
+          </DropdownMenuItem>
+        ) : null}
         {canCancel(order.status) ? (
           <>
             <DropdownMenuSeparator />
@@ -1062,7 +1161,28 @@ function PanelFooter({
       )}
 
       {printer.node}
+      {receipt.node}
       <RecordPayment order={order} slug={slug} open={collecting} onOpenChange={setCollecting} />
+      {detail && pro ? (
+        <GiveBack order={order} detail={detail} open={giving} onOpenChange={setGiving} />
+      ) : null}
+      <AskDialog
+        open={asking}
+        askId={asked?.id ?? null}
+        since={asked?.since}
+        title={w.cancelDialogTitle}
+        detail={detail}
+        first={{ icon: MessageSquareTextIcon, label: askWords.steps.reason }}
+        onAgain={() => {
+          setAsking(false);
+          setCancelOpen(true);
+        }}
+        onClose={() => setAsking(false)}
+        onDone={() => {
+          setAsking(false);
+          cancelled();
+        }}
+      />
 
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>
@@ -1100,11 +1220,39 @@ function PanelFooter({
               className="text-base md:text-sm"
             />
           ) : null}
+          {/* A yes from somebody else puts them back in the count. */}
+          {mayBeGone && !rule.asks ? (
+            <div className="flex items-center gap-3 rounded-lg border p-3">
+              <PackageXIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1">
+                <label htmlFor="cancel-items-gone" className="text-sm font-bold">
+                  {stockSellWords.gone}
+                </label>
+                <p id="cancel-items-gone-line" className="text-sm text-muted-foreground">
+                  {stockSellWords.goneLine}
+                </p>
+              </div>
+              <Switch
+                id="cancel-items-gone"
+                aria-describedby="cancel-items-gone-line"
+                checked={itemsGone}
+                onCheckedChange={setItemsGone}
+              />
+            </div>
+          ) : null}
+          {rule.line ? (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              {rule.asks ? (
+                <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+              ) : (
+                <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-success-text" />
+              )}
+              {rule.line}
+            </p>
+          ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>{w.keepOrder}</AlertDialogCancel>
-            <Button variant="destructive" disabled={cancel.isPending} onClick={confirmCancel}>
-              {w.cancelOrder}
-            </Button>
+            <AlertDialogCancel className="h-11 md:h-9">{w.keepOrder}</AlertDialogCancel>
+            {cancelButton}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

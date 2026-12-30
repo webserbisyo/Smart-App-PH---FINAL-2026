@@ -50,7 +50,6 @@ export function ItemSheetVariants({
     const axis = item.axes[0];
     if (!axis) return null;
     const axisName = axis.name;
-    const basePrice = item.basePrice;
 
     return (
       <div className="flex flex-col gap-2">
@@ -61,26 +60,18 @@ export function ItemSheetVariants({
             const match = item.variants.find((v) => v.id === val);
             if (match) onSelectVariant(match);
           }}
-          className="w-full space-y-2"
+          className="w-full gap-2"
         >
           {item.variants.map((variant) => {
             const avail = variantAvailability(variant, now);
             const isSoldOut = avail !== 'available';
-            const priceDiff = variant.price - basePrice;
-            const priceText =
-              variant.price === basePrice
-                ? formatPeso(variant.price)
-                : priceDiff > 0
-                  ? `+${formatPeso(priceDiff)} (${formatPeso(variant.price)})`
-                  : formatPeso(variant.price);
-
             const label = variant.values.join(' · ') || variant.id;
 
             return (
               <FieldLabel
                 key={variant.id}
                 htmlFor={variant.id}
-                className={`block rounded-lg border border-border p-3 transition-colors ${
+                className={`block rounded-xl border border-border px-3 py-2 transition-colors ${
                   isSoldOut
                     ? 'cursor-not-allowed bg-muted/40 opacity-50'
                     : 'cursor-pointer hover:bg-muted/30'
@@ -97,11 +88,15 @@ export function ItemSheetVariants({
                             ? words.storefrontShell.menu.badges.soldOutToday
                             : words.storefrontShell.menu.badges.soldOut}
                         </FieldDescription>
+                      ) : variant.left ? (
+                        <FieldDescription className="text-xs text-warning-text">
+                          {words.shop.lineProblem.few_left(variant.left)}
+                        </FieldDescription>
                       ) : null}
                     </FieldContent>
                   </div>
-                  <span className="text-xs font-semibold whitespace-nowrap text-muted-foreground">
-                    {priceText}
+                  <span className="text-sm font-semibold whitespace-nowrap text-foreground tabular">
+                    {formatPeso(variant.price)}
                   </span>
                 </Field>
               </FieldLabel>

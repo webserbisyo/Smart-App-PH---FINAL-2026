@@ -27,7 +27,7 @@ export class OfflineController {
   constructor(@Inject(OfflineDevicesService) private readonly devices: OfflineDevicesService) {}
 
   @Get('devices')
-  @Can('orders:manage')
+  @Can('offline:sell')
   list(@CurrentUser() user: CallerUser): Promise<OfflineDevices> {
     return this.devices.list(user.id);
   }
@@ -35,7 +35,7 @@ export class OfflineController {
   // Help mode can't turn on a phone (decision 17A).
   @Post('devices')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('offline:sell')
   @NotInHelp()
   arm(
     @CurrentUser() user: CallerUser,
@@ -46,7 +46,7 @@ export class OfflineController {
 
   @Post('devices/:id/revoke')
   @HttpCode(200)
-  @Can('orders:manage')
+  @Can('offline:sell')
   async revoke(@Param('id') id: string): Promise<{ revokedAt: string | null }> {
     // Not a device id at all: the same Not found as another shop's phone (rule 12).
     if (!z.uuid().safeParse(id).success) throw notFound();
@@ -54,7 +54,7 @@ export class OfflineController {
   }
 
   @Get('pack')
-  @Can('orders:manage')
+  @Can('offline:sell')
   @NotInHelp()
   @Throttle(PACK_LIMIT)
   pack(
@@ -66,7 +66,7 @@ export class OfflineController {
 
   @Post('heartbeat')
   @HttpCode(204)
-  @Can('orders:manage')
+  @Can('offline:sell')
   heartbeat(
     @CurrentUser() user: CallerUser,
     @Body({ schema: OfflineHeartbeatInputSchema }) body: OfflineHeartbeatInput,

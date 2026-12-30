@@ -1,11 +1,11 @@
 import { GiftIcon, RotateCcwIcon, StarIcon } from 'lucide-react';
-import { catalogWords, itemPriceRange, type OwnerItem } from '@smartapp/core';
+import { catalogWords, itemPriceRange, stockSellWords, type OwnerItem } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { Button } from '@smartapp/ui/components/button';
 import { Checkbox } from '@smartapp/ui/components/checkbox';
 import { BigSwitch } from '@smartapp/ui/compositions/big-switch';
 import { cn } from 'cn';
-import { isItemSoldOut } from '@/app/catalog/sold-out';
+import { isItemSoldOut, isOutByCount, isSizeOut } from '@/app/catalog/sold-out';
 import { CatalogPhoto } from './catalog-photo.js';
 import type { ItemActions } from './components/item-actions.js';
 import { ItemStatusBadges } from './item-row.js';
@@ -13,14 +13,13 @@ import { PrizeBadge } from './prize.js';
 
 /** What customers can do with the item now, in the row's words. */
 export function availabilityWord(item: Pick<OwnerItem, 'variants'>): string {
+  if (isOutByCount(item)) return stockSellWords.noneLeft;
   if (isItemSoldOut(item)) {
     return item.variants.some((v) => v.availability === 'sold_out_today')
       ? catalogWords.soldOutTodayWord
       : catalogWords.soldOutBadge;
   }
-  return item.variants.some((v) => v.availability !== 'available')
-    ? catalogWords.someSoldOut
-    : catalogWords.available;
+  return item.variants.some(isSizeOut) ? catalogWords.someSoldOut : catalogWords.available;
 }
 
 export interface MenuRowProps {
@@ -152,6 +151,7 @@ export function MenuRow({
           </span>
           <BigSwitch
             checked={!soldOut}
+            disabled={isOutByCount(item)}
             aria-label={catalogWords.availableAria(item.name)}
             onCheckedChange={(on) =>
               actions.setAvailability(item, on ? 'available' : 'sold_out_today')

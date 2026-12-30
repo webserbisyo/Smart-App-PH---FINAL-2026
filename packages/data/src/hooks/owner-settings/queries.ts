@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FILE_PICTURES_MAX, type CleanupKind } from '@smartapp/core';
 import type { OwnerSettingsAdapter } from '../../adapters/types';
 import { inBatches } from './in-batches';
@@ -12,6 +13,32 @@ export function useOwnerSettings() {
     queryKey: ownerSettingsQk.settings(),
     queryFn: () => ownerSettings.getSettings(),
   });
+}
+
+/** The shop's printed receipt (T234). Asked only where the shop is on Pro and this person sells. */
+export function useReceiptSettings({ enabled = true }: { enabled?: boolean } = {}) {
+  const { ownerSettings } = useAdapters();
+  return useQuery({
+    enabled,
+    queryKey: ownerSettingsQk.receipt(),
+    queryFn: () => ownerSettings.getReceipt(),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The same receipt, asked outside a screen: from memory while it is fresh, so a sale prints right away. */
+export function useFetchReceiptSettings() {
+  const { ownerSettings } = useAdapters();
+  const qc = useQueryClient();
+  return useCallback(
+    () =>
+      qc.fetchQuery({
+        queryKey: ownerSettingsQk.receipt(),
+        queryFn: () => ownerSettings.getReceipt(),
+        staleTime: 5 * 60_000,
+      }),
+    [qc, ownerSettings],
+  );
 }
 
 export function useOwnerProfile() {
@@ -53,23 +80,41 @@ export function useNotificationPrefs() {
 }
 
 /** The plan and its Billing chat; while a payment waits to be checked it looks again every 10 s, else every minute. */
-export function usePlan() {
+export function usePlan(enabled = true) {
   const { ownerSettings } = useAdapters();
   return useQuery({
     queryKey: ownerSettingsQk.plan(),
     queryFn: () => ownerSettings.getPlan(),
     refetchInterval: (query) => (query.state.data?.pending ? 10_000 : 60_000),
+    enabled,
+  });
+}
+
+/**
+ * The plan the shop is on, for the menu (T226): asked when the dashboard opens and when the owner comes back to
+ * it, so a shop we just moved to Pro sees its new pages without signing in again.
+ */
+export function useShopTier(options: { enabled?: boolean } = {}) {
+  const { ownerSettings } = useAdapters();
+  return useQuery({
+    queryKey: ownerSettingsQk.plan(),
+    queryFn: () => ownerSettings.getPlan(),
+    select: (plan) => plan.name,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: true,
+    ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
   });
 }
 
 /** Used storage, cleanups and the last export; while an export is being made it looks every 2 s. */
-export function useStorage() {
+export function useStorage(enabled = true) {
   const { ownerSettings } = useAdapters();
   return useQuery({
     queryKey: ownerSettingsQk.storage(),
     queryFn: () => ownerSettings.getStorage(),
     refetchInterval: (query) =>
       query.state.data?.lastExport?.status === 'preparing' ? 2_000 : false,
+    enabled,
   });
 }
 

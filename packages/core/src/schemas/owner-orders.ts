@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CentavosSchema, IdSchema, IsoDateTimeSchema, MediaRefSchema } from './common.js';
+import { ActorSchema, OrderPaymentSchema } from './activity.js';
 import { BasketLineSchema, NOTE_MAX } from './basket.js';
 import {
   ChatLockEnum,
@@ -17,7 +18,11 @@ import {
   OrderMessageSchema,
   OrderReceiptSchema,
   ProofSchema,
+  QuoteSchema,
+  ReceiptLineSchema,
 } from './order.js';
+import { DiscountInputSchema, OrderDiscountSchema } from './discounts.js';
+import { MoneyPromiseSchema } from './returns.js';
 
 // One line on the kitchen / packing ticket (up to 8 on the card).
 export const TicketLineSchema = z.object({
@@ -74,15 +79,31 @@ export const BoardOrderSchema = z.object({
   // T195: the part paid ahead (null = one payment) and how the rest was paid.
   downpayment: CentavosSchema.nullable().default(null),
   balanceMethod: PaymentMethodEnum.nullable().default(null),
+  // T230: money that went back for items after the order was finished; it is no sale any more.
+  returnedAmount: CentavosSchema.default(0),
 });
 export type BoardOrder = z.infer<typeof BoardOrderSchema>;
+
+/** A line of the order with what "Give money back" needs of it (T230). */
+export const OwnerLineSchema = ReceiptLineSchema.extend({
+  id: IdSchema,
+  photo: MediaRefSchema.nullable(),
+  // One of these was the member's free prize, so what the prize takes off is its price.
+  isReward: z.boolean(),
+  // How many came back already, or are promised for later.
+  back: z.number().int().min(0),
+});
+export type OwnerLine = z.infer<typeof OwnerLineSchema>;
 
 // The owner's view of one order: the receipt plus who ordered and every proof.
 export const OwnerOrderSchema = OrderReceiptSchema.extend({
   id: IdSchema,
+  lines: z.array(OwnerLineSchema).min(1),
   // A walk-in the owner made without a mobile number has none (T111).
   customerPhone: z.string().min(1).nullable(),
   customerEmail: z.string().nullable(),
+  // Their picture, so an order opened from a link or the finished list shows the same face as its card (T230).
+  customerAvatar: OwnerAvatarSchema.nullable().default(null),
   isFirstOrder: z.boolean(),
   isMember: z.boolean(),
   proofs: z.array(ProofSchema),
@@ -98,6 +119,21 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   memberId: IdSchema.nullable().default(null),
   // A sale made on a phone without internet (T180): its label, sale time and notes; null for every other.
   offline: OwnerOfflineInfoSchema.nullable().default(null),
+  // T226: every amount that came in or went back, oldest first.
+  payments: z.array(OrderPaymentSchema).default([]),
+  // T230: money of this order somebody still has to send, and the question this person is waiting on, so the
+  // screen goes on after a reload.
+  promises: z.array(MoneyPromiseSchema).default([]),
+  askId: IdSchema.nullable().default(null),
+  // T231: the discount given at the counter. It is part of totals.discount; the rest of that is the prize.
+  given: OrderDiscountSchema.nullable().default(null),
+  // T234, for the printed receipt: who took it at the counter (null when the customer ordered in the app), and the
+  // member's stamps toward the prize as they are now.
+  takenBy: ActorSchema.nullable().default(null),
+  memberStamps: z
+    .object({ have: z.number().int().nonnegative(), goal: z.number().int().positive() })
+    .nullable()
+    .default(null),
 });
 export type OwnerOrder = z.infer<typeof OwnerOrderSchema>;
 
@@ -184,9 +220,15 @@ export const OwnerOrderPayloadSchema = z
     // "Allow anyway": the owner may go over slot caps, daily limits and notice days (never closed days
     // or hours), like Change time (T85, P6).
     override: z.boolean(),
+    // The discount at the counter (T231). Left out by Edit order, which keeps the one the order has.
+    discount: DiscountInputSchema.nullish(),
   })
   .strict();
 export type OwnerOrderPayload = z.infer<typeof OwnerOrderPayloadSchema>;
+
+/** The prices of New order and Edit order: `given` is the part of `discount` that is given at the counter (T231). */
+export const OwnerQuoteSchema = QuoteSchema.extend({ given: CentavosSchema.default(0) });
+export type OwnerQuote = z.infer<typeof OwnerQuoteSchema>;
 
 export const OwnerPaySchema = z
   .object({

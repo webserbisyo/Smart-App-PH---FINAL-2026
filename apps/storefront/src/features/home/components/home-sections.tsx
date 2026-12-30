@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { vocab, words, type Catalog, type EditorSection, type Storefront } from '@smartapp/core';
-import { MembersPill } from '../../shop-info/components/members-pill';
+import { MembersPill } from '@smartapp/ui/compositions/members-pill';
 import { resolveHomeSections } from '../rules';
 import { AnnouncementStrip } from './announcement-strip';
 import { BestSellersRow } from './best-sellers-row';

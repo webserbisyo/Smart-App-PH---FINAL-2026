@@ -540,7 +540,7 @@ function ProductCards({ shop }: { shop: KitShop }) {
       id: 'd',
       title: 'A very long product name that wraps past two lines on a phone card',
       price: '₱12,499',
-      badges: [],
+      badges: [{ tone: 'few' as const, label: 'Only 3 left' }],
       soldOut: false,
       src: null,
     },

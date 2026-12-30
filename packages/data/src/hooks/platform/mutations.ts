@@ -19,6 +19,7 @@ import type {
   UndoApprovalInput,
   VoidPlanPaymentInput,
   SetOfflineSalesInput,
+  SetShopPlanInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 import { putSignedFile, type SentUpload } from '../owner-catalog/mutations';
@@ -85,6 +86,12 @@ export function useSetTestShop() {
 export function useSetOfflineSales() {
   const { platform } = useAdapters();
   return useShopMutation((input: SetOfflineSalesInput) => platform.setOfflineSales(input));
+}
+
+/** Moves a shop to Pro or back to Starter now, with no payment (T225). */
+export function useSetShopPlan() {
+  const { platform } = useAdapters();
+  return useShopMutation((input: SetShopPlanInput) => platform.setShopPlan(input));
 }
 
 export function useTestPlan() {

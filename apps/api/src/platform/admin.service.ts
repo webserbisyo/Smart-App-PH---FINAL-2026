@@ -13,10 +13,13 @@ import {
   founderEmailWords,
   manilaDate,
   metaEventId,
-  planApprovalCoversUntil,
-  planCoversUntil,
+  planApprovalCovers,
   planManualReminderStage,
+  planMove,
+  planNextFromAfter,
+  planPrice,
   planReminderText,
+  PlanTierEnum,
   planWithoutPayment,
   trialEndsFrom,
   type AdminLead,
@@ -26,6 +29,7 @@ import {
   type ExtendDaysInput,
   type NotYetInput,
   type PlanReminderStage,
+  type PlanTier,
   type ConfirmUploadResult,
   type PlatformSetup,
   type PlanPayMethod,
@@ -56,7 +60,8 @@ import { MAX_UPLOAD_BYTES } from '../media/media.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { AdminReader } from './admin-reader.js';
 import { MetaSender } from './meta-sender.js';
-import { PlanReader, day, iso, type PlanBookRow } from './plan-reader.js';
+import { day, iso } from './plan-columns.js';
+import { PlanReader, type PlanBookRow } from './plan-reader.js';
 import { TrackWriter, hashedUserData, type TrackPerson } from './track-writer.js';
 
 // The made-up person on Tracking's test event: a reserved test address that never gets mail.
@@ -75,6 +80,9 @@ const PaymentRowSchema = z.object({
   paid_until_before: TimeSchema.nullable(),
   trial_ends_before: TimeSchema.nullable(),
   paid_until_after: TimeSchema.nullable(),
+  tier: PlanTierEnum,
+  covers_from: TimeSchema.nullable(),
+  tier_before: PlanTierEnum.nullable(),
 });
 
 // Our receipt number, given when money is approved or recorded (T134, audit S5): SA-2026-0001.
@@ -256,16 +264,25 @@ export class AdminService {
       throw new ApiFailure('invalid_input', 400, { amountReason: ['required'] });
     const amount = changed && input.amount !== null ? input.amount : payment.amount;
     const note = changed ? input.amountReason : null;
+    // Paying for Pro while on Starter is what moves the shop up (T225).
+    const moves = payment.tier !== 'starter' && book.tier === 'starter';
     // As of when the owner sent it, so a slow check never adds days (T162, audit M1).
-    const coversUntil = planApprovalCoversUntil(
+    const { from: coversFrom, until: coversUntil } = planApprovalCovers(
       book,
-      payment.months,
-      iso(payment.created_at),
+      moves ? await this.plans.paidParts(shopId) : [],
+      {
+        months: payment.months,
+        sentAt: iso(payment.created_at),
+        coversFrom: day(payment.covers_from),
+        moves,
+      },
       new Date(),
     );
     const receipt = await this.db.tx.execute(sql`
       update public.plan_payments set status = 'approved', amount = ${amount},
-        covers_until = ${coversUntil}::date, decided_at = now(), decided_by = ${this.db.userId}::uuid,
+        covers_from = ${coversFrom}::date, covers_until = ${coversUntil}::date,
+        tier_before = ${moves ? book.tier : null}, decided_at = now(),
+        decided_by = ${this.db.userId}::uuid,
         paid_until_before = ${book.paidUntil}::date, trial_ends_before = ${book.trialEndsAt}::timestamptz,
         paid_until_after = ${coversUntil}::date, receipt_no = ${RECEIPT_NO}
       where id = ${payment.id}::uuid
@@ -274,6 +291,7 @@ export class AdminService {
       .array(z.object({ receipt_no: z.string() }))
       .parse(receipt.rows)[0]?.receipt_no;
     await this.paidUntil(book, coversUntil);
+    if (moves) await this.setTier(book, payment.tier);
     await this.line(shopId, 'admin', 'approved', { paymentId: payment.id, text: note });
     // The owner's waiting events go after the 10 minutes, with the true amount (T118 Q1, Q4).
     const sendAfter = new Date(Date.now() + HOLD_MS).toISOString();
@@ -287,6 +305,7 @@ export class AdminService {
       .parse(moved.rows)
       .map((r) => r.name);
     await this.activity(shopId, 'payment_approved', { amount, note, events });
+    if (moves) await this.activity(shopId, 'moved_to_pro', {});
     await this.audit(shopId, 'payment.approve', payment.id, {
       paidUntil: book.paidUntil,
       trialEndsAt: book.trialEndsAt,
@@ -324,16 +343,25 @@ export class AdminService {
       paidUntil: prev.paidUntil,
       trialEndsAt: prev.trialEndsAt,
     };
+    const moved = payment.tier_before !== null;
+    const days = planApprovalCovers(
+      next,
+      moved ? (await this.plans.paidParts(shopId)).filter((p) => p.tier !== payment.tier) : [],
+      {
+        months: payment.months,
+        sentAt: iso(payment.created_at),
+        coversFrom: day(payment.covers_from),
+        moves: moved,
+      },
+      new Date(),
+    );
     await this.db.tx.execute(sql`
       update public.plan_payments set status = 'pending', amount = ${prev.amount},
-        covers_until = ${planApprovalCoversUntil(next, payment.months, iso(payment.created_at), new Date())}::date,
+        covers_until = ${days.until}::date, covers_from = ${days.from}::date, tier_before = null,
         decided_at = null, decided_by = null, receipt_no = null, paid_until_before = null,
         trial_ends_before = null, paid_until_after = null
       where id = ${payment.id}::uuid`);
-    await this.db.tx.execute(sql`
-      update public.tenants set paid_until = ${next.paidUntil}::date,
-        trial_ends_at = ${next.trialEndsAt}::timestamptz, updated_at = now()
-      where id = ${shopId}::uuid`);
+    await this.takeBack(book, next, payment, payment.tier_before);
     await this.db.tx.execute(sql`
       delete from public.billing_messages
       where tenant_id = ${shopId}::uuid and payment_id = ${payment.id}::uuid and kind = 'approved'`);
@@ -364,14 +392,25 @@ export class AdminService {
     const next = this.withoutPayment(book, payment);
     // Approved before T134 without its dates: nothing safe to take back automatically.
     if (!next) throw new ApiFailure('invalid_transition', 409);
+    // Its unused days already came off a later move to Pro: that payment is voided first (T225).
+    const later = await this.db.tx.execute(sql`
+      select 1 from public.plan_payments
+      where tenant_id = ${shopId}::uuid and status = 'approved' and credit > 0
+        and id <> ${payment.id}::uuid
+        and created_at > ${iso(payment.created_at)}::timestamptz limit 1`);
+    if (later.rows.length > 0) throw new ApiFailure('plan_void_newer', 409);
     await this.db.tx.execute(sql`
       update public.plan_payments set status = 'voided', void_reason = ${input.reason}, voided_at = now(),
         voided_by = ${this.db.userId}::uuid
       where id = ${payment.id}::uuid`);
-    await this.db.tx.execute(sql`
-      update public.tenants set paid_until = ${next.paidUntil}::date,
-        trial_ends_at = ${next.trialEndsAt}::timestamptz, updated_at = now()
-      where id = ${shopId}::uuid`);
+    // The move goes back too, unless the shop paid for Pro again since.
+    const proAgain = await this.db.tx.execute(sql`
+      select 1 from public.plan_payments
+      where tenant_id = ${shopId}::uuid and status = 'approved' and tier <> 'starter' limit 1`);
+    const back = proAgain.rows.length > 0 ? null : payment.tier_before;
+    await this.takeBack(book, next, payment, back);
+    if (back && book.tier !== back)
+      await this.activity(shopId, 'back_to_starter', { reason: 'payment_voided' });
     await this.db.tx.execute(sql`
       update public.track_events set status = 'skipped', problem = 'voided', client_ip = null, client_ua = null
       where plan_payment_id = ${payment.id}::uuid and status in ('waiting', 'queued', 'failed')`);
@@ -460,14 +499,30 @@ export class AdminService {
       select exists (select 1 from public.plan_payments
         where tenant_id = ${shopId}::uuid and status = 'approved') as any`);
     const first = !z.array(z.object({ any: z.boolean() })).parse(approved.rows)[0]?.any;
-    const coversUntil = planCoversUntil(book.paidUntil, input.months, new Date(), book.trialEndsAt);
+    const now = new Date();
+    const moves = input.move === true;
+    if (moves && book.tier !== 'starter') throw new ApiFailure('plan_changed', 409);
+    // A move waits for no other money, and other money waits for a move: both count the same unused days (T225).
+    if (await this.waitingFor(shopId, moves ? 'any' : 'move', book))
+      throw new ApiFailure('plan_payment_waiting', 409);
+    const parts = moves ? await this.plans.paidParts(shopId) : [];
+    const setup = moves ? await this.plans.setup() : null;
+    const move = setup ? planMove(book.plan, parts, setup.sixMonthBonus, now) : null;
+    const { from: coversFrom, until: coversUntil } = planApprovalCovers(
+      book,
+      parts,
+      { months: input.months, sentAt: now, coversFrom: null, moves },
+      now,
+    );
+    const tier: PlanTier = move?.tier ?? book.payFor;
     const paymentId = randomUUID();
     const receipt = await this.db.tx.execute(sql`
       insert into public.plan_payments (id, tenant_id, months, amount, method, reference, status,
-        covers_until, recorded_by, decided_at, decided_by, paid_until_before, trial_ends_before,
-        paid_until_after, receipt_no)
+        covers_from, covers_until, tier, credit, tier_before, recorded_by, decided_at, decided_by,
+        paid_until_before, trial_ends_before, paid_until_after, receipt_no)
       values (${paymentId}::uuid, ${shopId}::uuid, ${input.months}, ${input.amount}, ${input.method},
-        ${input.reference}, 'approved', ${coversUntil}::date, ${this.db.userId}::uuid, now(),
+        ${input.reference}, 'approved', ${coversFrom}::date, ${coversUntil}::date, ${tier},
+        ${move?.credit ?? 0}, ${moves ? book.tier : null}, ${this.db.userId}::uuid, now(),
         ${this.db.userId}::uuid, ${book.paidUntil}::date, ${book.trialEndsAt}::timestamptz,
         ${coversUntil}::date, ${RECEIPT_NO})
       returning receipt_no`);
@@ -475,6 +530,7 @@ export class AdminService {
       .array(z.object({ receipt_no: z.string() }))
       .parse(receipt.rows)[0]?.receipt_no;
     await this.paidUntil(book, coversUntil);
+    if (moves) await this.setTier(book, tier);
     await this.line(shopId, 'admin', 'approved', { paymentId, text: input.note });
     const person = await this.ownerPerson(shopId, book.city);
     const events: TrackEventName[] = first ? ['Subscribe', 'Purchase'] : ['Purchase'];
@@ -498,6 +554,7 @@ export class AdminService {
       note: input.note,
       events,
     });
+    if (moves) await this.activity(shopId, 'moved_to_pro', {});
     await this.audit(shopId, 'payment.record', paymentId, { amount: input.amount });
     this.email.platformAlert(
       shopId,
@@ -520,7 +577,8 @@ export class AdminService {
     // Locked: two taps at once each add their days, one after the other (audit F7b).
     const book = await this.plans.book(input.shopId, true);
     if (book.stage !== 'live') throw new ApiFailure('invalid_transition', 409);
-    const next = extendPlan(book, input.days, new Date());
+    const now = new Date();
+    const next = extendPlan(book, input.days, now);
     // A shop closing at the end of its paid days keeps the extra days, then closes (audit S4).
     await this.db.tx.execute(sql`
       update public.tenants set trial_ends_at = ${next.trialEndsAt}::timestamptz,
@@ -528,6 +586,7 @@ export class AdminService {
         closes_on = case when closes_on is null then null
           else coalesce(${next.paidUntil}::date, (${next.trialEndsAt}::timestamptz at time zone 'Asia/Manila')::date)
         end,
+        next_tier_from = ${planNextFromAfter(book.plan, next, 'extra', now)}::date,
         updated_at = now()
       where id = ${input.shopId}::uuid`);
     await this.line(input.shopId, 'admin', 'extra_days', { days: input.days });
@@ -538,6 +597,39 @@ export class AdminService {
     });
     await this.storefrontChanged(input.shopId);
     return this.reader.detail(input.shopId, false);
+  }
+
+  /**
+   * Moves a shop to Pro or back to Starter now, without a payment (T225): for a pilot shop, or a shop that paid
+   * further ahead than a move can use. Its paid days stay as they are.
+   */
+  async setPlan(shopId: string, tier: 'starter' | 'pro'): Promise<AdminShopDetail> {
+    const book = await this.plans.book(shopId, true);
+    if (book.stage === 'closed') throw new ApiFailure('invalid_transition', 409);
+    if (await this.plans.waiting(shopId)) throw new ApiFailure('plan_payment_waiting', 409);
+    // Pro for a shop that planned to leave calls the plan off.
+    if (book.tier !== tier || (tier === 'pro' && book.next)) {
+      await this.setTier(book, tier);
+      await this.activity(
+        shopId,
+        tier === 'starter' ? 'back_to_starter' : book.next ? 'kept_pro' : 'moved_to_pro',
+        {},
+      );
+      await this.audit(shopId, 'shop.plan', shopId, { from: book.tier, to: tier });
+    }
+    return this.reader.detail(shopId, false);
+  }
+
+  /** The nightly tidy-up of one planned move whose day came (T225). The plan already counted from that day. */
+  async applyNext(shopId: string, now: Date): Promise<void> {
+    const moved = await this.db.tx.execute(sql`
+      update public.tenants set plan_tier = next_tier, next_tier = null, next_tier_from = null,
+        updated_at = now()
+      where id = ${shopId}::uuid and next_tier_from <= ${manilaDate(now)}::date
+      returning id`);
+    if (moved.rows.length === 0) return;
+    await this.activity(shopId, 'back_to_starter', {}, 'system');
+    await this.audit(shopId, 'shop.plan_auto', shopId, { to: 'starter' });
   }
 
   /** A reminder by hand: the same email the daily job sends, for where the plan stands today. */
@@ -996,7 +1088,7 @@ export class AdminService {
   private async payment(shopId: string, paymentId: string) {
     const result = await this.db.tx.execute(sql`
       select id, status, months, amount, created_at, receipt_no, paid_until_before, trial_ends_before,
-        paid_until_after
+        paid_until_after, tier, covers_from, tier_before
       from public.plan_payments
       where id = ${paymentId}::uuid and tenant_id = ${shopId}::uuid
       for update`);
@@ -1016,6 +1108,45 @@ export class AdminService {
       where id = ${book.id}::uuid`);
     if (book.closesOn !== null && book.stage !== 'closed')
       await this.activity(book.id, 'close_cancelled', {}, 'system');
+  }
+
+  /** Puts a shop on a plan now. Its first Pro day fixes the Pro price it keeps; a planned move is over. */
+  private async setTier(book: PlanBookRow, tier: PlanTier): Promise<void> {
+    const proPrice = tier === 'pro' ? planPrice(book.plan, 'pro') : book.plan.proPriceMonthly;
+    await this.db.tx.execute(sql`
+      update public.tenants set plan_tier = ${tier}, pro_price_monthly = ${proPrice}, next_tier = null,
+        next_tier_from = null, updated_at = now()
+      where id = ${book.id}::uuid`);
+  }
+
+  /** Undo and Void: the dates without the payment, the plan before it (null keeps the plan), and a planned move. */
+  private async takeBack(
+    book: PlanBookRow,
+    dates: { paidUntil: string | null; trialEndsAt: string | null },
+    payment: { tier: PlanTier },
+    tier: PlanTier | null,
+  ): Promise<void> {
+    await this.db.tx.execute(sql`
+      update public.tenants set paid_until = ${dates.paidUntil}::date,
+        trial_ends_at = ${dates.trialEndsAt}::timestamptz,
+        next_tier_from = ${planNextFromAfter(book.plan, dates, payment.tier === 'starter' ? 'starter' : 'pro', new Date())}::date,
+        updated_at = now()
+      where id = ${book.id}::uuid`);
+    if (tier) await this.setTier(book, tier);
+  }
+
+  /** True when a payment is waiting: any, or one that moves the plan. */
+  private async waitingFor(
+    shopId: string,
+    what: 'any' | 'move',
+    book: PlanBookRow,
+  ): Promise<boolean> {
+    const result = await this.db.tx.execute(sql`
+      select tier from public.plan_payments
+      where tenant_id = ${shopId}::uuid and status = 'pending' limit 1`);
+    const row = z.array(z.object({ tier: PlanTierEnum })).parse(result.rows)[0];
+    if (!row) return false;
+    return what === 'any' || (row.tier !== 'starter' && book.tier === 'starter');
   }
 
   /** The plan without this payment's days, or null for an approval made before T134 (no dates kept). */
