@@ -26,7 +26,8 @@ export function TeamGrid({ rows, data }: { rows: readonly SellerRow[]; data: Sal
         </h2>
         <p className="text-xs text-muted-foreground">{W.dayLine}</p>
       </div>
-      <Scroller orientation="horizontal" hideScrollbar>
+      {/* relative: the words only a screen reader hears stay inside, or a phone scrolls sideways. */}
+      <Scroller orientation="horizontal" hideScrollbar className="relative">
         <table className="w-full min-w-max border-separate border-spacing-1">
           <thead>
             <tr>
