@@ -189,7 +189,8 @@ function Vouchers() {
             onClick={() => setDraft(newVoucher())}
           >
             <PlusIcon aria-hidden="true" />
-            {W.add}
+            {/* A small tablet has no room for five tabs and the words. */}
+            <span className="md:max-lg:sr-only">{W.add}</span>
           </Button>
         }
       />
