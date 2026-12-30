@@ -36,6 +36,7 @@ import {
 } from '../db/generated/schema.js';
 import { costNow } from '../orders/line-cost.js';
 import { OrderBook } from '../orders/order-book.js';
+import { OrderDiscounts } from '../orders/order-discounts.js';
 import { OrderMoney } from '../orders/order-money.js';
 import { OrderSteps } from '../orders/order-steps.service.js';
 import { ShopReader } from '../public/shop-reader.js';
@@ -111,6 +112,7 @@ export class OfflineSalesService {
     @Inject(OrderMoney) private readonly money: OrderMoney,
     @Inject(Actors) private readonly actors: Actors,
     @Inject(StockCounts) private readonly stock: StockCounts,
+    @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
   ) {}
 
   async upload(
@@ -149,7 +151,8 @@ export class OfflineSalesService {
     const flags = new Set<OfflineFlag>();
 
     // Prices: the phone's, kept as sold. A tag we never signed, or totals that don't add up, is noted.
-    const priced = offlineTotals(sale.payload.lines, sale.prices);
+    const given = sale.payload.discount ?? null;
+    const priced = offlineTotals(sale.payload.lines, sale.prices, given);
     if (!priced.ok) throw new ApiFailure('invalid_input', 422);
     for (const p of priced.used) {
       if (!this.signer.verify(shopId, sale.packId, p.ref, p.price, p.tag)) {
@@ -253,6 +256,9 @@ export class OfflineSalesService {
       at: placed,
       ...(await this.actors.onOrder()),
     });
+    // Given at the counter (T248), when the phone's copy said the shop is on Pro. The customer paid the smaller price, so
+    // it is never refused now: not when the plan ended since, nor when the card was used elsewhere (Activity says so).
+    if (given) await this.discounts.give(order.id, { input: given }, totals.discount, placed);
     await this.money.taken({
       orderId: order.id,
       method: 'cash',
@@ -337,7 +343,10 @@ export class OfflineSalesService {
     return OFFLINE_FLAGS.filter((f) => values.includes(f));
   }
 
-  /** v1 sells walk-ins paid in full in cash, handed over, with no prize (decision 1A). */
+  /**
+   * v1 sells walk-ins paid in full in cash, handed over, with no prize or voucher (decision 1A). A discount may be on it
+   * (T248), but none that needed a yes: only the owner's own login sells offline, and nobody can answer there.
+   */
   private mustBeV1Sale(sale: OfflineSaleUpload): void {
     const p = sale.payload;
     const ok =
@@ -347,7 +356,8 @@ export class OfflineSalesService {
       p.paymentMethod === 'cash' &&
       p.paymentAccountId === null &&
       !p.useReward &&
-      !p.discount &&
+      !p.voucherCode &&
+      (p.discount?.kind !== 'pesos' || p.discount.askId === null) &&
       sale.pay.kind === 'paid';
     if (!ok) throw new ApiFailure('invalid_input', 422);
   }

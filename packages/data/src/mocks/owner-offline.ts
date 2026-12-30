@@ -14,6 +14,7 @@ import {
   type OfflineMember,
   type OfflineFlag,
   type OwnerOfflineInfo,
+  type PlanTier,
   type OwnerOrderCreated,
   type PublicShop,
 } from '@smartapp/core';
@@ -26,6 +27,7 @@ interface MockOfflineDeps {
   now: () => Date;
   shopOf: (slug: string) => Promise<PublicShop>;
   membersOf: (slug: string) => Promise<OfflineMember[]>;
+  tier: (slug: string) => Promise<PlanTier>;
   createOrder: (slug: string, input: CreateOwnerOrderInput) => Promise<OwnerOrderCreated>;
   /** Marks the sample order as sold offline, so the order panel shows its label and notes. */
   markOffline: (slug: string, orderId: string, info: OwnerOfflineInfo) => Promise<void>;
@@ -162,6 +164,7 @@ export function createMockOwnerOffline(deps: MockOfflineDeps): OwnerOfflineAdapt
         members: await deps.membersOf(slug),
         caps: { ...OFFLINE_CAPS },
         planPaused: false,
+        pro: (await deps.tier(slug)) === 'pro',
       };
     },
     sendOfflineSale: async ({ slug, sale }) => {

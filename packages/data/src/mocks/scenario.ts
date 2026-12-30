@@ -88,6 +88,7 @@ const MOCK_VALUES = [
   'pro-ask',
   'pro-ask-no',
   'pro-ask-quiet',
+  'pro-offline',
   'storage-full',
   'export-fail',
   'stage-setting-up',
@@ -181,6 +182,11 @@ export function parseMockScenario(params: URLSearchParams): UrlScenario {
     case 'pro-ask-quiet':
       out.scenario.plan = 'pro';
       out.scenario.ask = ASKS[match];
+      break;
+    // Sells without internet, on Pro: a discount can be given (T248).
+    case 'pro-offline':
+      out.scenario.plan = 'pro';
+      out.scenario.offlineSales = true;
       break;
     case 'storage-full':
       out.scenario.storage = 'full';

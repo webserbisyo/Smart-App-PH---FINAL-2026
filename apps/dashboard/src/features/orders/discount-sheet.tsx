@@ -64,6 +64,8 @@ export interface DiscountSheetProps {
   onTake: (discount: DiscountInput) => void | Promise<void>;
   // A sale can have a voucher instead (T241); an order that is made already can't.
   onVoucher?: ((code: string) => void) | undefined;
+  // The sale is made without internet (T248): the phone works the discount out by itself.
+  offline?: boolean;
 }
 
 /**
@@ -102,8 +104,9 @@ function DiscountBody({
   onAsking,
   onTake,
   onVoucher,
+  offline = false,
 }: DiscountSheetProps) {
-  const online = useOnlineStatus();
+  const online = useOnlineStatus() || offline;
   const askForYes = useAskForYes();
   const take = useAsyncAction();
   const cards = TAKES_CARDS[useShopKind()];

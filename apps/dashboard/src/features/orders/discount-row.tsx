@@ -246,6 +246,45 @@ export function SaleDiscountRow({
   );
 }
 
+/**
+ * The same on a sale made without internet (T248): cards and pesos off, worked out on the phone. A voucher and a yes need
+ * the server.
+ */
+export function OfflineDiscountRow({
+  discount,
+  onChange,
+  items,
+  off,
+  sale,
+}: {
+  discount: DiscountInput | null;
+  onChange: (discount: DiscountInput | null) => void;
+  items: number;
+  off: number;
+  sale: OwnerOrderPayload;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (discount)
+    return (
+      <OnRow look={lookOfInput(discount, null)} amount={off} onRemove={() => onChange(null)} />
+    );
+  return (
+    <>
+      <AddButton disabled={items === 0} onClick={() => setOpen(true)} />
+      <DiscountSheet
+        offline
+        open={open}
+        onClose={() => setOpen(false)}
+        cost={{ items, fee: 0 }}
+        target={{ sale }}
+        asking={null}
+        onAsking={() => undefined}
+        onTake={onChange}
+      />
+    </>
+  );
+}
+
 /** Whether a sale has to wait: nobody answered yet, or there is a yes nobody used. */
 export function useDiscountWaits(asking: AskingDiscount | null): boolean {
   const status = useAsk(asking?.askId ?? null).data?.status;

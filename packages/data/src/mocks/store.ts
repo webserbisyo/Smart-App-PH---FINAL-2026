@@ -4210,6 +4210,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           code: m.memberCode,
         })),
       ),
+    tier: (slug) => settingsMock.tierNow(slug),
     createOrder: (slug, input) => ownerOrders.createOwnerOrder({ slug, input }),
     markOffline: (slug, orderId, info) =>
       run('orders', () => {

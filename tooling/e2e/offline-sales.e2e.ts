@@ -20,8 +20,8 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/${name}-${width}.png`, fullPage: false });
 }
 
-async function enterSample(page: Page): Promise<void> {
-  await page.goto(`${BASE}/?mock=offline-sales`, { waitUntil: 'networkidle' });
+async function enterSample(page: Page, mock = 'offline-sales'): Promise<void> {
+  await page.goto(`${BASE}/?mock=${mock}`, { waitUntil: 'networkidle' });
   if (new URL(page.url()).pathname.startsWith('/login')) {
     await page.getByText('Look around with sample data').click();
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
@@ -34,6 +34,26 @@ async function addFirstItem(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Add / }).first().click();
   const sheetAdd = page.getByRole('button', { name: /^Add · / });
   if (await sheetAdd.isVisible().catch(() => false)) await sheetAdd.click();
+}
+
+/**
+ * The app's files are kept, so it opens with no signal: ask the worker once more and wait for its answer (it skips files
+ * already saved), so the whole shell is there before the signal goes.
+ */
+async function keepShell(page: Page): Promise<void> {
+  const saved = await page.evaluate(
+    () =>
+      new Promise<unknown>((resolve) => {
+        navigator.serviceWorker.addEventListener('message', (e: MessageEvent<unknown>) => {
+          const data = e.data;
+          if (typeof data === 'object' && data !== null && 'ok' in data) resolve(data.ok);
+        });
+        void navigator.serviceWorker.ready.then((r) =>
+          r.active?.postMessage({ type: 'smartapp:offline-shell-on' }),
+        );
+      }),
+  );
+  expect(saved).toBe(true);
 }
 
 async function sellOne(page: Page): Promise<string> {
@@ -75,21 +95,7 @@ for (const size of SIZES) {
       await expect(page.getByTestId('offline-armed')).toContainText('This phone sells offline as');
       await expect(page.getByTestId('offline-device')).toHaveCount(1);
       await shot(page, 'e8-2-armed');
-      // The app's files are kept, so it opens with no signal: ask the worker once more and wait for its
-      // answer (it skips files already saved), so the whole shell is there before the signal goes.
-      const saved = await page.evaluate(
-        () =>
-          new Promise<unknown>((resolve) => {
-            navigator.serviceWorker.addEventListener('message', (e: MessageEvent<unknown>) => {
-              const data = e.data;
-              if (typeof data === 'object' && data !== null && 'ok' in data) resolve(data.ok);
-            });
-            void navigator.serviceWorker.ready.then((r) =>
-              r.active?.postMessage({ type: 'smartapp:offline-shell-on' }),
-            );
-          }),
-      );
-      expect(saved).toBe(true);
+      await keepShell(page);
       // T190: the menu photos are loaded once while online, so they show with no signal.
       await expect
         .poll(
@@ -165,6 +171,58 @@ for (const size of SIZES) {
       await expect(page.getByTestId('offline-info')).toContainText('Sold without internet');
       await shot(page, 'e8-8-order-panel');
       expect(pageErrors).toEqual([]);
+    });
+
+    // T248: the phone works a senior discount out by itself, and the order carries it once it is sent.
+    test('gives a senior discount with no signal on Pro', async ({ page, context }) => {
+      const problems: string[] = [];
+      page.on('pageerror', (e) => problems.push(e.message));
+      await enterSample(page, 'pro-offline');
+      await page.goto(`${BASE}/settings/devices?mock=pro-offline`, { waitUntil: 'networkidle' });
+      await page.getByLabel('Phone name').fill('Counter phone');
+      const arm = page.getByRole('button', { name: 'Sell offline on this phone' });
+      await expect(arm).toBeEnabled();
+      await arm.click();
+      await expect(page.getByTestId('offline-armed')).toContainText('This phone sells offline as');
+
+      await keepShell(page);
+      await context.setOffline(true);
+      await page.goto(`${BASE}/orders/new`, { waitUntil: 'load' });
+      await expect(page.getByTestId('offline-sale')).toBeVisible();
+      await addFirstItem(page);
+      const next = page.getByRole('button', { name: 'Next', exact: true });
+      if (await next.isVisible().catch(() => false)) await next.click();
+      await page
+        .getByRole('button', { name: /^Charge / })
+        .last()
+        .click();
+
+      await page.getByRole('button', { name: 'Add a discount' }).click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByRole('button', { name: 'Voucher' })).toHaveCount(0);
+      await sheet.getByLabel('Senior card number').fill('1234-5678');
+      await sheet.getByLabel('Name on the card').fill('Remedios Cruz');
+      await shot(page, 't248-1-card');
+      await sheet.getByRole('button', { name: /^Take / }).click();
+      await expect(page.getByRole('button', { name: 'Take the discount off' })).toBeVisible();
+      await shot(page, 't248-2-charge');
+      await page.getByRole('button', { name: /^Save sale · / }).click();
+      const saved = page.getByTestId('offline-saved');
+      await expect(saved).toBeVisible();
+      await expect(page.getByText('Senior discount')).toBeVisible();
+      await shot(page, 't248-3-saved');
+
+      // Back online: the order has the smaller total and the discount that made it.
+      await page.getByTestId('offline-chip').click();
+      await expect(page.getByTestId('offline-sale-row')).toHaveCount(1);
+      await context.setOffline(false);
+      const sent = page.getByText(/^Sent as order /);
+      await expect(sent).toHaveCount(1, { timeout: 60_000 });
+      await sent.click();
+      await expect(page.getByTestId('offline-info')).toBeVisible();
+      await expect(page.getByText(/^Remedios Cruz/)).toBeVisible();
+      await shot(page, 't248-4-order');
+      expect(problems).toEqual([]);
     });
   });
 }

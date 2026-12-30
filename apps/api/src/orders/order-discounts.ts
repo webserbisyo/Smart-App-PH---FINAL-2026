@@ -181,8 +181,16 @@ export class OrderDiscounts {
     return { input, sum: discountSum(input, ask.basketTotal) };
   }
 
-  /** Writes a checked discount on its order, with its cards, and uses up its yes. */
-  async give(orderId: string, { input }: NewDiscount, amount: number): Promise<void> {
+  /**
+   * Writes a checked discount on its order, with its cards, and uses up its yes. `at`: when it was given, for a sale
+   * made without internet (T248).
+   */
+  async give(
+    orderId: string,
+    { input }: Pick<NewDiscount, 'input'>,
+    amount: number,
+    at?: string,
+  ): Promise<void> {
     if (amount <= 0) return;
     const shopId = this.db.shopId;
     const askId = input.kind === 'pesos' ? input.askId : null;
@@ -200,6 +208,7 @@ export class OrderDiscounts {
         kind: input.kind,
         amount,
         staffId: await this.me(),
+        ...(at === undefined ? {} : { at }),
         ...(input.kind === 'cards'
           ? { percent: CARD_DISCOUNT_PERCENT, people: input.people }
           : { why: input.why, askId }),
