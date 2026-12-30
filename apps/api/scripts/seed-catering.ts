@@ -185,6 +185,8 @@ async function build(): Promise<void> {
   await ok(
     owner.post('/signup/shop').send({
       leadId: null,
+      // A code login must pick a password here (T135). Random: the founder signs in with an email code.
+      password: `${randomBytes(18).toString('base64url')}Aa1!`,
       shop: {
         shopName: SHOP.name,
         kind: 'food',
