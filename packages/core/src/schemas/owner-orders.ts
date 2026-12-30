@@ -4,7 +4,6 @@ import { ActorSchema, OrderPaymentSchema } from './activity.js';
 import { BasketLineSchema, NOTE_MAX } from './basket.js';
 import {
   ChatLockEnum,
-  LoyaltyUnitEnum,
   OrderSourceEnum,
   OrderStatusEnum,
   OrderTypeEnum,
@@ -16,6 +15,7 @@ import { OwnerAvatarSchema } from './owner-avatar.js';
 import { OwnerOfflineInfoSchema } from './offline-flags.js';
 import {
   DeliveryDetailsSchema,
+  MemberStampsSchema,
   OrderMessageSchema,
   OrderReceiptSchema,
   ProofSchema,
@@ -25,13 +25,6 @@ import {
 import { DiscountInputSchema, OrderDiscountSchema } from './discounts.js';
 import { MoneyPromiseSchema } from './returns.js';
 
-// How far a member is: stamps toward the prize, or the points they have (T240, with what a first prize needs).
-export const MemberStampsSchema = z.object({
-  have: z.number().int().nonnegative(),
-  goal: z.number().int().positive(),
-  unit: LoyaltyUnitEnum.optional(),
-});
-export type MemberStamps = z.infer<typeof MemberStampsSchema>;
 
 // One line on the kitchen / packing ticket (up to 8 on the card).
 export const TicketLineSchema = z.object({

@@ -26,6 +26,7 @@ import { platformOf, type PushSubscriptionInput } from '../push/push-endpoints.j
 import { PushOutbox } from '../push/push-outbox.service.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { ShopReader } from './shop-reader.js';
+import { ReceiptService } from '../settings/receipt.service.js';
 
 // A payment photo is taken while the order waits for its money, and only in its first week (phases-4-6).
 const PROOF_DAYS = 7;
@@ -48,10 +49,16 @@ export class ReceiptsService {
     @Inject(PushSubscriptions) private readonly subscriptions: PushSubscriptions,
     @Inject(EmailOutbox) private readonly emails: EmailOutbox,
     @Inject(MemberAccounts) private readonly accounts: MemberAccounts,
+    @Inject(ReceiptService) private readonly paper: ReceiptService,
   ) {}
 
+  /**
+   * The customer's receipt carries the shop's own receipt look and the member's card (T256), so the slip on the phone
+   * is the paper the shop prints.
+   */
   async getOrder(slug: string, token: string): Promise<OrderReceipt> {
-    return (await this.order(slug, token)).receipt;
+    const view = await this.order(slug, token);
+    return { ...view.receipt, paper: await this.paper.get(), memberStamps: view.memberStamps };
   }
 
   /** The guest orders this phone kept and, for a signed-in member, their own orders (newest first). */

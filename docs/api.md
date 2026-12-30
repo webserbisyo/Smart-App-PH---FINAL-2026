@@ -436,9 +436,9 @@ Any days of the last year, at most 92 at once. `sales:view` (owner, manager); a 
 
 Codes: `plan_needed`, `not_allowed`, `not_found`, `invalid_input`, `support_locked`.
 
-## Receipt (Pro, T234)
+## Receipt (T234, every plan since T256)
 
-The shop's own printed receipt. A shop on Starter gets `plan_needed`. The printer itself is not here: it belongs to the device.
+The shop's own printed receipt, on Starter and Pro. The customer's receipt link carries the same look (`OrderReceipt.look`, T256), so the slip on the phone matches the paper. The printer itself is not here: it belongs to the device.
 
 | Method        | HTTP                 | Input → Output                                                                                                                                                                                                                                                                   |
 | ------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

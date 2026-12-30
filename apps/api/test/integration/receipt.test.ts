@@ -118,17 +118,17 @@ describe('the shop’s receipt (T234)', () => {
     expect((await read(shop.agent)).look).toEqual(RECEIPT_START);
   });
 
-  it('one shop’s receipt never changes another’s, and Starter is told it needs Pro', async () => {
+  it('one shop’s receipt never changes another’s, and Starter has its own receipt too (T256)', async () => {
     const a = await pro('receipt-a');
     const b = await pro('receipt-b');
     await a.agent.put('/owner/receipt').send(LOOK).expect(200);
     expect((await read(b.agent)).look).toEqual(RECEIPT_START);
 
     const starter = await liveShop(app, 'receipt-starter');
-    expect((await starter.agent.get('/owner/receipt').expect(403)).body.code).toBe('plan_needed');
-    expect((await starter.agent.put('/owner/receipt').send(LOOK).expect(403)).body.code).toBe(
-      'plan_needed',
-    );
+    expect((await read(starter.agent)).look).toEqual(RECEIPT_START);
+    await starter.agent.put('/owner/receipt').send(LOOK).expect(200);
+    expect((await read(starter.agent)).look).toEqual(LOOK);
+    expect((await read(a.agent)).look).toEqual(LOOK);
   });
 
   it('an order says who took it, for “Served by”', async () => {

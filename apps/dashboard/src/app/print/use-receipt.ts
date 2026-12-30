@@ -15,7 +15,6 @@ import {
 import { env } from '../env.js';
 import { storefrontUrl } from '../shop-link.js';
 import { useShop } from '../shop.js';
-import { useIsPro } from '../use-is-pro.js';
 import { orderNoLabel } from '../orders/order-ticket-label.js';
 import type { PrintDoc } from './print-doc.js';
 import { claimAutoPrint, printDirect } from './printer.js';
@@ -43,8 +42,7 @@ export function useReceiptPaper(
   look?: ReceiptLook,
 ): { doc: PrintDoc | null; settings: ReceiptSettings | undefined } {
   const shop = useReceiptShop();
-  const { pro } = useIsPro();
-  const { data } = useReceiptSettings({ enabled: pro });
+  const { data } = useReceiptSettings();
   const doc = React.useMemo(
     () =>
       order && data

@@ -41,7 +41,7 @@ import { printDirect, rollOf } from '@/app/print/printer';
 import { PrinterSetup } from '@/app/print/printer-setup';
 import { receiptDoc } from '@/app/print/receipt-doc';
 import { useReceiptShop } from '@/app/print/use-receipt';
-import { ProOnly } from '@/app/pro/pro-only';
+import { useIsPro } from '@/app/use-is-pro';
 import { useShop } from '@/app/shop';
 import { sampleReceipt } from '../sample-receipt.js';
 import {
@@ -63,16 +63,8 @@ const QR_ICON: Readonly<Record<ReceiptQr, React.ReactNode>> = {
   none: <XIcon aria-hidden="true" className="size-6" />,
 };
 
-/** Settings › Receipt (T234), a part of Pro: every switch changes the paper beside it at once. */
+/** Settings › Receipt (T234), on every plan since T256: every switch changes the paper beside it at once. */
 export function ReceiptSettingsScreen() {
-  return (
-    <ProOnly waiting={<SettingsSkeleton />}>
-      <Loaded />
-    </ProOnly>
-  );
-}
-
-function Loaded() {
   const query = useReceiptSettings();
   if (query.isPending) return <SettingsSkeleton />;
   if (query.isError)
@@ -100,6 +92,8 @@ function ReceiptForm({ settings }: { settings: ReceiptSettings }) {
   const save = useSaveReceipt();
   const section = useSectionSave(W.title);
   const set = (patch: Partial<ReceiptLook>) => setDraft((d) => ({ ...d, ...patch }));
+  // Served by names a staff member: only Pro has staff, so Starter does not see the switch (T256).
+  const { pro } = useIsPro();
 
   const sample = React.useMemo(() => sampleReceipt(items ?? [], goal, unit), [items, goal, unit]);
   const doc = React.useMemo(
@@ -140,13 +134,15 @@ function ReceiptForm({ settings }: { settings: ReceiptSettings }) {
           disabled={settings.address === null}
           onCheckedChange={(address) => set({ address })}
         />
-        <SwitchRow
-          id="r-served"
-          icon={<UserIcon />}
-          label={W.show.served}
-          checked={draft.served}
-          onCheckedChange={(served) => set({ served })}
-        />
+        {pro ? (
+          <SwitchRow
+            id="r-served"
+            icon={<UserIcon />}
+            label={W.show.served}
+            checked={draft.served}
+            onCheckedChange={(served) => set({ served })}
+          />
+        ) : null}
         <SwitchRow
           id="r-stamps"
           icon={points ? <CoinsIcon /> : <StampIcon />}

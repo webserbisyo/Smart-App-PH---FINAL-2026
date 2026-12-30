@@ -1,4 +1,2 @@
-/** "#012": the order number as the owner and customer see it. */
-export function orderNoLabel(orderNo: number): string {
-  return `#${String(orderNo).padStart(3, '0')}`;
-}
+// "#012": moved to core with the shop's receipt (T256).
+export { orderNoLabel } from '@smartapp/core/rules/receipt-paper';

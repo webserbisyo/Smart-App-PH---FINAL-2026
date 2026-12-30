@@ -11,11 +11,19 @@ import { ReceiptsController } from './receipts.controller.js';
 import { ReceiptsService } from './receipts.service.js';
 import { StorefrontController } from './storefront.controller.js';
 import { StorefrontService } from './storefront.service.js';
+import { ReceiptService } from '../settings/receipt.service.js';
 
 /** The storefront's public routes (`/s/:slug/...`, launch phase 5). */
 @Module({
   imports: [OrdersModule, EditorModule, MediaModule],
   controllers: [StorefrontController, ReceiptsController, MapsController, MembersController],
-  providers: [StorefrontService, ReceiptsService, MapsService, MembersService, MemberDetails],
+  providers: [
+    StorefrontService,
+    ReceiptsService,
+    MapsService,
+    MembersService,
+    MemberDetails,
+    ReceiptService,
+  ],
 })
 export class PublicModule {}

@@ -10,6 +10,7 @@ import {
   OrderRowSchema,
   OwnerItemSchema,
   PaymentSchema,
+  RECEIPT_START,
   type OrderPayload,
 } from '@smartapp/core';
 import { Db } from '../../src/db/db.service.js';
@@ -157,6 +158,9 @@ describe('receipts (phase 5)', () => {
     expect(receipt.totals.total).toBe(15000);
     expect(receipt.status).toBe('placed');
     expect(receipt.pickupCode).toMatch(/^[2-9A-HJKMNP-Z]{4}$/);
+    // T256: the shop's own receipt look comes with it (the start look until the owner changes it).
+    expect(receipt.paper?.look).toEqual(RECEIPT_START);
+    expect(receipt.memberStamps).toBeNull();
 
     await guest.get(`/s/${other.slug}/o/${placed.token}`).expect(404);
     await guest.get(`/s/${shop.slug}/o/not-a-real-token-at-all`).expect(404);
