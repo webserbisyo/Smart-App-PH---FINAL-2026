@@ -2277,6 +2277,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"voucher_uses": {
+                  Row: {
+                    "amount": number,"at": string,"order_id": string,"tenant_id": string,"undone_at": string | null,"voucher_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"at"?: string,"order_id": string,"tenant_id": string,"undone_at"?: string | null,"voucher_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"at"?: string,"order_id"?: string,"tenant_id"?: string,"undone_at"?: string | null,"voucher_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "voucher_uses_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "voucher_uses_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "voucher_uses_tenant_id_voucher_id_fkey"
+      columns: ["tenant_id","voucher_id"]
+isOneToOne: false
+      referencedRelation: "vouchers"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"vouchers": {
+                  Row: {
+                    "amount": number | null,"code": string,"created_at": string,"each_max": number | null,"id": string,"item_id": string | null,"kind": string,"last_day": string | null,"min_order": number,"most": number | null,"off_at": string | null,"percent": number | null,"removed_at": string | null,"tenant_id": string,"title": string,"total_max": number | null,"variant_id": string | null,"who": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount"?: number | null,"code": string,"created_at"?: string,"each_max"?: number | null,"id"?: string,"item_id"?: string | null,"kind": string,"last_day"?: string | null,"min_order"?: number,"most"?: number | null,"off_at"?: string | null,"percent"?: number | null,"removed_at"?: string | null,"tenant_id": string,"title": string,"total_max"?: number | null,"variant_id"?: string | null,"who"?: string
+                  }
+                  Update: {
+                    "amount"?: number | null,"code"?: string,"created_at"?: string,"each_max"?: number | null,"id"?: string,"item_id"?: string | null,"kind"?: string,"last_day"?: string | null,"min_order"?: number,"most"?: number | null,"off_at"?: string | null,"percent"?: number | null,"removed_at"?: string | null,"tenant_id"?: string,"title"?: string,"total_max"?: number | null,"variant_id"?: string | null,"who"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vouchers_item_fk"
+      columns: ["tenant_id","item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "vouchers_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vouchers_variant_fk"
+      columns: ["tenant_id","item_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "item_variants"
+      referencedColumns: ["tenant_id","item_id","id"]
+    }
+                  ]
                 }
           }
           Views: {
