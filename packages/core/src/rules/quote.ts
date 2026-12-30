@@ -224,7 +224,7 @@ export function quote(
   if (payload.voucherCode) {
     const found = ctx.voucher?.voucher ?? null;
     const answer = payload.useReward
-      ? ({ ok: false, code: 'voucher_alone', amount: null, day: null } as const)
+      ? ({ ok: false, problem: problem('voucher_alone') } as const)
       : applyVoucher(ctx.voucher ?? NO_VOUCHER, {
           subtotal,
           lines: good,
@@ -237,10 +237,7 @@ export function quote(
           now,
         });
     if (!answer.ok) {
-      problems.push({
-        ...problem(answer.code, answer.amount),
-        ...(answer.day === null ? {} : { day: answer.day }),
-      });
+      problems.push(answer.problem);
     } else if (found) {
       discount = answer.off;
       fee -= answer.fee;

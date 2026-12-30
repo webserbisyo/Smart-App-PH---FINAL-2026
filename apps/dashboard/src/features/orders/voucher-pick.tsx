@@ -10,7 +10,7 @@ import {
   voucherWords,
   type OwnerOrderPayload,
 } from '@smartapp/core';
-import { errorCodeOf, useCheckVoucher, useReadyVouchers } from '@smartapp/data';
+import { errorCodeOf, useCheckVoucher, useOwnerItems, useReadyVouchers } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
@@ -37,6 +37,8 @@ export function VoucherPick({
 }) {
   const ready = useReadyVouchers({ enabled: true });
   const check = useCheckVoucher(useShop().slug);
+  const menu = useOwnerItems().data;
+  const nameOf = (id: string | undefined) => menu?.find((i) => i.id === id)?.name ?? null;
   const [typed, setTyped] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const code = voucherCode(typed);
@@ -51,7 +53,7 @@ export function VoucherPick({
         // Who the customer is can still be told after: the row under the total asks for it.
         if (no === null || no.code === 'voucher_who' || no.code === 'voucher_members')
           onPick(wanted);
-        else setError(voucherNo(no, wanted, true));
+        else setError(voucherNo(no, wanted, nameOf(no.item?.itemId), true));
       })
       .catch((err: unknown) => setError(errorWords(errorCodeOf(err))));
   };

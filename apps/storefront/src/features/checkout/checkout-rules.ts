@@ -1,6 +1,7 @@
 import {
   CustomerEmailSchema,
   closedShopWords,
+  orderFlowWords,
   formatClock,
   formatPeso,
   lastOrderAt,
@@ -84,7 +85,16 @@ export interface PlaceOrderEligibilityResult {
   reason: string | null;
   /** What the Place order button takes the customer to when tapped (T173: tap to fix). */
   missingField:
-    'type' | 'name' | 'phone' | 'email' | 'address' | 'zone' | 'payment' | 'basket' | null;
+    | 'type'
+    | 'name'
+    | 'phone'
+    | 'email'
+    | 'address'
+    | 'zone'
+    | 'payment'
+    | 'voucher'
+    | 'basket'
+    | null;
 }
 
 /**
@@ -278,6 +288,9 @@ export function problemBlock(problem: QuoteProblem): PlaceOrderEligibilityResult
       return { canPlace: false, reason: words.shop.notTakingOrders, missingField: null };
     case 'empty_basket':
       return { canPlace: false, reason: null, missingField: 'basket' };
+    // A voucher (T241): its card says what is wrong.
+    default:
+      return { canPlace: false, reason: orderFlowWords.checkVoucher, missingField: 'voucher' };
   }
 }
 

@@ -17,6 +17,7 @@ import { Db } from '../db/db.service.js';
 import { items, itemVariants, orders, vouchers, voucherUses } from '../db/generated/schema.js';
 import { uuidOrNull } from '../orders/order-book.js';
 import { voucherOf } from '../orders/order-vouchers.js';
+import { StorefrontCache } from '../public/pages-cache.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 
 const LATELY = 6;
@@ -36,6 +37,7 @@ export class VouchersService {
     @Inject(ShopLog) private readonly log: ShopLog,
     @Inject(CatalogReader) private readonly catalog: CatalogReader,
     @Inject(ShopReader) private readonly shops: ShopReader,
+    @Inject(StorefrontCache) private readonly pages: StorefrontCache,
   ) {}
 
   async list(): Promise<OwnerVouchers> {
@@ -74,7 +76,7 @@ export class VouchersService {
     const values = await this.columns(input);
     await this.db.tx.insert(vouchers).values({ tenantId: this.db.shopId, ...values });
     await this.log.add([{ action: 'voucher_added', subject: input.code }]);
-    return this.list();
+    return this.done();
   }
 
   /** Once somebody used it, only its last day and how many in all can change. */
@@ -90,7 +92,7 @@ export class VouchersService {
     }
     await this.db.tx.update(vouchers).set(values).where(this.is(row.id));
     await this.log.add([{ action: 'voucher_changed', subject: input.code }]);
-    return this.list();
+    return this.done();
   }
 
   async turn(id: string, on: boolean): Promise<OwnerVouchers> {
@@ -102,7 +104,7 @@ export class VouchersService {
         .where(this.is(row.id));
       await this.log.add([{ action: on ? 'voucher_on' : 'voucher_off', subject: row.code }]);
     }
-    return this.list();
+    return this.done();
   }
 
   /** Off the page and its code is free again. The row stays for the orders that used it; its item can leave the menu. */
@@ -113,6 +115,12 @@ export class VouchersService {
       .set({ removedAt: sql`now()`, itemId: null, variantId: null })
       .where(this.is(row.id));
     await this.log.add([{ action: 'voucher_removed', subject: row.code }]);
+    return this.done();
+  }
+
+  /** Checkout has a place for a code only while a voucher is on. */
+  private async done(): Promise<OwnerVouchers> {
+    await this.pages.shopChanged();
     return this.list();
   }
 

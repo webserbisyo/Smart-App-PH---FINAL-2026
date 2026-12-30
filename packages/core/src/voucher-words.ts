@@ -45,6 +45,7 @@ export const voucherWords = {
   pickTitle: 'Vouchers',
   pickBoth: 'Prizes and vouchers',
   pickLine: 'Type a code or pick one',
+  pickOne: 'One for each order',
   code: 'Voucher code',
   placeholder: 'SUKI50',
   use: 'Use',
@@ -52,15 +53,15 @@ export const voucherWords = {
   yours: 'For you',
   yourPrizes: 'Your prizes',
   none: 'Use nothing',
-  onOrder: (title: string) => `${title} is on this order`,
   saved: (amount: string) => `You save ${amount}`,
   change: 'Change',
-  close: 'Done',
-  freeDelivery: 'Free delivery',
   // Rewards and a link that brings a code.
   rewardsTitle: 'Vouchers for you',
   useIt: 'Order with it',
-  linkReady: (code: string) => `${code} is ready. It comes off at checkout.`,
+  linkTitle: 'You have a voucher',
+  linkLine: (shop: string) => `It comes off at checkout when you order at ${shop}.`,
+  linkMenu: 'See the menu',
+  linkMeta: (shop: string) => `A voucher from ${shop}`,
 } as const;
 
 /**
@@ -68,8 +69,15 @@ export const voucherWords = {
  * counter, not by the customer.
  */
 export function voucherNo(
-  problem: { code: VoucherProblem; amount: number | null; day?: string | undefined },
+  problem: {
+    code: VoucherProblem;
+    amount: number | null;
+    day?: string | undefined;
+    item?: { itemId: string } | undefined;
+  },
   code: string,
+  // The free item's name.
+  itemName: string | null = null,
   counter = false,
 ): string {
   switch (problem.code) {
@@ -98,7 +106,9 @@ export function voucherNo(
     case 'voucher_min':
       return `Add ${formatPeso(problem.amount ?? 0)} more to use ${code}.`;
     case 'voucher_item':
-      return `Add the free item to the order to use ${code}.`;
+      return problem.item
+        ? `Add ${itemName ?? 'the free item'} to the order to use ${code}.`
+        : `The free item is sold out now, so ${code} can’t be used.`;
     case 'voucher_delivery':
       return `${code} is for delivery orders.`;
     case 'voucher_alone':

@@ -34,6 +34,77 @@ export interface CheckoutPrizesProps {
   onAddItem: () => void;
 }
 
+interface PrizeChoice {
+  prize: PointPrize;
+  soldOut: boolean;
+}
+
+/** The prizes this member has enough points for. */
+export const prizesFor = ({
+  points,
+  balance,
+  items,
+  now,
+}: Pick<CheckoutPrizesProps, 'points' | 'balance' | 'items' | 'now'>): PrizeChoice[] =>
+  points.prizes
+    .filter((p) => p.points <= balance)
+    .map((prize) => ({
+      prize,
+      soldOut: prize.kind === 'free_item' && freeItemOf(prize, items, now) === null,
+    }));
+
+/** One prize to a row; tapping the picked one takes it off. */
+export function PrizePicks({
+  prizes,
+  balance,
+  value,
+  onPick,
+}: {
+  prizes: readonly PrizeChoice[];
+  balance: number;
+  value: PointPrize | null;
+  onPick: (prize: PointPrize | null) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-2.5">
+      {prizes.map(({ prize, soldOut }) => {
+        const on = value?.id === prize.id;
+        return (
+          <li key={prize.id}>
+            <button
+              type="button"
+              disabled={soldOut}
+              aria-pressed={on}
+              onClick={() => {
+                onPick(on ? null : prize);
+              }}
+              className={cn(
+                'flex w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                on && 'border-member bg-member-soft',
+              )}
+            >
+              <PrizePhoto
+                prize={prize}
+                sizes="56px"
+                className={cn('size-14 rounded-xl', soldOut && 'opacity-60')}
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-bold">{prize.title}</span>
+                <span className="text-sm text-muted-foreground">
+                  {soldOut ? W.soldOut : W.pick.uses(prize.points, balance)}
+                </span>
+              </span>
+              {on ? (
+                <CheckCircle2Icon aria-hidden="true" className="size-6 shrink-0 text-member-text" />
+              ) : null}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** The member's prizes in one card: tap it, then pick one for this order (T240). */
 export function CheckoutPrizes({
   points,
@@ -46,12 +117,7 @@ export function CheckoutPrizes({
   onAddItem,
 }: CheckoutPrizesProps) {
   const [open, setOpen] = useState(false);
-  const prizes = points.prizes
-    .filter((p) => p.points <= balance)
-    .map((prize) => ({
-      prize,
-      soldOut: prize.kind === 'free_item' && freeItemOf(prize, items, now) === null,
-    }));
+  const prizes = prizesFor({ points, balance, items, now });
   const usable = prizes.filter((p) => !p.soldOut).length;
   if (prizes.length === 0) return null;
   return (
@@ -107,46 +173,15 @@ export function CheckoutPrizes({
         scroll
       >
         <div className="flex flex-col gap-4">
-          <ul className="flex flex-col gap-2.5">
-            {prizes.map(({ prize, soldOut }) => {
-              const on = value?.id === prize.id;
-              return (
-                <li key={prize.id}>
-                  <button
-                    type="button"
-                    disabled={soldOut}
-                    aria-pressed={on}
-                    onClick={() => {
-                      onChange(on ? null : prize);
-                      setOpen(false);
-                    }}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                      on && 'border-member bg-member-soft',
-                    )}
-                  >
-                    <PrizePhoto
-                      prize={prize}
-                      sizes="56px"
-                      className={cn('size-14 rounded-xl', soldOut && 'opacity-60')}
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-bold">{prize.title}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {soldOut ? W.soldOut : W.pick.uses(prize.points, balance)}
-                      </span>
-                    </span>
-                    {on ? (
-                      <CheckCircle2Icon
-                        aria-hidden="true"
-                        className="size-6 shrink-0 text-member-text"
-                      />
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <PrizePicks
+            prizes={prizes}
+            balance={balance}
+            value={value}
+            onPick={(prize) => {
+              onChange(prize);
+              setOpen(false);
+            }}
+          />
           {value ? (
             <ResponsiveDialogFooter>
               <Button

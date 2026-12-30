@@ -358,6 +358,7 @@ export const KAPE_JUAN_PACK: ShopPack = {
       },
     },
     membersCount: 215,
+    vouchers: false,
   },
   catalog: { categories, items, optionGroups, variantTemplates },
 };

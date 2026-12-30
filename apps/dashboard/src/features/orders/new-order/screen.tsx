@@ -558,8 +558,9 @@ function Composer({
   };
   const voucher = quote?.voucher ?? null;
   const noVoucher = voucherProblemOf(quote?.problems ?? []);
+  const gift = catalog.items.find((i) => i.id === noVoucher?.item?.itemId)?.name ?? null;
   const voucherLine =
-    noVoucher && draft.voucherCode ? voucherNo(noVoucher, draft.voucherCode, true) : null;
+    noVoucher && draft.voucherCode ? voucherNo(noVoucher, draft.voucherCode, gift, true) : null;
   const discountWaits = useDiscountWaits(draft.asking);
   const dropAsking = useDropAsking();
   const from = draft.discount ?? editing?.given;

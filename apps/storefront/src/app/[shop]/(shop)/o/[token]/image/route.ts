@@ -1,6 +1,7 @@
 import { createElement, type CSSProperties, type ReactNode } from 'react';
 import { ImageResponse } from 'next/og';
 import {
+  freeDeliveryLabel,
   formatPeso,
   oklchToHex,
   parseOklch,
@@ -88,6 +89,7 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
     order.scheduledAt && order.type !== 'walk_in'
       ? words.location.summary(order.type, receiptDate(order.scheduledAt))
       : null;
+  const free = freeDeliveryLabel(order.voucher);
   const slipMoney = slipTotals(order.totals);
   // Paid in parts (T195): the downpayment and what is left, under the total.
   const split = splitRows(order);
@@ -99,7 +101,9 @@ export async function GET(request: Request, { params }: RouteProps): Promise<Res
             : (order.discountLabel ?? words.basket.discount),
         amount: formatPeso(slipMoney.after.amount),
       }
-    : null;
+    : free
+      ? { label: free, amount: formatPeso(0) }
+      : null;
 
   const divider = () =>
     el('div', {

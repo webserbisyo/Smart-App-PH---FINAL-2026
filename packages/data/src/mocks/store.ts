@@ -198,6 +198,7 @@ import {
   createVouchersMock,
   putVoucher,
   readyVouchers,
+  hasVoucher,
   sampleVouchers,
   showVoucher,
   voucherGifts,
@@ -1114,7 +1115,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   /** What a customer's phone reads: a stock number only when there are few (T235). */
   function customerShop(s: ShopState): PublicShop {
     const shop = publicShop(s);
-    return { ...shop, catalog: customerCounts(shop.catalog) };
+    return {
+      ...shop,
+      storefront: { ...shop.storefront, vouchers: hasVoucher(s, now()) },
+      catalog: customerCounts(shop.catalog),
+    };
   }
 
   async function run<T>(

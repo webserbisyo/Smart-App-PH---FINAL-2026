@@ -249,6 +249,7 @@ export const AQUALINIS_PACK: ShopPack = {
       },
     },
     membersCount: 342,
+    vouchers: false,
   },
   catalog: { categories, items, optionGroups, variantTemplates },
 };

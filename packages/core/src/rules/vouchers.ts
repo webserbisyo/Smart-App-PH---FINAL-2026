@@ -50,23 +50,32 @@ export interface VoucherBasket {
   now: Date;
 }
 
+/** Why it does not work, as a price check says it (QuoteProblem). */
+export interface VoucherNo {
+  code: VoucherProblem;
+  // How much more the items must cost (voucher_min).
+  amount: number | null;
+  km: null;
+  // When it ended.
+  day?: string;
+  // The free item to add (voucher_item).
+  item?: { itemId: string; variantId: string };
+}
+
 export type VoucherAnswer =
   // `off` comes off the items; `fee` is the delivery fee nobody pays. One of the two is always 0.
-  | { ok: true; off: number; fee: number }
-  // `amount`: how much more the items must cost (voucher_min). `day`: when it ended.
-  | { ok: false; code: VoucherProblem; amount: number | null; day: string | null };
+  { ok: true; off: number; fee: number } | { ok: false; problem: VoucherNo };
 
-const no = (
-  code: VoucherProblem,
-  amount: number | null = null,
-  day: string | null = null,
-): VoucherAnswer => ({ ok: false, code, amount, day });
+const no = (code: VoucherProblem, more: Partial<Omit<VoucherNo, 'code'>> = {}): VoucherAnswer => ({
+  ok: false,
+  problem: { code, amount: null, km: null, ...more },
+});
 
 /** Whether this code works on this basket for this customer, and what it takes off. */
 export function applyVoucher({ voucher, facts }: VoucherAsk, basket: VoucherBasket): VoucherAnswer {
   if (!voucher) return no('voucher_unknown');
   const state = voucherState(voucher, facts.used, basket.now);
-  if (state === 'ended') return no('voucher_ended', null, voucher.lastDay);
+  if (state === 'ended') return no('voucher_ended', { day: voucher.lastDay ?? '' });
   if (state === 'all_used') return no('voucher_all_used');
   if (state === 'off') return no('voucher_ended');
   if (voucher.who === 'members' && !facts.member) return no('voucher_members');
@@ -76,7 +85,7 @@ export function applyVoucher({ voucher, facts }: VoucherAsk, basket: VoucherBask
   if (voucher.who === 'first' && facts.ordered) return no('voucher_first');
   if (voucher.eachMax !== null && facts.usedByThem >= voucher.eachMax) return no('voucher_once');
   if (basket.subtotal < voucher.minOrder) {
-    return no('voucher_min', voucher.minOrder - basket.subtotal);
+    return no('voucher_min', { amount: voucher.minOrder - basket.subtotal });
   }
   const { gives } = voucher;
   if (gives.kind === 'delivery') {
@@ -85,8 +94,11 @@ export function applyVoucher({ voucher, facts }: VoucherAsk, basket: VoucherBask
       : { ok: true, off: 0, fee: basket.deliveryFee };
   }
   if (gives.kind === 'item') {
-    return basket.freePrice === null || !basket.lines.some((l) => l.variantId === gives.variantId)
-      ? no('voucher_item')
+    const { itemId, variantId } = gives;
+    // Sold out: there is nothing to add, and the words say so.
+    if (basket.freePrice === null) return no('voucher_item');
+    return !basket.lines.some((l) => l.variantId === variantId)
+      ? no('voucher_item', { item: { itemId, variantId } })
       : { ok: true, off: Math.min(basket.freePrice, basket.subtotal), fee: 0 };
   }
   return { ok: true, off: voucherOff(gives, basket.subtotal), fee: 0 };
@@ -175,7 +187,7 @@ export function ownerVoucher(
   basket: VoucherBasket,
 ): {
   voucher: (UsedVoucher & { id: string }) | null;
-  problem: { code: VoucherProblem; amount: number | null; km: null; day?: string } | null;
+  problem: VoucherNo | null;
   off: number;
   fee: number;
 } {
@@ -195,10 +207,7 @@ export function ownerVoucher(
   if (!found || !answer) {
     return { ...none, problem: { code: 'voucher_unknown', amount: null, km: null } };
   }
-  if (!answer.ok) {
-    const { code: why, amount, day } = answer;
-    return { ...none, problem: { code: why, amount, km: null, ...(day === null ? {} : { day }) } };
-  }
+  if (!answer.ok) return { ...none, problem: answer.problem };
   const { off, fee } = answer;
   const { id, title, gives } = found;
   return {

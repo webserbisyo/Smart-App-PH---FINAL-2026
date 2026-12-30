@@ -26,6 +26,7 @@ const ORDER: ReceiptOrder = {
   ],
   totals: { subtotal: 1_234_500, discount: 50_000, deliveryFee: 0, total: 1_184_500 },
   discountLabel: 'Suki discount',
+  voucher: null,
   rewardTitle: null,
   paymentMethod: 'cash',
   balanceMethod: null,

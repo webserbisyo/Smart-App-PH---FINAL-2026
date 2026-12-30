@@ -103,6 +103,10 @@ export function readyVouchers(
   return MemberVouchersSchema.parse(list.map((v) => ({ ...v, photo: photoOf(s, v.gives) })));
 }
 
+/** Whether checkout has a place for a code. */
+export const hasVoucher = (s: ShopState, now: Date): boolean =>
+  listOf(s).some((v) => !v.removed && ['on', 'all_used'].includes(voucherState(v, 0, now)));
+
 /** Puts the voucher of a checked quote on its new order. */
 export function putVoucher(s: ShopState, o: OrderRecord, voucher: Quote['voucher']): void {
   const found = voucher && listOf(s).find((v) => v.id === voucher.id);

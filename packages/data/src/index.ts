@@ -33,6 +33,7 @@ export * from './hooks/storefront/pin';
 export * from './hooks/storefront/my-details';
 export * from './hooks/storefront/queries';
 export * from './hooks/storefront/news';
+export * from './hooks/storefront/vouchers';
 export * from './hooks/storefront/provider';
 export {
   DEMO_CUSTOMER,

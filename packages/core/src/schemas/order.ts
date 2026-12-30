@@ -127,6 +127,8 @@ export const QuoteProblemSchema = z.object({
   km: z.number().nullable(),
   // The day a voucher ended.
   day: z.string().optional(),
+  // The free item that is not in the order yet.
+  item: z.object({ itemId: IdSchema, variantId: IdSchema }).optional(),
 });
 export type QuoteProblem = z.infer<typeof QuoteProblemSchema>;
 

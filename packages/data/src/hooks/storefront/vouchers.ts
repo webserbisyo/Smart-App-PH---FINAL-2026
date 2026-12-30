@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import type { MemberVoucher } from '@smartapp/core';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { voucherProblemOf, type MemberVoucher, type OrderPayload } from '@smartapp/core';
 import { useShopAdapters } from '../../adapters/index';
 import { qk } from './qk';
 
@@ -11,5 +11,15 @@ export function useMyVouchers(slug: string, options: { enabled: boolean }) {
     queryFn: () => storefront.getMyVouchers({ slug }),
     enabled: options.enabled,
     staleTime: 0,
+  });
+}
+
+/** Why a code can't be used on this order, or null when it can. Nothing is saved. */
+export function useTryVoucher(slug: string) {
+  const { storefront } = useShopAdapters();
+  return useMutation({
+    retry: false,
+    mutationFn: async (payload: OrderPayload) =>
+      voucherProblemOf((await storefront.quoteOrder({ slug, payload })).problems),
   });
 }
