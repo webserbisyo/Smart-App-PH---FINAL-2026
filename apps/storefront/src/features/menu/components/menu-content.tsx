@@ -6,9 +6,9 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { FlameIcon, HeartIcon, SparklesIcon } from 'lucide-react';
 import { menuSections, searchMenu, words, type Catalog, type Item } from '@smartapp/core';
 import { useFavourites, useNow } from '@smartapp/data';
-import { IconTile } from '@smartapp/ui/components/reui/icon-tile';
-import { CategoryIcon } from '@smartapp/ui/compositions/category-icon';
+import { CategoryCircle } from '@smartapp/ui/compositions/category-circle';
 import { useShop } from '../../shell/components/shop-context';
+import { WIDE_SCREEN } from '../../shell/use-wide-screen';
 import { useWhenIdle } from '../../shell/use-when-idle';
 import {
   buildMenuSearch,
@@ -35,8 +35,9 @@ const ItemSheet = dynamic(() => import('../item-sheet/item-sheet').then((m) => m
   ssr: false,
 });
 
-const GRID = 'grid grid-cols-2 gap-3 md:grid-cols-3';
-const CARD_SIZES = '(min-width: 1024px) 240px, (min-width: 768px) 33vw, 50vw';
+// Four big photos a row once the page is wide enough for them (T251).
+const MENU_GRID = 'grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4';
+const CARD_SIZES = '(min-width: 1024px) 330px, (min-width: 768px) 33vw, 50vw';
 // Two cards a row on a phone.
 const FIRST_ROW = 2;
 
@@ -71,7 +72,7 @@ function MenuView({
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
-  const { slug } = useShop();
+  const { slug, setSearchOpen } = useShop();
   const favourites = useFavourites(slug);
   const now = useNow();
 
@@ -124,10 +125,12 @@ function MenuView({
     updateParams({ cat: null });
   }, [jumpTo, mode, params.cat, spyReady, updateParams]);
 
-  // Home's search pill links to #search: the box is ready to type in.
+  // Home's search pill links to #search: the box is ready to type in. From 1024 px the box is the top bar's.
   useEffect(() => {
-    if (window.location.hash === '#search') document.getElementById('search')?.focus();
-  }, []);
+    if (window.location.hash !== '#search') return;
+    if (window.matchMedia(WIDE_SCREEN).matches) setSearchOpen(true);
+    else document.getElementById('search')?.focus();
+  }, [setSearchOpen]);
 
   const handleOpenItem = useCallback(
     (id: string) => {
@@ -228,31 +231,24 @@ function MenuView({
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{catalogTitle}</h1>
 
-      {/* Glass bar under the top bar: search, then the chips on phones. */}
+      {/* Glass bar under the top bar: search, then the chips. Phones and tablets only: from 1024 px search is in
+          the top bar and the category list has the page's title (T251). */}
       <div
         ref={barRef}
-        className="sticky sticky-top-16 z-sticky -mx-4 flex flex-col gap-2 border-b glass px-4 py-2 lg:mx-0 lg:flex-row lg:items-center lg:gap-4 lg:rounded-2xl lg:border lg:px-3 lg:py-3 lg:shadow-sm"
+        className="sticky sticky-top-16 z-sticky -mx-4 flex flex-col gap-2 border-b glass px-4 py-2 lg:hidden"
       >
-        <p aria-hidden="true" className="hidden pl-2 text-xl font-semibold tracking-tight lg:block">
-          {catalogTitle}
-        </p>
         <MenuSearch
           id="search"
           placeholder={words.storefrontShell.menu.searchPlaceholder(catalogTitle)}
           value={params.q}
           onChange={(q) => updateParams({ q }, true)}
           isPending={isPending}
-          className="lg:ml-auto lg:max-w-md"
         />
-        {mode !== 'search' ? (
-          <div className="lg:hidden">
-            <CategoryChips {...navProps} />
-          </div>
-        ) : null}
+        {mode !== 'search' ? <CategoryChips {...navProps} /> : null}
       </div>
 
       <div className="flex items-start gap-6">
-        <CategoryRail {...navProps} />
+        <CategoryRail {...navProps} title={catalogTitle} />
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {mode === 'browse'
@@ -264,14 +260,7 @@ function MenuView({
                   className="flex flex-col gap-3 rounded-3xl bg-muted/50 p-3 lg:p-4"
                 >
                   <header className="flex items-center gap-3 px-1">
-                    <IconTile variant="frame" size="default" radius="full">
-                      <CategoryIcon
-                        icon={category.icon}
-                        size={24}
-                        className="size-6 object-contain"
-                        textClassName="text-xl"
-                      />
-                    </IconTile>
+                    <CategoryCircle icon={category.icon} size="md" />
                     <h2
                       id={`${sectionId(category.id)}-title`}
                       className="min-w-0 truncate text-lg font-semibold tracking-tight"
@@ -282,7 +271,7 @@ function MenuView({
                       {words.storefrontShell.menu.itemCount(items.length)}
                     </span>
                   </header>
-                  <div className={GRID}>{items.map(card)}</div>
+                  <div className={MENU_GRID}>{items.map(card)}</div>
                 </section>
               ))
             : null}
@@ -298,7 +287,7 @@ function MenuView({
                       ? M.newItems
                       : words.storefrontShell.favourites}
               </h2>
-              <div className={GRID}>{results.map(card)}</div>
+              <div className={MENU_GRID}>{results.map(card)}</div>
             </section>
           ) : null}
 

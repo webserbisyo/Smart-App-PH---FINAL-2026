@@ -438,6 +438,9 @@ export const words = {
       tryAgain: 'Try again',
       demoChip: 'Demo shop',
       searchMenu: (catalog: string) => `Search the ${catalog.toLowerCase()}`,
+      // The arrows of a sideways row on a computer (T251).
+      rowBack: (row: string) => `${row}: back`,
+      rowOn: (row: string) => `${row}: more`,
       announcement: 'Shop news',
       stampCard: {
         guestTitle: (needed: number, reward: string) => `${needed} stamps = ${reward}`,
@@ -505,6 +508,9 @@ export const words = {
       metaDescription: (catalog: string, shop: string) =>
         `Browse the ${catalog.toLowerCase()} of ${shop}`,
       clearSearch: 'Clear search',
+      openSearch: 'Search',
+      closeSearch: 'Close search',
+      closeSearchShort: 'Close',
       favourites: 'Favourites',
       filterFavourites: 'Filter favourites',
       bestSellers: 'Best sellers',
@@ -5710,6 +5716,9 @@ export const editorWords = {
     logoReady: 'Logo trimmed and made square',
     shape: 'Shape',
     shapes: { circle: 'Circle', rounded: 'Rounded square' },
+    background: 'Logo background',
+    backgrounds: { none: 'None', white: 'White', soft: 'Soft colour' },
+    backgroundHelp: 'Shows behind a logo with a see-through background.',
     whiteBox: 'Your logo has a white box around it.',
     removeWhite: 'Remove white background',
     removingWhite: 'Removing the white…',
@@ -6064,6 +6073,7 @@ export const editorWords = {
     pageColor: 'Page colour',
     cardColor: 'Card colour',
     logoShape: 'Logo shape',
+    logoBackground: 'Logo background',
     fontPair: 'Fonts',
     opening: 'Opening screen',
     openingDetail: 'New look when your app opens',

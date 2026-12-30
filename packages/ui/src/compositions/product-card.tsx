@@ -30,6 +30,17 @@ const BADGE_VARIANT = {
   sample: 'secondary',
 } as const satisfies Record<ProductBadgeTone, 'default' | 'warning' | 'invert' | 'secondary'>;
 
+// Amber tags keep one bright amber on light and dark pages; the page's own warning colour is a dark one on a
+// light page and looked brown (T251).
+const AMBER = 'bg-tag text-tag-foreground';
+const BADGE_CLASS = {
+  new: '',
+  bestSeller: AMBER,
+  soldOut: '',
+  few: AMBER,
+  sample: '',
+} as const satisfies Record<ProductBadgeTone, string>;
+
 // Status = icon + word + colour (rule 6).
 const BADGE_ICON = {
   new: SparklesIcon,
@@ -67,7 +78,7 @@ export interface ProductCardProps {
 
 /**
  * The one product card (composition C5) for Menu, Home rows and favourites: rounded photo, glass
- * heart, solid badges, name on 2 lines, bold price that never wraps, round "+" in the shop colour.
+ * heart, solid badges at the photo's bottom left (T251), name on 2 lines, bold price that never wraps, round "+" in the shop colour.
  * The whole card opens the item; the heart and "+" sit above that tap area.
  */
 export function ProductCard({
@@ -97,44 +108,47 @@ export function ProductCard({
         className,
       )}
     >
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={openLabel}
-        className="block w-full overflow-hidden rounded-xl outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
-      >
-        <ShopImage
-          src={photo}
-          alt=""
-          ratio="1:1"
-          fallbackIcon={fallbackIcon}
-          fallbackText={name}
-          sizes={sizes}
-          priority={priority}
-          assetOrigin={assetOrigin}
-          className="transition-all duration-slow ease-standard group-data-sold-out/product:opacity-70 group-data-sold-out/product:grayscale hover-hover:group-hover/product:scale-105"
-        />
-      </button>
+      {/* Photo and tags share one grid cell, not a positioned box: the button's tap area must still reach the
+          whole card. */}
+      <div className="grid">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={openLabel}
+          className="col-start-1 row-start-1 block w-full overflow-hidden rounded-xl outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        >
+          <ShopImage
+            src={photo}
+            alt=""
+            ratio="1:1"
+            fallbackIcon={fallbackIcon}
+            fallbackText={name}
+            sizes={sizes}
+            priority={priority}
+            assetOrigin={assetOrigin}
+            className="transition-all duration-slow ease-standard group-data-sold-out/product:opacity-70 group-data-sold-out/product:grayscale hover-hover:group-hover/product:scale-105"
+          />
+        </button>
 
-      {badges.length > 0 ? (
-        <div className="pointer-events-none absolute top-3 left-3 flex flex-col items-start gap-1">
-          {badges.map((badge) => {
-            const Icon = BADGE_ICON[badge.tone];
-            return (
-              <Badge
-                key={badge.tone}
-                variant={BADGE_VARIANT[badge.tone]}
-                size="lg"
-                radius="full"
-                className="gap-1 pr-2 pl-1.5 shadow-sm"
-              >
-                {Icon ? <Icon aria-hidden="true" strokeWidth={2.5} /> : null}
-                {badge.label}
-              </Badge>
-            );
-          })}
-        </div>
-      ) : null}
+        {badges.length > 0 ? (
+          <div className="pointer-events-none z-1 col-start-1 row-start-1 flex min-w-0 flex-col items-start gap-1 self-end justify-self-start p-1.5">
+            {badges.map((badge) => {
+              const Icon = BADGE_ICON[badge.tone];
+              return (
+                <Badge
+                  key={badge.tone}
+                  variant={BADGE_VARIANT[badge.tone]}
+                  radius="full"
+                  className={cn('gap-1 pr-2 pl-1.5 shadow-sm', BADGE_CLASS[badge.tone])}
+                >
+                  {Icon ? <Icon aria-hidden="true" strokeWidth={2.5} /> : null}
+                  {badge.label}
+                </Badge>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
 
       {heart ? <HeartToggle {...heart} className="absolute top-2.5 right-2.5" /> : null}
 

@@ -1,5 +1,6 @@
 import {
   appNameOf,
+  logoBackgroundColor,
   OPENING_LOGO_PX,
   openingColours,
   type OpeningLoader,
@@ -86,7 +87,12 @@ export function SplashScreen({
       // InstallWatcher sets data-ready outside React, sometimes before this part hydrates (the intermittent
       // hydration warning in CI): React leaves that one attribute alone.
       suppressHydrationWarning
-      style={cssVars({ '--splash-bg': colours.background, '--splash-fg': colours.foreground })}
+      style={cssVars({
+        '--splash-bg': colours.background,
+        '--splash-fg': colours.foreground,
+        // Behind a see-through logo (T251), the same as in the iPhone launch picture.
+        '--splash-logo-bg': logoBackgroundColor(look) ?? 'transparent',
+      })}
       className={cn('fixed inset-0 z-splash bg-(--splash-bg) text-(--splash-fg)', className)}
     >
       {/* Logo, words and loader leave first, then the colour (T122). */}
@@ -104,7 +110,7 @@ export function SplashScreen({
               // browser tab the installed app's splash is hidden, so there it waits (T213: it used to be the
               // first picture every visitor downloaded, ahead of the menu's).
               {...(installedOnly ? { loading: 'lazy' } : { fetchPriority: 'high' })}
-              className={cn('splash-logo', LOGO_CLASS[opening.logoSize])}
+              className={cn('splash-logo bg-(--splash-logo-bg)', LOGO_CLASS[opening.logoSize])}
             />
           ) : null}
           {words ? (

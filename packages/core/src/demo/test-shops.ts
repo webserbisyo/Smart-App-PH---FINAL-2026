@@ -49,6 +49,7 @@ const BLANK_STOREFRONT: Storefront = {
     pageColor: null,
     cardColor: null,
     logoShape: 'circle',
+    logoBackground: 'soft',
     fontPair: 'malinaw',
     banners: [],
     bannerSeconds: 5,

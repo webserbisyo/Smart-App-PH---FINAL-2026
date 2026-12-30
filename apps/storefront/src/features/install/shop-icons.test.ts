@@ -38,6 +38,7 @@ describe('shop icons (T121)', () => {
       surface: 'light',
       pageColor: null,
       cardColor: null,
+      logoBackground: 'soft',
       opening: { background: 'page', color: null, logoSize: 'medium' },
     } as const;
     const same = splashPictureVersion('kanto-smash', look, null);

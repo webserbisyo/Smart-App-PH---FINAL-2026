@@ -150,6 +150,7 @@ export const AQUALINIS_PACK: ShopPack = {
       pageColor: '#E2F1FD',
       cardColor: null,
       logoShape: 'circle',
+      logoBackground: 'soft',
       fontPair: 'modern',
       banners: [
         {

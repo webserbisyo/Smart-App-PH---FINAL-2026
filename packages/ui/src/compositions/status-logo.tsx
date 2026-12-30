@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import type { OpenStateKind } from '@smartapp/core';
+import type { LogoBackground } from '@smartapp/core/schemas/enums';
 import type { ImageSources } from '@smartapp/core/media';
 import { AvatarBadge } from '@smartapp/ui/components/avatar';
 import { ShopLogo } from './shop-logo';
@@ -12,6 +13,7 @@ export interface StatusLogoProps {
   size?: 'md' | 'lg' | undefined;
   // The owner's pick in the Editor (decision T76 C7): a circle or a rounded square.
   logoShape?: 'circle' | 'rounded' | undefined;
+  logoBackground?: LogoBackground | undefined;
   // The dot's outline matches what is behind the logo (the shop page colour in the top bar).
   dotRingClassName?: string | undefined;
   className?: string | undefined;
@@ -34,6 +36,7 @@ export function StatusLogo({
   state,
   size = 'md',
   logoShape = 'circle',
+  logoBackground,
   dotRingClassName,
   className,
 }: StatusLogoProps) {
@@ -43,6 +46,7 @@ export function StatusLogo({
       src={src}
       size={size}
       shape={logoShape === 'circle' ? 'round' : 'square'}
+      background={logoBackground}
       className={cn('shrink-0', className)}
       badge={
         state ? (

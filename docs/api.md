@@ -526,7 +526,7 @@ mobile numbers and no addresses.
 
 `StorefrontContent` (core `schemas/editor.ts`) is the logo, tagline, About text and the whole look (colours, banners,
 announcement, section switches). The look's colours are `brandColor`, `pageColor` and `cardColor` (hex; `cardColor` null
-follows the page), `surface` worked out from the page colour, `logoShape` (`circle` or `rounded`) (T76) and `cover` (`{ ref, y }`, `y` 0 to 100, or null) (T206). The name, contact, hours, stamp card, category order and best sellers are not in the draft: My App saves them through their own routes, live at once (T208). Codes: `draft_conflict`.
+follows the page), `surface` worked out from the page colour, `logoShape` (`circle` or `rounded`) (T76), `logoBackground` (`none`, `white` or `soft`, the default; behind a see-through logo) (T251) and `cover` (`{ ref, y }`, `y` 0 to 100, or null) (T206). The name, contact, hours, stamp card, category order and best sellers are not in the draft: My App saves them through their own routes, live at once (T208). Codes: `draft_conflict`.
 
 On the API (phase 3) every save bumps `baseVersion`; Publish copies the draft to what customers see and Discard copies it back, both in one transaction. The pictures a draft or the live look uses are kept in `storefront_media`, so Storage locks them. The preview token is signed by NestJS (HMAC, 30 minutes, one shop).
 

@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DEMO_SHOP_SLUGS, words } from '@smartapp/core';
-import { getShop } from '@/server/shop-read';
+import { words } from '@smartapp/core';
+import { builtAheadShops, getShop } from '@/server/shop-read';
 import { OrdersScreen } from '@/features/orders/components/orders-screen';
 import { OrdersSkeleton } from '@/features/orders/components/orders-skeleton';
 
@@ -11,7 +11,7 @@ interface OrdersPageProps {
 }
 
 export function generateStaticParams() {
-  return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
+  return builtAheadShops();
 }
 
 export async function generateMetadata({ params }: OrdersPageProps): Promise<Metadata> {

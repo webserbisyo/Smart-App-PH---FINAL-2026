@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DEMO_SHOP_SLUGS, getAppWords } from '@smartapp/core';
-import { getShop } from '@/server/shop-read';
+import { getAppWords } from '@smartapp/core';
+import { builtAheadShops, getShop } from '@/server/shop-read';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { GetAppScreen } from '@/features/install/components/get-app-screen';
 
@@ -11,7 +11,7 @@ interface GetAppPageProps {
 }
 
 export function generateStaticParams() {
-  return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
+  return builtAheadShops();
 }
 
 export async function generateMetadata({ params }: GetAppPageProps): Promise<Metadata> {

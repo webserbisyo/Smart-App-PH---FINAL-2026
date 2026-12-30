@@ -135,6 +135,7 @@ export function CoverPanel({ content, update, shop, phone }: PanelProps) {
               src={imageSources(content.logo, env.VITE_STOREFRONT_URL)}
               size="lg"
               shape={look.logoShape === 'circle' ? 'round' : 'square'}
+              background={look.logoBackground}
               className="pointer-events-none absolute bottom-0 left-4 size-19 ring-4 ring-background"
             />
           </div>

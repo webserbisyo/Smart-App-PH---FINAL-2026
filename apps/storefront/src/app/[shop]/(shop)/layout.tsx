@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense, type ReactNode } from 'react';
-import { appNameOf, DEMO_SHOP_SLUGS, shopPalette } from '@smartapp/core';
+import { appNameOf, shopPalette } from '@smartapp/core';
 import { appEnv } from '@/env';
-import { getShop } from '@/server/shop-read';
-import { Skeleton } from '@smartapp/ui/components/skeleton';
+import { builtAheadShops, getShop } from '@/server/shop-read';
 import { ShopTheme } from '@smartapp/ui/compositions/shop-theme';
 import { cssVars } from '@smartapp/ui/lib/css-vars';
 import { fontPairVars } from '@smartapp/ui/lib/font-pairs';
@@ -22,6 +21,7 @@ import {
   splashPictureUrl,
   splashPictureVersion,
 } from '@/features/install/shop-icons';
+import { FrameSkeleton } from '@/features/shell/components/frame-skeleton';
 import { ShopApp } from '@/features/shell/components/shop-app';
 
 interface ShopLayoutProps {
@@ -29,9 +29,9 @@ interface ShopLayoutProps {
   children: ReactNode;
 }
 
-// Built ahead: the 5 demo shops. Test shops render on demand and only outside production.
+// Built ahead: the sample shops. Test shops render on demand and only outside production.
 export function generateStaticParams() {
-  return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
+  return builtAheadShops();
 }
 
 export async function generateMetadata({ params }: ShopLayoutProps): Promise<Metadata> {
@@ -129,19 +129,6 @@ async function OpeningScreen({ params }: Pick<ShopLayoutProps, 'params'>) {
         icon={splashIconUrl(slug, info.logo)}
         look={look}
       />
-    </div>
-  );
-}
-
-function FrameSkeleton() {
-  return (
-    <div className="flex min-h-dvh flex-col gap-4 p-4">
-      <div className="flex items-center gap-3">
-        <Skeleton className="size-8 rounded-lg" />
-        <Skeleton className="h-5 w-40" />
-      </div>
-      <Skeleton className="h-11 w-full rounded-full" />
-      <Skeleton className="h-32 w-full rounded-xl" />
     </div>
   );
 }

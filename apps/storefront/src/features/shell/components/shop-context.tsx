@@ -12,6 +12,9 @@ interface ShopContextValue {
   // The Shop info sheet (redesign R7), opened from the top bar logo and the Home info card.
   infoOpen: boolean;
   setInfoOpen: (open: boolean) => void;
+  // The search box in the top bar, from 1024 px (T251).
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
   // The Editor's preview (decision T72): the shop is the owner's draft, links stay on the page.
   preview: boolean;
   // The page the Editor's preview shows (T78), so the dock lights the right tab.
@@ -51,6 +54,7 @@ export function ShopProvider({
   const shop = preview ? initialShop : (fresh ?? initialShop);
   const [basketOpen, setBasketOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   return (
     <ShopContext
       value={{
@@ -60,6 +64,8 @@ export function ShopProvider({
         setBasketOpen,
         infoOpen,
         setInfoOpen,
+        searchOpen,
+        setSearchOpen,
         preview,
         previewPage,
         previewBare,

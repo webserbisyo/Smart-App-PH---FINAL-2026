@@ -5,6 +5,7 @@ import {
   DEMO_MEDIA,
   imageUrl,
   isDemoShopSlug,
+  logoBackgroundColor,
   OPENING_LOGO_PX,
   openingColours,
   splashVersion,
@@ -36,15 +37,17 @@ const SPLASH_DRAWING = 't124';
  */
 export function splashPictureVersion(
   slug: string,
-  look: Parameters<typeof openingColours>[0] & {
-    opening: { logoSize: keyof typeof OPENING_LOGO_PX };
-  },
+  look: Parameters<typeof openingColours>[0] &
+    Parameters<typeof logoBackgroundColor>[0] & {
+      opening: { logoSize: keyof typeof OPENING_LOGO_PX };
+    },
   logo: string | null,
 ): string {
   return splashVersion(
     SPLASH_DRAWING,
     openingColours(look).background,
     String(OPENING_LOGO_PX[look.opening.logoSize]),
+    logoBackgroundColor(look) ?? '',
     splashIconUrl(slug, logo) ?? '',
   );
 }

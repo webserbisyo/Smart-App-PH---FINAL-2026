@@ -3,8 +3,10 @@
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
 import { srcsetUrls, type ImageSources } from '@smartapp/core/media';
+import type { LogoBackground } from '@smartapp/core/schemas/enums';
 import { Avatar, AvatarFallback, AvatarImage } from '@smartapp/ui/components/avatar';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
+import { LOGO_BACKGROUND_CLASS } from '../lib/logo-background';
 import { initials } from './shop-image';
 
 const SIZE_CLASS = {
@@ -22,6 +24,8 @@ export interface ShopLogoProps {
   isLoading?: boolean | undefined;
   // Square in lists (c-avatar-4); round inside the status ring (c-avatar-33).
   shape?: 'square' | 'round' | undefined;
+  // Behind a see-through logo (T251): the owner's pick on the shop's own pages, none elsewhere.
+  background?: LogoBackground | undefined;
   className?: string | undefined;
   // A small mark on the corner (the status dot, AvatarBadge), drawn inside the avatar.
   badge?: ReactNode;
@@ -36,6 +40,7 @@ export function ShopLogo({
   size = 'md',
   isLoading = false,
   shape = 'square',
+  background = 'none',
   className,
   badge,
 }: ShopLogoProps) {
@@ -60,7 +65,7 @@ export function ShopLogo({
           srcSet={src.webp}
           sizes={size === 'xl' ? '96px' : '64px'}
           alt={name}
-          className={radius}
+          className={cn(radius, LOGO_BACKGROUND_CLASS[background])}
         />
       ) : null}
       <AvatarFallback className={cn(radius, 'bg-shop-10 font-semibold text-shop-10-foreground')}>

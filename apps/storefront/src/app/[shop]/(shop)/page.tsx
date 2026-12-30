@@ -1,14 +1,13 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DEMO_SHOP_SLUGS, vocab } from '@smartapp/core';
+import { vocab } from '@smartapp/core';
 import { seoWords, shopJsonLd } from '@smartapp/core/seo.js';
-import { getShop } from '@/server/shop-read';
-import { AspectRatio } from '@smartapp/ui/components/aspect-ratio';
-import { Skeleton } from '@smartapp/ui/components/skeleton';
+import { builtAheadShops, getShop } from '@/server/shop-read';
 import { HomeSections } from '@/features/home/components/home-sections';
 import { JsonLd } from '@/features/seo/json-ld';
 import { shopShareMeta } from '@/features/seo/shop-meta';
+import { PageSkeleton } from '@/features/shell/components/frame-skeleton';
 import { LIVE_SITE_URL, shopUrl } from '@/features/seo/site';
 
 interface ShopPageProps {
@@ -16,7 +15,7 @@ interface ShopPageProps {
 }
 
 export function generateStaticParams() {
-  return DEMO_SHOP_SLUGS.map((shop) => ({ shop }));
+  return builtAheadShops();
 }
 
 // Search and link previews (T213): "Kanto Smash · Order online", a description from the tagline, the
@@ -66,27 +65,6 @@ async function CachedShopHome({ slug }: { slug: string }) {
   );
 }
 
-function HomeSkeleton() {
-  return (
-    <div className="flex flex-col gap-6">
-      <AspectRatio ratio={21 / 9} className="w-full overflow-hidden rounded-2xl">
-        <Skeleton className="size-full" />
-      </AspectRatio>
-      <Skeleton className="h-60 w-full rounded-2xl" />
-      <Skeleton className="h-12 w-full rounded-full" />
-      <div className="flex gap-3 overflow-hidden">
-        {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} className="size-14 shrink-0 rounded-full" />
-        ))}
-      </div>
-      <div className="flex gap-3 overflow-hidden">
-        <Skeleton className="h-56 w-48 shrink-0 rounded-xl" />
-        <Skeleton className="h-56 w-48 shrink-0 rounded-xl" />
-      </div>
-    </div>
-  );
-}
-
 async function ShopHomeContent({ params }: ShopPageProps) {
   const { shop: slug } = await params;
   return <CachedShopHome slug={slug} />;
@@ -94,7 +72,7 @@ async function ShopHomeContent({ params }: ShopPageProps) {
 
 export default function ShopHomePage(props: ShopPageProps) {
   return (
-    <Suspense fallback={<HomeSkeleton />}>
+    <Suspense fallback={<PageSkeleton />}>
       <ShopHomeContent {...props} />
     </Suspense>
   );

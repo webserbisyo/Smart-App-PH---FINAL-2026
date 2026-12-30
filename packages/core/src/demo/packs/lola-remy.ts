@@ -232,6 +232,7 @@ export const LOLA_REMY_PACK: ShopPack = {
       pageColor: '#FFF1C9',
       cardColor: null,
       logoShape: 'circle',
+      logoBackground: 'soft',
       fontPair: 'bakery',
       banners: [
         {

@@ -230,13 +230,19 @@ test.describe('banner carousel (T06)', () => {
   });
 });
 
+// From 1024 px the search box is in the top bar, behind its icon (T251); a phone has it on the page.
+async function openMenuSearch(page: Page, isMobile: boolean) {
+  if (!isMobile) await page.getByRole('button', { name: 'Search', exact: true }).click();
+  return page.getByRole('searchbox', { name: 'Search menu' });
+}
+
 test.describe('menu and item sheet (T07)', () => {
-  test('menu search and empty search result', async ({ page }) => {
+  test('menu search and empty search result', async ({ page, isMobile }) => {
     const problems = watch(page);
     await page.goto(urlFor('prod', '/kanto-smash/menu'));
     await settle(page);
 
-    const searchInput = page.getByRole('searchbox', { name: 'Search menu' });
+    const searchInput = await openMenuSearch(page, isMobile);
     await expect(searchInput).toBeVisible();
 
     // Type search
@@ -254,15 +260,34 @@ test.describe('menu and item sheet (T07)', () => {
     expect(problems).toEqual([]);
   });
 
-  test('menu search takes two words, typed letter by letter (T199)', async ({ page }) => {
+  test('menu search takes two words, typed letter by letter (T199)', async ({ page, isMobile }) => {
     await page.goto(urlFor('prod', '/kanto-smash/menu'));
     await settle(page);
-    const searchInput = page.getByRole('searchbox', { name: 'Search menu' });
+    const searchInput = await openMenuSearch(page, isMobile);
     // The space used to be dropped while typing: "classic smash" became "classicsmash".
     await searchInput.pressSequentially('classic smash', { delay: 80 });
     await expect(searchInput).toHaveValue('classic smash');
     await expect(page).toHaveURL(/q=classic\+smash/);
     await expect(page.getByRole('heading', { name: 'Classic Smash' })).toBeVisible();
+  });
+
+  test('the top bar search works from Home and closes with Escape (T251)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Desktop only: phones search on the Menu page');
+    await page.goto(urlFor('prod', '/kanto-smash'));
+    await settle(page);
+    const searchInput = await openMenuSearch(page, isMobile);
+    await expect(searchInput).toBeFocused();
+    await searchInput.fill('classic');
+    await searchInput.press('Enter');
+    await expect(page).toHaveURL(/\/menu\?q=classic/);
+    await expect(page.getByRole('heading', { name: 'Classic Smash' })).toBeVisible();
+    await expect(searchInput).toHaveValue('classic');
+    await searchInput.press('Escape');
+    await expect(searchInput).toHaveCount(0);
+    await expect(page).toHaveURL(/\/menu$/);
   });
 
   test('favourites filter toggle', async ({ page }) => {

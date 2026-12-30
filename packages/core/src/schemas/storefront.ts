@@ -16,6 +16,7 @@ import {
   PaymentMethodEnum,
   PhBankEnum,
   FontPairEnum,
+  LogoBackgroundEnum,
   LogoShapeEnum,
   OpeningBackgroundEnum,
   OpeningMotionEnum,
@@ -146,6 +147,8 @@ export const ShopLookSchema = z.object({
   cardColor: HexColorSchema.nullable().default(null),
   // The logo's frame (T76 C7).
   logoShape: LogoShapeEnum.default('circle'),
+  // Behind a see-through logo (decision T251); a logo with its own background covers it.
+  logoBackground: LogoBackgroundEnum.default('soft'),
   // One font pair for the whole shop (decision T79).
   fontPair: FontPairEnum.default('malinaw'),
   banners: z.array(BannerSchema).max(3),

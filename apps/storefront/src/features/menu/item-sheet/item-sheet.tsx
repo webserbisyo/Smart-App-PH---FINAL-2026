@@ -295,7 +295,12 @@ function ItemSheetContent({
           </Badge>
         ) : null}
         {item.featured ? (
-          <Badge variant="warning" size="lg" radius="full" className="gap-1 pr-2 pl-1.5">
+          <Badge
+            variant="warning"
+            size="lg"
+            radius="full"
+            className="gap-1 bg-tag pr-2 pl-1.5 text-tag-foreground"
+          >
             <FlameIcon aria-hidden="true" strokeWidth={2.5} />
             {M.badges.bestSeller}
           </Badge>

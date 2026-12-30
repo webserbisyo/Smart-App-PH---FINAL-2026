@@ -128,6 +128,7 @@ export function HomeSections({
               slug={storefront.slug}
               shopName={storefront.info.name}
               logo={storefront.info.logo}
+              logoBackground={storefront.look.logoBackground}
             />,
           )
         : null}
