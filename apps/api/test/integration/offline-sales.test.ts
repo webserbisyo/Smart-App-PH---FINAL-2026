@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   ArmedDeviceSchema,
+  DrawerDetailSchema,
+  DrawersPageSchema,
+  MyDrawerSchema,
+  drawerGap,
   OfflinePackSchema,
   OfflineUploadAnswerSchema,
   StockBookSchema,
@@ -217,6 +221,34 @@ describe('offline sales upload (T178)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('a sale that comes after the drawer was counted goes in that drawer, and the drawer says so (T236)', async () => {
+    const s = await armedShop('ofs-late-cash');
+    await putOnPro(app, s.shopId);
+    await s.agent.post('/owner/drawer').send({ opening: 10_000 }).expect(200);
+    const mine = MyDrawerSchema.parse((await s.agent.get('/owner/drawer').expect(200)).body);
+    const id = mine.open?.id ?? '';
+    const sale = saleOf(s, { createdAt: new Date() });
+    await new Promise((r) => setTimeout(r, 20));
+    // Its cash is in the count, the sale is still on the phone: off, for now.
+    const body = { counted: 10_000 + sale.totals.total, takeOver: false };
+    const count = async () =>
+      (await s.agent.post(`/owner/drawers/${id}/count`).send(body).expect(200)).body.result;
+    expect(await count()).toBe('again');
+    expect(await count()).toBe('off');
+    const drawer = async () =>
+      DrawerDetailSchema.parse((await s.agent.get(`/owner/drawers/${id}`).expect(200)).body);
+    expect(drawerGap(await drawer())).toBe(sale.totals.total);
+    expect((await drawer()).late).toBeNull();
+    // The next person's drawer is open by now, and it is not theirs.
+    await s.agent.post('/owner/drawer').send({ opening: 5_000 }).expect(200);
+    await answer(s, sale);
+    await answer(s, sale);
+    expect(drawerGap(await drawer())).toBe(0);
+    expect((await drawer()).late).toEqual({ amount: sale.totals.total, times: 1 });
+    const next = DrawersPageSchema.parse((await s.agent.get('/owner/drawers').expect(200)).body);
+    expect(next.open?.shouldBe).toBe(5_000);
   });
 
   it('takes stock off once: not when it was sold before the last count, and noted when there were not enough (T235)', async () => {

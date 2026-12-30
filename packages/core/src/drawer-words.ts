@@ -28,6 +28,10 @@ export const cashInFor = (why: CashInWhy, note: string | null): string => note ?
 export const drawerWords = {
   title: 'My drawer',
   errorTitle: 'Can’t open the drawer',
+  unsent: (n: number) =>
+    n === 1
+      ? '1 sale on this phone is not sent yet. Send it first, so the count comes out right.'
+      : `${n} sales on this phone are not sent yet. Send them first, so the count comes out right.`,
   offline: 'No internet here. You can count and take cash out once you are back online.',
   saving: 'Saving',
   // Counting. A coin under one peso has its own sign.
@@ -187,6 +191,10 @@ export const teamDrawerWords = {
   sums: 'How it adds up',
   opening: 'Counted at the start',
   cashIn: (n: number) => `Cash from ${orders(n)}`,
+  late: (money: string, n: number) =>
+    n === 1
+      ? `${money} is from a sale made without internet. It reached us after the count, so the result changed.`
+      : `${money} is from ${n} sales made without internet. They reached us after the count, so the result changed.`,
   cashBack: 'Given back in cash',
   movedOut: 'Taken out',
   movedIn: 'Put in',

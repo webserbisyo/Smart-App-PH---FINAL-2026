@@ -264,6 +264,11 @@ export class OrderMoney {
     const who = await this.actors.current();
     // Cash goes in the open drawer, or comes out of it (T232). With none open it is written down all the same.
     const drawer = rows.some((r) => !isTransfer(r.method)) ? await this.drawer.hold() : null;
+    const shifts = new Map<string, string | null>();
+    for (const r of rows) {
+      if (r.offline && r.at && !shifts.has(r.at))
+        shifts.set(r.at, await this.drawerAt(drawer, r.at));
+    }
     await this.db.tx.insert(orderPayments).values(
       rows.map((r) => ({
         tenantId: this.db.shopId,
@@ -276,23 +281,27 @@ export class OrderMoney {
         proofId: r.proofId ?? null,
         returnId: r.returnId ?? null,
         askId: r.askId ?? null,
-        shiftId: isTransfer(r.method) ? null : drawerOf(drawer, r),
+        shiftId: isTransfer(r.method)
+          ? null
+          : r.offline && r.at
+            ? (shifts.get(r.at) ?? null)
+            : (drawer?.id ?? null),
         ...who,
         ...(r.at ? { at: r.at } : {}),
       })),
     );
   }
-}
 
-/**
- * A sale made without internet before this drawer was opened went in one that was counted already. For money taken now
- * no time is compared: it waited for this drawer, and the two clocks are not the same.
- */
-function drawerOf(
-  drawer: { id: string; openedAt: string } | null,
-  { offline, at }: Pick<MoneyIn, 'offline' | 'at'>,
-): string | null {
-  if (drawer === null) return null;
-  const before = offline === true && at !== undefined && new Date(at) < new Date(drawer.openedAt);
-  return before ? null : drawer.id;
+  /**
+   * A sale made without internet belongs to the drawer that was open when it was made, also when that one is counted by
+   * now (T236): its cash was in that count, so without the sale the drawer looks over by exactly that much. For money
+   * taken now no time is compared: it waited for this drawer, and the two clocks are not the same.
+   */
+  private async drawerAt(
+    open: { id: string; openedAt: string } | null,
+    at: string,
+  ): Promise<string | null> {
+    if (open !== null && new Date(at) >= new Date(open.openedAt)) return open.id;
+    return this.drawer.closedAt(at);
+  }
 }
