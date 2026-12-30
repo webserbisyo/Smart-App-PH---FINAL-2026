@@ -63,6 +63,8 @@ import {
   periodStart,
   ProofSchema,
   PublicShopSchema,
+  customerCounts,
+  withoutCounts,
   discountOff,
   OwnerQuoteSchema,
   QuoteSchema,
@@ -183,6 +185,7 @@ import {
   type SaleNow,
 } from './asks';
 import { createDrawersMock, sampleDrawers } from './drawers';
+import { createStockMock, sampleStock, syncStock } from './stock';
 import { createSalesMock } from './sales';
 import {
   createTeamMock,
@@ -537,7 +540,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
   function shopState(slug: string): ShopState | null {
     const existing = state.shops.get(slug);
-    if (existing) return existing;
+    if (existing) {
+      syncStock(existing);
+      return existing;
+    }
     const fresh = freshShop(slug);
     if (!fresh) return null;
     // The look this owner published in the Editor on this device (mock only, T72).
@@ -555,6 +561,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     sampleAsks(fresh, now(), scenario());
     sampleDiscounts(fresh);
     sampleDrawers(fresh, now());
+    sampleStock(fresh, now());
+    syncStock(fresh);
     state.shops.set(slug, fresh);
     return fresh;
   }
@@ -857,6 +865,16 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     fail,
   });
 
+  // Stock counts (T235).
+  const stockMock = createStockMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    requireShop: (slug) => requireShop(slug),
+    tier: (slug) => settingsMock.tierNow(slug),
+    now: () => now(),
+    fail,
+  });
+
   // The Sales page (T233).
   const salesMock = createSalesMock({
     run: (area, fn) => run(area, fn),
@@ -1053,6 +1071,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     if (sc.plan === 'paused')
       shop.storefront.pause = { ...shop.storefront.pause, paused: true, plan: true };
     return PublicShopSchema.parse(shop);
+  }
+
+  /** What a customer's phone reads: a stock number only when there are few (T235). */
+  function customerShop(s: ShopState): PublicShop {
+    const shop = publicShop(s);
+    return { ...shop, catalog: customerCounts(shop.catalog) };
   }
 
   async function run<T>(
@@ -1388,13 +1412,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     getStorefront: ({ slug }) =>
       run('storefront', () => {
         const s = shopState(slug);
-        return s ? publicShop(s) : null;
+        return s ? customerShop(s) : null;
       }),
 
     getStorefrontPreview: ({ slug, previewToken }) =>
       run('storefront', () => {
         if (!previewToken) fail('preview_expired', 410);
-        return publicShop(requireShop(slug));
+        return customerShop(requireShop(slug));
       }),
 
     getSchedule: ({ slug, lines }) =>
@@ -2059,7 +2083,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     body: OwnerOrderPayload,
     editing: OrderRecord | null,
   ): OwnerQuote {
-    const shop = publicShop(s);
+    const read = publicShop(s);
+    // A stock count never stops the counter (T235).
+    const shop = { ...read, catalog: withoutCounts(read.catalog) };
     const sf = shop.storefront;
     const member =
       body.customer.kind === 'member'
@@ -2827,7 +2853,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         return ownerOrder(s, order);
       }),
 
-    cancelOrder: ({ slug, orderId, reason }) =>
+    cancelOrder: ({ slug, orderId, reason, itemsGone }) =>
       run('orders', () => {
         const s = requireShop(slug);
         const order = orderById(s, orderId);
@@ -2836,6 +2862,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const why = reason.trim();
         if (!why) fail('invalid_input', 422, { reason: [errorWords('invalid_input')] });
         asksMock.mayGo(s, slug, paidOf(order));
+        if (itemsGone)
+          order.itemsGone = r.status === 'placed' || r.status === 'preparing' ? 'made' : 'all';
         cancelNow(s, order, why, { yes: null });
         persist();
         return ownerOrder(s, order);
@@ -3995,6 +4023,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerTeam: { ...teamMock, ...peopleMock.adapter },
     ownerAsks: asksMock.adapter,
     ownerDrawers: drawersMock,
+    ownerStock: stockMock,
     ownerSales: salesMock,
     ownerBoard: boardMock,
     staffDoor: peopleMock.door,

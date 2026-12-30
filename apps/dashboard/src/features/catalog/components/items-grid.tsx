@@ -11,7 +11,7 @@ import { ItemMenu } from './item-menu.js';
 import type { ItemActions } from './item-actions.js';
 import { cn } from 'cn';
 import { CategoryMark } from '@/app/catalog/category-mark';
-import { isItemSoldOut } from '@/app/catalog/sold-out';
+import { isItemSoldOut, isOutByCount } from '@/app/catalog/sold-out';
 
 export interface ItemsGridProps {
   items: OwnerItem[];
@@ -123,6 +123,7 @@ export function ItemsGrid({
                   </span>
                   <BigSwitch
                     checked={!soldOut}
+                    disabled={isOutByCount(item)}
                     aria-label={catalogWords.availableAria(item.name)}
                     onCheckedChange={(on) =>
                       actions.setAvailability(item, on ? 'available' : 'sold_out_today')

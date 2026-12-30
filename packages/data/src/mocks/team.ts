@@ -61,7 +61,14 @@ const GROUP_KINDS: Readonly<Record<Exclude<ActivityGroup, 'all'>, readonly Activ
     'shop_opened',
   ],
   members: ['stamps', 'stamps_undone', 'prize_given', 'member_changed'],
-  menu: ['price_changed', 'item_sold_out', 'item_back'],
+  menu: [
+    'stock_started',
+    'stock_counted',
+    'stock_added',
+    'price_changed',
+    'item_sold_out',
+    'item_back',
+  ],
   team: [
     'person_added',
     'job_changed',
@@ -93,6 +100,9 @@ export type ShopLogEntry = Extract<
       | 'price_changed'
       | 'item_sold_out'
       | 'item_back'
+      | 'stock_started'
+      | 'stock_counted'
+      | 'stock_added'
       | 'account_added'
       | 'account_changed'
       | 'account_removed'
@@ -144,6 +154,21 @@ export function logOrderChange(
     before,
     after,
   });
+}
+
+export type StockLogEntry =
+  | {
+      kind: 'stock_started' | 'stock_counted';
+      count: number;
+      subject: string | null;
+      missing: number;
+      extra: number;
+    }
+  | { kind: 'stock_added'; subject: string; qty: number };
+
+export function logStock(s: ShopState, entry: StockLogEntry, at: string, by?: Actor): void {
+  s.log ??= [];
+  s.log.push({ ...newLine(at, by), ...entry });
 }
 
 export type TeamLogEntry =

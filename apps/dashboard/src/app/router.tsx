@@ -113,6 +113,10 @@ const CatalogVariantsScreen = lazyRouteComponent(
   () => import('../features/catalog/screens/variants.js'),
   'CatalogVariantsScreen',
 );
+const CatalogStockScreen = lazyRouteComponent(
+  () => import('../features/catalog/screens/stock.js'),
+  'CatalogStockScreen',
+);
 const NewCatalogItemScreen = lazyRouteComponent(
   () => import('../features/catalog/screens/new-item.js'),
   'NewCatalogItemScreen',
@@ -696,6 +700,12 @@ const catalogVariantsRoute = shellPage(
   CatalogVariantsScreen,
   fromYourShop(s.catalog.title),
 );
+// Stock counts (T235), also the only Menu page a manager has.
+const catalogStockRoute = shellPage(
+  '/catalog/stock',
+  CatalogStockScreen,
+  fromYourShop(s.catalog.title),
+);
 const catalogNewRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/catalog/new',
@@ -937,6 +947,7 @@ const baseRoutes = [
     catalogCategoriesRoute,
     catalogAddOnsRoute,
     catalogVariantsRoute,
+    catalogStockRoute,
     catalogNewRoute,
     catalogItemRoute,
     membersRoute,

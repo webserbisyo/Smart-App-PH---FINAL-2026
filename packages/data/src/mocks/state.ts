@@ -42,6 +42,7 @@ import {
 } from '@smartapp/core';
 import type { AskRecord, ReturnRecord } from './asks';
 import type { DrawerRecord } from './drawers';
+import type { StockState } from './stock';
 import type { GivenRecord } from './discounts';
 import type { ShopLogEntry } from './team';
 
@@ -79,6 +80,8 @@ export interface OrderRecord {
   returns?: ReturnRecord[] | undefined;
   // What the counter took off (T231): the one that is on it now, and the ones it had before.
   discounts?: GivenRecord[] | undefined;
+  // Cancelled with its items used up (T235): the made ones, or all of a finished order. Left out, they go back.
+  itemsGone?: 'made' | 'all' | undefined;
 }
 
 /** A line's id: the same on the kitchen's screen and in the order. */
@@ -208,6 +211,8 @@ export interface ShopState {
   asks?: AskRecord[];
   // The cash drawers, open and closed (T232).
   drawers?: DrawerRecord[];
+  // How many are left of each size that is counted (T235).
+  stock?: StockState;
 }
 
 export interface CodeRecord {

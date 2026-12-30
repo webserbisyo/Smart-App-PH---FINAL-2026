@@ -83,7 +83,7 @@ describe('Activity on sample data (T226)', () => {
     expect(money.filter((l) => l.kind === 'cancelled').every((l) => l.amount > 0)).toBe(true);
     const menu = await allLines(store, 'menu');
     expect(new Set(menu.map((l) => l.kind))).toEqual(
-      new Set(['price_changed', 'item_sold_out', 'item_back']),
+      new Set(['price_changed', 'item_sold_out', 'item_back', 'stock_added', 'stock_counted']),
     );
   });
 

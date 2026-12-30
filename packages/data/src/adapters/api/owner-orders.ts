@@ -265,7 +265,10 @@ export function createApiOwnerOrdersAdapter({
         {
           method: 'POST',
           headers,
-          body: JSON.stringify({ reason: input.reason }),
+          body: JSON.stringify({
+            reason: input.reason,
+            ...(input.itemsGone ? { itemsGone: true } : {}),
+          }),
         },
       );
     },

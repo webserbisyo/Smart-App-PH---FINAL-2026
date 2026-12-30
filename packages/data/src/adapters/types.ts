@@ -41,6 +41,10 @@ import type {
   CloseShopInput,
   ConfirmUploadResult,
   ContentVersion,
+  AddStockInput,
+  CountStockInput,
+  StockBook,
+  StopStockInput,
   CountDrawerInput,
   CountedDrawer,
   CounterChange,
@@ -391,7 +395,13 @@ export interface OwnerOrdersAdapter {
   // The days and times this order can move to (T85): its own spot and items count as free.
   getRescheduleSchedule(input: { slug: string; orderId: string }): Promise<Schedule>;
   saveOwnerNote(input: { slug: string; orderId: string; note: string | null }): Promise<OwnerOrder>;
-  cancelOrder(input: { slug: string; orderId: string; reason: string }): Promise<OwnerOrder>;
+  // `itemsGone` (T235): what was made is used up, so it does not go back in the stock count.
+  cancelOrder(input: {
+    slug: string;
+    orderId: string;
+    reason: string;
+    itemsGone?: boolean | undefined;
+  }): Promise<OwnerOrder>;
   saveDeliveryInfo(input: {
     slug: string;
     orderId: string;
@@ -612,6 +622,15 @@ export interface OwnerAsksAdapter {
   returnItems(input: ReturnItemsInput & { orderId: string } & RequestKeyed): Promise<OwnerOrder>;
 }
 
+// Stock counts (T235), part of Pro. Every answer is the whole book as it is now.
+export interface OwnerStockAdapter {
+  getStock(): Promise<StockBook>;
+  // `count_changed`: one was sold since the person looked, and nothing is saved.
+  countStock(input: CountStockInput & RequestKeyed): Promise<StockBook>;
+  addStock(input: AddStockInput & RequestKeyed): Promise<StockBook>;
+  stopStock(input: StopStockInput): Promise<StockBook>;
+}
+
 // The cash drawer (T232), part of Pro. What should be inside never reaches whoever counts it.
 export interface OwnerDrawersAdapter {
   getMyDrawer(): Promise<MyDrawer>;
@@ -750,6 +769,7 @@ export interface DataAdapters {
   ownerTeam: OwnerTeamAdapter;
   ownerAsks: OwnerAsksAdapter;
   ownerDrawers: OwnerDrawersAdapter;
+  ownerStock: OwnerStockAdapter;
   ownerSales: OwnerSalesAdapter;
   ownerBoard: OwnerBoardAdapter;
   ownerEditor: OwnerEditorAdapter;

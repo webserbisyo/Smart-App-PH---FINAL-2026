@@ -196,7 +196,7 @@ describe('the NestJS adapter', () => {
   it('calls the routes of docs/api.md', async () => {
     const calls: string[] = [];
     const answer = { at: NOW, tickets: [], today: { orders: 0, minutes: null } };
-    const item = { id: 'a', name: 'A', photo: null, soldOut: true, sizes: [] };
+    const item = { id: 'a', name: 'A', photo: null, soldOut: true, byCount: false, sizes: [] };
     vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
       calls.push(
         `${init.method} ${url.replace('http://api', '')} ${String(init.body ?? '')}`.trim(),

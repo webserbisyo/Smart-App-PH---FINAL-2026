@@ -1465,6 +1465,7 @@ export const words = {
       zone_required: 'Pick your delivery area to see the fee.',
       out_of_range: 'Too far for delivery. Switch to pickup.',
       item_unavailable: 'An item in your basket is no longer available. Check your basket.',
+      few_left: 'There are fewer left than you picked. Look at your basket.',
       out_of_stock: 'An item in your basket is sold out. Remove it to continue.',
       invalid_options: 'Some choices are missing or changed. Open the item and choose again.',
       reward_unavailable: 'Your reward cannot be used on this order. Turn it off to continue.',

@@ -11,6 +11,7 @@ import {
   ImageDownIcon,
   MessageSquareTextIcon,
   MoreHorizontalIcon,
+  PackageXIcon,
   PencilIcon,
   PrinterIcon,
   ReceiptTextIcon,
@@ -37,6 +38,7 @@ import {
   ordersWords,
   OWNER_NOTE_MAX,
   statusStage,
+  stockSellWords,
   timelineSteps,
   words,
   receiptWords,
@@ -47,6 +49,7 @@ import {
   useCancelOrder,
   useMarkSeen,
   useOrderDetail,
+  useOwnerItems,
   useSaveDeliveryInfo,
   useSaveOwnerNote,
 } from '@smartapp/data';
@@ -87,6 +90,7 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
+import { Switch } from '@smartapp/ui/components/switch';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import {
   Timeline,
@@ -896,6 +900,16 @@ function PanelFooter({
   // Pro: the shop's own receipt, beside the kitchen's ticket (T234).
   const receipt = useReceiptPrinter();
   const cancel = useCancelOrder(slug);
+  // Made already, and in the stock count: is it still there to sell, or used up (T235)?
+  const items = useOwnerItems();
+  const [itemsGone, setItemsGone] = React.useState(false);
+  const counted = new Set(
+    (items.data ?? [])
+      .flatMap((i) => i.variants)
+      .flatMap((v) => (v.left === undefined ? [] : v.id)),
+  );
+  const mayBeGone =
+    order.status !== 'placed' && (detail?.lines.some((l) => counted.has(l.variantId)) ?? false);
   const askForYes = useAskForYes();
   const [cancelOpen, setCancelOpen] = React.useState(false);
   // Cancelling a paid order gives everything back, so a cashier may have to ask first (T230).
@@ -998,7 +1012,7 @@ function PanelFooter({
   };
   const confirmCancel = () => {
     cancel
-      .mutateAsync({ orderId: order.id, reason })
+      .mutateAsync({ orderId: order.id, reason, itemsGone: mayBeGone && itemsGone })
       .then(() => {
         setCancelOpen(false);
         cancelled();
@@ -1205,6 +1219,26 @@ function PanelFooter({
               rows={2}
               className="text-base md:text-sm"
             />
+          ) : null}
+          {/* A yes from somebody else puts them back in the count. */}
+          {mayBeGone && !rule.asks ? (
+            <div className="flex items-center gap-3 rounded-lg border p-3">
+              <PackageXIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1">
+                <label htmlFor="cancel-items-gone" className="text-sm font-bold">
+                  {stockSellWords.gone}
+                </label>
+                <p id="cancel-items-gone-line" className="text-sm text-muted-foreground">
+                  {stockSellWords.goneLine}
+                </p>
+              </div>
+              <Switch
+                id="cancel-items-gone"
+                aria-describedby="cancel-items-gone-line"
+                checked={itemsGone}
+                onCheckedChange={setItemsGone}
+              />
+            </div>
           ) : null}
           {rule.line ? (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">

@@ -4,6 +4,7 @@ import {
   boardWords,
   errorWords,
   soldOutFirst,
+  stockSellWords,
   type BoardItem,
   type ShopKind,
 } from '@smartapp/core';
@@ -42,13 +43,17 @@ export function SoldOutSheet({
   const save = useBoardSoldOut(shop.slug);
   const [sizesOf, setSizesOf] = React.useState<string | null>(null);
   const picked = items.data?.find((i) => i.id === sizesOf) ?? null;
-  const mark = (item: BoardItem, soldOut: boolean, sizeIds?: string[]) =>
+  const mark = (item: BoardItem, soldOut: boolean, sizeIds?: string[]) => {
+    // The count said so (T235): counting them again brings it back, not a tap here.
+    const byCount = sizeIds ? item.sizes.find((s) => s.id === sizeIds[0])?.byCount : item.byCount;
+    if (byCount && !soldOut) return notify({ title: stockSellWords.countFirst, tone: 'info' });
     save.mutate(
       { itemId: item.id, soldOut, ...(sizeIds ? { sizeIds } : {}) },
       {
         onError: (error) => notify({ title: errorWords(errorCodeOf(error)), tone: 'error' }),
       },
     );
+  };
   return (
     <ResponsiveDialog
       open={open}
@@ -149,7 +154,7 @@ function Photos({
                     />
                     {item.soldOut ? (
                       <span className="absolute inset-x-1.5 top-1/2 -translate-y-1/2 rounded-full bg-foreground py-1 text-center text-xs font-bold text-background">
-                        {W.soldOut}
+                        {item.byCount ? stockSellWords.noneLeft : W.soldOut}
                       </span>
                     ) : some > 0 ? (
                       <span className="absolute right-1.5 bottom-1.5 rounded-full bg-foreground px-2 py-0.5 text-xs font-bold text-background">
@@ -186,6 +191,7 @@ function Sizes({
         label={W.allSizes}
         photo={item}
         out={item.soldOut}
+        byCount={item.byCount}
         onClick={() => onMark(item, !item.soldOut)}
       />
       {item.sizes.map((size) => (
@@ -193,6 +199,7 @@ function Sizes({
           key={size.id}
           label={size.label}
           out={size.soldOut}
+          byCount={size.byCount}
           onClick={() => onMark(item, !size.soldOut, [size.id])}
         />
       ))}
@@ -210,11 +217,13 @@ function SizeRow({
   label,
   photo,
   out,
+  byCount,
   onClick,
 }: {
   label: string;
   photo?: Pick<BoardItem, 'name' | 'photo'>;
   out: boolean;
+  byCount: boolean;
   onClick: () => void;
 }) {
   return (
@@ -232,7 +241,7 @@ function SizeRow({
       {out ? (
         <span className="flex items-center gap-1 rounded-full bg-foreground px-2.5 py-1 text-xs font-bold text-background">
           <CheckIcon aria-hidden="true" className="size-3.5" strokeWidth={3} />
-          {W.soldOut}
+          {byCount ? stockSellWords.noneLeft : W.soldOut}
         </span>
       ) : (
         <span className="text-sm text-muted-foreground">{W.stillHave}</span>

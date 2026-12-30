@@ -92,6 +92,7 @@ const STOCK_CODES: ReadonlySet<string> = new Set([
   'out_of_stock',
   'item_unavailable',
   'invalid_options',
+  'few_left',
 ]);
 
 // The printer's slip takes 1.6 s to feed out (decision R32); the receipt opens once it has, or at
@@ -687,12 +688,17 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
     );
 
   // The jam names what sold out and removes it in one tap, back to checkout with the new total (T127).
+  const goneRows = flaggedRows.filter((r) => !r.fit);
   const jamFix =
     stockJam && flaggedRows.length > 0
       ? {
-          label: orderFlowWords.removeSoldOut(flaggedRows.length),
+          label:
+            goneRows.length > 0
+              ? orderFlowWords.removeSoldOut(goneRows.length)
+              : orderFlowWords.takeLeft,
           onClick: () => {
-            removeRowsWithUndo(basket, flaggedRows);
+            removeRowsWithUndo(basket, goneRows);
+            for (const r of flaggedRows) if (r.fit) basket.setQty(r.identity, r.fit);
             setStockJam(false);
             setPrinter(null);
           },
@@ -700,7 +706,9 @@ export function CheckoutForm({ now, onSpent }: CheckoutFormProps) {
       : null;
   const jamError =
     stockJam && flaggedRows.length > 0
-      ? orderFlowWords.soldOutHint(flaggedRows.map((r) => r.name).join(', '))
+      ? goneRows.length > 0
+        ? orderFlowWords.soldOutHint(goneRows.map((r) => r.name).join(', '))
+        : orderFlowWords.fewHint(flaggedRows.map((r) => r.name).join(', '))
       : submitError;
 
   const slip: PrinterSlip = { storeName: sf.info.name, now, lines: quoteLines, subtotal, total };

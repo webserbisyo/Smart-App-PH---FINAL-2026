@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Post, Put } from '@nestjs/common';
 import {
+  customerCounts,
   PublishStorefrontInputSchema,
   SaveStorefrontDraftInputSchema,
   type ContentVersion,
@@ -28,8 +29,10 @@ export class EditorController {
   // The same facts any customer reads, so the whole team may: hours, ways to pay and the menu for New order (T227).
   @Get()
   @Can('menu:view')
-  getMine(): Promise<PublicShop> {
-    return this.shops.readForCustomers();
+  async getMine(): Promise<PublicShop> {
+    const shop = await this.shops.readForCustomers();
+    // The same stock numbers as a customer's phone: whoever counts the shelf never reads here what it should be (T235).
+    return { ...shop, catalog: customerCounts(shop.catalog) };
   }
 
   @Get('draft')

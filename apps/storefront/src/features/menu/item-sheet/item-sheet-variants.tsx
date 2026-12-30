@@ -88,6 +88,10 @@ export function ItemSheetVariants({
                             ? words.storefrontShell.menu.badges.soldOutToday
                             : words.storefrontShell.menu.badges.soldOut}
                         </FieldDescription>
+                      ) : variant.left ? (
+                        <FieldDescription className="text-xs text-warning-text">
+                          {words.shop.lineProblem.few_left(variant.left)}
+                        </FieldDescription>
                       ) : null}
                     </FieldContent>
                   </div>

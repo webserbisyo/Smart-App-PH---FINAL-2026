@@ -9,7 +9,15 @@ import { removeRowsWithUndo } from '../remove-lines';
 import type { BasketRow } from './use-basket-view';
 
 /** "1 item can't be ordered right now" with one Remove for all of them (T127), in the basket and checkout. */
-export function FlaggedBanner({ basket, rows }: { basket: BasketApi; rows: readonly BasketRow[] }) {
+export function FlaggedBanner({
+  basket,
+  rows: flagged,
+}: {
+  basket: BasketApi;
+  rows: readonly BasketRow[];
+}) {
+  // A line with only too many is made smaller on its own row, not removed (T235).
+  const rows = flagged.filter((r) => !r.fit);
   if (rows.length === 0) return null;
   return (
     <Alert variant="warning" className="flex items-center gap-2 rounded-lg p-2.5">

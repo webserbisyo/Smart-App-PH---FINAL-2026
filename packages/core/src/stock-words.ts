@@ -16,6 +16,10 @@ export const stockWords = {
     none: 'None right now',
   },
   list: 'Stock',
+  // On the item itself, when the count says none are left.
+  outByCount: 'None left in your stock count. Add what came in to sell it again.',
+  openStock: 'Open Stock',
+  errorTitle: 'Stock did not load',
   nothingHere: 'Nothing here right now',
   left: 'left',
   add: 'Add',
@@ -108,7 +112,7 @@ export const stockSellWords = {
       ? `The count says no ${name} left. You can still sell it if you see one.`
       : `The count says ${left} ${name} left. You can still sell more if you see them.`,
   // What ran out: the count said so, not a person.
-  byCount: 'None left in the stock count',
+  countFirst: 'The stock count says none are left. Add the new stock in Menu, Stock.',
   // Cancel an order whose items were made already.
   gone: 'The items are used up',
   goneLine: 'Leave this off to put them back in your stock count.',

@@ -175,7 +175,9 @@ function ItemSheetContent({
   const picks = { variantId: activeVariant.id, optionIds: selectedOptionIds };
   const problems = validateLinePicks(item, catalog.optionGroups, { ...picks, note }, stockAt);
   // "Just 1" changes one piece; the others stay on their line.
-  const lineQty = edit && scope === 'one' ? 1 : qty;
+  const { left } = activeVariant;
+  const wanted = left ? Math.min(qty, left) : qty;
+  const lineQty = edit && scope === 'one' ? 1 : wanted;
   const unitTotal = linePrice(item, catalog.optionGroups, { ...picks, qty: 1 });
   const totalPrice = linePrice(item, catalog.optionGroups, { ...picks, qty: lineQty });
   // The version is sold out, or a required add-on group has too few choices left (no back time).
@@ -412,6 +414,7 @@ function ItemSheetContent({
   const footer = (
     <ItemSheetFooter
       qty={lineQty}
+      left={left}
       onQtyChange={setQty}
       qtyLocked={Boolean(edit && scope === 'one')}
       totalPrice={totalPrice}

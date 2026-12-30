@@ -1,5 +1,5 @@
 import { ownerSettingsQk } from '../owner-settings/qk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   BoardOrder,
   BookingRules,
@@ -8,16 +8,29 @@ import type {
   OrderStatus,
   PauseMode,
   PaymentMethod,
+  PublicShop,
   SetDiscountInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 import { ownerAsksQk } from '../owner-asks/qk';
+import { ownerCatalogQk } from '../owner-catalog/qk';
+import { ownerStockQk } from '../owner-stock/qk';
 import { ownerHomeQk } from '../owner-home/qk';
 import { ownerMembersQk } from '../owner-members/qk';
 import { ownerTeamQk } from '../owner-team/qk';
 import { qk as storefrontQk } from '../storefront/qk';
 import { useSameSend } from '../same-send';
 import { ownerOrdersQk } from './qk';
+
+/** New order's menu shows what is left when there are few (T235): read again after an order, only when something is counted. */
+function readCountsAgain(qc: QueryClient, slug: string): void {
+  const shop = qc.getQueryData<PublicShop | null>(storefrontQk.storefront(slug));
+  if (shop?.catalog.items.some((i) => i.variants.some((v) => v.left !== undefined)))
+    void qc.invalidateQueries({ queryKey: storefrontQk.storefront(slug), exact: true });
+  // The Menu and Stock pages read theirs again when somebody opens them.
+  for (const queryKey of [ownerCatalogQk.items(), ownerStockQk.all])
+    void qc.invalidateQueries({ queryKey, refetchType: 'none' });
+}
 
 export function useSetPause(slug: string) {
   const { ownerOrders } = useAdapters();
@@ -28,6 +41,7 @@ export function useSetPause(slug: string) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       // Busy and paused live on the shop: Home's notice and the Orders menu read them from there.
       qc.invalidateQueries({ queryKey: storefrontQk.storefront(slug), exact: true });
     },
@@ -65,6 +79,7 @@ export function useAdvanceOrder(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -92,6 +107,7 @@ export function useRecallOrder(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -104,11 +120,12 @@ export function useCancelOrder(slug: string) {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { orderId: string; reason: string }) =>
-      ownerOrders.cancelOrder({ slug, orderId: input.orderId, reason: input.reason }),
+    mutationFn: (input: { orderId: string; reason: string; itemsGone?: boolean }) =>
+      ownerOrders.cancelOrder({ slug, ...input }),
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -131,6 +148,7 @@ export function useReviewPayment(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -162,6 +180,7 @@ export function useRecordPayment(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -192,6 +211,7 @@ export function useSaveDeliveryInfo(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -227,6 +247,7 @@ export function useMarkSeen(slug: string) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
     },
   });
 }
@@ -246,6 +267,7 @@ export function useRescheduleOrder(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -263,6 +285,7 @@ export function useSaveOwnerNote(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }
@@ -308,6 +331,7 @@ export function useCreateOwnerOrder(slug: string) {
     onSettled: (_data, _err, input) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       qc.invalidateQueries({ queryKey: ownerMembersQk.all });
       // Pesos off count to what a cashier may still give today (T231).
       if (input.payload.discount) {
@@ -331,6 +355,7 @@ export function useEditOrder(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       qc.invalidateQueries({ queryKey: ownerMembersQk.all });
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
@@ -352,6 +377,7 @@ export function useSetDiscount(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       qc.invalidateQueries({ queryKey: ownerAsksQk.all });
       qc.invalidateQueries({ queryKey: ownerTeamQk.all });
@@ -372,6 +398,7 @@ export function useRecordGiveBack(slug: string) {
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ownerOrdersQk.orders(slug) });
       qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+      readCountsAgain(qc, slug);
       if (vars?.orderId) {
         qc.invalidateQueries({ queryKey: ownerOrdersQk.detail(slug, vars.orderId) });
       }

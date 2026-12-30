@@ -25,6 +25,16 @@ export function fewLeft(
   return out;
 }
 
+/** All sizes together, when every one of them has few (a customer's phone gets a number only then); null when there is plenty. */
+export function itemLeft(item: Pick<Item, 'variants'>): number | null {
+  let sum = 0;
+  for (const { left } of item.variants) {
+    if (left === undefined) return null;
+    sum += Math.max(0, left);
+  }
+  return sum;
+}
+
 function mapLeft(catalog: Catalog, change: (left: number) => number | undefined): Catalog {
   return {
     ...catalog,

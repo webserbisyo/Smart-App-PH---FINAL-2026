@@ -6,6 +6,7 @@ import {
   itemSoldOutLabel,
   menuSections,
   newOrderWords,
+  stockSellWords,
   searchMenu,
   type Catalog,
   type Item,
@@ -20,6 +21,7 @@ import { PageEmpty } from '@/app/page-state';
 import { SearchField } from '@/app/search-field';
 import { PageBar } from '@/app/shell/page-bar';
 import { env } from '@/app/env';
+import { itemLeft, useCounts } from './counts.js';
 
 const W = newOrderWords.items;
 
@@ -123,6 +125,9 @@ function ItemTile({
 }) {
   const price = itemPriceLabel(item);
   const soldOut = itemSoldOutLabel(item, now, catalog.optionGroups);
+  const left = itemLeft(item, useCounts());
+  const leftText =
+    left === null ? null : left > 0 ? stockSellWords.left(left) : stockSellWords.noneLeft;
   const photo = item.photos[0];
   const icon = catalog.categories.find((c) => c.id === item.categoryId)?.icon;
   return (
@@ -132,7 +137,11 @@ function ItemTile({
         if (!soldOut) onPick();
       }}
       disabled={soldOut !== null}
-      aria-label={soldOut ? `${item.name}, ${soldOut}` : W.add(item.name)}
+      aria-label={
+        soldOut
+          ? `${item.name}, ${soldOut}`
+          : [W.add(item.name), leftText].filter(Boolean).join(', ')
+      }
       className="group/tile relative flex h-full w-full flex-col gap-1.5 rounded-xl bg-card p-1 text-left text-card-foreground shadow-xs ring-1 ring-foreground/8 transition-shadow duration-base outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed hover-hover:hover:shadow-md"
     >
       <span className="relative block overflow-hidden rounded-lg">
@@ -161,12 +170,24 @@ function ItemTile({
             <span className="truncate">{soldOut}</span>
           </Badge>
         ) : (
-          <span
-            aria-hidden="true"
-            className="absolute right-1 bottom-1 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm"
-          >
-            <PlusIcon className="size-4" />
-          </span>
+          <>
+            {leftText ? (
+              <Badge
+                variant="warning"
+                size="sm"
+                radius="full"
+                className="absolute bottom-2 left-1 font-bold tabular-nums shadow-sm"
+              >
+                {leftText}
+              </Badge>
+            ) : null}
+            <span
+              aria-hidden="true"
+              className="absolute right-1 bottom-1 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm"
+            >
+              <PlusIcon className="size-4" />
+            </span>
+          </>
         )}
         {count > 0 ? (
           <Badge

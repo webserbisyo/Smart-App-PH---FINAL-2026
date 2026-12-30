@@ -3,6 +3,7 @@ import {
   formatPeso,
   lineIdentity,
   newOrderWords,
+  stockSellWords,
   variantLabel,
   type BasketLine,
   type Catalog,
@@ -11,6 +12,7 @@ import {
 import { Button } from '@smartapp/ui/components/button';
 import { cn } from 'cn';
 import { ItemPic } from '@/app/item-pic';
+import { overCount, useCounts } from './counts.js';
 import { QtyField } from './qty-field.js';
 
 const W = newOrderWords.basket;
@@ -36,6 +38,7 @@ export function OrderLines({
   onEdit: (index: number) => void;
   className?: string | undefined;
 }) {
+  const counts = useCounts();
   if (lines.length === 0) {
     return (
       <p
@@ -65,6 +68,7 @@ export function OrderLines({
               .map((o) => o.name)),
         ].filter(Boolean);
         const flagged = (q?.problems.length ?? 0) > 0;
+        const over = flagged ? null : overCount(line, lines, counts);
         const hasChoices =
           (item?.variants.length ?? 0) > 1 || (item?.optionGroupIds.length ?? 0) > 0;
         return (
@@ -90,6 +94,11 @@ export function OrderLines({
                     <p className="mt-1 flex items-start gap-1.5 text-sm text-destructive-text">
                       <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                       {newOrderWords.problems.line(name)}
+                    </p>
+                  ) : over !== null ? (
+                    <p className="mt-1 flex items-start gap-1.5 text-sm text-warning-text">
+                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      {stockSellWords.over(name, over)}
                     </p>
                   ) : null}
                 </div>

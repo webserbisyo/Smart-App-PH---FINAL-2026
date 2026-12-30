@@ -3,6 +3,7 @@ import {
   BadgePercentIcon,
   CameraIcon,
   CircleXIcon,
+  ClipboardListIcon,
   CoffeeIcon,
   GiftIcon,
   BanknoteArrowDownIcon,
@@ -13,6 +14,7 @@ import {
   LockOpenIcon,
   KeyRoundIcon,
   PackageCheckIcon,
+  PackagePlusIcon,
   PackageXIcon,
   PauseCircleIcon,
   PencilIcon,
@@ -79,6 +81,9 @@ const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   price_changed: { icon: TagIcon, tone: QUIET },
   item_sold_out: { icon: PackageXIcon, tone: QUIET },
   item_back: { icon: PackageCheckIcon, tone: QUIET },
+  stock_started: { icon: ClipboardListIcon, tone: QUIET },
+  stock_counted: { icon: ClipboardListIcon, tone: QUIET },
+  stock_added: { icon: PackagePlusIcon, tone: QUIET },
   account_added: { icon: WalletCardsIcon, tone: MONEY },
   account_changed: { icon: WalletCardsIcon, tone: MONEY },
   account_removed: { icon: WalletCardsIcon, tone: MONEY },
@@ -198,6 +203,18 @@ export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string):
     case 'item_sold_out':
     case 'item_back':
       return { text: L[line.kind](line.subject), detail: null };
+    case 'stock_started':
+    case 'stock_counted': {
+      const off = line.missing + line.extra > 0 ? L.stockOff(line.missing, line.extra) : null;
+      return {
+        text: L[line.kind](line.subject ?? L.stockSizes(line.count)),
+        detail: line.missing > 0 ? null : off,
+        // Something left the shelf without a sale.
+        look: line.missing > 0 ? off : null,
+      };
+    }
+    case 'stock_added':
+      return { text: L.stock_added(line.qty, line.subject), detail: null };
     case 'cash_out':
       return {
         text: L.cash_out,

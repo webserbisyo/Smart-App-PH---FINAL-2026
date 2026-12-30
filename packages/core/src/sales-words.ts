@@ -91,7 +91,7 @@ export const salesWords = {
     slowDo: 'Write News',
     rising: (name: string) => `${name} is rising`,
     risingWhy: (more: number) => `${more} more sold than before. Check that you have enough.`,
-    risingDo: 'See item',
+    risingDo: 'Check stock',
     still: (name: string) => `${name} is not selling`,
     stillWhy: (best: string) => `Show it next to ${best}, your best seller.`,
     stillDo: 'Pair them',

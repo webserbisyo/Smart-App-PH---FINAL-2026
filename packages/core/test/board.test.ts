@@ -252,7 +252,13 @@ describe('small numbers and words', () => {
       name: id,
       photo: null,
       soldOut,
-      sizes: sizes.map((s, i) => ({ id: `${id}-${i}`, label: `S${i}`, soldOut: s })),
+      byCount: false,
+      sizes: sizes.map((s, i) => ({
+        id: `${id}-${i}`,
+        label: `S${i}`,
+        soldOut: s,
+        byCount: false,
+      })),
     });
     const list = [item('a', false), item('b', false, [true, false]), item('c', true)];
     expect(soldOutFirst(list).map((i) => i.id)).toEqual(['c', 'b', 'a']);

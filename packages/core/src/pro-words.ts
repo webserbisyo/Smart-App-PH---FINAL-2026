@@ -199,6 +199,7 @@ export const proWords = {
     stopList: [
       'The Team page and staff logins. What was done is still written down',
       'The Kitchen screen',
+      'The Sales page and stock counts. Your numbers are kept',
       'New discounts. Orders that have one keep it',
       'Emails for new orders. Alerts on your phone keep working',
     ],

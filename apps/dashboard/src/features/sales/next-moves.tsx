@@ -17,7 +17,6 @@ import { ItemPic } from '@/app/item-pic';
 import { useCan } from '@/app/me';
 import { useShareShop } from '@/app/shell/share-shop';
 import { inGroup, slowestDay, weekdayText } from './numbers.js';
-import type { SalesSearch } from './search.js';
 
 const W = salesWords.moves;
 const MOVES_MAX = 4;
@@ -124,18 +123,7 @@ export function NextMoves({
       art: <PhotoArt item={rising} badge={<TrendingUpIcon />} tone="bg-chart-3 text-card" />,
       title: W.rising(rising.name),
       why: W.risingWhy(rising.qty - rising.before),
-      action: (
-        <MoveLink
-          to={
-            <Link
-              to="/sales/items"
-              search={(s: SalesSearch) => ({ ...s, group: undefined, item: rising.itemId })}
-            />
-          }
-        >
-          {W.risingDo}
-        </MoveLink>
-      ),
+      action: <MoveLink to={<Link to="/catalog/stock" />}>{W.risingDo}</MoveLink>,
     });
 
   // Not a new item, which needs time, and not one that already stands next to the best seller.

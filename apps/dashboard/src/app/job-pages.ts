@@ -23,6 +23,7 @@ const PAGES: readonly (readonly [path: string, needs: Permission])[] = [
   ['/team/drawers', 'sales:view'],
   ['/drawer', 'drawer:work'],
   ['/kitchen', 'board:work'],
+  ['/catalog/stock', 'stock:manage'],
 ];
 
 const parts = (path: string) => path.split('/').filter(Boolean);

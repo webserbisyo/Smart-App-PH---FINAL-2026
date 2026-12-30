@@ -49,6 +49,8 @@ describe('pages a job may open (T227)', () => {
       PAGES.filter((path) => mayOpen('manager', path) && !mayOpen('cashier', path)).sort(),
     ).toEqual([
       '/',
+      // Counting the shelf, the only Menu page they have (T235).
+      '/catalog/stock',
       '/kitchen',
       '/sales',
       '/sales/items',

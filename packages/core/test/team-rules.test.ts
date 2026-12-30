@@ -37,6 +37,8 @@ describe('what each job may do (T227)', () => {
       'orders:pause',
       'payments:check',
       'asks:answer',
+      // Count the shelf and add what came (T235).
+      'stock:manage',
       'sales:view',
     ] satisfies Permission[]);
   });

@@ -28,6 +28,8 @@ export function lineProblemMessage(
       return words.shop.lineProblem.sold_out;
     case 'sold_out_today':
       return words.shop.lineProblem.sold_out_today;
+    case 'few_left':
+      return words.shop.lineProblem.few_left(problem.left ?? 1);
     case 'option_missing':
       return words.shop.lineProblem.option_missing;
     case 'option_sold_out':
@@ -66,6 +68,7 @@ export function isFixableProblem(problem: LineProblem): boolean {
     problem.code === 'option_missing' ||
     problem.code === 'variant_missing' ||
     problem.code === 'option_sold_out' ||
+    problem.code === 'few_left' ||
     problem.code === 'price_changed'
   );
 }

@@ -25,6 +25,7 @@ import {
   manilaDate,
   newOrderWords,
   normalisePhPhone,
+  withoutCounts,
   words,
   type BasketLine,
   type Item,
@@ -114,6 +115,7 @@ import {
   type Step,
 } from './draft.js';
 import { FinishScreen, type FinishFacts } from './finish-screen.js';
+import { CountsContext, countsOf } from './counts.js';
 import { ItemGrid } from './item-grid.js';
 import { OfflineSale } from './offline-sale.js';
 import { OrderLines } from './order-lines.js';
@@ -501,7 +503,9 @@ function Composer({
   const online = useOnlineStatus();
   const now = useNow(60_000);
   const today = manilaDate(now);
-  const { storefront, catalog } = shop;
+  const { storefront } = shop;
+  // Only "Sold out" by hand stops a sale here; how many are left is shown beside it (T235).
+  const catalog = React.useMemo(() => withoutCounts(shop.catalog), [shop.catalog]);
 
   const initial = React.useMemo(
     () =>
@@ -509,6 +513,10 @@ function Composer({
     [editing, start],
   );
   const [draft, setDraft] = React.useState<Draft>(initial);
+  const counts = React.useMemo(
+    () => countsOf(shop.catalog.items, editing ? initial.lines : []),
+    [shop.catalog, editing, initial],
+  );
   const [step, setStep] = React.useState<Step>(start?.step ?? 'items');
   const [picking, setPicking] = React.useState<{ item: Item; index: number | null } | null>(null);
   const [tried, setTried] = React.useState(false);
@@ -1092,184 +1100,190 @@ function Composer({
     ) : null;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-6 md:px-6 md:pt-6">
-      <h1 className="sr-only">{editing ? W.editTitle(orderNoLabel(editing.orderNo)) : W.title}</h1>
+    <CountsContext value={counts}>
+      <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-6 md:px-6 md:pt-6">
+        <h1 className="sr-only">
+          {editing ? W.editTitle(orderNoLabel(editing.orderNo)) : W.title}
+        </h1>
 
-      {desktop ? null : (
-        <StepBar
-          step={step}
-          final={final}
-          canMove={hasItems}
-          subs={subs}
-          onStep={goTo}
-          className="mb-4"
-        />
-      )}
-
-      {desktop ? null : keptNotice}
-
-      {planPaused ? (
-        <Notice
-          tone="error"
-          icon={<CirclePauseIcon className="size-4" />}
-          className="mb-4"
-          action={
-            paysPlan ? (
-              <Button
-                className="h-11 w-full sm:w-auto md:h-8"
-                nativeButton={false}
-                render={<Link to="/settings/plan" />}
-              >
-                {W.planPaused.pay}
-              </Button>
-            ) : undefined
-          }
-        >
-          {paysPlan ? W.planPaused.body : W.planPaused.bodyTeam}
-        </Notice>
-      ) : null}
-
-      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:grid-cols-5">
-        <div
-          className={cn(
-            desktop || step === 'items' ? 'flex' : 'hidden',
-            'min-w-0 flex-col xl:col-span-3',
-          )}
-        >
-          {desktop ? keptNotice : null}
-          <ItemGrid
-            catalog={catalog}
-            now={now}
-            countOf={(id) => qtyOfItem(draft.lines, id)}
-            onPick={pick}
+        {desktop ? null : (
+          <StepBar
+            step={step}
+            final={final}
+            canMove={hasItems}
+            subs={subs}
+            onStep={goTo}
+            className="mb-4"
           />
-        </div>
+        )}
 
-        {desktop ? (
-          /* Laptop (T185): the steps on top, the cart or the last step in the middle (only it scrolls),
-             and the total with the next button at the bottom. */
-          <aside
-            aria-label={W.basket.title}
-            className="sticky top-20 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm xl:col-span-2"
+        {desktop ? null : keptNotice}
+
+        {planPaused ? (
+          <Notice
+            tone="error"
+            icon={<CirclePauseIcon className="size-4" />}
+            className="mb-4"
+            action={
+              paysPlan ? (
+                <Button
+                  className="h-11 w-full sm:w-auto md:h-8"
+                  nativeButton={false}
+                  render={<Link to="/settings/plan" />}
+                >
+                  {W.planPaused.pay}
+                </Button>
+              ) : undefined
+            }
           >
-            <div className="shrink-0 border-b px-3 pt-3 pb-2">
-              <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />
-            </div>
-            {/* The bottom fades while more waits below, so nobody misses the customer or the note. */}
-            <ScrollHint key={shown} className="min-h-24 px-4 py-4">
-              {shown === 'final' ? finalFields : cartStep}
-            </ScrollHint>
-            <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
-              {totals()}
+            {paysPlan ? W.planPaused.body : W.planPaused.bodyTeam}
+          </Notice>
+        ) : null}
+
+        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:grid-cols-5">
+          <div
+            className={cn(
+              desktop || step === 'items' ? 'flex' : 'hidden',
+              'min-w-0 flex-col xl:col-span-3',
+            )}
+          >
+            {desktop ? keptNotice : null}
+            <ItemGrid
+              catalog={catalog}
+              now={now}
+              countOf={(id) => qtyOfItem(draft.lines, id)}
+              onPick={pick}
+            />
+          </div>
+
+          {desktop ? (
+            /* Laptop (T185): the steps on top, the cart or the last step in the middle (only it scrolls),
+             and the total with the next button at the bottom. */
+            <aside
+              aria-label={W.basket.title}
+              className="sticky top-20 flex max-h-fill-24 flex-col overflow-hidden rounded-2xl border bg-card elevation-sm xl:col-span-2"
+            >
+              <div className="shrink-0 border-b px-3 pt-3 pb-2">
+                <StepBar step={shown} final={final} canMove={hasItems} subs={subs} onStep={goTo} />
+              </div>
+              {/* The bottom fades while more waits below, so nobody misses the customer or the note. */}
+              <ScrollHint key={shown} className="min-h-24 px-4 py-4">
+                {shown === 'final' ? finalFields : cartStep}
+              </ScrollHint>
+              <div className="flex shrink-0 flex-col gap-3 border-t bg-card px-4 py-3">
+                {totals()}
+                {problemList}
+                {offlineNote}
+                {primaryButton('h-11 w-full text-base font-semibold')}
+                {editing && !dirty ? (
+                  <p className="text-center text-sm text-muted-foreground">{W.edit.noChanges}</p>
+                ) : null}
+              </div>
+            </aside>
+          ) : step === 'cart' ? (
+            <div className="flex flex-col gap-6">
+              {cartStep}
+              {totals('pt-1')}
               {problemList}
               {offlineNote}
-              {primaryButton('h-11 w-full text-base font-semibold')}
-              {editing && !dirty ? (
-                <p className="text-center text-sm text-muted-foreground">{W.edit.noChanges}</p>
-              ) : null}
             </div>
-          </aside>
-        ) : step === 'cart' ? (
-          <div className="flex flex-col gap-6">
-            {cartStep}
-            {totals('pt-1')}
-            {problemList}
-            {offlineNote}
-          </div>
-        ) : step === 'final' ? (
-          <div className="flex flex-col gap-6">
-            {finalFields}
-            {totals('pt-1')}
-            {problemList}
-            {offlineNote}
-          </div>
-        ) : null}
-      </div>
+          ) : step === 'final' ? (
+            <div className="flex flex-col gap-6">
+              {finalFields}
+              {totals('pt-1')}
+              {problemList}
+              {offlineNote}
+            </div>
+          ) : null}
+        </div>
 
-      {/* Phone and tablet: the step's bar on the bottom edge (the dock steps aside on this page). The
+        {/* Phone and tablet: the step's bar on the bottom edge (the dock steps aside on this page). The
           Preview pill sits above it (globals.css reads the mark, T171). After Items the button takes the
           whole bar, so a long label never gets cut (iPhone, T185). */}
-      <RootMark mark="step-bar" on={!desktop} />
-      <div
-        className={cn(
-          'pointer-events-none sticky bottom-4 z-30 mt-6 flex justify-center pb-safe',
-          desktop && 'hidden',
-        )}
-      >
+        <RootMark mark="step-bar" on={!desktop} />
         <div
-          role="region"
-          data-slot="new-order-bar"
-          aria-label={W.stepsLabel}
-          className="pointer-events-auto flex w-full items-center gap-2 rounded-full border border-border bg-card p-1.5 elevation-md"
-        >
-          {step === 'items' ? (
-            <>
-              {hasItems ? (
-                <PhotoStack
-                  lines={basketPhotos}
-                  label={W.basket.photosAria(count)}
-                  className="pl-1.5"
-                />
-              ) : null}
-              {/* The hint takes two lines on a small phone; it used to be cut (T199). */}
-              <span
-                className={cn(
-                  'min-w-0 flex-1 text-sm font-semibold tabular-nums',
-                  hasItems ? 'truncate pl-1' : 'line-clamp-2 pl-3 leading-tight',
-                )}
-              >
-                {hasItems ? summary : W.basket.empty}
-              </span>
-              <Button
-                type="button"
-                className="h-11 shrink-0 gap-1.5 rounded-full px-5 font-semibold"
-                disabled={!hasItems}
-                onClick={() => goTo('cart')}
-              >
-                {W.next}
-                <ArrowRightIcon aria-hidden="true" />
-              </Button>
-            </>
-          ) : (
-            primaryButton('h-12 w-full min-w-0 rounded-full px-5 text-base font-semibold')
+          className={cn(
+            'pointer-events-none sticky bottom-4 z-30 mt-6 flex justify-center pb-safe',
+            desktop && 'hidden',
           )}
+        >
+          <div
+            role="region"
+            data-slot="new-order-bar"
+            aria-label={W.stepsLabel}
+            className="pointer-events-auto flex w-full items-center gap-2 rounded-full border border-border bg-card p-1.5 elevation-md"
+          >
+            {step === 'items' ? (
+              <>
+                {hasItems ? (
+                  <PhotoStack
+                    lines={basketPhotos}
+                    label={W.basket.photosAria(count)}
+                    className="pl-1.5"
+                  />
+                ) : null}
+                {/* The hint takes two lines on a small phone; it used to be cut (T199). */}
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 text-sm font-semibold tabular-nums',
+                    hasItems ? 'truncate pl-1' : 'line-clamp-2 pl-3 leading-tight',
+                  )}
+                >
+                  {hasItems ? summary : W.basket.empty}
+                </span>
+                <Button
+                  type="button"
+                  className="h-11 shrink-0 gap-1.5 rounded-full px-5 font-semibold"
+                  disabled={!hasItems}
+                  onClick={() => goTo('cart')}
+                >
+                  {W.next}
+                  <ArrowRightIcon aria-hidden="true" />
+                </Button>
+              </>
+            ) : (
+              primaryButton('h-12 w-full min-w-0 rounded-full px-5 text-base font-semibold')
+            )}
+          </div>
         </div>
+
+        <ChoicesSheet
+          item={picking?.item ?? null}
+          catalog={catalog}
+          now={now}
+          line={picking && picking.index !== null ? (draft.lines[picking.index] ?? null) : null}
+          onClose={() => setPicking(null)}
+          onDone={doneChoices}
+        />
+
+        <AlertDialog
+          open={blocker.status === 'blocked'}
+          onOpenChange={(open) => {
+            if (!open && blocker.status === 'blocked') blocker.reset();
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{W.leave.title}</AlertDialogTitle>
+              <AlertDialogDescription>{W.leave.body}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => blocker.reset?.()}>
+                {W.leave.stay}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (!editing) clearUnsent(cart, clientKey);
+                  blocker.proceed?.();
+                }}
+              >
+                {W.leave.leave}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
-
-      <ChoicesSheet
-        item={picking?.item ?? null}
-        catalog={catalog}
-        now={now}
-        line={picking && picking.index !== null ? (draft.lines[picking.index] ?? null) : null}
-        onClose={() => setPicking(null)}
-        onDone={doneChoices}
-      />
-
-      <AlertDialog
-        open={blocker.status === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open && blocker.status === 'blocked') blocker.reset();
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{W.leave.title}</AlertDialogTitle>
-            <AlertDialogDescription>{W.leave.body}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>{W.leave.stay}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (!editing) clearUnsent(cart, clientKey);
-                blocker.proceed?.();
-              }}
-            >
-              {W.leave.leave}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+    </CountsContext>
   );
 }

@@ -35,6 +35,7 @@ function navLink(
     | NavPath
     | '/kitchen'
     | '/team/activity'
+    | '/catalog/stock'
     | '/settings/app'
     | '/settings/account'
     | '/orders/new'
@@ -85,13 +86,15 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
   ).length;
 
   const { pro } = useIsPro();
-  // Only the pages this job opens (T227). A manager's Team is the Activity page.
+  // Only the pages this job opens (T227). A manager's Team is the Activity page, and their Menu the Stock page.
   const job = jobOf(useStaff());
   const shown = NAV.filter((def) => pro || !('pro' in def))
     .map((def) =>
       def.id === 'team' && !mayOpen(job, def.path)
         ? { ...def, path: '/team/activity' as const }
-        : def,
+        : def.id === 'catalog' && !mayOpen(job, def.path)
+          ? { ...def, path: '/catalog/stock' as const }
+          : def,
     )
     .filter((def) => mayOpen(job, def.path) && (!('job' in def) || def.job === job));
 

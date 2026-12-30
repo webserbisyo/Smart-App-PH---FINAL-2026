@@ -176,9 +176,19 @@ export function BasketLine({ row, basket, onEdit }: BasketLineProps) {
             >
               {words.basket.remove(row.name)}
             </Button>
-            {onEdit &&
-            row.canEdit &&
-            (isFixableProblem(firstProblem) || isSoldOut(firstProblem)) ? (
+            {/* One tap to what is still there (T235). */}
+            {row.fit ? (
+              <Button
+                size="xs"
+                variant="default"
+                className="h-7 text-xs"
+                onClick={() => basket.setQty(row.identity, row.fit ?? 1)}
+              >
+                {orderFlowWords.makeIt(row.fit)}
+              </Button>
+            ) : onEdit &&
+              row.canEdit &&
+              (isFixableProblem(firstProblem) || isSoldOut(firstProblem)) ? (
               <Button
                 size="xs"
                 variant="default"

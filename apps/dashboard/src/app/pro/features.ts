@@ -5,6 +5,7 @@ import {
   ChefHatIcon,
   IdCardIcon,
   MailIcon,
+  PackageIcon,
   ReceiptTextIcon,
   ShieldCheckIcon,
   WalletIcon,
@@ -38,7 +39,8 @@ export interface ProFeature {
     | '/team/drawers'
     | '/kitchen'
     | '/orders/new'
-    | '/sales';
+    | '/sales'
+    | '/catalog/stock';
 }
 
 /**
@@ -109,6 +111,14 @@ export const PRO_FEATURES: readonly ProFeature[] = [
     icon: ChartNoAxesColumnIcon,
     tone: 'bg-chart-1/15 text-chart-1',
     to: '/sales',
+  },
+  {
+    ...F.stock,
+    id: 'stock',
+    group: 'know',
+    icon: PackageIcon,
+    tone: 'bg-chart-2/15 text-chart-2',
+    to: '/catalog/stock',
   },
   {
     ...F.emails,
