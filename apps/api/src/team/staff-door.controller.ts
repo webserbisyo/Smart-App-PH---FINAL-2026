@@ -4,6 +4,7 @@ import {
   OpenLinkInputSchema,
   PinInputSchema,
   StaffLoginInputSchema,
+  teamCodeOf,
   type OpenLinkInput,
   type PinInput,
   type StaffDoor,
@@ -95,7 +96,11 @@ export class StaffDoorController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StaffDoor> {
-    const { door, card } = await this.doors.openLink(parseStaffCard(body.code));
+    // The whole link, or the short team code typed in the app (T255).
+    const teamCode = teamCodeOf(body.code);
+    const { door, card } = teamCode
+      ? await this.doors.openCode(teamCode)
+      : await this.doors.openLink(parseStaffCard(body.code));
     this.sessions.startStaff(res, 'device', card, DEVICE_COOKIE_MS);
     this.sessions.endStaff(res, 'staff');
     await this.logOutOwner(req, res);

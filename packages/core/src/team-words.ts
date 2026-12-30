@@ -166,7 +166,7 @@ export const teamWords = {
     useThis: 'Use this device',
     useThisLine: 'The one you hold now',
     useOther: 'Another device',
-    useOtherLine: 'It scans a QR',
+    useOtherLine: 'It scans a QR or types a code',
     seen: (when: string) => `Last used ${when}`,
     neverSeen: 'Not opened yet',
     usedBy: (name: string) => `${name} is on it`,
@@ -295,6 +295,13 @@ export const doorWords = {
       'You are logged in here. If you go on, you are logged out and the team’s faces show.',
     ownerUse: 'Use it for the team',
     ownerStay: 'Stay logged in',
+    // On an iPhone (T255): the app on the Home Screen keeps its own login, so the code goes there.
+    appTitle: 'Get the app first',
+    appBody:
+      'On iPhone, the app on your Home Screen has its own login. Add it, then type your code there.',
+    appThen: 'Then open Smart App, tap Team and type this code:',
+    appCopy: 'Copy code',
+    appHere: 'Use this browser instead',
   },
   paused: {
     title: (shop: string) => `${shop} is on Starter now`,

@@ -2,6 +2,7 @@
 
 One line per merged PR, newest first: `- YYYY-MM-DD T<nn> what changed (#89)`.
 
+- 2026-12-31 T255 **One Log in page for owners and the team**, migration `20270114100000_team_codes.sql`. Log in has two tabs, Owner (email and password, one Forgot or no password? link) and Team (a short code like `KS4H-7QP2`, then face and PIN). Every team link gets that code; the owner sees it under Code in Team and in the message. On an iPhone a team link first shows how to add the app and the code to type there. Sign up ends with Put Smart App on your phone. The Paste your link screen is gone.
 - 2026-12-31 T252 **Logo in the menu QR**, no migration. The Shop link QR in Share my shop and the order poster show the shop's app icon in the middle (level H); a Logo in the middle switch turns it off on that device.
 - 2026-12-31 T251 **Shop Home and Menu polish**, no migration. Best seller tags are bright amber on light pages too and sit at the photo's bottom left; a see-through logo gets a background the owner picks (None, White, Soft colour); category photos fill one circle; on a computer the top bar and Menu use the screen's width, with search in the top bar and photos of about 300 px; Best sellers has arrows; the loading screen matches today's app, and the sample shops skip it.
 - 2026-12-30 **One day on Pro**, a test of every Pro part together (`apps/api/test/integration/pro-day.test.ts`): points, vouchers, a senior card, money back, an order from the app and a sale with no internet, then the drawer, stock, points, vouchers, Sales and Home must agree to the peso.

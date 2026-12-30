@@ -17,6 +17,9 @@ import {
   STAFF_MAX,
   STAFF_PIN_LENGTH,
   StaffDoorSchema,
+  teamCodeOf,
+  TEAM_CODE_ALPHABET,
+  TEAM_CODE_LENGTH,
   teamEmailProblem,
   TeamSchema,
   teamWords,
@@ -170,6 +173,33 @@ export interface TeamPeopleMock {
   checkPin: (slug: string, staffId: string, pin: string) => void;
   reset: () => void;
 }
+
+// The short team codes of the sample shops (T255), beside the link each stands for. Kept for every tab, so a code
+// typed in another tab, or in the app on the Home Screen, opens like the real one.
+const TEAM_CODES_KEY = 'smartapp:mock-team-codes';
+function savedTeamCodes(): Record<string, string> {
+  try {
+    const saved: unknown = JSON.parse(globalThis.localStorage?.getItem(TEAM_CODES_KEY) ?? '{}');
+    return z.record(z.string(), z.string()).safeParse(saved).data ?? {};
+  } catch {
+    return {};
+  }
+}
+function rememberTeamCode(link: string): string {
+  let code = '';
+  for (let i = 0; i < TEAM_CODE_LENGTH; i++)
+    code += TEAM_CODE_ALPHABET[Math.floor(Math.random() * TEAM_CODE_ALPHABET.length)];
+  try {
+    globalThis.localStorage?.setItem(
+      TEAM_CODES_KEY,
+      JSON.stringify({ ...savedTeamCodes(), [code]: link }),
+    );
+  } catch {
+    // Storage blocked: the code works in this tab's link only.
+  }
+  return code;
+}
+const teamCodeLink = (code: string): string | null => savedTeamCodes()[code] ?? null;
 
 let nextId = 0;
 const newId = (what: string) => `${what}-${Date.now().toString(36)}-${++nextId}`;
@@ -458,7 +488,13 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
         team.devices.push(device);
         const view = deviceView(team, device);
         deps.log(slug, { kind: 'device_added', subject: view.name });
-        return { device: view, code: device.link?.code ?? '', until: device.link?.until ?? iso() };
+        const code = device.link?.code ?? '';
+        return {
+          device: view,
+          code,
+          teamCode: rememberTeamCode(code),
+          until: device.link?.until ?? iso(),
+        };
       }),
     emailLink: ({ id, code }) =>
       asOwner((team) => {
@@ -616,7 +652,9 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
       }
       return look(mockTeamBrowser());
     },
-    openLink: async ({ code }) => {
+    openLink: async ({ code: typed }) => {
+      const short = teamCodeOf(typed);
+      const code = short ? (teamCodeLink(short) ?? deps.fail('link_ended', 410)) : typed;
       const [slug = '', id = '', kind, what = ''] = code.split('~');
       await deps.run('team', () => {
         const team = teamOf(slug);

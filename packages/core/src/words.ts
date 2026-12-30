@@ -6224,6 +6224,13 @@ export const signupWords = {
       name: { title: 'Your name', line: 'So we know who to call' },
       password: { title: 'Password', line: 'So you can log in fast' },
     },
+    // The app on the owner's phone, part of signing up (T255): new orders ring there.
+    app: {
+      title: 'Put Smart App on your phone',
+      line: 'New orders ring on your phone, even with the screen off.',
+      then: 'Then open Smart App from your Home Screen and log in once.',
+      skip: 'You can do this later in Settings.',
+    },
     open: 'Open my dashboard',
   },
   // An email that already runs a shop typed its code: the dashboard opens (T135).
@@ -6261,12 +6268,25 @@ export const authWords = {
   showPassword: 'Show password',
   hidePassword: 'Hide password',
   capsLock: 'Caps Lock is on.',
-  forgot: 'Forgot password?',
+  // One link for both (T255): owners who forgot it, and owners who signed up with only a code (T249). For everyone,
+  // never after a failed login (rule 12).
+  forgot: 'Forgot or no password?',
   newHere: 'New here?',
   startFree: (days: number) => `Start ${days} days free`,
-  // For everyone, never after a failed login (rule 12): owners who signed up with only a code (T249).
-  noPassword: 'No password yet?',
-  getCode: 'Get a code',
+  // One Log in page for the owner and the team (T255).
+  tabs: { label: 'Who is logging in', owner: 'Owner', team: 'Team' },
+  team: {
+    title: 'Log in to your shop',
+    line: 'Type the team code the owner gave you. You only do this once on this phone or computer.',
+    label: 'Team code',
+    placeholder: 'KS4H-7QP2',
+    hint: '8 letters and numbers. Small or big letters both work.',
+    go: 'Open the shop',
+    opening: 'Opening',
+    bad: 'A team code has 8 letters and numbers, like KS4H-7QP2. Check it and try again.',
+    ended: 'This code is not right, or its time ran out. Ask the owner for a new one in Team.',
+    next: 'Next: tap your face and type your PIN.',
+  },
   forgotPage: {
     pageTitle: 'Reset your password',
     title: 'Reset your password',

@@ -27,18 +27,6 @@ export const ringWords = {
     first: 'First, add Smart App',
     then: 'Then log in there',
     thenLine:
-      'Ask the owner for a new link and copy it. Open Smart App from your Home Screen, tap Open your team link and paste it.',
+      'Ask the owner for a new team code. Open Smart App from your Home Screen, tap Team and type it.',
   },
-} as const;
-
-/** A team link typed or pasted by hand (T246): the only way into the app on an iPhone's Home Screen. */
-export const pasteLinkWords = {
-  ask: 'Work here?',
-  open: 'Open your team link',
-  title: 'Paste your link',
-  body: 'The owner sent it to you. Copy it from your messages.',
-  label: 'Your link',
-  go: 'Open',
-  wrong: 'This is not a team link. Copy all of it, from https to the end.',
-  login: 'I’m the owner. Log in with email',
 } as const;
