@@ -236,6 +236,8 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] Owner adds members by hand with a starter PIN; members log in with a mobile number or member code and their own PIN (T216, 2026-12-26)
 - [x] Customers change their own name, mobile, email, PIN and delivery addresses in Account › Edit details (T217, 2026-12-26)
 - [x] The owner pastes or uploads a whole customer list, checks it, and sees who has not logged in yet (T218, 2026-12-26)
+- [x] Short sign up: 3 steps, the rest on Home's Go live card; built but not launched, together with the landing page (T249, 2026-12-26)
+- [x] New landing page in `apps/landing`, built but not launched: it goes live together with the short sign up (T214, 2026-12-25)
 - [x] Search and link previews: menu in the HTML for crawlers, canonical shop addresses, sitemap and robots per address, structured data, share pictures, landing page at the root (T213, 2026-12-23)
 - [x] New order keeps its price when Member is tapped and nobody is picked; the iPad menu's New order button has a name (T212, 2026-12-23)
 - [x] Home: an announcement leaves on its Until day (T210, 2026-12-23)
@@ -303,6 +305,15 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 ### 5.3 First paying shop
 
 - [x] T239 Fresh sample data: one GitHub button gives the 6 sample shops a new day (about 160 orders each), for filming
-- [x] T244 Catering sample shop Salu-Salo on staging, then copied to live with the other sample shops
+- [x] T240 Points (Pro): a shop gives stamps or points; up to 6 prizes; customers earn on every peso and pick a prize at checkout; change over and back with nothing lost
+- [x] T241 Vouchers (Pro): ₱ off, percent off, a free item or free delivery with a code; the owner makes and shares one; customers use it at checkout, staff at New order
+- [x] T242 A team link opens again until its person logged in: 24 hours for someone's own phone, 15 minutes for a tablet; asks to leave Messenger's browser first
+- [x] T243 One window to hand over a new login (member or team): read the message, send it, or let them scan; device list fits the phone
+- [x] T244 A team login link can go to someone's email: an optional box under the message, only the link, the PIN stays in person
+- [x] T245 Recently deleted: add-ons and variants wait 30 days and go back whole with one tap
+- [x] T246 A cashier's question rings on a manager's own phone, with a test, and a way to log in to the app on an iPhone's Home Screen
+- [x] T247 End-of-day slip: a closed drawer and its day's sales on one paper, printed or saved as a picture
+- [x] T248 Discounts on sales made with no internet: senior, PWD and pesos off, on the slip and on the order once it is sent
+- [x] T250 Catering sample shop Salu-Salo on staging, then copied to live with the other sample shops
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

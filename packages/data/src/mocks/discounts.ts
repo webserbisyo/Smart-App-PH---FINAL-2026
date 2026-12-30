@@ -24,11 +24,20 @@ import {
   type SetDiscountInput,
   type ShopKind,
 } from '@smartapp/core';
-import { askOrder } from './asks';
 import { paymentsOf } from './order-payments';
-import { givenOn, paidOf, prizeOff, savePaid, type OrderRecord, type ShopState } from './state';
+import {
+  givenOn,
+  isOver,
+  leftForDiscount,
+  paidOf,
+  prizeOff,
+  savePaid,
+  type OrderRecord,
+  type ShopState,
+} from './state';
 import { mockActor } from './team-browser';
 import { hasSampleTeam, sampleWho } from './team-sample';
+import { dropVoucher, untouchedSales } from './vouchers';
 
 /** A discount that is, or was, on an order. */
 export interface GivenRecord {
@@ -44,9 +53,7 @@ export interface GivenRecord {
 
 /** Every discount on a sale that still stands. */
 export const standing = (o: OrderRecord): readonly GivenRecord[] =>
-  o.receipt.status === 'cancelled' || o.receipt.status === 'expired'
-    ? []
-    : (o.discounts ?? []).filter((d) => d.ended === null);
+  isOver(o) ? [] : (o.discounts ?? []).filter((d) => d.ended === null);
 
 export const sumOf = ({ input, yes }: Pick<GivenRecord, 'input' | 'yes'>): DiscountSum =>
   discountSum(input, yes?.from ?? null);
@@ -248,8 +255,12 @@ export function createDiscountsMock(deps: DiscountsMockDeps): DiscountsMock {
       const block = editBlock(o.receipt);
       if (block) fail(block, 409);
       if ((o.version ?? 1) !== version) fail('order_changed', 409);
-      const left = o.receipt.totals.subtotal - prizeOff(o);
-      if (discount) change(o, check(s, tier, discount, left, o.id));
+      if (discount) {
+        const next = check(s, tier, discount, leftForDiscount(o), o.id);
+        // One or the other (T241): the voucher makes place, and its customer can use it another day.
+        dropVoucher(o, deps.now());
+        change(o, next);
+      } else if (o.voucher) dropVoucher(o, deps.now());
       else if (givenOn(o)) change(o, null);
       return deps.ownerOrder(s, o);
     },
@@ -260,18 +271,7 @@ export function createDiscountsMock(deps: DiscountsMockDeps): DiscountsMock {
 export function sampleDiscounts(s: ShopState): void {
   const kind = s.shop.storefront.info.kind;
   if (!hasSampleTeam()) return;
-  const plain = s.orders.filter(
-    (o) =>
-      o.receipt.status === 'completed' &&
-      o.receipt.paymentStatus === 'paid' &&
-      o.receipt.totals.discount === 0 &&
-      o.receipt.returnedAmount === 0 &&
-      !o.payments &&
-      !s.asks?.some((a) => askOrder(a) === o.id),
-  );
-  const [first, second] = plain.sort((a, b) =>
-    b.receipt.placedAt.localeCompare(a.receipt.placedAt),
-  );
+  const [first, second] = untouchedSales(s);
   const card: DiscountInput = {
     kind: 'cards',
     people: 2,

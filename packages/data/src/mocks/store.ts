@@ -123,7 +123,6 @@ import {
   ShowcaseSchema,
   type Showcase,
   type ShowcaseStory,
-  type SupportSession,
   balanceOf,
   CreateOwnerOrderInputSchema,
   editBlock,
@@ -143,6 +142,14 @@ import {
   methodsFor,
   quote,
   type Actor,
+  goalOf,
+  unitOf,
+  PointsDraftSchema,
+  pointsBack,
+  prizeFor,
+  freePrice,
+  NO_PHONE_YET,
+  ownerVoucher,
 } from '@smartapp/core';
 import { ApiRequestError } from '../api-client';
 import { currentMockOwner, mockOwnerAuth } from './owner-auth';
@@ -156,6 +163,7 @@ import {
 } from './activity';
 import { createMemberPinsMock } from './member-pins';
 import { generateCommunity } from './members';
+import { backToStamps, earnsOn, prizeSizes, samplePoints, savePoints, worth } from './points';
 import {
   claimIdOf,
   counterEntries,
@@ -184,8 +192,19 @@ import {
   type GoesBack,
   type SaleNow,
 } from './asks';
+import {
+  askVoucher,
+  createVouchersMock,
+  putVoucher,
+  readyVouchers,
+  hasVoucher,
+  sampleVouchers,
+  showVoucher,
+  voucherGifts,
+} from './vouchers';
 import { createDrawersMock, sampleDrawers } from './drawers';
 import { createStockMock, sampleStock, syncStock } from './stock';
+import { keepDeleted, listDeleted, putBackDeleted } from './deleted-sets';
 import { createSalesMock } from './sales';
 import {
   createTeamMock,
@@ -216,6 +235,7 @@ import { createMockOwnerOffline } from './owner-offline';
 import { createSettingsMock } from './settings';
 import type { PlatformMock } from './platform';
 import { defaultPlatformSetup } from './platform-setup';
+import { mockOwnerSlug, mockSupportSession, setMockSupportSession } from './session';
 import { registerTrickleHandler } from './scenario';
 import { getMockScenario, type DemoCustomerState, type MockScenario } from './scenario-state';
 import {
@@ -396,21 +416,9 @@ export type MockStore = DataAdapters & {
   inspect(slug: string): ShopState | null;
 };
 
-let activeMockOwnerSlug: string | null = null;
-// The founder's help-mode session (T91) while it lasts; the dashboard keeps it for the tab.
-let activeSupport: SupportSession | null = null;
-
-/** Help mode (T91): the dashboard tells the mock which shop the founder is helping in, or null. */
-export function setMockSupportSession(session: SupportSession | null): void {
-  activeSupport = session;
-}
-
-export function setMockOwnerSlug(slug: string | null): void {
-  activeMockOwnerSlug = slug;
-}
-
 async function resolveOwnerShopSlug(): Promise<string> {
-  if (activeMockOwnerSlug) return activeMockOwnerSlug;
+  const picked = mockOwnerSlug();
+  if (picked) return picked;
   return currentMockOwner()?.demoShop ?? mockTeamBrowser()?.slug ?? 'kanto-smash';
 }
 
@@ -473,7 +481,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   registerTrickleHandler(() => {
-    const slug = activeMockOwnerSlug ?? 'kanto-smash';
+    const slug = mockOwnerSlug() ?? 'kanto-smash';
     const s = state.shops.get(slug);
     if (!s || s.shop.catalog.items.length === 0) return;
     const t = now();
@@ -560,6 +568,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     sampleLog(fresh, now());
     sampleAsks(fresh, now(), scenario());
     sampleDiscounts(fresh);
+    sampleVouchers(fresh, now());
     sampleDrawers(fresh, now());
     sampleStock(fresh, now());
     syncStock(fresh);
@@ -639,17 +648,20 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     }
     const t = now().toISOString();
     state.session = { email: DEMO_CUSTOMER.email, verifiedAt: t };
-    const needed = s.shop.storefront.stampCard.rule.stampsNeeded;
+    if (as === 'member-points') savePoints(s, samplePoints(s), t, fail);
+    const card = s.shop.storefront.stampCard;
+    const needed = card.rule.stampsNeeded;
     const balance = {
       member: 3,
       'member-ready': needed,
       'member-pending': needed - 1,
       'member-capped': 4,
+      'member-points': 4,
     }[as];
     const ledger: MemberAccount['history'] = [
       {
         kind: 'welcome',
-        delta: 1,
+        ...worth(card, 1),
         reasonCategory: null,
         orderNo: null,
         at: addMinutes(t, -30 * 1440),
@@ -660,7 +672,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         as === 'member-capped' && i === balance - 1
           ? addMinutes(t, -60)
           : addMinutes(t, -(30 - i * 2) * 1440);
-      ledger.push({ kind: 'earned', delta: 1, reasonCategory: null, orderNo: 100 + i, at });
+      ledger.push({
+        kind: 'earned',
+        ...worth(card, 1),
+        reasonCategory: null,
+        orderNo: 100 + i,
+        at,
+      });
     }
     s.members.push({
       slug,
@@ -687,6 +705,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   function accountFor(s: ShopState, member: MemberRecord): MemberAccount {
+    const card = s.shop.storefront.stampCard;
     const pendingOrders = stampOrders(s, member, now());
     const balance = memberBalance(member);
     // An undone counter change and its undo line cancel out, so the member sees neither (T58).
@@ -696,7 +715,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         .map((e) => LedgerEntrySchema.parse(e)),
       ...pendingOrders.map((o) => ({
         kind: 'pending' as const,
-        delta: 1,
+        delta: earnsOn(card, o),
+        unit: unitOf(card),
         reasonCategory: null,
         orderNo: o.receipt.orderNo,
         at: o.receipt.placedAt,
@@ -707,10 +727,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       phone: member.phone,
       email: memberEmail(member),
       balance,
-      pendingStamps: pendingOrders.length,
-      rewardReady:
-        s.shop.storefront.stampCard.status !== 'off' &&
-        balance >= s.shop.storefront.stampCard.rule.stampsNeeded,
+      pendingStamps: pendingOrders.reduce((sum, o) => sum + earnsOn(card, o), 0),
+      rewardReady: card.status !== 'off' && balance >= goalOf(card),
       memberCode: member.memberCode,
       joinedAt: member.joinedAt,
       history,
@@ -739,8 +757,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
   // The founder's Setup (T92): price, trial days, the 6-month bonus and where owners pay.
   let platformSetup = defaultPlatformSetup(STARTER_PRICE_MONTHLY);
-  const helping = () =>
-    activeSupport !== null && new Date(activeSupport.endsAt).getTime() > now().getTime();
+  const liveSupport = () => {
+    const session = mockSupportSession();
+    return session !== null && new Date(session.endsAt).getTime() > now().getTime()
+      ? session
+      : null;
+  };
+  const helping = () => liveSupport() !== null;
 
   // Owner Settings, storage and plan (T64 to T68); shop facts stay in the shop's storefront.
   const settingsMock = createSettingsMock({
@@ -823,7 +846,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     requireShop: (slug) => requireShop(slug),
     tier: (slug) => settingsMock.tierNow(slug),
     helpers: (slug) => peopleMock.helpers(slug),
-    rings: async (slug) => (await settingsMock.alertDevices(slug)) > 0,
+    rings: async (slug) => ({
+      owner: (await settingsMock.alertDevices(slug)) > 0,
+      phones: await settingsMock.phoneAlerts(slug),
+    }),
     limit: (slug) => peopleMock.limit(slug),
     checkPin: (slug, staffId, pin) => peopleMock.checkPin(slug, staffId, pin),
     boardOrder: (s, o) => toBoardOrder(s, o),
@@ -861,6 +887,16 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     mayGo: asksMock.mayGo,
     takeYes: asksMock.takeCashYes,
     empty: () => scenario().empty,
+    now: () => now(),
+    fail,
+  });
+
+  // Vouchers (T241).
+  const vouchersMock = createVouchersMock({
+    run: (area, fn) => run(area, fn),
+    ownerShop: () => resolveOwnerShopSlug(),
+    requireShop: (slug) => requireShop(slug),
+    tier: (slug) => settingsMock.tierNow(slug),
     now: () => now(),
     fail,
   });
@@ -972,11 +1008,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         billingLine: settingsMock.billingLine,
         storageUsed: (slug) => settingsMock.storageUsed(slug),
         shopFacts,
+        ownerFacts: (slug) => settingsMock.ownerFacts(slug),
         support: {
-          get: () => (helping() ? activeSupport : null),
-          set: (session) => {
-            activeSupport = session;
-          },
+          get: liveSupport,
+          set: setMockSupportSession,
         },
       }),
     ));
@@ -1076,7 +1111,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   /** What a customer's phone reads: a stock number only when there are few (T235). */
   function customerShop(s: ShopState): PublicShop {
     const shop = publicShop(s);
-    return { ...shop, catalog: customerCounts(shop.catalog) };
+    return {
+      ...shop,
+      storefront: { ...shop.storefront, vouchers: hasVoucher(s, now()) },
+      catalog: customerCounts(shop.catalog),
+    };
   }
 
   async function run<T>(
@@ -1176,8 +1215,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       memberStamps:
         member && card.status === 'on'
           ? {
-              have: Math.min(memberBalance(member), card.rule.stampsNeeded),
-              goal: card.rule.stampsNeeded,
+              have: card.points
+                ? memberBalance(member)
+                : Math.min(memberBalance(member), goalOf(card)),
+              goal: goalOf(card),
+              unit: unitOf(card),
             }
           : null,
       customerAvatar: member ? memberFace(member) : null,
@@ -1344,18 +1386,37 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     giveBackRedeemed(s, order, at);
   }
 
-  /** A finished order came back whole, so its stamp goes too, unless it was used for a prize already. */
-  function takeStampBack(s: ShopState, order: OrderRecord, at: string): void {
+  /**
+   * Items of a finished order came back. A stamp goes when all of it did, unless it was used for a prize already; points
+   * go in the same share as the money, as many as are left.
+   */
+  function takeStampBack(s: ShopState, order: OrderRecord, whole: boolean, at: string): void {
     const member = memberOf(s, order.memberEmail);
-    if (!member || order.stamp !== 'earned' || memberBalance(member) < 1) return;
+    if (!member || order.stamp !== 'earned') return;
+    const card = s.shop.storefront.stampCard;
+    const balance = memberBalance(member);
+    let goes = whole && balance >= 1 ? 1 : 0;
+    if (card.points) {
+      const { subtotal, discount } = order.receipt.totals;
+      const earned = earnsOn(card, order);
+      const due = whole
+        ? earned
+        : pointsBack(earned, subtotal - discount, order.receipt.returnedAmount);
+      const taken = member.ledger
+        .filter((e) => e.kind === 'reversed' && e.orderNo === order.receipt.orderNo)
+        .reduce((sum, e) => sum - e.delta, 0);
+      goes = Math.min(due - taken, balance);
+    }
+    if (goes <= 0) return;
     member.ledger.push({
       kind: 'reversed',
-      delta: -1,
+      delta: -goes,
+      unit: unitOf(card),
       reasonCategory: null,
       orderNo: order.receipt.orderNo,
       at,
     });
-    order.stamp = 'reversed';
+    if (whole) order.stamp = 'reversed';
   }
 
   /** One step forward, with the shop's rules (the Orders board and the kitchen screen). */
@@ -1412,6 +1473,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     getStorefront: ({ slug }) =>
       run('storefront', () => {
         const s = shopState(slug);
+        // The points preview changes the shop itself, so it goes first (T240).
+        if (s) applyDemoCustomer(slug, s);
         return s ? customerShop(s) : null;
       }),
 
@@ -1433,7 +1496,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const s = requireShop(slug);
         const member = currentMember(s);
         const q = quote(
-          { shop: publicShop(s), now: now(), member: member ? accountFor(s, member) : null },
+          {
+            shop: publicShop(s),
+            now: now(),
+            member: member ? accountFor(s, member) : null,
+            voucher: shopVoucherAsk(s, payload, member),
+          },
           payload,
         );
         // A booked time that can't be taken is a problem on the quote, never a failed price check (T129).
@@ -1462,7 +1530,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
         const member = currentMember(s);
         const account = member ? accountFor(s, member) : null;
-        const q = quote({ shop: publicShop(s), now: now(), member: account }, body);
+        const voucher = shopVoucherAsk(s, body, member);
+        const q = quote({ shop: publicShop(s), now: now(), member: account, voucher }, body);
         const flagged = q.lines.find((l) => l.problems.length > 0);
         if (flagged) {
           const code = flagged.problems[0]?.code;
@@ -1491,7 +1560,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
 
         const iso = t.toISOString();
         const card = s.shop.storefront.stampCard;
-        const redeemed = body.useReward && q.discount > 0 ? card.rule.stampsNeeded : 0;
+        const redeemed = member ? (q.prize?.uses ?? 0) : 0;
         const orderNo = nextOrderNo(s, manilaDate(t));
         const record = buildOrder(s.shop, {
           id: `${slug}-c-${makeToken(rng).slice(0, 10)}`,
@@ -1519,7 +1588,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
             : null,
           deliveryFee: q.deliveryFee,
           discount: q.discount,
-          rewardTitle: redeemed > 0 ? card.reward.title : null,
+          rewardTitle: redeemed > 0 ? (q.prize?.title ?? null) : null,
           expiresAt:
             isTransfer(body.paymentMethod) && q.total > 0 ? addMinutes(iso, PAY_MINUTES) : null,
           downpayment: q.downpayment,
@@ -1529,7 +1598,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           memberEmail: member?.email ?? null,
           redeemed,
           stamp:
-            member && card.status === 'on' && q.subtotal >= card.rule.minOrderTotal
+            member && card.status === 'on' && (card.points || q.subtotal >= card.rule.minOrderTotal)
               ? 'pending'
               : 'none',
           byCustomer: true,
@@ -1538,14 +1607,23 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           member.ledger.push({
             kind: 'used',
             delta: -redeemed,
+            unit: unitOf(card),
             reasonCategory: null,
             orderNo,
             at: iso,
           });
         }
+        putVoucher(s, record, q.voucher);
         s.orders.push(record);
         persist();
         return { orderId: record.id, orderNo, token: record.receipt.token };
+      }),
+
+    getMyVouchers: ({ slug }) =>
+      run('storefront', () => {
+        const s = requireShop(slug);
+        const member = currentMember(s);
+        return member ? readyVouchers(s, { email: member.email, phone: member.phone }, now()) : [];
       }),
 
     getOrder: ({ slug, token }) =>
@@ -1812,7 +1890,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         if (welcomeWaiting(s, member)) {
           member.ledger.push({
             kind: 'welcome',
-            delta: s.shop.storefront.stampCard.rule.welcomeStamps,
+            ...worth(s.shop.storefront.stampCard, 1),
             reasonCategory: null,
             orderNo: null,
             at: now().toISOString(),
@@ -1875,7 +1953,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         if (!member) fail('not_signed_in', 401);
         const card = s.shop.storefront.stampCard;
         // Paused stops new stamps only; a ready prize can still be claimed (M1).
-        if (card.status === 'off' || card.reward.kind !== 'custom') fail('reward_unavailable', 409);
+        if (card.points || card.status === 'off' || card.reward.kind !== 'custom')
+          fail('reward_unavailable', 409);
         if (memberBalance(member) < card.rule.stampsNeeded) fail('stamps_insufficient', 409);
         // One step, so two claims for the last piece can't both win.
         if (card.reward.quantityLeft !== null && card.reward.quantityLeft <= 0)
@@ -2006,10 +2085,12 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     const earned = member.ledger.filter(
       (e) => e.kind === 'earned' && new Date(e.at).getTime() >= from,
     ).length;
-    if (earnsStamp(card.rule, r.totals.subtotal, earned).earns) {
+    const delta = earnsOn(card, order);
+    if (card.points ? delta > 0 : earnsStamp(card.rule, r.totals.subtotal, earned).earns) {
       member.ledger.push({
         kind: 'earned',
-        delta: 1,
+        delta,
+        unit: unitOf(card),
         reasonCategory: null,
         orderNo: r.orderNo,
         at,
@@ -2045,6 +2126,17 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
   }
 
   // The customer on an owner-made order: the picked member, or a guest ("Walk-in" without a name).
+  /** What the shop knows about the code at checkout: whose order it is, once their mobile is typed. */
+  function shopVoucherAsk(s: ShopState, payload: OrderPayload, member: MemberRecord | null) {
+    const typed = normalisePhPhone(payload.customer.phone);
+    const ask = askVoucher(s, payload.voucherCode, {
+      email: member?.email ?? null,
+      phone: typed.ok && typed.e164 !== NO_PHONE_YET ? typed.e164 : (member?.phone ?? null),
+    });
+    // The page asks for the mobile itself; until then the price check doesn't say "who".
+    return ask && { ...ask, facts: { ...ask.facts, unknown: false } };
+  }
+
   function ownerCustomer(
     s: ShopState,
     body: OwnerOrderPayload,
@@ -2103,6 +2195,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         paymentMethod: body.paymentMethod,
         paymentAccountId: body.paymentAccountId,
         useReward: editing ? false : body.useReward && member !== null,
+        prizeId: body.prizeId,
       },
     );
     const had = new Map<string, number>();
@@ -2168,6 +2261,48 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         problem('zone_required');
       const zone = sf.delivery.zones.find((z) => z.id === body.delivery?.zoneId);
       fee = body.deliveryFee ?? zone?.fee ?? 0;
+      // An order with free delivery says ₱0, and an edit sends that back: its fee is what the voucher took off.
+      if (fee === 0 && editing?.voucher?.gives.kind === 'delivery') fee = editing.voucher.amount;
+    }
+    const onOrder = editing?.voucher ?? null;
+    const buyer = ownerCustomer(s, body);
+    const ask = editing
+      ? null
+      : askVoucher(s, body.voucherCode, {
+          email: buyer.member?.email ?? null,
+          phone: buyer.phone || null,
+        });
+    const code = ownerVoucher(
+      {
+        kept: onOrder,
+        code: editing ? null : body.voucherCode,
+        ask,
+        other: body.useReward || Boolean(body.discount),
+      },
+      {
+        subtotal,
+        lines: good,
+        freePrice: freePrice(onOrder?.gives ?? ask?.voucher?.gives, shop.catalog.items, () => true),
+        deliveryFee: body.type === 'delivery' ? fee : null,
+        now: now(),
+      },
+    );
+    if (code.problem) problems.push(code.problem);
+    if (code.voucher) {
+      return {
+        ...base,
+        given: 0,
+        lines,
+        subtotal,
+        discount: code.off,
+        voucher: code.voucher,
+        deliveryFee: fee - code.fee,
+        total: subtotal - code.off + fee - code.fee,
+        distanceM: null,
+        slots: [],
+        readyEstimate: at ?? base.readyEstimate,
+        problems,
+      };
     }
     // The prize first, then the discount from the counter on what is left (T231). An edit keeps both.
     const prize = Math.min(editing ? prizeOff(editing) : base.discount, subtotal);
@@ -2563,8 +2698,8 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const t = now();
         const iso = t.toISOString();
         const card = s.shop.storefront.stampCard;
-        const prize = q.discount - q.given;
-        const redeemed = who.member && body.useReward && prize > 0 ? card.rule.stampsNeeded : 0;
+        const prize = q.voucher ? 0 : q.discount - q.given;
+        const redeemed = who.member && prize > 0 ? (q.prize?.uses ?? 0) : 0;
         const { discount } = body;
         const given =
           tier && discount
@@ -2593,7 +2728,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           deliveryAddress: deliveryText(body),
           deliveryFee: q.deliveryFee,
           discount: q.discount,
-          rewardTitle: redeemed > 0 ? card.reward.title : null,
+          rewardTitle: redeemed > 0 ? (q.prize?.title ?? null) : null,
           expiresAt: null,
           note: body.note,
           clientKey,
@@ -2609,6 +2744,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           seenAt: iso,
         });
         record.source = 'owner';
+        putVoucher(s, record, q.voucher);
         if (given) {
           putOn(record, given, q.given, iso);
           labelDiscount(record);
@@ -2629,6 +2765,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           who.member.ledger.push({
             kind: 'used',
             delta: -redeemed,
+            unit: unitOf(card),
             reasonCategory: null,
             orderNo,
             at: iso,
@@ -2673,6 +2810,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           total: q.total,
         };
         resizeGiven(order, q.given, at);
+        if (order.voucher) showVoucher(order, { ...order.voucher, amount: q.voucher?.amount ?? 0 });
         labelDiscount(order);
         const keptAddress = keepsAddress(order, body) ? r.deliveryAddress : deliveryText(body);
         r.type = body.type;
@@ -3022,9 +3160,13 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       }),
   };
 
+  /** What is given away, as a prize or with a voucher: it stays on the menu. */
+  function giftsOf(s: ShopState) {
+    return [...prizeSizes(s.shop.storefront.stampCard), ...voucherGifts(s)];
+  }
+
   function isRewardItem(s: ShopState, itemId: string): boolean {
-    const reward = s.shop.storefront.stampCard.reward;
-    return reward.kind === 'free_item' && reward.itemId === itemId;
+    return giftsOf(s).some((p) => p.itemId === itemId);
   }
 
   const ownerCatalog: DataAdapters['ownerCatalog'] = {
@@ -3097,9 +3239,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       const slug = await resolveOwnerShopSlug();
       const parsed = ItemDraftSchema.parse(draft);
       return runMenu(slug, (s) => {
-        const reward = s.shop.storefront.stampCard.reward;
-        if (reward.kind === 'free_item' && reward.itemId === id && reward.variantId) {
-          if (!parsed.variants.some((v) => v.id === reward.variantId)) {
+        const gifts = giftsOf(s).filter((p) => p.itemId === id);
+        if (gifts.length > 0) {
+          if (gifts.some((p) => !parsed.variants.some((v) => v.id === p.variantId))) {
             fail('variant_is_reward', 400);
           }
           if (parsed.status !== 'active') fail('item_is_reward', 409);
@@ -3257,6 +3399,19 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       const slug = await resolveOwnerShopSlug();
       return run('catalog', () => {
         const s = requireShop(slug);
+        const place = s.shop.catalog.optionGroups.findIndex((g) => g.id === id);
+        const set = s.shop.catalog.optionGroups[place];
+        if (!set) fail('not_found', 404);
+        keepDeleted(s, {
+          kind: 'add_on',
+          set,
+          items: s.shop.catalog.items.flatMap((i) => {
+            const sort = i.optionGroupIds.indexOf(id);
+            return sort < 0 ? [] : [{ id: i.id, sort }];
+          }),
+          place,
+          deletedAt: now().toISOString(),
+        });
         for (const item of s.shop.catalog.items) {
           item.optionGroupIds = item.optionGroupIds.filter((gid) => gid !== id);
         }
@@ -3328,10 +3483,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           if (applied.soldOut) result.soldOutItemIds.push(item.id);
           return applied.item;
         });
-        const reward = s.shop.storefront.stampCard.reward;
-        if (reward.kind === 'free_item' && reward.variantId) {
-          const prizeItem = nextItems.find((i) => i.id === reward.itemId);
-          if (prizeItem && !prizeItem.variants.some((v) => v.id === reward.variantId)) {
+        for (const gift of giftsOf(s)) {
+          const prizeItem = nextItems.find((i) => i.id === gift.itemId);
+          if (prizeItem && !prizeItem.variants.some((v) => v.id === gift.variantId)) {
             fail('variant_is_reward', 400);
           }
         }
@@ -3349,7 +3503,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       return run('catalog', () => {
         const s = requireShop(slug);
         const templates = templatesOf(s);
-        if (!templates.some((t) => t.id === id)) fail('not_found', 404);
+        const place = templates.findIndex((t) => t.id === id);
+        const set = templates[place];
+        if (!set) fail('not_found', 404);
         const unlinkedItemIds: string[] = [];
         for (const item of s.shop.catalog.items) {
           if (!item.axes.some((a) => a.templateId === id)) continue;
@@ -3357,7 +3513,31 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           unlinkedItemIds.push(item.id);
         }
         s.variantTemplates = templates.filter((t) => t.id !== id);
+        keepDeleted(s, {
+          kind: 'variant',
+          set,
+          items: unlinkedItemIds.map((itemId) => ({ id: itemId })),
+          place,
+          deletedAt: now().toISOString(),
+        });
         return RemoveVariantTemplateResultSchema.parse({ unlinkedItemIds });
+      });
+    },
+
+    listDeletedSets: async () => {
+      const slug = await resolveOwnerShopSlug();
+      return run('catalog', () => listDeleted(requireShop(slug), now().getTime()));
+    },
+
+    putBackSet: async ({ id }) => {
+      const slug = await resolveOwnerShopSlug();
+      return run('catalog', () => {
+        const s = requireShop(slug);
+        const templates = templatesOf(s);
+        const back = putBackDeleted(s, templates, id, now().getTime());
+        if (!back) fail('not_found', 404);
+        made.add(id);
+        return back;
       });
     },
 
@@ -3602,7 +3782,31 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
             quantityTotal: total,
             quantityLeft: total === null ? null : total - held,
           },
+          points: card.points ?? null,
         };
+        persist();
+        return cardOf(s);
+      });
+    },
+
+    savePoints: async (input) => {
+      const slug = await ownerShop();
+      const parsed = PointsDraftSchema.safeParse(input);
+      if (!parsed.success) fail('invalid_input', 422);
+      const draft = parsed.data;
+      return run('members', () => {
+        const s = membersShop(slug);
+        savePoints(s, draft, now().toISOString(), fail);
+        persist();
+        return cardOf(s);
+      });
+    },
+
+    backToStamps: async () => {
+      const slug = await ownerShop();
+      return run('members', () => {
+        const s = membersShop(slug);
+        backToStamps(s, now().toISOString());
         persist();
         return cardOf(s);
       });
@@ -3634,6 +3838,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const s = membersShop(slug);
         const t = now();
         return listPage(
+          s.shop.storefront.stampCard,
           peopleOf(s).map((p) => customerRow(s, p, t)),
           parsed,
         );
@@ -3683,7 +3888,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const entry: StoredLedgerEntry = {
           id: newId('l'),
           kind: 'given',
-          delta: 1,
+          ...worth(s.shop.storefront.stampCard, 1),
           reasonCategory: 'counter_purchase',
           orderNo: null,
           at: now().toISOString(),
@@ -3728,6 +3933,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           id: newId('l'),
           kind: 'undone',
           delta: -entry.delta,
+          unit: entry.unit,
           reasonCategory: entry.reasonCategory,
           orderNo: null,
           at: now().toISOString(),
@@ -3750,11 +3956,14 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         if (parsed.delta > 0 && card.status !== 'on') fail('stamp_card_off', 409);
         capCheck(member);
         // Never below 0 (M6).
-        if (memberBalance(member) + parsed.delta < 0) fail('stamps_insufficient', 409);
+        const balance = memberBalance(member);
+        if (balance + parsed.delta < 0) fail('stamps_insufficient', 409);
+        const one = worth(card, 1);
         member.ledger.push({
           id: newId('l'),
           kind: parsed.delta > 0 ? 'given' : 'removed',
-          delta: parsed.delta,
+          ...one,
+          delta: parsed.delta > 0 ? one.delta : -Math.min(one.delta, balance),
           reasonCategory: parsed.reason,
           orderNo: null,
           at: now().toISOString(),
@@ -3767,7 +3976,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       });
     },
 
-    useReward: async ({ customerId, clientKey }) => {
+    useReward: async ({ customerId, clientKey, prizeId }) => {
       const slug = await ownerShop();
       return run('members', () => {
         const s = membersShop(slug);
@@ -3777,14 +3986,18 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         const card = s.shop.storefront.stampCard;
         // Paused keeps ready rewards usable (M1); Off stops using (M2).
         if (card.status === 'off') fail('reward_unavailable', 409);
-        const goal = card.rule.stampsNeeded;
-        if (memberBalance(member) < goal) fail('stamps_insufficient', 409);
+        const balance = memberBalance(member);
+        if (balance < goalOf(card)) fail('stamps_insufficient', 409);
+        const picked = card.points ? prizeFor(card.points, prizeId, balance) : null;
+        if (card.points && !picked) fail('reward_unavailable', 409);
+        const custom = !card.points && card.reward.kind === 'custom';
         const at = now().toISOString();
-        if (card.reward.kind === 'custom') newClaim(s, member, at, true);
+        if (custom) newClaim(s, member, at, true);
         const entry: StoredLedgerEntry = {
           id: newId('l'),
-          kind: card.reward.kind === 'custom' ? 'claimed' : 'used',
-          delta: -goal,
+          kind: custom ? 'claimed' : 'used',
+          delta: -(picked?.points ?? card.rule.stampsNeeded),
+          unit: unitOf(card),
           reasonCategory: null,
           orderNo: null,
           at,
@@ -3912,7 +4125,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
         member.ledger.push({
           id: newId('l'),
           kind: 'returned',
-          delta: taken ? -taken.delta : s.shop.storefront.stampCard.rule.stampsNeeded,
+          ...worth(
+            s.shop.storefront.stampCard,
+            taken ? -taken.delta : s.shop.storefront.stampCard.rule.stampsNeeded,
+          ),
           reasonCategory: null,
           orderNo: null,
           at,
@@ -3986,6 +4202,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           code: m.memberCode,
         })),
       ),
+    tier: (slug) => settingsMock.tierNow(slug),
     createOrder: (slug, input) => ownerOrders.createOwnerOrder({ slug, input }),
     markOffline: (slug, orderId, info) =>
       run('orders', () => {
@@ -4023,6 +4240,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ownerTeam: { ...teamMock, ...peopleMock.adapter },
     ownerAsks: asksMock.adapter,
     ownerDrawers: drawersMock,
+    ownerVouchers: vouchersMock,
     ownerStock: stockMock,
     ownerSales: salesMock,
     ownerBoard: boardMock,

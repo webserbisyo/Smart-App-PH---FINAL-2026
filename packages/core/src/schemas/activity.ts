@@ -13,6 +13,7 @@ import {
 import {
   CashierLimitEnum,
   GiveBackCauseEnum,
+  LoyaltyUnitEnum,
   ManualReasonEnum,
   OrderPaymentKindEnum,
   PaymentMethodEnum,
@@ -175,6 +176,8 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     kind: z.literal('stamps'),
     member: onMember,
     count: z.number().int(),
+    // Left out means stamps (T240).
+    unit: LoyaltyUnitEnum.optional(),
     reason: ManualReasonEnum.nullable(),
     note: z.string().nullable(),
   }),
@@ -249,6 +252,18 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     subject: z.string().min(1),
   }),
   z.object({ ...line, kind: z.literal('limit_changed'), limit: CashierLimitEnum }),
+  // Vouchers (T241): the code.
+  z.object({
+    ...line,
+    kind: z.enum([
+      'voucher_added',
+      'voucher_changed',
+      'voucher_off',
+      'voucher_on',
+      'voucher_removed',
+    ]),
+    subject: z.string().min(1),
+  }),
   z.object({ ...line, kind: z.enum(['shop_busy', 'shop_paused', 'shop_opened']) }),
 ]);
 export type ActivityLine = z.infer<typeof ActivityLineSchema>;

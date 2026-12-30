@@ -133,7 +133,7 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 #### Customers and marketing
 
 - [ ] **B · Pro** Promotions and vouchers (percent, peso, free item, free delivery, members only)
-- [ ] **B · Pro** Points beside the stamp card, earned per peso and paid with at checkout
+- [x] **B · Pro** Points instead of the stamp card, earned per peso and paid with at checkout (T240)
 - [ ] **B** Stamp card extras: several reward tiers, stamps per peso spent, stamp expiry, double-stamp days
 - [ ] **B** Basket and favourites saved to the member account across devices
 - [ ] **B** Google sign-in for owners and customers (T01b, moved from A by T164)
@@ -163,7 +163,7 @@ Each module ships switched off per shop and turns on when ready, so live shops n
 | Storefront      | Next.js (App Router, Turbopack, `proxy.ts`, Cache Components), installable PWA with Serwist, on Vercel   |
 | Dashboard       | Vite + React, TanStack Router and Query, React Hook Form + Zod, on Vercel                                |
 | API             | NestJS on Express, written by hand (no Nest CLI), Zod validation, Drizzle + pg, pino logs; on Railway    |
-| Data            | Supabase Postgres (79 tables, row-level security as a backup), Auth (email codes), Storage; only the API |
+| Data            | Supabase Postgres (84 tables, row-level security as a backup), Auth (email codes), Storage; only the API |
 | UI              | shadcn on Base UI, ReUI, DiceUI, Magic UI; Tailwind CSS v4 tokens; lucide icons; Plus Jakarta Sans       |
 | Email and push  | Resend for codes, accounts and billing; web push for orders and shop news                                |
 | Shared packages | `@smartapp/core` (schemas, rules, words), `@smartapp/ui` (tokens, components), `@smartapp/data` (data)   |
@@ -178,7 +178,7 @@ Five demo shops are used for mock data, screenshots and the seed: Kanto Smash Bu
 
 ```
 pnpm install
-pnpm dev        # storefront http://localhost:3000, dashboard http://localhost:5173, api http://localhost:4000
+pnpm dev        # storefront http://localhost:3000, landing http://localhost:3001, dashboard http://localhost:5173, api http://localhost:4000
 # On a phone on the same Wi-Fi, use the Mac's address instead of localhost (System Settings > Wi-Fi > Details), e.g. http://192.168.1.5:3000/kanto-smash
 pnpm check      # typecheck, lint, test
 ```

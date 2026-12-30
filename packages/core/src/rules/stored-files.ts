@@ -1,5 +1,5 @@
 import type { StoredFile } from '../schemas/settings.js';
-import type { FileUse, StorageFolder } from '../schemas/enums.js';
+import type { FileUse, StorageFolder } from '../schemas/owner-enums.js';
 import { addDays, manilaDate } from './time.js';
 
 /** Which photos the library shows: every one, the ones something needs, or the ones that may go. */

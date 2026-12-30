@@ -1,4 +1,5 @@
 import {
+  freeDeliveryLabel,
   type BoardOrder,
   formatPeso,
   formatPhPhone,
@@ -78,8 +79,14 @@ export function ticketDoc({
     gap(4);
   }
   const { subtotal, deliveryFee, discount, total } = order.totals;
-  if (deliveryFee > 0) {
-    doc.push({ kind: 'pair', left: P.deliveryFee, right: formatPeso(deliveryFee), size: 20 });
+  const free = freeDeliveryLabel(order.voucher);
+  if (deliveryFee > 0 || free) {
+    doc.push({
+      kind: 'pair',
+      left: free ?? P.deliveryFee,
+      right: formatPeso(deliveryFee),
+      size: 20,
+    });
   }
   const note = order.note?.trim();
   if (note || order.rewardTitle) {

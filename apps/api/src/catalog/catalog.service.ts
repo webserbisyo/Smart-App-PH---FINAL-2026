@@ -45,7 +45,6 @@ import {
   optionGroups,
   options,
   orderLines,
-  stampCards,
   tenants,
   variantTemplates,
   variantTemplateValues,
@@ -53,6 +52,7 @@ import {
 import { MediaService } from '../media/media.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
 import { CatalogReader, isUuid } from './catalog-reader.js';
+import { DeletedSets } from './deleted-sets.service.js';
 
 // An item can show any picture the shop already has (T205), never a payment photo or a member's face.
 const ITEM_PHOTO_KINDS: readonly MediaKind[] = ['item', 'category', 'logo', 'banner', 'news_photo'];
@@ -72,8 +72,8 @@ function uuidArray(ids: readonly string[]): string {
 }
 
 interface Reward {
-  itemId: string | null;
-  variantId: string | null;
+  items: ReadonlySet<string>;
+  variantsOf: (itemId: string) => string[];
 }
 
 /**
@@ -90,6 +90,7 @@ export class CatalogService {
     @Inject(MediaService) private readonly media: MediaService,
     @Inject(StorefrontCache) private readonly storefront: StorefrontCache,
     @Inject(ShopLog) private readonly log: ShopLog,
+    @Inject(DeletedSets) private readonly deleted: DeletedSets,
   ) {}
 
   // ---------- categories ----------
@@ -173,7 +174,7 @@ export class CatalogService {
       .where(and(eq(orderLines.tenantId, shopId), eq(orderLines.itemId, id)));
     if ((ordered?.n ?? 0) > 0) throw new ApiFailure('item_has_orders', 400);
     const reward = await this.reward();
-    if (reward.itemId === id) throw new ApiFailure('item_is_reward', 409);
+    if (reward.items.has(id)) throw new ApiFailure('item_is_reward', 409);
     // While offline sales are on, a phone may still sell it from its menu copy, and an order line must keep
     // its item: Delete archives instead (offline decision 13A, T178). Archived items never show again.
     const [shop] = await tx
@@ -195,7 +196,7 @@ export class CatalogService {
 
   async setItemStatus(id: string, status: ItemStatus): Promise<OwnerItem> {
     if (!isUuid(id)) throw notFound();
-    if (status !== 'active' && (await this.reward()).itemId === id) {
+    if (status !== 'active' && (await this.reward()).items.has(id)) {
       throw new ApiFailure('item_is_reward', 409);
     }
     const updated = await this.db.tx
@@ -279,7 +280,7 @@ export class CatalogService {
 
     if (input.action === 'status') {
       const reward = await this.reward();
-      if (input.status !== 'active' && reward.itemId && ids.includes(reward.itemId)) {
+      if (input.status !== 'active' && ids.some((id) => reward.items.has(id))) {
         throw new ApiFailure('item_is_reward', 409);
       }
       await tx
@@ -366,7 +367,8 @@ export class CatalogService {
 
   async removeOptionGroup(id: string): Promise<void> {
     if (!isUuid(id)) throw notFound();
-    // Its links to items go with it (cascade); ordered lines keep their words (X1).
+    // It waits in Recently deleted (T245). Its links to items go with it (cascade); ordered lines keep their words (X1).
+    await this.deleted.keepAddOn(id);
     const gone = await this.db.tx
       .delete(optionGroups)
       .where(and(eq(optionGroups.tenantId, this.db.shopId), eq(optionGroups.id, id)))
@@ -445,13 +447,15 @@ export class CatalogService {
       .selectDistinct({ itemId: itemAxes.itemId })
       .from(itemAxes)
       .where(and(eq(itemAxes.tenantId, shopId), eq(itemAxes.templateId, id)));
+    const unlinkedItemIds = linked.map((l) => l.itemId);
+    await this.deleted.keepVariant(id, unlinkedItemIds);
     // Linked choices keep their options and price changes as the item's own (the key sets template_id null).
     const gone = await this.db.tx
       .delete(variantTemplates)
       .where(and(eq(variantTemplates.tenantId, shopId), eq(variantTemplates.id, id)))
       .returning({ id: variantTemplates.id });
     if (gone.length === 0) throw notFound();
-    return { unlinkedItemIds: linked.map((l) => l.itemId) };
+    return { unlinkedItemIds };
   }
 
   // ---------- order on screen ----------
@@ -563,8 +567,8 @@ export class CatalogService {
 
     // 3. The prize (M10): the prize item stays shown and its prize size stays.
     const reward = await this.reward();
-    if (id && reward.itemId === id) {
-      if (reward.variantId && !finalIds.includes(reward.variantId)) {
+    if (id && reward.items.has(id)) {
+      if (reward.variantsOf(id).some((v) => !finalIds.includes(v))) {
         throw new ApiFailure('variant_is_reward', 400);
       }
       if (draft.status !== 'active') throw new ApiFailure('item_is_reward', 409);
@@ -788,11 +792,19 @@ export class CatalogService {
   }
 
   private async reward(): Promise<Reward> {
-    const [card] = await this.db.tx
-      .select({ itemId: stampCards.rewardItemId, variantId: stampCards.rewardVariantId })
-      .from(stampCards)
-      .where(eq(stampCards.tenantId, this.db.shopId));
-    return { itemId: card?.itemId ?? null, variantId: card?.variantId ?? null };
+    const rows = await this.db.tx.execute<{ item: string; variant: string }>(sql`
+      select reward_item_id as item, reward_variant_id as variant from public.stamp_cards
+        where tenant_id = ${this.db.shopId} and reward_item_id is not null
+      union all
+      select item_id, variant_id from public.point_prizes
+        where tenant_id = ${this.db.shopId} and item_id is not null
+      union all
+      select item_id, variant_id from public.vouchers
+        where tenant_id = ${this.db.shopId} and item_id is not null`);
+    return {
+      items: new Set(rows.rows.map((r) => r.item)),
+      variantsOf: (id) => rows.rows.filter((r) => r.item === id).map((r) => r.variant),
+    };
   }
 
   /**

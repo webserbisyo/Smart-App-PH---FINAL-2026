@@ -192,7 +192,7 @@ export class MemberCardsService {
       await this.ledger.add({
         memberId: member.id,
         kind: 'given',
-        delta: person.stamps,
+        ...(await this.ledger.worth(person.stamps)),
         reasonCategory: 'other',
         privateNote: addMemberWords.stampsNote,
         byHand: true,

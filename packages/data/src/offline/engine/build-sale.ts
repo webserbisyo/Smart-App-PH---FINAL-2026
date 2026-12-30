@@ -4,6 +4,7 @@ import {
   canonicalJson,
   offlineSaleLabel,
   offlineTotals,
+  type DiscountInput,
   type OfflineDeviceIdentity,
   type OfflinePack,
   type OfflineSale,
@@ -18,7 +19,7 @@ export interface SaleInput {
   seq: number;
   createdAt: Date;
   serverOffsetMs: number | null;
-  /** Walk-in, cash, no prize (decisions 1A, 2A). */
+  /** Walk-in, cash, no prize (decisions 1A, 2A); a discount at the counter may be on it (T248). */
   payload: OwnerOrderPayload;
 }
 
@@ -26,6 +27,7 @@ export type BuildProblem =
   | 'not_walk_in'
   | 'not_cash'
   | 'prize'
+  | 'discount'
   | 'missing_price'
   | 'over_sale_cap'
   | 'pack_expired'
@@ -54,6 +56,8 @@ export function uploadBody(sale: Omit<OfflineSaleUploadV1, 'payloadHash'>): stri
   });
 }
 
+const needsYes = (discount: DiscountInput) => discount.kind === 'pesos' && discount.askId !== null;
+
 /** Why this sale can't be made offline, or null. Asked before a number is taken, so a refusal skips none (T237). */
 export function offlineSaleProblem(
   pack: OfflinePack,
@@ -62,10 +66,12 @@ export function offlineSaleProblem(
 ): BuildProblem | null {
   if (payload.type !== 'walk_in' || payload.scheduledAt !== null) return 'not_walk_in';
   if (payload.paymentMethod !== 'cash') return 'not_cash';
-  if (payload.useReward) return 'prize';
+  if (payload.useReward || payload.voucherCode) return 'prize';
+  // Part of Pro, and one that waits for a yes can't be answered here.
+  if (payload.discount && (!pack.pro || needsYes(payload.discount))) return 'discount';
   if (pack.planPaused) return 'plan_paused';
   if (createdAt.getTime() > new Date(pack.expiresAt).getTime()) return 'pack_expired';
-  const priced = offlineTotals(payload.lines, pack.prices);
+  const priced = offlineTotals(payload.lines, pack.prices, payload.discount ?? null);
   if (!priced.ok) return 'missing_price';
   return priced.totals.total > pack.caps.saleMax ? 'over_sale_cap' : null;
 }
@@ -79,7 +85,7 @@ export async function buildOfflineSale(
   const { payload } = input;
   const problem = offlineSaleProblem(pack, payload, input.createdAt);
   if (problem) return { ok: false, problem };
-  const priced = offlineTotals(payload.lines, pack.prices);
+  const priced = offlineTotals(payload.lines, pack.prices, payload.discount ?? null);
   if (!priced.ok) return { ok: false, problem: 'missing_price' };
 
   const body: Omit<OfflineSaleUploadV1, 'payloadHash'> = {

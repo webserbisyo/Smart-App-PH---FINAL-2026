@@ -4,6 +4,7 @@ import { ActorSchema, OrderPaymentSchema } from './activity.js';
 import { BasketLineSchema, NOTE_MAX } from './basket.js';
 import {
   ChatLockEnum,
+  LoyaltyUnitEnum,
   OrderSourceEnum,
   OrderStatusEnum,
   OrderTypeEnum,
@@ -23,6 +24,14 @@ import {
 } from './order.js';
 import { DiscountInputSchema, OrderDiscountSchema } from './discounts.js';
 import { MoneyPromiseSchema } from './returns.js';
+
+// How far a member is: stamps toward the prize, or the points they have (T240, with what a first prize needs).
+export const MemberStampsSchema = z.object({
+  have: z.number().int().nonnegative(),
+  goal: z.number().int().positive(),
+  unit: LoyaltyUnitEnum.optional(),
+});
+export type MemberStamps = z.infer<typeof MemberStampsSchema>;
 
 // One line on the kitchen / packing ticket (up to 8 on the card).
 export const TicketLineSchema = z.object({
@@ -68,9 +77,7 @@ export const BoardOrderSchema = z.object({
   // When an unpaid transfer's pay window ends (null for cash and paid orders).
   expiresAt: IsoDateTimeSchema.nullable(),
   // The member's stamps toward the prize, for the "7/10" chip (null when not a member or the card is off).
-  memberStamps: z
-    .object({ have: z.number().int().nonnegative(), goal: z.number().int().positive() })
-    .nullable(),
+  memberStamps: MemberStampsSchema.nullable(),
   // A member's face (T95); null for guests, who show their initials.
   customerAvatar: OwnerAvatarSchema.nullable().default(null),
   // T111: who made it (the owner's New order or the storefront) and how much is paid so far.
@@ -130,10 +137,7 @@ export const OwnerOrderSchema = OrderReceiptSchema.extend({
   // T234, for the printed receipt: who took it at the counter (null when the customer ordered in the app), and the
   // member's stamps toward the prize as they are now.
   takenBy: ActorSchema.nullable().default(null),
-  memberStamps: z
-    .object({ have: z.number().int().nonnegative(), goal: z.number().int().positive() })
-    .nullable()
-    .default(null),
+  memberStamps: MemberStampsSchema.nullable().default(null),
 });
 export type OwnerOrder = z.infer<typeof OwnerOrderSchema>;
 
@@ -162,9 +166,7 @@ export const ChatSummarySchema = z.object({
   customerPhone: z.string().min(1).nullable(),
   isMember: z.boolean(),
   isFirstOrder: z.boolean(),
-  memberStamps: z
-    .object({ have: z.number().int().nonnegative(), goal: z.number().int().positive() })
-    .nullable(),
+  memberStamps: MemberStampsSchema.nullable(),
   customerAvatar: OwnerAvatarSchema.nullable().default(null),
   // The newest line, from either side.
   last: OrderMessageSchema,
@@ -217,6 +219,10 @@ export const OwnerOrderPayloadSchema = z
       .nullable(),
     // The member's ready prize goes on this order (members only).
     useReward: z.boolean(),
+    // Which prize, in a shop that gives points (T240).
+    prizeId: IdSchema.nullish(),
+    // A voucher's code (T241): it takes the place of a prize and of a discount.
+    voucherCode: z.string().max(40).nullish(),
     // "Allow anyway": the owner may go over slot caps, daily limits and notice days (never closed days
     // or hours), like Change time (T85, P6).
     override: z.boolean(),

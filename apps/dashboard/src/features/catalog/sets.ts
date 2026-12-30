@@ -17,7 +17,6 @@ import {
   ADD_ON_DEFAULTS,
   choiceWords,
   VARIANT_DEFAULTS,
-  type ItemDraft,
   type OptionGroupDraft,
   type OwnerItem,
   type OwnerOptionGroup,
@@ -195,25 +194,5 @@ export function readyAsGroup(ready: ReadySet): OptionGroupDraft {
       isDefault: false,
       soldOut: false,
     })),
-  };
-}
-
-/** An item as a save sends it, with other add-ons on it. */
-export function withAddOns(item: OwnerItem, optionGroupIds: string[]): ItemDraft {
-  return {
-    categoryId: item.categoryId,
-    name: item.name,
-    description: item.description,
-    photos: item.photos,
-    basePrice: item.basePrice,
-    axes: item.axes,
-    variants: item.variants,
-    optionGroupIds,
-    pairingIds: item.pairingIds,
-    featured: item.featured,
-    isNew: item.isNew,
-    noticeDays: item.noticeDays,
-    dailyLimit: item.dailyLimit,
-    status: item.status,
   };
 }

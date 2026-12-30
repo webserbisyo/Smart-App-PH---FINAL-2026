@@ -80,6 +80,7 @@ export class StaffDoors {
         throw new ApiFailure('staff_pin_wrong', 401);
       }
       const kind = right.kind === 'starter' ? 'setup' : 'in';
+      if (kind === 'in') await this.devices.settle(device);
       return this.opened(device, card.shopId, await this.sessions.start(person.id, device, kind));
     });
   }
@@ -94,6 +95,7 @@ export class StaffDoors {
       const login = await this.sessions.find(token, 'setup');
       if (!login || login.deviceId !== device.id) throw notSignedIn();
       await this.pins.setOwn(login.staffId, pin);
+      await this.devices.settle(device);
       return this.opened(
         device,
         card.shopId,
@@ -114,7 +116,7 @@ export class StaffDoors {
     });
   }
 
-  /** Opens the owner's one-time link: this browser is the shop's from now on. */
+  /** Opens the owner's link (T242: again too, until someone logged in): this browser is the shop's from now on. */
   async openLink(link: StaffCard | null): Promise<{ door: StaffDoor; card: StaffCard }> {
     if (!link) throw new ApiFailure('link_ended', 410);
     return this.inShop(link.shopId, async () => {

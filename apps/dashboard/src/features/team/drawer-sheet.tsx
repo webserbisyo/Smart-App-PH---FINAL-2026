@@ -8,6 +8,7 @@ import {
   CheckIcon,
   EyeIcon,
   EyeOffIcon,
+  PrinterIcon,
   WifiOffIcon,
 } from 'lucide-react';
 import {
@@ -15,6 +16,7 @@ import {
   actorKey,
   cashInFor,
   cashOutFor,
+  daySlipWords,
   drawerGap,
   errorWords,
   formatClock,
@@ -35,6 +37,7 @@ import {
 } from '@smartapp/ui/compositions/responsive-dialog';
 import { cn } from 'cn';
 import { ActorFace, useActorName } from '@/app/activity/activity-row';
+import { DaySlip } from '@/app/drawers/day-slip';
 import { DrawerResult } from '@/app/drawers/drawer-result';
 import { dayInText, dayText, whoseDrawer } from '@/app/drawers/drawer-text';
 import { LookButton, useMayLook } from '@/app/drawers/look-button';
@@ -63,6 +66,7 @@ export function DrawerSheet({
   const helped = useSupport() !== null;
   const skip = useSkipDrawer();
   const [ask, setAsk] = React.useState<Question | null>(null);
+  const [slip, setSlip] = React.useState(false);
   const drawer = query.data;
   const askSkip = (one: DrawerDetail) =>
     setAsk({
@@ -121,9 +125,21 @@ export function DrawerSheet({
                   </Button>
                 </div>
               </ResponsiveDialogFooter>
-            ) : mayLook(drawer) ? (
+            ) : drawer.closedAt ? (
               <ResponsiveDialogFooter>
-                <LookButton drawer={drawer} className="w-full md:h-11" onDone={onClose} />
+                <div className="flex flex-col gap-2 sm:flex-row-reverse">
+                  {mayLook(drawer) ? (
+                    <LookButton drawer={drawer} className="sm:flex-1 md:h-11" onDone={onClose} />
+                  ) : null}
+                  <Button
+                    variant="outline"
+                    className="h-11 gap-1.5 font-bold sm:flex-1"
+                    onClick={() => setSlip(true)}
+                  >
+                    <PrinterIcon aria-hidden="true" />
+                    {daySlipWords.print}
+                  </Button>
+                </div>
               </ResponsiveDialogFooter>
             ) : null}
           </div>
@@ -138,6 +154,7 @@ export function DrawerSheet({
           <SheetSkeleton />
         )}
       </ResponsiveDialog>
+      {drawer ? <DaySlip id={drawer.id} open={slip} onClose={() => setSlip(false)} /> : null}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
     </>
   );

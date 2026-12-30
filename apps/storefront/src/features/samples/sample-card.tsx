@@ -11,6 +11,7 @@ import {
   srcsetUrls,
   type ImageSources,
   type PublicShop,
+  pointsShopWords,
 } from '@smartapp/core';
 import { AspectRatio } from '@smartapp/ui/components/aspect-ratio';
 import { buttonVariants } from '@smartapp/ui/components/button';
@@ -76,7 +77,14 @@ function highlightsOf(shop: PublicShop): Array<{ icon: LucideIcon; text: string 
       : []),
     ...(card.status === 'off'
       ? []
-      : [{ icon: StampIcon, text: W.stamps(card.rule.stampsNeeded, card.reward.title) }]),
+      : [
+          {
+            icon: StampIcon,
+            text: card.points
+              ? pointsShopWords.sample(card.points.prizes[0]?.title ?? '')
+              : W.stamps(card.rule.stampsNeeded, card.reward.title),
+          },
+        ]),
     {
       icon: ShoppingBagIcon,
       text: shop.storefront.orderTypes.map((t) => W.orderTypes[t]).join(' · '),

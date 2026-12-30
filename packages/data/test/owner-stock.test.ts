@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultPicks, FEW_LEFT, type OwnerOrderPayload, type StockSize } from '@smartapp/core';
 import { createApiOwnerStockAdapter } from '../src/adapters/api/owner-stock';
 import type { MockScenario } from '../src/mocks/scenario';
-import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/store';
+import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 
 const NOW = mnl('2026-12-29 12:00');

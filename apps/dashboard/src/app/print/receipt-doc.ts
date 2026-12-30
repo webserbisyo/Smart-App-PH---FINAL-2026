@@ -1,4 +1,5 @@
 import {
+  freeDeliveryLabel,
   formatClock,
   formatManila,
   formatPeso,
@@ -9,6 +10,7 @@ import {
   type ReceiptSettings,
   receiptWords,
   words,
+  pointsWords,
 } from '@smartapp/core';
 import { paidWays, paymentStateWord } from '@smartapp/core/rules/order-summary';
 import { orderNoLabel } from '../orders/order-ticket-label.js';
@@ -32,6 +34,7 @@ export type ReceiptOrder = Pick<
   | 'customerName'
   | 'totals'
   | 'discountLabel'
+  | 'voucher'
   | 'rewardTitle'
   | 'paymentMethod'
   | 'balanceMethod'
@@ -142,7 +145,8 @@ export function receiptDoc({
   const { subtotal, discount, deliveryFee, total } = order.totals;
   if (discount > 0 || deliveryFee > 0) pair(P.subtotal, formatPeso(subtotal), 18);
   if (discount > 0) pair(order.discountLabel ?? P.discount, formatPeso(-discount), 18);
-  if (deliveryFee > 0) pair(P.delivery, formatPeso(deliveryFee), 18);
+  const free = freeDeliveryLabel(order.voucher);
+  if (deliveryFee > 0 || free) pair(free ?? P.delivery, formatPeso(deliveryFee), 18);
   pair(P.total, formatPeso(total), 24, true);
   if (order.returnedAmount > 0) pair(P.givenBack, formatPeso(-order.returnedAmount), 18);
   if (!isVoid) doc.push(...payment(order, received));
@@ -154,11 +158,17 @@ export function receiptDoc({
   }
 
   if (look.stamps && order.memberStamps && !isVoid) {
-    const { have, goal } = order.memberStamps;
+    const { have, goal, unit } = order.memberStamps;
     rule();
-    middle(P.stamps(have, goal), 18, true);
-    doc.push({ kind: 'gap', size: 6 }, { kind: 'stamps', have, goal });
-    if (have >= goal) middle(P.ready, 16);
+    if (unit === 'point') {
+      const words = pointsWords.receipt;
+      middle(words.line(have), 18, true);
+      middle(have >= goal ? words.ready : words.more(goal - have), 16);
+    } else {
+      middle(P.stamps(have, goal), 18, true);
+      doc.push({ kind: 'gap', size: 6 }, { kind: 'stamps', have, goal });
+      if (have >= goal) middle(P.ready, 16);
+    }
   }
 
   const link = receiptQrLink(look, settings, shopUrl);

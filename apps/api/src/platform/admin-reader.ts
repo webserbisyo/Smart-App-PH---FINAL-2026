@@ -35,6 +35,8 @@ import {
   type AdminShopRow,
   type AdminToday,
   type OnboardingStep,
+  type OwnerStep,
+  adminWords,
   type ShopActivity,
   type TrackingSummary,
   planMove,
@@ -79,6 +81,7 @@ const ShopRowSchema = z.object({
   channel: z.string(),
   campaign: z.string().nullable(),
   facebook_page: z.string().nullable(),
+  facebook_url: z.string().nullable(),
   is_demo: z.boolean(),
   is_test: z.boolean(),
   offline_sales: z.boolean(),
@@ -98,6 +101,7 @@ const ShopRowSchema = z.object({
   step_look: z.boolean().nullable(),
   step_hours: z.boolean().nullable(),
   step_payments: z.boolean().nullable(),
+  password_set_at: TimeSchema.nullable(),
   pending_id: z.string().nullable(),
   paid_ever: z.boolean(),
   ...PLAN_COLUMNS,
@@ -119,7 +123,9 @@ const ActivityRowSchema = z.object({
 
 const LeadRowSchema = z.object({
   id: z.string(),
-  full_name: z.string(),
+  full_name: z.string().nullable(),
+  shop_name: z.string().nullable(),
+  shop_kind: z.string().nullable(),
   email: z.string(),
   phone: z.string(),
   created_at: TimeSchema,
@@ -154,6 +160,8 @@ function shopsQuery(where: SQL): SQL {
       t.close_reason, t.channel, t.campaign, t.facebook_page, t.is_demo, t.is_test, t.offline_sales,
       t.reminded_at,
       o.user_id as owner_id, o.notify_email, p.full_name, p.phone,
+      p.password_set_at,
+      (select s.facebook_url from public.shop_settings s where s.tenant_id = t.id) as facebook_url,
       l.email as lead_email, l.phone as lead_phone, l.full_name as lead_name,
       coalesce((select sum(m.bytes) from public.media_files m
         where m.tenant_id = t.id and m.deleted_at is null and m.kind <> 'plan_proof'), 0) as storage_used,
@@ -192,6 +200,15 @@ function stepsOf(r: ShopDbRow): OnboardingStep[] {
     { step: 'look', done: r.step_look === true },
     { step: 'hours', done: r.step_hours === true },
     { step: 'payments', done: r.step_payments === true },
+  ];
+}
+
+/** What sign up no longer asks (T249), by the same rule as the owner's checklist. */
+function ownerStepsOf(r: ShopDbRow): OwnerStep[] {
+  return [
+    { step: 'name', done: (r.full_name ?? '').trim() !== '' },
+    { step: 'city', done: r.city !== '' },
+    { step: 'password', done: r.password_set_at !== null },
   ];
 }
 
@@ -273,7 +290,7 @@ export class AdminReader {
         name: r.name,
         kind: r.kind === 'retail' ? 'retail' : 'food',
         city: r.city,
-        ownerName: r.full_name ?? r.lead_name ?? 'Owner',
+        ownerName: r.full_name ?? r.lead_name ?? adminWords.noName,
         ownerEmail: ownerEmail ?? 'unknown@webserbisyo.com',
         ownerPhone: phoneOrNull(r.phone) ?? phoneOrNull(r.lead_phone),
         stage,
@@ -332,6 +349,7 @@ export class AdminReader {
             }
           : null,
         setupDone: setupDoneCount(steps),
+        ownerSetupDone: ownerStepsOf(r).filter((s) => s.done).length,
         hasDemoData: r.is_demo,
         isTest: r.is_test,
       };
@@ -381,8 +399,10 @@ export class AdminReader {
     const activity = await this.activity(shopId);
     return AdminShopDetailSchema.parse({
       ...found.row,
-      facebookPage: found.db.facebook_page,
+      // The page the owner keeps in Settings, else the one from sign up (T249).
+      facebookPage: found.db.facebook_url ?? found.db.facebook_page,
       steps: stepsOf(found.db),
+      ownerSteps: ownerStepsOf(found.db),
       closeReason: CloseReasonEnum.nullable().catch(null).parse(found.db.close_reason),
       payments,
       thread,
@@ -446,14 +466,17 @@ export class AdminReader {
 
   async leads(): Promise<AdminLead[]> {
     const result = await this.db.tx.execute(sql`
-      select id, full_name, email, phone, created_at, channel, campaign, contacted_at
+      select id, full_name, shop_name, shop_kind, email, phone, created_at, channel, campaign, contacted_at
       from public.signup_leads where tenant_id is null order by created_at desc limit 500`);
     return LeadRowSchema.array()
       .parse(result.rows)
       .map((l) =>
         AdminLeadSchema.parse({
           id: l.id,
-          fullName: l.full_name,
+          fullName: l.full_name ?? adminWords.noName,
+          named: l.full_name !== null,
+          shopName: l.shop_name,
+          shopKind: l.shop_kind,
           email: l.email,
           phone: l.phone,
           createdAt: iso(l.created_at),

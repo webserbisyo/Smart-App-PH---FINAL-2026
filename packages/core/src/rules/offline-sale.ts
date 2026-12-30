@@ -2,7 +2,9 @@
 // with the same arithmetic as `quote()` (a size's price plus each add-on's extra, once), and the server
 // checks it again (T178). No browser APIs here.
 import type { BasketLine } from '../schemas/basket.js';
+import type { DiscountInput } from '../schemas/discounts.js';
 import type { OfflineTotals, SignedPrice } from '../schemas/offline-sales.js';
+import { discountOff, discountSum } from './discounts.js';
 
 export const variantRef = (variantId: string) => `variant:${variantId}`;
 export const optionRef = (optionId: string) => `option:${optionId}`;
@@ -16,12 +18,14 @@ export type OfflinePricing =
   { ok: true; totals: OfflineTotals; used: SignedPrice[] } | { ok: false; missing: string[] };
 
 /**
- * Totals of an offline sale from signed prices. No prize and no delivery offline (decisions 1A, 2A), so the
- * discount is 0 and the total is the subtotal. `used` is the prices the sale carries to the server.
+ * Totals of an offline sale from signed prices. No prize, voucher or delivery offline (decisions 1A, 2A), so what
+ * comes off is the discount given at the counter (T248), with the same sum as online. `used` is the prices the sale
+ * carries to the server.
  */
 export function offlineTotals(
   lines: readonly Pick<BasketLine, 'variantId' | 'optionIds' | 'qty'>[],
   prices: readonly SignedPrice[],
+  given: DiscountInput | null = null,
 ): OfflinePricing {
   const byRef = new Map(prices.map((p) => [p.ref, p]));
   const missing = new Set<string>();
@@ -41,8 +45,13 @@ export function offlineTotals(
     subtotal += unit * line.qty;
   }
   if (missing.size > 0) return { ok: false, missing: [...missing] };
-  const total = Math.max(0, subtotal);
-  return { ok: true, totals: { subtotal: total, discount: 0, total }, used: [...used.values()] };
+  const cost = Math.max(0, subtotal);
+  const discount = given ? discountOff(discountSum(given), cost) : 0;
+  return {
+    ok: true,
+    totals: { subtotal: cost, discount, total: cost - discount },
+    used: [...used.values()],
+  };
 }
 
 /**

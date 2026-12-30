@@ -51,6 +51,9 @@ import { LoginLink } from './login-link';
 const StampCard = lazy(() =>
   import('@smartapp/ui/compositions/stamp-card').then((m) => ({ default: m.StampCard })),
 );
+// Only a shop with points shows them (T240, JS budget).
+const PointsPerk = lazy(() => import('./points-join').then((m) => ({ default: m.PointsPerk })));
+const PointsJoined = lazy(() => import('./points-join').then((m) => ({ default: m.PointsJoined })));
 const GetAppSteps = lazy(() =>
   import('../../install/components/get-app-steps').then((m) => ({ default: m.GetAppSteps })),
 );
@@ -221,8 +224,14 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
         >
           {W.doneTitle(member.name.split(' ')[0] ?? member.name)}
         </h1>
-        <p className="text-muted-foreground">{waiting ? W.doneWaiting : W.doneBody(stamps)}</p>
-        {cardOn ? (
+        {cardOn && card.points ? null : (
+          <p className="text-muted-foreground">{waiting ? W.doneWaiting : W.doneBody(stamps)}</p>
+        )}
+        {cardOn && card.points ? (
+          <Suspense fallback={<Skeleton className="h-56 w-full rounded-3xl" />}>
+            <PointsJoined slug={slug} card={card} points={card.points} member={member} />
+          </Suspense>
+        ) : cardOn ? (
           <Suspense fallback={<Skeleton className="h-56 w-full rounded-3xl" />}>
             <StampCard
               needed={card.rule.stampsNeeded}
@@ -311,19 +320,27 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
             aria-label={W.title}
             className="flex items-center gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground"
           >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-member text-member-foreground">
-              {cardOn ? (
-                <StampIcon aria-hidden="true" className="size-5" />
-              ) : (
-                <GiftIcon aria-hidden="true" className="size-5" />
-              )}
-            </span>
-            <div className="flex min-w-0 flex-col">
-              <p className="font-semibold">
-                {cardOn ? W.perk(card.rule.stampsNeeded, card.reward.title) : W.noCardPerk}
-              </p>
-              {cardOn ? <p className="text-sm">{W.welcome(card.rule.welcomeStamps)}</p> : null}
-            </div>
+            {cardOn && card.points ? (
+              <Suspense fallback={<Skeleton className="h-11 w-full" />}>
+                <PointsPerk card={card} points={card.points} />
+              </Suspense>
+            ) : (
+              <>
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-member text-member-foreground">
+                  {cardOn ? (
+                    <StampIcon aria-hidden="true" className="size-5" />
+                  ) : (
+                    <GiftIcon aria-hidden="true" className="size-5" />
+                  )}
+                </span>
+                <div className="flex min-w-0 flex-col">
+                  <p className="font-semibold">
+                    {cardOn ? W.perk(card.rule.stampsNeeded, card.reward.title) : W.noCardPerk}
+                  </p>
+                  {cardOn ? <p className="text-sm">{W.welcome(card.rule.welcomeStamps)}</p> : null}
+                </div>
+              </>
+            )}
           </section>
 
           <form

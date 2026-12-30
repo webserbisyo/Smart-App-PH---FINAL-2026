@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_STARTER_PIN } from '../src/mocks/member-pins';
-import { setMockOwnerSlug } from '../src/mocks/store';
+import { setMockOwnerSlug } from '../src/mocks/session';
 import { errorCode, mnl, testStore } from './helpers';
 
 const SLUG = 'kanto-smash';

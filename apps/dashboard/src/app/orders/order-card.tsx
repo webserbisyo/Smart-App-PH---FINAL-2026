@@ -3,6 +3,7 @@ import {
   HourglassIcon,
   MessageSquareTextIcon,
   ShieldAlertIcon,
+  CoinsIcon,
   StampIcon,
   WalletIcon,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import {
   payCountdown,
   statusStage,
   words,
+  pointsWords,
 } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { cn } from 'cn';
@@ -179,7 +181,8 @@ export function CustomerChip({
   className?: string | undefined;
 }) {
   if (order.memberStamps) {
-    const { have, goal } = order.memberStamps;
+    const { have, goal, unit } = order.memberStamps;
+    const points = unit === 'point';
     return (
       <Badge
         variant="secondary"
@@ -189,10 +192,20 @@ export function CustomerChip({
           'shrink-0 bg-member-soft font-semibold text-member-soft-foreground tabular-nums',
           className,
         )}
-        aria-label={ordersWords.ticket.memberAria(have, goal)}
+        aria-label={
+          points ? pointsWords.memberAria(have) : ordersWords.ticket.memberAria(have, goal)
+        }
       >
-        {short ? <StampIcon aria-hidden="true" /> : ordersWords.ticket.member}{' '}
-        {ordersWords.ticket.memberStamps(have, goal)}
+        {short ? (
+          points ? (
+            <CoinsIcon aria-hidden="true" />
+          ) : (
+            <StampIcon aria-hidden="true" />
+          )
+        ) : (
+          ordersWords.ticket.member
+        )}{' '}
+        {points ? pointsWords.short(have) : ordersWords.ticket.memberStamps(have, goal)}
       </Badge>
     );
   }

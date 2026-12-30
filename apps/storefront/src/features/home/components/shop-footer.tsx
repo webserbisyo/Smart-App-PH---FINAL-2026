@@ -20,7 +20,7 @@ export function ShopFooter({ slug, shopName, logo }: ShopFooterProps) {
         className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         <ShieldCheckIcon aria-hidden="true" className="size-4" />
-        {words.privacy.title}
+        {words.storefrontShell.home.footerPrivacy}
       </Link>
       <p className="text-xs text-muted-foreground">{words.storefrontShell.home.footerPoweredBy}</p>
     </footer>

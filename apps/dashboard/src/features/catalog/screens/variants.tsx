@@ -9,8 +9,10 @@ import {
 } from '@smartapp/core';
 import {
   errorCodeOf,
+  useDeletedSets,
   useOwnerItems,
   useOwnerVariantTemplates,
+  usePutBackSet,
   useRemoveVariantTemplate,
   useSaveVariantTemplate,
 } from '@smartapp/data';
@@ -34,6 +36,8 @@ export function CatalogVariantsScreen() {
   const items = useOwnerItems();
   const save = useSaveVariantTemplate();
   const removeTemplate = useRemoveVariantTemplate();
+  const deleted = useDeletedSets();
+  const putBack = usePutBackSet();
   const deleting = useAsyncAction();
   const [editing, setEditing] = React.useState<OwnerVariantTemplate | 'new' | null>(null);
   const [asking, setAsking] = React.useState<ChoiceSet | null>(null);
@@ -84,12 +88,20 @@ export function CatalogVariantsScreen() {
     if (ok) notify({ title: catalogWords.variantCopied(set.name), tone: 'success' });
   };
 
-  const undo = async (set: ChoiceSet) => {
-    const ok = await make(
-      set.name,
-      set.options.map((o) => o.name),
-    );
-    if (ok) notify({ title: W.remove.back(set.name), tone: 'success' });
+  /** The same variant again, behind the items whose sizes did not change since. */
+  const back = async ({ id, name }: Pick<ChoiceSet, 'id' | 'name'>) => {
+    if (list.length >= VARIANT_LIMITS.templates) {
+      notify({ title: catalogWords.variantLimit, tone: 'error' });
+      return;
+    }
+    try {
+      const { missed } = await putBack.mutateAsync({ id });
+      setFresh(id);
+      if (missed > 0) notify({ title: W.remove.backPartVariant(name, missed), tone: 'info' });
+      else notify({ title: W.remove.back(name), tone: 'success' });
+    } catch (err: unknown) {
+      fail(err);
+    }
   };
 
   const remove = async (set: ChoiceSet) => {
@@ -98,11 +110,9 @@ export function CatalogVariantsScreen() {
       setAsking(null);
       notify({
         title: W.remove.done(set.name),
+        description: W.remove.waits,
         tone: 'success',
-        // Items keep their own sizes when a variant goes, so only an unused one comes back whole.
-        ...(set.items.length === 0
-          ? { action: { label: W.remove.undo, onClick: () => void undo(set) } }
-          : {}),
+        action: { label: W.remove.undo, onClick: () => void back(set) },
       });
     } catch (err: unknown) {
       setAsking(null);
@@ -152,13 +162,15 @@ export function CatalogVariantsScreen() {
         inTile={(set, show) => show === 'all' || (show === 'used') === set.items.length > 0}
         first="all"
         ready={readyVariants(kind)}
-        busy={save.isPending}
+        gone={(deleted.data ?? []).filter((d) => d.kind === 'variant')}
+        busy={save.isPending || putBack.isPending}
         freshId={fresh}
         onNew={() => setEditing('new')}
         onEdit={(id) => setEditing(list.find((t) => t.id === id) ?? null)}
         onCopy={(set) => void copy(set)}
         onDelete={(set) => (set.items.length > 0 ? setAsking(set) : void remove(set))}
         onAddReady={(ready) => void add(ready)}
+        onPutBack={(d) => void back(d)}
       />
       <VariantTemplateSheet
         open={editing !== null}

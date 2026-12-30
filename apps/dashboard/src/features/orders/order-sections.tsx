@@ -23,6 +23,8 @@ import {
   askWords,
   balanceOf,
   discountLabel,
+  freeDeliveryLabel,
+  voucherLabel,
   editBlock,
   errorWords,
   formatManila,
@@ -317,10 +319,10 @@ export function PaymentSection({
 /** The one money row after Subtotal on the panel's slip: the delivery fee, else the discount (12-08). */
 function slipAfter(
   totals: Totals,
-  w: { discount: string; deliveryFee: string },
+  w: { discount: string; deliveryFee: string; free: string | null },
 ): { taxLabel: string; tax: string } | Record<string, never> {
   const after = slipTotals(totals).after;
-  if (!after) return {};
+  if (!after) return w.free ? { taxLabel: w.free, tax: formatPeso(0) } : {};
   return {
     taxLabel: after.kind === 'deliveryFee' ? w.deliveryFee : w.discount,
     tax: after.kind === 'deliveryFee' ? formatPeso(after.amount) : `−${formatPeso(-after.amount)}`,
@@ -427,6 +429,7 @@ function ReceiptDialog({
             {...slipAfter(detail.totals, {
               discount: detail.discountLabel ?? P.discount,
               deliveryFee: P.deliveryFee,
+              free: freeDeliveryLabel(detail.voucher),
             })}
             totalLabel={P.total}
             total={formatPeso(detail.totals.total)}
@@ -516,13 +519,19 @@ export function ItemsSection({
   const count = lines.reduce((n, l) => n + l.qty, detail ? 0 : order.moreLines);
   // The prize and the discount from the counter (T231) are two rows here; the customer's slip has one.
   const given = detail?.given?.amount ?? 0;
+  const { voucher } = detail ?? {};
   const prize = (detail?.totals.discount ?? 0) - given;
+  const free = freeDeliveryLabel(voucher);
   const extra = detail
     ? [
         ...(prize > 0
           ? [
               {
-                label: given > 0 ? newOrderWords.totals.prize : P.discount,
+                label: voucher
+                  ? voucherLabel(voucher.code)
+                  : given > 0
+                    ? newOrderWords.totals.prize
+                    : P.discount,
                 amount: `−${formatPeso(prize)}`,
               },
             ]
@@ -541,7 +550,9 @@ export function ItemsSection({
           : []),
         ...(detail.totals.deliveryFee > 0
           ? [{ label: P.deliveryFee, amount: formatPeso(detail.totals.deliveryFee) }]
-          : []),
+          : free
+            ? [{ label: free, amount: formatPeso(0) }]
+            : []),
       ]
     : [];
   return (

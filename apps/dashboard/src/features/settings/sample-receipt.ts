@@ -4,6 +4,7 @@ import {
   type OwnerItem,
   orderChangeWords,
   receiptWords,
+  type LoyaltyUnit,
 } from '@smartapp/core';
 import type { ReceiptOrder } from '@/app/print/receipt-doc';
 
@@ -16,6 +17,7 @@ const NOTE = 50_000;
 export function sampleReceipt(
   items: readonly OwnerItem[],
   goal: number | null,
+  unit: LoyaltyUnit = 'stamp',
 ): { order: ReceiptOrder; received: number } {
   const menu = items.filter((item) => item.status === 'active').slice(0, 3);
   const lines = (
@@ -47,6 +49,7 @@ export function sampleReceipt(
       lines,
       totals: { subtotal: total, discount: 0, deliveryFee: 0, total },
       discountLabel: null,
+      voucher: null,
       rewardTitle: null,
       paymentMethod: 'cash',
       balanceMethod: null,
@@ -58,7 +61,7 @@ export function sampleReceipt(
         kind: 'staff',
         person: { id: 'sample', role: 'cashier', name: receiptWords.preview.served, avatar: null },
       },
-      memberStamps: goal === null ? null : { have: Math.max(1, goal - 2), goal },
+      memberStamps: goal === null ? null : { have: Math.max(1, goal - 2), goal, unit },
     },
   };
 }

@@ -38,6 +38,7 @@ import { PageError } from '@/app/page-state';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { NewsStatusBadge, newsWhen, pct } from '../news-bits.js';
 import { LockScreen, NewsCard, type PreviewPhone } from '../news-preview.js';
+import { useNewsAudience } from '../news-audience.js';
 
 const W = newsWords.detail;
 const NW = newsWords;
@@ -85,6 +86,7 @@ export function NewsDetailScreen() {
 }
 
 function DetailBody({ news }: { news: OwnerNews }) {
+  const audience = useNewsAudience();
   const navigate = useNavigate();
   const online = useOnlineStatus();
   const items = useOwnerItems().data ?? [];
@@ -199,7 +201,7 @@ function DetailBody({ news }: { news: OwnerNews }) {
           </div>
           <dl className="grid grid-cols-3 gap-x-4 gap-y-1.5 text-sm">
             <dt className="text-muted-foreground">{W.who}</dt>
-            <dd className="col-span-2 font-medium">{NW.audience[news.audience]}</dd>
+            <dd className="col-span-2 font-medium">{audience.name[news.audience]}</dd>
             <dt className="text-muted-foreground">{W.phones}</dt>
             <dd className="col-span-2 font-medium tabular-nums">{NW.phones(news.phones)}</dd>
             <dt className="text-muted-foreground">{W.opens}</dt>

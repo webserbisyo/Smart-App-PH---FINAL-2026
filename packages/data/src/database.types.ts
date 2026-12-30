@@ -331,6 +331,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"deleted_sets": {
+                  Row: {
+                    "contents": NonNullable<Json>,"deleted_at": string,"id": string,"kind": string,"name": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contents": NonNullable<Json>,"deleted_at"?: string,"id": string,"kind": string,"name": string,"tenant_id": string
+                  }
+                  Update: {
+                    "contents"?: NonNullable<Json>,"deleted_at"?: string,"id"?: string,"kind"?: string,"name"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deleted_sets_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"delivery_distance_rows": {
                   Row: {
                     "created_at": string,"eta_text": string,"fee": number,"from_m": number,"id": string,"min_order": number,"tenant_id": string,"to_m": number
@@ -1333,14 +1353,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "address_line": string | null,"balance_method": string | null,"business_date": string,"cancel_reason": string | null,"client_key": string | null,"client_placed_at": string | null,"created_at": string,"customer_email": string | null,"customer_name": string,"customer_phone": string | null,"delivery_fee": number,"device_id": string | null,"device_seq": number | null,"discount": number,"distance_m": number | null,"downpayment": number | null,"due_at": string,"edited_at": string | null,"floor": string | null,"house_no": string | null,"id": string,"landmark": string | null,"last_step_at": string,"lat": number | null,"lng": number | null,"member_id": string | null,"note": string | null,"offline_flags": (string)[],"offline_label": string | null,"order_no": number,"origin": string,"owner_note": string | null,"paid_amount": number,"pay_by": string | null,"payload_hash": string | null,"payment_account_id": string | null,"payment_method": string,"payment_status": string,"pickup_code": string,"placed_at": string,"refund_amount": number | null,"refund_reason": string | null,"refunded_at": string | null,"returned_amount": number,"reward_title": string | null,"rider_name": string | null,"rider_phone": string | null,"rider_provider": string | null,"scheduled_at": string | null,"seen_at": string | null,"source": string,"start_by": string,"status": string,"subtotal": number,"synced_at": string | null,"tenant_id": string,"token": string,"total": number,"tracking_url": string | null,"type": string,"version": number,"zone_id": string | null
+                    "address_line": string | null,"balance_method": string | null,"business_date": string,"cancel_reason": string | null,"client_key": string | null,"client_placed_at": string | null,"created_at": string,"customer_email": string | null,"customer_name": string,"customer_phone": string | null,"delivery_fee": number,"device_id": string | null,"device_seq": number | null,"discount": number,"distance_m": number | null,"downpayment": number | null,"due_at": string,"edited_at": string | null,"floor": string | null,"house_no": string | null,"id": string,"landmark": string | null,"last_step_at": string,"lat": number | null,"lng": number | null,"member_id": string | null,"note": string | null,"offline_flags": (string)[],"offline_label": string | null,"order_no": number,"origin": string,"owner_note": string | null,"paid_amount": number,"pay_by": string | null,"payload_hash": string | null,"payment_account_id": string | null,"payment_method": string,"payment_status": string,"pickup_code": string,"placed_at": string,"prize_id": string | null,"refund_amount": number | null,"refund_reason": string | null,"refunded_at": string | null,"returned_amount": number,"reward_title": string | null,"rider_name": string | null,"rider_phone": string | null,"rider_provider": string | null,"scheduled_at": string | null,"seen_at": string | null,"source": string,"start_by": string,"status": string,"subtotal": number,"synced_at": string | null,"tenant_id": string,"token": string,"total": number,"tracking_url": string | null,"type": string,"version": number,"zone_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line"?: string | null,"balance_method"?: string | null,"business_date": string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name": string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at": string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no": number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method": string,"payment_status"?: string,"pickup_code": string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by": string,"status"?: string,"subtotal": number,"synced_at"?: string | null,"tenant_id": string,"token": string,"total": number,"tracking_url"?: string | null,"type": string,"version"?: number,"zone_id"?: string | null
+                    "address_line"?: string | null,"balance_method"?: string | null,"business_date": string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name": string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at": string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no": number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method": string,"payment_status"?: string,"pickup_code": string,"placed_at"?: string,"prize_id"?: string | null,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by": string,"status"?: string,"subtotal": number,"synced_at"?: string | null,"tenant_id": string,"token": string,"total": number,"tracking_url"?: string | null,"type": string,"version"?: number,"zone_id"?: string | null
                   }
                   Update: {
-                    "address_line"?: string | null,"balance_method"?: string | null,"business_date"?: string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name"?: string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at"?: string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no"?: number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_code"?: string,"placed_at"?: string,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by"?: string,"status"?: string,"subtotal"?: number,"synced_at"?: string | null,"tenant_id"?: string,"token"?: string,"total"?: number,"tracking_url"?: string | null,"type"?: string,"version"?: number,"zone_id"?: string | null
+                    "address_line"?: string | null,"balance_method"?: string | null,"business_date"?: string,"cancel_reason"?: string | null,"client_key"?: string | null,"client_placed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name"?: string,"customer_phone"?: string | null,"delivery_fee"?: number,"device_id"?: string | null,"device_seq"?: number | null,"discount"?: number,"distance_m"?: number | null,"downpayment"?: number | null,"due_at"?: string,"edited_at"?: string | null,"floor"?: string | null,"house_no"?: string | null,"id"?: string,"landmark"?: string | null,"last_step_at"?: string,"lat"?: number | null,"lng"?: number | null,"member_id"?: string | null,"note"?: string | null,"offline_flags"?: (string)[],"offline_label"?: string | null,"order_no"?: number,"origin"?: string,"owner_note"?: string | null,"paid_amount"?: number,"pay_by"?: string | null,"payload_hash"?: string | null,"payment_account_id"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_code"?: string,"placed_at"?: string,"prize_id"?: string | null,"refund_amount"?: number | null,"refund_reason"?: string | null,"refunded_at"?: string | null,"returned_amount"?: number,"reward_title"?: string | null,"rider_name"?: string | null,"rider_phone"?: string | null,"rider_provider"?: string | null,"scheduled_at"?: string | null,"seen_at"?: string | null,"source"?: string,"start_by"?: string,"status"?: string,"subtotal"?: number,"synced_at"?: string | null,"tenant_id"?: string,"token"?: string,"total"?: number,"tracking_url"?: string | null,"type"?: string,"version"?: number,"zone_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1348,6 +1368,12 @@ isOneToOne: false
       columns: ["tenant_id","device_id"]
 isOneToOne: false
       referencedRelation: "offline_devices"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "orders_prize_fk"
+      columns: ["tenant_id","prize_id"]
+isOneToOne: false
+      referencedRelation: "point_prizes"
       referencedColumns: ["tenant_id","id"]
     },{
       foreignKeyName: "orders_tenant_id_fkey"
@@ -1479,16 +1505,48 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"profiles": {
+                },"point_prizes": {
                   Row: {
-                    "avatar": Json | null,"created_at": string,"full_name": string | null,"id": string,"phone": string | null,"updated_at": string
+                    "amount": number | null,"created_at": string,"id": string,"item_id": string | null,"kind": string,"off_at": string | null,"points": number,"tenant_id": string,"title": string,"variant_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id": string,"phone"?: string | null,"updated_at"?: string
+                    "amount"?: number | null,"created_at"?: string,"id"?: string,"item_id"?: string | null,"kind": string,"off_at"?: string | null,"points": number,"tenant_id": string,"title": string,"variant_id"?: string | null
                   }
                   Update: {
-                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id"?: string,"phone"?: string | null,"updated_at"?: string
+                    "amount"?: number | null,"created_at"?: string,"id"?: string,"item_id"?: string | null,"kind"?: string,"off_at"?: string | null,"points"?: number,"tenant_id"?: string,"title"?: string,"variant_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "point_prizes_item_fk"
+      columns: ["tenant_id","item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "point_prizes_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "point_prizes_variant_fk"
+      columns: ["tenant_id","item_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "item_variants"
+      referencedColumns: ["tenant_id","item_id","id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "avatar": Json | null,"created_at": string,"full_name": string | null,"id": string,"password_set_at": string | null,"phone": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id": string,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "avatar"?: Json | null,"created_at"?: string,"full_name"?: string | null,"id"?: string,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -1597,17 +1655,23 @@ isOneToOne: false
                   ]
                 },"push_subscriptions": {
                   Row: {
-                    "auth": string,"created_at": string,"endpoint": string,"fail_count": number,"id": string,"last_ok_at": string | null,"member_id": string | null,"news": boolean,"news_changed_at": string | null,"p256dh": string,"platform": string,"tenant_id": string,"user_id": string | null
+                    "auth": string,"created_at": string,"device_id": string | null,"endpoint": string,"fail_count": number,"id": string,"last_ok_at": string | null,"member_id": string | null,"news": boolean,"news_changed_at": string | null,"p256dh": string,"platform": string,"tenant_id": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth": string,"created_at"?: string,"endpoint": string,"fail_count"?: number,"id"?: string,"last_ok_at"?: string | null,"member_id"?: string | null,"news"?: boolean,"news_changed_at"?: string | null,"p256dh": string,"platform"?: string,"tenant_id": string,"user_id"?: string | null
+                    "auth": string,"created_at"?: string,"device_id"?: string | null,"endpoint": string,"fail_count"?: number,"id"?: string,"last_ok_at"?: string | null,"member_id"?: string | null,"news"?: boolean,"news_changed_at"?: string | null,"p256dh": string,"platform"?: string,"tenant_id": string,"user_id"?: string | null
                   }
                   Update: {
-                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"fail_count"?: number,"id"?: string,"last_ok_at"?: string | null,"member_id"?: string | null,"news"?: boolean,"news_changed_at"?: string | null,"p256dh"?: string,"platform"?: string,"tenant_id"?: string,"user_id"?: string | null
+                    "auth"?: string,"created_at"?: string,"device_id"?: string | null,"endpoint"?: string,"fail_count"?: number,"id"?: string,"last_ok_at"?: string | null,"member_id"?: string | null,"news"?: boolean,"news_changed_at"?: string | null,"p256dh"?: string,"platform"?: string,"tenant_id"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "push_subscriptions_device_fkey"
+      columns: ["tenant_id","device_id"]
+isOneToOne: false
+      referencedRelation: "shop_devices"
+      referencedColumns: ["tenant_id","id"]
+    },{
       foreignKeyName: "push_subscriptions_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
@@ -1813,14 +1877,14 @@ isOneToOne: true
                   ]
                 },"signup_leads": {
                   Row: {
-                    "campaign": string | null,"channel": string,"contacted_at": string | null,"created_at": string,"email": string,"fbc": string | null,"fbp": string | null,"full_name": string,"id": string,"phone": string,"tenant_id": string | null,"terms_version": string
+                    "campaign": string | null,"channel": string,"contacted_at": string | null,"created_at": string,"email": string,"fbc": string | null,"fbp": string | null,"full_name": string | null,"id": string,"phone": string,"shop_kind": string | null,"shop_name": string | null,"tenant_id": string | null,"terms_version": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "campaign"?: string | null,"channel": string,"contacted_at"?: string | null,"created_at"?: string,"email": string,"fbc"?: string | null,"fbp"?: string | null,"full_name": string,"id"?: string,"phone": string,"tenant_id"?: string | null,"terms_version": string
+                    "campaign"?: string | null,"channel": string,"contacted_at"?: string | null,"created_at"?: string,"email": string,"fbc"?: string | null,"fbp"?: string | null,"full_name"?: string | null,"id"?: string,"phone": string,"shop_kind"?: string | null,"shop_name"?: string | null,"tenant_id"?: string | null,"terms_version": string
                   }
                   Update: {
-                    "campaign"?: string | null,"channel"?: string,"contacted_at"?: string | null,"created_at"?: string,"email"?: string,"fbc"?: string | null,"fbp"?: string | null,"full_name"?: string,"id"?: string,"phone"?: string,"tenant_id"?: string | null,"terms_version"?: string
+                    "campaign"?: string | null,"channel"?: string,"contacted_at"?: string | null,"created_at"?: string,"email"?: string,"fbc"?: string | null,"fbp"?: string | null,"full_name"?: string | null,"id"?: string,"phone"?: string,"shop_kind"?: string | null,"shop_name"?: string | null,"tenant_id"?: string | null,"terms_version"?: string
                   }
                   Relationships: [
                     {
@@ -1911,14 +1975,14 @@ isOneToOne: false
                   ]
                 },"stamp_cards": {
                   Row: {
-                    "max_earned": number | null,"min_order_total": number,"one_per_customer": boolean,"period": string | null,"quantity_left": number | null,"quantity_total": number | null,"reward_amount": number | null,"reward_description": string | null,"reward_item_id": string | null,"reward_kind": string,"reward_media_id": string | null,"reward_title": string,"reward_variant_id": string | null,"stamps_needed": number,"status": string,"tenant_id": string,"updated_at": string,"welcome_stamps": number
+                    "max_earned": number | null,"min_order_total": number,"one_per_customer": boolean,"period": string | null,"pesos_per_point": number | null,"points_per_stamp": number,"quantity_left": number | null,"quantity_total": number | null,"reward_amount": number | null,"reward_description": string | null,"reward_item_id": string | null,"reward_kind": string,"reward_media_id": string | null,"reward_title": string,"reward_variant_id": string | null,"stamps_needed": number,"status": string,"tenant_id": string,"unit": string,"updated_at": string,"welcome_stamps": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "max_earned"?: number | null,"min_order_total"?: number,"one_per_customer"?: boolean,"period"?: string | null,"quantity_left"?: number | null,"quantity_total"?: number | null,"reward_amount"?: number | null,"reward_description"?: string | null,"reward_item_id"?: string | null,"reward_kind": string,"reward_media_id"?: string | null,"reward_title": string,"reward_variant_id"?: string | null,"stamps_needed"?: number,"status"?: string,"tenant_id": string,"updated_at"?: string,"welcome_stamps"?: number
+                    "max_earned"?: number | null,"min_order_total"?: number,"one_per_customer"?: boolean,"period"?: string | null,"pesos_per_point"?: number | null,"points_per_stamp"?: number,"quantity_left"?: number | null,"quantity_total"?: number | null,"reward_amount"?: number | null,"reward_description"?: string | null,"reward_item_id"?: string | null,"reward_kind": string,"reward_media_id"?: string | null,"reward_title": string,"reward_variant_id"?: string | null,"stamps_needed"?: number,"status"?: string,"tenant_id": string,"unit"?: string,"updated_at"?: string,"welcome_stamps"?: number
                   }
                   Update: {
-                    "max_earned"?: number | null,"min_order_total"?: number,"one_per_customer"?: boolean,"period"?: string | null,"quantity_left"?: number | null,"quantity_total"?: number | null,"reward_amount"?: number | null,"reward_description"?: string | null,"reward_item_id"?: string | null,"reward_kind"?: string,"reward_media_id"?: string | null,"reward_title"?: string,"reward_variant_id"?: string | null,"stamps_needed"?: number,"status"?: string,"tenant_id"?: string,"updated_at"?: string,"welcome_stamps"?: number
+                    "max_earned"?: number | null,"min_order_total"?: number,"one_per_customer"?: boolean,"period"?: string | null,"pesos_per_point"?: number | null,"points_per_stamp"?: number,"quantity_left"?: number | null,"quantity_total"?: number | null,"reward_amount"?: number | null,"reward_description"?: string | null,"reward_item_id"?: string | null,"reward_kind"?: string,"reward_media_id"?: string | null,"reward_title"?: string,"reward_variant_id"?: string | null,"stamps_needed"?: number,"status"?: string,"tenant_id"?: string,"unit"?: string,"updated_at"?: string,"welcome_stamps"?: number
                   }
                   Relationships: [
                     {
@@ -1949,14 +2013,14 @@ isOneToOne: false
                   ]
                 },"stamp_entries": {
                   Row: {
-                    "by_user_id": string | null,"claim_id": string | null,"client_key": string | null,"created_at": string,"delta": number,"id": string,"kind": string,"member_id": string,"order_id": string | null,"private_note": string | null,"reason_category": string | null,"staff_id": string | null,"tenant_id": string,"undoes_id": string | null
+                    "by_user_id": string | null,"claim_id": string | null,"client_key": string | null,"created_at": string,"delta": number,"id": string,"kind": string,"member_id": string,"order_id": string | null,"private_note": string | null,"reason_category": string | null,"staff_id": string | null,"tenant_id": string,"undoes_id": string | null,"unit": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta": number,"id"?: string,"kind": string,"member_id": string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"staff_id"?: string | null,"tenant_id": string,"undoes_id"?: string | null
+                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta": number,"id"?: string,"kind": string,"member_id": string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"staff_id"?: string | null,"tenant_id": string,"undoes_id"?: string | null,"unit"?: string
                   }
                   Update: {
-                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta"?: number,"id"?: string,"kind"?: string,"member_id"?: string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"undoes_id"?: string | null
+                    "by_user_id"?: string | null,"claim_id"?: string | null,"client_key"?: string | null,"created_at"?: string,"delta"?: number,"id"?: string,"kind"?: string,"member_id"?: string,"order_id"?: string | null,"private_note"?: string | null,"reason_category"?: string | null,"staff_id"?: string | null,"tenant_id"?: string,"undoes_id"?: string | null,"unit"?: string
                   }
                   Relationships: [
                     {
@@ -2127,6 +2191,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_link_emails": {
+                  Row: {
+                    "id": string,"sent_at": string,"staff_id": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"sent_at"?: string,"staff_id": string,"tenant_id": string
+                  }
+                  Update: {
+                    "id"?: string,"sent_at"?: string,"staff_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_link_emails_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_link_emails_tenant_id_staff_id_fkey"
+      columns: ["tenant_id","staff_id"]
+isOneToOne: false
+      referencedRelation: "staff"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"tenant_members": {
                   Row: {
                     "created_at": string,"notify_email": string | null,"notify_new_order": boolean,"notify_payment_to_check": boolean,"notify_plan_payment": boolean,"notify_storage": boolean,"role": string,"tenant_id": string,"user_id": string
@@ -2237,6 +2327,70 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "tenants"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"voucher_uses": {
+                  Row: {
+                    "amount": number,"at": string,"order_id": string,"tenant_id": string,"undone_at": string | null,"voucher_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"at"?: string,"order_id": string,"tenant_id": string,"undone_at"?: string | null,"voucher_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"at"?: string,"order_id"?: string,"tenant_id"?: string,"undone_at"?: string | null,"voucher_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "voucher_uses_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "voucher_uses_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "voucher_uses_tenant_id_voucher_id_fkey"
+      columns: ["tenant_id","voucher_id"]
+isOneToOne: false
+      referencedRelation: "vouchers"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"vouchers": {
+                  Row: {
+                    "amount": number | null,"code": string,"created_at": string,"each_max": number | null,"id": string,"item_id": string | null,"kind": string,"last_day": string | null,"min_order": number,"most": number | null,"off_at": string | null,"percent": number | null,"removed_at": string | null,"tenant_id": string,"title": string,"total_max": number | null,"variant_id": string | null,"who": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount"?: number | null,"code": string,"created_at"?: string,"each_max"?: number | null,"id"?: string,"item_id"?: string | null,"kind": string,"last_day"?: string | null,"min_order"?: number,"most"?: number | null,"off_at"?: string | null,"percent"?: number | null,"removed_at"?: string | null,"tenant_id": string,"title": string,"total_max"?: number | null,"variant_id"?: string | null,"who"?: string
+                  }
+                  Update: {
+                    "amount"?: number | null,"code"?: string,"created_at"?: string,"each_max"?: number | null,"id"?: string,"item_id"?: string | null,"kind"?: string,"last_day"?: string | null,"min_order"?: number,"most"?: number | null,"off_at"?: string | null,"percent"?: number | null,"removed_at"?: string | null,"tenant_id"?: string,"title"?: string,"total_max"?: number | null,"variant_id"?: string | null,"who"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vouchers_item_fk"
+      columns: ["tenant_id","item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "vouchers_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vouchers_variant_fk"
+      columns: ["tenant_id","item_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "item_variants"
+      referencedColumns: ["tenant_id","item_id","id"]
     }
                   ]
                 }

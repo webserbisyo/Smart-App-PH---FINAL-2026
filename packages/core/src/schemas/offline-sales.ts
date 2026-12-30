@@ -125,6 +125,8 @@ export const OfflinePackSchema = z
     members: z.array(OfflineMemberSchema).max(20000),
     caps: z.object({ saleMax: CentavosSchema, hourMax: z.number().int().min(1) }).strict(),
     planPaused: z.boolean(),
+    // The shop is on Pro, so the phone may give a discount (T248). A copy from before that has none.
+    pro: z.boolean().default(false),
   })
   .strict();
 export type OfflinePack = z.infer<typeof OfflinePackSchema>;

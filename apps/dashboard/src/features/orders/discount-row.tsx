@@ -18,6 +18,7 @@ import {
   type OrderDiscount,
   type OwnerOrder,
   type OwnerOrderPayload,
+  type Quote,
 } from '@smartapp/core';
 import { errorCodeOf, useAsk, useSetDiscount, useStopAsk } from '@smartapp/data';
 import {
@@ -40,7 +41,7 @@ import { StaffFace } from '@/app/team/staff-face';
 import { useIsPro } from '@/app/use-is-pro';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { useOwnerFirstName } from '@/app/use-owner-name';
-import { lookOfGiven, lookOfInput, type DiscountLook } from './discount-look.js';
+import { lookOfGiven, lookOfInput, lookOfVoucher, type DiscountLook } from './discount-look.js';
 import { DiscountSheet, type AskingDiscount } from './discount-sheet.js';
 
 const W = discountWords;
@@ -99,7 +100,9 @@ function OnRow({
         <span className="text-xs wrap-anywhere text-muted-foreground">{look.line}</span>
         {children}
       </span>
-      <span className="shrink-0 text-lg font-extrabold tabular-nums">−{formatPeso(amount)}</span>
+      {amount > 0 ? (
+        <span className="shrink-0 text-lg font-extrabold tabular-nums">−{formatPeso(amount)}</span>
+      ) : null}
       {onRemove ? (
         <Button
           type="button"
@@ -164,9 +167,13 @@ function AskingRow({ asking, onOpen }: { asking: AskingDiscount; onOpen: () => v
   );
 }
 
+const NOTHING: SaleDiscount = { discount: null, asking: null, voucherCode: null };
+
 export interface SaleDiscount {
   discount: DiscountInput | null;
   asking: AskingDiscount | null;
+  // A voucher's code (T241): in the place of a discount.
+  voucherCode: string | null;
 }
 
 /** Under the total of a sale that is not an order yet (T231): add one, wait for a yes, or see the one that is on. */
@@ -175,6 +182,8 @@ export function SaleDiscountRow({
   onChange,
   cost,
   off,
+  voucher,
+  voucherNo,
   sale,
 }: {
   value: SaleDiscount;
@@ -182,21 +191,38 @@ export function SaleDiscountRow({
   cost: SaleCost;
   // What the server says it takes off now.
   off: number;
+  voucher: Quote['voucher'];
+  // Why the code can't be used on this sale, as the counter reads it.
+  voucherNo: string | null;
   // The sale without a discount: what a yes is asked for.
   sale: OwnerOrderPayload;
 }) {
   const online = useOnlineStatus();
   const may = useMayGive();
   const [open, setOpen] = React.useState(false);
-  const { discount, asking } = value;
+  const { discount, asking, voucherCode } = value;
   const said = useAsk(discount?.kind === 'pesos' ? discount.askId : null).data?.answer?.by;
   if (discount)
     return (
       <OnRow
         look={lookOfInput(discount, said ? firstName(said) : null)}
         amount={off}
-        onRemove={() => onChange({ discount: null, asking: null })}
+        onRemove={() => onChange(NOTHING)}
       />
+    );
+  if (voucherCode)
+    return (
+      <OnRow
+        look={lookOfVoucher(voucherCode, voucher?.title ?? null)}
+        amount={voucher?.amount ?? 0}
+        onRemove={() => onChange(NOTHING)}
+      >
+        {voucherNo ? (
+          <span role="alert" className="pt-0.5 text-sm font-semibold text-destructive-text">
+            {voucherNo}
+          </span>
+        ) : null}
+      </OnRow>
     );
   if (!may && !asking) return null;
   return (
@@ -212,8 +238,48 @@ export function SaleDiscountRow({
         cost={cost}
         target={{ sale }}
         asking={asking}
-        onAsking={(next) => onChange({ discount: null, asking: next })}
-        onTake={(next) => onChange({ discount: next, asking: null })}
+        onAsking={(next) => onChange({ ...NOTHING, asking: next })}
+        onTake={(next) => onChange({ ...NOTHING, discount: next })}
+        onVoucher={(code) => onChange({ ...NOTHING, voucherCode: code })}
+      />
+    </>
+  );
+}
+
+/**
+ * The same on a sale made without internet (T248): cards and pesos off, worked out on the phone. A voucher and a yes need
+ * the server.
+ */
+export function OfflineDiscountRow({
+  discount,
+  onChange,
+  items,
+  off,
+  sale,
+}: {
+  discount: DiscountInput | null;
+  onChange: (discount: DiscountInput | null) => void;
+  items: number;
+  off: number;
+  sale: OwnerOrderPayload;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (discount)
+    return (
+      <OnRow look={lookOfInput(discount, null)} amount={off} onRemove={() => onChange(null)} />
+    );
+  return (
+    <>
+      <AddButton disabled={items === 0} onClick={() => setOpen(true)} />
+      <DiscountSheet
+        offline
+        open={open}
+        onClose={() => setOpen(false)}
+        cost={{ items, fee: 0 }}
+        target={{ sale }}
+        asking={null}
+        onAsking={() => undefined}
+        onTake={onChange}
       />
     </>
   );
@@ -268,11 +334,11 @@ export function OrderDiscountRow({
   const change = useSetDiscount(slug);
   const [open, setOpen] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
-  const { given } = detail;
+  const { given, voucher } = detail;
   const cost = saleCostOf(detail);
   const set = (discount: DiscountInput | null) =>
     change.mutateAsync({ orderId: order.id, input: { version: detail.version, discount } });
-  const add = orderOpen && may && !given && detail.askId === null;
+  const add = orderOpen && may && !given && !voucher && detail.askId === null;
   return (
     <>
       {given ? (
@@ -284,6 +350,14 @@ export function OrderDiscountRow({
         >
           <GivenBy given={given} />
         </OnRow>
+      ) : null}
+      {voucher ? (
+        <OnRow
+          look={lookOfVoucher(voucher.code, voucher.title)}
+          amount={voucher.amount}
+          disabled={!online || change.isPending}
+          onRemove={orderOpen ? () => setConfirming(true) : undefined}
+        />
       ) : null}
       {add ? (
         <AddButton disabled={!online || cost.items === 0} onClick={() => setOpen(true)} />
@@ -303,9 +377,15 @@ export function OrderDiscountRow({
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{W.confirmOff.title}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {voucher ? W.confirmOff.voucherTitle(voucher.code) : W.confirmOff.title}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {W.confirmOff.line(formatPeso(cost.items + cost.fee))}
+              {(voucher ? W.confirmOff.voucher : W.confirmOff.line)(
+                formatPeso(
+                  cost.items + cost.fee + (voucher?.kind === 'delivery' ? voucher.amount : 0),
+                ),
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -315,7 +395,9 @@ export function OrderDiscountRow({
               onClick={() => {
                 setConfirming(false);
                 set(null)
-                  .then(() => notify({ title: W.removed, tone: 'success' }))
+                  .then(() =>
+                    notify({ title: voucher ? W.voucherOff : W.removed, tone: 'success' }),
+                  )
                   .catch((err: unknown) =>
                     notify({ title: errorWords(errorCodeOf(err)), tone: 'error' }),
                   );

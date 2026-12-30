@@ -17,13 +17,22 @@ import {
 import { lineIdentity, unitPrice, validateLinePicks, variantLabel } from './options.js';
 import { isTransfer } from './order-rules.js';
 import { fewLeft } from './stock-left.js';
+import { goalOf, prizeFor } from './points.js';
 import { rewardState } from './stamps.js';
+import { applyVoucher, freePrice, type VoucherAsk } from './vouchers.js';
 
 export interface QuoteContext {
   shop: PublicShop;
   now: Date;
   member: Pick<MemberAccount, 'balance' | 'pendingStamps'> | null;
+  // The code on the order, looked up by whoever asks (T241).
+  voucher?: VoucherAsk | null | undefined;
 }
+
+const NO_VOUCHER: VoucherAsk = {
+  voucher: null,
+  facts: { used: 0, usedByThem: 0, member: false, unknown: true, ordered: false },
+};
 
 const problem = (
   code: QuoteProblem['code'],
@@ -64,6 +73,8 @@ export function quote(
     | 'paymentMethod'
     | 'paymentAccountId'
     | 'useReward'
+    | 'prizeId'
+    | 'voucherCode'
   >,
 ): Quote {
   const { shop, now } = ctx;
@@ -179,12 +190,15 @@ export function quote(
   }
 
   let discount = 0;
+  let prize: Quote['prize'] = null;
   if (payload.useReward) {
     const card = sf.stampCard;
-    const reward = card.reward;
+    // A shop with points has more than one prize: the member picked this one (T240).
+    const picked = card.points && prizeFor(card.points, payload.prizeId, ctx.member?.balance ?? 0);
+    const reward = card.points ? picked : card.reward;
     const freeItem =
-      reward.kind === 'free_item' ? items.find((i) => i.id === reward.itemId) : undefined;
-    const freeVariant = freeItem?.variants.find((v) => v.id === reward.variantId);
+      reward?.kind === 'free_item' ? items.find((i) => i.id === reward.itemId) : undefined;
+    const freeVariant = freeItem?.variants.find((v) => v.id === reward?.variantId);
     const freeAvailable = freeVariant
       ? variantAvailability(freeVariant, stockAt) === 'available'
       : false;
@@ -192,14 +206,43 @@ export function quote(
       card.status === 'off'
         ? 'not_ready'
         : rewardState({ card, member: ctx.member, freeItemAvailable: freeAvailable });
-    if (rs !== 'ready' || reward.kind === 'custom') {
+    if (!reward || rs !== 'ready' || reward.kind === 'custom') {
       problems.push(problem('reward_unavailable'));
     } else if (reward.kind === 'discount') {
       discount = Math.min(reward.amount ?? 0, subtotal);
     } else {
       const inBasket = good.find((l) => l.variantId === reward.variantId);
-      if (!inBasket || !freeVariant) problems.push(problem('reward_unavailable'));
+      if (!inBasket || !freeVariant || !freeAvailable) problems.push(problem('reward_unavailable'));
       else discount = Math.min(freeVariant.price, subtotal);
+    }
+    if (reward && discount > 0) {
+      prize = { id: picked?.id ?? null, uses: picked?.points ?? goalOf(card), title: reward.title };
+    }
+  }
+
+  let voucher: Quote['voucher'] = null;
+  if (payload.voucherCode) {
+    const found = ctx.voucher?.voucher ?? null;
+    const answer = payload.useReward
+      ? ({ ok: false, problem: problem('voucher_alone') } as const)
+      : applyVoucher(ctx.voucher ?? NO_VOUCHER, {
+          subtotal,
+          lines: good,
+          freePrice: freePrice(
+            found?.gives,
+            items,
+            (v) => variantAvailability(v, stockAt) === 'available',
+          ),
+          deliveryFee: payload.type === 'delivery' ? fee : null,
+          now,
+        });
+    if (!answer.ok) {
+      problems.push(answer.problem);
+    } else if (found) {
+      discount = answer.off;
+      fee -= answer.fee;
+      const { id, code, title } = found;
+      voucher = { id, code, kind: found.gives.kind, title, amount: answer.off + answer.fee };
     }
   }
 
@@ -212,6 +255,8 @@ export function quote(
     lines,
     subtotal,
     discount,
+    prize,
+    voucher,
     deliveryFee: fee,
     total,
     distanceM: distance,

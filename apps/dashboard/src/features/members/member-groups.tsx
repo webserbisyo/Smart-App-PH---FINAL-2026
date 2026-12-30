@@ -12,19 +12,13 @@ import {
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  CUSTOMER_FILTERS,
-  membersWords,
-  type CustomerFilter,
-  type MembersOverview,
-} from '@smartapp/core';
+import { CUSTOMER_FILTERS, type CustomerFilter, type MembersOverview } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Scroller } from '@smartapp/ui/components/scroller';
 import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
 import { useScrollerRecheck } from '@smartapp/ui/hooks/use-scroller-recheck';
 import { cn } from 'cn';
-
-const W = membersWords;
+import { useMembersWords } from '@/app/members/use-members-words';
 
 const LOOK: Record<CustomerFilter, { icon: LucideIcon; tone: string }> = {
   all: { icon: UsersIcon, tone: 'bg-accent text-primary' },
@@ -68,6 +62,7 @@ export interface MemberGroupsProps {
  * cards on tablets and laptops, a swipeable line on phones.
  */
 export function MemberGroups({ view, value, smallCard, onChange, phone }: MemberGroupsProps) {
+  const W = useMembersWords();
   const scrollerRef = useScrollerRecheck<HTMLDivElement>();
   // A group picked elsewhere (See guests, Home) can sit past the edge of a phone.
   React.useEffect(() => {
@@ -150,6 +145,7 @@ export function NotJoinedCard({
   // Phones have no room for the button in the top bar, so it sits here.
   onShare: (() => void) | undefined;
 }) {
+  const W = useMembersWords();
   if (guests === 0) return null;
   return (
     <section

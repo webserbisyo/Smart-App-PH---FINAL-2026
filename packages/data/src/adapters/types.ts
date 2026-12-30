@@ -59,6 +59,8 @@ import type {
   DeliverySettings,
   DeviceLink,
   DeviceLinkInput,
+  EmailLinkInput,
+  LinkEmailed,
   DrawerDetail,
   DrawerMoveInput,
   DrawersPage,
@@ -110,6 +112,7 @@ import type {
   Ok,
   OpenDrawerInput,
   OpenState,
+  DeletedSet,
   OptionGroupDraft,
   OrderingSettings,
   OrderPayload,
@@ -153,6 +156,7 @@ import type {
   Quote,
   RecordPlanPaymentInput,
   RegisterShopInput,
+  PutBackResult,
   RemoveVariantTemplateResult,
   ReturnItemsInput,
   ReviewPlanPaymentInput,
@@ -169,6 +173,7 @@ import type {
   SaveVariantTemplateInput,
   SaveVariantTemplateResult,
   Schedule,
+  FirstPasswordInput,
   SendBillingNoteInput,
   SendBillingPhotoInput,
   SendCodeResult,
@@ -189,6 +194,7 @@ import type {
   SortOrderInput,
   StaffDoor,
   StampCardImpact,
+  PointsDraft,
   StampCardSettings,
   StampCardStatus,
   StarterPin,
@@ -210,6 +216,9 @@ import type {
   UploadResult,
   UseHereInput,
   VoidPlanPaymentInput,
+  MemberVoucher,
+  OwnerVouchers,
+  VoucherInput,
 } from '@smartapp/core';
 
 export interface PlacedOrder {
@@ -227,6 +236,8 @@ export interface StorefrontAdapter {
   getStorefront(input: { slug: string }): Promise<PublicShop | null>;
   getStorefrontPreview(input: { slug: string; previewToken: string }): Promise<PublicShop>;
   quoteOrder(input: { slug: string; payload: OrderPayload }): Promise<Quote>;
+  // The vouchers this member can use now; empty when nobody is logged in (T241).
+  getMyVouchers(input: { slug: string }): Promise<MemberVoucher[]>;
   placeOrder(input: {
     slug: string;
     payload: OrderPayload;
@@ -450,6 +461,9 @@ export interface OwnerCatalogAdapter {
   listVariantTemplates(): Promise<OwnerVariantTemplate[]>;
   saveVariantTemplate(input: SaveVariantTemplateInput): Promise<SaveVariantTemplateResult>;
   removeVariantTemplate(input: { id: string }): Promise<RemoveVariantTemplateResult>;
+  // Recently deleted (T245): add-ons and variants, kept for 30 days.
+  listDeletedSets(): Promise<DeletedSet[]>;
+  putBackSet(input: { id: string }): Promise<PutBackResult>;
   saveSortOrder(input: SortOrderInput): Promise<void>;
   // Bulk menu actions (Q7, T117): one call, all or nothing.
   bulkItems(input: BulkItemsInput): Promise<BulkItemsResult>;
@@ -469,6 +483,9 @@ export interface OwnerMembersAdapter {
   getStampCard(): Promise<StampCardSettings>;
   previewStampCardChange(input: StampCardSettings): Promise<StampCardImpact>;
   saveStampCard(input: StampCardSettings): Promise<StampCardSettings>;
+  // Gives points instead of stamps, or changes them (T240, Pro).
+  savePoints(input: PointsDraft): Promise<StampCardSettings>;
+  backToStamps(): Promise<StampCardSettings>;
   setStampCardStatus(input: { status: StampCardStatus }): Promise<StampCardSettings>;
   getMembersOverview(): Promise<MembersOverview>;
   listCustomers(input: ListCustomersInput): Promise<CustomerPage>;
@@ -481,7 +498,12 @@ export interface OwnerMembersAdapter {
   }): Promise<CounterChange>;
   undoChange(input: { customerId: string; entryId: string }): Promise<MemberDetail>;
   adjustStamps(input: AdjustStampsInput): Promise<MemberDetail>;
-  useReward(input: { customerId: string; clientKey: string }): Promise<CounterChange>;
+  // `prizeId`: which prize, in a shop that gives points.
+  useReward(input: {
+    customerId: string;
+    clientKey: string;
+    prizeId?: string | null;
+  }): Promise<CounterChange>;
   saveMemberNote(input: { customerId: string; note: string | null }): Promise<MemberDetail>;
   removeMember(input: { customerId: string }): Promise<{ ok: true }>;
   // T216: a member the shop adds, with the starter PIN to hand over. It shows only in this answer.
@@ -525,6 +547,8 @@ export interface OwnerSettingsAdapter {
   saveProfile(input: SaveProfileInput): Promise<OwnerProfile>;
   sendPasswordCode(): Promise<SendCodeResult>;
   resetPasswordWithCode(input: { code: string; newPassword: string }): Promise<{ ok: true }>;
+  /** The first password, from the setup checklist (T249): no code, and only while there is none. */
+  setFirstPassword(input: FirstPasswordInput): Promise<{ ok: true }>;
   signOutEverywhere(): Promise<{ ok: true }>;
   requestAccountDelete(): Promise<{ ok: true }>;
   getNotificationPrefs(): Promise<NotificationPrefs>;
@@ -586,6 +610,8 @@ export interface OwnerTeamAdapter {
   // This browser is the team's from now on; the owner is logged out on it.
   useThisDevice(input: UseHereInput): Promise<StaffDoor>;
   linkDevice(input: DeviceLinkInput): Promise<DeviceLink>;
+  // The link that was just made, to the person's own email; the address is never kept (T244).
+  emailLink(input: EmailLinkInput & { id: string }): Promise<LinkEmailed>;
   unlinkDevice(input: { id: string }): Promise<Ok>;
   // Newest first; `cursor` is the last answer's `next`, for older lines.
   // `who`: only one person's lines, by actorKey (T227).
@@ -629,6 +655,18 @@ export interface OwnerStockAdapter {
   countStock(input: CountStockInput & RequestKeyed): Promise<StockBook>;
   addStock(input: AddStockInput & RequestKeyed): Promise<StockBook>;
   stopStock(input: StopStockInput): Promise<StockBook>;
+}
+
+// Vouchers (T241), part of Pro. Every change answers with the whole page.
+export interface OwnerVouchersAdapter {
+  listVouchers(): Promise<OwnerVouchers>;
+  // The ones that are on, for the counter; no sums of money.
+  listReady(): Promise<MemberVoucher[]>;
+  createVoucher(input: { input: VoucherInput }): Promise<OwnerVouchers>;
+  // `voucher_locked`: somebody used it, so only its last day and how many in all can change.
+  changeVoucher(input: { id: string; input: VoucherInput }): Promise<OwnerVouchers>;
+  turnVoucher(input: { id: string; on: boolean }): Promise<OwnerVouchers>;
+  removeVoucher(input: { id: string }): Promise<OwnerVouchers>;
 }
 
 // The cash drawer (T232), part of Pro. What should be inside never reaches whoever counts it.
@@ -769,6 +807,7 @@ export interface DataAdapters {
   ownerTeam: OwnerTeamAdapter;
   ownerAsks: OwnerAsksAdapter;
   ownerDrawers: OwnerDrawersAdapter;
+  ownerVouchers: OwnerVouchersAdapter;
   ownerStock: OwnerStockAdapter;
   ownerSales: OwnerSalesAdapter;
   ownerBoard: OwnerBoardAdapter;

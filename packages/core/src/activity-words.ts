@@ -1,10 +1,11 @@
 // Words for Team › Activity and the payments on an order (T226). Their own file, so only the screens that use
 // them load them.
-import type { ActivityGroup, GiveBackCause } from './schemas/enums.js';
+import type { GiveBackCause, LoyaltyUnit } from './schemas/enums.js';
+import type { ActivityGroup } from './schemas/owner-enums.js';
 import type { ActivityLine } from './schemas/activity.js';
 
 const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
-const stamps = (n: number) => `${n} ${n === 1 ? 'stamp' : 'stamps'}`;
+const given = (n: number, unit: LoyaltyUnit = 'stamp') => `${n} ${n === 1 ? unit : `${unit}s`}`;
 
 export const activityWords = {
   team: 'Team',
@@ -74,8 +75,9 @@ export const activityWords = {
     photo_approved: 'approved a payment photo',
     photo_refused: 'refused a payment photo',
     order_changed: (order: string) => `changed ${order}`,
-    stampsGiven: (n: number, name: string) => `gave ${name} ${stamps(n)}`,
-    stampsTaken: (n: number, name: string) => `took ${stamps(n)} from ${name}`,
+    stampsGiven: (n: number, name: string, unit?: LoyaltyUnit) => `gave ${name} ${given(n, unit)}`,
+    stampsTaken: (n: number, name: string, unit?: LoyaltyUnit) =>
+      `took ${given(n, unit)} from ${name}`,
     stampsUndone: (name: string) => `undid a stamp change of ${name}`,
     prize_given: (name: string) => `gave ${name} a prize`,
     member: {
@@ -113,6 +115,11 @@ export const activityWords = {
     device_added: (name: string) => `let ${name} in`,
     device_off: (name: string) => `logged ${name} out`,
     limit_changed: 'changed how much a cashier can give alone',
+    voucher_added: (code: string) => `made the voucher ${code}`,
+    voucher_changed: (code: string) => `changed the voucher ${code}`,
+    voucher_off: (code: string) => `turned off the voucher ${code}`,
+    voucher_on: (code: string) => `turned the voucher ${code} back on`,
+    voucher_removed: (code: string) => `removed the voucher ${code}`,
     // T231: "gave a senior discount on order #012".
     discount: (what: string, order: string) => `gave ${what} on ${order}`,
     discountOf: { pesos: 'a discount', senior: 'a senior discount', pwd: 'a PWD discount' },

@@ -2,7 +2,7 @@ import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestj
 import { Reflector } from '@nestjs/core';
 import type { Permission } from '@smartapp/core';
 import { notFound, notSignedIn } from '../common/api-failure.js';
-import { callerOf, type CallerShop, type CallerUser } from './caller.js';
+import { callerOf, type CallerShop, type CallerStaff, type CallerUser } from './caller.js';
 
 /** Anyone may call it (a signed-in caller is still recognised when a session is there). */
 export const IS_PUBLIC_KEY = 'isPublic';
@@ -43,6 +43,11 @@ export const CurrentUser = createParamDecorator(
 /** The signed-in person or null, for @Public routes that answer both. */
 export const MaybeUser = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): CallerUser | null => callerOf(requestOf(ctx)).user,
+);
+
+/** The person of the team logged in with their PIN, or null for the owner's email login. */
+export const MaybeStaff = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): CallerStaff | null => callerOf(requestOf(ctx)).staff,
 );
 
 /** The caller's shop on a route whose permission needs one. */

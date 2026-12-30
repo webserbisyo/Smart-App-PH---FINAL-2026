@@ -9,6 +9,7 @@ import {
   ordersWords,
   ownerPaymentWord,
   words,
+  pointsWords,
 } from '@smartapp/core';
 
 /** "12:04 AM" today, "Sat, Nov 29, 3:30 PM" on any other day. */
@@ -23,6 +24,7 @@ export function ticketWho(
   order: Pick<OwnerOrder, 'isMember' | 'isFirstOrder'>,
   memberStamps: BoardOrder['memberStamps'] | undefined,
 ): string | null {
+  if (memberStamps?.unit === 'point') return pointsWords.ticket(memberStamps.have);
   if (memberStamps) return ordersWords.print.memberStamps(memberStamps.have, memberStamps.goal);
   if (order.isMember) return ordersWords.ticket.member;
   if (order.isFirstOrder) return ordersWords.ticket.firstOrder;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BasketLineSchema, NOTE_MAX } from './basket.js';
+import { VOUCHER_PROBLEMS, VoucherKindEnum } from './voucher-enums.js';
 import {
   CentavosSchema,
   IdSchema,
@@ -58,6 +59,10 @@ export const OrderPayloadSchema = z
       .max(NOTE_MAX * 2)
       .nullable(),
     useReward: z.boolean(),
+    // Which prize, in a shop that gives points (T240).
+    prizeId: IdSchema.nullish(),
+    // A voucher's code, as it was typed (T241); it takes the place of a prize.
+    voucherCode: z.string().max(40).nullish(),
   })
   .strict();
 export type OrderPayload = z.infer<typeof OrderPayloadSchema>;
@@ -110,15 +115,20 @@ export const QUOTE_PROBLEMS = [
   'slot_full',
   'reward_unavailable',
   'empty_basket',
+  ...VOUCHER_PROBLEMS,
 ] as const;
 export const QuoteProblemCodeEnum = z.enum(QUOTE_PROBLEMS);
 export type QuoteProblemCode = z.infer<typeof QuoteProblemCodeEnum>;
 
 export const QuoteProblemSchema = z.object({
   code: QuoteProblemCodeEnum,
-  // Numbers the words need: the COD limit, the max km, the minimum order.
+  // Numbers the words need: the COD limit, the max km, the minimum order, what a voucher still needs.
   amount: CentavosSchema.nullable(),
   km: z.number().nullable(),
+  // The day a voucher ended.
+  day: z.string().optional(),
+  // The free item that is not in the order yet.
+  item: z.object({ itemId: IdSchema, variantId: IdSchema }).optional(),
 });
 export type QuoteProblem = z.infer<typeof QuoteProblemSchema>;
 
@@ -140,8 +150,28 @@ export const TotalsSchema = z.object({
 });
 export type Totals = z.infer<typeof TotalsSchema>;
 
+/** The voucher on an order (T241). */
+export const UsedVoucherSchema = z.object({
+  code: z.string().min(1),
+  kind: VoucherKindEnum,
+  title: z.string(),
+  amount: CentavosSchema,
+});
+export type UsedVoucher = z.infer<typeof UsedVoucherSchema>;
+
 export const QuoteSchema = TotalsSchema.extend({
   lines: z.array(QuoteLineSchema),
+  // The member's prize on this order and the stamps or points it takes (T240). `id` only for a points prize.
+  prize: z
+    .object({
+      id: IdSchema.nullable(),
+      uses: z.number().int().min(1),
+      title: z.string(),
+    })
+    .nullable()
+    .default(null),
+  // T241: `amount` is a part of `discount`, or the delivery fee nobody pays.
+  voucher: UsedVoucherSchema.extend({ id: IdSchema }).nullable().default(null),
   distanceM: z.number().int().min(0).nullable(),
   slots: z.array(IsoDateTimeSchema),
   openState: OpenStateSchema,
@@ -258,6 +288,8 @@ export const OrderReceiptSchema = z.object({
   rewardTitle: z.string().nullable(),
   // T231: what the discount row says when it is more than "Discount": "Senior discount".
   discountLabel: z.string().nullable().default(null),
+  // T241: 0 off while an edited order is too small for it.
+  voucher: UsedVoucherSchema.nullable().default(null),
   payment: PaymentInstructionsSchema.nullable(),
   rider: RiderSchema.nullable(),
   trackingUrl: z.url().nullable(),

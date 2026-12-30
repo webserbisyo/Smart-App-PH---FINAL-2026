@@ -1,14 +1,13 @@
-import { StampIcon } from 'lucide-react';
-import { membersWords, type CustomerRow } from '@smartapp/core';
+import { type CustomerRow } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import type { Point } from '@smartapp/ui/compositions/celebrate';
 import { MemberAvatar } from '@/app/members/member-avatar';
 import { StampDots } from '@/app/members/stamp-dots';
 import { originOf } from '@/app/members/use-counter-actions';
+import { useMembersWords } from '@/app/members/use-members-words';
 import { lastInLabel } from './when.js';
-
-const W = membersWords;
+import { GiveIcon } from '@/app/members/give-icon';
 
 export interface NearListProps {
   rows: readonly CustomerRow[];
@@ -35,6 +34,7 @@ export function NearList({
   onOpen,
   onSeeAll,
 }: NearListProps) {
+  const W = useMembersWords();
   if (rows.length === 0) return null;
   return (
     <section
@@ -75,7 +75,7 @@ export function NearList({
               aria-label={W.near.stampFor(row.name)}
               onClick={(event) => onStamp(row, originOf(event.currentTarget))}
             >
-              {busyId === row.id ? <Spinner /> : <StampIcon aria-hidden="true" />}
+              {busyId === row.id ? <Spinner /> : <GiveIcon />}
               {W.near.stamp}
             </Button>
           </li>

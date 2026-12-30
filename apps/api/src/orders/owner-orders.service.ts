@@ -47,6 +47,11 @@ import {
   type Tick,
   pauseLog,
   withoutCounts,
+  freePrice,
+  ownerVoucher,
+  voucherGift,
+  type VoucherOnOrder,
+  unitOf,
 } from '@smartapp/core';
 import {
   and,
@@ -89,6 +94,7 @@ import { OrderMoney } from './order-money.js';
 import { OrderDiscounts } from './order-discounts.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 import { OrderSteps } from './order-steps.service.js';
+import { leftForDiscount, OrderVouchers } from './order-vouchers.js';
 import { StockCounts } from './stock-counts.js';
 
 const FINAL = ['completed', 'cancelled', 'expired'];
@@ -173,6 +179,7 @@ export class OwnerOrdersService {
     @Inject(Actors) private readonly actors: Actors,
     @Inject(ShopLog) private readonly log: ShopLog,
     @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
+    @Inject(OrderVouchers) private readonly vouchers: OrderVouchers,
     @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
@@ -567,14 +574,49 @@ export class OwnerOrdersService {
     if (block) throw new ApiFailure(block, 409);
     if (view.row.version !== input.version) throw new ApiFailure('order_changed', 409);
     if (input.discount === null) {
-      if (view.given) await this.discounts.change(view, null);
+      if (view.voucher) await this.dropVoucher(view, view.voucher);
+      else if (view.given) await this.discounts.change(view, null);
       return this.steps.fresh(view.id);
     }
     const shop = await this.shops.read();
-    const left = view.row.subtotal - (view.row.discount - (view.given?.amount ?? 0));
+    const next = await this.discounts.check(
+      input.discount,
+      shop.storefront.info.kind,
+      leftForDiscount(view),
+      view.id,
+    );
+    // One or the other (T241): the voucher makes place, and its customer can use it another day.
     await this.discounts.change(
-      view,
-      await this.discounts.check(input.discount, shop.storefront.info.kind, left, view.id),
+      view.voucher ? await this.dropVoucher(view, view.voucher) : view,
+      next,
+    );
+    return this.steps.fresh(view.id);
+  }
+
+  /** Takes the voucher off an open order: its items or its delivery cost what they did before. */
+  private async dropVoucher(view: OrderView, voucher: VoucherOnOrder): Promise<OrderView> {
+    const { subtotal, deliveryFee, paidAmount, version } = view.row;
+    const fee = deliveryFee + (voucher.gives.kind === 'delivery' ? voucher.amount : 0);
+    const total = subtotal + fee;
+    await this.vouchers.giveBack(view.id, true);
+    await this.db.tx
+      .update(orders)
+      .set({
+        discount: 0,
+        deliveryFee: fee,
+        total,
+        downpayment: keptDownpayment(view.row.downpayment, total),
+        ...(view.receipt.paymentStatus === 'refunded'
+          ? {}
+          : { paymentStatus: paidStatusFor(total, paidAmount) }),
+        version: version + 1,
+        editedAt: new Date().toISOString(),
+      })
+      .where(and(eq(orders.tenantId, this.db.shopId), eq(orders.id, view.id)));
+    await this.message(
+      view.id,
+      'changed',
+      orderChangeWords.changedLine(orderChangeWords.voucherOff(voucher.code), formatPeso(total)),
     );
     return this.steps.fresh(view.id);
   }
@@ -613,11 +655,11 @@ export class OwnerOrdersService {
     const who = await this.ownerCustomer(body);
     // The member's stamps are held until the commit while their prize is used (Q3, like Place order).
     const held = who.memberId && body.useReward ? await this.ledger.lock(who.memberId) : 0;
-    const q = await this.ownerQuote(shop, body, null);
+    const q = await this.ownerQuote(shop, body, null, true);
     failOnQuote(q, 'slot_full');
     const card = shop.storefront.stampCard;
     const prize = q.discount - q.given;
-    const redeemed = who.memberId && body.useReward && prize > 0 ? card.rule.stampsNeeded : 0;
+    const used = who.memberId && prize > 0 && !q.voucher ? q.prize : null;
     // Who may give it, and the yes it needs, before anything is written (T231).
     const given = body.discount
       ? await this.discounts.check(
@@ -627,7 +669,7 @@ export class OwnerOrdersService {
           null,
         )
       : null;
-    if (redeemed > 0) {
+    if (used && !card.points) {
       // A limited prize loses one piece (S26); the last one can't go twice.
       const took = await this.db.tx.execute<{ ok: boolean }>(
         sql`select private.take_prize() as ok`,
@@ -684,7 +726,8 @@ export class OwnerOrdersService {
         discount: q.discount,
         deliveryFee: q.deliveryFee,
         total,
-        rewardTitle: redeemed > 0 ? card.reward.title.slice(0, 60) : null,
+        rewardTitle: used ? used.title.slice(0, 60) : null,
+        prizeId: used?.id ?? null,
         note: emptyToNull(body.note)?.slice(0, 240) ?? null,
         // The owner made it, so it is seen already (no chime, no New dot).
         seenAt: placedAt,
@@ -696,11 +739,18 @@ export class OwnerOrdersService {
       })
       .returning({ id: orders.id });
     if (!order) throw new ApiFailure('unknown', 500);
-    await this.book.writeLines(order.id, shop, q);
+    await this.book.writeLines(order.id, shop, q, undefined, q.gift);
+    await this.vouchers.use(order.id, q.voucher);
     if (given) await this.discounts.give(order.id, given, q.given);
-    if (who.memberId && redeemed > 0) {
+    if (who.memberId && used) {
       await this.ledger.add(
-        { memberId: who.memberId, kind: 'used', delta: -redeemed, orderId: order.id },
+        {
+          memberId: who.memberId,
+          kind: 'used',
+          delta: -used.uses,
+          orderId: order.id,
+          unit: unitOf(card),
+        },
         held,
       );
     }
@@ -761,6 +811,10 @@ export class OwnerOrdersService {
 
     const written = q.lines.filter((l) => l.problems.length === 0);
     const ticks = await this.keptTicks(view, written);
+    const [free] = await this.db.tx
+      .select({ variantId: orderLines.variantId })
+      .from(orderLines)
+      .where(and(eq(orderLines.orderId, view.id), eq(orderLines.isReward, true)));
     // The lines again, as they are now.
     await this.db.tx
       .delete(orderLineOptions)
@@ -774,8 +828,9 @@ export class OwnerOrdersService {
         ),
       );
     await this.db.tx.delete(orderLines).where(eq(orderLines.orderId, view.id));
-    await this.book.writeLines(view.id, shop, q, ticks);
+    await this.book.writeLines(view.id, shop, q, ticks, free?.variantId ?? null);
     await this.discounts.resize(view.given, q.given);
+    await this.vouchers.resize(view.id, view.voucher, q.voucher?.amount ?? 0);
 
     const paid = view.row.paidAmount;
     // Money that came in keeps the way it came (T195: a part paid counts too).
@@ -1006,7 +1061,9 @@ export class OwnerOrdersService {
     shop: PublicShop,
     body: OwnerOrderPayload,
     editing: OrderView | null,
-  ): Promise<OwnerQuote> {
+    // Placing it: the voucher is held until the order is saved.
+    hold = false,
+  ): Promise<OwnerQuote & { gift?: string | null | undefined }> {
     const sf = shop.storefront;
     const member = await this.memberStamps(body, shop);
     const base = quote(
@@ -1020,6 +1077,7 @@ export class OwnerOrdersService {
         paymentMethod: body.paymentMethod,
         paymentAccountId: body.paymentAccountId,
         useReward: editing ? false : body.useReward && member !== null,
+        prizeId: body.prizeId,
       },
     );
     const had = new Map<string, number>();
@@ -1085,6 +1143,50 @@ export class OwnerOrdersService {
         problem('zone_required');
       const zone = sf.delivery.zones.find((z) => z.id === body.delivery?.zoneId);
       fee = body.deliveryFee ?? zone?.fee ?? 0;
+      // An order with free delivery says ₱0, and an edit sends that back: its fee is what the voucher took off.
+      const waived = editing?.voucher?.gives.kind === 'delivery' ? editing.voucher.amount : 0;
+      if (fee === 0) fee = waived;
+    }
+    const ask =
+      editing || !body.voucherCode
+        ? null
+        : await this.vouchers.ask(body.voucherCode, await this.ownerCustomer(body), hold);
+    const kept = editing?.voucher ?? null;
+    const gives = kept?.gives ?? ask?.voucher?.gives;
+    const code = ownerVoucher(
+      {
+        kept,
+        code: editing ? null : body.voucherCode,
+        ask,
+        other: body.useReward || Boolean(body.discount),
+      },
+      {
+        subtotal,
+        lines: good,
+        // Somebody at the counter sees the shelf (T235): only an item off the menu can't be free.
+        freePrice: freePrice(gives, shop.catalog.items, () => true),
+        deliveryFee: body.type === 'delivery' ? fee : null,
+        now: new Date(),
+      },
+    );
+    if (code.problem) problems.push(code.problem);
+    if (code.voucher) {
+      const total = subtotal - code.off + fee - code.fee;
+      return {
+        ...base,
+        lines,
+        subtotal,
+        discount: code.off,
+        given: 0,
+        voucher: code.voucher,
+        gift: voucherGift(gives),
+        deliveryFee: fee - code.fee,
+        total,
+        distanceM: null,
+        slots: [],
+        readyEstimate: at ?? base.readyEstimate,
+        problems,
+      };
     }
     // The prize first, then the discount from the counter on what is left (T231). An edit keeps both.
     const prize = Math.min(

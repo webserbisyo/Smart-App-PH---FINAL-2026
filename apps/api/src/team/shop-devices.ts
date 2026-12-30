@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DEVICE_LINK_MINUTES, ShopDeviceKindEnum, type ShopDeviceKind } from '@smartapp/core';
-import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { hashOfToken, newToken, StaffSessions } from '../auth/staff-sessions.js';
 import { Db } from '../db/db.service.js';
 import { shopDevices } from '../db/generated/schema.js';
@@ -58,37 +58,24 @@ export class ShopDevices {
     return { id: await this.insert(device, { tokenHash: hashOfToken(token) }), token };
   }
 
-  /** A device that is let in when its link is opened, once, within some minutes. */
+  /** A device that is let in when its link is opened. An earlier link of the same person keeps working too. */
   async addLink(device: NewDevice): Promise<{ id: string; token: string; until: string }> {
     const token = newToken();
-    const until = new Date(Date.now() + DEVICE_LINK_MINUTES * 60_000).toISOString();
-    // A newer link for the same phone replaces the one nobody opened.
-    if (device.kind === 'own') {
-      await this.db.tx
-        .update(shopDevices)
-        .set({ revokedAt: sql`now()` })
-        .where(
-          and(
-            eq(shopDevices.tenantId, this.db.shopId),
-            eq(shopDevices.staffId, device.staffId),
-            isNotNull(shopDevices.linkHash),
-            isNull(shopDevices.revokedAt),
-          ),
-        );
-    }
+    const until = new Date(Date.now() + DEVICE_LINK_MINUTES[device.kind] * 60_000).toISOString();
     const id = await this.insert(device, { linkHash: hashOfToken(token), linkExpiresAt: until });
     return { id, token, until };
   }
 
-  /** Opens a link: it stops working, and the device gets its own token. Null when it was used, ended or stopped. */
+  /**
+   * Opens a link: this browser gets the device's token, and the one that opened it before is out. Null when it ended,
+   * was stopped, or someone already logged in with it.
+   */
   async openLink(linkToken: string): Promise<{ device: ShopDevice; token: string } | null> {
     const token = newToken();
     const [row] = await this.db.tx
       .update(shopDevices)
       .set({
         tokenHash: hashOfToken(token),
-        linkHash: null,
-        linkExpiresAt: null,
         lastSeenAt: sql`now()`,
       })
       .where(
@@ -101,6 +88,17 @@ export class ShopDevices {
       )
       .returning(COLUMNS);
     return row ? { device: { ...row, kind: ShopDeviceKindEnum.parse(row.kind) }, token } : null;
+  }
+
+  /** Someone is in: the link ends, and so do that person's other links nobody logged in with. */
+  async settle(device: ShopDevice): Promise<void> {
+    const links = and(eq(shopDevices.tenantId, this.db.shopId), isNotNull(shopDevices.linkHash));
+    const ended = await this.db.tx
+      .update(shopDevices)
+      .set({ linkHash: null, linkExpiresAt: null })
+      .where(and(links, eq(shopDevices.id, device.id)))
+      .returning({ id: shopDevices.id });
+    if (ended.length > 0 && device.staffId !== null) await this.stopLinks(device);
   }
 
   async rename(deviceId: string, name: string): Promise<void> {
@@ -122,10 +120,31 @@ export class ShopDevices {
           isNull(shopDevices.revokedAt),
         ),
       )
-      .returning(COLUMNS);
+      .returning({ ...COLUMNS, linkHash: shopDevices.linkHash });
     if (!row) return null;
-    await this.sessions.endOnDevice(row.id);
-    return { ...row, kind: ShopDeviceKindEnum.parse(row.kind) };
+    const { linkHash, ...found } = row;
+    const device = { ...found, kind: ShopDeviceKindEnum.parse(row.kind) };
+    await this.sessions.endOnDevice(device.id);
+    // Team shows a person's links as one, so stopping it stops them all.
+    if (linkHash !== null && device.staffId !== null) await this.stopLinks(device);
+    return device;
+  }
+
+  /** The other links of this phone's person. */
+  private async stopLinks(device: ShopDevice): Promise<void> {
+    if (device.staffId === null) return;
+    await this.db.tx
+      .update(shopDevices)
+      .set({ revokedAt: sql`now()` })
+      .where(
+        and(
+          eq(shopDevices.tenantId, this.db.shopId),
+          eq(shopDevices.staffId, device.staffId),
+          ne(shopDevices.id, device.id),
+          isNotNull(shopDevices.linkHash),
+          isNull(shopDevices.revokedAt),
+        ),
+      );
   }
 
   /** Someone's own phones, when their login is turned off. */

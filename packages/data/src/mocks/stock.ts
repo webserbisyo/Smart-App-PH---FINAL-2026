@@ -19,6 +19,7 @@ import {
 } from '@smartapp/core';
 import type { OwnerStockAdapter } from '../adapters/types';
 import { withoutKey } from './asks';
+import { prizeSizes } from './points';
 import { addMinutes, type OrderRecord, type ShopState } from './state';
 import { logStock } from './team';
 import { mockActor } from './team-browser';
@@ -255,13 +256,13 @@ export function sampleStock(s: ShopState, now: Date): void {
   if (!hasSampleTeam()) return;
   const units: StockState['units'] = {};
   const items = s.shop.catalog.items.filter((i) => i.status === 'active').slice(-SAMPLE_ITEMS);
-  const prize = s.shop.storefront.stampCard.reward.variantId;
+  const gifts = prizeSizes(s.shop.storefront.stampCard).map((p) => p.variantId);
   items.forEach((item, index) => {
     for (const variant of item.variants) {
       const luck = steady(variant.id);
       const full = 20 + Math.round(luck * 4) * 10;
       const first = variant === item.variants[0];
-      const safe = item.variants.some((v) => v.id === prize);
+      const safe = item.variants.some((v) => gifts.includes(v.id));
       const share = 0.35 + luck * 0.55;
       const left =
         first && !safe && index === items.length - 2

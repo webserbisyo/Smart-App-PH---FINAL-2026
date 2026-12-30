@@ -57,6 +57,8 @@ import { KitSection } from './kit-section.js';
 import { KitShopProvider } from './kit-shop.js';
 import { PolishPrimitiveSections } from './polish-primitives.js';
 import { RedesignPrimitiveSections } from './redesign-primitives.js';
+import { PointsCard } from '@smartapp/ui/compositions/points-card';
+import { VoucherTicket } from '@smartapp/ui/compositions/voucher-ticket';
 
 // Demo photos live in the storefront's public folder; the kit loads them from there.
 const ORIGIN = env.VITE_STOREFRONT_URL;
@@ -446,6 +448,94 @@ function StampCards({ prizePhoto }: { prizePhoto: ImageSources | null }) {
         prize={{ ...prize, photo: null }}
         assetOrigin={ORIGIN}
         action={action('See rewards', 'outline')}
+      />
+    </div>
+  );
+}
+
+// Guest, a prize ready with more on the way, and six prizes on one card (T240).
+const POINT_PRIZES = [
+  { id: 'a', points: 60 },
+  { id: 'b', points: 100 },
+  { id: 'c', points: 250 },
+];
+const SIX_PRIZES = [20, 30, 45, 60, 200, 500].map((points) => ({ id: String(points), points }));
+
+function VoucherTickets({ photo }: { photo: ImageSources | null }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <VoucherTicket
+        kind="pesos"
+        gives="₱50 off"
+        code="SUKI50"
+        rule="Orders from ₱300"
+        ends="Until Fri, Jan 29"
+        action={
+          <Button size="lg" className="h-11">
+            Use
+          </Button>
+        }
+      />
+      <VoucherTicket
+        kind="percent"
+        gives="10% off"
+        code="BAGO10"
+        rule="First order, up to ₱100 off"
+        ends="No last day"
+      />
+      <VoucherTicket
+        kind="item"
+        gives="Free Classic Smash"
+        photo={photo}
+        code="LIBRE"
+        rule="Members, once each"
+        ends="Until Fri, Jan 29"
+      />
+      <VoucherTicket
+        kind="delivery"
+        gives="Free delivery"
+        code="HATID"
+        rule="Orders from ₱500"
+        ends="Ended Mon, Dec 28"
+        ended
+      />
+    </div>
+  );
+}
+
+function PointsCards() {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <PointsCard
+        points={0}
+        pointsLabel="points"
+        title="Free Classic Smash from 60 points"
+        body="Every ₱20 you order is 1 point. Join free."
+        prizes={POINT_PRIZES}
+        progressLabel="0 points"
+        action={
+          <Button size="lg" className="h-11">
+            Join free
+          </Button>
+        }
+      />
+      <PointsCard
+        points={72}
+        pending={14}
+        pointsLabel="points"
+        pendingLabel="14 points on the way"
+        title="Free Classic Smash is ready"
+        body="Or save up: 28 more for ₱100 off"
+        prizes={POINT_PRIZES}
+        progressLabel="72 points"
+        ready
+      />
+      <PointsCard
+        points={1250}
+        pointsLabel="points"
+        title="Every prize is ready to use"
+        prizes={SIX_PRIZES}
+        progressLabel="1250 points"
       />
     </div>
   );
@@ -844,6 +934,24 @@ export function StorefrontSections() {
             usedIn="storefront Home, Rewards, Join done, kit"
           >
             <StampCards prizePhoto={imageSources(`demo:${slug}/items/${shop.item}`, ORIGIN)} />
+          </KitSection>
+
+          <KitSection
+            title="Points card"
+            library="composition"
+            path="packages/ui/src/compositions/points-card.tsx"
+            usedIn="storefront Home, Rewards, dashboard Members"
+          >
+            <PointsCards />
+          </KitSection>
+
+          <KitSection
+            title="Voucher ticket"
+            library="composition"
+            path="packages/ui/src/compositions/voucher-ticket.tsx"
+            usedIn="dashboard Members vouchers, storefront checkout, Rewards and shared voucher link"
+          >
+            <VoucherTickets photo={imageSources(`demo:${slug}/items/${shop.item}`, ORIGIN)} />
           </KitSection>
 
           <KitSection

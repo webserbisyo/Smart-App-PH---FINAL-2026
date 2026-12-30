@@ -51,6 +51,8 @@ export function createApiOwnerMembersAdapter({
     previewStampCardChange: (input) =>
       call('/stamp-card/preview', StampCardImpactSchema, 'POST', input),
     saveStampCard: (input) => call('/stamp-card', StampCardSettingsSchema, 'PUT', input),
+    savePoints: (input) => call('/stamp-card/points', StampCardSettingsSchema, 'PUT', input),
+    backToStamps: () => call('/stamp-card/back-to-stamps', StampCardSettingsSchema, 'POST', {}),
     setStampCardStatus: (input) =>
       call('/stamp-card/status', StampCardSettingsSchema, 'POST', input),
     getMembersOverview: () => call('/members/overview', MembersOverviewSchema, 'GET'),

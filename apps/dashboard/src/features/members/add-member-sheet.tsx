@@ -119,10 +119,14 @@ function AddMember({ open, onOpenChange, online, onOpenMember, onAddList }: AddM
 
   const footer = made ? (
     <div className="flex gap-2">
-      <Button variant="outline" className="h-12 flex-1 font-bold" onClick={again}>
+      <Button variant="outline" className="h-12 flex-1 text-base font-bold" onClick={again}>
         {W.addNext}
       </Button>
-      <Button className="h-12 flex-1 text-base font-bold" onClick={() => onOpenChange(false)}>
+      <Button
+        variant="outline"
+        className="h-12 flex-1 text-base font-bold"
+        onClick={() => onOpenChange(false)}
+      >
         {W.done}
       </Button>
     </div>

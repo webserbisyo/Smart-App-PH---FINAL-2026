@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../db/db.service.js';
-import { orderPush, pushSubscriptions } from '../db/generated/schema.js';
+import { orderPush, pushSubscriptions, shopDevices } from '../db/generated/schema.js';
 import type { PushPlatform, PushSubscriptionInput } from './push-endpoints.js';
 
 const FoundSchema = z.array(
@@ -11,35 +11,47 @@ const FoundSchema = z.array(
     p256dh: z.string(),
     auth: z.string(),
     user_id: z.string().nullable(),
+    device_id: z.string().nullable(),
     platform: z.string(),
   }),
 );
 
+/** Whose alerts a device gets: the owner's email login, or a team phone with a PIN (T246). */
+export type AlertHolder = { userId: string } | { deviceId: string };
+
+const heldBy = (holder: AlertHolder) =>
+  'userId' in holder
+    ? sql`user_id = ${holder.userId}::uuid`
+    : sql`device_id = ${holder.deviceId}::uuid`;
+
 /**
  * Keeps the phones and laptops that asked for pushes (section 5 step 2): one row per address per shop
- * (`unique (tenant_id, endpoint)`), a customer's or an owner's (X6). Runs in the request's shop.
+ * (`unique (tenant_id, endpoint)`), a customer's, an owner's (X6) or a team phone's (T246). Runs in the request's shop.
  */
 @Injectable()
 export class PushSubscriptions {
   constructor(@Inject(Db) private readonly db: Db) {}
 
-  /** The subscription's row, made or refreshed; `userId` marks an owner's device. */
+  /** The subscription's row, made or refreshed; `holder` marks a device of the shop's own side. */
   async save(
     input: PushSubscriptionInput,
     platform: PushPlatform,
-    userId: string | null,
+    holder: AlertHolder | null,
   ): Promise<string> {
+    const userId = holder && 'userId' in holder ? holder.userId : null;
+    const deviceId = holder && 'deviceId' in holder ? holder.deviceId : null;
     const shopId = this.db.shopId;
     // Plain SQL: the generated name of the p256dh column does not map back to it.
     const found = FoundSchema.parse(
       (
         await this.db.tx.execute(sql`
-          select id, p256dh, auth, user_id, platform from public.push_subscriptions
+          select id, p256dh, auth, user_id, device_id, platform from public.push_subscriptions
           where tenant_id = ${shopId}::uuid and endpoint = ${input.endpoint}`)
       ).rows,
     )[0];
     const sameKeys = found?.p256dh === input.keys.p256dh && found.auth === input.keys.auth;
-    if (found && sameKeys && (userId === null || found.user_id === userId)) {
+    const same = found?.user_id === userId && found.device_id === deviceId;
+    if (found && sameKeys && (holder === null || same)) {
       if (found.platform !== platform) {
         await this.db.tx
           .update(pushSubscriptions)
@@ -48,14 +60,14 @@ export class PushSubscriptions {
       }
       return found.id;
     }
-    // New keys for the same address (the browser made it again), or an owner taking this device: start over.
+    // New keys for the same address (the browser made it again), or someone else's device now: start over.
     if (found) await this.db.tx.delete(pushSubscriptions).where(eq(pushSubscriptions.id, found.id));
     const made = z.array(z.object({ id: z.string() })).parse(
       (
         await this.db.tx.execute(sql`
-            insert into public.push_subscriptions (tenant_id, endpoint, p256dh, auth, platform, user_id)
+            insert into public.push_subscriptions (tenant_id, endpoint, p256dh, auth, platform, user_id, device_id)
             values (${shopId}::uuid, ${input.endpoint}, ${input.keys.p256dh}, ${input.keys.auth},
-              ${platform}, ${userId}::uuid)
+              ${platform}, ${userId}::uuid, ${deviceId}::uuid)
             returning id`)
       ).rows,
     )[0];
@@ -120,7 +132,8 @@ export class PushSubscriptions {
   async removeCustomerPhone(endpoint: string): Promise<void> {
     await this.db.tx.execute(sql`
       delete from public.push_subscriptions
-      where tenant_id = ${this.db.shopId} and endpoint = ${endpoint} and user_id is null`);
+      where tenant_id = ${this.db.shopId} and endpoint = ${endpoint}
+        and user_id is null and device_id is null`);
   }
 
   /** The phone belongs to this member (signed in on it). */
@@ -136,23 +149,26 @@ export class PushSubscriptions {
       );
   }
 
-  /** The owner turned alerts off on this device (or signed out): its row goes. */
-  async removeOwnerDevice(endpoint: string, userId: string): Promise<void> {
-    await this.db.tx
-      .delete(pushSubscriptions)
-      .where(
-        and(
-          eq(pushSubscriptions.tenantId, this.db.shopId),
-          eq(pushSubscriptions.endpoint, endpoint),
-          eq(pushSubscriptions.userId, userId),
-        ),
-      );
+  /** A person's own phone may ring for them (T246); a tablet everybody uses may not. */
+  async isOwnPhone(deviceId: string): Promise<boolean> {
+    const [device] = await this.db.tx
+      .select({ kind: shopDevices.kind })
+      .from(shopDevices)
+      .where(and(eq(shopDevices.tenantId, this.db.shopId), eq(shopDevices.id, deviceId)));
+    return device?.kind === 'own';
   }
 
-  /** This owner's device row in this shop, for the test alert (T153); null when it is not turned on here. */
-  async ownerDevice(
+  /** Alerts turned off on this device (or its owner signed out): its row goes. */
+  async removeDevice(endpoint: string, holder: AlertHolder): Promise<void> {
+    await this.db.tx.execute(sql`
+      delete from public.push_subscriptions
+      where tenant_id = ${this.db.shopId}::uuid and endpoint = ${endpoint} and ${heldBy(holder)}`);
+  }
+
+  /** This device's row in this shop, for the check and the test alert (T153); null when it is not turned on here. */
+  async deviceOf(
     endpoint: string,
-    userId: string,
+    holder: AlertHolder,
   ): Promise<{ id: string; endpoint: string; p256dh: string; auth: string } | null> {
     // Plain SQL: the generated name of the p256dh column does not map back to it (see save()).
     const [found] = z
@@ -163,25 +179,9 @@ export class PushSubscriptions {
         (
           await this.db.tx.execute(sql`
             select id, endpoint, p256dh, auth from public.push_subscriptions
-            where tenant_id = ${this.db.shopId}::uuid and endpoint = ${endpoint}
-              and user_id = ${userId}::uuid`)
+            where tenant_id = ${this.db.shopId}::uuid and endpoint = ${endpoint} and ${heldBy(holder)}`)
         ).rows,
       );
     return found ?? null;
-  }
-
-  /** Whether this device already gets the owner's alerts. */
-  async isOwnerDevice(endpoint: string, userId: string): Promise<boolean> {
-    const [found] = await this.db.tx
-      .select({ id: pushSubscriptions.id })
-      .from(pushSubscriptions)
-      .where(
-        and(
-          eq(pushSubscriptions.tenantId, this.db.shopId),
-          eq(pushSubscriptions.endpoint, endpoint),
-          eq(pushSubscriptions.userId, userId),
-        ),
-      );
-    return found !== undefined;
   }
 }

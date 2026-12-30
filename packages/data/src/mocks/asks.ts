@@ -46,7 +46,7 @@ import { addGiveBack, paymentsOf } from './order-payments';
 import type { MockScenario } from './scenario-state';
 import {
   addMinutes,
-  givenOn,
+  sharedOn,
   lineIdOf,
   paidOf,
   prizeLineOf,
@@ -168,7 +168,7 @@ export interface AsksMockDeps {
   tier: (slug: string) => Promise<PlanTier>;
   // The owner and the managers, with the state of their PIN.
   helpers: (slug: string) => Promise<Omit<AskHelper, 'rings'>[]>;
-  rings: (slug: string) => Promise<boolean>;
+  rings: (slug: string) => Promise<{ owner: boolean; phones: readonly string[] }>;
   limit: (slug: string) => CashierLimit;
   // Counts the try and refuses a wrong one, like the staff login.
   checkPin: (slug: string, staffId: string, pin: string) => void;
@@ -177,7 +177,7 @@ export interface AsksMockDeps {
   cancel: (s: ShopState, o: OrderRecord, reason: string, money: GoesBack | 'later') => void;
   // Change of an order that got smaller.
   giveChange: (o: OrderRecord, yes: Actor | null) => void;
-  takeStampBack: (s: ShopState, o: OrderRecord, at: string) => void;
+  takeStampBack: (s: ShopState, o: OrderRecord, whole: boolean, at: string) => void;
   // The items of a sale that is not an order yet (T231).
   saleNow: (s: ShopState, sale: OwnerOrderPayload) => SaleNow;
   changeDiscount: (o: OrderRecord, next: NewGiven) => void;
@@ -264,7 +264,7 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       const left = lines.map((l) => ({ qty: l.qty, back: 0 }));
       if (!canReturnItems({ ...r, lastStepAt, lines: left }, deps.now()))
         deps.fail('invalid_transition', 409);
-      const given = givenOn(o)?.amount ?? 0;
+      const given = sharedOn(o);
       if (returnAmount(lines, r.totals.discount, back, input.picks, given) !== input.amount)
         deps.fail('order_changed', 409);
       return;
@@ -312,7 +312,7 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
     });
     o.returns = [...(o.returns ?? []), { id, picks: input.picks, why: input.why }];
     o.receipt.returnedAmount += input.amount;
-    if (whole) deps.takeStampBack(s, o, iso());
+    deps.takeStampBack(s, o, whole, iso());
     tell(o, id, customerMoneyWords.givenBack(formatPeso(input.amount), method));
   }
 
@@ -526,7 +526,10 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       const slug = await deps.ownerShop();
       const rings = await deps.rings(slug);
       return (await deps.helpers(slug)).map((h) =>
-        AskHelperSchema.parse({ ...h, rings: h.role === 'owner' && rings }),
+        AskHelperSchema.parse({
+          ...h,
+          rings: h.role === 'owner' ? rings.owner : rings.phones.includes(h.id),
+        }),
       );
     },
     getAsk: ({ id }) => at(({ s, find }) => shown(s, find(id))),
@@ -731,7 +734,7 @@ export function sampleAsks(s: ShopState, now: Date, scenario: MockScenario): voi
     // One item, or as many lines as it takes to be more than a cashier may give back alone.
     for (const line of sold.filter((l) => !l.isReward && l.lineTotal > 0)) {
       picks.push({ lineId: line.id, qty: over > 0 ? line.qty : 1 });
-      const given = givenOn(o)?.amount ?? 0;
+      const given = sharedOn(o);
       amount = returnAmount(sold, o.receipt.totals.discount, new Map(), picks, given);
       if (amount !== null && amount > over) break;
     }

@@ -96,7 +96,7 @@ export function PrizeClaimsScreen() {
         }}
       />
     );
-  } else if (card.reward.kind !== 'custom' && claims.length === 0) {
+  } else if ((card.points || card.reward.kind !== 'custom') && claims.length === 0) {
     body = (
       <PageEmpty
         variant="box"

@@ -46,6 +46,7 @@ export function emptyDraft(type: OrderType, method: PaymentMethod): Draft {
     partAmount: 0,
     handedOver: false,
     discount: null,
+    voucherCode: null,
     asking: null,
   };
 }
@@ -91,6 +92,7 @@ export function draftFromOrder(order: OwnerOrder, memberName: string | null): Dr
     partAmount: 0,
     handedOver: false,
     discount: null,
+    voucherCode: null,
     asking: null,
   };
 }
@@ -148,6 +150,8 @@ export function payloadOf(
   placedAddress: string | null = null,
 ): OwnerOrderPayload | null {
   if (draft.lines.length === 0) return null;
+  const usesPrize =
+    draft.customer.kind === 'member' && draft.customer.memberId !== '' && draft.useReward;
   return {
     type: draft.type,
     scheduledAt: draft.type === 'walk_in' || !draft.later ? null : draft.scheduledAt,
@@ -168,18 +172,19 @@ export function payloadOf(
     paymentMethod: draft.paymentMethod,
     paymentAccountId: draft.paymentAccountId,
     note: draft.note.trim() || null,
-    useReward:
-      draft.customer.kind === 'member' && draft.customer.memberId !== '' && draft.useReward,
+    useReward: usesPrize,
+    prizeId: usesPrize ? (draft.prizeId ?? null) : null,
     override: draft.override,
     // Only a new order carries one (T231): Edit order keeps the discount the order has.
     ...(draft.discount ? { discount: draft.discount } : {}),
+    ...(draft.voucherCode ? { voucherCode: draft.voucherCode } : {}),
   };
 }
 
 /** No items, so nothing to take a discount off: the discount goes too, and a question about one is over (T231). */
 export function emptied(draft: Draft): Draft {
-  return draft.lines.length === 0 && (draft.discount || draft.asking)
-    ? { ...draft, discount: null, asking: null }
+  return draft.lines.length === 0 && (draft.discount || draft.asking || draft.voucherCode)
+    ? { ...draft, discount: null, asking: null, voucherCode: null }
     : draft;
 }
 

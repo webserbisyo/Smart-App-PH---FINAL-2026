@@ -431,6 +431,7 @@ export const KANTO_SMASH_PACK: ShopPack = {
       },
     },
     membersCount: 128,
+    vouchers: false,
   },
   catalog: { categories, items, optionGroups, variantTemplates },
 };

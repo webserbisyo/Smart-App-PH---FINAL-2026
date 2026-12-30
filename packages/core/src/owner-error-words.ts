@@ -26,8 +26,9 @@ const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   category_not_empty: 'Move its items to another category first.',
   item_has_orders: 'This item has past orders. Hide it instead of removing.',
   variant_is_reward:
-    'That option is your stamp card prize. Choose another prize first, then remove it.',
-  item_is_reward: 'This is your stamp card prize. Change the prize first.',
+    'Customers get that option free, as a prize or with a voucher. Change that first, in Members.',
+  item_is_reward:
+    'Customers get this free, as a prize or with a voucher. Change that first, in Members.',
   slug_taken: 'That shop link is taken. Try another one.',
   slug_reserved: 'That shop link is kept for Smart App PH. Try another one.',
   slug_invalid: 'Use 3 to 40 small letters, numbers or dashes for the shop link.',
@@ -47,7 +48,24 @@ const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   ask_ended: 'That question is over. Ask again.',
   drawer_open: 'Somebody opened the drawer already. Look at it again.',
   drawer_closed: 'Somebody closed this drawer already. Look at it again.',
+  // A code typed at the counter shows voucherNo() with the details; these are for a race.
+  voucher_unknown: 'There is no voucher with that code. Check the letters.',
+  voucher_ended: 'This voucher is over. Take it off to go on.',
+  voucher_all_used: 'This voucher is all used. Take it off to go on.',
+  voucher_members: 'This voucher is for members. Pick the member first.',
+  voucher_first: 'This voucher is for a first order.',
+  voucher_who: 'This voucher needs a member or a mobile number.',
+  voucher_once: 'This customer already used this voucher.',
+  voucher_min: 'The order is too small for this voucher.',
+  voucher_item: 'Add the free item to use this voucher.',
+  voucher_delivery: 'This voucher is for delivery orders.',
+  voucher_alone: 'One prize, voucher or discount for each order. Take the other one off.',
+  voucher_code_taken: 'You already have a voucher with this code. Use another one.',
+  voucher_locked: 'People used this voucher already, so only its last day and how many can change.',
   count_changed: 'One was sold while you counted. Look at the numbers again.',
+  email_wait: 'One email a minute. Wait a little, then send it again.',
+  email_limit: 'No more emails for today. Send the message, or let them scan.',
+  email_not_sent: 'The email did not go out. Try again, or send the message.',
   email_login_needed: 'Only the owner can do this, with their email login.',
   export_not_ready: 'Your export is still being made. Try the download again in a minute.',
   cleanup_changed: 'The list changed since you looked. Check the new numbers and try again.',
@@ -58,7 +76,7 @@ const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   hours_overlap: 'Two opening times on the same day overlap. Fix the one marked in red.',
   draft_conflict:
     'Your draft was changed on another device. Load the newer one, or keep yours to save it again.',
-  setup_incomplete: 'Finish the 4 steps first: items, look, hours and how customers pay.',
+  setup_incomplete: 'Finish every step under Go live on Home first, then ask again.',
   support_locked:
     'This is locked while you help as the owner. The owner can do it from their own login.',
   support_moved:

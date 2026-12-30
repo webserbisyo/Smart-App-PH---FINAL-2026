@@ -11,6 +11,7 @@ import {
   welcomeStampOffered,
   type MemberAccount,
   type PublicStampCard,
+  pointsShopWords,
 } from '@smartapp/core';
 import { errorCodeOf, useClaimWelcomeStamp, useNewsChoice } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
@@ -75,6 +76,10 @@ export function GetAppSteps({
   account: MemberAccount | null;
   card: PublicStampCard;
 }) {
+  // The welcome points of a shop with points have their own words (T240).
+  const G = card.points
+    ? pointsShopWords.getApp
+    : { ...W.notify, stampTitle: W.stampTitle, stampHelp: W.stampHelp, stampIn: W.stampIn };
   const guide = useInstallGuide();
   const iphone = useIphone();
   const push = usePushState();
@@ -114,7 +119,7 @@ export function GetAppSteps({
         if (!stampMode) return;
         if (next.welcomeWaiting) return;
         setEarned(true);
-        notify({ title: W.stampIn, tone: 'success' });
+        notify({ title: G.stampIn, tone: 'success' });
         const tile = document.querySelector('[data-slot="stamp-card"] [role="img"]');
         const box = tile?.getBoundingClientRect();
         void stampBurst(
@@ -154,15 +159,11 @@ export function GetAppSteps({
           doneLabel={W.notify.turnOn}
           className="h-12 w-full rounded-full text-base font-semibold sm:w-auto sm:self-start sm:px-6"
         >
-          {stampMode
-            ? push === 'granted'
-              ? W.notify.getStamp
-              : W.notify.turnOnStamp
-            : W.notify.turnOn}
+          {stampMode ? (push === 'granted' ? G.getStamp : G.turnOnStamp) : W.notify.turnOn}
         </AsyncButton>
         <p id="get-app-notify-line" className="text-sm text-muted-foreground">
           {push === 'ask' ? `${allowWords.phoneAsks} ` : null}
-          {stampMode ? W.notify.stampLine : W.notify.line}
+          {stampMode ? G.stampLine : W.notify.line}
         </p>
         {error ? (
           <Alert variant="destructive">
@@ -200,7 +201,7 @@ export function GetAppSteps({
   const notifyStep: Step = {
     id: 'notify',
     title: notifyDone ? W.notify.done : W.notify.title,
-    hint: stampMode ? W.notify.stampHint : W.notify.hint,
+    hint: stampMode ? G.stampHint : W.notify.hint,
     done: notifyDone,
     optional: false,
     body: notifyBody(),
@@ -226,10 +227,10 @@ export function GetAppSteps({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id="get-app-steps-title" className="text-lg font-semibold text-balance">
-            {stampMode ? W.stampTitle : W.plainTitle}
+            {stampMode ? G.stampTitle : W.plainTitle}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {allSet ? W.allSetBody : stampMode ? W.stampHelp : W.plainHelp}
+            {allSet ? W.allSetBody : stampMode ? G.stampHelp : W.plainHelp}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm font-medium tabular">

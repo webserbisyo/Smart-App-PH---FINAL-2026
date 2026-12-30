@@ -357,7 +357,7 @@ export const words = {
     favourites: 'Your favourites',
     // The top bar's install icon and the guest account menu (T161).
     getApp: 'Get the app',
-    getAppStamp: 'Get the app and a free stamp',
+    getAppStamp: 'Get the app and a welcome gift',
     rewardReady: 'A reward is ready',
     shopInfo: (name: string, status: string) =>
       status ? `${name}, ${status}. Shop info` : `${name}. Shop info`,
@@ -412,6 +412,7 @@ export const words = {
       // After the number that counts up (decision R38).
       membersWord: 'Suki members',
       footerPoweredBy: 'Powered by Smart App PH',
+      footerPrivacy: 'Privacy notice',
       privacy: 'Privacy',
       quickAdd: 'Add to basket',
       fromPrice: (price: string) => `from ${price}`,
@@ -988,7 +989,7 @@ export const words = {
     emptyActiveBody: 'Your earlier orders are under Past.',
     showMore: 'Show more',
     joinTitle: 'Keep your orders on any phone',
-    joinBody: 'Join to keep your orders and stamps on any phone.',
+    joinBody: 'Join to keep your orders and rewards on any phone.',
     join: 'Join',
     errorTitle: 'We couldn’t load your orders',
     errorBody: 'Showing the orders saved on this phone. Try again in a moment.',
@@ -999,7 +1000,7 @@ export const words = {
   },
   join: {
     metaTitle: (shop: string) => `Join · ${shop}`,
-    metaDescription: (shop: string) => `Join ${shop} and collect stamps for rewards.`,
+    metaDescription: (shop: string) => `Join ${shop} and collect rewards.`,
     title: 'Join free',
     perk: (needed: number, reward: string) => `${needed} stamps = ${reward}`,
     // The welcome stamp lands once notifications are on (T141).
@@ -1045,7 +1046,7 @@ export const words = {
   // Log in (T144): a member back on a new phone, or after removing the app, signs in with an email code.
   login: {
     metaTitle: (shop: string) => `Log in · ${shop}`,
-    metaDescription: (shop: string) => `Log in to see your stamps and orders at ${shop}.`,
+    metaDescription: (shop: string) => `Log in to see your rewards and orders at ${shop}.`,
     title: 'Log in',
     intro: 'Use the email you joined with. We send a 6-digit code. No password needed.',
     stepEmail: 'Your email',
@@ -1060,7 +1061,7 @@ export const words = {
   },
   rewards: {
     metaTitle: (shop: string) => `Rewards · ${shop}`,
-    metaDescription: (shop: string) => `Collect stamps at ${shop} and get rewards.`,
+    metaDescription: (shop: string) => `Order at ${shop} and get rewards.`,
     title: 'Rewards',
     sections: 'Rewards sections',
     card: 'Card',
@@ -1089,9 +1090,9 @@ export const words = {
     claimQr: (code: string) => `QR code for prize code ${code}`,
     joinTitle: 'Join to start collecting',
     join: 'Join free',
-    historyTitle: 'Stamp history',
-    historyEmpty: 'Your stamps will show here',
-    historyEmptyBody: 'Every stamp you earn or use is listed with its date.',
+    historyTitle: 'Your history',
+    historyEmpty: 'Your history will show here',
+    historyEmptyBody: 'Everything you earn or use is listed with its date.',
     showMore: 'Show more',
     ledger: {
       welcome: 'Welcome stamp',
@@ -1107,6 +1108,7 @@ export const words = {
       given: 'Given by the shop',
       removed: 'Removed by the shop',
       undone: 'Undone by the shop',
+      converted: 'Your card changed over',
     },
     reason: {
       counter_purchase: 'Counter purchase',
@@ -1116,7 +1118,7 @@ export const words = {
     },
     delta: (n: number) => (n > 0 ? `+${n}` : `${n}`),
     qrTitle: 'Your member code',
-    qrHint: 'Show this at the counter to get stamps for walk-in orders.',
+    qrHint: 'Show this at the counter so walk-in orders count too.',
     qrLabel: (code: string) => `QR code for member code ${code}`,
     brightness: 'Turn up your screen brightness',
     since: (date: string) => `Member since ${date}`,
@@ -1128,9 +1130,9 @@ export const words = {
     memberInBody: 'Stamps start when the shop opens its card.',
     artCredit: 'Illustration by Storyset',
     backToShop: 'Back to the shop',
-    errorTitle: 'We couldn’t load your stamps',
+    errorTitle: 'We couldn’t load your rewards',
     tryAgain: 'Try again',
-    offline: 'You’re offline. Showing your last saved stamps.',
+    offline: 'You’re offline. Showing what we last saved.',
   },
   account: {
     errorTitle: 'We couldn’t load your account',
@@ -1156,7 +1158,7 @@ export const words = {
     cancel: 'Cancel',
     signedOut: 'Signed out',
     guestTitle: 'You’re not signed in',
-    guestBody: 'Join with your email to keep your orders and stamps on any phone.',
+    guestBody: 'Join with your email to keep your orders and rewards on any phone.',
     join: 'Join free',
     // The avatar picker (decisions R23, R24). Demo for now: the picture stays on this phone.
     // The picker's own words are memberPictureWords (face-words.ts), loaded with the picker (T95).
@@ -1183,85 +1185,6 @@ export const words = {
     orders: 'My orders',
     tryAgain: 'Try again',
     metaTitle: 'Offline',
-  },
-  // T14: one notice per shop (decision N37). A plain-words draft, to be checked before the first paying shop.
-  privacy: {
-    title: 'Privacy notice',
-    metaTitle: (shop: string) => `Privacy notice · ${shop}`,
-    intro: (shop: string) =>
-      `How ${shop} uses the details you give when you order or join. It takes about a minute to read.`,
-    filipinoTitle: 'Sa madaling salita',
-    filipino: [
-      'Ginagamit lang namin ang pangalan, numero at address mo para sa order mo.',
-      'Hindi namin ibinebenta ang impormasyon mo, at walang ads tracker dito.',
-      'Ang basket, favourites at mga resibo mo ay nasa phone mo lang.',
-      'Para makita, itama o burahin ang info mo, i-message lang ang shop.',
-    ],
-    contents: 'On this page',
-    who: {
-      title: 'Who we are',
-      body: (shop: string) =>
-        `${shop} collects your details and decides how they are used. This app is run for ${shop} by Smart App PH.`,
-      address: (address: string) => `Address: ${address}`,
-    },
-    collect: {
-      title: 'What we collect',
-      items: [
-        'Your name and mobile number.',
-        'Your email, if you give it at checkout or join as a member (it is how you sign in).',
-        'Your delivery address, landmark and map pin, for delivery orders.',
-        'What you ordered, when, how you paid and your rating.',
-        'Photos of your payment proof, if you pay by transfer.',
-        'Your stamps and prizes, if you are a member.',
-        'The name and number on your senior or PWD card, if you get that discount.',
-      ],
-    },
-    why: {
-      title: 'Why we use it',
-      items: [
-        'To make your order and get it to you.',
-        'To check your payment.',
-        'To tell you when your order changes, by app notice or Messenger.',
-        'To keep your stamp card and prizes.',
-      ],
-      never: 'We never sell your details, and this app has no ads trackers.',
-    },
-    phone: {
-      title: 'What stays on your phone',
-      body: 'Your basket, favourites, checkout details and saved receipts stay on this phone only. Clearing this site’s data in your browser removes them.',
-    },
-    keep: {
-      title: 'How long we keep it',
-      items: [
-        'Orders are kept as the shop’s sales records.',
-        'Payment proof photos are deleted after your order ends.',
-        'Senior and PWD card numbers stay with the order, because the law asks the shop to keep them.',
-        'Member details and stamps are kept until you ask the shop to delete them.',
-      ],
-    },
-    sees: {
-      title: 'Who sees it',
-      body: (shop: string) =>
-        `Only ${shop}. Smart App PH sees it only to run the app for them. For delivery, the rider the shop books gets your name, number and address.`,
-    },
-    rights: {
-      title: 'Your rights',
-      body: (shop: string) =>
-        `Under the Data Privacy Act of 2012 (RA 10173) you can ask to see, correct or delete your details, or to stop being contacted. Ask ${shop} using the contact below.`,
-    },
-    contact: {
-      title: 'Contact',
-      call: 'Call the shop',
-      message: 'Message on Messenger',
-      none: 'Ask at the counter, or reply in your order’s Messenger chat.',
-    },
-    lastUpdated: (date: string) => `Last updated ${date}`,
-    // Licences of the member faces (decision T80): Toon Head, Big Smile and Adventurer need credit (CC BY
-    // 4.0); Thumbs is CC0.
-    faceCredits:
-      'Member faces from DiceBear: Toon Head by Johan Melin, Big Smile by Ashley Seo and Adventurer by Lisa Wischofsky (CC BY 4.0), Thumbs by DiceBear (CC0).',
-    faceLicence: 'CC BY 4.0 licence',
-    back: 'Back to the shop',
   },
   share: {
     description: 'Customers open this link to see your shop and order.',
@@ -2180,11 +2103,23 @@ export const choiceWords = {
     addOnUsed: (n: number) => (n === 1 ? '1 item loses it.' : `${n} items lose it.`),
     keep: 'Keep it',
     done: (name: string) => `${name} deleted`,
+    waits: 'It waits in Recently deleted.',
     undo: 'Undo',
     back: (name: string) => `${name} is back`,
     // The set came back but some items did not take it again.
     backPart: (name: string, n: number) =>
       `${name} is back, but not on ${n} ${n === 1 ? 'item' : 'items'}. Tap Edit to choose them again.`,
+    // A variant is chosen on the item itself.
+    backPartVariant: (name: string, n: number) =>
+      `${name} is back, but not on ${n} ${n === 1 ? 'item' : 'items'}. Open the item to choose it again.`,
+  },
+  deleted: {
+    title: 'Recently deleted',
+    keptFor: (days: number) => `Kept for ${days} days`,
+    // Its last day in the list.
+    until: (day: string) => `Until ${day}`,
+    putBack: 'Put back',
+    putBackOf: (name: string) => `Put back ${name}`,
   },
 } as const;
 
@@ -2762,7 +2697,7 @@ export const ordersWords = {
     receiptTitle: (orderNo: string) => `Receipt ${orderNo}`,
     itemsCount: (n: number) => `${n}`,
     addName: 'Add name or member',
-    noName: 'No name yet. Add a member and this order earns their stamp.',
+    noName: 'No name yet. Add a member and this order counts for them.',
     chat: 'Chat',
     backToOrder: 'Back to the order',
     callAria: (phone: string) => `Call ${phone}`,
@@ -2927,8 +2862,9 @@ export const ordersWords = {
       hide: 'Hide',
       markAll: 'Mark all done',
       confirmTitle: (n: number) => `Mark ${n} ${n === 1 ? 'order' : 'orders'} done?`,
-      confirmPaid: 'These orders were handed over. Members get their stamps.',
-      confirmCollect: (due: string) => `This also marks ${due} as paid. Members get their stamps.`,
+      confirmPaid: 'These orders were handed over. Member cards are updated too.',
+      confirmCollect: (due: string) =>
+        `This also marks ${due} as paid. Member cards are updated too.`,
       confirmSkip: (n: number) =>
         `${n} ${n === 1 ? 'order' : 'orders'} still ${n === 1 ? 'waits' : 'wait'} for a payment check and ${n === 1 ? 'stays' : 'stay'} open.`,
       noUndo: 'You can’t undo this.',
@@ -3158,12 +3094,16 @@ export const pushWords = {
     // Completed is one push with the stamp (T106): sent only when the order earned one.
     doneStamp: (no: string, have: number, goal: number) =>
       `Order ${no} is done. You got a stamp: ${have} of ${goal}.`,
+    donePoints: (no: string, got: number, have: number) =>
+      `Order ${no} is done. You got ${got} ${got === 1 ? 'point' : 'points'} and have ${have} now.`,
     doneReward: (no: string, reward: string) =>
       `Order ${no} is done. Your reward is ready: ${reward}.`,
+    donePrize: (no: string, prize: string) => `Order ${no} is done. Your prize is ready: ${prize}.`,
   },
   // The push that proves notifications work and brings the welcome stamp (T141).
   welcome: (have: number, goal: number) =>
     `Thanks for joining. Your welcome stamp is in: ${have} of ${goal}.`,
+  welcomePoints: (points: number) => `Thanks for joining. Your first ${points} points are in.`,
   owner: {
     newOrder: (no: string, total: string) => `New order ${no} · ${total}`,
     newOrderBody: (name: string, type: string) => `${name} · ${type}. Open Orders to accept it.`,
@@ -3442,6 +3382,7 @@ export const orderChangeWords = {
   details: 'updated the details',
   discount: (amount: string) => `gave you ${amount} off`,
   discountOff: 'took the discount off',
+  voucherOff: (code: string) => `took the voucher ${code} off`,
 } as const;
 
 // Picking one thing from the menu with a search, categories and photos (T200): the stamp card's prize and
@@ -4496,6 +4437,10 @@ export const settingsWords = {
     // The Shop preview's second card (T156): what a customer sees after a finished order.
     pvAfterOrder: 'After a finished order',
     whereCard: 'Where you are',
+    city: 'City or town',
+    cityEmpty: 'We check it before your shop goes live',
+    cityBad: 'Type your city or town.',
+    cityPlaceholder: 'e.g. Calamba, Laguna',
     address: 'Address',
     addressEmpty: 'Where customers find you',
     showAddress: 'Show my address',
@@ -4768,6 +4713,8 @@ export const settingsWords = {
     passwordCard: 'Password',
     passwordLine: 'We send a 6-digit code to your email. No links.',
     changePassword: 'Change password',
+    firstPassword: 'Set a password',
+    firstPasswordLine: 'You have none yet. With one, you log in fast, with no code.',
     appearanceCard: 'Appearance',
     appearanceLine: 'Saved on this phone or computer. System follows its light or dark setting.',
     appearance: { light: 'Creamy white', dark: 'Smart App', black: 'Black', system: 'System' },
@@ -4800,6 +4747,12 @@ export const settingsWords = {
     change: 'Change password',
     changing: 'Changing',
     done: 'Password changed',
+    // The first one (T249): no code needed.
+    firstTitle: 'Set a password',
+    firstLabel: 'Password',
+    firstSave: 'Save password',
+    firstSaving: 'Saving',
+    firstDone: 'Password saved. Use it next time you log in.',
     resend: 'Send a new code',
     resendIn: (s: number) => `New code in ${s} s`,
     codeHint: 'Not there? Check Spam or Promotions.',
@@ -6185,89 +6138,83 @@ const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 // The sign-up page (T89): sells in a few lines, then 2 short steps and the email code.
 export const signupWords = {
   pageTitle: 'Start your shop',
-  headline: 'Your own ordering app, ready today',
-  // The rotating headline (T108): "Your own ordering app for your burger shop".
-  headlineStart: 'Your own ordering app',
-  headlineFor: 'for your',
-  headlineSpoken: 'Your own ordering app for your shop',
+  // The page's title until a shop name is typed; then it is the shop's own name (T249).
+  yourApp: "Your shop's own app",
+  priceLine: (days: number, price: string) => `${days} days free, then ${price} a month`,
   shopTypes: ['burger shop', 'milk tea shop', 'ukay', 'bakery', 'water station', 'coffee cart'],
-  startFree: (days: number) => `Start ${days} days free`,
-  chips: {
-    price: (price: string) => `${price} a month`,
-    trial: (days: number) => `${days} days free`,
-    pay: 'GCash or Maya',
-  },
-  sample: 'See the sample shops',
+  trust: ['No card', '0% commission', 'Stop anytime'],
+  needHelp: 'Need help?',
   messenger: 'Ask us on Messenger',
   progress: (step: number) => `Step ${step} of 3`,
-  // The order (T135): You, then the email code, then the shop and its password.
-  steps: { you: 'You', code: 'Email code', shop: 'Your shop' },
+  back: 'Back',
+  shop: {
+    title: "What's your shop?",
+    shopName: 'Shop name',
+    shopNamePlaceholder: "e.g. Maria's Lutong Bahay",
+    shopNameBad: 'Type your shop name.',
+    kind: 'How do your customers buy?',
+    // Super Admin's short names for the two types.
+    kinds: { food: 'Food and drinks', retail: 'Products' },
+    pick: {
+      food: { title: 'We prepare it', line: 'Made or cooked after they order' },
+      retail: { title: 'It is ready to sell', line: 'They pick it, you pack it' },
+    },
+    says: {
+      food: 'Your app will say Menu, sizes and add-ons.',
+      retail: 'Your app will say Products, sizes and colours.',
+    },
+    next: 'Next',
+    create: 'Open my shop',
+    creating: 'Opening your shop',
+    // Signed in, but the shop is not made yet (T116): only this step is left.
+    confirmed: 'Your email is confirmed. Add your shop to finish.',
+  },
   you: {
-    title: 'Tell us about you',
-    fullName: 'Full name',
-    fullNamePlaceholder: 'e.g. Maria Santos',
-    fullNameBad: 'Type your first and last name.',
+    title: 'Where do we reach you?',
     email: 'Email',
     emailPlaceholder: 'you@gmail.com',
-    emailHelp: 'Your login. We send a 6-digit code here next.',
     emailBad: 'Type an email like maria@gmail.com.',
     phone: 'Mobile number',
     phonePlaceholder: '0917 555 0142',
-    phoneHelp: 'So we can text you when your shop is live.',
-    phoneBad: 'Type a PH mobile number, like 0917 555 0142.',
-    passwordBad: 'Use at least 8 characters.',
-    terms: 'I agree to the Terms and the Privacy notice.',
-    // The same sentence with both names as links (T165), opening in a new tab so the form stays filled.
+    phoneBad: 'Type a mobile number like 0917 555 0142.',
+    // One sentence with both names as links (T165), opening in a new tab so the form stays filled.
     termsStart: 'I agree to the',
     termsLink: 'Terms',
     termsAnd: 'and the',
     privacyLink: 'Privacy notice',
     termsEnd: '.',
     opensNewTab: '(opens in a new tab)',
-    termsBad: 'Tick the box to agree before you continue.',
+    termsBad: 'Tick the box to continue.',
     next: 'Send my code',
     nexting: 'Sending your code',
   },
-  shop: {
-    title: 'Your shop',
-    shopName: 'Shop name',
-    shopNamePlaceholder: "e.g. Maria's Lutong Bahay",
-    shopNameBad: 'Type your shop name.',
-    kind: 'What you sell',
-    kinds: { food: 'Food and drinks', retail: 'Products' },
-    kindHelp: 'It picks the words in your app (Menu or Products). You can sell both.',
-    city: 'City or town',
-    cityPlaceholder: 'e.g. Calamba, Laguna',
-    cityBad: 'Type your city or town.',
-    facebook: 'Facebook page (optional)',
-    facebookPlaceholder: 'facebook.com/yourshop',
-    facebookHelp: 'Helps us check your shop faster.',
-    colour: 'Pick a colour',
-    colourHelp: 'Your app takes this colour. You can change it later in My App.',
-    colourName: (n: number) => `Colour ${n}`,
-    password: 'Make a password',
-    passwordHelp: 'At least 8 characters. You log in with your email and this.',
-    create: 'Create my shop',
-    creating: 'Creating your shop',
-    // The email code is done (T135): this step, or an owner who left before the shop was made (T116).
-    confirmed: 'Your email is confirmed. Add your shop to finish.',
-  },
   code: {
     title: 'Check your email',
-    sent: (email: string) => `We sent a 6-digit code to ${email}.`,
+    sentTo: 'We sent 6 numbers to',
     label: 'Code',
-    confirm: 'Confirm',
-    confirming: 'Checking',
     resend: 'Send a new code',
     wrongEmail: 'Wrong email? Go back',
     bad: 'Type the 6 numbers from the email.',
     // A wrong code, or an older one after Send a new code (T135).
     wrong: "That code didn't work. Use the newest code we sent, or send a new one.",
-    // Step 1 again within a minute: the code from a moment ago still works.
+    // Asked again within a minute: the code from a moment ago still works.
     alreadySent: 'We sent you a code a moment ago. Check your email.',
     resendIn: (seconds: number) => `New code in ${seconds} s`,
     hint: 'Not there? Check Spam or Promotions.',
     resent: 'New code sent.',
+  },
+  // After the code (T249): the shop is made; the rest waits on Home.
+  done: {
+    title: (shop: string) => `${shop} is ready to set up`,
+    line: 'Finish these inside your dashboard, anytime.',
+    rows: {
+      menu: { title: 'Menu photo', line: 'We can add the items' },
+      look: { title: 'Logo and colour', line: '1 minute' },
+      city: { title: 'City and Facebook page', line: 'For our quick check' },
+      name: { title: 'Your name', line: 'So we know who to call' },
+      password: { title: 'Password', line: 'So you can log in fast' },
+    },
+    open: 'Open my dashboard',
   },
   // An email that already runs a shop typed its code: the dashboard opens (T135).
   welcomeBack: 'Welcome back. Opening your shop.',
@@ -6278,12 +6225,6 @@ export const signupWords = {
     action: 'Continue sign-up',
     startOver: 'Start over',
   },
-  done: {
-    ready: 'Your app is ready',
-    title: (name: string) => `Welcome, ${name}`,
-    line: 'Your shop is ready to set up. Your link turns on after a quick check, usually within a day.',
-  },
-  haveAccount: 'Already have a shop?',
   logIn: 'Log in',
   // Signed in without a shop: the top link logs out instead of looping back here.
   signedInAs: (email: string) => `Logged in as ${email}`,
@@ -6296,13 +6237,6 @@ export const signupWords = {
     line: (email: string) =>
       `${email} is a demo shop login, but its shop is not on this server yet. Log out, then log in with another account.`,
   },
-  included: [
-    'Your own ordering link and QR',
-    'Members and a digital stamp card',
-    'Orders board, chat and payment checks',
-    'Menu with photos, options and add-ons',
-  ],
-  why: 'What you get',
   privacyLine:
     'We use cookies and share hashed contact details with Meta to measure our ads. See the Privacy notice.',
   offline: "You're offline. Connect to sign up.",
@@ -6320,6 +6254,9 @@ export const authWords = {
   forgot: 'Forgot password?',
   newHere: 'New here?',
   startFree: (days: number) => `Start ${days} days free`,
+  // For everyone, never after a failed login (rule 12): owners who signed up with only a code (T249).
+  noPassword: 'No password yet?',
+  getCode: 'Get a code',
   forgotPage: {
     pageTitle: 'Reset your password',
     title: 'Reset your password',
@@ -6406,7 +6343,7 @@ export const showcaseWords = {
 export const goLiveWords = {
   title: 'Go live',
   settingUp:
-    'Finish these 4 steps, then ask us to turn your link on. We check new shops within 1 working day.',
+    'Finish these 7 steps, then ask us to turn your link on. We check new shops within 1 working day.',
   asked: (when: string) =>
     `Sent for a check ${when}. We'll email and text you when your shop is live.`,
   steps: {
@@ -6415,6 +6352,16 @@ export const goLiveWords = {
     hours: 'Set your open hours',
     payments: 'Set how customers pay',
   },
+  // What sign up no longer asks (T249).
+  ownerSteps: {
+    name: 'Add your name',
+    city: 'Add your city or town',
+    password: 'Set a password',
+  },
+  facebook: 'Add your Facebook page',
+  optional: 'Optional',
+  menuPhoto: 'Or send us a photo of your menu and we add the items.',
+  menuPhotoLink: 'Send it on Messenger',
   ask: 'Ask to go live',
   asking: 'Sending',
   sent: "Sent. We'll check your shop within 1 working day.",
@@ -6582,6 +6529,10 @@ export const secondStepWords = {
   signOut: 'Log out',
 } as const;
 
+// An owner who signed up with only their shop (T249). On its own: the sample data reads it too, and must not
+// bring the Super Admin words into the shop pages (their JS budget, T31).
+export const noOwnerName = 'No name yet';
+
 export const adminWords = {
   area: 'Super Admin',
   cancel: 'Cancel',
@@ -6743,7 +6694,7 @@ export const adminWords = {
     check: 'Check',
     line: {
       setting_up: (done: number, ago: string) =>
-        `Setting up · ${done} of 4 steps · signed up ${ago}`,
+        `Setting up · ${done} of 7 steps · signed up ${ago}`,
       asked: (ago: string) => `Asked to go live ${ago}`,
       trial: (date: string) => `Trial until ${date}`,
       paid: (date: string) => `Paid until ${date}`,
@@ -6771,15 +6722,19 @@ export const adminWords = {
       days: (n: number) => countOf(n, 'day ago', 'days ago'),
     },
   },
+  noName: noOwnerName,
   leads: {
     title: 'Leads',
-    line: 'People who gave their name and mobile but did not finish signing up.',
+    line: 'People who gave their email and mobile but did not finish signing up.',
     empty: 'No leads waiting',
     emptyLine: 'Everyone who started also finished. Nice.',
     copyMessage: 'Copy message',
     copied: 'Message copied. Paste it in SMS or Messenger.',
     message: (first: string) =>
       `Hi ${first}! This is Smart App PH. You started making your shop app. Can I help you finish? It takes 5 minutes.`,
+    // No owner name yet (T249): the shop's name instead of a guess.
+    messageShop: (shop: string) =>
+      `Hi! This is Smart App PH. You started making the app for ${shop}. Can I help you finish? It takes 5 minutes.`,
     contacted: 'Mark as messaged',
     contactedOn: (date: string) => `Messaged ${date}`,
     copyEmail: 'Copy email',
@@ -6794,6 +6749,7 @@ export const adminWords = {
     link: 'Shop link',
     kind: 'Sells',
     city: 'City',
+    cityNone: 'Not given yet',
     facebook: 'Facebook page',
     plan: 'Plan',
     planValue: (tier: string, price: string) => `${tier} · ${price} a month`,
@@ -6809,7 +6765,7 @@ export const adminWords = {
     signedUp: 'Signed up',
     source: 'Came from',
     steps: 'Go-live steps',
-    stepsValue: (done: number) => `${done} of 4 done`,
+    stepsValue: (done: number) => `${done} of 7 done`,
     road: {
       title: 'Where this shop is',
       signed_up: 'Signed up',
@@ -6827,7 +6783,7 @@ export const adminWords = {
     approveHint: 'Turns the shop link on and starts the free trial.',
     approveEarly: 'Approve now',
     approveEarlyHint:
-      "The owner hasn't finished the 4 steps. Approve anyway if you set it up for them.",
+      "The owner hasn't finished the 7 steps. Approve anyway if you set it up for them.",
     openAsOwner: 'Open as owner',
     extraDays: 'Give extra days',
     recordPayment: 'Record a payment',
@@ -7267,6 +7223,7 @@ export const previewWords = {
     'member-ready': 'Member with a reward ready',
     'member-pending': 'Member, stamp pending',
     'member-capped': 'Member at the daily cap',
+    'member-points': 'Member with points',
   },
 } as const;
 

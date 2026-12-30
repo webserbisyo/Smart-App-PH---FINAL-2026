@@ -30,6 +30,8 @@ export interface CallerShop {
 export interface CallerStaff {
   id: string;
   role: StaffRole;
+  // The tablet or work phone they are on.
+  deviceId: string;
 }
 
 /**

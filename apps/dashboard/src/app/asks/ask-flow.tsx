@@ -246,9 +246,10 @@ export interface SaleCost {
 }
 
 /** The same for an order; a discount it already has does not count, because another one takes its place. */
-export function saleCostOf({ totals, given }: OwnerOrder): SaleCost {
+export function saleCostOf({ totals, given, voucher }: OwnerOrder): SaleCost {
   return {
-    items: totals.subtotal - (totals.discount - (given?.amount ?? 0)),
+    // A voucher makes place for a discount (T241); a prize stays.
+    items: voucher ? totals.subtotal : totals.subtotal - (totals.discount - (given?.amount ?? 0)),
     fee: totals.deliveryFee,
   };
 }

@@ -50,6 +50,11 @@ const GROUP_KINDS: Readonly<Record<Exclude<ActivityGroup, 'all'>, readonly Activ
     'account_added',
     'account_changed',
     'account_removed',
+    'voucher_added',
+    'voucher_changed',
+    'voucher_off',
+    'voucher_on',
+    'voucher_removed',
   ],
   orders: [
     'cancelled',
@@ -91,6 +96,9 @@ type TeamKind =
   | 'device_off'
   | 'limit_changed';
 
+type VoucherKindOfLog =
+  'voucher_added' | 'voucher_changed' | 'voucher_off' | 'voucher_on' | 'voucher_removed';
+
 /** What only the shop's log keeps: menu, ways to pay, changed orders and the team. */
 export type ShopLogEntry = Extract<
   ActivityLine,
@@ -106,6 +114,7 @@ export type ShopLogEntry = Extract<
       | 'account_added'
       | 'account_changed'
       | 'account_removed'
+      | VoucherKindOfLog
       | 'shop_busy'
       | 'shop_paused'
       | 'shop_opened'
@@ -135,6 +144,12 @@ export function logAccounts(
   s.log ??= [];
   for (const line of lines)
     s.log.push({ ...newLine(at, by), kind: line.action, subject: line.subject });
+}
+
+/** A voucher made, changed, stopped or removed (T241). */
+export function logVoucher(s: ShopState, kind: VoucherKindOfLog, code: string, at: string): void {
+  s.log ??= [];
+  s.log.push({ ...newLine(at), kind, subject: code });
 }
 
 export function logOrderChange(
@@ -416,6 +431,7 @@ export function linesOf(s: ShopState, opened: string, now: string): ActivityLine
           ...line,
           kind: 'stamps',
           count: e.delta,
+          unit: e.unit,
           reason: e.reasonCategory,
           note: e.note ?? null,
         });

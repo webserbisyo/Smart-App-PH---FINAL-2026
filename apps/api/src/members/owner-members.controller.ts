@@ -5,6 +5,7 @@ import {
   ClaimCancelReasonEnum,
   CustomerFilterEnum,
   MemberSortEnum,
+  PointsDraftSchema,
   StampCardSettingsSchema,
   StampCardStatusEnum,
   type AdjustStampsInput,
@@ -15,11 +16,12 @@ import {
   type MemberNoteInput,
   type MembersOverview,
   type OwnerClaim,
+  type PointsDraft,
   type StampCardImpact,
   type StampCardSettings,
 } from '@smartapp/core';
 import { z } from 'zod';
-import { Can, NotInHelp } from '../auth/decorators.js';
+import { Can, NeedsPro, NotInHelp } from '../auth/decorators.js';
 import { OwnerMembersService } from './owner-members.service.js';
 
 const ListQuerySchema = z.object({
@@ -39,7 +41,12 @@ const StatusInputSchema = z.object({ status: StampCardStatusEnum }).strict();
 type StatusInput = z.infer<typeof StatusInputSchema>;
 
 const TapInputSchema = z
-  .object({ clientKey: z.string().min(8).max(64), confirmRecent: z.boolean().default(false) })
+  .object({
+    clientKey: z.string().min(8).max(64),
+    confirmRecent: z.boolean().default(false),
+    // Which points prize (T240), for "Use reward" only.
+    prizeId: z.string().min(1).max(64).nullish(),
+  })
   .strict();
 type TapInput = z.infer<typeof TapInputSchema>;
 
@@ -78,6 +85,20 @@ export class OwnerMembersController {
     @Body({ schema: StampCardSettingsSchema }) body: StampCardSettings,
   ): Promise<StampCardSettings> {
     return this.members.saveStampCard(body);
+  }
+
+  @Put('stamp-card/points')
+  @Can('members:manage')
+  @NeedsPro()
+  savePoints(@Body({ schema: PointsDraftSchema }) body: PointsDraft): Promise<StampCardSettings> {
+    return this.members.savePoints(body);
+  }
+
+  @Post('stamp-card/back-to-stamps')
+  @HttpCode(200)
+  @Can('members:manage')
+  backToStamps(): Promise<StampCardSettings> {
+    return this.members.backToStamps();
   }
 
   @Post('stamp-card/status')
@@ -150,7 +171,7 @@ export class OwnerMembersController {
     @Param('id') id: string,
     @Body({ schema: TapInputSchema }) body: TapInput,
   ): Promise<CounterChange> {
-    return this.members.useReward(id, body.clientKey);
+    return this.members.useReward(id, body.clientKey, body.prizeId ?? null);
   }
 
   @Put('members/:id/note')

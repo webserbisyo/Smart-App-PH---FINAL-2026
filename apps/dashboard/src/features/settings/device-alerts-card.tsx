@@ -1,7 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { BellRingIcon, CheckIcon, SendIcon } from 'lucide-react';
-import { errorWords, ownerAppWords, settingsWords } from '@smartapp/core';
-import { errorCodeOf, useSetDeviceAlerts, useTestDeviceAlert } from '@smartapp/data';
+import { ownerAppWords, settingsWords } from '@smartapp/core';
 import { Badge } from '@smartapp/ui/components/badge';
 import { Button } from '@smartapp/ui/components/button';
 import {
@@ -13,18 +12,11 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@smartapp/ui/components/reui/stepper';
-import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
-import {
-  deniedGuide,
-  SAMPLE_DEVICE,
-  showSampleAlert,
-  subscribeDevice,
-  unsubscribeDevice,
-  type DeniedGuide,
-} from '@/app/device-alerts';
+import { DeniedSteps } from '@/app/denied-steps';
 import { isIosDevice, isPhoneDevice, useInstallGuide } from '@/app/install';
 import { InstallGuideSteps, PhoneQr } from '@/app/install-guide';
+import { useAlertSwitch } from '@/app/use-alert-switch';
 import { useAlertsHere } from '@/app/use-alerts-here';
 import { SettingsCard, SwitchRow } from './settings-ui.js';
 
@@ -54,58 +46,17 @@ export function DeviceAlertsCard() {
   const guide = useInstallGuide();
   const phone = useSyncExternalStore(noSubscribe, isPhoneDevice, () => false);
   const iphone = useSyncExternalStore(noSubscribe, isIosDevice, () => false);
-  const denied = useSyncExternalStore<DeniedGuide>(noSubscribe, deniedGuide, () => 'computer');
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
-  const [tested, setTested] = useState(false);
-  const save = useSetDeviceAlerts();
-  const test = useTestDeviceAlert();
+  const { busy, failed, tested, testing, change, sendTest } = useAlertSwitch(here, {
+    turnedOn: S.deviceTurnedOn,
+    turnedOff: S.deviceTurnedOff,
+    testSent: W.test.sent,
+    sampleTitle: W.test.sampleTitle,
+    sampleBody: W.test.sampleBody,
+  });
 
   const installed = guide === 'installed';
   const on = here.on;
-
-  async function change(next: boolean) {
-    setBusy(true);
-    setFailed(false);
-    try {
-      if (next) {
-        const made = await subscribeDevice(here.key.data?.key ?? null);
-        if (!made.ok) return;
-        here.setEndpoint(made.endpoint === SAMPLE_DEVICE ? null : made.endpoint);
-        await save.mutateAsync({
-          on: true,
-          endpoint: made.endpoint,
-          subscription: made.subscription,
-        });
-        notify({ title: S.deviceTurnedOn, tone: 'success' });
-      } else {
-        const had = here.sampleData
-          ? SAMPLE_DEVICE
-          : ((await unsubscribeDevice()) ?? here.endpoint);
-        if (had) await save.mutateAsync({ on: false, endpoint: had });
-        setTested(false);
-        notify({ title: S.deviceTurnedOff, tone: 'success' });
-      }
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendTest() {
-    const device = here.device;
-    if (!device) return;
-    try {
-      await test.mutateAsync(device);
-      if (here.sampleData) await showSampleAlert(W.test.sampleTitle, W.test.sampleBody);
-      setTested(true);
-      notify({ title: W.test.sent, tone: 'success' });
-    } catch (err) {
-      notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
-    }
-  }
 
   const switchLine =
     here.state === 'needs_install'
@@ -158,7 +109,7 @@ export function DeviceAlertsCard() {
           // to choose Allow).
           onCheckedChange={(next) => void change(next)}
         />
-        {here.state === 'denied' ? <DeniedSteps guide={denied} /> : null}
+        {here.state === 'denied' ? <DeniedSteps /> : null}
       </div>
     ),
   });
@@ -173,11 +124,11 @@ export function DeviceAlertsCard() {
         <Button
           variant={on ? 'default' : 'outline'}
           className="h-11 gap-2 self-start px-5"
-          disabled={!on || test.isPending}
+          disabled={!on || testing}
           onClick={() => void sendTest()}
         >
           <SendIcon aria-hidden="true" />
-          {test.isPending ? W.test.busy : W.test.action}
+          {testing ? W.test.busy : W.test.action}
         </Button>
         {tested ? <p className="text-sm text-muted-foreground">{W.test.sentHelp}</p> : null}
       </div>
@@ -257,26 +208,5 @@ export function DeviceAlertsCard() {
         </SettingsCard>
       )}
     </>
-  );
-}
-
-/** After Don't Allow (T149, T153): the steps for this device; the page checks again when the owner returns. */
-function DeniedSteps({ guide }: { guide: DeniedGuide }) {
-  const steps =
-    guide === 'iphone'
-      ? W.denied.iphone
-      : guide === 'android'
-        ? W.denied.android
-        : W.denied.computer;
-  return (
-    <div role="status" className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm">
-      <p className="font-medium">{W.denied.title}</p>
-      <ol className="flex list-decimal flex-col gap-1 pl-5">
-        {steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      {guide === 'iphone' ? <p className="text-muted-foreground">{W.denied.iphoneElse}</p> : null}
-    </div>
   );
 }

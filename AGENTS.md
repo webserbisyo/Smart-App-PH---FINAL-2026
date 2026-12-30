@@ -8,18 +8,18 @@ The docs map is `docs/README.md` (which doc answers what; `docs/archive/` is his
 
 ## Now
 
-Where we are (2026-12-14): every MVP A screen is built, and every area reads the NestJS API when the build says so (`API_AREAS` in `packages/data/src/api-areas.ts`: owner login, settings, editor, catalog, orders, members, news, Home, Team, Super Admin, storefront, customer login); preview and demo builds stay on sample data. The database has 79 tables in `supabase/migrations` (`docs/blueprints/database.md`, decision T96). Launch phases 1 to 9 are built (T116 to T118); the pre-launch audit and its fixes are in `docs/audits/` (T132). By-hand launch steps: `docs/launch.md` (Parts A to F done on staging; Part G, going live, in progress). The README's Launch MVP A list is checked against the code (T164).
+Where we are (2026-12-14): every MVP A screen is built, and every area reads the NestJS API when the build says so (`API_AREAS` in `packages/data/src/api-areas.ts`: owner login, settings, editor, catalog, orders, members, news, Home, Team, Super Admin, storefront, customer login); preview and demo builds stay on sample data. The database has 84 tables in `supabase/migrations` (`docs/blueprints/database.md`, decision T96). Launch phases 1 to 9 are built (T116 to T118); the pre-launch audit and its fixes are in `docs/audits/` (T132). By-hand launch steps: `docs/launch.md` (Parts A to F done on staging; Part G, going live, in progress). The README's Launch MVP A list is checked against the code (T164).
 
 ## Shape
 
 - pnpm + Turborepo, Node 24, TypeScript strict. Packages `@smartapp/*`.
-- `apps/storefront` Next.js (App Router) · `apps/dashboard` Vite + React + TanStack Router/Query · `apps/api` NestJS.
+- `apps/storefront` Next.js (App Router) · `apps/landing` Next.js, the landing page only (T214) · `apps/dashboard` Vite + React + TanStack Router/Query · `apps/api` NestJS.
 - `packages/core` Zod schemas, types, money, words, error codes, demo fixtures (no React, no Supabase) · `packages/ui` tokens, the one `globals.css` and installed components · `packages/data` API client (calls NestJS only), mock adapters, Query hooks.
 - `supabase/migrations` SQL only.
 
 ## Commands
 
-`pnpm install` · `pnpm dev` (storefront :3000, dashboard :5173, api :4000) · `pnpm check` (typecheck, lint, test) · `pnpm format` · `pnpm build` · `pnpm db:push` (only the founder runs it) · `pnpm db:types` · `pnpm --filter @smartapp/api seed:demo`. No Nest CLI (its generators need a newer Node 24 than 24.14).
+`pnpm install` · `pnpm dev` (storefront :3000, landing :3001, dashboard :5173, api :4000) · `pnpm check` (typecheck, lint, test) · `pnpm format` · `pnpm build` · `pnpm db:push` (only the founder runs it) · `pnpm db:types` · `pnpm --filter @smartapp/api seed:demo`. No Nest CLI (its generators need a newer Node 24 than 24.14).
 
 ## Hard rules
 

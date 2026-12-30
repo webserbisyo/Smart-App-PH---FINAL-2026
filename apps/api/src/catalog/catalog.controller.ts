@@ -24,11 +24,13 @@ import {
   type BulkItemsResult,
   type Category,
   type CategoryDraft,
+  type DeletedSet,
   type ItemDraft,
   type OptionGroupDraft,
   type OwnerItem,
   type OwnerOptionGroup,
   type OwnerVariantTemplate,
+  type PutBackResult,
   type RemoveVariantTemplateResult,
   type SaveVariantTemplateInput,
   type SaveVariantTemplateResult,
@@ -38,6 +40,7 @@ import { z } from 'zod';
 import { Can } from '../auth/decorators.js';
 import { CatalogReader } from './catalog-reader.js';
 import { CatalogService } from './catalog.service.js';
+import { DeletedSets } from './deleted-sets.service.js';
 
 const StatusInputSchema = z.object({ status: ItemStatusEnum });
 const SoldOutInputSchema = z.object({
@@ -56,6 +59,7 @@ export class CatalogController {
   constructor(
     @Inject(CatalogReader) private readonly reader: CatalogReader,
     @Inject(CatalogService) private readonly catalog: CatalogService,
+    @Inject(DeletedSets) private readonly deleted: DeletedSets,
   ) {}
 
   @Get('categories')
@@ -200,6 +204,19 @@ export class CatalogController {
   @Can('menu:manage')
   removeVariantTemplate(@Param('id') id: string): Promise<RemoveVariantTemplateResult> {
     return this.catalog.removeVariantTemplate(id);
+  }
+
+  @Get('deleted-sets')
+  @Can('menu:view')
+  listDeletedSets(): Promise<DeletedSet[]> {
+    return this.deleted.list();
+  }
+
+  @Post('deleted-sets/:id/put-back')
+  @Can('menu:manage')
+  @HttpCode(200)
+  putBackSet(@Param('id') id: string): Promise<PutBackResult> {
+    return this.deleted.putBack(id);
   }
 
   @Put('sort')

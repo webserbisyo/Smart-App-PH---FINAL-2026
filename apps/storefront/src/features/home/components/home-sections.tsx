@@ -76,12 +76,7 @@ export function HomeSections({
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-          {visibility.rewards
-            ? wrap(
-                'rewards',
-                <HomeStampCard slug={storefront.slug} stampCard={storefront.stampCard} />,
-              )
-            : null}
+          {visibility.rewards ? wrap('rewards', <HomeStampCard slug={storefront.slug} />) : null}
           {emptyMenu ? (
             <MenuCatalogEmpty catalogName={vocab(storefront.info.kind).catalog} />
           ) : (

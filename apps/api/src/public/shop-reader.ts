@@ -6,11 +6,13 @@ import {
   StorefrontContentSchema,
   type PublicShop,
   type PublicStampCard,
+  manilaDate,
   planStatus,
-  withPrizePhoto,
+  withPrizePhotos,
   savedMessenger,
+  type PointPrize,
 } from '@smartapp/core';
-import { and, asc, count, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNull, or, sql } from 'drizzle-orm';
 import { CatalogReader } from '../catalog/catalog-reader.js';
 import { ApiFailure } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
@@ -22,9 +24,11 @@ import {
   openingHours,
   paymentAccounts,
   shopSettings,
+  pointPrizes,
   stampCards,
   storefrontContent,
   tenants,
+  vouchers,
 } from '../db/generated/schema.js';
 import { MediaService } from '../media/media.service.js';
 import { downpaymentOf } from './downpayment-columns.js';
@@ -271,11 +275,29 @@ export class ShopReader {
         },
         // A free-item prize with no prize photo shows the item's photo (T143). Customers' read only: the
         // owner's card settings keep their own choice.
-        stampCard: withPrizePhoto(await this.stampCard(), catalog.items),
+        stampCard: withPrizePhotos(await this.stampCard(), catalog.items),
         membersCount: joined?.n ?? 0,
+        vouchers: await this.hasVoucher(shopId),
       },
       catalog,
     });
+  }
+
+  /** Whether a voucher is on today (T241). One that is all used still has its place: checkout says so. */
+  private async hasVoucher(shopId: string): Promise<boolean> {
+    const [row] = await this.db.tx
+      .select({ id: vouchers.id })
+      .from(vouchers)
+      .where(
+        and(
+          eq(vouchers.tenantId, shopId),
+          isNull(vouchers.removedAt),
+          isNull(vouchers.offAt),
+          or(isNull(vouchers.lastDay), gte(vouchers.lastDay, manilaDate(new Date()))),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   /** The public stamp card: the shop's saved card, or Off until the owner sets it up. */
@@ -285,6 +307,7 @@ export class ShopReader {
       .from(stampCards)
       .where(eq(stampCards.tenantId, this.db.shopId));
     if (!card) return OFF_CARD;
+    const prizes = card.unit === 'point' ? await this.pointPrizes() : [];
     return {
       status: card.status === 'on' || card.status === 'paused' ? card.status : 'off',
       rule: {
@@ -312,7 +335,30 @@ export class ShopReader {
         quantityLeft: card.quantityLeft,
         onePerCustomer: card.onePerCustomer,
       },
+      points:
+        prizes.length > 0
+          ? { pesosPerPoint: card.pesosPerPoint ?? 1, perStamp: card.pointsPerStamp, prizes }
+          : null,
     };
+  }
+
+  /** The prizes of a points shop (T240), lowest points first. */
+  private async pointPrizes(): Promise<PointPrize[]> {
+    const rows = await this.db.tx
+      .select()
+      .from(pointPrizes)
+      .where(and(eq(pointPrizes.tenantId, this.db.shopId), isNull(pointPrizes.offAt)))
+      .orderBy(pointPrizes.points);
+    return rows.map((p) => ({
+      id: p.id,
+      points: p.points,
+      kind: p.kind === 'free_item' ? 'free_item' : 'discount',
+      amount: p.amount,
+      itemId: p.itemId,
+      variantId: p.variantId,
+      title: p.title,
+      image: null,
+    }));
   }
 
   /**

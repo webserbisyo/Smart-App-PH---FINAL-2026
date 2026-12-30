@@ -27,7 +27,7 @@ import {
   WeekdaySchema,
 } from './enums.js';
 import { CatalogSchema } from './catalog.js';
-import { RewardSchema, StampRuleSchema } from './loyalty.js';
+import { PointsCardSchema, RewardSchema, StampRuleSchema } from './loyalty.js';
 
 // The maxima mirror the shop_settings CHECKs (X3), so a long value is a field error, not a database error.
 export const ShopContactSchema = z.object({
@@ -249,6 +249,9 @@ export const PublicStampCardSchema = z.object({
   status: StampCardStatusEnum,
   rule: StampRuleSchema,
   reward: RewardSchema,
+  // Set when the shop gives points (T240). The rule and reward above then wait for the day it goes back to stamps:
+  // read what a member is after with `goalOf`, never straight from the rule.
+  points: PointsCardSchema.nullish(),
 });
 export type PublicStampCard = z.infer<typeof PublicStampCardSchema>;
 
@@ -287,6 +290,8 @@ export const StorefrontSchema = z.object({
   delivery: DeliverySettingsSchema,
   stampCard: PublicStampCardSchema,
   membersCount: z.number().int().min(0),
+  // A voucher is on (T241), so checkout has a place for a code.
+  vouchers: z.boolean().default(false),
 });
 export type Storefront = z.infer<typeof StorefrontSchema>;
 

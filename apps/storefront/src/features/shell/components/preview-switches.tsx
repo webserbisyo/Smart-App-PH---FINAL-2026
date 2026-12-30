@@ -27,6 +27,7 @@ const CUSTOMERS = [
   'member-ready',
   'member-pending',
   'member-capped',
+  'member-points',
 ] as const satisfies readonly (keyof typeof previewWords.customers)[];
 
 const CLOCKS = {

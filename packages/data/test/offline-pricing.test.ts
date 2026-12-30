@@ -3,16 +3,26 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalJson,
   deviceLabelAt,
+  discountOff,
+  discountSum,
   linePrice,
   offlineBackoffMs,
   offlineSaleLabel,
   offlineTotals,
   quote,
   offlineDeviceAlarm,
+  type DiscountInput,
 } from '@smartapp/core';
 import { buildOfflineSale, uploadBody } from '../src/offline';
 import { DEVICE, key, nodeHasher, packFor, shopAndLines, walkIn } from './offline-helpers';
 import { mnl } from './helpers';
+
+const CARDS: DiscountInput = {
+  kind: 'cards',
+  people: 2,
+  cards: [{ kind: 'senior', idNo: '1234-5678', name: 'Lola Remy' }],
+};
+const PESOS = { kind: 'pesos', amount: 2_000, why: 'suki', askId: null } as const;
 
 const OPEN = new Date(mnl('2026-10-26 12:00'));
 
@@ -41,6 +51,23 @@ describe('offline pricing (U10)', () => {
       expect(offline.totals.subtotal).toBe(q.subtotal);
       expect(offline.totals.total).toBe(q.subtotal);
       expect(offline.totals.discount).toBe(0);
+    });
+
+    it(`${slug}: a discount at the counter comes off as it does online (T248)`, async () => {
+      const { shop, lines } = await shopAndLines(slug, OPEN);
+      const pack = packFor(shop, OPEN);
+      const plain = offlineTotals(lines, pack.prices);
+      if (!plain.ok) throw new Error('no price');
+      const cost = plain.totals.subtotal;
+      for (const discount of [CARDS, PESOS]) {
+        const priced = offlineTotals(lines, pack.prices, discount);
+        if (!priced.ok) throw new Error('no price');
+        const off = discountOff(discountSum(discount), cost);
+        expect(off).toBeGreaterThan(0);
+        expect(priced.totals).toEqual({ subtotal: cost, discount: off, total: cost - off });
+      }
+      const all = offlineTotals(lines, pack.prices, { ...PESOS, amount: cost + 1 });
+      expect(all.ok && all.totals.total).toBe(0);
     });
 
     it(`${slug}: every size with every add-on of its groups prices like unitPrice`, async () => {
@@ -127,6 +154,15 @@ describe('what an offline sale may be (decisions 1A, 2A, 9A)', () => {
       ok: false,
       problem: 'prize',
     });
+    // A discount is part of Pro, and one with a yes can't wait for it here (T248).
+    const refused = { ok: false, problem: 'discount' };
+    expect((await build({ ...walkIn(lines), discount: CARDS })).ok).toBe(true);
+    expect(await build({ ...walkIn(lines), discount: CARDS }, { ...pack, pro: false })).toEqual(
+      refused,
+    );
+    expect(await build({ ...walkIn(lines), discount: { ...PESOS, askId: key() } })).toEqual(
+      refused,
+    );
     expect(await build(walkIn(lines), { ...pack, caps: { saleMax: 1, hourMax: 60 } })).toEqual({
       ok: false,
       problem: 'over_sale_cap',

@@ -16,6 +16,7 @@ import { pinoHttpOptions } from './common/logging.js';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { createStandardSchemaValidationPipe } from './common/pipes/validation.pipe.js';
 import { DbModule } from './db/db.module.js';
+import { VouchersModule } from './vouchers/vouchers.module.js';
 import { DrawersModule } from './drawers/drawers.module.js';
 import { StockModule } from './stock/stock.module.js';
 import { SalesModule } from './sales/sales.module.js';
@@ -78,6 +79,7 @@ import { TeamModule } from './team/team.module.js';
     OrdersModule,
     AsksModule,
     DrawersModule,
+    VouchersModule,
     StockModule,
     SalesModule,
     BoardModule,

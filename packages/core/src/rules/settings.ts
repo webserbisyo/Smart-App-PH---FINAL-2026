@@ -3,13 +3,8 @@
 // the screens, the mock and later NestJS.
 import type { DistanceRow, OpeningRange } from '../schemas/storefront.js';
 import type { OwnerAvatar, PlanPayment, StoredFile } from '../schemas/settings.js';
-import type {
-  ExportRange,
-  FileRange,
-  FileSort,
-  PlanStatus,
-  StorageLevel,
-} from '../schemas/enums.js';
+import type { PlanStatus } from '../schemas/enums.js';
+import type { ExportRange, FileRange, FileSort, StorageLevel } from '../schemas/owner-enums.js';
 import { OWNER_FACES_PER_STYLE } from './avatar.js';
 import { addDays, clockMinutes, manilaDate } from './time.js';
 

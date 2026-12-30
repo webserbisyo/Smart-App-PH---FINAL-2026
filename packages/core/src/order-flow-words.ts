@@ -7,6 +7,8 @@ export const orderFlowWords = {
   soldOutBack: (when: string) => `Sold out today · back ${when}`,
   // A picked add-on sold out (an older basket line): the button jumps to its group.
   changeSoldOutPick: (group: string) => `Sold out · change ${group.toLowerCase()}`,
+  // The button at checkout while a voucher does not work on this order (T241).
+  checkVoucher: 'Check your voucher',
   // Edit in the basket.
   edit: 'Edit',
   editItem: (name: string) => `Edit ${name}`,

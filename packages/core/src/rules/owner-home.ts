@@ -1,21 +1,24 @@
 // Owner Home rules H1 to H14 (decisions T69 to T71). Pure functions of orders, the stamp history and the
 // menu, so the mock and the API (phase 4) work every number out the same way. Nothing here is stored.
 import type {
-  HomeNeedKind,
   ItemStatus,
   OrderStatus,
   OrderType,
   PaceVerdict,
   PaymentMethod,
   PaymentStatus,
+  PhBank,
+} from '../schemas/enums.js';
+import type {
+  HomeNeedKind,
   SetupStep,
   HomeRange,
   HomePeriod,
   HomePayState,
   HomePlaceKind,
-  PhBank,
-} from '../schemas/enums.js';
-import { HOME_BUYERS, HOME_NEED_KINDS, ORDER_TYPES, PAYMENT_METHODS } from '../schemas/enums.js';
+} from '../schemas/owner-enums.js';
+import { ORDER_TYPES, PAYMENT_METHODS } from '../schemas/enums.js';
+import { HOME_BUYERS, HOME_NEED_KINDS } from '../schemas/owner-enums.js';
 import type {
   HomeBestSeller,
   HomeBookingDay,

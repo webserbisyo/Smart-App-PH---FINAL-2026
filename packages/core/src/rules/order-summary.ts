@@ -1,6 +1,7 @@
 // The full order summary as plain text (T154): one source for Copy order details, Continue in Messenger
 // and the owner's Messenger button, so all three say the same thing. Never the customer's address or
 // phone (privacy wall): the shop already has them, and the text can be pasted anywhere.
+import { freeDeliveryLabel } from '../customer-money-words.js';
 import { orderSummaryWords as W, slipStateWords as S } from '../order-summary-words.js';
 
 export { receiptChatWords, receiptContactWords, slipStateWords } from '../order-summary-words.js';
@@ -58,6 +59,7 @@ export type OrderSummaryInput = Pick<
   | 'pickupCode'
   | 'rewardTitle'
   | 'discountLabel'
+  | 'voucher'
   | 'note'
 >;
 
@@ -158,9 +160,11 @@ export function orderSummaryText(input: {
   });
   if (hidden > 0) items.push(W.more(hidden));
 
+  const free = freeDeliveryLabel(order.voucher);
   const money = [
     t.deliveryFee > 0 || t.discount > 0 ? W.subtotal(formatPeso(t.subtotal)) : null,
     t.deliveryFee > 0 ? W.deliveryFee(formatPeso(t.deliveryFee)) : null,
+    free ? W.part(free, formatPeso(0)) : null,
     t.discount > 0 ? W.discount(formatPeso(t.discount), order.discountLabel) : null,
     order.rewardTitle ? W.reward(order.rewardTitle) : null,
     W.total(formatPeso(t.total)),

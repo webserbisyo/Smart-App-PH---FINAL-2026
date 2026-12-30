@@ -1,25 +1,44 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { imageSources, words, type PublicStampCard } from '@smartapp/core';
+import { imageSources, words } from '@smartapp/core';
 import { useMyAccount } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { ClientOnly } from '@smartapp/ui/components/client-only';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { StampCard } from '@smartapp/ui/compositions/stamp-card';
+import { useShop } from '../../shell/components/shop-context';
+
+// Only a shop with points shows it (T240, JS budget).
+const ShopPointsCard = dynamic(
+  () => import('../../rewards/components/shop-points-card').then((m) => m.ShopPointsCard),
+  { ssr: false, loading: () => <HomeStampCardSkeleton /> },
+);
 
 export interface HomeStampCardProps {
   slug: string;
-  stampCard: PublicStampCard;
 }
 
 const W = words.storefrontShell.home.stampCard;
 
 // Guests see the real grid and Join; members their progress; a ready prize shines with Claim.
-function HomeStampCardContent({ slug, stampCard }: HomeStampCardProps) {
+function HomeStampCardContent({ slug }: HomeStampCardProps) {
+  // The fresh card, not the copy the server drew: an owner who just changed over sees it at once.
+  const { stampCard } = useShop().shop.storefront;
   const account = useMyAccount(slug).data;
   const { status, rule, reward } = stampCard;
   if (status === 'off') return null;
+  if (stampCard.points)
+    return (
+      <ShopPointsCard
+        slug={slug}
+        card={stampCard}
+        points={stampCard.points}
+        member={account ?? null}
+        place="home"
+      />
+    );
 
   const needed = rule.stampsNeeded;
   const stamped = Math.min(account?.balance ?? 0, needed);

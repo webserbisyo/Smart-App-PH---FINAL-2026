@@ -6,9 +6,13 @@ import {
   ManualReasonEnum,
   MemberAccountSchema,
   memberQrUrl,
+  goalOf,
+  LoyaltyUnitEnum,
   ordersEarning,
   OwnerAvatarSchema,
+  pointsFor,
   RewardClaimSchema,
+  unitOf,
   ClaimStatusEnum,
   type MemberAccount,
   type PublicStampCard,
@@ -108,12 +112,13 @@ export class MemberAccounts {
       id: string;
       kind: string;
       delta: number;
+      unit: string;
       reason_category: string | null;
       undoes_id: string | null;
       order_no: number | null;
       created_at: string;
     }>(sql`
-      select e.id, e.kind, e.delta, e.reason_category, e.undoes_id, o.order_no, e.created_at
+      select e.id, e.kind, e.delta, e.unit, e.reason_category, e.undoes_id, o.order_no, e.created_at
       from public.stamp_entries e
       left join public.orders o on o.tenant_id = e.tenant_id and o.id = e.order_id
       where e.tenant_id = ${shopId} and e.member_id = ${member.id}
@@ -124,14 +129,19 @@ export class MemberAccounts {
     const open =
       card.status === 'on'
         ? (
-            await this.db.tx.execute<{ order_no: number; placed_at: string; due_at: string }>(sql`
-            select o.order_no, o.placed_at, o.due_at from public.orders o
+            await this.db.tx.execute<{
+              order_no: number;
+              placed_at: string;
+              due_at: string;
+              paid: number;
+            }>(sql`
+            select o.order_no, o.placed_at, o.due_at, o.subtotal - o.discount as paid from public.orders o
             where o.tenant_id = ${shopId} and o.member_id = ${member.id}
               and o.status in (${sql.join(
                 OPEN.map((s) => sql`${s}`),
                 sql`, `,
               )})
-              and o.subtotal >= ${card.rule.minOrderTotal}
+              and o.subtotal >= ${card.points ? 0 : card.rule.minOrderTotal}
               and not exists (
                 select 1 from public.stamp_entries e
                 where e.tenant_id = o.tenant_id and e.order_id = o.id and e.kind = 'earned')
@@ -140,13 +150,17 @@ export class MemberAccounts {
         : [];
 
     // Only the ones the card's limit still lets through ("1 a day"), so the card never promises more (T199).
+    // Points have no limit: each order brings its own.
     const pending = ordersEarning(
-      card.rule,
-      open.map((o) => ({
-        orderNo: Number(o.order_no),
-        placedAt: iso(o.placed_at),
-        dueAt: iso(o.due_at),
-      })),
+      card.points ? { maxEarned: null, period: null } : card.rule,
+      open
+        .map((o) => ({
+          orderNo: Number(o.order_no),
+          placedAt: iso(o.placed_at),
+          dueAt: iso(o.due_at),
+          earns: card.points ? pointsFor(card.points, Number(o.paid)) : 1,
+        }))
+        .filter((o) => o.earns > 0),
       entries.rows.filter((e) => e.kind === 'earned').map((e) => iso(e.created_at)),
       new Date(),
     );
@@ -157,13 +171,15 @@ export class MemberAccounts {
         .map((e) => ({
           kind: LedgerKindEnum.parse(e.kind),
           delta: Number(e.delta),
+          unit: LoyaltyUnitEnum.parse(e.unit),
           reasonCategory: e.reason_category ? ManualReasonEnum.parse(e.reason_category) : null,
           orderNo: e.order_no === null ? null : Number(e.order_no),
           at: iso(e.created_at),
         })),
       ...pending.map((o) => ({
         kind: 'pending' as const,
-        delta: 1,
+        delta: o.earns,
+        unit: unitOf(card),
         reasonCategory: null,
         orderNo: o.orderNo,
         at: o.placedAt,
@@ -176,8 +192,8 @@ export class MemberAccounts {
       phone: member.phone ?? '',
       email: member.email,
       balance: Math.max(0, balance),
-      pendingStamps: pending.length,
-      rewardReady: card.status !== 'off' && balance >= card.rule.stampsNeeded,
+      pendingStamps: pending.reduce((sum, o) => sum + o.earns, 0),
+      rewardReady: card.status !== 'off' && balance >= goalOf(card),
       memberCode: member.memberCode,
       joinedAt: iso(member.joinedAt),
       history,

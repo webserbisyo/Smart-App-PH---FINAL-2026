@@ -1,7 +1,8 @@
 // Every storefront route the smoke test opens. Later tasks add their pages here (T04 decision T30).
 // `prod` runs against `next start` after the build; `dev` against `next dev`, for what a production
 // build never has: the test shops (decision N28) and the ?mock= scenarios (decision T26).
-export type SmokeServer = 'prod' | 'dev';
+// `landing` is the landing page's own app (T214), also after its build.
+export type SmokeServer = 'prod' | 'dev' | 'landing';
 
 export interface SmokeRoute {
   name: string;
@@ -11,9 +12,10 @@ export interface SmokeRoute {
   notFound?: boolean;
 }
 
-export const PORTS: Record<SmokeServer, number> = { prod: 3000, dev: 3100 };
+export const PORTS: Record<SmokeServer, number> = { prod: 3000, dev: 3100, landing: 3300 };
 
 export const ROUTES: readonly SmokeRoute[] = [
+  { name: 'landing page', path: '/', server: 'landing' },
   { name: 'platform page', path: '/', server: 'prod' },
   { name: 'sample shops', path: '/samples', server: 'prod' },
   { name: 'starter plan', path: '/plans', server: 'prod' },

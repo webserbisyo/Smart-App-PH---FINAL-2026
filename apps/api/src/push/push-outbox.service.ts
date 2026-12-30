@@ -39,6 +39,17 @@ type PushKind =
   | 'reward_ready'
   | 'money_back';
 
+// A device the owner turned on with their email login.
+const ownerOn = sql`exists (
+  select 1 from public.tenant_members m where m.tenant_id = s.tenant_id and m.user_id = s.user_id)`;
+
+// Everyone who may answer: a manager's own phone too, as long as it is theirs and they still have the job (T246).
+const answersOn = sql`(${ownerOn} or exists (
+  select 1 from public.shop_devices d
+  join public.staff p on p.tenant_id = d.tenant_id and p.id = d.staff_id
+  where d.tenant_id = s.tenant_id and d.id = s.device_id and d.kind = 'own' and d.revoked_at is null
+    and p.off_at is null and p.role in ('owner', 'manager')))`;
+
 const IdsSchema = z.array(z.object({ id: z.string() }));
 
 /**
@@ -110,7 +121,7 @@ export class PushOutbox {
     await this.toCustomer(order, body, `money:${about}`, undefined, 'money_back', about);
   }
 
-  /** "Ana asks: give back 350 pesos?" to every device the owner turned on (T230); how many it went to. */
+  /** "Ana asks: give back 350 pesos?" to every device the owner turned on (T230), and the managers' own phones (T246). */
   async ask(
     order: PushOrder | null,
     words: { title: string; body: string },
@@ -160,8 +171,7 @@ export class PushOutbox {
       select s.tenant_id, s.id, ${kind}, ${JSON.stringify(payload)}::jsonb, ${key}, null, ${ttl}, 'high',
         now() + make_interval(secs => ${heldMs / 1000})
       from public.push_subscriptions s
-      join public.tenant_members m on m.tenant_id = s.tenant_id and m.user_id = s.user_id
-      where s.tenant_id = ${this.db.shopId} and s.user_id is not null
+      where s.tenant_id = ${this.db.shopId}::uuid and ${kind === 'owner_ask' ? answersOn : ownerOn}
       on conflict (tenant_id, subscription_id, dedupe_key) do nothing
       returning id`);
     // A held push is sent by the 30-second outbox sweep once its time comes.

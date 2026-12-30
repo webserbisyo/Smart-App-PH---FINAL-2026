@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LanguagesIcon, MessageCircleMoreIcon, PhoneIcon } from 'lucide-react';
-import { artPath, formatManila, messengerUrl, words, type Storefront } from '@smartapp/core';
+import { artPath, formatManila, messengerUrl, privacyWords, type Storefront } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { InfoList, type InfoRow } from '@smartapp/ui/compositions/info-list';
 
-const W = words.privacy;
+const W = privacyWords;
 // Change with the text (shown as "Last updated", Manila date).
 const UPDATED_AT = '2026-12-30T09:00:00+08:00';
 

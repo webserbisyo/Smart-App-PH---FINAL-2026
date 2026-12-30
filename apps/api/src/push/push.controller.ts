@@ -3,13 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { pushWords } from '@smartapp/core';
 import { z } from 'zod';
-import { ApiFailure } from '../common/api-failure.js';
-import type { CallerUser } from '../auth/caller.js';
-import { Can, CurrentUser, NoTransaction, Public } from '../auth/decorators.js';
+import { ApiFailure, notSignedIn } from '../common/api-failure.js';
+import type { CallerStaff, CallerUser } from '../auth/caller.js';
+import { Can, MaybeStaff, MaybeUser, NoTransaction, Public } from '../auth/decorators.js';
 import { platformOf, PushSubscriptionInputSchema } from './push-endpoints.js';
 import { pushMessage } from './push-messages.js';
 import { PushSender } from './push-sender.js';
-import { PushSubscriptions } from './push-subscriptions.service.js';
+import { PushSubscriptions, type AlertHolder } from './push-subscriptions.service.js';
 
 const OwnerSubscribeSchema = z.object({ subscription: PushSubscriptionInputSchema }).strict();
 type OwnerSubscribe = z.infer<typeof OwnerSubscribeSchema>;
@@ -20,9 +20,17 @@ const TEST_LIMIT = { default: { limit: 3, ttl: 60_000 } };
 // A test alert that can't arrive within a minute is no use as a test.
 const TEST_TTL_SECONDS = 60;
 
+/** A PIN login's alerts belong to the phone, never to whoever's email login is also in the browser. */
+function holderOf(user: CallerUser | null, staff: CallerStaff | null): AlertHolder {
+  if (staff) return { deviceId: staff.deviceId };
+  if (user) return { userId: user.id };
+  throw notSignedIn();
+}
+
 /**
  * Push keys and the owner's own devices (launch phase 5, section 5 and Q2): the public key every browser
- * subscribes with, and "Turn on new-order alerts" in Settings › Notifications.
+ * subscribes with, and "Turn on new-order alerts" in Settings › Notifications. A manager's own phone uses the same
+ * routes for the big-money questions, the only alert it gets (T246).
  */
 @Controller()
 export class PushController {
@@ -49,55 +57,66 @@ export class PushController {
 
   @Post('owner/push')
   @HttpCode(200)
-  @Can('shop:view')
+  @Can('asks:answer')
   async subscribe(
-    @CurrentUser() user: CallerUser,
+    @MaybeUser() user: CallerUser | null,
+    @MaybeStaff() staff: CallerStaff | null,
     @Body({ schema: OwnerSubscribeSchema }) body: OwnerSubscribe,
     @Headers('user-agent') userAgent: string | undefined,
   ): Promise<{ on: boolean }> {
-    await this.subscriptions.save(body.subscription, platformOf(userAgent), user.id);
+    const holder = holderOf(user, staff);
+    if ('deviceId' in holder && !(await this.subscriptions.isOwnPhone(holder.deviceId))) {
+      throw new ApiFailure('not_allowed', 403);
+    }
+    await this.subscriptions.save(body.subscription, platformOf(userAgent), holder);
     return { on: true };
   }
 
   @Post('owner/push/check')
   @HttpCode(200)
-  @Can('shop:view')
+  @Can('asks:answer')
   async check(
-    @CurrentUser() user: CallerUser,
+    @MaybeUser() user: CallerUser | null,
+    @MaybeStaff() staff: CallerStaff | null,
     @Body({ schema: EndpointSchema }) body: EndpointInput,
   ): Promise<{ on: boolean }> {
-    return { on: await this.subscriptions.isOwnerDevice(body.endpoint, user.id) };
+    const device = await this.subscriptions.deviceOf(body.endpoint, holderOf(user, staff));
+    return { on: device !== null };
   }
 
   @Post('owner/push/off')
   @HttpCode(200)
-  @Can('shop:view')
+  @Can('asks:answer')
   async off(
-    @CurrentUser() user: CallerUser,
+    @MaybeUser() user: CallerUser | null,
+    @MaybeStaff() staff: CallerStaff | null,
     @Body({ schema: EndpointSchema }) body: EndpointInput,
   ): Promise<{ on: boolean }> {
-    await this.subscriptions.removeOwnerDevice(body.endpoint, user.id);
+    await this.subscriptions.removeDevice(body.endpoint, holderOf(user, staff));
     return { on: false };
   }
 
   /**
    * Send a test alert (T153): one real push to this device, so the owner sees alerts work before an order
-   * needs one. Only a device this owner turned on in this shop; a phone that dropped its address is removed.
+   * needs one. Only a device this login turned on in this shop; a phone that dropped its address is removed.
    */
   @Post('owner/push/test')
   @HttpCode(200)
-  @Can('shop:view')
+  @Can('asks:answer')
   @Throttle(TEST_LIMIT)
   async test(
-    @CurrentUser() user: CallerUser,
+    @MaybeUser() user: CallerUser | null,
+    @MaybeStaff() staff: CallerStaff | null,
     @Body({ schema: EndpointSchema }) body: EndpointInput,
   ): Promise<{ sent: boolean }> {
-    const device = await this.subscriptions.ownerDevice(body.endpoint, user.id);
+    const holder = holderOf(user, staff);
+    const device = await this.subscriptions.deviceOf(body.endpoint, holder);
     if (!device) throw new ApiFailure('push_not_reached', 409);
     const message = pushMessage({
       title: pushWords.owner.testTitle,
       body: pushWords.owner.testBody,
-      navigate: `${this.dashboardUrl}/settings/notifications`,
+      // A manager has no Settings.
+      navigate: `${this.dashboardUrl}/${staff ? '' : 'settings/notifications'}`,
       tag: 'owner-test',
     });
     const sent = await this.sender.send(device, JSON.stringify(message), {
@@ -105,7 +124,7 @@ export class PushController {
       urgency: 'high',
       topic: null,
     });
-    if (sent === 'gone') await this.subscriptions.removeOwnerDevice(body.endpoint, user.id);
+    if (sent === 'gone') await this.subscriptions.removeDevice(body.endpoint, holder);
     if (sent !== 'sent') throw new ApiFailure('push_not_reached', 409);
     return { sent: true };
   }

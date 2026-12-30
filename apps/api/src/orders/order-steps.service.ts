@@ -33,6 +33,7 @@ import { OrderBook, uuidOrNull } from './order-book.js';
 import { OrderMoney } from './order-money.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 import { OrderReturns } from './order-returns.js';
+import { OrderVouchers, sharedDiscount } from './order-vouchers.js';
 import { StockCounts } from './stock-counts.js';
 
 /**
@@ -53,6 +54,7 @@ export class OrderSteps {
     @Inject(OrderMoney) private readonly money: OrderMoney,
     @Inject(OrderReturns) private readonly returns: OrderReturns,
     @Inject(Actors) private readonly actors: Actors,
+    @Inject(OrderVouchers) private readonly vouchers: OrderVouchers,
     @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
@@ -307,13 +309,13 @@ export class OrderSteps {
     const order = {
       id: view.id,
       discount: view.row.discount,
-      given: view.given?.amount ?? 0,
+      given: sharedDiscount(view),
       lines: view.lines,
     };
     return this.returns.price(order, input.picks, input.amount);
   }
 
-  /** The money, the stamp of an order that came back whole, and the customer hears it. */
+  /** The money, what the order earned (T230, T240), and the customer hears it. */
   async giveForItems(
     view: OrderView,
     back: {
@@ -325,7 +327,7 @@ export class OrderSteps {
     },
   ): Promise<void> {
     await this.money.giveItems(view, back);
-    if (back.whole) await this.ledger.takeBackEarned(view.id);
+    await this.ledger.takeBackEarned(view.id, back.whole);
     await this.push.moneyBack(
       pushOrderOf(view),
       customerMoneyWords.push.givenBack(
@@ -396,6 +398,7 @@ export class OrderSteps {
     if (await this.ledger.giveBackUsed(view.id)) {
       await this.db.tx.execute(sql`select private.give_back_prize()`);
     }
+    await this.vouchers.giveBack(view.id);
     await this.stock.settle(view.id, gone ? { gone } : {});
   }
 
@@ -411,7 +414,12 @@ export class OrderSteps {
   ): Promise<void> {
     const card = await this.shops.stampCard();
     const earned = await this.ledger.earnForOrder(
-      { id: view.id, memberId: view.row.memberId, subtotal: view.row.subtotal },
+      {
+        id: view.id,
+        memberId: view.row.memberId,
+        subtotal: view.row.subtotal,
+        discount: view.row.discount,
+      },
       card,
       offline?.soldAt ?? new Date(),
     );
@@ -420,9 +428,22 @@ export class OrderSteps {
       select push_stamp_added as stamp, push_reward_ready as reward
       from public.shop_settings where tenant_id = ${this.db.shopId}`);
     const wants = settings.rows[0];
-    const goal = card.rule.stampsNeeded;
+    const before = earned.balance - earned.added;
     const no = orderNoText(view.row.orderNo);
-    const ready = earned.balance >= goal && earned.balance - 1 < goal;
+    if (card.points) {
+      // The best prize these points brought within reach, if any.
+      const prize = card.points.prizes.filter((p) => p.points <= earned.balance).at(-1);
+      if (prize && prize.points > before && wants?.reward !== false) {
+        const body = pushWords.status.donePrize(no, prize.title);
+        await this.push.orderDone(pushOrderOf(view), 'reward_ready', body, eventId);
+      } else if (wants?.stamp !== false) {
+        const body = pushWords.status.donePoints(no, earned.added, earned.balance);
+        await this.push.orderDone(pushOrderOf(view), 'stamp_added', body, eventId);
+      }
+      return;
+    }
+    const goal = card.rule.stampsNeeded;
+    const ready = earned.balance >= goal && before < goal;
     if (ready && wants?.reward !== false) {
       const body = pushWords.status.doneReward(no, card.reward.title);
       await this.push.orderDone(pushOrderOf(view), 'reward_ready', body, eventId);
