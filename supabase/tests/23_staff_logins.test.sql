@@ -114,7 +114,7 @@ select throws_ok(pg_temp.device($$'shared', 'Tablet', '5e000000-0000-0000-0000-0
 select throws_ok(pg_temp.device($$'own', null, null, repeat('c', 43), null, null$$), '23514', null, 'an own phone has a person');
 select throws_ok(pg_temp.device($$'own', 'Jen', '5e000000-0000-0000-0000-000000000001', repeat('c', 43), null, null$$), '23514', null, 'and is named after them, not twice');
 select throws_ok(pg_temp.device($$'shared', 'Tablet', null, null, null, null$$), '23514', null, 'a device has a token or a link');
-select throws_ok(pg_temp.device($$'shared', 'Tablet', null, repeat('c', 43), repeat('d', 43), now()$$), '23514', null, 'never both');
+select lives_ok(pg_temp.device($$'shared', 'Tablet', null, repeat('e', 43), repeat('f', 43), now()$$), 'or both, until someone logged in (T242)');
 select throws_ok(pg_temp.device($$'shared', 'Tablet', null, null, repeat('d', 43), null$$), '23514', null, 'a link always ends');
 select throws_ok(pg_temp.device($$'shared', 'Tablet', null, 'the-token-itself', null, null$$), '23514', null, 'only a hash is kept');
 select throws_ok(pg_temp.device($$'own', null, '5e000000-0000-0000-0000-00000000000f', repeat('c', 43), null, null$$), '23503', null, 'the person is of this shop');

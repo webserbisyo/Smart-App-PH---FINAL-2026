@@ -9,20 +9,13 @@ import {
   TabletSmartphoneIcon,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  callName,
-  formatClock,
-  teamWords,
-  type Team,
-  type TeamDevice,
-  type TeamPerson,
-} from '@smartapp/core';
+import { callName, teamWords, type Team, type TeamDevice, type TeamPerson } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { staggerIn } from '@smartapp/ui/lib/stagger';
 import { cn } from 'cn';
 import { PageEmpty } from '@/app/page-state';
 import { StaffFace, staffName } from '@/app/team/staff-face';
-import { sinceText } from '@/app/team/when';
+import { dayInLine, sinceText } from '@/app/team/when';
 
 const W = teamWords.device;
 
@@ -125,7 +118,7 @@ function DevicePicture({ device, on }: { device: TeamDevice; on: TeamPerson | un
 function DeviceLine({ device, on, now }: { device: TeamDevice; on: string | null; now: Date }) {
   const quiet = 'text-sm text-muted-foreground';
   if (device.waitingUntil)
-    return <span className={quiet}>{W.waiting(formatClock(device.waitingUntil))}</span>;
+    return <span className={quiet}>{W.waiting(dayInLine(device.waitingUntil, now))}</span>;
   if (on)
     return (
       <span className="flex items-center gap-1.5 text-sm">

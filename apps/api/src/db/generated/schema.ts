@@ -3447,7 +3447,7 @@ export const shopDevices = pgTable(
     check('shop_devices_link_hash_check', sql`char_length(link_hash) = 43`),
     check(
       'shop_devices_link_or_token',
-      sql`(num_nonnulls(token_hash, link_hash) = 1) AND ((link_hash IS NULL) = (link_expires_at IS NULL))`,
+      sql`(num_nonnulls(token_hash, link_hash) >= 1) AND ((link_hash IS NULL) = (link_expires_at IS NULL))`,
     ),
     check(
       'shop_devices_name_check',

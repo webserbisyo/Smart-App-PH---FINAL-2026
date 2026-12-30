@@ -132,7 +132,7 @@ describe('sample lock screen (T227)', () => {
     expect((await door.login({ staffId: person.id, pin: again.pin })).state).toBe('setup');
   });
 
-  it('a link opens once, and an own phone shows only its person', async () => {
+  it('a link opens until its person logged in, and an own phone shows only them (T242)', async () => {
     const { team, door } = shop();
     const person = (await team.getTeam()).people.find((p) => p.name === 'Rey Cruz');
     if (!person) throw new Error('no Rey');
@@ -140,7 +140,18 @@ describe('sample lock screen (T227)', () => {
     expect(link.device).toMatchObject({ name: 'Rey’s phone', waitingUntil: link.until });
     const faces = locked(await door.openLink({ code: link.code }));
     expect(faces.people.map((p) => p.name)).toEqual(['Rey Cruz']);
+    // Opened again, say in Chrome after Messenger: still fine. A second link works too, and shows as one phone.
+    expect((await door.openLink({ code: link.code })).state).toBe('locked');
+    const second = await team.linkDevice({ kind: 'own', staffId: person.id });
+    const phones = () =>
+      team.getTeam().then((t) => t.devices.filter((d) => d.staffId === person.id).map((d) => d.id));
+    expect(await phones()).toEqual([second.device.id]);
+    const { pin } = await team.newPin({ id: person.id });
+    await door.openLink({ code: link.code });
+    await door.login({ staffId: person.id, pin });
+    expect((await door.setPin({ pin: pin === '2580' ? '2468' : '2580' })).state).toBe('in');
     expect(await errorCode(door.openLink({ code: link.code }))).toBe('link_ended');
+    expect(await phones()).toEqual([link.device.id]);
     // Turned off: their phone is nobody's device any more.
     await team.turnOffPerson({ id: person.id });
     expect(await door.door()).toEqual({ state: 'none', unlinked: true });

@@ -250,8 +250,27 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
       staffId: d.staffId,
       usedBy: team.people.find((p) => p.seen?.device === d.id && onNow(p))?.id ?? null,
       lastSeenAt: d.seenAt,
-      waitingUntil: d.link?.until ?? null,
+      waitingUntil: d.seenAt === null ? (d.link?.until ?? null) : null,
     };
+  }
+
+  /** A person's links show as one, the newest (T242). */
+  const newerLink = (team: TeamState, d: Device): boolean =>
+    d.staffId !== null &&
+    team.devices
+      .slice(team.devices.indexOf(d) + 1)
+      .some((l) => l.link && l.staffId === d.staffId && l.link.until > iso());
+
+  function stopLinks(team: TeamState, { id, staffId }: Device): void {
+    if (staffId === null) return;
+    team.devices = team.devices.filter((d) => d.id === id || !d.link || d.staffId !== staffId);
+  }
+
+  /** Someone is in: the link ends, and so do that person's other links (T242). */
+  function settle(team: TeamState, device: Device): void {
+    if (!device.link) return;
+    device.link = null;
+    stopLinks(team, device);
   }
 
   // ---- The owner's side ----
@@ -316,7 +335,8 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
               .map((p) => personView(team, p)),
           ],
           devices: team.devices
-            .filter((d) => d.link === null || d.link.until > iso())
+            .filter((d) => d.link === null || d.seenAt !== null || d.link.until > iso())
+            .filter((d) => !d.link || !newerLink(team, d))
             .sort((a, b) => Number(a.kind === 'own') - Number(b.kind === 'own'))
             .map((d) => deviceView(team, d)),
           limit: team.limit,
@@ -426,10 +446,9 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
           // Says it all, so a link opened in another tab of the sample shop works too.
           link: {
             code: [slug, id, input.kind, what].join('~').slice(0, 120),
-            until: addMinutes(deps.now(), DEVICE_LINK_MINUTES),
+            until: addMinutes(deps.now(), DEVICE_LINK_MINUTES[input.kind]),
           },
         };
-        team.devices = team.devices.filter((d) => !(d.link && d.staffId && d.staffId === staffId));
         team.devices.push(device);
         const view = deviceView(team, device);
         deps.log(slug, { kind: 'device_added', subject: view.name });
@@ -440,6 +459,7 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
         const device = team.devices.find((d) => d.id === id) ?? deps.fail('not_found', 404);
         deps.log(slug, { kind: 'device_off', subject: deviceName(team, device) });
         team.devices = team.devices.filter((d) => d.id !== id);
+        if (device.link) stopLinks(team, device);
         for (const p of team.people)
           if (p.seen?.device === id)
             p.seen = { ...p.seen, at: addMinutes(deps.now(), -ON_NOW_MINUTES) };
@@ -544,6 +564,7 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
         if (device.kind !== 'shared' && device.staffId !== staffId)
           deps.fail('staff_pin_wrong', 401);
         const kind = tryPin(browser.slug, staffId, pin);
+        if (kind === 'own') settle(team, device);
         const who = team.people.find((p) => p.id === staffId) ?? ownerPerson(owner, team);
         setBrowser({
           ...browser,
@@ -561,6 +582,9 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
         if (!holder) deps.fail('not_signed_in', 401);
         needPin(pin, holder.pin);
         holder.pin = { kind: 'own', value: pin, until: null, tries: noTries };
+        const team = teamOf(browser.slug);
+        const device = team.devices.find((d) => d.id === browser.device.id);
+        if (device) settle(team, device);
         keep(browser.slug);
         setBrowser({ ...browser, login: { ...login, kind: 'in' } });
       });
@@ -591,7 +615,6 @@ export function createTeamPeopleMock(deps: TeamPeopleDeps): TeamPeopleMock {
           link: null,
         };
         if (!known) team.devices.push(device);
-        device.link = null;
         device.seenAt = iso();
         keep(slug);
         setBrowser({
