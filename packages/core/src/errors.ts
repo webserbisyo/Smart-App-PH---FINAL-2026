@@ -143,6 +143,9 @@ export const ErrorCode = [
   // The cash drawer (T232)
   'drawer_open',
   'drawer_closed',
+  // Stock counts (T235)
+  'few_left',
+  'count_changed',
 ] as const;
 
 export const ErrorCodeEnum = z.enum(ErrorCode);

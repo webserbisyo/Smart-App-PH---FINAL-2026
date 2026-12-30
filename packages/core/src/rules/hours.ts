@@ -30,7 +30,7 @@ function toDate(value: string | Date): Date {
 
 /** Opening intervals from the Manila day of `now` for the next 8 days, closures skipped, touching ranges merged. */
 export function openingIntervals(
-  sf: HoursInput,
+  sf: Pick<Storefront, 'hours' | 'closures'>,
   now: string | Date,
   days: number = LOOKAHEAD_DAYS,
 ): Interval[] {
@@ -204,12 +204,17 @@ export function isSoldOutToday(
   return toDate(now).getTime() < new Date(variant.soldOutUntil).getTime();
 }
 
+/**
+ * Whether a size can be ordered: what the shop marked by hand, and for a size it counts (T235) whether any are left. The
+ * counter sells past an empty count (rules/stock.ts `withoutCounts`), because a person there sees the shelf.
+ */
 export function variantAvailability(
-  variant: Pick<Variant, 'availability' | 'soldOutUntil'>,
+  variant: Pick<Variant, 'availability' | 'soldOutUntil' | 'left'>,
   now: string | Date,
 ): Availability {
   if (variant.availability === 'sold_out') return 'sold_out';
-  return isSoldOutToday(variant, now) ? 'sold_out_today' : 'available';
+  if (isSoldOutToday(variant, now)) return 'sold_out_today';
+  return variant.left !== undefined && variant.left <= 0 ? 'sold_out' : 'available';
 }
 
 /**

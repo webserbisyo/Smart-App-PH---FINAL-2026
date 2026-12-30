@@ -87,6 +87,19 @@ export const activityWords = {
       starter_pin: (name: string) => `gave ${name} a starter PIN`,
     },
     price_changed: (item: string) => `changed the price of ${item}`,
+    // T235.
+    stock_started: (what: string) => `started counting ${what}`,
+    stock_counted: (what: string) => `counted ${what}`,
+    stock_added: (n: number, item: string) => `added ${n} ${item} to the stock`,
+    stockSizes: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
+    stockOff: (missing: number, extra: number) =>
+      missing > 0 && extra > 0
+        ? `${missing} missing, ${extra} extra`
+        : missing > 0
+          ? `${missing} missing`
+          : extra > 0
+            ? `${extra} extra`
+            : 'All there',
     item_sold_out: (item: string) => `marked ${item} sold out`,
     item_back: (item: string) => `put ${item} back on sale`,
     account_added: 'added a way to pay',

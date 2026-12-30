@@ -17,6 +17,7 @@ import { OrderSteps } from './order-steps.service.js';
 import { OwnerOrdersController } from './owner-orders.controller.js';
 import { OwnerOrdersService } from './owner-orders.service.js';
 import { SaleMoney, SaleTakers } from './sale-rows.js';
+import { StockCounts } from './stock-counts.js';
 
 /**
  * Orders: what every order path shares (the shop as customers see it, the order book, the order views and
@@ -36,6 +37,7 @@ import { SaleMoney, SaleTakers } from './sale-rows.js';
     OpenDrawer,
     OrderDiscounts,
     OrderReturns,
+    StockCounts,
     OrderSteps,
     OwnerOrdersService,
     OrderJobs,
@@ -54,6 +56,7 @@ import { SaleMoney, SaleTakers } from './sale-rows.js';
     OpenDrawer,
     OrderDiscounts,
     OrderReturns,
+    StockCounts,
     OrderSteps,
     OwnerOrdersService,
     MemberAccounts,

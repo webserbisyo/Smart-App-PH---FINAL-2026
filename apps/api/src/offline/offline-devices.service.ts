@@ -12,6 +12,7 @@ import {
   type OfflineHeartbeatInput,
   type OfflinePack,
   type SignedPrice,
+  withoutCounts,
 } from '@smartapp/core';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { ApiFailure, notFound } from '../common/api-failure.js';
@@ -176,7 +177,10 @@ export class OfflineDevicesService {
     await this.mustBeEnabled();
     await this.ownDevice(userId, deviceId);
     const shopId = this.db.shopId;
-    const [shop, planPaused] = [await this.shops.read(), await this.shops.planPaused()];
+    const read = await this.shops.read();
+    // A count from this morning would only be wrong on a phone without internet (T235).
+    const shop = { ...read, catalog: withoutCounts(read.catalog) };
+    const planPaused = await this.shops.planPaused();
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + OFFLINE_MAX_MS);
     const packId = this.signer.packId(issuedAt, expiresAt);

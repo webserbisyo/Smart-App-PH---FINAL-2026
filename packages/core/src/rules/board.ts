@@ -198,12 +198,14 @@ export function boardItem(
     id: v.id,
     label: variantLabel(v) ?? item.name,
     soldOut: variantAvailability(v, now) !== 'available',
+    byCount: v.left !== undefined && v.left <= 0,
   }));
   return {
     id: item.id,
     name: item.name,
     photo: item.photos[0] ?? null,
     soldOut: sizes.every((s) => s.soldOut),
+    byCount: sizes.every((s) => s.byCount),
     sizes: sizes.length > 1 ? sizes : [],
   };
 }

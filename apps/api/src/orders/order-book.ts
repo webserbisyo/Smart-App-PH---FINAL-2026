@@ -22,6 +22,11 @@ import { costNow } from './line-cost.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Items in one order for everybody, so two orders for the same items never wait for each other in a circle. */
+function inOrder(perItem: ReadonlyMap<string, number>): [string, number][] {
+  return [...perItem].sort(([a], [b]) => a.localeCompare(b));
+}
+
 /** An order's receipt link: 24 random URL-safe characters (the column takes 16 to 64). */
 export function newToken(): string {
   return randomBytes(18).toString('base64url');
@@ -54,7 +59,9 @@ export function failOnQuote(q: Quote, slotCode: ErrorCode = 'slot_unavailable'):
         ? 'out_of_stock'
         : code === 'item_missing' || code === 'variant_missing'
           ? 'item_unavailable'
-          : 'invalid_options',
+          : code === 'few_left'
+            ? 'few_left'
+            : 'invalid_options',
       409,
     );
   }
@@ -133,7 +140,7 @@ export class OrderBook {
   ): Promise<void> {
     const perItem = new Map<string, number>();
     for (const l of lines) perItem.set(l.itemId, (perItem.get(l.itemId) ?? 0) + l.qty);
-    for (const [itemId, qty] of perItem) {
+    for (const [itemId, qty] of inOrder(perItem)) {
       if (qty <= 0 || !uuidOrNull(itemId)) continue;
       const result = await this.db.tx.execute<{ ok: boolean }>(
         sql`select private.take_daily_count(${itemId}::uuid, ${day}::date, ${qty}) as ok`,
@@ -155,7 +162,7 @@ export class OrderBook {
     const perItem = new Map<string, number>();
     for (const l of lines) perItem.set(l.itemId, (perItem.get(l.itemId) ?? 0) + l.qty);
     let over = false;
-    for (const [itemId, qty] of perItem) {
+    for (const [itemId, qty] of inOrder(perItem)) {
       if (qty <= 0 || !uuidOrNull(itemId)) continue;
       const result = await this.db.tx.execute<{ ok: boolean }>(
         sql`select private.take_daily_count(${itemId}::uuid, ${day}::date, ${qty}) as ok`,
@@ -172,7 +179,7 @@ export class OrderBook {
   ): Promise<void> {
     const perItem = new Map<string, number>();
     for (const l of lines) perItem.set(l.itemId, (perItem.get(l.itemId) ?? 0) + l.qty);
-    for (const [itemId, qty] of perItem) {
+    for (const [itemId, qty] of inOrder(perItem)) {
       if (qty <= 0 || !uuidOrNull(itemId)) continue;
       await this.db.tx.execute(
         sql`select private.give_back_daily_count(${itemId}::uuid, ${day}::date, ${qty})`,

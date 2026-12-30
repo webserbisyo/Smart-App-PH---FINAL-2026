@@ -17,6 +17,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { createStandardSchemaValidationPipe } from './common/pipes/validation.pipe.js';
 import { DbModule } from './db/db.module.js';
 import { DrawersModule } from './drawers/drawers.module.js';
+import { StockModule } from './stock/stock.module.js';
 import { SalesModule } from './sales/sales.module.js';
 import { EditorModule } from './editor/editor.module.js';
 import { validateEnv, type ApiEnv, type LogLevel } from './env.js';
@@ -77,6 +78,7 @@ import { TeamModule } from './team/team.module.js';
     OrdersModule,
     AsksModule,
     DrawersModule,
+    StockModule,
     SalesModule,
     BoardModule,
     OfflineModule,

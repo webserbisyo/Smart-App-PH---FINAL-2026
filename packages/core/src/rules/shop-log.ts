@@ -72,8 +72,9 @@ const sizes = (item: OwnerItem, now: Date): Sellable[] =>
     id: v.id,
     name: v.values.length > 0 ? `${item.name}, ${v.values.join(', ')}` : item.name,
     price: v.price,
-    // "Sold out today" is over by itself at the next opening: nobody turned it back on.
-    soldOut: variantAvailability(v, now) !== 'available',
+    // "Sold out today" is over by itself at the next opening: nobody turned it back on. A stock count that reached zero
+    // is nobody's mark either (T235).
+    soldOut: variantAvailability({ ...v, left: undefined }, now) !== 'available',
   }));
 
 /** What saving an item changed about its prices and what is sold out. */

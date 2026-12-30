@@ -213,6 +213,22 @@ export const ActivityLineSchema = z.discriminatedUnion('kind', [
     itemId: IdSchema.nullable(),
     subject: z.string().min(1),
   }),
+  // The stock count (T235): what was counted in one go is one line. `subject` is the size when it was only one.
+  z.object({
+    ...line,
+    kind: z.enum(['stock_started', 'stock_counted']),
+    count: z.number().int().min(1),
+    subject: z.string().min(1).nullable(),
+    // Fewer and more on the shelf than there should have been; both 0 for a first count.
+    missing: z.number().int().min(0),
+    extra: z.number().int().min(0),
+  }),
+  z.object({
+    ...line,
+    kind: z.literal('stock_added'),
+    subject: z.string().min(1),
+    qty: z.number().int().min(1),
+  }),
   z.object({
     ...line,
     kind: z.enum(['account_added', 'account_changed', 'account_removed']),

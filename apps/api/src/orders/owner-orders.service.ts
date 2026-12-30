@@ -46,6 +46,7 @@ import {
   type SetDiscountInput,
   type Tick,
   pauseLog,
+  withoutCounts,
 } from '@smartapp/core';
 import {
   and,
@@ -88,6 +89,7 @@ import { OrderMoney } from './order-money.js';
 import { OrderDiscounts } from './order-discounts.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 import { OrderSteps } from './order-steps.service.js';
+import { StockCounts } from './stock-counts.js';
 
 const FINAL = ['completed', 'cancelled', 'expired'];
 // T95: a list reaches back at most 92 days; the Calendar 60 back and 60 ahead.
@@ -171,6 +173,7 @@ export class OwnerOrdersService {
     @Inject(Actors) private readonly actors: Actors,
     @Inject(ShopLog) private readonly log: ShopLog,
     @Inject(OrderDiscounts) private readonly discounts: OrderDiscounts,
+    @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
   // ---- Lists ----------------------------------------------------------------------------------------
@@ -722,6 +725,8 @@ export class OwnerOrdersService {
       await this.steps.completeAtCounter(order.id, placedAt);
       status = 'completed';
     }
+    // Somebody at the counter sees the shelf, so a count never stops them (T235).
+    await this.stock.settle(order.id);
     return { orderId: order.id, orderNo, token: ticket.token, status };
   }
 
@@ -818,6 +823,7 @@ export class OwnerOrdersService {
       'changed',
       orderChangeWords.changedLine(changeSummary(view.receipt.lines, written), formatPeso(q.total)),
     );
+    await this.stock.settle(view.id);
     return this.steps.fresh(view.id);
   }
 
@@ -994,7 +1000,7 @@ export class OwnerOrdersService {
    * The owner's quote: the storefront's prices and line checks, without the customer-only limits (open now,
    * busy, paused, COD limit, minimum order). Booked times keep closed days and hours; full times, daily
    * limits and notice need Allow anyway (P6, Q9). An edit keeps lines already on the order even if they sold
-   * out since, and keeps its prize.
+   * out since, and keeps its prize. A stock count never stops the counter (T235).
    */
   private async ownerQuote(
     shop: PublicShop,
@@ -1005,7 +1011,7 @@ export class OwnerOrdersService {
     const member = await this.memberStamps(body, shop);
     const base = quote(
       // A member's prize can be used on a new order (Q3); an edit keeps the prize it had.
-      { shop, now: new Date(), member },
+      { shop: { ...shop, catalog: withoutCounts(shop.catalog) }, now: new Date(), member },
       {
         type: body.type,
         scheduledAt: null,

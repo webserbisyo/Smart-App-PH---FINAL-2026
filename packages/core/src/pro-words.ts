@@ -112,6 +112,17 @@ export const proWords = {
       where: 'Team, Activity',
       open: 'Open Activity',
     },
+    stock: {
+      name: 'Stock counts',
+      line: 'Know what is running low before it runs out',
+      points: [
+        'You pick which items to count, and every sale takes one off',
+        'It tells you what to buy next, and how many',
+        'At zero, your app stops selling it by itself',
+      ],
+      where: 'Menu, Stock',
+      open: 'Open Stock',
+    },
     receipt: {
       name: 'Receipt editor',
       line: 'Your logo, message and QR on every receipt',

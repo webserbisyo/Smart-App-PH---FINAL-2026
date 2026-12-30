@@ -4008,11 +4008,11 @@ export const stockMoves = pgTable(
     check('stock_moves_by_check', sql`by = ANY (ARRAY['staff'::text, 'support'::text])`),
     check(
       'stock_moves_delta',
-      sql`((kind = 'sold'::text) AND (delta < 0)) OR ((kind = ANY (ARRAY['put_back'::text, 'received'::text, 'corrected'::text])) AND (delta > 0)) OR (kind = 'counted'::text)`,
+      sql`((kind = 'sold'::text) AND (delta < 0)) OR ((kind = ANY (ARRAY['put_back'::text, 'received'::text, 'corrected'::text])) AND (delta > 0)) OR (kind = ANY (ARRAY['started'::text, 'counted'::text]))`,
     ),
     check(
       'stock_moves_kind_check',
-      sql`kind = ANY (ARRAY['sold'::text, 'put_back'::text, 'received'::text, 'counted'::text, 'corrected'::text])`,
+      sql`kind = ANY (ARRAY['sold'::text, 'put_back'::text, 'received'::text, 'started'::text, 'counted'::text, 'corrected'::text])`,
     ),
     check(
       'stock_moves_order',

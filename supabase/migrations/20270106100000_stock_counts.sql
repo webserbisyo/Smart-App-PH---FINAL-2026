@@ -38,7 +38,7 @@ create table public.stock_moves (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references public.tenants (id) on delete cascade,
   variant_id uuid not null,
-  kind text not null check (kind in ('sold', 'put_back', 'received', 'counted', 'corrected')),
+  kind text not null check (kind in ('sold', 'put_back', 'received', 'started', 'counted', 'corrected')),
   delta integer not null,
   available_after integer not null,
   order_id uuid,
@@ -55,9 +55,10 @@ create table public.stock_moves (
     (order_id is null) = (by is not null)
     and (by is not distinct from 'staff') = (staff_id is not null)
   ),
+  -- 'started' is the first count, or the first after nobody counted for a while: a difference there says nothing.
   -- A count that was right already is worth keeping: it says that somebody looked.
   constraint stock_moves_delta check (
-    (kind = 'sold' and delta < 0) or (kind in ('put_back', 'received', 'corrected') and delta > 0) or kind = 'counted'
+    (kind = 'sold' and delta < 0) or (kind in ('put_back', 'received', 'corrected') and delta > 0) or kind in ('started', 'counted')
   )
 );
 create index stock_moves_unit on public.stock_moves (tenant_id, variant_id, at desc);
@@ -80,7 +81,10 @@ grant update (counting, available) on public.stock_units to app_api, app_admin;
 -- (the ticked lines), 'all', or 'none'.
 -- Answers the sizes that are short because of this order. The caller decides: undo everything, or sell them anyway.
 -- p_pro false (the shop went back to Starter): nothing is counted any more, and what this order sells needs a new count.
-create function private.settle_stock(p_order uuid, p_pro boolean, p_gone text default 'none')
+-- p_sold_at: when a sale made without internet left the shelf. A size counted by hand after that moment is skipped, because
+-- that count saw the shelf without it already.
+create function private.settle_stock(
+  p_order uuid, p_pro boolean, p_gone text default 'none', p_sold_at timestamptz default null)
 returns table (variant_id uuid, available integer)
 language plpgsql
 volatile
@@ -138,6 +142,9 @@ begin
   loop
     -- A cancelled order never takes more: a size counted again after it was closed has no moves of it.
     continue when r.need > 0 and not v_open;
+    continue when p_sold_at is not null and exists (
+      select 1 from public.stock_moves c
+      where c.tenant_id = v_tenant and c.variant_id = r.variant_id and c.kind in ('started', 'counted') and c.at > p_sold_at);
     update public.stock_units u set available = u.available - r.need
     where u.tenant_id = v_tenant and u.variant_id = r.variant_id
     returning u.available into v_after;
@@ -173,7 +180,8 @@ $$;
 
 -- "I counted it": p_shelf is what is on the shelf now. p_seen is the shelf number the person was shown (empty for a first
 -- count); when a sale changed it since, nothing is saved and the answer is empty, so they look once more.
-create function private.count_stock(p_variant uuid, p_shelf integer, p_seen integer, p_by text, p_staff uuid)
+-- p_at: one moment for everything that was counted together, so Activity says it in one line.
+create function private.count_stock(p_variant uuid, p_shelf integer, p_seen integer, p_by text, p_staff uuid, p_at timestamptz)
 returns integer
 language plpgsql
 volatile
@@ -225,8 +233,8 @@ begin
     end loop;
   end if;
   v_target := p_shelf - v_held;
-  insert into public.stock_moves (tenant_id, variant_id, kind, delta, available_after, by, staff_id)
-  values (v_tenant, p_variant, 'counted', v_target - v_now, v_target, p_by, p_staff);
+  insert into public.stock_moves (tenant_id, variant_id, kind, delta, available_after, by, staff_id, at)
+  values (v_tenant, p_variant, case when v_counting then 'counted' else 'started' end, v_target - v_now, v_target, p_by, p_staff, p_at);
   update public.stock_units u set available = v_target, counting = true
   where u.tenant_id = v_tenant and u.variant_id = p_variant;
   return v_target;
@@ -300,15 +308,15 @@ as $$
   where u.available <> coalesce(m.total, 0)
 $$;
 
-revoke execute on function private.settle_stock(uuid, boolean, text) from public;
+revoke execute on function private.settle_stock(uuid, boolean, text, timestamptz) from public;
 revoke execute on function private.stock_held(uuid) from public;
-revoke execute on function private.count_stock(uuid, integer, integer, text, uuid) from public;
+revoke execute on function private.count_stock(uuid, integer, integer, text, uuid, timestamptz) from public;
 revoke execute on function private.add_stock(uuid, integer, text, uuid) from public;
 revoke execute on function private.stop_stock(uuid[]) from public;
 revoke execute on function private.stock_differences() from public;
-grant execute on function private.settle_stock(uuid, boolean, text) to app_api, app_admin;
+grant execute on function private.settle_stock(uuid, boolean, text, timestamptz) to app_api, app_admin;
 grant execute on function private.stock_held(uuid) to app_api, app_admin;
-grant execute on function private.count_stock(uuid, integer, integer, text, uuid) to app_api;
+grant execute on function private.count_stock(uuid, integer, integer, text, uuid, timestamptz) to app_api;
 grant execute on function private.add_stock(uuid, integer, text, uuid) to app_api;
 grant execute on function private.stop_stock(uuid[]) to app_api;
 grant execute on function private.stock_differences() to app_admin;

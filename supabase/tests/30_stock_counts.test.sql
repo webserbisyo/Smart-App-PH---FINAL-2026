@@ -2,7 +2,7 @@
 -- size that ran out is told, and another shop sees nothing.
 begin;
 grant usage on schema extensions to app_api, app_admin;
-select plan(52);
+select plan(54);
 
 insert into public.tenants (id, slug, name, kind, stage, price_monthly, asked_at, live_at) values
   ('aaaaaaaa-1111-0000-0000-000000000000', 'kanto-smash', 'Kanto Smash', 'food', 'live', 99900, now(), now()),
@@ -34,7 +34,7 @@ create function pg_temp.left_of(p integer) returns integer language sql as $$ se
 create function pg_temp.taken(p_order integer) returns integer language sql as $$
   select -coalesce(sum(delta), 0)::integer from public.stock_moves where order_id = pg_temp.o(p_order) $$;
 create function pg_temp.counted(p_shelf integer, p_seen integer) returns integer language sql as $$
-  select private.count_stock(pg_temp.v(1), p_shelf, p_seen, 'staff', '5e000000-0000-0000-0000-00000000000a') $$;
+  select private.count_stock(pg_temp.v(1), p_shelf, p_seen, 'staff', '5e000000-0000-0000-0000-00000000000a', clock_timestamp()) $$;
 create function pg_temp.settled(p_order integer, p_pro boolean default true, p_gone text default 'none') returns bigint language sql as $$
   select count(*) from private.settle_stock(pg_temp.o(p_order), p_pro, p_gone) $$;
 
@@ -117,7 +117,7 @@ select is(pg_temp.left_of(1), -7, 'sold anyway, further than there was');
 select is(private.add_stock(pg_temp.v(1), 10, 'staff', '5e000000-0000-0000-0000-00000000000a'), 7, 'ten came to a shelf that was empty, 3 of them promised');
 select is((select delta from public.stock_moves where kind = 'corrected'), 4, 'the shelf was put at empty first');
 select throws_ok($$ select private.add_stock(pg_temp.v(1), 0, 'support', null) $$, '22023', null, 'never nothing');
-select throws_ok($$ select private.count_stock(pg_temp.v(1), -1, 10, 'support', null) $$, '22023', null, 'never less than nothing');
+select throws_ok($$ select private.count_stock(pg_temp.v(1), -1, 10, 'support', null, now()) $$, '22023', null, 'never less than nothing');
 
 -- ---- Not counted for a while -------------------------------------------------------------------
 select private.stop_stock(array[pg_temp.v(1)]);
@@ -129,6 +129,11 @@ select is(pg_temp.taken(8), 3, 'and that order holds its 3 again');
 update public.orders set status = 'cancelled', cancel_reason = 'other' where id = pg_temp.o(8);
 select pg_temp.settled(8);
 select is(pg_temp.left_of(1), 9, 'so cancelling it gives them back');
+select pg_temp.place(9, 2, 'completed');
+select private.settle_stock(pg_temp.o(9), true, 'none', now() - interval '1 hour');
+select is(pg_temp.left_of(1), 9, 'sold without internet before the last count: that count saw the shelf without it');
+select private.settle_stock(pg_temp.o(9), true, 'none', clock_timestamp());
+select is(pg_temp.left_of(1), 7, 'sold after it: these come off now');
 select is(pg_temp.settled(1, false), 0::bigint, 'back to Starter');
 select is((select counting from public.stock_units where variant_id = pg_temp.v(1)), false, 'what it sells is not counted any more');
 
@@ -142,7 +147,7 @@ select throws_ok($$ delete from public.stock_moves $$, '42501', null, 'or delete
 select throws_ok($$ delete from public.stock_units $$, '42501', null, 'and a size keeps its history');
 
 -- ---- The wall ----------------------------------------------------------------------------------
-select throws_ok($$ select private.count_stock(pg_temp.v(2), 5, null, 'support', null) $$, '23503', null, 'a size of another shop');
+select throws_ok($$ select private.count_stock(pg_temp.v(2), 5, null, 'support', null, now()) $$, '23503', null, 'a size of another shop');
 select set_config('app.tenant_id', 'bbbbbbbb-2222-0000-0000-000000000000', true);
 select is((select count(*) from public.stock_units) + (select count(*) from public.stock_moves), 0::bigint, 'another shop sees none of it');
 select is(private.add_stock(pg_temp.v(1), 5, 'support', null), null, 'and adds nothing to it');

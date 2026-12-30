@@ -38,6 +38,7 @@ const SOURCES = [
   'prize',
   'member',
   'log_order',
+  'stock',
   'log_menu',
   'log_account',
   'log_team',
@@ -60,7 +61,7 @@ const GROUPS: Readonly<Record<ActivityGroup, readonly Source[]>> = {
   ],
   orders: ['cancelled', 'photo', 'log_order', 'log_shop'],
   members: ['stamps', 'prize', 'member'],
-  menu: ['log_menu'],
+  menu: ['stock', 'log_menu'],
   team: ['log_team'],
 };
 
@@ -451,6 +452,29 @@ export class ActivityReader {
             join public.orders o on o.tenant_id = l.tenant_id and o.id = l.order_id
             where l.tenant_id = ${shop} and l.action = 'order_changed'`,
         };
+      case 'stock':
+        // What was counted together shares one moment: one line. `before`: missing, `after`: extra, unless it was the first count.
+        return {
+          rows: sql`select (array_agg(m.id order by m.id desc))[1] as id, m.at, ${byStaff('m')},
+              case m.kind when 'received' then 'stock_added' when 'started' then 'stock_started' else 'stock_counted' end as what,
+              null::uuid as ref_id, null::integer as ref_no,
+              case when count(*) = 1 then min(i.name || coalesce(', ' || (
+                select string_agg(x.label, ', ' order by a.position)
+                from public.item_variant_values l
+                join public.item_axis_values x on x.id = l.axis_value_id
+                join public.item_axes a on a.id = x.axis_id
+                where l.variant_id = v.id), '')) end as subject,
+              null::text as method,
+              case when m.kind = 'received' then sum(m.delta) else count(*) end::integer as amount,
+              coalesce(-sum(m.delta) filter (where m.kind = 'counted' and m.delta < 0), 0)::integer as before,
+              coalesce(sum(m.delta) filter (where m.kind = 'counted' and m.delta > 0), 0)::integer as after,
+              ${none('reason', 'note')}, ${NOBODY}
+            from public.stock_moves m
+            join public.item_variants v on v.tenant_id = m.tenant_id and v.id = m.variant_id
+            join public.items i on i.tenant_id = v.tenant_id and i.id = v.item_id
+            where m.tenant_id = ${shop} and m.by is not null and m.kind <> 'corrected'
+            group by m.at, m.kind, m.by, m.staff_id`,
+        };
       case 'log_menu':
       case 'log_account':
       case 'log_team':
@@ -510,6 +534,9 @@ function lineOf(row: Row, people: ReadonlyMap<string, StaffFaceData>): ActivityL
     cause: row.method,
     amount: row.amount,
     count: row.amount,
+    qty: row.amount,
+    missing: row.before,
+    extra: row.after,
     cards: row.source === 'discount' && row.subject !== null ? cardsOf(row.subject) : [],
     again: row.before ?? 0,
     before: row.before,

@@ -371,6 +371,8 @@ export const LINE_PROBLEMS = [
   'variant_missing',
   'sold_out',
   'sold_out_today',
+  // More than the shop has left of a size it counts (T235).
+  'few_left',
   'option_missing',
   'option_sold_out',
   'required_missing',

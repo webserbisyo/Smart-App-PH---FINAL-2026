@@ -47,6 +47,8 @@ const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   ask_ended: 'That question is over. Ask again.',
   drawer_open: 'Somebody opened the drawer already. Look at it again.',
   drawer_closed: 'Somebody closed this drawer already. Look at it again.',
+  few_left: 'There are not that many left. Look at the number again.',
+  count_changed: 'One was sold while you counted. Look at the numbers again.',
   email_login_needed: 'Only the owner can do this, with their email login.',
   export_not_ready: 'Your export is still being made. Try the download again in a minute.',
   cleanup_changed: 'The list changed since you looked. Check the new numbers and try again.',

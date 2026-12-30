@@ -37,6 +37,8 @@ export const PERMISSIONS = [
   'asks:answer',
   // My drawer: count the cash at the start and the end, take cash out or put it in (T232).
   'drawer:work',
+  // Stock: count what is there, and add what came in (T235).
+  'stock:manage',
   // Find or add a member, stamps and prizes at the counter.
   'members:serve',
   // The card's settings, News, a member's details and PIN, removing a member (phase 6, T117).
@@ -72,6 +74,7 @@ const MANAGER = [
   'orders:pause',
   'payments:check',
   'asks:answer',
+  'stock:manage',
   'sales:view',
 ] as const satisfies readonly Permission[];
 

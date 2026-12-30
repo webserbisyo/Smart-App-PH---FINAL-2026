@@ -71,7 +71,16 @@ export const BoardItemSchema = z.object({
   photo: MediaRefSchema.nullable(),
   // Every size is out.
   soldOut: z.boolean(),
-  sizes: z.array(z.object({ id: IdSchema, label: z.string().min(1), soldOut: z.boolean() })),
+  // Out because the stock count says none are left (T235): counting them again brings it back, not this list.
+  byCount: z.boolean(),
+  sizes: z.array(
+    z.object({
+      id: IdSchema,
+      label: z.string().min(1),
+      soldOut: z.boolean(),
+      byCount: z.boolean(),
+    }),
+  ),
 });
 export type BoardItem = z.infer<typeof BoardItemSchema>;
 

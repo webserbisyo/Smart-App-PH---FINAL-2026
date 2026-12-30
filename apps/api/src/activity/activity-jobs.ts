@@ -51,6 +51,23 @@ export class ActivityJobs {
     return { copied, different };
   }
 
+  /** Every stock count must be the sum of its moves (T235). 3:52 AM Manila; a difference is a bug, never the shop's. */
+  @Cron('52 3 * * *', { name: 'stock-counts', timeZone: 'Asia/Manila' })
+  async checkStock(now: Date = new Date()): Promise<{ different: number }> {
+    let different = 0;
+    await this.jobs.runLocked('stock-counts', async () => {
+      const off = await this.db.tx.execute(
+        sql`select count(*) as n from private.stock_differences()`,
+      );
+      different = CountSchema.parse(off.rows)[0]?.n ?? 0;
+    });
+    if (different > 0) {
+      this.logger.error(`${different} stock counts do not match their moves`);
+      await this.alert.send('Stock check', planEmailWords.stockCheck, different, now);
+    }
+    return { different };
+  }
+
   @Cron('55 3 * * *', { name: 'shop-log-old', timeZone: 'Asia/Manila' })
   async removeOldLines(): Promise<void> {
     await this.jobs.runLocked('shop-log-old', async () => {

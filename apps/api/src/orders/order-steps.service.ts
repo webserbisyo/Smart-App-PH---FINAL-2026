@@ -33,6 +33,7 @@ import { OrderBook, uuidOrNull } from './order-book.js';
 import { OrderMoney } from './order-money.js';
 import { OrderReader, type OrderView } from './order-reader.js';
 import { OrderReturns } from './order-returns.js';
+import { StockCounts } from './stock-counts.js';
 
 /**
  * Every step an order takes after it is placed (phases-4-6 section 3): advance, recall, cancel, expire, and
@@ -52,6 +53,7 @@ export class OrderSteps {
     @Inject(OrderMoney) private readonly money: OrderMoney,
     @Inject(OrderReturns) private readonly returns: OrderReturns,
     @Inject(Actors) private readonly actors: Actors,
+    @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
   /** The order, locked until the commit; another shop's id or a bad id is Not found. */
@@ -132,11 +134,13 @@ export class OrderSteps {
    * Cancels an open order with a reason. Everything that was paid goes back as a refund line (a part payment
    * too, T111, and change still owed after an edit, T226), and the order's daily counts are given back.
    * `money` (T230): the yes it goes back with, or `later` when somebody sends it to the customer another time.
+   * `itemsGone` (T235): what was made already is used up, so it does not go back in the stock count.
    */
   async cancel(
     orderId: string,
     reason: string,
     money: { yes: string } | 'later' | null = null,
+    itemsGone = false,
   ): Promise<OrderView> {
     const view = await this.locked(orderId);
     if (!canCancel(view.receipt.status)) throw new ApiFailure('invalid_transition', 409);
@@ -153,7 +157,8 @@ export class OrderSteps {
     if (money !== 'later') await this.money.refund(view, why, at, money?.yes);
     const eventId = await this.step(view.id, 'cancelled', 'shop', at);
     await this.push.orderStep(pushOrderOf(view), 'cancelled', eventId);
-    await this.giveBack(view);
+    const all = view.receipt.status !== 'placed' && view.receipt.status !== 'preparing';
+    await this.giveBack(view, itemsGone ? (all ? 'all' : 'made') : undefined);
     return this.fresh(view.id);
   }
 
@@ -381,9 +386,9 @@ export class OrderSteps {
 
   /**
    * What a cancelled or expired order held goes back once: each item's count for its day, the stamps its
-   * reward used, and a limited prize's piece.
+   * reward used, a limited prize's piece, and its stock (T235).
    */
-  private async giveBack(view: OrderView): Promise<void> {
+  private async giveBack(view: OrderView, gone?: 'made' | 'all'): Promise<void> {
     await this.book.giveBackDailyCounts(
       view.receipt.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })),
       manilaDate(view.receipt.dueAt),
@@ -391,6 +396,7 @@ export class OrderSteps {
     if (await this.ledger.giveBackUsed(view.id)) {
       await this.db.tx.execute(sql`select private.give_back_prize()`);
     }
+    await this.stock.settle(view.id, gone ? { gone } : {});
   }
 
   /**

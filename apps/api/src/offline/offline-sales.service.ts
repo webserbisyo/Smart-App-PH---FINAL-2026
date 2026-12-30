@@ -18,6 +18,7 @@ import {
   type OfflineSaleUpload,
   type OfflineUploadAnswer,
   type PublicShop,
+  withoutCounts,
 } from '@smartapp/core';
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { Actors } from '../activity/actors.js';
@@ -40,6 +41,7 @@ import { OrderSteps } from '../orders/order-steps.service.js';
 import { ShopReader } from '../public/shop-reader.js';
 import { PushSubscriptions } from '../push/push-subscriptions.service.js';
 import { PackSigner } from './pack-signer.js';
+import { StockCounts } from '../orders/stock-counts.js';
 
 /** How far a phone's clock may sit outside its pack's window before the server uses its own (10.1 S3). */
 const CLOCK_SLACK_MS = 5 * 60 * 1000;
@@ -108,6 +110,7 @@ export class OfflineSalesService {
     @Inject(PackSigner) private readonly signer: PackSigner,
     @Inject(OrderMoney) private readonly money: OrderMoney,
     @Inject(Actors) private readonly actors: Actors,
+    @Inject(StockCounts) private readonly stock: StockCounts,
   ) {}
 
   async upload(
@@ -197,7 +200,6 @@ export class OfflineSalesService {
     });
     const ticket = this.book.newTicket();
     const synced = receivedAt.toISOString();
-    const noted = [...flags];
     const [order] = await this.db.tx
       .insert(orders)
       .values({
@@ -238,7 +240,7 @@ export class OfflineSalesService {
         offlineLabel: sale.label,
         clientPlacedAt: new Date(sale.createdAt).toISOString(),
         syncedAt: synced,
-        offlineFlags: noted,
+        offlineFlags: [...flags],
         payloadHash: hash,
       })
       .returning({ id: orders.id });
@@ -271,6 +273,14 @@ export class OfflineSalesService {
         lastSeq: sql`greatest(${offlineDevices.lastSeq}, ${sale.seq})`,
       })
       .where(eq(offlineDevices.id, device.id));
+    if ((await this.stock.settle(order.id, { soldAt: placedAt })).short) {
+      flags.add('sold_past_limit');
+      await this.db.tx
+        .update(orders)
+        .set({ offlineFlags: [...flags] })
+        .where(and(eq(orders.tenantId, shopId), eq(orders.id, order.id)));
+    }
+    const noted = [...flags];
     // Counters for the pilot (blueprint 8.6): shop, phone letter, notes and how late, never a customer.
     this.logger.log(
       {
@@ -392,7 +402,7 @@ export class OfflineSalesService {
       shop.catalog.optionGroups.flatMap((g) => g.options).map((o) => [o.id, o]),
     );
     const today = quote(
-      { shop, now, member: null },
+      { shop: { ...shop, catalog: withoutCounts(shop.catalog) }, now, member: null },
       {
         type: 'walk_in',
         scheduledAt: null,

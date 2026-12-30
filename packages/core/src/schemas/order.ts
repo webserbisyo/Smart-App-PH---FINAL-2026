@@ -72,6 +72,8 @@ export const LineProblemSchema = z.object({
   // The add-on group a problem is about, so the screen can name it.
   groupId: IdSchema.nullable(),
   groupName: z.string().nullable(),
+  // `few_left`: how many there still are.
+  left: z.number().int().min(1).optional(),
 });
 export type LineProblem = z.infer<typeof LineProblemSchema>;
 

@@ -97,7 +97,9 @@ type RescheduleInput = z.infer<typeof RescheduleInputSchema>;
 const NoteInputSchema = z.object({ note: z.string().max(OWNER_NOTE_MAX).nullable() }).strict();
 type NoteInput = z.infer<typeof NoteInputSchema>;
 
-const CancelInputSchema = z.object({ reason: z.string().max(ORDER_REASON_MAX) }).strict();
+const CancelInputSchema = z
+  .object({ reason: z.string().max(ORDER_REASON_MAX), itemsGone: z.boolean().optional() })
+  .strict();
 type CancelInput = z.infer<typeof CancelInputSchema>;
 
 const DeliveryInputSchema = z
@@ -319,7 +321,7 @@ export class OwnerOrdersController {
     @Param('id') id: string,
     @Body({ schema: CancelInputSchema }) body: CancelInput,
   ): Promise<OwnerOrder> {
-    return this.reader.owner(await this.steps.cancel(id, body.reason));
+    return this.reader.owner(await this.steps.cancel(id, body.reason, null, body.itemsGone));
   }
 
   @Patch('orders/:id/delivery')

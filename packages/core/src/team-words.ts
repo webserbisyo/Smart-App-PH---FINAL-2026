@@ -234,6 +234,7 @@ export const abilityWords = {
   giveBack: 'Money back, pesos off and cash out',
   giveBackMore: 'A bigger amount than that',
   drawer: 'Count the cash drawer',
+  stock: 'Add and count stock',
   cards: 'Senior and PWD discounts',
   cancel: 'Cancel a paid order',
   sales: 'Home, sales and activity',

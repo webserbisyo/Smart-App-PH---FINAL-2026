@@ -1347,6 +1347,7 @@ export const words = {
       variant_missing: 'This choice is no longer available',
       sold_out: 'Sold out',
       sold_out_today: 'Sold out today',
+      few_left: (n: number) => `Only ${n} left`,
       option_missing: 'An add-on was removed',
       option_sold_out: (group: string) => `${group}: one choice is sold out`,
       required_missing: (group: string) => `Choose ${group}`,
@@ -3319,6 +3320,13 @@ export const planEmailWords = {
     subject: (_job: string, date: string) => `Smart App PH: some payments do not add up on ${date}`,
     line: (count: number) =>
       `${count} ${count === 1 ? 'order says' : 'orders say'} another amount than ${count === 1 ? 'its' : 'their'} payments. Nothing was changed. Send this email to whoever looks after the code.`,
+  },
+  // The nightly look at stock counts (T235): a count says something else than what was sold and added.
+  stockCheck: {
+    subject: (_job: string, date: string) =>
+      `Smart App PH: some stock counts do not add up on ${date}`,
+    line: (count: number) =>
+      `${count} stock ${count === 1 ? 'count is' : 'counts are'} not the sum of what was counted, added and sold. Nothing was changed. Send this email to whoever looks after the code.`,
   },
 } as const;
 
