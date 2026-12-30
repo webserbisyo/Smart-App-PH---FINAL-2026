@@ -316,5 +316,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T248 Discounts on sales made with no internet: senior, PWD and pesos off, on the slip and on the order once it is sent
 - [x] T250 Catering sample shop Salu-Salo on staging, then copied to live with the other sample shops
 - [x] T251 Shop Home and Menu polish: tags, logo background, category circles, wide desktop Menu with search in the top bar, new loading screens
+- [x] T252 Menu QR logo: app icon in the middle of the Shop link QR and order poster, Logo in the middle switch (this device)
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

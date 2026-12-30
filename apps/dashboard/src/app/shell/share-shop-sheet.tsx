@@ -4,6 +4,7 @@ import { shareWords, words } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { FieldError } from '@smartapp/ui/components/field';
 import { Input } from '@smartapp/ui/components/input';
+import { Switch } from '@smartapp/ui/components/switch';
 import { QRCode, QRCodeDownload, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { savePicture } from '@smartapp/ui/lib/save-qr';
@@ -11,6 +12,7 @@ import { appIconUrl, appQrPicture, APP_QR_LEVEL, AppQrIcon } from '../app-qr.js'
 import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
+import { setMenuQrLogo, useMenuQrLogo } from '../menu-qr-logo.js';
 import { useQrPoster } from '../qr-poster.js';
 import { storefrontAppUrl, storefrontUrl } from '../shop-link.js';
 import type { ShareTab } from './share-shop.js';
@@ -32,13 +34,16 @@ function LinkPanel({
   help,
   qrLabel,
   icon,
+  logoSwitch,
 }: {
   url: string;
   name: string;
   help: string;
   qrLabel: string;
-  /** The App QR's centre icon (T170); the shop QR has none. */
+  /** The centre icon: always on the App QR (T170), on the shop QR while its switch is on (T252). */
   icon?: string | undefined;
+  /** The shop QR's Logo in the middle switch (T252). */
+  logoSwitch?: { checked: boolean; onCheckedChange: (on: boolean) => void } | undefined;
 }) {
   const [copyFailed, setCopyFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -72,6 +77,19 @@ function LinkPanel({
           />
           {icon ? <AppQrIcon src={icon} className="size-10" /> : null}
         </div>
+        {logoSwitch ? (
+          <div className="flex min-h-11 w-full items-center justify-between gap-3">
+            <label htmlFor="menu-qr-logo" className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold text-foreground">{shareWords.logoSwitch}</span>
+              <span className="text-sm text-muted-foreground">{shareWords.logoSwitchHint}</span>
+            </label>
+            <Switch
+              id="menu-qr-logo"
+              checked={logoSwitch.checked}
+              onCheckedChange={logoSwitch.onCheckedChange}
+            />
+          </div>
+        ) : null}
         <div className="grid w-full grid-cols-2 gap-2">
           {icon ? (
             <Button
@@ -144,6 +162,7 @@ export function ShareShopSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const menuLogo = useMenuQrLogo();
   return (
     <ResponsiveDialog
       open={open}
@@ -163,6 +182,8 @@ export function ShareShopSheet({
             name={shareWords.shopTab}
             help={shareWords.shopHelp}
             qrLabel={shareWords.qrLabel}
+            icon={menuLogo ? appIconUrl(slug) : undefined}
+            logoSwitch={{ checked: menuLogo, onCheckedChange: setMenuQrLogo }}
           />
         </TabsContent>
         <TabsContent value="app">
