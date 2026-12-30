@@ -178,6 +178,7 @@ export const DASHBOARD_ROUTES: readonly CatalogRoute[] = [
 export const ADMIN_ROUTES: readonly CatalogRoute[] = [
   { path: '/admin', open: '/admin', label: 'Admin home', scan: true },
   { path: '/admin/shops', open: '/admin/shops', label: 'Shops', scan: true },
+  { path: '/admin/messages', open: '/admin/messages', label: 'Messages', scan: true },
   { path: '/admin/payments', open: '/admin/payments', label: 'Payments', scan: true },
   { path: '/admin/tracking', open: '/admin/tracking', label: 'Tracking', scan: true },
   { path: '/admin/offline', open: '/admin/offline', label: 'Offline phones', scan: true },
