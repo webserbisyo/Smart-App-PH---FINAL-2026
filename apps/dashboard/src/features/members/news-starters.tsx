@@ -5,9 +5,11 @@ import {
   type IconKey,
   type NewsStarter,
   type ShopKind,
+  pointsWords,
 } from '@smartapp/core';
 import { CategoryMark } from '@/app/catalog/category-mark';
 import { ChoiceChips } from '@/app/choice-chips';
+import { useStampCard } from '@smartapp/data';
 
 const W = newsWords.compose;
 
@@ -21,8 +23,23 @@ const ICON: Record<NewsStarter, IconKey> = {
   own: 'notepad',
 };
 
+// Two of them name the card, so a shop with points has its own words for those (T240).
+function useStarterWords() {
+  const points = Boolean(useStampCard().data?.points);
+  const N = pointsWords.news;
+  return {
+    nameOf: (starter: NewsStarter, kind: ShopKind): string =>
+      points && (starter === 'ready' || starter === 'almost')
+        ? N.starters[starter]
+        : W.starters[starter](kind),
+    helpOf: (starter: NewsStarter): string =>
+      points && starter === 'ready' ? N.starterHelp.ready : W.starterHelp[starter],
+  };
+}
+
 /** The News page's first card: what they want to say, one tap away from words already filled in. */
 export function StarterCard({ kind }: { kind: ShopKind }) {
+  const { nameOf, helpOf } = useStarterWords();
   return (
     <section
       className="flex flex-col gap-3.5 rounded-2xl border bg-card p-4 md:p-5"
@@ -45,11 +62,9 @@ export function StarterCard({ kind }: { kind: ShopKind }) {
               <CategoryMark icon={ICON[starter]} size="lg" />
               <span className="min-w-0">
                 <span className="block text-base leading-snug font-bold">
-                  {W.starters[starter](kind)}
+                  {nameOf(starter, kind)}
                 </span>
-                <span className="block text-sm text-muted-foreground">
-                  {W.starterHelp[starter]}
-                </span>
+                <span className="block text-sm text-muted-foreground">{helpOf(starter)}</span>
               </span>
             </Link>
           </li>
@@ -69,6 +84,7 @@ export function StarterTiles({
   value: NewsStarter;
   onPick: (starter: NewsStarter) => void;
 }) {
+  const { nameOf } = useStarterWords();
   return (
     <ChoiceChips
       label={W.about}
@@ -80,7 +96,7 @@ export function StarterTiles({
           <span className="flex flex-col items-center gap-1.5">
             <CategoryMark icon={ICON[starter]} size="md" />
             <span className="text-center text-sm leading-tight whitespace-normal">
-              {W.starters[starter](kind)}
+              {nameOf(starter, kind)}
             </span>
           </span>
         ),

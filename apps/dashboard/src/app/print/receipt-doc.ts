@@ -9,6 +9,7 @@ import {
   type ReceiptSettings,
   receiptWords,
   words,
+  pointsWords,
 } from '@smartapp/core';
 import { paidWays, paymentStateWord } from '@smartapp/core/rules/order-summary';
 import { orderNoLabel } from '../orders/order-ticket-label.js';
@@ -154,11 +155,17 @@ export function receiptDoc({
   }
 
   if (look.stamps && order.memberStamps && !isVoid) {
-    const { have, goal } = order.memberStamps;
+    const { have, goal, unit } = order.memberStamps;
     rule();
-    middle(P.stamps(have, goal), 18, true);
-    doc.push({ kind: 'gap', size: 6 }, { kind: 'stamps', have, goal });
-    if (have >= goal) middle(P.ready, 16);
+    if (unit === 'point') {
+      const words = pointsWords.receipt;
+      middle(words.line(have), 18, true);
+      middle(have >= goal ? words.ready : words.more(goal - have), 16);
+    } else {
+      middle(P.stamps(have, goal), 18, true);
+      doc.push({ kind: 'gap', size: 6 }, { kind: 'stamps', have, goal });
+      if (have >= goal) middle(P.ready, 16);
+    }
   }
 
   const link = receiptQrLink(look, settings, shopUrl);

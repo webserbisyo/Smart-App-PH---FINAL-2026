@@ -431,7 +431,7 @@ export class OrderSteps {
       // The best prize these points brought within reach, if any.
       const prize = card.points.prizes.filter((p) => p.points <= earned.balance).at(-1);
       if (prize && prize.points > before && wants?.reward !== false) {
-        const body = pushWords.status.doneReward(no, prize.title);
+        const body = pushWords.status.donePrize(no, prize.title);
         await this.push.orderDone(pushOrderOf(view), 'reward_ready', body, eventId);
       } else if (wants?.stamp !== false) {
         const body = pushWords.status.donePoints(no, earned.added, earned.balance);

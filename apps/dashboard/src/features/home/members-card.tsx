@@ -1,7 +1,7 @@
 import { ChevronRightIcon, GiftIcon, StampIcon } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import { homeWords, membersWords, type HomeMembers } from '@smartapp/core';
-import { useMembersOverview } from '@smartapp/data';
+import { homeWords, pointsWords, type HomeMembers } from '@smartapp/core';
+import { useMembersOverview, useStampCard } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { Spinner } from '@smartapp/ui/components/spinner';
@@ -12,8 +12,15 @@ import { MemberAvatar } from '@/app/members/member-avatar';
 import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { StampDots } from '@/app/members/stamp-dots';
 import { originOf, useCounterActions } from '@/app/members/use-counter-actions';
+import { useMembersWords } from '@/app/members/use-members-words';
+import { GiveIcon } from '@/app/members/give-icon';
 
-const W = homeWords.members;
+const STAMPS = homeWords.members;
+const POINTS:
+  typeof STAMPS | (Omit<typeof STAMPS, keyof typeof pointsWords.home> & typeof pointsWords.home) = {
+  ...STAMPS,
+  ...pointsWords.home,
+};
 const NEAR_SHOWN = 3;
 
 /**
@@ -33,6 +40,8 @@ export function MembersCard({
 }) {
   const overview = useMembersOverview();
   const counter = useCounterActions();
+  const M = useMembersWords();
+  const W = useStampCard().data?.points ? POINTS : STAMPS;
   const manage = useCan('members:manage');
   if (!members.cardOn) {
     return (
@@ -91,7 +100,7 @@ export function MembersCard({
               <Link
                 to="/members"
                 search={{ member: m.id }}
-                aria-label={membersWords.openMember(m.name)}
+                aria-label={M.openMember(m.name)}
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <MemberAvatar name={m.name} avatar={m.avatar} />
@@ -104,11 +113,11 @@ export function MembersCard({
                 variant="secondary"
                 className="h-11 shrink-0 gap-1.5 bg-member-soft px-3 font-bold text-member-text hover:bg-member/20 md:h-10"
                 disabled={!canStamp || counter.busyId === m.id}
-                aria-label={membersWords.near.stampFor(m.name)}
+                aria-label={M.near.stampFor(m.name)}
                 onClick={(event) => void counter.stamp(m, false, originOf(event.currentTarget))}
               >
-                {counter.busyId === m.id ? <Spinner /> : <StampIcon aria-hidden="true" />}
-                {membersWords.near.stamp}
+                {counter.busyId === m.id ? <Spinner /> : <GiveIcon />}
+                {M.near.stamp}
               </Button>
             </li>
           ))}

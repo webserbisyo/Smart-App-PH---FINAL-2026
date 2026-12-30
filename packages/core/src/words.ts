@@ -3163,6 +3163,7 @@ export const pushWords = {
       `Order ${no} is done. You got ${got} ${got === 1 ? 'point' : 'points'} and have ${have} now.`,
     doneReward: (no: string, reward: string) =>
       `Order ${no} is done. Your reward is ready: ${reward}.`,
+    donePrize: (no: string, prize: string) => `Order ${no} is done. Your prize is ready: ${prize}.`,
   },
   // The push that proves notifications work and brings the welcome stamp (T141).
   welcome: (have: number, goal: number) =>

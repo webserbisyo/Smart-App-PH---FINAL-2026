@@ -1,5 +1,4 @@
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts';
-import { membersWords } from '@smartapp/core';
 import {
   ChartContainer,
   ChartTooltip,
@@ -8,21 +7,19 @@ import {
 } from '@smartapp/ui/components/chart';
 import { evenRows, noColumns } from '@smartapp/ui/lib/chart-grid';
 import { useReducedMotion } from '@smartapp/ui/hooks/use-reduced-motion';
+import { useMembersWords } from '@/app/members/use-members-words';
 
 // Five values on the side, a grid line on each, placed without measuring (T110).
 const VALUE_TICKS = 5;
 const GRID_ROWS = evenRows(VALUE_TICKS);
 
-const W = membersWords.chart;
-
-const config = {
-  members: { label: W.series, color: 'var(--chart-1)' },
-} satisfies ChartConfig;
-
 export interface ProgressChartProps {
-  // progress[i] = members with i stamps; the last bar is everyone at or over the goal.
+  // progress[i] = members with i stamps, or i tenths of the way to a first prize with points; the last bar is everyone
+  // at or over the goal.
   progress: readonly number[];
   goal: number;
+  // Points: ten steps of the way, not a number of stamps.
+  percent?: boolean | undefined;
   selected: number | null;
   onPick: (stamps: number | null) => void;
 }
@@ -32,11 +29,23 @@ export interface ProgressChartProps {
  * members colour. Tapping a bar filters the list to those members; tapping it again clears it. Loaded
  * lazily so Recharts stays out of the first load.
  */
-export default function ProgressChart({ progress, goal, selected, onPick }: ProgressChartProps) {
+export default function ProgressChart({
+  progress,
+  goal,
+  percent = false,
+  selected,
+  onPick,
+}: ProgressChartProps) {
+  const W = useMembersWords().chart;
+  const config = {
+    members: { label: W.series, color: 'var(--chart-1)' },
+  } satisfies ChartConfig;
+  // Every second step has its number, so they fit on a phone.
+  const step = (n: number) => (!percent ? String(n) : n % 2 === 0 ? `${n * 10}%` : '');
   const reduced = useReducedMotion();
   const data = progress.map((members, stamps) => ({
     stamps,
-    label: stamps >= goal ? W.ready : String(stamps),
+    label: stamps >= goal ? W.ready : step(stamps),
     members,
   }));
   const ready = progress[goal] ?? 0;

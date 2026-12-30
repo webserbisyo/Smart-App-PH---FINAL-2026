@@ -30,6 +30,7 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import { CategoryMark } from '@/app/catalog/category-mark';
 import { newsPhotoSrc } from './news-preview.js';
+import { useNewsAudience } from './news-audience.js';
 
 const W = newsWords;
 const L = newsWords.list;
@@ -74,6 +75,7 @@ export const pct = (n: number, of: number) => (of > 0 ? Math.round((100 * n) / o
  * opens it; a laptop also has the next step on the row and the rest in the menu.
  */
 export function NewsRow({ news }: { news: OwnerNews }) {
+  const audience = useNewsAudience();
   const src = newsPhotoSrc(news.imageUrl, 256);
   const r = news.results;
   const editable =
@@ -119,7 +121,7 @@ export function NewsRow({ news }: { news: OwnerNews }) {
         </span>
         <span className="hidden truncate text-sm @2xl:block">{news.body}</span>
         <span className="text-sm text-muted-foreground">
-          {[W.audience[news.audience], newsWhen(news)].join(' · ')}
+          {[audience.name[news.audience], newsWhen(news)].join(' · ')}
           {news.status === 'sending' && news.progress !== null ? (
             <span className="tabular-nums"> · {L.sending(news.progress, news.phones)}</span>
           ) : null}

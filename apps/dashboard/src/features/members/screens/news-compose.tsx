@@ -42,6 +42,7 @@ import {
   type OwnerItem,
   type OwnerNews,
   type StampCardSettings,
+  pointsWords,
 } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -91,6 +92,7 @@ import { cn } from 'cn';
 import { StepCard } from '../card-parts.js';
 import { NewsPreview, newsPhotoSrc } from '../news-preview.js';
 import { StarterTiles } from '../news-starters.js';
+import { useNewsAudience } from '../news-audience.js';
 
 const W = newsWords.compose;
 const NW = newsWords;
@@ -132,9 +134,10 @@ function fillStarter(
   const item = items.find((i) => i.id === itemId) ?? items[0];
   // Reward waiting and 1 stamp to go pick their own group; leaving them goes back to everyone.
   const audience = base.audience === base.starter ? 'everyone' : base.audience;
-  const reward = card?.reward.title ?? membersWords.tabs.prizes;
+  const reward = card?.points?.prizes[0]?.title ?? card?.reward.title ?? membersWords.tabs.prizes;
   const goal = card?.rule.stampsNeeded ?? 8;
   const F = W.fill;
+  const P = card?.points ? pointsWords.news.fill : null;
   switch (starter) {
     case 'item':
       return {
@@ -170,8 +173,8 @@ function fillStarter(
       return {
         ...base,
         starter,
-        title: F.readyTitle(reward),
-        body: F.readyBody(goal),
+        title: P ? P.readyTitle(reward) : F.readyTitle(reward),
+        body: P ? P.readyBody : F.readyBody(goal),
         photo: null,
         link: { kind: 'rewards', itemId: null },
         audience: 'ready',
@@ -180,8 +183,8 @@ function fillStarter(
       return {
         ...base,
         starter,
-        title: F.almostTitle(reward),
-        body: F.almostBody,
+        title: P ? P.almostTitle : F.almostTitle(reward),
+        body: P ? P.almostBody(reward) : F.almostBody,
         photo: null,
         link: { kind: 'rewards', itemId: null },
         audience: 'almost',
@@ -300,6 +303,7 @@ function Composer({
   startAudience: NewsAudience | null;
   starter: NewsStarter | null;
 }) {
+  const audience = useNewsAudience();
   const navigate = useNavigate();
   const online = useOnlineStatus();
   const helping = currentSupport() !== null;
@@ -676,7 +680,7 @@ function Composer({
           value: a,
           label: (
             <span className="flex w-full items-center justify-between gap-2">
-              <span className="min-w-0 text-left whitespace-normal">{NW.audience[a]}</span>
+              <span className="min-w-0 text-left whitespace-normal">{audience.name[a]}</span>
               <span className="font-bold tabular-nums">{phonesFor(a).toLocaleString('en-PH')}</span>
             </span>
           ),
@@ -686,7 +690,7 @@ function Composer({
         itemClassName="h-12 min-w-0"
       />
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {NW.audienceHelp[form.audience]}. {W.audienceNote}
+        {audience.help[form.audience]}. {W.audienceNote}
       </p>
     </Part>
   );
@@ -759,7 +763,7 @@ function Composer({
       <dl className="flex flex-col gap-2 text-sm">
         <div className="flex items-center gap-2.5">
           <UsersIcon className="size-4.5 text-muted-foreground" aria-hidden="true" />
-          <dt className="font-bold">{NW.audience[form.audience]}</dt>
+          <dt className="font-bold">{audience.name[form.audience]}</dt>
           <dd className="ml-auto text-muted-foreground tabular-nums">{NW.phones(phones)}</dd>
         </div>
         <div className="flex items-center gap-2.5">

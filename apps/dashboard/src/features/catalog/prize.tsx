@@ -1,15 +1,20 @@
+import * as React from 'react';
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon, GiftIcon } from 'lucide-react';
-import { catalogWords } from '@smartapp/core';
+import { catalogWords, pointsWords } from '@smartapp/core';
 import { useStampCard } from '@smartapp/data';
 import { Badge } from '@smartapp/ui/components/reui/badge';
 import { cn } from 'cn';
 
-/** The item members win with their stamps now, so the Menu can warn before it is hidden (T200). */
-export function usePrizeItemId(): string | null {
+/** The items members win now, with stamps or with points, so the Menu can warn before one is hidden (T200, T240). */
+export function usePrizeItems(): ReadonlySet<string> {
   const { data: card } = useStampCard();
-  if (!card || card.status === 'off' || card.reward.kind !== 'free_item') return null;
-  return card.reward.itemId;
+  return React.useMemo(() => {
+    const gifts = !card || card.status === 'off' ? [] : (card.points?.prizes ?? [card.reward]);
+    return new Set(
+      gifts.flatMap((g) => (g.kind === 'free_item' && g.itemId !== null ? [g.itemId] : [])),
+    );
+  }, [card]);
 }
 
 export function PrizeBadge({ className }: { className?: string | undefined }) {
@@ -28,6 +33,7 @@ export function PrizeBadge({ className }: { className?: string | undefined }) {
 }
 
 export function PrizeNotice() {
+  const points = Boolean(useStampCard().data?.points);
   return (
     <Link
       to="/members/stamp-card"
@@ -37,7 +43,9 @@ export function PrizeNotice() {
         <GiftIcon aria-hidden="true" className="size-4.5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold">{catalogWords.prizeNotice}</span>
+        <span className="block text-sm font-bold">
+          {points ? pointsWords.itemPrize : catalogWords.prizeNotice}
+        </span>
         <span className="block text-sm text-muted-foreground">{catalogWords.prizeNoticeHint}</span>
       </span>
       <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

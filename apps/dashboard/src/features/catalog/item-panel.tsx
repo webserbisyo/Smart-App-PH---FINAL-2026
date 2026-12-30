@@ -35,7 +35,7 @@ export interface ItemPanelProps {
   groups: readonly OptionGroup[];
   actions: ItemActions;
   // The item members win with their stamps.
-  prizeId: string | null;
+  prizeItems: ReadonlySet<string>;
   online: boolean;
   // Beside the list on a wide laptop instead of over the page.
   docked?: boolean | undefined;
@@ -118,7 +118,7 @@ function PanelBody({
   categories,
   groups,
   actions,
-  prizeId,
+  prizeItems,
   online,
 }: Omit<ItemPanelProps, 'item' | 'docked' | 'onClose'> & { item: OwnerItem }) {
   const soldOut = isItemSoldOut(item);
@@ -154,7 +154,7 @@ function PanelBody({
         </div>
       </div>
 
-      {item.id === prizeId ? <PrizeNotice /> : null}
+      {prizeItems.has(item.id) ? <PrizeNotice /> : null}
 
       <Prices item={item} onEdit={() => actions.edit(item)} />
 

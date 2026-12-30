@@ -38,6 +38,7 @@ import {
   type OwnerOrder,
   type Payment,
   type Proof,
+  type MemberStamps,
 } from '@smartapp/core';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
 import { actorOf, StaffFaces } from '../activity/staff-faces.js';
@@ -80,7 +81,7 @@ export interface OrderView {
   proofs: Proof[];
   isFirstOrder: boolean;
   isMember: boolean;
-  memberStamps: { have: number; goal: number } | null;
+  memberStamps: MemberStamps | null;
   customerAvatar: OwnerAvatar | null;
   lastStepAt: string;
   photos: Map<string, string>;
@@ -132,6 +133,12 @@ function message(
  * payment_proofs, a cancel or refund from the order, rider, tracking, time and change lines from
  * order_messages. Nothing is stored twice.
  */
+/** How far a member is: stamps stop at a full card, points keep adding up (T240). */
+function stampsOf(balance: number, goal: number, unit: string): MemberStamps {
+  if (unit === 'point') return { have: Math.max(0, balance), goal, unit: 'point' };
+  return { have: Math.max(0, Math.min(balance, goal)), goal, unit: 'stamp' };
+}
+
 @Injectable()
 export class OrderReader {
   constructor(
@@ -291,6 +298,7 @@ export class OrderReader {
     const [card] = await tx
       .select({
         status: stampCards.status,
+        unit: stampCards.unit,
         // What a first prize needs: the stamps on the card, or the points of the cheapest prize (T240).
         needed: sql<number>`case ${stampCards.unit} when 'point'
           then coalesce((select min(p.points) from public.point_prizes p
@@ -509,7 +517,7 @@ export class OrderReader {
         isMember: live !== undefined,
         memberStamps:
           live && card?.status === 'on' && goal > 0
-            ? { have: Math.max(0, Math.min(balanceOf.get(live.id) ?? 0, goal)), goal }
+            ? stampsOf(balanceOf.get(live.id) ?? 0, goal, card.unit)
             : null,
         customerAvatar: live
           ? avatar?.success

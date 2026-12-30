@@ -5,6 +5,7 @@ import {
   ImageIcon,
   MapPinIcon,
   SmartphoneIcon,
+  CoinsIcon,
   StampIcon,
   UserIcon,
   XIcon,
@@ -18,6 +19,9 @@ import {
   type ReceiptSettings,
   receiptWords,
   settingsWords,
+  pointsWords,
+  goalOf,
+  unitOf,
 } from '@smartapp/core';
 import {
   errorCodeOf,
@@ -89,13 +93,15 @@ function ReceiptForm({ settings }: { settings: ReceiptSettings }) {
   const paper = rollOf(useTicketPaper());
   const items = useOwnerItems().data;
   const card = useStorefront(shop.slug).data?.storefront.stampCard;
-  const goal = card?.status === 'on' ? card.rule.stampsNeeded : null;
+  const goal = card?.status === 'on' ? goalOf(card) : null;
+  const unit = card ? unitOf(card) : 'stamp';
+  const points = unit === 'point';
   const { draft, setDraft, dirty, reset } = useDraft<ReceiptLook>(settings.look);
   const save = useSaveReceipt();
   const section = useSectionSave(W.title);
   const set = (patch: Partial<ReceiptLook>) => setDraft((d) => ({ ...d, ...patch }));
 
-  const sample = React.useMemo(() => sampleReceipt(items ?? [], goal), [items, goal]);
+  const sample = React.useMemo(() => sampleReceipt(items ?? [], goal, unit), [items, goal, unit]);
   const doc = React.useMemo(
     () => receiptDoc({ ...facts, ...sample, settings: { ...settings, look: draft } }),
     [facts, sample, settings, draft],
@@ -143,9 +149,11 @@ function ReceiptForm({ settings }: { settings: ReceiptSettings }) {
         />
         <SwitchRow
           id="r-stamps"
-          icon={<StampIcon />}
-          label={W.show.stamps}
-          help={goal === null ? W.show.stampsOff : W.show.stampsHelp}
+          icon={points ? <CoinsIcon /> : <StampIcon />}
+          label={points ? pointsWords.receipt.show : W.show.stamps}
+          help={
+            goal !== null ? W.show.stampsHelp : points ? pointsWords.receipt.off : W.show.stampsOff
+          }
           checked={draft.stamps}
           onCheckedChange={(stamps) => set({ stamps })}
         />

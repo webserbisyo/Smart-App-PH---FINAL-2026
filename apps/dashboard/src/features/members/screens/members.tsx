@@ -19,7 +19,6 @@ import {
   CUSTOMER_FILTERS,
   errorWords,
   memberCodeFromLink,
-  membersWords,
   MEMBER_SORTS,
   newsWords,
   words,
@@ -71,13 +70,14 @@ import { RecentStampDialog } from '@/app/members/recent-stamp-dialog';
 import { useMembersSearch, useSetMembersSearch } from '../search.js';
 import { useMembersTabs } from '../tabs.js';
 import { useCounterActions } from '@/app/members/use-counter-actions';
+import { PrizePick, type PrizeAsk } from '@/app/members/prize-pick';
+import { useMembersWords } from '@/app/members/use-members-words';
 
 // Used once or twice in a shop's life, so it loads when it opens.
 const AddListSheet = React.lazy(() =>
   import('../add-list-sheet.js').then((m) => ({ default: m.AddListSheet })),
 );
 
-const W = membersWords;
 const PAGE = 30;
 // How long a scanned link must stay the same before it opens (T151).
 const SCAN_SETTLE_MS = 300;
@@ -87,6 +87,7 @@ const SCAN_SETTLE_MS = 300;
  * search, sort and the open member live in the address.
  */
 export function MembersScreen() {
+  const W = useMembersWords();
   const shop = useShop();
   const search = useMembersSearch();
   const setSearch = useSetMembersSearch();
@@ -137,6 +138,13 @@ export function MembersScreen() {
   const status = view?.cardStatus ?? card?.status ?? 'on';
   const goal = view?.goal ?? card?.rule.stampsNeeded ?? 10;
   const smallCard = goal <= 5;
+  const custom = !card?.points && card?.reward.kind === 'custom';
+  // With points they say which prize they want first (T240).
+  const [choosing, setChoosing] = React.useState<PrizeAsk | null>(null);
+  const redeem = (member: PrizeAsk, prize: boolean) => {
+    if (card?.points) setChoosing(member);
+    else void counter.redeem(member, prize);
+  };
   const rows = React.useMemo(() => pages.data?.pages.flatMap((p) => p.rows) ?? [], [pages.data]);
   const total = pages.data?.pages[0]?.total ?? 0;
 
@@ -221,10 +229,10 @@ export function MembersScreen() {
           actions={{
             canStamp: online && status === 'on',
             canUse: online && status !== 'off',
-            prize: card?.reward.kind === 'custom',
+            prize: custom,
             busyId: counter.busyId,
             onStamp: (row, origin) => void counter.stamp(row, false, origin),
-            onRedeem: (row) => void counter.redeem(row, card?.reward.kind === 'custom'),
+            onRedeem: (row) => redeem(row, custom),
           }}
         />
         <div className="flex flex-col items-center gap-2 border-t py-3">
@@ -329,7 +337,7 @@ export function MembersScreen() {
             className="h-11 gap-1 rounded-full md:h-8"
             onClick={() => setSearch({ stamps: undefined }, { replace: true })}
           >
-            {W.stampsLabel(stamps, goal)}
+            {card?.points ? W.chart.bar(stamps, goal) : W.stampsLabel(stamps, goal)}
             <XIcon aria-hidden="true" />
           </Button>
         ) : null}
@@ -437,7 +445,7 @@ export function MembersScreen() {
     online,
     onStamp: (m: { id: string; name: string }, origin: Point) =>
       void counter.stamp(m, false, origin),
-    onRedeem: (m: { id: string }, prize: boolean) => void counter.redeem(m, prize),
+    onRedeem: redeem,
     onClose: () => setSearch({ member: undefined }, { replace: true }),
   };
   const turnOnButton = manage ? (
@@ -607,6 +615,17 @@ export function MembersScreen() {
           />
         </React.Suspense>
       ) : null}
+      <PrizePick
+        member={choosing}
+        points={card?.points}
+        busy={counter.busyId !== null}
+        onPick={(member, prizeId) =>
+          void counter.redeem(member, false, prizeId).then((ok) => {
+            if (ok) setChoosing(null);
+          })
+        }
+        onClose={() => setChoosing(null)}
+      />
       <RecentStampDialog
         ask={counter.recent}
         now={now}

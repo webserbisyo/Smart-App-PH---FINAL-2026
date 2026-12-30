@@ -414,7 +414,7 @@ export class ActivityReader {
         return {
           rows: sql`select s.id, s.created_at as at, ${byLogin('s.by_user_id', 's.staff_id')},
               case s.kind when 'undone' then 'stamps_undone' when 'used' then 'prize_given' else 'stamps' end as what,
-              m.id as ref_id, null::integer as ref_no, m.name as subject, null::text as method, s.delta as amount,
+              m.id as ref_id, null::integer as ref_no, m.name as subject, s.unit as method, s.delta as amount,
               ${none('before', 'after')}, s.reason_category as reason, s.private_note as note, ${NOBODY}
             from public.stamp_entries s
             join public.members m on m.tenant_id = s.tenant_id and m.id = s.member_id
@@ -532,6 +532,7 @@ function lineOf(row: Row, people: ReadonlyMap<string, StaffFaceData>): ActivityL
     subject: row.source === 'prize' ? row.note : row.subject,
     method: row.method,
     cause: row.method,
+    unit: row.method ?? undefined,
     amount: row.amount,
     count: row.amount,
     qty: row.amount,

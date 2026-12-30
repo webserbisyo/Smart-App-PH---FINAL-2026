@@ -1,10 +1,10 @@
 // Words for Team › Activity and the payments on an order (T226). Their own file, so only the screens that use
 // them load them.
-import type { ActivityGroup, GiveBackCause } from './schemas/enums.js';
+import type { ActivityGroup, GiveBackCause, LoyaltyUnit } from './schemas/enums.js';
 import type { ActivityLine } from './schemas/activity.js';
 
 const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
-const stamps = (n: number) => `${n} ${n === 1 ? 'stamp' : 'stamps'}`;
+const given = (n: number, unit: LoyaltyUnit = 'stamp') => `${n} ${n === 1 ? unit : `${unit}s`}`;
 
 export const activityWords = {
   team: 'Team',
@@ -74,8 +74,9 @@ export const activityWords = {
     photo_approved: 'approved a payment photo',
     photo_refused: 'refused a payment photo',
     order_changed: (order: string) => `changed ${order}`,
-    stampsGiven: (n: number, name: string) => `gave ${name} ${stamps(n)}`,
-    stampsTaken: (n: number, name: string) => `took ${stamps(n)} from ${name}`,
+    stampsGiven: (n: number, name: string, unit?: LoyaltyUnit) => `gave ${name} ${given(n, unit)}`,
+    stampsTaken: (n: number, name: string, unit?: LoyaltyUnit) =>
+      `took ${given(n, unit)} from ${name}`,
     stampsUndone: (name: string) => `undid a stamp change of ${name}`,
     prize_given: (name: string) => `gave ${name} a prize`,
     member: {

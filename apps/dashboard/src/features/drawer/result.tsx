@@ -10,8 +10,9 @@ import {
   UserPlusIcon,
   WalletIcon,
   type LucideIcon,
+  CoinsIcon,
 } from 'lucide-react';
-import { drawerWords, type Actor, type MyDrawer } from '@smartapp/core';
+import { drawerWords, pointsWords, type Actor, type MyDrawer } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { rewardReady } from '@smartapp/ui/compositions/celebrate';
 import { DrawnCheckIcon } from '@smartapp/ui/compositions/drawn-check';
@@ -19,14 +20,20 @@ import { cn } from 'cn';
 import { ActorFace } from '@/app/activity/activity-row';
 import { useStaff } from '@/app/me';
 import { useLock } from '@/app/shell/use-lock';
+import { useStampCard } from '@smartapp/data';
 
 const W = drawerWords;
 
 export function Facts({ today }: { today: MyDrawer['today'] }) {
+  const points = Boolean(useStampCard().data?.points);
   return (
     <ul className="flex w-full gap-2">
       <Fact icon={ReceiptTextIcon} value={today.orders} label={W.facts.orders(today.orders)} />
-      <Fact icon={StampIcon} value={today.stamps} label={W.facts.stamps(today.stamps)} />
+      <Fact
+        icon={points ? CoinsIcon : StampIcon}
+        value={today.stamps}
+        label={points ? pointsWords.given(today.stamps) : W.facts.stamps(today.stamps)}
+      />
       <Fact icon={UserPlusIcon} value={today.members} label={W.facts.members(today.members)} />
     </ul>
   );

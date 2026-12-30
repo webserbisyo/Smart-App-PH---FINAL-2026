@@ -2,10 +2,11 @@ import * as React from 'react';
 import { GiftIcon, HandHeartIcon, StampIcon, TrophyIcon, UserPlusIcon } from 'lucide-react';
 import {
   formatManila,
-  membersWords,
   type MemberActivity,
+  type MembersWords,
   type MembersPulse,
   type TopSuki,
+  membersWords,
 } from '@smartapp/core';
 import { staggerIn } from '@smartapp/ui/lib/stagger';
 import {
@@ -18,9 +19,10 @@ import {
 import { Skeleton } from '@smartapp/ui/components/skeleton';
 import { cn } from 'cn';
 import { MemberAvatar } from '@/app/members/member-avatar';
+import { useMembersWords } from '@/app/members/use-members-words';
 import { daysSince, lastInLabel } from './when.js';
+import { GiveIcon } from '@/app/members/give-icon';
 
-const W = membersWords;
 // Recharts loads only when the sales card shows, in the same chunk as Card progress (T57).
 const SalesDonut = React.lazy(() => import('./sales-donut.js'));
 
@@ -39,6 +41,7 @@ function CardTitle({ id, title, hint }: { id: string; title: string; hint?: stri
 
 /** Member sales (T63): members against guests over 30 days, as a donut with the share in the middle. */
 export function MemberSalesCard({ pulse }: { pulse: MembersPulse }) {
+  const W = useMembersWords();
   return (
     <section id="member-sales" aria-labelledby="sales-title" className={cn(CARD, 'scroll-mt-24')}>
       <CardTitle id="sales-title" title={W.sales.title} hint={W.sales.hint} />
@@ -51,6 +54,7 @@ export function MemberSalesCard({ pulse }: { pulse: MembersPulse }) {
 
 /** Stamps this week against last week (T63): last week is the goal, so there is nothing to set up. */
 export function WeekRing({ pulse }: { pulse: MembersPulse }) {
+  const W = useMembersWords();
   const target = Math.max(pulse.stampsBefore, 1);
   const left = Math.max(0, pulse.stampsBefore - pulse.stamps + 1);
   const beat = pulse.stampsBefore > 0 && pulse.stamps > pulse.stampsBefore;
@@ -103,6 +107,7 @@ export function TopSukiCard({
   top: readonly TopSuki[];
   onOpen: (id: string) => void;
 }) {
+  const W = useMembersWords();
   return (
     <section aria-labelledby="top-title" className={CARD}>
       <CardTitle id="top-title" title={W.top.title} hint={W.top.hint} />
@@ -143,17 +148,17 @@ export function TopSukiCard({
 
 const ACTIVITY: Record<MemberActivity['kind'], { icon: React.ReactNode; tone: string }> = {
   joined: { icon: <UserPlusIcon />, tone: 'bg-accent text-primary' },
-  stamp: { icon: <StampIcon />, tone: 'bg-success-soft text-success-text' },
+  stamp: { icon: <GiveIcon />, tone: 'bg-success-soft text-success-text' },
   reward: { icon: <GiftIcon />, tone: 'bg-member-soft text-member-text' },
   prize: { icon: <HandHeartIcon />, tone: 'bg-member-soft text-member-text' },
 };
 
-function activityText(a: MemberActivity): string {
+function activityText(a: MemberActivity, W: MembersWords): string {
   switch (a.kind) {
     case 'joined':
       return W.activity.joined(a.name);
     case 'stamp':
-      return W.activity.stamp(a.name, a.stamps);
+      return (a.unit === 'stamp' ? membersWords : W).activity.stamp(a.name, a.stamps);
     case 'reward':
       return W.activity.reward(a.name);
     case 'prize':
@@ -170,6 +175,7 @@ function ActivityRow({
   now: Date;
   onOpen: (id: string) => void;
 }) {
+  const W = useMembersWords();
   return (
     <button
       type="button"
@@ -184,9 +190,9 @@ function ActivityRow({
           ACTIVITY[a.kind].tone,
         )}
       >
-        {ACTIVITY[a.kind].icon}
+        {a.kind === 'stamp' && a.unit === 'stamp' ? <StampIcon /> : ACTIVITY[a.kind].icon}
       </span>
-      <span className="line-clamp-2 min-w-0 flex-1 text-sm">{activityText(a)}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 text-sm">{activityText(a, W)}</span>
       <time dateTime={a.at} className="shrink-0 text-xs text-muted-foreground tabular-nums">
         {daysSince(a.at, now) <= 0 ? formatManila(a.at, 'time') : lastInLabel(a.at, now)}
       </time>
@@ -207,6 +213,7 @@ export function ActivityFeed({
   now: Date;
   onOpen: (id: string) => void;
 }) {
+  const W = useMembersWords();
   return (
     <section aria-labelledby="activity-title" className={CARD}>
       <CardTitle id="activity-title" title={W.activity.title} />

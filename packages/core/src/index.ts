@@ -11,6 +11,7 @@ export * from './get-app-words.js';
 export * from './owner-app-words.js';
 export * from './offline-words.js';
 export * from './pin-words.js';
+export * from './points-words.js';
 export * from './pro-words.js';
 export * from './activity-words.js';
 export * from './team-words.js';

@@ -144,10 +144,10 @@ import {
   quote,
   type Actor,
   goalOf,
+  unitOf,
   PointsDraftSchema,
   pointsBack,
   prizeFor,
-  unitOf,
 } from '@smartapp/core';
 import { ApiRequestError } from '../api-client';
 import { currentMockOwner, mockOwnerAuth } from './owner-auth';
@@ -1191,8 +1191,11 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
       memberStamps:
         member && card.status === 'on'
           ? {
-              have: Math.min(memberBalance(member), goalOf(card)),
+              have: card.points
+                ? memberBalance(member)
+                : Math.min(memberBalance(member), goalOf(card)),
               goal: goalOf(card),
+              unit: unitOf(card),
             }
           : null,
       customerAvatar: member ? memberFace(member) : null,

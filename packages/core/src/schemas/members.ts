@@ -172,8 +172,9 @@ export const MemberActivitySchema = z.object({
   customerId: IdSchema,
   name: z.string().min(1),
   at: IsoDateTimeSchema,
-  // Stamps added for a `stamp` line (an order or the counter).
+  // Stamps added for a `stamp` line (an order or the counter), and whether they were stamps or points then.
   stamps: z.number().int().min(0),
+  unit: LoyaltyUnitEnum.optional(),
 });
 export type MemberActivity = z.infer<typeof MemberActivitySchema>;
 

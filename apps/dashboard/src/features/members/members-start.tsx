@@ -6,7 +6,7 @@ import {
   TrophyIcon,
   UserPlusIcon,
 } from 'lucide-react';
-import { addMemberWords, membersWords, milestoneJustReached, startWords } from '@smartapp/core';
+import { addMemberWords, milestoneJustReached, startWords } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { QRCode, QRCodeDownload, QRCodeSvg } from '@smartapp/ui/components/qr-code';
 import { rewardReady } from '@smartapp/ui/compositions/celebrate';
@@ -15,8 +15,7 @@ import { DrawnCheckIcon } from '@smartapp/ui/compositions/drawn-check';
 import { cn } from 'cn';
 import { Notice } from '@/app/notice';
 import { StartExample } from '@/app/start-page';
-
-const W = membersWords;
+import { useMembersWords } from '@/app/members/use-members-words';
 
 function Step({
   done,
@@ -75,6 +74,7 @@ export function MembersStart({
   onTurnOn: (() => void) | undefined;
   onAdd: () => void;
 }) {
+  const W = useMembersWords();
   return (
     <section
       aria-labelledby="start-title"
@@ -179,6 +179,7 @@ export function MilestoneNotice({
   members: number;
   joined: number;
 }) {
+  const W = useMembersWords();
   const reached = milestoneJustReached(members, joined);
   const [seen, setSeen] = React.useState(() => readSeen(slug));
   const show = reached !== null && reached > seen;

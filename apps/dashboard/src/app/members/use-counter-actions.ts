@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { errorWords, membersWords, UNDO_SECONDS, type MemberDetail } from '@smartapp/core';
+import { errorWords, UNDO_SECONDS, type MemberDetail } from '@smartapp/core';
 import {
   errorCodeOf,
   ownerMembersQk,
@@ -7,10 +7,12 @@ import {
   useGiveStamp,
   useQueryClient,
   useRewardAtCounter,
+  useStampCard,
   useUndoChange,
 } from '@smartapp/data';
 import { rewardReady, stampBurst, type Point } from '@smartapp/ui/compositions/celebrate';
 import { closeToast, notify } from '@smartapp/ui/compositions/notify';
+import { useMembersWords } from './use-members-words.js';
 
 export interface RecentAsk {
   customerId: string;
@@ -43,6 +45,8 @@ function newKey(): string {
  * first, and Use reward takes the stamps off with the same Undo. Each tap carries its own key (D2).
  */
 export function useCounterActions() {
+  const W = useMembersWords();
+  const worth = useStampCard().data?.points?.perStamp ?? 1;
   const give = useGiveStamp();
   const use = useRewardAtCounter();
   const undo = useUndoChange();
@@ -59,7 +63,7 @@ export function useCounterActions() {
         tone: 'success',
         durationMs: UNDO_SECONDS * 1000,
         action: {
-          label: membersWords.toast.undo,
+          label: W.toast.undo,
           onClick: () => {
             if (used) return;
             used = true;
@@ -74,7 +78,7 @@ export function useCounterActions() {
         },
       });
     },
-    [undo],
+    [undo, W],
   );
 
   const stamp = useCallback(
@@ -93,14 +97,10 @@ export function useCounterActions() {
         setRecent(null);
         buzz();
         // Confetti only when this stamp fills the card; a normal stamp gets the small burst (T62).
-        if (change.member.balance === change.member.goal) void rewardReady();
+        const { balance, goal } = change.member;
+        if (balance >= goal && balance - worth < goal) void rewardReady();
         else void stampBurst(origin);
-        offerUndo(
-          membersWords.toast.stamped(change.member.balance, change.member.goal),
-          member.id,
-          change.entryId,
-          membersWords.toast.stampUndone,
-        );
+        offerUndo(W.toast.stamped(balance, goal), member.id, change.entryId, W.toast.stampUndone);
       } catch (err) {
         const code = errorCodeOf(err);
         if (code === 'stamp_recent') {
@@ -120,29 +120,35 @@ export function useCounterActions() {
         setBusyId(null);
       }
     },
-    [give, offerUndo, qc, ownerMembers],
+    [give, offerUndo, qc, ownerMembers, W, worth],
   );
 
   const redeem = useCallback(
-    async (member: { id: string }, prize: boolean): Promise<void> => {
+    async (member: { id: string }, prize: boolean, prizeId?: string): Promise<boolean> => {
       setBusyId(member.id);
       try {
-        const change = await use.mutateAsync({ customerId: member.id, clientKey: newKey() });
+        const change = await use.mutateAsync({
+          customerId: member.id,
+          clientKey: newKey(),
+          prizeId: prizeId ?? null,
+        });
         buzz();
         void rewardReady();
         offerUndo(
-          prize ? membersWords.toast.prizeGiven : membersWords.toast.rewardUsed,
+          prize ? W.toast.prizeGiven : W.toast.rewardUsed,
           member.id,
           change.entryId,
-          membersWords.toast.rewardUndone,
+          W.toast.rewardUndone,
         );
+        return true;
       } catch (err) {
         notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
+        return false;
       } finally {
         setBusyId(null);
       }
     },
-    [use, offerUndo],
+    [use, offerUndo, W],
   );
 
   return { stamp, redeem, recent, closeRecent: () => setRecent(null), busyId };

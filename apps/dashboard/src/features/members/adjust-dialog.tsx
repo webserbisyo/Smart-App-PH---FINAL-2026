@@ -2,12 +2,12 @@ import * as React from 'react';
 import {
   errorWords,
   MANUAL_REASONS,
-  membersWords,
+  pointsWords,
   words,
   type ManualReason,
   type MemberDetail,
 } from '@smartapp/core';
-import { errorCodeOf, useAdjustStamps } from '@smartapp/data';
+import { errorCodeOf, useAdjustStamps, useStampCard } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Field, FieldLabel } from '@smartapp/ui/components/field';
 import { RadioGroup, RadioGroupItem } from '@smartapp/ui/components/radio-group';
@@ -18,8 +18,8 @@ import {
   ResponsiveDialog,
   ResponsiveDialogFooter,
 } from '@smartapp/ui/compositions/responsive-dialog';
+import { useMembersWords } from '@/app/members/use-members-words';
 
-const W = membersWords.adjust;
 const DIRECTIONS = ['add', 'remove'] as const;
 type Direction = (typeof DIRECTIONS)[number];
 
@@ -33,6 +33,10 @@ export function AdjustDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const M = useMembersWords();
+  const W = M.adjust;
+  // With points one change is worth what a stamp was (T240).
+  const worth = useStampCard().data?.points?.perStamp ?? null;
   const adjust = useAdjustStamps();
   const action = useAsyncAction();
   const [direction, setDirection] = React.useState<Direction>('add');
@@ -60,7 +64,7 @@ export function AdjustDialog({
         }),
       );
       notify({
-        title: direction === 'add' ? membersWords.toast.added : membersWords.toast.removed,
+        title: direction === 'add' ? M.toast.added : M.toast.removed,
         tone: 'success',
       });
       close(false);
@@ -99,7 +103,7 @@ export function AdjustDialog({
                   id={`adjust-${d}`}
                   disabled={d === 'remove' && member.balance === 0}
                 />
-                {d === 'add' ? W.add : W.remove}
+                {worth ? pointsWords[d === 'add' ? 'add' : 'takeOff'](worth) : W[d]}
               </label>
             ))}
           </RadioGroup>
@@ -139,7 +143,7 @@ export function AdjustDialog({
           />
         </Field>
         <p className="text-sm text-muted-foreground">
-          {membersWords.panel.changesLeft(member.changesLeftToday)}
+          {M.panel.changesLeft(member.changesLeftToday)}
         </p>
         <ResponsiveDialogFooter>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">

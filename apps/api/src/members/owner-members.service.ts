@@ -377,7 +377,7 @@ export class OwnerMembersService {
               memberRows.filter((r) => r.segments.includes('almost')),
               'last_order',
             ).slice(0, NEAR_LIMIT),
-      pulse: await this.pulse(people, rows, now),
+      pulse: await this.pulse(people, rows, unitOf(card), now),
     });
   }
 
@@ -1104,7 +1104,13 @@ export class OwnerMembersService {
 
   // ---- The pulse (T61, T63) --------------------------------------------------------------------
 
-  private async pulse(people: readonly Person[], rows: readonly CustomerRow[], now: Date) {
+  private async pulse(
+    people: readonly Person[],
+    rows: readonly CustomerRow[],
+    // After a change over, only what counts now: old stamps are not points.
+    unit: LoyaltyUnit,
+    now: Date,
+  ) {
     const shopId = this.db.shopId;
     const end = now.toISOString();
     const before = new Date(now.getTime() - PULSE_DAYS * DAY_MS).toISOString();
@@ -1118,11 +1124,11 @@ export class OwnerMembersService {
         (select count(*) from public.members m where m.tenant_id = ${shopId} and m.erased_at is null
           and m.joined_at > ${twoBefore}::timestamptz and m.joined_at <= ${before}::timestamptz)::int as joined_before,
         (select greatest(coalesce(sum(e.delta), 0), 0) from public.stamp_entries e
-          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given', 'reversed')
+          where e.tenant_id = ${shopId} and e.unit = ${unit} and e.kind in ('earned', 'given', 'reversed')
             and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
             and e.created_at > ${week}::timestamptz and e.created_at <= ${end}::timestamptz)::int as stamps,
         (select greatest(coalesce(sum(e.delta), 0), 0) from public.stamp_entries e
-          where e.tenant_id = ${shopId} and e.kind in ('earned', 'given', 'reversed')
+          where e.tenant_id = ${shopId} and e.unit = ${unit} and e.kind in ('earned', 'given', 'reversed')
             and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
             and e.created_at > ${twoWeeks}::timestamptz and e.created_at <= ${week}::timestamptz)::int as stamps_before`);
     const n = nums.rows[0] ?? {};
@@ -1181,19 +1187,20 @@ export class OwnerMembersService {
       name: string;
       at: string;
       stamps: number;
+      unit: string | null;
     }>(sql`
       select * from (
-        select m.id || '-joined' as id, 'joined' as kind, m.id as member_id, m.name, m.joined_at as at, 0 as stamps
+        select m.id || '-joined' as id, 'joined' as kind, m.id as member_id, m.name, m.joined_at as at, 0 as stamps, null as unit
         from public.members m where m.tenant_id = ${shopId} and m.erased_at is null
         union all
         select e.id::text, case when e.kind = 'used' then 'reward' else 'stamp' end, m.id, m.name, e.created_at,
-          case when e.kind = 'used' then 0 else e.delta end
+          case when e.kind = 'used' then 0 else e.delta end, e.unit
         from public.stamp_entries e
         join public.members m on m.tenant_id = e.tenant_id and m.id = e.member_id and m.erased_at is null
         where e.tenant_id = ${shopId} and (e.kind = 'used' or (e.kind in ('earned', 'given') and e.delta > 0))
           and not exists (select 1 from public.stamp_entries u where u.undoes_id = e.id)
         union all
-        select c.id::text, 'prize', m.id, m.name, c.given_at, 0
+        select c.id::text, 'prize', m.id, m.name, c.given_at, 0, null
         from public.reward_claims c
         join public.members m on m.tenant_id = c.tenant_id and m.id = c.member_id and m.erased_at is null
         where c.tenant_id = ${shopId} and c.status = 'given' and c.given_at is not null
@@ -1208,6 +1215,7 @@ export class OwnerMembersService {
       name: a.name,
       at: iso(a.at) ?? end,
       stamps: num(a.stamps),
+      unit: a.unit === null ? undefined : LoyaltyUnitEnum.parse(a.unit),
     }));
   }
 }

@@ -28,6 +28,8 @@ function cardChanged(qc: QueryClient, card: StampCardSettings): void {
   qc.setQueryData(ownerMembersQk.stampCard(), card);
   void qc.invalidateQueries({ queryKey: ownerMembersQk.all });
   void qc.invalidateQueries({ queryKey: ownerHomeQk.all });
+  // New order and the previews read the card from the shop.
+  void qc.invalidateQueries({ queryKey: ['storefront'] });
 }
 
 export function useGiveStamp() {

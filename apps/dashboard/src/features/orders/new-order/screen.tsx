@@ -854,10 +854,12 @@ function Composer({
         value={draft.customer}
         onChange={(customer) => {
           setPhoneError(null);
-          change({ customer, useReward: customer.kind === 'member' && draft.useReward });
+          // Another member has other stamps or points, so a prize is picked again.
+          change({ customer, useReward: false, prizeId: null });
         }}
         useReward={draft.useReward}
-        onUseReward={(on) => change({ useReward: on })}
+        onUseReward={(on, prizeId) => change({ useReward: on, prizeId: prizeId ?? null })}
+        prizeId={draft.prizeId ?? null}
         card={storefront.stampCard}
         lockMember={editing !== null && editing.memberId !== null}
       />

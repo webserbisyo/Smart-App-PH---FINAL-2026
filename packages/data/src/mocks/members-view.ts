@@ -38,6 +38,7 @@ import {
   stepOf,
   stepsOf,
   type PublicStampCard,
+  unitOf,
 } from '@smartapp/core';
 import {
   guestId,
@@ -382,11 +383,19 @@ function salesIn(people: readonly Person[], end: Date, days: number): MemberSale
 const STAMP_KINDS = new Set(['earned', 'given', 'reversed']);
 
 function stampsIn(s: ShopState, end: Date, days: number): number {
+  // After a change over, only what counts now: old stamps are not points.
+  const now = unitOf(s.shop.storefront.stampCard);
   return s.members.reduce(
     (sum, m) =>
       sum +
       m.ledger
-        .filter((e) => STAMP_KINDS.has(e.kind) && !(e.undone ?? false) && inWindow(e.at, end, days))
+        .filter(
+          (e) =>
+            STAMP_KINDS.has(e.kind) &&
+            (e.unit ?? 'stamp') === now &&
+            !(e.undone ?? false) &&
+            inWindow(e.at, end, days),
+        )
         .reduce((n, e) => n + e.delta, 0),
     0,
   );
@@ -401,7 +410,14 @@ function activityOf(s: ShopState, end: Date): MemberActivity[] {
       if (e.undone ?? false) return;
       const id = entryIdOf(m, e, index);
       if (STAMP_KINDS.has(e.kind) && e.delta > 0)
-        lines.push({ ...base, id, kind: 'stamp', at: e.at, stamps: e.delta });
+        lines.push({
+          ...base,
+          id,
+          kind: 'stamp',
+          at: e.at,
+          stamps: e.delta,
+          unit: e.unit ?? 'stamp',
+        });
       else if (e.kind === 'used') lines.push({ ...base, id, kind: 'reward', at: e.at, stamps: 0 });
     });
     for (const c of m.claims) {

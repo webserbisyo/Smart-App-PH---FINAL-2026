@@ -49,7 +49,10 @@ export function prizeFor(
 }
 
 /** The first prize that is still out of reach, or null when a member has enough for all of them. */
-export function nextPrize(points: Pick<PointsCard, 'prizes'>, balance: number): PointPrize | null {
+export function nextPrize<P extends { points: number }>(
+  points: { prizes: readonly P[] },
+  balance: number,
+): P | null {
   return points.prizes.find((p) => p.points > balance) ?? null;
 }
 
