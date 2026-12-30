@@ -3207,6 +3207,7 @@ export const pushSubscriptions = pgTable(
     lastOkAt: timestamp('last_ok_at', { withTimezone: true, mode: 'string' }),
     failCount: smallint('fail_count').default(0).notNull(),
     userId: uuid('user_id'),
+    deviceId: uuid('device_id'),
   },
   (table) => [
     check(
@@ -3218,7 +3219,7 @@ export const pushSubscriptions = pgTable(
       sql`(char_length(endpoint) >= 10) AND (char_length(endpoint) <= 1000)`,
     ),
     check('push_subscriptions_fail_count_check', sql`(fail_count >= 0) AND (fail_count <= 100)`),
-    check('push_subscriptions_owner_or_customer', sql`(user_id IS NULL) OR (member_id IS NULL)`),
+    check('push_subscriptions_one_holder', sql`num_nonnulls(user_id, member_id, device_id) <= 1`),
     check(
       'push_subscriptions_p256dh_check',
       sql`(char_length(p256dh) >= 10) AND (char_length(p256dh) <= 200)`,
@@ -3227,6 +3228,11 @@ export const pushSubscriptions = pgTable(
       'push_subscriptions_platform_check',
       sql`platform = ANY (ARRAY['android'::text, 'ios'::text, 'desktop'::text, 'other'::text])`,
     ),
+    foreignKey({
+      columns: [table.deviceId, table.tenantId],
+      foreignColumns: [shopDevices.id, shopDevices.tenantId],
+      name: 'push_subscriptions_device_fkey',
+    }).onDelete('cascade'),
     foreignKey({
       columns: [table.memberId, table.tenantId],
       foreignColumns: [members.id, members.tenantId],
@@ -3242,6 +3248,9 @@ export const pushSubscriptions = pgTable(
       foreignColumns: [authUsers.id],
       name: 'push_subscriptions_user_id_fkey',
     }).onDelete('cascade'),
+    index('push_subscriptions_device')
+      .using('btree', table.tenantId.asc().nullsLast(), table.deviceId.asc().nullsLast())
+      .where(sql`(device_id IS NOT NULL)`),
     index('push_subscriptions_member').using('btree', table.memberId.asc().nullsLast()),
     index('push_subscriptions_news')
       .using('btree', table.tenantId.asc().nullsLast())

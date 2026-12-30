@@ -12,6 +12,8 @@ export * from './owner-app-words.js';
 export * from './offline-words.js';
 export * from './pin-words.js';
 export * from './hand-over-words.js';
+export * from './ring-words.js';
+export * from './rules/team-link.js';
 export * from './team-email-words.js';
 export * from './voucher-words.js';
 export * from './owner-voucher-words.js';

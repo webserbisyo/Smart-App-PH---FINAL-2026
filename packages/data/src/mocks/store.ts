@@ -853,7 +853,10 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     requireShop: (slug) => requireShop(slug),
     tier: (slug) => settingsMock.tierNow(slug),
     helpers: (slug) => peopleMock.helpers(slug),
-    rings: async (slug) => (await settingsMock.alertDevices(slug)) > 0,
+    rings: async (slug) => ({
+      owner: (await settingsMock.alertDevices(slug)) > 0,
+      phones: await settingsMock.phoneAlerts(slug),
+    }),
     limit: (slug) => peopleMock.limit(slug),
     checkPin: (slug, staffId, pin) => peopleMock.checkPin(slug, staffId, pin),
     boardOrder: (s, o) => toBoardOrder(s, o),

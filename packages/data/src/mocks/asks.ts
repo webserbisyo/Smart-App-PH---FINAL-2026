@@ -168,7 +168,7 @@ export interface AsksMockDeps {
   tier: (slug: string) => Promise<PlanTier>;
   // The owner and the managers, with the state of their PIN.
   helpers: (slug: string) => Promise<Omit<AskHelper, 'rings'>[]>;
-  rings: (slug: string) => Promise<boolean>;
+  rings: (slug: string) => Promise<{ owner: boolean; phones: readonly string[] }>;
   limit: (slug: string) => CashierLimit;
   // Counts the try and refuses a wrong one, like the staff login.
   checkPin: (slug: string, staffId: string, pin: string) => void;
@@ -526,7 +526,10 @@ export function createAsksMock(deps: AsksMockDeps): AsksMock {
       const slug = await deps.ownerShop();
       const rings = await deps.rings(slug);
       return (await deps.helpers(slug)).map((h) =>
-        AskHelperSchema.parse({ ...h, rings: h.role === 'owner' && rings }),
+        AskHelperSchema.parse({
+          ...h,
+          rings: h.role === 'owner' ? rings.owner : rings.phones.includes(h.id),
+        }),
       );
     },
     getAsk: ({ id }) => at(({ s, find }) => shown(s, find(id))),

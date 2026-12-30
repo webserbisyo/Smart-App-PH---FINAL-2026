@@ -214,7 +214,11 @@ export class ScopeInterceptor implements NestInterceptor {
     if (!login) throw notSignedIn();
     if ((await shopTier(this.db, card.shopId)) !== 'pro') throw new ApiFailure('plan_needed', 403);
     await this.db.useStaff({ id: login.staffId, role: login.role });
-    callerOf(request).staff = { id: login.staffId, role: login.role };
+    callerOf(request).staff = {
+      id: login.staffId,
+      role: login.role,
+      deviceId: login.deviceId,
+    };
   }
 
   private async checkPlan(targets: Parameters<Reflector['getAllAndOverride']>[1], shopId: string) {

@@ -309,5 +309,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T243 One window to hand over a new login (member or team): read the message, send it, or let them scan; device list fits the phone
 - [x] T244 A team login link can go to someone's email: an optional box under the message, only the link, the PIN stays in person
 - [x] T245 Recently deleted: add-ons and variants wait 30 days and go back whole with one tap
+- [x] T246 A cashier's question rings on a manager's own phone, with a test, and a way to log in to the app on an iPhone's Home Screen
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

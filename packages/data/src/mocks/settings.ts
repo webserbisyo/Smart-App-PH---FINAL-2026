@@ -73,6 +73,7 @@ import {
   type PlanTier,
 } from '@smartapp/core';
 import { logAccounts } from './team';
+import { mockActor } from './team-browser';
 import type { OwnerSettingsAdapter } from '../adapters/types';
 import {
   isProState,
@@ -130,6 +131,8 @@ interface OwnerState extends ShopPlan {
   prefs: NotificationPrefs;
   // Sample data has no push key: "this device" is one switch kept here.
   deviceAlerts: boolean;
+  // People whose own phone rings for a cashier's question (T246).
+  phoneAlerts: string[];
   files: StoredFile[];
   // Uploads never attached to anything; they clear by themselves every night.
   unused: { id: string; bytes: number; at: string }[];
@@ -251,6 +254,21 @@ function inRange(range: ExportRange, at: string, now: Date): boolean {
   if (range === 'this_month') return day >= thisMonth;
   const lastMonth = monthStart(addDays(thisMonth, -1));
   return day >= lastMonth && day < thisMonth;
+}
+
+/** Order alerts belong to the login on this device: the owner's email, or the person who typed their PIN (T246). */
+function alertsOn(o: OwnerState): boolean {
+  const me = mockActor();
+  return me.kind === 'staff' ? o.phoneAlerts.includes(me.person.id) : o.deviceAlerts;
+}
+
+function setAlerts(o: OwnerState, on: boolean): boolean {
+  const me = mockActor();
+  if (me.kind === 'staff') {
+    const others = o.phoneAlerts.filter((id) => id !== me.person.id);
+    o.phoneAlerts = on ? [...others, me.person.id] : others;
+  } else o.deviceAlerts = on;
+  return on;
 }
 
 export function createSettingsMock(deps: SettingsMockDeps) {
@@ -401,6 +419,7 @@ export function createSettingsMock(deps: SettingsMockDeps) {
         orderEmails: false,
       },
       deviceAlerts: false,
+      phoneAlerts: [],
       trialEndsAt:
         story.paidDays === null ? new Date(now().getTime() + 9 * DAY).toISOString() : null,
       paidUntil,
@@ -1159,30 +1178,24 @@ export function createSettingsMock(deps: SettingsMockDeps) {
 
     getDeviceAlerts: async () => {
       const { o } = await current();
-      return run('settings', () => ({ on: o.deviceAlerts }));
+      return run('settings', () => ({ on: alertsOn(o) }));
     },
 
     turnOnDeviceAlerts: async () => {
       const { o } = await current();
-      return run('settings', () => {
-        o.deviceAlerts = true;
-        return { on: true };
-      });
+      return run('settings', () => ({ on: setAlerts(o, true) }));
     },
 
     turnOffDeviceAlerts: async () => {
       const { o } = await current();
-      return run('settings', () => {
-        o.deviceAlerts = false;
-        return { on: false };
-      });
+      return run('settings', () => ({ on: setAlerts(o, false) }));
     },
 
     // Sample data has no push key: the dashboard shows the test on the page itself (T153).
     testDeviceAlert: async () => {
       const { o } = await current();
       return run('settings', () => {
-        if (!o.deviceAlerts) fail('push_not_reached', 409);
+        if (!alertsOn(o)) fail('push_not_reached', 409);
         return { sent: true };
       });
     },
@@ -1490,6 +1503,10 @@ export function createSettingsMock(deps: SettingsMockDeps) {
      */
     async alertDevices(slug: string): Promise<number> {
       return 1 + ((await owner(slug)).deviceAlerts ? 1 : 0);
+    },
+    /** Whose own phones ring for a cashier's question (T246). */
+    async phoneAlerts(slug: string): Promise<readonly string[]> {
+      return (await owner(slug)).phoneAlerts;
     },
     /** The plan the shop is on now, for what only Pro may ask (T226). */
     async tierNow(slug: string): Promise<PlanTier> {
