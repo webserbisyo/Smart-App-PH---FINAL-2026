@@ -131,7 +131,7 @@ Every dashboard page follows these, so an owner always knows what happened.
 
 The same few moves everywhere, all off under `prefers-reduced-motion` (the change happens at once):
 
-- **Timing:** the duration tokens, never a raw number: `duration-fast` for taps and toggles, `duration-base` for popovers, sheets and panels, `duration-slow` for reveals, `duration-celebrate` (500 ms) only for the one celebration. Nothing over 400 ms except that.
+- **Timing:** the duration tokens, never a raw number: `duration-fast` for taps and toggles, `duration-base` for popovers, sheets and panels, `duration-slow` for reveals, `duration-celebrate` (500 ms) only for the one celebration, `--duration-stamp` (800 ms) only for a customer's new stamp coming down on its slot (T259). Nothing over 400 ms except those.
 - **Something new appears:** fade in and rise 8 px (`FadeUp` in `app/orders/order-motion.tsx`, `lib/motion` timings), with `ease-enter`; leaving uses `ease-exit` and runs shorter.
 - **Rows in a list:** rows fade in one after another once with `staggerIn` (`packages/ui/src/lib/stagger.ts`: Home Needs you, Members Latest at the counter), all done within 400 ms. Nothing moves after that, so rows never cross when a card above changes height (T110 replaced Magic UI Animated List here). A list waits for all its data before it shows, so no row pops in late.
 - **Totals:** one count-up per page at most, through `CountUp` (380 ms, then it stops): the Home Sales total and the storefront stamp count. Every other number shows its final value at once. Under reduced motion the final number shows (T110).

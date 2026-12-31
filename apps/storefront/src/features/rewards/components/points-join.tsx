@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { CoinsIcon } from 'lucide-react';
 import {
   pointsShopWords,
@@ -8,8 +7,7 @@ import {
   type PointsCard,
   type PublicStampCard,
 } from '@smartapp/core';
-import { Button } from '@smartapp/ui/components/button';
-import { everyText, ShopPointsCard } from './shop-points-card';
+import { everyText } from './shop-points-card';
 
 const W = pointsShopWords;
 
@@ -30,39 +28,7 @@ export function PointsPerk({ card, points }: { card: PublicStampCard; points: Po
   );
 }
 
-/** Joined: how many points they have and their card. */
-export function PointsJoined({
-  slug,
-  card,
-  points,
-  member,
-}: {
-  slug: string;
-  card: PublicStampCard;
-  points: PointsCard;
-  member: MemberAccount;
-}) {
-  return (
-    <>
-      <p className="text-muted-foreground">
-        {member.welcomeWaiting ? W.doneWaiting : W.doneBody(member.balance)}
-      </p>
-      <ShopPointsCard
-        slug={slug}
-        card={card}
-        points={points}
-        member={member}
-        place="join"
-        action={
-          <Button
-            nativeButton={false}
-            render={<Link href={`/${slug}/rewards`} />}
-            className="h-12 rounded-full bg-card text-base text-card-foreground hover:bg-card/90"
-          >
-            {W.seeCard}
-          </Button>
-        }
-      />
-    </>
-  );
+/** Joined: the line above the points card. */
+export function PointsJoined({ member }: { member: MemberAccount }) {
+  return member.welcomeWaiting ? W.doneWaiting : W.doneBody(member.balance);
 }

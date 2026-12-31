@@ -440,6 +440,28 @@ function StampCards({ prizePhoto }: { prizePhoto: ImageSources | null }) {
         action={action('See my stamp card')}
       />
       <StampCard
+        needed={8}
+        stamped={0}
+        nextGlows
+        title="Your free stamp goes here"
+        body="The next slot glows until the stamp is in."
+        progressLabel="0 of 8 stamps"
+        prize={prize}
+        assetOrigin={ORIGIN}
+        action={action('Turn on and get my stamp')}
+      />
+      <StampCard
+        needed={8}
+        stamped={3}
+        landFrom={1}
+        title="5 more stamps to go"
+        body="Stamps since the last visit come down one by one (no motion under reduced motion)."
+        progressLabel="3 of 8 stamps"
+        prize={prize}
+        assetOrigin={ORIGIN}
+        action={action('See the menu')}
+      />
+      <StampCard
         needed={20}
         stamped={13}
         title="Stamps are paused"
@@ -931,7 +953,7 @@ export function StorefrontSections() {
             title="Stamp card"
             library="composition"
             path="packages/ui/src/compositions/stamp-card.tsx"
-            usedIn="storefront Home, Rewards, Join done, kit"
+            usedIn="storefront Home, Rewards, Join done, Get the app, kit"
           >
             <StampCards prizePhoto={imageSources(`demo:${slug}/items/${shop.item}`, ORIGIN)} />
           </KitSection>

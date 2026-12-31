@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { quantityLabel, type LedgerEntry, type StampRule } from '@smartapp/core';
-import { capReached, ledgerLine, maskEmail, rewardRound, ruleLine } from './rewards-rules';
+import { capReached, ledgerLine, maskEmail, rewardRound } from './rewards-rules';
 
 const rule: StampRule = {
   minOrderTotal: 25000,
@@ -22,13 +22,6 @@ function entry(over: Partial<LedgerEntry>): LedgerEntry {
 }
 
 describe('rewards rules', () => {
-  it('words the stamp rule with the daily cap', () => {
-    expect(ruleLine(rule)).toBe('1 stamp per order of ₱250 or more · up to 1 a day');
-    expect(ruleLine({ ...rule, minOrderTotal: 0, maxEarned: null, period: null })).toBe(
-      '1 stamp per order',
-    );
-  });
-
   it('knows when today’s stamp is already earned (Manila day)', () => {
     const now = '2026-10-25T10:00:00.000Z';
     expect(capReached(rule, [entry({})], now)).toBe(true);

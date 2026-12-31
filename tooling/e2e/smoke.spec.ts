@@ -1144,6 +1144,46 @@ test.describe('scheduling (O6)', () => {
   });
 });
 
+test.describe('Welcome stamp (T258, T259)', () => {
+  test('one tap on the card asks the phone once and the stamp comes down on it', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    // An iPhone in the Home Screen app: a second question without a fresh tap answers "denied".
+    await page.addInitScript(() => {
+      let asked = 0;
+      let permission = 'default';
+      class PhoneNotification {
+        static get permission() {
+          return permission;
+        }
+        static requestPermission() {
+          asked += 1;
+          document.documentElement.dataset['asked'] = String(asked);
+          permission = 'granted';
+          return Promise.resolve(asked === 1 ? 'granted' : 'denied');
+        }
+      }
+      Object.defineProperty(window, 'Notification', { value: PhoneNotification });
+    });
+    await page.goto(urlFor('dev', '/kanto-smash/join'));
+    await page.locator('#join-name').fill('Ana Reyes', { timeout: 20_000 });
+    await page.locator('#join-phone').fill('0917 555 0199');
+    await page.locator('#join-email').fill('ana.reyes@example.com');
+    await page.locator('#join-send-code').click();
+    await page.locator('#join-code').fill('123456');
+    const card = page.locator('[data-slot="stamp-card"]');
+    await expect(card.getByText('Your free stamp goes here')).toBeVisible();
+    await card.getByRole('button', { name: 'Turn on and get my stamp' }).click();
+    await expect(card.getByText(/^First stamp in!/)).toBeVisible();
+    await expect(card.getByRole('img', { name: /^1 of/ })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'See the menu' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-asked', '1');
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe('PIN login (T216)', () => {
   test('a starter PIN from the shop leads to setting an own PIN, then opens the card', async ({
     page,

@@ -9,13 +9,6 @@ import {
 } from '@smartapp/core';
 import { formatOrderNumber } from '../receipt/receipt-rules';
 
-/** "1 stamp per order of ₱250 or more · up to 1 a day". */
-export function ruleLine(rule: StampRule): string {
-  const W = words.rewards;
-  const cap = rule.maxEarned !== null && rule.period ? W.cap(rule.maxEarned, rule.period) : null;
-  return rule.minOrderTotal > 0 ? W.rule(formatPeso(rule.minOrderTotal), cap) : W.ruleNoMin(cap);
-}
-
 /** True when the member already earned the most stamps the rule allows in this day, week or month. */
 export function capReached(
   rule: Pick<StampRule, 'maxEarned' | 'period'>,

@@ -67,6 +67,7 @@ function HomeStampCardContent({ slug }: HomeStampCardProps) {
   // T141: joined, but the welcome stamp waits for notifications; Get the app has the steps.
   const waiting = Boolean(account?.welcomeWaiting) && !ready && status === 'on';
   if (waiting) {
+    title = words.rewards.firstSlot;
     body = W.waitingBody;
     action = W.getStamp;
   }
@@ -76,6 +77,7 @@ function HomeStampCardContent({ slug }: HomeStampCardProps) {
       needed={needed}
       stamped={stamped}
       pending={pending}
+      nextGlows={waiting}
       title={title}
       body={body}
       progressLabel={W.progress(stamped, needed)}

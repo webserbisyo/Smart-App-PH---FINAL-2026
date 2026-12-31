@@ -1,15 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { SunIcon } from 'lucide-react';
+import { GiftIcon, ShoppingBagIcon, StampIcon, SunIcon } from 'lucide-react';
 import {
   artPath,
+  formatPeso,
   formatManila,
   memberQrUrl,
   pointsShopWords,
   words,
   type LedgerEntry,
   type MemberAccount,
+  type StampRule,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
 import { QRCode, QRCodeSvg } from '@smartapp/ui/components/qr-code';
@@ -86,9 +88,12 @@ export function StampHistory({ history }: { history: MemberAccount['history'] })
             <TimelineContent className="flex items-baseline justify-between gap-3 text-sm font-medium text-foreground">
               <span>{historyLine(entry)}</span>
               <span
-                className={`shrink-0 font-semibold tabular ${entry.delta < 0 ? 'text-destructive-text' : 'text-success-text'}`}
+                className={`flex shrink-0 items-center gap-1 self-center font-semibold tabular ${entry.delta < 0 ? 'text-destructive-text' : 'text-success-text'}`}
               >
                 {W.delta(entry.delta)}
+                {entry.unit !== 'point' && entry.delta > 0 ? (
+                  <StampIcon aria-hidden="true" className="size-4" />
+                ) : null}
               </span>
             </TimelineContent>
           </TimelineItem>
@@ -103,6 +108,43 @@ export function StampHistory({ history }: { history: MemberAccount['history'] })
           {W.showMore}
         </Button>
       ) : null}
+    </section>
+  );
+}
+
+/** How the card works in three steps (T259), where the second progress bar used to be. */
+export function HowItWorks({ rule }: { rule: StampRule }) {
+  const cap = rule.maxEarned !== null && rule.period ? W.cap(rule.maxEarned, rule.period) : null;
+  const steps = [
+    {
+      Icon: ShoppingBagIcon,
+      text: W.how.order(rule.minOrderTotal > 0 ? formatPeso(rule.minOrderTotal) : null),
+      hint: null,
+    },
+    { Icon: StampIcon, text: W.how.earn, hint: cap },
+    { Icon: GiftIcon, text: W.how.prize(rule.stampsNeeded), hint: null },
+  ];
+  return (
+    <section
+      aria-labelledby="rewards-how-title"
+      className="flex flex-col gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground"
+    >
+      <h2 id="rewards-how-title" className="font-semibold">
+        {W.how.title}
+      </h2>
+      <ol className="grid grid-cols-3 gap-2">
+        {steps.map(({ Icon, text, hint }) => (
+          <li key={text} className="flex flex-col items-center gap-2 text-center text-sm">
+            <span className="flex size-11 items-center justify-center rounded-full bg-member text-member-foreground">
+              <Icon aria-hidden="true" className="size-5" />
+            </span>
+            <span className="flex flex-col">
+              <span className="font-medium text-balance">{text}</span>
+              {hint ? <span className="text-xs">{hint}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

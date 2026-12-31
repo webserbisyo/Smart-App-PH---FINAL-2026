@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   formatPeso,
@@ -11,6 +11,7 @@ import {
   type PublicStampCard,
 } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
+import { CountUp } from '@smartapp/ui/compositions/count-up';
 import { PointsCard } from '@smartapp/ui/compositions/points-card';
 import { LoginLink } from './login-link';
 
@@ -29,11 +30,23 @@ export interface ShopPointsCardProps {
   // Home shows the way to the prizes, Rewards has them right under the card, Join has its own button.
   place: 'home' | 'rewards' | 'join';
   action?: ReactNode;
+  // The points seen last time: the number counts up from there (T259). Left out, it just shows.
+  countFrom?: number | undefined;
 }
 
 /** The points card with the customer's own numbers (T240): a guest reads how it works and joins. */
-export function ShopPointsCard({ slug, card, points, member, place, action }: ShopPointsCardProps) {
+export function ShopPointsCard({
+  slug,
+  card,
+  points,
+  member,
+  place,
+  action,
+  countFrom,
+}: ShopPointsCardProps) {
   const have = member?.balance ?? 0;
+  // Read once, when the card shows: Rewards saves the new number right after.
+  const [from] = useState(countFrom === undefined ? undefined : Math.min(countFrom, have));
   const next = nextPrize(points, have);
   const best = points.prizes.filter((p) => p.points <= have).at(-1);
   const first = points.prizes[0];
@@ -92,6 +105,7 @@ export function ShopPointsCard({ slug, card, points, member, place, action }: Sh
   return (
     <PointsCard
       points={have}
+      count={from === undefined ? undefined : <CountUp value={have} from={from} />}
       pending={member?.pendingStamps ?? 0}
       pointsLabel={W.unit(have)}
       pendingLabel={W.pending(member?.pendingStamps ?? 0)}

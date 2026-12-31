@@ -1,15 +1,9 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import {
-  CalendarCheckIcon,
-  PauseCircleIcon,
-  RotateCwIcon,
-  StampIcon,
-  WifiOffIcon,
-} from 'lucide-react';
+import { CalendarCheckIcon, PauseCircleIcon, RotateCwIcon, WifiOffIcon } from 'lucide-react';
 import {
   imageSources,
   rewardState,
@@ -37,11 +31,11 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { Tabs, TabsContent, TabBar, TabBarItem } from '@smartapp/ui/compositions/tab-bar';
 import { rewardReady } from '@smartapp/ui/compositions/celebrate';
-import { StampCard } from '@smartapp/ui/compositions/stamp-card';
+import { StampCard, type StampCardProps } from '@smartapp/ui/compositions/stamp-card';
 import { useShop } from '../../shell/components/shop-context';
-import { capReached, rewardRound, ruleLine } from '../rewards-rules';
+import { capReached, rewardRound } from '../rewards-rules';
 import { LoginLink } from './login-link';
-import { RewardCard } from './reward-card';
+import { RewardAction, RewardCard } from './reward-card';
 import { RewardsSkeleton } from './rewards-skeleton';
 
 // History and Member QR are tabs behind the card, and the QR maker is big, so both load after the page
@@ -57,6 +51,7 @@ const PointsRewards = lazy(() =>
 const MyVouchers = lazy(() => import('./my-vouchers').then((m) => ({ default: m.MyVouchers })));
 // Only a shop with no stamp card shows it (T199).
 const SukiInvite = lazy(() => import('./suki-invite').then((m) => ({ default: m.SukiInvite })));
+const HowItWorks = lazy(() => import('./rewards-parts').then((m) => ({ default: m.HowItWorks })));
 const MemberQr = lazy(() => import('./rewards-parts').then((m) => ({ default: m.MemberQr })));
 
 const W = words.rewards;
@@ -68,14 +63,40 @@ function isTab(value: unknown): value is RewardsTab {
   return TABS.some((tab) => tab === value);
 }
 
-function subscribeMotion(listener: () => void): () => void {
-  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
-}
-
-function reducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/**
+ * The card on Rewards (T259): the one place for progress. Stamps since the last visit come down on their slots, the
+ * count ticks up with them and the ring around the prize fills.
+ */
+function RewardsStampCard({
+  seen,
+  member,
+  ...props
+}: StampCardProps & { seen: number | null; member: boolean }) {
+  // Read once, when the card shows: the page saves the new count right after.
+  const [from] = useState(Math.min(seen ?? props.stamped, props.stamped));
+  if (!member) return <StampCard {...props} />;
+  return (
+    <StampCard
+      {...props}
+      landFrom={from}
+      count={
+        <p className="mb-1 text-3xl leading-none font-extrabold">
+          <CountUp value={props.stamped} from={from} />{' '}
+          <span className="text-base font-semibold text-muted-foreground">
+            {W.countOf(props.needed)}
+          </span>
+        </p>
+      }
+      prizeRing={
+        <CircularProgress value={props.stamped} max={props.needed} size={76} thickness={5}>
+          <CircularProgressIndicator>
+            <CircularProgressTrack className="text-member/25" />
+            <CircularProgressRange className="text-member" />
+          </CircularProgressIndicator>
+        </CircularProgress>
+      }
+    />
+  );
 }
 
 /**
@@ -97,7 +118,6 @@ export function RewardsScreen() {
   const kind = shop.storefront.info.kind;
   const { celebrated, remember } = useCelebratedReward(slug);
   const { seen, remember: rememberSeen } = useSeenStamps(slug);
-  const calm = useSyncExternalStore(subscribeMotion, reducedMotion, () => true);
 
   const needed = card.rule.stampsNeeded;
   const balance = member?.balance ?? 0;
@@ -122,8 +142,9 @@ export function RewardsScreen() {
 
   // The count only ticks up when it changed since the last visit.
   useEffect(() => {
-    if (member && seen !== balance) rememberSeen(balance);
-  }, [member, seen, balance, rememberSeen]);
+    // A points shop saves its own, once its card shows.
+    if (member && !card.points && seen !== balance) rememberSeen(balance);
+  }, [card.points, member, seen, balance, rememberSeen]);
 
   if (card.status === 'off') {
     return (
@@ -158,23 +179,36 @@ export function RewardsScreen() {
     label: words.storefrontShell.home.stampCard.prize,
   };
   const ready = state === 'ready';
+  const waiting = Boolean(member?.welcomeWaiting) && !ready && card.status === 'on';
+  const how = (
+    <Suspense fallback={<Skeleton className="h-36 w-full rounded-3xl" />}>
+      <HowItWorks rule={card.rule} />
+    </Suspense>
+  );
   const stampCard = (
-    <StampCard
+    <RewardsStampCard
+      seen={member ? seen : null}
+      member={member !== null}
       needed={needed}
       stamped={progress.filled}
+      nextGlows={waiting}
       pending={member?.pendingStamps ?? 0}
       title={
         member
           ? ready
             ? words.storefrontShell.home.stampCard.readyTitle(card.reward.title)
-            : W.toGo(progress.left, card.reward.title)
+            : waiting
+              ? W.firstSlot
+              : W.toGo(progress.left, card.reward.title)
           : words.storefrontShell.home.stampCard.guestTitle(needed, card.reward.title)
       }
       body={
         member
           ? member.pendingStamps > 0
             ? W.pendingLine(member.pendingStamps)
-            : ruleLine(card.rule)
+            : waiting
+              ? words.storefrontShell.home.stampCard.waitingBody
+              : null
           : words.storefrontShell.home.stampCard.guestBody(card.rule.welcomeStamps)
       }
       progressLabel={words.storefrontShell.home.stampCard.progress(progress.filled, needed)}
@@ -182,7 +216,21 @@ export function RewardsScreen() {
       ready={ready}
       readyLine={S.ready}
       action={
-        member ? undefined : (
+        member ? (
+          ready ? (
+            <RewardAction slug={slug} kind={kind} card={card} />
+          ) : waiting ? (
+            // T141: the welcome stamp waits for notifications; Get the app has the one tap.
+            <Button
+              id="welcome-waiting"
+              nativeButton={false}
+              render={<Link href={`/${slug}/app`} />}
+              className="h-12 rounded-full text-base font-semibold"
+            >
+              {words.storefrontShell.home.stampCard.getStamp}
+            </Button>
+          ) : undefined
+        ) : (
           <div className="flex flex-col gap-1">
             <Button
               id="rewards-join"
@@ -250,8 +298,8 @@ export function RewardsScreen() {
       ) : !member ? (
         <>
           {stampCard}
-          <p className="px-1 text-sm text-muted-foreground">{ruleLine(card.rule)}</p>
-          <RewardCard slug={slug} kind={kind} card={card} state="not_ready" account={null} />
+          {how}
+          <RewardCard card={card} state="not_ready" account={null} />
         </>
       ) : (
         <Tabs
@@ -270,67 +318,15 @@ export function RewardsScreen() {
           <TabsContent value="card" className="flex flex-col gap-4">
             {pointsPage ?? (
               <>
-                {member.welcomeWaiting ? (
-                  // T141: the welcome stamp waits for notifications; Get the app has the steps.
-                  <section
-                    id="welcome-waiting"
-                    aria-label={words.join.waitingTitle}
-                    className="flex flex-col gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground sm:flex-row sm:items-center"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-member text-member-foreground">
-                        <StampIcon aria-hidden="true" className="size-5" />
-                      </span>
-                      <div className="flex min-w-0 flex-col">
-                        <p className="font-semibold">{words.join.waitingTitle}</p>
-                        <p className="text-sm">
-                          {words.storefrontShell.home.stampCard.waitingBody}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      nativeButton={false}
-                      render={<Link href={`/${slug}/app`} />}
-                      className="h-11 rounded-full px-5"
-                    >
-                      {words.storefrontShell.home.stampCard.getStamp}
-                    </Button>
-                  </section>
-                ) : null}
                 {stampCard}
-                <div className="flex items-center gap-4 rounded-3xl bg-member-soft p-4 text-member-soft-foreground">
-                  <CircularProgress value={progress.filled} max={needed} size={64} thickness={6}>
-                    <CircularProgressIndicator>
-                      <CircularProgressTrack className="text-member-soft-foreground/15" />
-                      <CircularProgressRange className="text-member" />
-                    </CircularProgressIndicator>
-                  </CircularProgress>
-                  <div className="flex min-w-0 flex-col">
-                    <span className="text-2xl font-extrabold tabular">
-                      {calm ? (
-                        progress.filled
-                      ) : (
-                        // New stamps since the last visit count up in under 400 ms (T110).
-                        <CountUp
-                          value={progress.filled}
-                          from={Math.min(seen ?? progress.filled, progress.filled)}
-                          className="text-member-soft-foreground"
-                        />
-                      )}
-                      <span className="text-base font-semibold"> / {needed}</span>
-                    </span>
-                    <span className="text-sm">
-                      {ready ? S.ready : W.toGo(progress.left, card.reward.title)}
-                    </span>
-                  </div>
-                </div>
+                {how}
                 {capReached(card.rule, member.history, now) ? (
                   <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
                     <CalendarCheckIcon aria-hidden="true" className="size-4" />
                     {S.capReached(card.rule)}
                   </p>
                 ) : null}
-                <RewardCard slug={slug} kind={kind} card={card} state={state} account={member} />
+                <RewardCard card={card} state={state} account={member} />
                 {shop.storefront.vouchers ? (
                   <Suspense fallback={null}>
                     <MyVouchers slug={slug} />

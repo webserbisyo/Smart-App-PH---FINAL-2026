@@ -16,7 +16,6 @@ import { GiftIcon, MailIcon, StampIcon } from 'lucide-react';
 import {
   CustomerEmailSchema,
   shopErrorWords,
-  imageSources,
   normalisePhPhone,
   vocab,
   words,
@@ -45,15 +44,13 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
 import { useShop } from '../../shell/components/shop-context';
 import { maskEmail } from '../rewards-rules';
+import { JoinSlots } from './join-slots';
 import { LoginLink } from './login-link';
 
-// The card and the welcome stamp steps show only after the customer joins, so their code loads then (T141).
-const StampCard = lazy(() =>
-  import('@smartapp/ui/compositions/stamp-card').then((m) => ({ default: m.StampCard })),
-);
 // Only a shop with points shows them (T240, JS budget).
 const PointsPerk = lazy(() => import('./points-join').then((m) => ({ default: m.PointsPerk })));
 const PointsJoined = lazy(() => import('./points-join').then((m) => ({ default: m.PointsJoined })));
+// The card and the welcome stamp steps show only after the customer joins, so their code loads then (T141).
 const GetAppSteps = lazy(() =>
   import('../../install/components/get-app-steps').then((m) => ({ default: m.GetAppSteps })),
 );
@@ -224,48 +221,19 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
         >
           {W.doneTitle(member.name.split(' ')[0] ?? member.name)}
         </h1>
-        {cardOn && card.points ? null : (
-          <p className="text-muted-foreground">{waiting ? W.doneWaiting : W.doneBody(stamps)}</p>
-        )}
-        {cardOn && card.points ? (
-          <Suspense fallback={<Skeleton className="h-56 w-full rounded-3xl" />}>
-            <PointsJoined slug={slug} card={card} points={card.points} member={member} />
-          </Suspense>
-        ) : cardOn ? (
-          <Suspense fallback={<Skeleton className="h-56 w-full rounded-3xl" />}>
-            <StampCard
-              needed={card.rule.stampsNeeded}
-              stamped={Math.min(stamps, card.rule.stampsNeeded)}
-              pending={member.pendingStamps}
-              pressIndex={stamps > 0 ? stamps - 1 : undefined}
-              title={
-                waiting
-                  ? W.waitingTitle
-                  : words.rewards.toGo(
-                      Math.max(0, card.rule.stampsNeeded - stamps),
-                      card.reward.title,
-                    )
-              }
-              progressLabel={words.storefrontShell.home.stampCard.progress(
-                stamps,
-                card.rule.stampsNeeded,
-              )}
-              prize={{
-                title: card.reward.title,
-                photo: imageSources(card.reward.image),
-                label: words.storefrontShell.home.stampCard.prize,
-              }}
-              action={
-                <Button
-                  nativeButton={false}
-                  render={<Link href={`/${slug}/rewards`} />}
-                  className="h-12 rounded-full text-base"
-                >
-                  {W.seeCard}
-                </Button>
-              }
-            />
-          </Suspense>
+        {/* The card with its one next button comes from the steps (T259). */}
+        {cardOn ? (
+          <p className="text-muted-foreground">
+            {card.points ? (
+              <Suspense fallback={W.doneWaiting}>
+                <PointsJoined member={member} />
+              </Suspense>
+            ) : waiting ? (
+              W.doneWaiting
+            ) : (
+              W.doneBody(stamps)
+            )}
+          </p>
         ) : (
           <Button
             nativeButton={false}
@@ -279,6 +247,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
           <GetAppSteps
             slug={slug}
             shopName={shop.storefront.info.name}
+            kind={shop.storefront.info.kind}
             account={member}
             card={card}
           />
@@ -318,7 +287,7 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
         <>
           <section
             aria-label={W.title}
-            className="flex items-center gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground"
+            className="flex flex-wrap items-center gap-3 rounded-3xl bg-member-soft p-4 text-member-soft-foreground"
           >
             {cardOn && card.points ? (
               <Suspense fallback={<Skeleton className="h-11 w-full" />}>
@@ -333,12 +302,15 @@ function JoinRound({ onSpent }: { onSpent: () => void }) {
                     <GiftIcon aria-hidden="true" className="size-5" />
                   )}
                 </span>
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-1 flex-col">
                   <p className="font-semibold">
                     {cardOn ? W.perk(card.rule.stampsNeeded, card.reward.title) : W.noCardPerk}
                   </p>
                   {cardOn ? <p className="text-sm">{W.welcome(card.rule.welcomeStamps)}</p> : null}
                 </div>
+                {cardOn ? (
+                  <JoinSlots needed={card.rule.stampsNeeded} free={card.rule.welcomeStamps} />
+                ) : null}
               </>
             )}
           </section>

@@ -37,6 +37,24 @@ export async function stampBurst(origin: Point): Promise<void> {
   });
 }
 
+/** The stamp hits its slot halfway through --duration-stamp: the burst waits for it, with a short buzz on Android. */
+export function stampLanded(slot: Element | null): void {
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm) return;
+  setTimeout(() => {
+    const box = slot?.getBoundingClientRect();
+    if ('vibrate' in navigator) navigator.vibrate(20);
+    void stampBurst(
+      box
+        ? {
+            x: (box.left + box.width / 2) / window.innerWidth,
+            y: (box.top + box.height / 2) / window.innerHeight,
+          }
+        : { x: 0.5, y: 0.4 },
+    );
+  }, 400);
+}
+
 /** Side cannons, once, when a reward is ready. */
 export async function rewardReady(): Promise<void> {
   const fire = await confetti();
