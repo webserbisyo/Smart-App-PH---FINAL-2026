@@ -254,6 +254,37 @@ describe('owner Orders (phase 5)', () => {
     expect(receipt.events.map((e) => e.status)).toEqual(['placed', 'ready', 'completed']);
   });
 
+  it("a late order from an earlier day, finished today, is in today's list (T257)", async () => {
+    const shop = await liveShop(app, 'oo-late-done');
+    const placed = await place(shop);
+    const db = app.get(Db);
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Manila',
+      });
+    // It was for a week ago and nobody finished it then.
+    await db.run({ userId: null, shopId: null, role: 'admin' }, () =>
+      db.tx.execute(
+        sql`update public.orders set business_date = ${day(-7)}::date where id = ${placed.orderId}::uuid`,
+      ),
+    );
+    const listed = async (from: string) =>
+      BoardSchema.parse(
+        (await shop.agent.get(`/owner/orders?from=${from}&to=${from}`).expect(200)).body,
+      ).map((o) => o.id);
+    expect(await listed(day(0))).not.toContain(placed.orderId);
+    await shop.agent
+      .post(`/owner/orders/${placed.orderId}/payments`)
+      .send({ method: 'cash' })
+      .expect(200);
+    await shop.agent
+      .post(`/owner/orders/${placed.orderId}/advance`)
+      .send({ toStatus: 'completed' })
+      .expect(200);
+    expect(await listed(day(0))).toContain(placed.orderId);
+    expect(await listed(day(-7))).toContain(placed.orderId);
+  });
+
   it('a cancel gives the daily limit back once', async () => {
     const shop = await liveShop(app, 'oo-cancel', { dailyLimit: 1 });
     const first = await place(shop);
