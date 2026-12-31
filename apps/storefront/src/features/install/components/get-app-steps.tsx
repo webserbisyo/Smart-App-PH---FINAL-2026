@@ -207,7 +207,11 @@ export function GetAppSteps({
         >
           {stampMode ? (push === 'granted' ? G.getStamp : G.turnOnStamp) : W.notify.turnOn}
         </AsyncButton>
-        <p id="get-app-notify-line" className="text-sm text-muted-foreground">
+        {/* On the mint points card the line takes the card's own text colour. */}
+        <p
+          id="get-app-notify-line"
+          className={oneTap && card.points ? 'text-sm' : 'text-sm text-muted-foreground'}
+        >
           {push === 'ask' ? `${allowWords.phoneAsks} ` : null}
           {stampMode ? G.stampLine : W.notify.line}
         </p>
@@ -271,10 +275,14 @@ export function GetAppSteps({
         {W.card.menu(vocab(kind).catalog)}
       </Button>
       <Button
-        variant="outline"
+        variant={card.points ? 'default' : 'outline'}
         nativeButton={false}
         render={<Link href={`/${slug}/rewards`} />}
-        className="h-12 rounded-full text-base"
+        className={
+          card.points
+            ? 'h-12 rounded-full bg-card text-base text-card-foreground hover:bg-card/90'
+            : 'h-12 rounded-full text-base'
+        }
       >
         {card.points ? pointsShopWords.seeCard : W.card.seeCard}
       </Button>
