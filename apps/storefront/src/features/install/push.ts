@@ -61,8 +61,10 @@ export function deniedGuide(): DeniedGuide {
   return /Android/.test(navigator.userAgent) ? 'android' : 'computer';
 }
 
-export type EnablePushResult =
-  { ok: true; subscription: PushSubscriptionJSON | null } | { ok: false; reason: 'denied' };
+export interface EnablePushResult {
+  ok: true;
+  subscription: PushSubscriptionJSON | null;
+}
 
 /** The base64url key from the API as the bytes `pushManager.subscribe` takes. */
 function keyBytes(key: string): Uint8Array<ArrayBuffer> {
@@ -76,20 +78,23 @@ function keyBytes(key: string): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Asks once, on the customer's tap, then subscribes through the worker with the platform key (launch phase
- * 5). Sample data has no key: the choice stays on the phone with no subscription.
+ * After `askPhone` said granted: subscribes through the worker with the platform key (launch phase 5). It never
+ * asks again: iPhone answers a second question without a tap with "no", even right after Allow (T258). Sample data has no key: the choice stays on the phone with no subscription.
  */
 export async function enablePush(key: string | null): Promise<EnablePushResult> {
-  const permission = await Notification.requestPermission();
-  refreshPushState();
-  if (permission !== 'granted') return { ok: false, reason: 'denied' };
   const registration = await navigator.serviceWorker.getRegistration();
   if (!registration) return { ok: true, subscription: null };
   const existing = await registration.pushManager.getSubscription();
   if (existing || !key) return { ok: true, subscription: existing ? existing.toJSON() : null };
-  const made = await registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: keyBytes(key),
+  const subscribe = () =>
+    registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: keyBytes(key),
+    });
+  // Once more after a moment: a phone can need one after Allow.
+  const made = await subscribe().catch(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return subscribe();
   });
   return { ok: true, subscription: made.toJSON() };
 }

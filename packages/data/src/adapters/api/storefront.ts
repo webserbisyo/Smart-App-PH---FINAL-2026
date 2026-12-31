@@ -60,6 +60,22 @@ function keyBytes(key: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/** The phone's push address. Tries once more: a phone can need a moment after Allow (T258). */
+function subscribePhone(
+  registration: ServiceWorkerRegistration,
+  key: string,
+): Promise<PushSubscription> {
+  const subscribe = () =>
+    registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: keyBytes(key),
+    });
+  return subscribe().catch(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return subscribe();
+  });
+}
+
 export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): StorefrontAdapter {
   const call = <T>(
     path: string,
@@ -165,20 +181,16 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
         if (typeof window === 'undefined' || !('PushManager' in window)) {
           throw blocked('push_blocked');
         }
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          throw blocked('push_blocked');
-        }
+        // Never asks here: the screen asked from the tap, and iPhone answers a second question without a tap
+        // with "no", even right after Allow (T258).
         const registration = await navigator.serviceWorker.ready;
         const { key } = await call('/push/key', PushKeySchema, 'GET');
         if (!key) throw blocked('push_not_reached');
         // A browser that can't make a push address (a private window, some in-app browsers) throws here:
         // say so, instead of "Something went wrong on our end" (staging test, 12-08).
-        const made = await registration.pushManager
-          .subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
-          .catch(() => {
-            throw blocked('push_unsupported');
-          });
+        const made = await subscribePhone(registration, key).catch(() => {
+          throw blocked(Notification.permission === 'denied' ? 'push_blocked' : 'push_unsupported');
+        });
         subscription = made.toJSON();
       }
       return call(`${shop(slug)}/me/welcome`, MemberAccountSchema, 'POST', { subscription, news });
@@ -208,14 +220,14 @@ export function createApiStorefrontAdapter({ baseUrl }: ApiStorefrontOptions): S
         'PushManager' in window &&
         'Notification' in window
       ) {
-        const permission = await Notification.requestPermission();
+        const permission =
+          Notification.permission === 'default'
+            ? await Notification.requestPermission()
+            : Notification.permission;
         const registration = await navigator.serviceWorker.getRegistration();
         const { key } = await call('/push/key', PushKeySchema, 'GET');
         if (permission === 'granted' && registration && key) {
-          const made = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: keyBytes(key),
-          });
+          const made = await subscribePhone(registration, key);
           subscription = made.toJSON();
         }
       }

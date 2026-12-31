@@ -290,7 +290,7 @@ export interface StorefrontAdapter {
     avatar?: OwnerAvatar | undefined;
   }): Promise<MemberAccount>;
   getMyAccount(input: { slug: string }): Promise<MemberAccount | null>;
-  // The welcome stamp (T141): asks this phone for notifications on the tap, then the server proves them with
+  // The welcome stamp (T141): the screen asks the phone from the tap first (T258), then the server proves it with
   // a push before the stamp lands. `push_blocked` when the customer says no. `news` is the Shop news tick:
   // it is kept for the phone, and the stamp needs it (`welcome_needs_news`, T145).
   claimWelcomeStamp(input: { slug: string; news: boolean }): Promise<MemberAccount>;
