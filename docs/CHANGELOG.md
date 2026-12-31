@@ -2,6 +2,7 @@
 
 One line per merged PR, newest first: `- YYYY-MM-DD T<nn> what changed (#89)`.
 
+- 2026-12-31 T260 **Rewards in the shop's own colour**, no migration. In shop apps the stamp and reward panels (How it works, the Join perk, the points card, the ring around the prize) take the shop's colour instead of mint, in light and dark. The dashboard keeps mint.
 - 2026-12-31 T259 **New stamp flow**, no migration, no new package. After Join the card has one next button and the welcome stamp comes down on it; Rewards plays the same stamp for each new one, puts the ring around the prize, has How it works in three icons and the claim button on the card; Join shows the free stamp in its slot; Member QR text and History got small touch-ups.
 - 2026-12-31 T258 **Welcome stamp lands on the first Allow on iPhone**, no migration. The page asked the phone twice for one tap, and iPhone answers the second question with "no", so a customer who had just tapped Allow read "Notifications are blocked". Now it asks once, tries once more when the phone needs a moment, and says blocked only when the phone really is. Same fix for Notify me on the receipt and Shop news in Account.
 - 2026-12-31 T214 **Landing page QR pictures open the live demo**, no migration. The Kanto Smash table poster and the bag sticker opened staging; both now open `demo.webserbisyo.com/kanto-smash`, and Get the app opens its app page.

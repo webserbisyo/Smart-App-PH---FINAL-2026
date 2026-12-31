@@ -369,6 +369,9 @@ describe('Shop words on every look (10 colours, 5 looks, T206)', () => {
   it('gives text-primary the readable shade, not the button shade', () => {
     const palette = shopPalette('#D7372F', 'dark');
     expect(shopThemeVars(palette)['--primary-ink']).toBe(palette.shop10Text);
+    // Rewards follow the shop's colour, with the same checked pairs (T260).
+    expect(shopThemeVars(palette)['--member']).toBe(palette.shop10);
+    expect(shopThemeVars(palette)['--member-soft-foreground']).toBe(palette.shop10SoftForeground);
   });
 
   it('keeps the button shade and the light app tint out of words and chips', () => {

@@ -323,5 +323,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T255 One Log in page: Owner and Team tabs, short team code instead of pasting links, install steps in sign-up and on the team link
 - [x] T258 Welcome stamp lands on the first Allow on iPhone (one question a tap)
 - [x] T259 New stamp flow: one next button after Join, the stamp comes down on the card, Rewards says progress once
+- [x] T260 Rewards in the shop's own colour in shop apps (mint stays in the dashboard)
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

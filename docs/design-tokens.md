@@ -20,7 +20,7 @@ Tokens are defined as plain CSS variables in `:root` and `.dark` in `packages/ui
 | `warning`     | Needs attention, waiting for proof, low stock                                           | `oklch(0.60 0.15 70)`  | `oklch(0.78 0.15 75)`  |
 | `destructive` | Cancelled, rejected, delete                                                             | `oklch(0.58 0.21 27)`  | `oklch(0.65 0.20 25)`  |
 | `info`        | Neutral notices, in progress                                                            | `oklch(0.50 0.12 243)` | `oklch(0.72 0.12 240)` |
-| `member`      | Stamps, rewards, member badges (teal green)                                             | `oklch(0.54 0.11 175)` | `oklch(0.78 0.13 172)` |
+| `member`      | Stamps, rewards, member badges (teal green; in shop apps the shop's colour, T260)       | `oklch(0.54 0.11 175)` | `oklch(0.78 0.13 172)` |
 | `highlight`   | Celebration only (reward ready, order placed); marigold                                 | `oklch(0.78 0.16 72)`  | `oklch(0.78 0.16 72)`  |
 | `tag`         | Best seller and Only 3 left tags on a photo (T251); the same bright amber on every page | `oklch(0.78 0.15 75)`  | `oklch(0.78 0.15 75)`  |
 
@@ -79,7 +79,7 @@ With a page colour (decision R52) the 60 is that colour, kept at L 0.89 to 0.98 
 
 Utilities (Tailwind `@theme inline`): `bg-shop-60`, `bg-shop-30`, `bg-shop-10`, `text-shop-10-foreground`, `text-shop-10-text`, `bg-shop-10-soft`, `text-shop-10-soft-foreground`, `hover:bg-shop-10-hover` (any colour utility works with these names). `ShopTheme` (`packages/ui/src/compositions/shop-theme.tsx`, server-safe) sets these on a `display: contents` wrapper and also maps the app tokens to the shop (decision R18): `--background` = 60, `--card` and `--popover` = 30, `--primary` = 10, `--secondary` = 10 soft, `--ring` and `--focus` = 10 text, and `--foreground` for the surface. So every installed part (buttons, rings, inputs, badges) wears the shop's colours, never the app's default blue. A dark shop also gets the `.dark` class, so muted, border and state tokens switch to their dark values. In the storefront `withPortals` copies the same variables onto `<html>` while a shop is open, because sheets, dialogs and toasts render outside the wrapper. `--shop-color` keeps the older `bg-shop` / `text-shop` utilities on the same colour. `tokens.css` holds the light defaults for `#2456D3`. When darkening would move L more than 0.2, the colour is kept and the text turns black (very light brands such as pale yellow). With black text the hover goes 0.06 lighter instead of darker so the text stays readable. Presets: `BRAND_COLOR_PRESETS` in core (the default blue, green, orange, magenta, a very light yellow and a very dark navy); the contrast test runs all of them and the 5 demo brands on both surfaces, and 10 colours on 5 looks for words, links, chips and the Today badge (T206). Never use `text-shop-10` for words: `text-shop-10-text` or `text-primary`. `theme-color` is the shop's 60, so the phone's status bar meets the glass top bar.
 
-Prices stay in the text colour, never the brand colour. Status and member colours never follow the brand.
+Prices stay in the text colour, never the brand colour. Status colours never follow the brand. In shop apps the member colours follow the shop's own colour (T260); the dashboard keeps mint.
 
 ## Order status tones
 
