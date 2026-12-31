@@ -1,6 +1,8 @@
 // One interface per area, named exactly like the rows in docs/api.md. The mock implements every row; the API
 // adapter for each area comes in phase 4.
 import type {
+  AiReading,
+  ReadSetupInput,
   ActivityGroup,
   ActivityPage,
   ActivityToday,
@@ -13,6 +15,7 @@ import type {
   AdminOfflineDevices,
   AdminPaymentList,
   AdminShopDetail,
+  AdminInbox,
   AdminShopList,
   AdminToday,
   AnswerAskInput,
@@ -442,6 +445,11 @@ export interface OwnerSamplesAdapter {
   clearSamples(input: { slug: string }): Promise<PublicShop>;
 }
 
+// Set up with AI (T254): reads photos, PDFs and text into a draft. Help mode only; it saves nothing.
+export interface OwnerAiSetupAdapter {
+  readSetup(input: ReadSetupInput): Promise<AiReading>;
+}
+
 export interface OwnerCatalogAdapter {
   listCategories(): Promise<Category[]>;
   saveCategory(input: CategoryDraft): Promise<Category>;
@@ -743,6 +751,10 @@ export interface PlatformAdapter {
   getAdminToday(): Promise<AdminToday>;
   listAdminShops(input: ListAdminShopsInput): Promise<AdminShopList>;
   getAdminShop(input: ShopIdInput): Promise<AdminShopDetail>;
+  // Messages (T253): every shop's Billing chat, newest first.
+  getAdminInbox(): Promise<AdminInbox>;
+  // The chat is on screen: the owner's lines count as read. Opening a shop alone never does this.
+  markBillingSeen(input: ShopIdInput): Promise<{ ok: true }>;
   listLeads(): Promise<AdminLead[]>;
   markLeadContacted(input: LeadIdInput): Promise<AdminLead>;
   approveGoLive(input: ShopIdInput & RequestKeyed): Promise<AdminShopDetail>;
@@ -797,6 +809,7 @@ export interface DataAdapters {
   customerAuth: CustomerAuthAdapter;
   ownerOrders: OwnerOrdersAdapter;
   ownerSamples: OwnerSamplesAdapter;
+  ownerAiSetup: OwnerAiSetupAdapter;
   ownerOffline: OwnerOfflineAdapter;
   ownerCatalog: OwnerCatalogAdapter;
   uploads: UploadsAdapter;

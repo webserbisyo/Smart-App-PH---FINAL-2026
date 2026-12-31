@@ -18,27 +18,19 @@ import { tenantMembers } from '../db/generated/schema.js';
 import { callerOf } from './caller.js';
 import { shopTier } from '../platform/plan-columns.js';
 import { Can, NEEDS_PRO_KEY, NO_TRANSACTION_KEY, NOT_IN_HELP_KEY } from './decorators.js';
-import { readCookie, supportCookieName, type StaffCard } from './session-cookies.js';
+import { headerOf, openHelp, type Help } from './help-session.js';
+import type { StaffCard } from './session-cookies.js';
 import { SessionService } from './session.service.js';
 import { StaffSessions } from './staff-sessions.js';
 import { secondStepRequired, type ApiEnv } from '../env.js';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const HelpSchema = z.object({ id: z.string(), tenant_id: z.string() });
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-// The shop a dashboard tab is helping (T134, audit M3): each tab sends its own, the cookie is shared.
-export const HELP_SHOP_HEADER = 'x-help-shop';
 // A write sent again with the same key runs once (T134, audit S6).
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
 const KeptSchema = z.object({
   route: z.string(),
   response: z.object({ body: z.unknown() }).nullable(),
 });
-
-function headerOf(request: Request, name: string): string | null {
-  const value = request.headers[name];
-  return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
-}
 
 /**
  * Runs each route inside one database transaction as the caller (decision T116):
@@ -62,7 +54,7 @@ function headerOf(request: Request, name: string): string | null {
  */
 @Injectable()
 export class ScopeInterceptor implements NestInterceptor {
-  private readonly supportCookie: string;
+  private readonly appEnv: ApiEnv;
   private readonly secondStep: boolean;
 
   constructor(
@@ -73,7 +65,7 @@ export class ScopeInterceptor implements NestInterceptor {
     @Inject(ConfigService) config: ConfigService,
   ) {
     const appEnv = config.get<ApiEnv>('APP_ENV') ?? 'development';
-    this.supportCookie = supportCookieName(appEnv);
+    this.appEnv = appEnv;
     this.secondStep = secondStepRequired(appEnv, config.get<'on' | 'off'>('ADMIN_SECOND_STEP'));
   }
 
@@ -93,7 +85,9 @@ export class ScopeInterceptor implements NestInterceptor {
     return from(
       (async () => {
         const help =
-          !admin && permission && user?.isAdmin ? await this.openSupport(request, user.id) : null;
+          !admin && permission && user?.isAdmin
+            ? await openHelp(this.db, request, user.id, this.appEnv)
+            : null;
         // Super Admin and help mode need this login's authenticator code (T118 Q16); others never see this.
         if ((admin || help) && user?.isAdmin && this.secondStep && user.aal2 !== true) {
           throw new ApiFailure('second_step_needed', 403);
@@ -153,7 +147,7 @@ export class ScopeInterceptor implements NestInterceptor {
     next: CallHandler,
     request: Request,
     permission: Permission | undefined,
-    help: { id: string; tenant_id: string } | null,
+    help: Help | null,
   ): Promise<unknown> {
     const targets = [context.getHandler(), context.getClass()];
     const caller = callerOf(request);
@@ -224,26 +218,5 @@ export class ScopeInterceptor implements NestInterceptor {
   private async checkPlan(targets: Parameters<Reflector['getAllAndOverride']>[1], shopId: string) {
     if (this.reflector.getAllAndOverride<boolean>(NEEDS_PRO_KEY, targets) !== true) return;
     if ((await shopTier(this.db, shopId)) !== 'pro') throw new ApiFailure('plan_needed', 403);
-  }
-
-  /** The caller's own open support session from its cookie, or null (an ended or someone else's is ignored). */
-  private async openSupport(
-    request: Request,
-    userId: string,
-  ): Promise<{ id: string; tenant_id: string } | null> {
-    const id = readCookie(request.headers.cookie, this.supportCookie);
-    if (!id || !UUID.test(id)) return null;
-    // A tab that is not helping (no header) is the founder's own login, never the shop's owner.
-    const tabShop = headerOf(request, HELP_SHOP_HEADER);
-    if (!tabShop) return null;
-    const rows = await this.db.run({ userId, shopId: null, role: 'admin' }, async () => {
-      const result = await this.db.tx.execute(sql`
-        select id, tenant_id from public.support_sessions
-        where id = ${id}::uuid and admin_user_id = ${userId}::uuid and ended_at is null and ends_at > now()`);
-      return z.array(HelpSchema).parse(result.rows);
-    });
-    const open = rows[0] ?? null;
-    if (open && open.tenant_id !== tabShop) throw new ApiFailure('support_moved', 409);
-    return open;
   }
 }

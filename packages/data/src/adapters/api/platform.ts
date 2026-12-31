@@ -1,6 +1,7 @@
 // Super Admin for NestJS (T88 to T92). Same rows as docs/api.md "Super Admin". Every route checks the
 // platform admin flag on the login; anyone else gets Not found (rule 12).
 import {
+  AdminInboxSchema,
   AdminLeadSchema,
   AdminPaymentListSchema,
   AdminShopDetailSchema,
@@ -64,6 +65,8 @@ export function createApiPlatformAdapter({
         'GET',
       ),
     getAdminShop: ({ shopId }) => call(shop(shopId), AdminShopDetailSchema, 'GET'),
+    getAdminInbox: () => call('/messages', AdminInboxSchema, 'GET'),
+    markBillingSeen: ({ shopId }) => call(`${shop(shopId)}/seen`, OkSchema, 'POST', {}),
     listLeads: () => call('/leads', z.array(AdminLeadSchema), 'GET'),
     markLeadContacted: ({ leadId }) =>
       call(`/leads/${encodeURIComponent(leadId)}/contacted`, AdminLeadSchema, 'POST', {}),

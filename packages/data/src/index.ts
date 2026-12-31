@@ -99,6 +99,8 @@ export {
 export { createApiStorefrontAdapter, type ApiStorefrontOptions } from './adapters/api/storefront';
 export { setMockOwnerSlug, setMockSupportSession } from './mocks/session';
 export * from './hooks/owner-catalog/index';
+export * from './hooks/owner-ai-setup/index';
+export { readSetupFile, wordText, type ReadFileResult } from './read-files';
 export * from './hooks/owner-orders/index';
 export * from './hooks/owner-members/index';
 export * from './hooks/owner-offline/index';

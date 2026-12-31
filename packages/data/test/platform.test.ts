@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AdminInboxSchema,
   AdminOfflineDevicesSchema,
   AdminShopListSchema,
   AdminTodaySchema,
@@ -32,6 +33,24 @@ describe('Super Admin mock (T88 to T92)', () => {
     expect(today.funnel.leads).toBeGreaterThanOrEqual(today.funnel.signedUp);
     expect(today.funnel.signedUp).toBeGreaterThanOrEqual(today.funnel.live);
     expect(today.payingShops).toBeLessThanOrEqual(today.liveShops);
+  });
+
+  it('Messages: newest chat first, unread until it is on screen (T253)', async () => {
+    const s = store();
+    const inbox = await s.platform.getAdminInbox();
+    expect(AdminInboxSchema.safeParse(inbox).success).toBe(true);
+    const times = inbox.rows.map((r) => Date.parse(r.last.at));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    const wrote = inbox.rows.find((r) => r.unseen > 0);
+    if (!wrote) throw new Error('the sample data has no unread chat');
+    const again = async () =>
+      (await s.platform.getAdminInbox()).rows.find((r) => r.shopId === wrote.shopId)?.unseen;
+    // Opening the shop alone reads nothing.
+    await s.platform.getAdminShop({ shopId: wrote.shopId });
+    expect(await again()).toBe(wrote.unseen);
+    await s.platform.markBillingSeen({ shopId: wrote.shopId });
+    expect(await again()).toBe(0);
+    expect((await s.platform.getAdminInbox()).unread).toBe(inbox.unread - 1);
   });
 
   it('chips count shops, search finds an owner, leads are their own list', async () => {

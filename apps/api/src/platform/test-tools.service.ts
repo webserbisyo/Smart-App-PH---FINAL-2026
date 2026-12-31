@@ -101,7 +101,7 @@ export class TestToolsService {
     await this.admin.audit(shopId, 'test.plan', input.action);
     await this.db.useShop(shopId);
     this.cache.slugsChanged([book.slug]);
-    return this.reader.detail(shopId, false);
+    return this.reader.detail(shopId);
   }
 
   private async setPlan(

@@ -1,8 +1,6 @@
 import type { ReactElement } from 'react';
 import { ClockIcon } from 'lucide-react';
 import {
-  formatClock,
-  formatManila,
   formatPeso,
   manilaDate,
   messagesWords,
@@ -17,6 +15,7 @@ import { Item } from '@smartapp/ui/components/item';
 import { cn } from 'cn';
 import { CustomerAvatar, customerTitle } from '@/app/orders/customer-avatar';
 import { orderNoLabel } from '@/app/orders/order-ticket-label';
+import { lineWhen } from '@/app/line-when';
 import { CustomerFace } from '@/app/owner-avatar';
 
 const W = messagesWords;
@@ -29,11 +28,6 @@ function lastWords(chat: ChatSummary): string {
   if (last.from === 'shop' && last.text) return C.list.lastYou(last.text);
   if (last.text) return last.text;
   return last.status ? words.shop.orderStatus[last.status] : '';
-}
-
-/** "9:12 AM" today, "Sun 13 Dec" before. */
-export function lineWhen(at: string, today: string): string {
-  return manilaDate(at) === today ? formatClock(at) : formatManila(at, 'date');
 }
 
 const ROW =

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  founderEmailWords,
+  manilaDate,
   canAskToGoLive,
   defaultVariantTemplates,
   isShopSlug,
@@ -27,6 +29,7 @@ import { z } from 'zod';
 import { ApiFailure, notFound } from '../common/api-failure.js';
 import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
 import { Db } from '../db/db.service.js';
+import { FounderAlert } from '../email/founder-alert.js';
 import {
   items,
   openingHours,
@@ -70,6 +73,7 @@ export class ShopService {
     @Inject(Db) private readonly db: Db,
     @Inject(TrackWriter) private readonly track: TrackWriter,
     @Inject(AUTH_PROVIDER) private readonly auth: AuthProvider,
+    @Inject(FounderAlert) private readonly founder: FounderAlert,
   ) {}
 
   async isSlugFree(slug: string): Promise<boolean> {
@@ -301,7 +305,12 @@ export class ShopService {
       .set({ stage: 'asked', askedAt: sql`now()`, updatedAt: sql`now()` })
       .where(eq(tenants.id, shopId));
     const [shop] = await this.db.tx
-      .select({ city: tenants.city, isDemo: tenants.isDemo, isTest: tenants.isTest })
+      .select({
+        name: tenants.name,
+        city: tenants.city,
+        isDemo: tenants.isDemo,
+        isTest: tenants.isTest,
+      })
       .from(tenants)
       .where(eq(tenants.id, shopId));
     const helping = this.db.helping !== null;
@@ -336,6 +345,16 @@ export class ShopService {
         isTest: shop?.isTest === true,
       },
     });
+    // The founder does this step, so they hear about it at once (T253). A shop asks once.
+    if (shop && !shop.isDemo && !helping)
+      this.founder.tell(
+        {
+          subject: founderEmailWords.goLiveSubject(shop.name),
+          line: founderEmailWords.goLiveLine(shop.name),
+          path: `/admin/shops?shop=${shopId}`,
+        },
+        `smartapp-go-live-${shopId}-${manilaDate(new Date())}`,
+      );
     return this.onboardingOf(shopId);
   }
 

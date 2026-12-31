@@ -77,7 +77,10 @@ export function TopBar({
         {/* A page can say who it is about here instead (PhoneTitle, T192). */}
         <div ref={titleRef} className={cn('min-w-0 flex-1', !titleFilled && 'hidden')} />
         {admin ? (
-          <AccountMenu claims={claims} placement="top-bar" admin />
+          <>
+            <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
+            {page.parent ? null : <AccountMenu claims={claims} placement="top-bar" admin />}
+          </>
         ) : (
           <>
             <OfflineChip always={page.offlineSign} />

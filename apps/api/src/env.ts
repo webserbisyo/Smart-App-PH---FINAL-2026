@@ -84,6 +84,10 @@ export const EnvSchema = z
     // Members' PINs (T216): the key their hashes are made with, 32+ random characters. Optional: without it
     // outside a laptop, PIN login and Add member say they are not ready. Changing it turns every PIN off.
     MEMBER_PIN_SECRET: optionalText(z.string().min(32)),
+    // Set up with AI (T254): a Google AI Studio key. Optional: without it the page still reads CSV sheets. The
+    // models are tried in order; the `latest` names follow Google's newest stable ones by themselves.
+    GEMINI_API_KEY: optionalText(z.string().min(20)),
+    GEMINI_MODELS: z.string().default('gemini-flash-latest,gemini-flash-lite-latest'),
     META_GRAPH_VERSION: z
       .string()
       .regex(/^v\d+\.\d+$/)

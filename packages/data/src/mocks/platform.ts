@@ -60,6 +60,9 @@ import {
   setupDoneCount,
   trialEndsFrom,
   type AdminFlag,
+  AdminInboxSchema,
+  type AdminInbox,
+  type AdminInboxRow,
   type AdminLead,
   type AdminNeed,
   type AdminPayment,
@@ -512,6 +515,41 @@ const LEADS: {
   },
 ];
 
+// What owners and Smart App PH wrote to each other: who, how many hours ago, the words, read or not.
+const TALKS: { shop: string; lines: ['owner' | 'admin', number, string, boolean][] }[] = [
+  {
+    shop: 'Kakanin ni Lola',
+    lines: [
+      ['owner', 51, 'Hello po. If I pay 6 months today, until when is it?', true],
+      ['admin', 50, 'Hi po! 6 months is ₱1,995 and you pay for 5 only. It adds 180 days.', true],
+      ['owner', 26, 'Ok po, I will send it by GCash.', true],
+    ],
+  },
+  {
+    shop: 'Pinoy Pet Supplies',
+    lines: [
+      ['owner', 40, 'We finished all the steps po. Please check our shop.', true],
+      ['owner', 3, 'Good morning po, can we go live today? We post at 10 AM.', false],
+      ['owner', 2.9, 'Thank you po!', false],
+    ],
+  },
+  {
+    shop: 'Sizzling Kanto',
+    lines: [
+      ['admin', 30, 'Hi po! Your free trial ends in 2 days. Any question about the plan?', true],
+      ['owner', 6, 'How do I pay po? Can I use Maya?', false],
+    ],
+  },
+  {
+    shop: 'Ukay Finds PH',
+    lines: [
+      ['owner', 28, 'How do I add sizes to my dresses?', true],
+      ['admin', 27.5, 'Open Menu, then the dress, then Variants. Add Size with S, M and L.', true],
+      ['owner', 27, 'It works now. Salamat po!', true],
+    ],
+  },
+];
+
 const STEP_NAMES = ['items', 'look', 'hours', 'payments'] as const;
 
 const slugOf = (name: string) =>
@@ -863,6 +901,22 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     }
   }
 
+  /** A few talks about the plan, so Messages has something to read; everything older is already read. */
+  function seedTalks(): void {
+    for (const s of shops.values()) {
+      const pending = pendingOf(s)?.id;
+      for (const m of s.book.thread)
+        if (m.from === 'owner' && m.paymentId !== pending) m.seenAt ??= m.at;
+      const talk = TALKS.find((t) => t.shop === s.name);
+      if (!talk) continue;
+      for (const [from, hoursAgo, text, read] of talk.lines) {
+        const at = ago(hoursAgo * HOUR);
+        s.book.thread.push(deps.billingLine(from, 'note', at, { text, seenAt: read ? at : null }));
+      }
+      s.book.thread.sort((a, b) => a.at.localeCompare(b.at));
+    }
+  }
+
   function seedLeads(): void {
     for (const [i, l] of LEADS.entries()) {
       leads.push({
@@ -918,6 +972,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     (ready ??= (async () => {
       await seedDemo();
       seedLight();
+      seedTalks();
       seedLeads();
       seedEvents();
     })());
@@ -946,6 +1001,53 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       { step: 'city', done: s.city !== '' },
       { step: 'password', done: s.hasPassword },
     ];
+  }
+
+  function lastPaymentOf(s: PShop): AdminShopRow['lastPayment'] {
+    const [last] = s.book.history
+      .filter((p) => p.status === 'approved')
+      .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+    return last
+      ? { amount: last.amount, months: last.months, at: last.submittedAt, tier: last.tier }
+      : null;
+  }
+
+  const unseenOf = (s: PShop) =>
+    s.book.thread.filter((m) => m.from === 'owner' && m.seenAt === null).length;
+
+  /** Shops whose owner wrote and nobody here has read it (T253), like the API's. */
+  function unreadChats(): Map<string, { count: number; at: string }> {
+    const out = new Map<string, { count: number; at: string }>();
+    for (const s of shops.values()) {
+      const count = unseenOf(s);
+      const last = s.book.thread.at(-1);
+      if (count > 0 && last) out.set(s.id, { count, at: last.at });
+    }
+    return out;
+  }
+
+  function inbox(): AdminInbox {
+    const rows = [...shops.values()].flatMap((s): AdminInboxRow[] => {
+      const thread = [...s.book.thread].sort((a, b) => a.at.localeCompare(b.at));
+      const last = thread.at(-1);
+      if (!last || !thread.some((m) => m.from !== 'system')) return [];
+      return [
+        {
+          shopId: s.id,
+          shopName: s.name,
+          ownerName: s.ownerName ?? noOwnerName,
+          isTest: s.isTest,
+          last,
+          payment: s.book.history.find((p) => p.id === last.paymentId) ?? null,
+          unseen: unseenOf(s),
+          waitingSince: pendingOf(s)?.submittedAt ?? null,
+        },
+      ];
+    });
+    return AdminInboxSchema.parse({
+      rows: rows.sort((a, b) => b.last.at.localeCompare(a.last.at)),
+      unread: rows.filter((r) => r.unseen > 0).length,
+    });
   }
 
   function rowOf(s: PShop): AdminShopRow {
@@ -1001,6 +1103,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       setupDone: setupDoneCount(s.steps),
       ownerSetupDone: ownerStepsOf(s).filter((o) => o.done).length,
       hasDemoData: s.demo,
+      lastPayment: lastPaymentOf(s),
       isTest: s.isTest,
     };
   }
@@ -1105,6 +1208,11 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       case 'overdue':
       case 'paused':
         return r.stage === 'live' && r.planStatus === filter;
+      case 'late':
+        return (
+          r.stage === 'live' &&
+          (r.planStatus === 'due' || r.planStatus === 'overdue' || r.planStatus === 'paused')
+        );
       case 'closed':
         return r.stage === 'closed';
       case 'all':
@@ -1157,6 +1265,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       failedEvents: events.filter((e) => e.status === 'failed').length,
       deleteRequests: new Map(),
       skipDemo: false,
+      unread: unreadChats(),
     });
   }
 
@@ -1509,6 +1618,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
               'due',
               'overdue',
               'paused',
+              'late',
               'closed',
               'all',
             ] as const
@@ -1537,6 +1647,21 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     getAdminShop: async ({ shopId }) => {
       await init();
       return run('platform', () => detailOf(shopById(shopId)));
+    },
+
+    getAdminInbox: async () => {
+      await init();
+      return run('platform', () => inbox());
+    },
+
+    markBillingSeen: async ({ shopId }) => {
+      await init();
+      return run('platform', () => {
+        const at = now().toISOString();
+        for (const m of shopById(shopId).book.thread)
+          if (m.from === 'owner' && m.seenAt === null) m.seenAt = at;
+        return { ok: true as const };
+      });
     },
 
     listLeads: async () => {

@@ -25,6 +25,8 @@ export interface ResponsiveSheetProps {
   footer?: ReactNode;
   children: ReactNode;
   className?: string | undefined;
+  // The body fills the room and scrolls by itself (a chat that opens at its newest line, T253).
+  fill?: boolean | undefined;
 }
 
 // Phones (T93): the panel opens full height, drags down to half, and down again to close.
@@ -47,6 +49,7 @@ export function ResponsiveSheet({
   footer,
   children,
   className,
+  fill = false,
 }: ResponsiveSheetProps) {
   const formFactor = useFormFactor();
   const phone = formFactor === 'phone';
@@ -59,7 +62,11 @@ export function ResponsiveSheet({
   }
 
   // The body says when more is hidden below (T77): a fade, "More below", a thin scrollbar for a mouse.
-  const body = <ScrollHint>{children}</ScrollHint>;
+  const body = fill ? (
+    <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+  ) : (
+    <ScrollHint>{children}</ScrollHint>
+  );
   const foot = footer ? (
     <div className="shrink-0 border-t bg-popover px-4 py-3 pb-safe">{footer}</div>
   ) : null;

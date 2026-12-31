@@ -36,6 +36,7 @@ import {
   VoidPlanPaymentInputSchema,
   type AdminLead,
   type AdminPaymentList,
+  type AdminInbox,
   type AdminShopDetail,
   type AdminShopList,
   type AdminToday,
@@ -235,6 +236,20 @@ export class AdminController {
   @Can('platform:admin')
   shop(@Param('id', UUID) id: string): Promise<AdminShopDetail> {
     return this.reader.detail(id);
+  }
+
+  /** Messages (T253): every shop's Billing chat, newest first. */
+  @Get('messages')
+  @Can('platform:admin')
+  messages(): Promise<AdminInbox> {
+    return this.reader.inbox();
+  }
+
+  @Post('shops/:id/seen')
+  @Can('platform:admin')
+  @HttpCode(200)
+  seen(@Param('id', UUID) id: string): Promise<{ ok: true }> {
+    return this.reader.seen(id);
   }
 
   @Delete('shops/:id')

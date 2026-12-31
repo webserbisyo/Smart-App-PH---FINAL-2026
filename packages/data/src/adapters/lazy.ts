@@ -3,6 +3,7 @@
 import type {
   CustomerAuthAdapter,
   DataAdapters,
+  OwnerAiSetupAdapter,
   OwnerCatalogAdapter,
   OwnerEditorAdapter,
   OwnerHomeAdapter,
@@ -133,6 +134,10 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     getOfflinePack: async (input) => (await real()).ownerOffline.getOfflinePack(input),
     sendOfflineSale: async (input) => (await real()).ownerOffline.sendOfflineSale(input),
     offlineHeartbeat: async (input) => (await real()).ownerOffline.offlineHeartbeat(input),
+  };
+
+  const ownerAiSetup: OwnerAiSetupAdapter = {
+    readSetup: async (input) => (await real()).ownerAiSetup.readSetup(input),
   };
 
   const ownerCatalog: OwnerCatalogAdapter = {
@@ -344,6 +349,8 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     getAdminToday: async () => (await real()).platform.getAdminToday(),
     listAdminShops: async (input) => (await real()).platform.listAdminShops(input),
     getAdminShop: async (input) => (await real()).platform.getAdminShop(input),
+    getAdminInbox: async () => (await real()).platform.getAdminInbox(),
+    markBillingSeen: async (input) => (await real()).platform.markBillingSeen(input),
     listLeads: async () => (await real()).platform.listLeads(),
     markLeadContacted: async (input) => (await real()).platform.markLeadContacted(input),
     approveGoLive: async (input) => (await real()).platform.approveGoLive(input),
@@ -387,6 +394,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     customerAuth,
     ownerOrders,
     ownerSamples,
+    ownerAiSetup,
     ownerOffline,
     ownerCatalog,
     uploads,

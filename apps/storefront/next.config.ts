@@ -62,6 +62,11 @@ const nextConfig: NextConfig = {
         source: '/demo/:path*',
         headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
       },
+      // The same for our icons: Set up with AI (T254) draws one as an item's picture until there is a photo.
+      {
+        source: '/icons/:path*',
+        headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
+      },
       {
         source: '/:shop/preview',
         headers: [

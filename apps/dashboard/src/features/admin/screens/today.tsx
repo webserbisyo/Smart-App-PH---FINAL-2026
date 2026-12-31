@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useNavigate, useRouteContext } from '@tanstack/react-router';
+import { useNavigate, useRouteContext } from '@tanstack/react-router';
 import {
   BellIcon,
   CircleAlertIcon,
@@ -16,10 +16,11 @@ import {
   WifiOffIcon,
   Trash2Icon,
   WrenchIcon,
-  ChevronDownIcon,
   MailIcon,
+  MessageCircleIcon,
 } from 'lucide-react';
 import {
+  adminDeskWords,
   adminWords,
   emailLevel,
   errorWords,
@@ -31,14 +32,9 @@ import {
   type AdminNeedKind,
   type AdminToday,
 } from '@smartapp/core';
-import { errorCodeOf, useAdminToday, useApproveGoLive, useSendPlanReminder } from '@smartapp/data';
+import { errorCodeOf, useAdminToday, useSendPlanReminder } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Badge } from '@smartapp/ui/components/reui/badge';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@smartapp/ui/components/collapsible';
 import {
   Card,
   CardContent,
@@ -51,34 +47,30 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
-  ItemMedia,
   ItemTitle,
 } from '@smartapp/ui/components/item';
 import { Progress } from '@smartapp/ui/components/progress';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import {
-  Stat,
-  StatDescription,
-  StatIndicator,
-  StatLabel,
-  StatValue,
-} from '@smartapp/ui/components/stat';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PageHeader } from '@smartapp/ui/compositions/page-header';
 import { cn } from 'cn';
-import { dayText } from '@/app/billing-preview';
 import { Notice } from '@/app/notice';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { useOnlineStatus } from '@/app/use-online-status';
+import { failed } from '../failed.js';
+import { GoLiveDialog } from '../go-live.js';
+import { agoText, ShopFace, yearDay } from '../look.js';
+import { StatRow } from '../stat-row.js';
 
 const A = adminWords;
 const T = A.today;
+const D = adminDeskWords.today;
 
 const NEED_LOOK: Record<AdminNeedKind, { icon: React.ReactNode; tone: string }> = {
   payment: { icon: <WalletIcon />, tone: 'bg-warning-soft text-warning-text' },
+  message: { icon: <MessageCircleIcon />, tone: 'bg-info-soft text-info-text' },
   go_live: { icon: <RocketIcon />, tone: 'bg-primary/10 text-primary' },
   tracking_failed: { icon: <RadioTowerIcon />, tone: 'bg-destructive/10 text-destructive-text' },
   overdue: { icon: <CircleAlertIcon />, tone: 'bg-destructive/10 text-destructive-text' },
@@ -89,8 +81,6 @@ const NEED_LOOK: Record<AdminNeedKind, { icon: React.ReactNode; tone: string }> 
   stuck: { icon: <WrenchIcon />, tone: 'bg-muted text-muted-foreground' },
   delete_request: { icon: <Trash2Icon />, tone: 'bg-destructive/10 text-destructive-text' },
 };
-
-const failed = (err: unknown) => notify({ title: errorWords(errorCodeOf(err)), tone: 'error' });
 
 function partOfDay(now: Date): string {
   const { hour } = manilaParts(now);
@@ -123,13 +113,17 @@ export function AdminTodayScreen() {
     );
   } else {
     const data = today.data;
-    // Today A (T132): the 4 numbers first (2 by 2 on a phone), then Needs you grouped by kind, then money
-    // by month and the funnel.
+    // T253: on a phone the to-do list comes first and the numbers follow; a laptop has room for both.
     body = (
       <div className="flex flex-col gap-3 md:gap-4">
-        <StatsGrid data={data} now={now} />
+        <div className="hidden md:block">
+          <StatsGrid data={data} now={now} />
+        </div>
         <div className="grid gap-3 md:gap-4 lg:grid-cols-5">
           <NeedsCard needs={data.needs} className="min-w-0 lg:col-span-3" />
+          <div className="md:hidden">
+            <StatsGrid data={data} now={now} />
+          </div>
           <div className="flex min-w-0 flex-col gap-3 md:gap-4 lg:col-span-2">
             <EmailsCard emails={data.emails} />
             <MoneyCard months={data.moneyByMonth} />
@@ -168,14 +162,20 @@ export function AdminTodayScreen() {
   );
 }
 
+type NeedGroupId = keyof typeof D.groups;
+
+// Who is waiting comes first: a payment, a shop to turn on, a message (T253). Then plans that end or are late.
 const NEED_GROUPS = [
-  { id: 'payments', kinds: ['payment'] },
-  { id: 'goLive', kinds: ['go_live'] },
-  { id: 'deleteRequests', kinds: ['delete_request'] },
-  { id: 'unpaid', kinds: ['overdue', 'paused'] },
-  { id: 'soon', kinds: ['trial_ending', 'due'] },
-  { id: 'other', kinds: ['tracking_failed', 'storage', 'stuck'] },
-] as const satisfies readonly { id: keyof typeof T.groups; kinds: readonly AdminNeedKind[] }[];
+  {
+    id: 'now',
+    kinds: ['payment', 'go_live', 'message', 'delete_request', 'tracking_failed'],
+  },
+  { id: 'soon', kinds: ['overdue', 'paused', 'trial_ending', 'due'] },
+  { id: 'later', kinds: ['storage', 'stuck'] },
+] as const satisfies readonly { id: NeedGroupId; kinds: readonly AdminNeedKind[] }[];
+
+// Rows shown before "Show 6 more", so a busy day still fits the screen.
+const GROUP_ROWS = 5;
 
 function countNeeds(needs: AdminNeed[]) {
   const payments = needs.filter((n) => n.kind === 'payment').length;
@@ -183,86 +183,92 @@ function countNeeds(needs: AdminNeed[]) {
   return { payments, goLive, other: needs.length - payments - goLive };
 }
 
-// ---------------------------------------------------------------- needs you
+// ---------------------------------------------------------------- to do
 
 function NeedsCard({ needs, className }: { needs: AdminNeed[]; className?: string }) {
+  const [approving, setApproving] = React.useState<AdminNeed | null>(null);
   return (
-    <Card className={cn('gap-3', className)}>
-      <CardHeader>
+    <Card className={cn('gap-0 self-start py-0', className)}>
+      <CardHeader className="py-4">
         <CardTitle className="flex items-center gap-2">
-          {T.needsYou}
+          {D.title}
           {needs.length > 0 ? (
-            <Badge variant="warning-light" className="tabular-nums">
+            <Badge variant="warning-light" radius="full" className="tabular-nums">
               {needs.length}
             </Badge>
           ) : null}
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        {needs.length === 0 ? (
-          <PageEmpty
-            icon={<PartyPopperIcon className="size-8 text-muted-foreground" />}
-            title={T.allClear}
-            description={T.allClearLine}
-            className="py-8 md:py-10"
-          />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {NEED_GROUPS.map((group) => {
-              const rows = needs.filter((n) => group.kinds.some((k) => k === n.kind));
-              if (rows.length === 0) return null;
-              return <NeedGroup key={group.id} id={group.id} rows={rows} />;
-            })}
-          </div>
-        )}
-      </CardContent>
+      {needs.length === 0 ? (
+        <PageEmpty
+          icon={<PartyPopperIcon className="size-8 text-muted-foreground" />}
+          title={T.allClear}
+          description={T.allClearLine}
+          className="py-8 md:py-10"
+        />
+      ) : (
+        NEED_GROUPS.map((group) => {
+          const rows = needs.filter((n) => group.kinds.some((k) => k === n.kind));
+          if (rows.length === 0) return null;
+          return <NeedGroup key={group.id} id={group.id} rows={rows} onApprove={setApproving} />;
+        })
+      )}
+      <GoLiveDialog
+        shopId={approving?.shopId ?? ''}
+        shopName={approving?.shopName ?? ''}
+        open={approving !== null}
+        onOpenChange={(open) => {
+          if (!open) setApproving(null);
+        }}
+      />
     </Card>
   );
 }
 
-/** One kind of need (Today A): its heading and count, open at first, folds away once read. */
-function NeedGroup({ id, rows }: { id: keyof typeof T.groups; rows: AdminNeed[] }) {
-  const [open, setOpen] = React.useState(true);
+function NeedGroup({
+  id,
+  rows,
+  onApprove,
+}: {
+  id: NeedGroupId;
+  rows: AdminNeed[];
+  onApprove: (need: AdminNeed) => void;
+}) {
+  const [all, setAll] = React.useState(false);
+  const shown = all ? rows : rows.slice(0, GROUP_ROWS);
+  const more = rows.length - GROUP_ROWS;
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-2">
-      <CollapsibleTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            className="-mx-2 h-auto min-h-11 justify-between gap-2 px-2 py-1 text-left md:min-h-9"
-          />
-        }
-      >
-        <span className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {T.groups[id]}
-          <Badge variant="secondary" size="sm" className="tabular-nums">
-            {rows.length}
-          </Badge>
+    <section className="border-t border-border" aria-label={D.groups[id]}>
+      <h3 className="flex items-baseline gap-2 bg-muted/40 px-4 py-2 text-sm md:px-6">
+        <span className="font-bold">{D.groups[id]}</span>
+        <span className="min-w-0 truncate text-muted-foreground">{D.groupHints[id]}</span>
+        <span className="ml-auto font-semibold text-muted-foreground tabular-nums">
+          {rows.length}
         </span>
-        <ChevronDownIcon
-          aria-hidden="true"
-          className={cn(
-            'size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none',
-            open && 'rotate-180',
-          )}
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <ItemGroup className="gap-2">
-          {rows.map((need) => (
-            <NeedRow key={`${need.kind}-${need.shopId ?? 'all'}`} need={need} />
-          ))}
-        </ItemGroup>
-      </CollapsibleContent>
-    </Collapsible>
+      </h3>
+      <ul className="divide-y divide-border">
+        {shown.map((need) => (
+          <NeedRow key={`${need.kind}-${need.shopId ?? 'all'}`} need={need} onApprove={onApprove} />
+        ))}
+      </ul>
+      {more > 0 ? (
+        <Button
+          variant="ghost"
+          className="h-11 w-full rounded-none border-x-0 border-t border-b-0 border-border text-primary"
+          onClick={() => setAll(!all)}
+          aria-expanded={all}
+        >
+          {all ? D.showLess : D.showAll(more)}
+        </Button>
+      ) : null}
+    </section>
   );
 }
 
 function needText(need: AdminNeed): { title: string; line: string } {
   const N = T.need;
   const shop = need.shopName ?? '';
-  const until = need.until ? dayText(need.until) : '';
+  const until = need.until ? yearDay(need.until) : '';
   switch (need.kind) {
     case 'payment':
       return {
@@ -285,62 +291,70 @@ function needText(need: AdminNeed): { title: string; line: string } {
       return { title: N.stuck(shop), line: N.stuckLine(need.count ?? 0) };
     case 'tracking_failed':
       return { title: N.tracking_failed, line: N.tracking_failedLine(need.count ?? 0) };
+    case 'message':
+      return { title: N.message(shop), line: N.messageLine(need.count ?? 1) };
     case 'delete_request':
       return { title: N.delete_request(shop), line: N.delete_requestLine };
   }
 }
 
-function NeedRow({ need }: { need: AdminNeed }) {
+function NeedRow({ need, onApprove }: { need: AdminNeed; onApprove: (need: AdminNeed) => void }) {
   const navigate = useNavigate();
-  const approve = useApproveGoLive();
   const remind = useSendPlanReminder();
   const action = useAsyncAction();
+  const now = useNow(60_000);
   const look = NEED_LOOK[need.kind];
   const text = needText(need);
-  const shopId = need.shopId;
+  const { shopId, shopName } = need;
+  const waits = need.kind === 'payment' || need.kind === 'message' || need.kind === 'go_live';
 
   const open = () => {
     if (need.kind === 'tracking_failed') {
-      void navigate({ to: '/admin/tracking' });
+      void navigate({ to: '/admin/tracking', search: { tab: 'meta' } });
       return;
     }
     if (!shopId) return;
-    void navigate({
-      to: '/admin/shops',
-      search: { shop: shopId, tab: need.kind === 'payment' ? 'billing' : 'overview' },
-    });
+    if (need.kind === 'message') {
+      void navigate({ to: '/admin/messages/$shopId', params: { shopId } });
+      return;
+    }
+    if (need.kind === 'payment') {
+      void navigate({ to: '/admin/payments', search: { shop: shopId, tab: 'billing' } });
+      return;
+    }
+    void navigate({ to: '/admin/shops', search: { shop: shopId, tab: 'overview' } });
   };
-
-  const direct =
-    shopId && (need.kind === 'go_live' || need.kind === 'trial_ending' || need.kind === 'due')
-      ? async () => {
-          try {
-            if (need.kind === 'go_live') {
-              await action.run(() => approve.mutateAsync({ shopId }));
-              notify({ title: A.panel.approved(need.shopName ?? ''), tone: 'success' });
-            } else {
-              await action.run(() => remind.mutateAsync({ shopId }));
-              notify({ title: A.panel.reminded, tone: 'success' });
-            }
-          } catch (err: unknown) {
-            failed(err);
-          }
-        }
-      : null;
 
   return (
     <Item
-      variant="outline"
-      className="relative flex-nowrap items-center gap-3 rounded-xl bg-card px-3 py-2.5 focus-within:ring-2 focus-within:ring-ring"
+      render={<li />}
+      className="relative flex-nowrap items-center gap-3 rounded-none border-0 px-4 py-3 focus-within:bg-muted/60 hover:bg-muted/40 md:px-6"
     >
-      <ItemMedia
-        variant="icon"
-        className={cn('size-10 shrink-0 rounded-lg border-0 [&_svg]:size-5', look.tone)}
-        aria-hidden="true"
-      >
-        {look.icon}
-      </ItemMedia>
-      <ItemContent className="min-w-0">
+      <span className="relative shrink-0" aria-hidden="true">
+        {shopName ? (
+          <>
+            <ShopFace name={shopName} />
+            <span
+              className={cn(
+                'absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full ring-2 ring-card [&_svg]:size-3',
+                look.tone,
+              )}
+            >
+              {look.icon}
+            </span>
+          </>
+        ) : (
+          <span
+            className={cn(
+              'flex size-10 items-center justify-center rounded-full [&_svg]:size-5',
+              look.tone,
+            )}
+          >
+            {look.icon}
+          </span>
+        )}
+      </span>
+      <ItemContent className="min-w-0 gap-0.5">
         <ItemTitle className="w-full">
           <button
             type="button"
@@ -350,32 +364,42 @@ function NeedRow({ need }: { need: AdminNeed }) {
             {text.title}
           </button>
         </ItemTitle>
-        <ItemDescription className="line-clamp-2">{text.line}</ItemDescription>
+        <ItemDescription className="line-clamp-2">
+          {text.line}
+          {waits ? ` · ${agoText(need.at, now.getTime())}` : ''}
+        </ItemDescription>
       </ItemContent>
       <ItemActions className="relative z-10 shrink-0">
-        {direct ? (
+        {shopId && (need.kind === 'trial_ending' || need.kind === 'due') ? (
           <AsyncButton
             status={action.status}
-            busyLabel={need.kind === 'go_live' ? A.panel.approving : A.today.action[need.kind]}
-            doneLabel={need.kind === 'go_live' ? A.shops.stage.live : A.panel.remind}
-            variant={need.kind === 'go_live' ? 'default' : 'outline'}
+            busyLabel={T.action[need.kind]}
+            doneLabel={A.panel.remind}
+            variant="outline"
             className="h-11 gap-1.5 md:h-9"
-            onClick={() => void direct()}
+            onClick={() =>
+              void action
+                .run(async () => {
+                  await remind.mutateAsync({ shopId });
+                  notify({ title: A.panel.reminded, tone: 'success' });
+                })
+                .catch(failed)
+            }
           >
-            {need.kind === 'go_live' ? (
-              <RocketIcon aria-hidden="true" />
-            ) : (
-              <BellIcon aria-hidden="true" />
-            )}
-            {A.today.action[need.kind]}
+            <BellIcon aria-hidden="true" />
+            {T.action[need.kind]}
           </AsyncButton>
         ) : (
           <Button
-            variant={need.kind === 'payment' ? 'default' : 'outline'}
+            variant={
+              need.kind === 'payment' || need.kind === 'go_live' || need.kind === 'message'
+                ? 'default'
+                : 'outline'
+            }
             className="h-11 md:h-9"
-            onClick={open}
+            onClick={need.kind === 'go_live' ? () => onApprove(need) : open}
           >
-            {A.today.action[need.kind]}
+            {T.action[need.kind]}
           </Button>
         )}
       </ItemActions>
@@ -386,67 +410,40 @@ function NeedRow({ need }: { need: AdminNeed }) {
 // ---------------------------------------------------------------- numbers
 
 function StatsGrid({ data, now }: { data: AdminToday; now: Date }) {
-  const cards = [
-    {
-      label: T.stats.live,
-      icon: <StoreIcon />,
-      tone: 'bg-primary/10 text-primary',
-      value: data.liveShops,
-      note: null,
-      to: '/admin/shops' as const,
-    },
-    {
-      label: T.stats.paying,
-      icon: <WalletIcon />,
-      tone: 'bg-success-soft text-success-text',
-      value: data.payingShops,
-      note: null,
-      to: '/admin/shops' as const,
-    },
-    {
-      label: T.stats.collected(monthName(now)),
-      icon: <PartyPopperIcon />,
-      tone: 'bg-member-soft text-member-text',
-      value: formatPeso(data.collectedThisMonth),
-      note: null,
-      to: '/admin/payments' as const,
-    },
-    {
-      label: T.stats.runRate,
-      icon: <TrendingUpIcon />,
-      tone: 'bg-info-soft text-info-text',
-      value: formatPeso(data.monthlyRunRate),
-      note: T.stats.runRateHint,
-      to: '/admin/payments' as const,
-    },
-  ];
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {cards.map((card) => (
-        <Link
-          key={card.label}
-          to={card.to}
-          className="group min-w-0 rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <Stat className="h-full gap-y-0.5 rounded-xl p-3 shadow-xs transition duration-base group-hover:-translate-y-0.5 group-hover:shadow-md motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 md:p-4">
-            <StatLabel className="text-xs leading-snug text-balance md:text-sm">
-              {card.label}
-            </StatLabel>
-            <StatIndicator
-              variant="icon"
-              aria-hidden="true"
-              className={cn('size-8 rounded-lg border-0 md:size-9', card.tone)}
-            >
-              {card.icon}
-            </StatIndicator>
-            <StatValue className="truncate text-xl font-extrabold tabular-nums md:text-2xl">
-              {card.value}
-            </StatValue>
-            {card.note ? <StatDescription className="text-xs">{card.note}</StatDescription> : null}
-          </Stat>
-        </Link>
-      ))}
-    </div>
+    <StatRow
+      label={A.nav.today}
+      items={[
+        {
+          label: T.stats.live,
+          icon: StoreIcon,
+          tone: 'bg-primary/10 text-primary',
+          value: String(data.liveShops),
+          link: { to: '/admin/shops' },
+        },
+        {
+          label: T.stats.paying,
+          icon: WalletIcon,
+          tone: 'bg-success-soft text-success-text',
+          value: String(data.payingShops),
+          link: { to: '/admin/shops', search: { filter: 'active' } },
+        },
+        {
+          label: T.stats.collected(monthName(now)),
+          icon: PartyPopperIcon,
+          tone: 'bg-member-soft text-member-text',
+          value: formatPeso(data.collectedThisMonth),
+          link: { to: '/admin/payments', search: { view: 'all' } },
+        },
+        {
+          label: T.stats.runRate,
+          icon: TrendingUpIcon,
+          tone: 'bg-info-soft text-info-text',
+          value: formatPeso(data.monthlyRunRate),
+          link: { to: '/admin/payments', search: { view: 'coming' } },
+        },
+      ]}
+    />
   );
 }
 

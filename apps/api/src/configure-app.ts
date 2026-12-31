@@ -2,7 +2,9 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import { CSRF_HEADER } from './auth/origin.guard.js';
-import { HELP_SHOP_HEADER, IDEMPOTENCY_HEADER } from './auth/scope.interceptor.js';
+import { HELP_SHOP_HEADER } from './auth/help-session.js';
+import { IDEMPOTENCY_HEADER } from './auth/scope.interceptor.js';
+import { bringsFiles, READ_BODY_BYTES } from './ai-setup/help-files.js';
 import type { Request } from 'express';
 import { corsOrigins, originAllowedFor } from './env.js';
 
@@ -14,6 +16,8 @@ export function configureApp(app: NestExpressApplication): void {
   const hops = config.getOrThrow<number>('TRUST_PROXY_HOPS');
   // Behind Railway's proxy the phone's address is in X-Forwarded-For; trust only that many hops.
   if (hops > 0) app.set('trust proxy', hops);
+  // Set up with AI (T254) sends its files to be read, not kept: that one route takes more, from help mode only.
+  app.useBodyParser('json', { limit: READ_BODY_BYTES, type: bringsFiles });
   // JSON only, 100 kB at most (photos go straight to Storage with a signed link, never through here).
   app.useBodyParser('json', { limit: '100kb' });
   const exact = new Set(corsOrigins(config.getOrThrow<string>('CORS_ORIGINS')));

@@ -365,6 +365,7 @@ export function extendPlan(
 export const ADMIN_NEED_ORDER = [
   'payment',
   'go_live',
+  'message',
   'delete_request',
   'tracking_failed',
   'overdue',
@@ -395,6 +396,8 @@ export function adminNeeds(
     // Shops whose owner asked to delete them from Settings, with when (newest request).
     deleteRequests: ReadonlyMap<string, string>;
     skipDemo: boolean;
+    // Shops whose owner wrote and nobody here has read it yet (T253): how many lines, and the newest.
+    unread?: ReadonlyMap<string, { count: number; at: string }> | undefined;
   },
 ): AdminNeed[] {
   const today = manilaDate(context.now);
@@ -421,14 +424,30 @@ export function adminNeeds(
         amount: r.pending.amount,
         months: r.pending.months,
       });
+    const wrote = context.unread?.get(r.id);
+    // The payment itself is already on the list, so its own line is not a message too.
+    if (wrote && !r.pending)
+      out.push({ ...base, ...shop, kind: 'message', at: wrote.at, count: wrote.count });
     if (r.stage === 'asked')
-      out.push({ ...base, ...shop, kind: 'go_live', at: r.askedAt ?? r.createdAt });
+      out.push({
+        ...base,
+        ...shop,
+        kind: 'go_live',
+        at: r.askedAt ?? r.createdAt,
+        campaign: r.source.campaign,
+      });
     const asked = context.deleteRequests.get(r.id);
     if (asked && r.stage !== 'closed')
       out.push({ ...base, ...shop, kind: 'delete_request', at: asked });
     if (r.stage !== 'live') {
       if (r.flags.includes('stuck_setup'))
-        out.push({ ...base, ...shop, kind: 'stuck', at: r.createdAt, count: r.setupDone });
+        out.push({
+          ...base,
+          ...shop,
+          kind: 'stuck',
+          at: r.createdAt,
+          count: Math.max(0, daysBetween(manilaDate(r.createdAt), today)),
+        });
       continue;
     }
     const end = r.paidUntil ?? (r.trialEndsAt ? manilaDate(r.trialEndsAt) : null);

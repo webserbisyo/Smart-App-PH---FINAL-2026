@@ -14,6 +14,7 @@ import { createApiOwnerHomeAdapter } from './api/owner-home';
 import { createApiOwnerMembersAdapter } from './api/owner-members';
 import { createApiOwnerNewsAdapter } from './api/owner-news';
 import { createApiOwnerOrdersAdapter } from './api/owner-orders';
+import { createApiOwnerAiSetupAdapter } from './api/owner-ai-setup';
 import { createApiOwnerSamplesAdapter } from './api/owner-samples';
 import { createApiOwnerOfflineAdapter } from './api/owner-offline';
 import { createApiOwnerSettingsAdapter } from './api/owner-settings';
@@ -64,6 +65,7 @@ export function createAdapters(source: DataSource, options: AdapterOptions = {})
     ...(usesApi(plan, 'ownerCatalog')
       ? {
           ownerCatalog: createApiOwnerCatalogAdapter({ baseUrl, getToken }),
+          ownerAiSetup: createApiOwnerAiSetupAdapter(baseUrl),
           ownerSamples: createApiOwnerSamplesAdapter({ baseUrl, getToken }),
         }
       : {}),

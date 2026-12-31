@@ -20,6 +20,7 @@ import {
 import {
   BILLING_PHOTOS_PER_SEND,
   UPLOAD_ACCEPT,
+  adminDeskWords,
   billingWords,
   errorWords,
   formatClock,
@@ -52,6 +53,7 @@ import {
   MessageFooter,
   MessageGroup,
 } from '@smartapp/ui/components/message';
+import { Scroller } from '@smartapp/ui/components/scroller';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { Textarea } from '@smartapp/ui/components/textarea';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
@@ -589,12 +591,15 @@ export function BillingComposer({
   onSend,
   onSendPhoto,
   disabled,
+  quick,
   lockedLine,
 }: {
   onSend: (text: string) => Promise<unknown>;
   // Owners only: Super Admin answers in words.
   onSendPhoto?: ((input: SendPhotoInput) => Promise<unknown>) | undefined;
   disabled?: boolean | undefined;
+  // Ready answers that go in the box to change or send (Super Admin, T253).
+  quick?: readonly string[] | undefined;
   // Why writing is off (help mode), shown in place of the box.
   lockedLine?: string | undefined;
 }) {
@@ -606,6 +611,7 @@ export function BillingComposer({
   const [sending, setSending] = React.useState(false);
   const { upload } = useImageUpload('plan_proof', PROOF_SIDE);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const textRef = React.useRef<HTMLTextAreaElement>(null);
   const id = React.useId();
   const used = text.trim().length;
   const tooLong = used > NOTE_MAX;
@@ -751,6 +757,27 @@ export function BillingComposer({
         </p>
       ) : null}
       {!online ? <p className="text-xs text-muted-foreground">{W.offline}</p> : null}
+      {quick && quick.length > 0 && text === '' ? (
+        <Scroller orientation="horizontal" hideScrollbar size={24}>
+          <div className="flex w-max gap-2" role="group" aria-label={adminDeskWords.panel.quick}>
+            {quick.map((line) => (
+              <Button
+                key={line}
+                type="button"
+                variant="outline"
+                className="h-11 rounded-full px-3 text-sm font-normal md:h-8"
+                disabled={disabled === true}
+                onClick={() => {
+                  setText(line);
+                  textRef.current?.focus();
+                }}
+              >
+                {line}
+              </Button>
+            ))}
+          </div>
+        </Scroller>
+      ) : null}
 
       <div className="flex items-end gap-2">
         {onSendPhoto ? (
@@ -787,6 +814,7 @@ export function BillingComposer({
             {W.write}
           </FieldLabel>
           <Textarea
+            ref={textRef}
             id={id}
             value={text}
             rows={1}
@@ -871,8 +899,19 @@ export function BillingChat({
     box.scrollTo({ top: box.scrollHeight, behavior: smooth && !reduce ? 'smooth' : 'auto' });
   };
 
-  // Open at the newest line.
-  React.useLayoutEffect(() => toEnd(false), []);
+  // Open at the newest line, and stay on it when a photo loads or the box under the chat grows.
+  const stick = React.useRef(true);
+  React.useLayoutEffect(() => {
+    toEnd(false);
+    const box = boxRef.current;
+    if (!box) return;
+    const watch = new ResizeObserver(() => {
+      if (stick.current) toEnd(false);
+    });
+    watch.observe(box);
+    if (box.firstElementChild) watch.observe(box.firstElementChild);
+    return () => watch.disconnect();
+  }, []);
 
   // New lines: follow them when at the end, otherwise count them on the Newest button.
   React.useEffect(() => {
@@ -900,6 +939,7 @@ export function BillingChat({
         onScroll={(e) => {
           const box = e.currentTarget;
           const end = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+          stick.current = end;
           setAtEnd(end);
           if (end) setUnread(0);
         }}

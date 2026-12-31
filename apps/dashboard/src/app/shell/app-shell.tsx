@@ -34,6 +34,7 @@ import { PhoneTitleContext } from './phone-title.js';
 import { ShareShopContext, type ShareTab } from './share-shop.js';
 import { ShareShopSheet } from './share-shop-sheet.js';
 import { SupportBanner } from './support-banner.js';
+import { useSupport } from '../support.js';
 import { TopBar } from './top-bar.js';
 import { UpdateBar } from './update-bar.js';
 import { RootMark } from '@smartapp/ui/hooks/use-root-mark';
@@ -71,6 +72,7 @@ function sidebarStartsOpen(): boolean {
 function Shell({ claims, teamDevice }: { claims: UserClaims; teamDevice: boolean }) {
   const shop = useShop();
   useAutoLock(teamDevice);
+  const helping = useSupport() !== null;
   const formFactor = useFormFactor();
   const coarsePointer = useCoarsePointer();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -142,6 +144,8 @@ function Shell({ claims, teamDevice }: { claims: UserClaims; teamDevice: boolean
                 defaultOpen={sidebarStartsOpen()}
                 style={cssVars({
                   '--sidebar-width': 'var(--shell-sidebar-width)',
+                  // Help mode's bar takes its height from the pages that fill the screen (T254).
+                  ...(helping ? { '--help-bar-height': 'calc(var(--spacing) * 12.5)' } : {}),
                   // Desktop keeps shadcn's own 3rem icon rail (the key must be absent, not
                   // undefined, or it clears the sidebar's value); the touch rail fits 44 px targets.
                   ...(isTablet && coarsePointer
