@@ -51,6 +51,13 @@ export function shopThemeVars(palette: ShopPalette): CssVarsObject {
     '--primary-hover': palette.shop10Hover,
     '--secondary': palette.shop10Soft,
     '--secondary-foreground': palette.shop10SoftForeground,
+    // Stamps and rewards wear the shop's own colour (T260): a fixed mint clashed with most shops' colours.
+    '--member': palette.shop10,
+    '--member-foreground': palette.shop10Foreground,
+    '--member-hover': palette.shop10Hover,
+    '--member-text': palette.shop10Text,
+    '--member-soft': palette.shop10Soft,
+    '--member-soft-foreground': palette.shop10SoftForeground,
     '--ring': palette.shop10Text,
     '--focus': palette.shop10Text,
     // Words straight on the page (60); globals.css applies them inside [data-page-surface] when mixed.
