@@ -382,7 +382,7 @@ github.com › the repo › **Settings** › left **Environments** › **New env
 2. Variables: `NEXT_PUBLIC_DASHBOARD_URL=https://app.webserbisyo.com`. Leave `NEXT_PUBLIC_LANDING_LIVE` out until launch day; `1` lets Google in.
 3. Before launch day:
    - `webserbisyo.com` is renewed and not suspended, and a `yourshop.webserbisyo.com` address opens.
-   - New QR pictures: `poster_kanto.webp` and `qr_stick.webp` still open staging. Replace them in `apps/landing/public/landing/` with codes for `https://demo.webserbisyo.com/kanto-smash`, and scan each from the page.
+   - Done 2026-12-31: `poster_kanto.webp` and `qr_stick.webp` open `https://demo.webserbisyo.com/kanto-smash` (and `/app`). After changing a picture run `pnpm --filter @smartapp/tooling landing:media`.
    - Read the Klikit rates again (`landingWords` in `packages/core/src/plan-words.ts`) and change their "checked on" date.
    - Four clips are stand-ins, marked STAND-IN in `apps/landing/src/features/landing/media.ts`: `vP_steps`, `vL_home`, `v_order`, `v_shop`. Put new recordings under the same names.
 
