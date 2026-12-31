@@ -3477,8 +3477,11 @@ export const shopDevices = pgTable(
       .notNull(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'string' }),
     revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'string' }),
+    codeHash: text('code_hash'),
   },
   (table) => [
+    check('shop_devices_code_hash_check', sql`char_length(code_hash) = 43`),
+    check('shop_devices_code_with_link', sql`(code_hash IS NULL) OR (link_hash IS NOT NULL)`),
     check('shop_devices_kind_check', sql`kind = ANY (ARRAY['shared'::text, 'own'::text])`),
     check('shop_devices_link_hash_check', sql`char_length(link_hash) = 43`),
     check(
@@ -3514,6 +3517,9 @@ END)`,
     unique('shop_devices_tenant_id_id_key').on(table.id, table.tenantId),
     unique('shop_devices_tenant_id_link_hash_key').on(table.tenantId, table.linkHash),
     unique('shop_devices_tenant_id_token_hash_key').on(table.tenantId, table.tokenHash),
+    uniqueIndex('shop_devices_code_hash')
+      .using('btree', table.codeHash.asc().nullsLast())
+      .where(sql`(code_hash IS NOT NULL)`),
   ],
 );
 

@@ -431,6 +431,39 @@ describe('staff logins (T227)', () => {
     await open(phone(app), 'not-a-link-that-we-ever-made').expect(410);
   });
 
+  it('the short team code opens the same phone as its link, in any case or with a dash, never another shop (T255)', async () => {
+    const shop = await proShop('staff-code');
+    const other = await proShop('staff-code-other');
+    const jen = await add(shop, JEN);
+    const made = DeviceLinkSchema.parse(
+      (
+        await shop.agent
+          .post('/owner/team/devices/link')
+          .send({ kind: 'own', staffId: jen.person.id })
+          .expect(201)
+      ).body,
+    );
+    expect(made.teamCode).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/);
+    const open = (agent: Agent, code: string) => agent.post('/staff/link').send({ code });
+    const typed = `${made.teamCode.slice(0, 4).toLowerCase()}-${made.teamCode.slice(4)}`;
+    const mine = phone(app);
+    await open(mine, typed).expect(200);
+    const door = await doorOf(mine);
+    if (door.state !== 'locked') throw new Error(door.state);
+    expect(door.device).toEqual({ kind: 'own', name: 'Jen’s phone' });
+    expect(door.people.map((p) => p.name)).toEqual(['Jen Flores']);
+    // The other shop's owner never sees Jen's phone.
+    expect((await team(other)).devices).toEqual([]);
+    await firstLogin(mine, jen);
+    // Jen is in: the code is over too, and so is a code nobody made.
+    expect((await open(phone(app), made.teamCode).expect(410)).body.code).toBe('link_ended');
+    await open(phone(app), 'ABCD-EFGH').expect(410);
+    const kept = await change(
+      sql`select code_hash from public.shop_devices where id = ${made.device.id}::uuid`,
+    );
+    expect(kept.rows).toEqual([{ code_hash: null }]);
+  });
+
   it('a cashier gives back only up to the limit, one by one and for the day; a manager can', async () => {
     const shop = await proShop('staff-limit');
     const [jen, marco] = [await add(shop, JEN), await add(shop, MARCO)];

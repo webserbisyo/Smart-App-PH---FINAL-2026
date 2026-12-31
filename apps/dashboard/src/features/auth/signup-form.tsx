@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from '@tanstack/react-router';
-import { CheckIcon, ConciergeBellIcon, ShoppingBagIcon } from 'lucide-react';
+import { CheckIcon, ConciergeBellIcon, ShoppingBagIcon, SmartphoneIcon } from 'lucide-react';
 import {
   ApiErrorSchema,
   errorWords,
@@ -49,6 +49,8 @@ import { notify } from '@smartapp/ui/compositions/notify';
 import { OtpResend } from '@smartapp/ui/compositions/otp-resend';
 import { cn } from 'cn';
 import { env } from '@/app/env';
+import { useInstallGuide } from '@/app/install';
+import { InstallGuideSteps, PhoneQr } from '@/app/install-guide';
 import { newEventId, pixelTrack, readFbp, type Attribution } from '@/app/meta-pixel';
 import { adapters, ownerAuth } from '@/app/data';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -752,9 +754,42 @@ function Finish({
           </li>
         ))}
       </ul>
+      <AppStep />
       <Button className={BIG_BUTTON} onClick={onOpen}>
         {D.open}
       </Button>
     </>
+  );
+}
+
+/** The app on this phone, or a QR to the phone (T255). Not shown inside the app itself. */
+function AppStep() {
+  const guide = useInstallGuide();
+  const A = W.done.app;
+  if (guide === 'installed') return null;
+  return (
+    <section className="flex flex-col gap-4 rounded-2xl border border-border p-4">
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"
+        >
+          <SmartphoneIcon className="size-6" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="text-base font-bold text-foreground">{A.title}</h3>
+          <p className="text-sm text-muted-foreground">{A.line}</p>
+        </div>
+      </div>
+      {guide === 'desktop' ? (
+        <PhoneQr />
+      ) : (
+        <>
+          <InstallGuideSteps guide={guide} />
+          <p className="text-sm text-muted-foreground">{A.then}</p>
+        </>
+      )}
+      <p className="text-sm text-muted-foreground">{A.skip}</p>
+    </section>
   );
 }

@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DEVICE_LINK_MINUTES, ShopDeviceKindEnum, type ShopDeviceKind } from '@smartapp/core';
-import { and, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { randomInt } from 'node:crypto';
+import {
+  DEVICE_LINK_MINUTES,
+  ShopDeviceKindEnum,
+  TEAM_CODE_ALPHABET,
+  TEAM_CODE_LENGTH,
+  type ShopDeviceKind,
+} from '@smartapp/core';
+import { and, eq, gt, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { hashOfToken, newToken, StaffSessions } from '../auth/staff-sessions.js';
 import { Db } from '../db/db.service.js';
 import { shopDevices } from '../db/generated/schema.js';
@@ -11,6 +18,14 @@ export interface ShopDevice {
   // A shared device's name; a person's own phone is named after its person.
   name: string | null;
   staffId: string | null;
+}
+
+/** A new short team code (T255): from the crypto random source, like every other secret here. */
+function newTeamCode(): string {
+  let code = '';
+  for (let i = 0; i < TEAM_CODE_LENGTH; i++)
+    code += TEAM_CODE_ALPHABET[randomInt(TEAM_CODE_ALPHABET.length)];
+  return code;
 }
 
 export type NewDevice = { kind: 'shared'; name: string } | { kind: 'own'; staffId: string };
@@ -59,18 +74,35 @@ export class ShopDevices {
   }
 
   /** A device that is let in when its link is opened. An earlier link of the same person keeps working too. */
-  async addLink(device: NewDevice): Promise<{ id: string; token: string; until: string }> {
+  async addLink(
+    device: NewDevice,
+  ): Promise<{ id: string; token: string; teamCode: string; until: string }> {
     const token = newToken();
+    // A short code beside it, for the app on an iPhone's Home Screen (T255). The same life as the link.
+    const teamCode = newTeamCode();
     const until = new Date(Date.now() + DEVICE_LINK_MINUTES[device.kind] * 60_000).toISOString();
-    const id = await this.insert(device, { linkHash: hashOfToken(token), linkExpiresAt: until });
-    return { id, token, until };
+    const id = await this.insert(device, {
+      linkHash: hashOfToken(token),
+      codeHash: hashOfToken(teamCode),
+      linkExpiresAt: until,
+    });
+    return { id, token, teamCode, until };
   }
 
   /**
    * Opens a link: this browser gets the device's token, and the one that opened it before is out. Null when it ended,
    * was stopped, or someone already logged in with it.
    */
-  async openLink(linkToken: string): Promise<{ device: ShopDevice; token: string } | null> {
+  openLink(linkToken: string): Promise<{ device: ShopDevice; token: string } | null> {
+    return this.open(eq(shopDevices.linkHash, hashOfToken(linkToken)));
+  }
+
+  /** The same with the short team code typed in the app (T255). */
+  openCode(teamCode: string): Promise<{ device: ShopDevice; token: string } | null> {
+    return this.open(eq(shopDevices.codeHash, hashOfToken(teamCode)));
+  }
+
+  private async open(which: SQL): Promise<{ device: ShopDevice; token: string } | null> {
     const token = newToken();
     const [row] = await this.db.tx
       .update(shopDevices)
@@ -81,7 +113,7 @@ export class ShopDevices {
       .where(
         and(
           eq(shopDevices.tenantId, this.db.shopId),
-          eq(shopDevices.linkHash, hashOfToken(linkToken)),
+          which,
           isNull(shopDevices.revokedAt),
           gt(shopDevices.linkExpiresAt, sql`now()`),
         ),
@@ -95,7 +127,7 @@ export class ShopDevices {
     const links = and(eq(shopDevices.tenantId, this.db.shopId), isNotNull(shopDevices.linkHash));
     const ended = await this.db.tx
       .update(shopDevices)
-      .set({ linkHash: null, linkExpiresAt: null })
+      .set({ linkHash: null, codeHash: null, linkExpiresAt: null })
       .where(and(links, eq(shopDevices.id, device.id)))
       .returning({ id: shopDevices.id });
     if (ended.length > 0 && device.staffId !== null) await this.stopLinks(device);
@@ -163,7 +195,7 @@ export class ShopDevices {
 
   private async insert(
     device: NewDevice,
-    secret: { tokenHash: string } | { linkHash: string; linkExpiresAt: string },
+    secret: { tokenHash: string } | { linkHash: string; codeHash: string; linkExpiresAt: string },
   ): Promise<string> {
     const [row] = await this.db.tx
       .insert(shopDevices)

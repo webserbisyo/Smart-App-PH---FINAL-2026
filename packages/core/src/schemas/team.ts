@@ -106,6 +106,8 @@ export type DeviceLinkInput = z.infer<typeof DeviceLinkInputSchema>;
 export const DeviceLinkSchema = z.object({
   device: TeamDeviceSchema,
   code: z.string().min(1),
+  // The short code to type in the app instead (T255): `KS4H7QP2`, shown as `KS4H-7QP2`. Lives as long as the link.
+  teamCode: z.string().length(8),
   until: IsoDateTimeSchema,
 });
 export type DeviceLink = z.infer<typeof DeviceLinkSchema>;
@@ -173,5 +175,6 @@ export type StaffDoorOf<S extends StaffDoor['state']> = Extract<StaffDoor, { sta
 export const StaffLoginInputSchema = z.object({ staffId: IdSchema, pin: PinSchema });
 export type StaffLoginInput = z.infer<typeof StaffLoginInputSchema>;
 
-export const OpenLinkInputSchema = z.object({ code: z.string().trim().min(20).max(120) });
+// The whole link's code, or the short team code typed by hand (T255).
+export const OpenLinkInputSchema = z.object({ code: z.string().trim().min(8).max(120) });
 export type OpenLinkInput = z.infer<typeof OpenLinkInputSchema>;

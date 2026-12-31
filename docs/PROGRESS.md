@@ -320,5 +320,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T252 Menu QR logo: app icon in the middle of the Shop link QR and order poster, Logo in the middle switch (this device)
 - [x] T253 Super Admin redesign: Messages inbox, docked shop panel, tables with years, emails to the founder
 - [x] T254 Set up with AI in the owner dashboard, for Super Admin in help mode only (needs `GEMINI_API_KEY` by hand)
+- [x] T255 One Log in page: Owner and Team tabs, short team code instead of pasting links, install steps in sign-up and on the team link
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

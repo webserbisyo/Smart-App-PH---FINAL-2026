@@ -304,8 +304,8 @@ const loginRoute = createRoute({
 });
 
 function LoginPage() {
-  const { next } = loginRoute.useSearch();
-  return <LoginScreen next={next} />;
+  const { next, side } = loginRoute.useSearch();
+  return <LoginScreen next={next} side={side} />;
 }
 
 const signupRoute = createRoute({

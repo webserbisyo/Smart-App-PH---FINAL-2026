@@ -12,15 +12,18 @@ import {
   type StaffLoginInput,
 } from '@smartapp/core';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { pictureOf, StaffFaces } from '../activity/staff-faces.js';
 import type { StaffCard } from '../auth/session-cookies.js';
-import { StaffSessions, type NewStaffSession } from '../auth/staff-sessions.js';
+import { hashOfToken, StaffSessions, type NewStaffSession } from '../auth/staff-sessions.js';
 import { ApiFailure, notSignedIn } from '../common/api-failure.js';
 import { Db } from '../db/db.service.js';
 import { shopSettings, staff, staffPins, tenants } from '../db/generated/schema.js';
 import { shopTier } from '../platform/plan-columns.js';
 import { ShopDevices, type ShopDevice } from './shop-devices.js';
 import { pinStateOf, StaffPins } from './staff-pins.js';
+
+const CodeShopSchema = z.array(z.object({ shop: z.string().uuid().nullable() })).length(1);
 
 /** The two cookies of a team browser. */
 export interface TeamBrowser {
@@ -117,6 +120,25 @@ export class StaffDoors {
   }
 
   /** Opens the owner's link (T242: again too, until someone logged in): this browser is the shop's from now on. */
+  /**
+   * The short team code typed in the app (T255). Its shop is found first, by the one function that may look across
+   * shops; then it opens in that shop like the link. A wrong code and an ended one say the same.
+   */
+  async openCode(teamCode: string): Promise<{ door: StaffDoor; card: StaffCard }> {
+    const shopId = await this.db.run({ userId: null, shopId: null, role: 'api' }, async () => {
+      const result = await this.db.tx.execute(
+        sql`select private.team_code_shop(${hashOfToken(teamCode)}) as shop`,
+      );
+      return CodeShopSchema.parse(result.rows)[0]?.shop ?? null;
+    });
+    if (!shopId) throw new ApiFailure('link_ended', 410);
+    return this.inShop(shopId, async () => {
+      const opened = await this.devices.openCode(teamCode);
+      if (!opened) throw new ApiFailure('link_ended', 410);
+      return { door: await this.look(opened.device, null), card: { shopId, token: opened.token } };
+    });
+  }
+
   async openLink(link: StaffCard | null): Promise<{ door: StaffDoor; card: StaffCard }> {
     if (!link) throw new ApiFailure('link_ended', 410);
     return this.inShop(link.shopId, async () => {

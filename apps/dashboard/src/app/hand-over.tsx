@@ -146,7 +146,8 @@ export function HandOver({
       <TabBar aria-label={W.ways} className="grid w-full auto-cols-fr grid-flow-col rounded-xl p-1">
         {ways.map(({ id, label, icon: Icon }) => (
           <TabBarItem key={id} value={id} className="gap-1.5 rounded-lg px-1 font-semibold">
-            <Icon aria-hidden="true" />
+            {/* Four ways don't fit a phone with their icons (T255): the words stay. */}
+            <Icon aria-hidden="true" className={ways.length > 3 ? 'max-sm:hidden' : undefined} />
             {label}
           </TabBarItem>
         ))}

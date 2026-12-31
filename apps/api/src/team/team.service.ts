@@ -201,11 +201,16 @@ export class TeamService {
       if (person.offAt) throw new ApiFailure('person_changed', 409);
       device = { kind: 'own', staffId: input.staffId };
     }
-    const { id, token, until } = await this.devices.addLink(device);
+    const { id, token, teamCode, until } = await this.devices.addLink(device);
     const added = (await this.shopDevices(await this.people())).find((d) => d.id === id);
     if (!added) throw new Error('The link was not saved.');
     await this.log.add([{ action: 'device_added', subject: added.name }]);
-    return { device: added, code: staffCardText({ shopId: this.db.shopId, token }), until };
+    return {
+      device: added,
+      code: staffCardText({ shopId: this.db.shopId, token }),
+      teamCode,
+      until,
+    };
   }
 
   async unlink(deviceId: string): Promise<void> {
