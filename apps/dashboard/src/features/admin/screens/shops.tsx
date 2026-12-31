@@ -1,79 +1,109 @@
 import * as React from 'react';
+import { Link } from '@tanstack/react-router';
 import {
   CheckIcon,
   ChevronRightIcon,
+  CircleCheckIcon,
   FilterXIcon,
+  FlaskConicalIcon,
+  GiftIcon,
+  HourglassIcon,
   PlusIcon,
+  SparklesIcon,
   StoreIcon,
   UserRoundSearchIcon,
   WifiOffIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import {
-  ADMIN_SHOP_FILTERS,
+  adminDeskWords,
   adminWords,
   errorWords,
   formatManila,
   formatPeso,
   formatPhPhone,
+  signupWords,
   type AdminLead,
   type AdminShopFilter,
   type AdminShopRow,
-  signupWords,
 } from '@smartapp/core';
 import { errorCodeOf, useAdminLeads, useAdminShops, useMarkLeadContacted } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from '@smartapp/ui/components/item';
-import { Label } from '@smartapp/ui/components/label';
-import { Scroller } from '@smartapp/ui/components/scroller';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@smartapp/ui/components/select';
 import { Skeleton } from '@smartapp/ui/components/skeleton';
-import { Switch } from '@smartapp/ui/components/switch';
-import { ToggleGroup, ToggleGroupItem } from '@smartapp/ui/components/toggle-group';
+import { Toggle } from '@smartapp/ui/components/toggle';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
-import { PageHeader } from '@smartapp/ui/compositions/page-header';
 import { useFormFactor } from '@smartapp/ui/hooks/use-form-factor';
 import { cn } from 'cn';
-import { dayText } from '@/app/billing-preview';
+import { AdminGrid, sortHeader, type AdminColumn } from '@/app/admin-grid';
 import { Notice } from '@/app/notice';
+import { Tiles, type Tile } from '@/app/number-tiles';
 import { useNow } from '@/app/orders/use-now';
 import { PageEmpty, PageError } from '@/app/page-state';
 import { SearchField } from '@/app/search-field';
+import { PageHead } from '@/app/shell/page-bar';
+import { useMediaQuery } from '@/app/use-media-query';
 import { useOnlineStatus } from '@/app/use-online-status';
-import { AdminGrid, sortHeader, type AdminColumn } from '@/app/admin-grid';
 import { CreateClientDialog } from '../dialogs.js';
-import { agoText, FlagBadge, initialsOf, ShopStateBadge, sourceText, TestBadge } from '../look.js';
+import {
+  agoText,
+  DaysLeft,
+  FlagBadge,
+  planEndOf,
+  ShopFace,
+  ShopStateBadge,
+  sourceText,
+  TestBadge,
+  yearDay,
+} from '../look.js';
 import { useAdminShopsSearch, useSetAdminShopsSearch } from '../search.js';
-import { ShopPanel } from '../shop-panel.js';
+import { PanelDock, ShopPanel } from '../shop-panel.js';
 
 const A = adminWords;
 const S = A.shops;
 const L = A.leads;
+const D = adminDeskWords.shops;
 
-const CHIP =
-  'h-10 gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-foreground md:h-10';
+const TILES = ['all', 'needs_you', 'setting_up', 'trial', 'active', 'late'] as const;
+type TileId = (typeof TILES)[number];
+const TILE_LOOK: Record<TileId, Pick<Tile<TileId>, 'icon' | 'tone'>> = {
+  all: { icon: StoreIcon, tone: 'bg-muted text-muted-foreground' },
+  needs_you: { icon: SparklesIcon, tone: 'bg-primary/10 text-primary' },
+  setting_up: { icon: WrenchIcon, tone: 'bg-muted text-muted-foreground' },
+  trial: { icon: GiftIcon, tone: 'bg-info-soft text-info-text' },
+  active: { icon: CircleCheckIcon, tone: 'bg-success-soft text-success-text' },
+  late: { icon: HourglassIcon, tone: 'bg-warning-soft text-warning-text' },
+};
+// The finer states, beside the search: each is also inside one of the tiles.
+const STATUSES = ['due', 'overdue', 'paused', 'closed'] as const;
 
 /**
- * Shops (decision T88): every shop with chips for each state, one search, and a side panel with the
- * shop's Overview, Billing chat and Activity. Leads are people who started signing up but did not finish.
+ * Shops (decision T88, redrawn in T253): six tiles say how many shops are where and filter the list, one
+ * search, and one table whose main column is "Paid until" with its year. A shop opens beside the list on a
+ * wide laptop. People who stopped before finishing sign-up have their own tab.
  */
 export function AdminShopsScreen() {
   const search = useAdminShopsSearch();
   const setSearch = useSetAdminShopsSearch();
   const online = useOnlineStatus();
   const filter: AdminShopFilter = search.filter ?? 'all';
+  const onLeads = filter === 'leads';
   const [q, setQ] = React.useState(search.q ?? '');
   const deferredQ = React.useDeferredValue(q.trim());
   const showTest = search.test === true;
-  const list = useAdminShops(filter === 'leads' ? 'all' : filter, deferredQ, showTest);
+  const list = useAdminShops(onLeads ? 'all' : filter, deferredQ, showTest);
   const isPhone = useFormFactor() === 'phone';
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const docked = wide && !onLeads;
+  const beside = docked && search.shop !== undefined;
   const [creating, setCreating] = React.useState(false);
 
   // The search box writes to the address after a pause, so Back keeps working.
@@ -85,159 +115,223 @@ export function AdminShopsScreen() {
     return () => clearTimeout(id);
   }, [deferredQ, search.q, setSearch]);
 
+  const counts = list.data?.counts;
   const seed = list.data?.rows.find((r) => r.id === search.shop);
+  const open = React.useCallback(
+    (row: AdminShopRow) =>
+      setSearch({ shop: row.id, tab: row.pending ? 'billing' : undefined }, { replace: beside }),
+    [setSearch, beside],
+  );
+  const pick = (next: AdminShopFilter) =>
+    setSearch({ filter: next === 'all' ? undefined : next }, { replace: true });
+  const clear = () => {
+    setQ('');
+    setSearch({ q: undefined, filter: undefined }, { replace: true });
+  };
+  const status = STATUSES.find((s) => s === filter) ?? 'any';
+  const statusItems = [
+    { value: 'any', label: D.anyStatus },
+    ...STATUSES.map((s) => ({ value: s, label: `${S.filters[s]} (${counts?.[s] ?? 0})` })),
+  ];
+
+  const createButton = (
+    <Button className="h-11 gap-1.5 font-bold md:h-10" onClick={() => setCreating(true)}>
+      <PlusIcon aria-hidden="true" />
+      {S.create}
+    </Button>
+  );
+
+  let body: React.ReactNode;
+  if (list.isPending) {
+    body = <RowsSkeleton />;
+  } else if (list.isError && !list.data) {
+    body = (
+      <PageError
+        title={A.loadError}
+        message={errorWords(errorCodeOf(list.error))}
+        retryLabel={A.tryAgain}
+        onRetry={() => void list.refetch()}
+      />
+    );
+  } else if (list.data.rows.length === 0) {
+    body =
+      deferredQ || filter !== 'all' ? (
+        <PageEmpty
+          variant="box"
+          icon={<FilterXIcon className="size-8 text-muted-foreground" />}
+          title={S.empty}
+          description={S.emptyLine}
+          action={
+            <Button variant="outline" className="h-11 md:h-9" onClick={clear}>
+              {S.clearSearch}
+            </Button>
+          }
+        />
+      ) : (
+        <PageEmpty
+          variant="box"
+          icon={<StoreIcon className="size-8 text-muted-foreground" />}
+          title={S.emptyAll}
+          description={S.emptyAllLine}
+          action={createButton}
+        />
+      );
+  } else if (isPhone) {
+    body = (
+      <ul className="-mx-4 border-y bg-card">
+        {list.data.rows.map((row) => (
+          <ShopItem key={row.id} row={row} onOpen={() => open(row)} />
+        ))}
+      </ul>
+    );
+  } else {
+    body = (
+      <ShopsGrid
+        rows={list.data.rows}
+        openId={beside ? search.shop : undefined}
+        short={beside}
+        fill={docked}
+        onOpen={open}
+      />
+    );
+  }
 
   return (
-    <div className="flex min-h-full flex-col pb-24 md:pb-8">
-      <PageHeader
+    <div className={cn('flex flex-col', docked ? 'h-pane' : 'min-h-full pb-24 md:pb-8')}>
+      <PageHead
         title={S.title}
-        actions={
-          <Button className="h-11 gap-1.5 md:h-9" onClick={() => setCreating(true)}>
-            <PlusIcon aria-hidden="true" />
-            <span className="hidden sm:inline">{S.create}</span>
-            <span className="sr-only sm:hidden">{S.create}</span>
-          </Button>
-        }
+        tabs={[
+          {
+            id: 'shops',
+            label: D.tabs.shops,
+            count: counts?.all,
+            active: !onLeads,
+            link: <Link to="/admin/shops" search={{}} replace />,
+          },
+          {
+            id: 'leads',
+            label: D.tabs.leads,
+            count: counts?.leads,
+            active: onLeads,
+            link: <Link to="/admin/shops" search={{ filter: 'leads' }} replace />,
+          },
+        ]}
+        tabsLabel={D.tabsLabel}
+        fillTabs={isPhone}
+        actions={isPhone ? undefined : createButton}
       />
-      <div className="flex flex-col gap-3 px-4 pt-3 md:gap-4 md:px-6 md:pt-4">
+      <main
+        className={cn('flex flex-1 flex-col gap-3 px-4 pt-3 md:px-6', docked && 'min-h-0 pb-4')}
+      >
         {!online ? (
           <Notice tone="warning" icon={<WifiOffIcon className="size-4" />}>
             {A.loadError}
           </Notice>
         ) : null}
-        {filter !== 'leads' ? (
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <SearchField
-              value={q}
-              onChange={setQ}
-              placeholder={S.search}
-              clearLabel={S.clearSearch}
-              ariaLabel={S.search}
-              className="md:max-w-md md:flex-1"
-            />
-            <Label className="flex min-h-11 items-center gap-2 self-start text-sm font-medium md:self-auto">
-              <Switch
-                checked={showTest}
-                onCheckedChange={(on) =>
-                  setSearch({ test: on ? true : undefined }, { replace: true })
-                }
-              />
-              {S.showTest}
-            </Label>
-          </div>
-        ) : null}
-        <Scroller orientation="horizontal" hideScrollbar className="-mx-4 px-4 md:mx-0 md:px-0">
-          <ToggleGroup
-            value={[filter]}
-            onValueChange={(next) => {
-              const picked = ADMIN_SHOP_FILTERS.find((f) => f === next[0]);
-              if (!picked) return;
-              setSearch({ filter: picked === 'all' ? undefined : picked }, { replace: true });
-            }}
-            aria-label={S.title}
-            spacing={1.5}
-            className="w-max"
-          >
-            {ADMIN_SHOP_FILTERS.map((f) => (
-              <ToggleGroupItem key={f} value={f} className={CHIP}>
-                {S.filters[f]}
-                {list.data ? (
-                  <span
-                    className={cn(
-                      'tabular-nums',
-                      f === 'needs_you' && (list.data.counts[f] ?? 0) > 0 && 'text-warning-text',
-                    )}
-                  >
-                    {list.data.counts[f] ?? 0}
-                  </span>
-                ) : null}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </Scroller>
-
-        {filter === 'leads' ? (
+        {onLeads ? (
           <LeadsList />
-        ) : list.isPending ? (
-          <RowsSkeleton />
-        ) : list.isError && !list.data ? (
-          <PageError
-            title={A.loadError}
-            message={errorWords(errorCodeOf(list.error))}
-            retryLabel={A.tryAgain}
-            onRetry={() => void list.refetch()}
-          />
-        ) : list.data.rows.length === 0 ? (
-          deferredQ || filter !== 'all' ? (
-            <PageEmpty
-              variant="box"
-              icon={<FilterXIcon className="size-8 text-muted-foreground" />}
-              title={S.empty}
-              description={S.emptyLine}
-              action={
-                <Button
-                  variant="outline"
-                  className="h-11 md:h-9"
-                  onClick={() => {
-                    setQ('');
-                    setSearch({ q: undefined, filter: undefined }, { replace: true });
-                  }}
-                >
-                  {S.clearSearch}
-                </Button>
-              }
-            />
-          ) : (
-            <PageEmpty
-              variant="box"
-              icon={<StoreIcon className="size-8 text-muted-foreground" />}
-              title={S.emptyAll}
-              description={S.emptyAllLine}
-              action={
-                <Button className="h-11 gap-1.5 md:h-9" onClick={() => setCreating(true)}>
-                  <PlusIcon aria-hidden="true" />
-                  {S.create}
-                </Button>
-              }
-            />
-          )
         ) : (
-          <>
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              {S.count(list.data.rows.length)}
-            </p>
-            {isPhone ? (
-              <ItemGroup className="gap-2">
-                {list.data.rows.map((row) => (
-                  <ShopItem
-                    key={row.id}
-                    row={row}
-                    active={row.id === search.shop}
-                    onOpen={() =>
-                      setSearch({ shop: row.id, tab: row.pending ? 'billing' : undefined })
-                    }
-                  />
-                ))}
-              </ItemGroup>
-            ) : (
-              <ShopsGrid
-                rows={list.data.rows}
-                onOpen={(row) =>
-                  setSearch({ shop: row.id, tab: row.pending ? 'billing' : undefined })
-                }
-              />
-            )}
-          </>
+          <div className={cn('flex gap-4', docked && 'min-h-0 flex-1')}>
+            <div className={cn('flex min-w-0 flex-1 flex-col gap-3', docked && 'min-h-0')}>
+              {beside ? null : (
+                <Tiles
+                  tiles={TILES.map((id) => ({
+                    id,
+                    ...TILE_LOOK[id],
+                    label: D.tiles[id],
+                    value: counts ? String(counts[id] ?? 0) : '–',
+                  }))}
+                  value={TILES.find((t) => t === filter) ?? 'all'}
+                  onChange={pick}
+                  label={D.status}
+                />
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchField
+                  value={q}
+                  onChange={setQ}
+                  placeholder={S.search}
+                  clearLabel={S.clearSearch}
+                  ariaLabel={S.search}
+                  className="min-w-0 flex-1 basis-60"
+                />
+                {isPhone ? (
+                  <Button
+                    size="icon"
+                    className="size-11 shrink-0"
+                    aria-label={S.create}
+                    onClick={() => setCreating(true)}
+                  >
+                    <PlusIcon aria-hidden="true" />
+                  </Button>
+                ) : null}
+                <Select
+                  items={statusItems}
+                  value={status}
+                  onValueChange={(value) => pick(STATUSES.find((s) => s === value) ?? 'all')}
+                >
+                  <SelectTrigger
+                    aria-label={D.status}
+                    className={cn('h-11! md:h-10!', isPhone && 'flex-1')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statusItems.map((item) => (
+                      <SelectItem
+                        key={item.value}
+                        value={item.value}
+                        className="min-h-11 md:min-h-9"
+                      >
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Toggle
+                  variant="outline"
+                  pressed={showTest}
+                  aria-label={S.showTest}
+                  className={cn('h-11 gap-1.5 bg-card px-3 md:h-10', isPhone && 'flex-1')}
+                  onPressedChange={(on) =>
+                    setSearch({ test: on ? true : undefined }, { replace: true })
+                  }
+                >
+                  <FlaskConicalIcon aria-hidden="true" />
+                  {D.showTest}
+                </Toggle>
+              </div>
+              {body}
+            </div>
+            {beside ? (
+              <PanelDock>
+                <ShopPanel
+                  docked
+                  shopId={search.shop}
+                  seed={seed}
+                  tab={search.tab ?? 'overview'}
+                  onTab={(tab) =>
+                    setSearch({ tab: tab === 'overview' ? undefined : tab }, { replace: true })
+                  }
+                  onClose={() => setSearch({ shop: undefined, tab: undefined }, { replace: true })}
+                />
+              </PanelDock>
+            ) : null}
+          </div>
         )}
-      </div>
+      </main>
 
-      <ShopPanel
-        shopId={search.shop}
-        seed={seed}
-        tab={search.tab ?? 'overview'}
-        onTab={(tab) => setSearch({ tab: tab === 'overview' ? undefined : tab }, { replace: true })}
-        onClose={() => setSearch({ shop: undefined, tab: undefined })}
-      />
+      {docked ? null : (
+        <ShopPanel
+          shopId={search.shop}
+          seed={seed}
+          tab={search.tab ?? 'overview'}
+          onTab={(tab) =>
+            setSearch({ tab: tab === 'overview' ? undefined : tab }, { replace: true })
+          }
+          onClose={() => setSearch({ shop: undefined, tab: undefined })}
+        />
+      )}
       <CreateClientDialog
         open={creating}
         onOpenChange={setCreating}
@@ -247,110 +341,101 @@ export function AdminShopsScreen() {
   );
 }
 
-/** The one line under a shop's name: where it stands and the date that matters. */
-export function shopLine(row: AdminShopRow, now: number): string {
-  if (row.pending) return S.line.pending(formatPeso(row.pending.amount));
+/** The one line that matters for a shop that has no paid-until day yet, or is closed. */
+function beforePlan(row: AdminShopRow, now: number): string {
   switch (row.stage) {
     case 'setting_up':
-      return S.line.setting_up(row.setupDone + row.ownerSetupDone, agoText(row.createdAt, now));
+      return D.steps(row.setupDone + row.ownerSetupDone);
     case 'asked':
       return S.line.asked(agoText(row.askedAt ?? row.createdAt, now));
     case 'closed':
-      return S.line.closed(row.closedAt ? formatManila(row.closedAt, 'date') : '');
+      return S.line.closed(row.closedAt ? formatManila(row.closedAt, 'full') : '');
     case 'live':
-      break;
-  }
-  if (row.closesOn) return S.line.closes(dayText(row.closesOn));
-  switch (row.planStatus) {
-    case 'trial':
-      return S.line.trial(row.trialEndsAt ? formatManila(row.trialEndsAt, 'date') : '');
-    case 'overdue':
-      return S.line.overdue(row.graceUntil ? dayText(row.graceUntil) : '');
-    case 'paused':
-      return S.line.paused;
-    case 'active':
-    case 'due':
-    case null:
-      return S.line.paid(row.paidUntil ? dayText(row.paidUntil) : '');
+      return row.closesOn ? S.line.closes(yearDay(row.closesOn)) : '';
   }
 }
 
-/** Phone (Shops A, T132): one Item per shop; the whole row opens the panel. */
-function ShopItem({
-  row,
-  active,
-  onOpen,
-}: {
-  row: AdminShopRow;
-  active: boolean;
-  onOpen: () => void;
-}) {
+/** Phone: one row per shop; the date with its year sits at the end, where the eye looks for it. */
+function ShopItem({ row, onOpen }: { row: AdminShopRow; onOpen: () => void }) {
   const now = useNow(60_000).getTime();
+  const end = planEndOf(row, now);
   return (
-    <Item
-      variant="outline"
-      className={cn(
-        'relative flex-nowrap items-center gap-3 rounded-xl bg-card px-3 py-2.5 shadow-xs focus-within:ring-2 focus-within:ring-ring',
-        active && 'border-primary ring-1 ring-primary',
-      )}
-    >
-      <ItemMedia
-        variant="icon"
-        aria-hidden="true"
-        className="size-10 shrink-0 rounded-xl border-0 bg-primary/10 text-sm font-bold text-primary"
+    <li className="border-b last:border-b-0">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-h-18 w-full items-center gap-3 px-4 py-2.5 text-left outline-none focus-visible:bg-muted active:bg-muted/60"
       >
-        {initialsOf(row.name)}
-      </ItemMedia>
-      <ItemContent className="min-w-0">
-        <ItemTitle className="w-full flex-wrap gap-x-2 gap-y-1">
-          <button
-            type="button"
-            onClick={onOpen}
-            aria-current={active ? 'true' : undefined}
-            className="min-w-0 truncate text-left font-semibold after:absolute after:inset-0 focus-visible:outline-none"
-          >
-            {row.name}
-          </button>
-          <ShopStateBadge row={row} />
-          {row.isTest ? <TestBadge /> : null}
-          {row.flags.map((f) => (
-            <FlagBadge key={f} flag={f} />
-          ))}
-        </ItemTitle>
-        <ItemDescription className="truncate">
-          {row.ownerName} · {shopLine(row, now)}
-        </ItemDescription>
-      </ItemContent>
-      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </Item>
+        <ShopFace name={row.name} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate leading-tight font-bold">{row.name}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
+            <ShopStateBadge row={row} />
+            {row.isTest ? <TestBadge /> : null}
+            {row.flags.slice(0, 1).map((f) => (
+              <FlagBadge key={f} flag={f} />
+            ))}
+          </span>
+        </span>
+        <span className="flex max-w-32 shrink-0 flex-col items-end text-right">
+          {row.pending ? (
+            <>
+              <span className="text-sm font-bold tabular-nums">
+                {formatPeso(row.pending.amount)}
+              </span>
+              <span className="text-xs font-semibold text-warning-text">
+                {A.payments.status.pending}
+              </span>
+            </>
+          ) : end ? (
+            <>
+              <span className="text-sm font-semibold tabular-nums">{yearDay(end.day)}</span>
+              <DaysLeft end={end} />
+            </>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {row.stage === 'asked'
+                ? agoText(row.askedAt ?? row.createdAt, now)
+                : beforePlan(row, now)}
+            </span>
+          )}
+        </span>
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+    </li>
   );
 }
 
-/** Tablet and laptop (Shops A, T132): the ReUI Data Grid; a row opens the panel. Every row shows. */
+/**
+ * Tablet and laptop: the ReUI Data Grid. Paid until says its year and how many days are left; Last payment
+ * says how much and for how many months. Beside an open shop only the first three columns stay.
+ */
 function ShopsGrid({
   rows,
+  openId,
+  short,
+  fill,
   onOpen,
 }: {
   rows: AdminShopRow[];
+  openId: string | undefined;
+  short: boolean;
+  fill: boolean;
   onOpen: (row: AdminShopRow) => void;
 }) {
   const now = useNow(60_000).getTime();
-  const columns = React.useMemo<AdminColumn<AdminShopRow>[]>(
-    () => [
+  const roomy = useMediaQuery('(min-width: 1024px)');
+  const columns = React.useMemo<AdminColumn<AdminShopRow>[]>(() => {
+    const first: AdminColumn<AdminShopRow>[] = [
       {
         accessorKey: 'name',
         header: sortHeader<AdminShopRow>(S.columns.shop),
         cell: ({ row }) => (
           <span className="flex min-w-0 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary"
-            >
-              {initialsOf(row.original.name)}
-            </span>
+            <ShopFace name={row.original.name} />
             <span className="flex min-w-0 flex-col">
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate font-medium">{row.original.name}</span>
+                <span className="truncate font-semibold">{row.original.name}</span>
                 {row.original.isTest ? <TestBadge /> : null}
               </span>
               <span className="truncate text-xs text-muted-foreground">
@@ -359,63 +444,104 @@ function ShopsGrid({
             </span>
           </span>
         ),
-        size: 260,
+        size: 240,
       },
       {
         id: 'status',
-        header: S.columns.status,
+        header: D.status,
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="flex flex-col gap-1">
-            <span className="flex flex-wrap items-center gap-1">
-              <ShopStateBadge row={row.original} />
-              {row.original.flags.map((f) => (
-                <FlagBadge key={f} flag={f} />
-              ))}
+          <span className="flex flex-col items-start gap-1">
+            <ShopStateBadge row={row.original} />
+            {row.original.flags.slice(0, 1).map((f) => (
+              <FlagBadge key={f} flag={f} />
+            ))}
+          </span>
+        ),
+        size: 140,
+      },
+      {
+        id: 'until',
+        accessorFn: (r) => planEndOf(r, now)?.day ?? '9999',
+        header: sortHeader<AdminShopRow>(D.columns.until),
+        cell: ({ row }) => <UntilCell row={row.original} now={now} />,
+        size: 150,
+      },
+    ];
+    if (short) return first;
+    return [
+      ...first,
+      {
+        id: 'last',
+        accessorFn: (r) => r.lastPayment?.at ?? '',
+        header: sortHeader<AdminShopRow>(D.columns.last),
+        cell: ({ row }) => {
+          const last = row.original.lastPayment;
+          return last ? (
+            <span className="flex flex-col tabular-nums">
+              <span>
+                <span className="font-semibold">{formatPeso(last.amount)}</span>{' '}
+                <span className="text-muted-foreground">{D.lastPaid(last.months)}</span>
+              </span>
+              <span className="text-xs text-muted-foreground">{formatManila(last.at, 'full')}</span>
             </span>
-            <span className="truncate text-xs text-muted-foreground">
-              {shopLine(row.original, now)}
-            </span>
-          </span>
-        ),
-        size: 300,
+          ) : (
+            <span className="text-sm text-muted-foreground">{D.noPayment}</span>
+          );
+        },
+        size: 180,
       },
-      {
-        accessorKey: 'orders7d',
-        header: sortHeader<AdminShopRow>(S.columns.orders, true),
-        cell: ({ row }) => (
-          <span className="block text-right font-semibold tabular-nums">
-            {row.original.orders7d}
-          </span>
-        ),
-        size: 110,
-      },
-      {
-        accessorKey: 'lastActiveAt',
-        header: sortHeader<AdminShopRow>(S.columns.lastActive),
-        sortUndefined: 'last',
-        cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {agoText(row.original.lastActiveAt, now)}
-          </span>
-        ),
-        size: 120,
-      },
-      {
-        id: 'source',
-        header: S.columns.source,
-        enableSorting: false,
-        cell: ({ row }) => (
-          <span className="block max-w-40 truncate text-xs text-muted-foreground">
-            {sourceText(row.original.source)}
-          </span>
-        ),
-        size: 160,
-      },
-    ],
-    [now],
+      ...(roomy
+        ? ([
+            {
+              accessorKey: 'orders7d',
+              header: sortHeader<AdminShopRow>(S.columns.orders, true),
+              cell: ({ row }) => (
+                <span className="block text-right font-semibold tabular-nums">
+                  {row.original.orders7d}
+                </span>
+              ),
+              size: 120,
+            },
+            {
+              accessorKey: 'lastActiveAt',
+              header: sortHeader<AdminShopRow>(S.columns.lastActive),
+              sortUndefined: 'last',
+              cell: ({ row }) => (
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm tabular-nums">
+                    {agoText(row.original.lastActiveAt, now)}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {sourceText(row.original.source)}
+                  </span>
+                </span>
+              ),
+              size: 140,
+            },
+          ] satisfies AdminColumn<AdminShopRow>[])
+        : []),
+    ];
+  }, [now, short, roomy]);
+  return <AdminGrid rows={rows} columns={columns} openId={openId} fill={fill} onOpen={onOpen} />;
+}
+
+function UntilCell({ row, now }: { row: AdminShopRow; now: number }) {
+  const end = planEndOf(row, now);
+  if (row.pending)
+    return (
+      <span className="flex flex-col tabular-nums">
+        <span className="font-semibold">{formatPeso(row.pending.amount)}</span>
+        <span className="text-xs font-semibold text-warning-text">{A.payments.status.pending}</span>
+      </span>
+    );
+  if (!end) return <span className="text-sm text-muted-foreground">{beforePlan(row, now)}</span>;
+  return (
+    <span className="flex flex-col">
+      <span className="font-semibold tabular-nums">{yearDay(end.day)}</span>
+      <DaysLeft end={end} />
+    </span>
   );
-  return <AdminGrid rows={rows} columns={columns} onOpen={onOpen} />;
 }
 
 // ---------------------------------------------------------------- leads
@@ -434,13 +560,8 @@ function LeadsList() {
     );
   }
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="leads-title">
-      <div>
-        <h2 id="leads-title" className="font-semibold">
-          {L.title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{L.line}</p>
-      </div>
+    <section className="flex flex-col gap-3" aria-label={D.tabs.leads}>
+      <p className="text-sm text-muted-foreground">{L.line}</p>
       {leads.data.length === 0 ? (
         <PageEmpty
           variant="box"
@@ -476,12 +597,7 @@ function LeadRow({ lead }: { lead: AdminLead }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs md:flex-row md:items-center md:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground"
-        >
-          {initialsOf(title)}
-        </span>
+        <ShopFace name={title} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate font-semibold">{title}</span>
           {under.length > 0 ? (
@@ -496,7 +612,7 @@ function LeadRow({ lead }: { lead: AdminLead }) {
               <>
                 {' · '}
                 <span className="font-medium text-success-text">
-                  {L.contactedOn(formatManila(lead.contactedAt, 'date'))}
+                  {L.contactedOn(formatManila(lead.contactedAt, 'full'))}
                 </span>
               </>
             ) : null}

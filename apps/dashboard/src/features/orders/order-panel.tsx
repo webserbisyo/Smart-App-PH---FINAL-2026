@@ -327,7 +327,6 @@ export function OrderPanel({
       detail={detail}
       slug={slug}
       kind={kind}
-      shopName={shopName}
       loading={detailQuery.isLoading}
       failed={detailQuery.isError}
       quiet={auto}
@@ -444,7 +443,6 @@ interface PanelBodyProps {
   detail: OwnerOrder | undefined;
   slug: string;
   kind: ShopKind;
-  shopName: string;
   loading: boolean;
   failed: boolean;
   quiet: boolean;
@@ -459,7 +457,6 @@ function PanelBody({
   detail,
   slug,
   kind,
-  shopName,
   loading,
   failed,
   quiet,
@@ -507,13 +504,7 @@ function PanelBody({
         loading={loading}
         onOpenChat={onOpenChat}
       />
-      <ItemsSection
-        order={order}
-        detail={detail}
-        slug={slug}
-        shopName={shopName}
-        loading={loading}
-      />
+      <ItemsSection order={order} detail={detail} slug={slug} loading={loading} />
       <CustomerSection order={order} detail={detail} loading={loading} onOpenChat={onOpenChat} />
       {order.type === 'delivery' ? (
         <DeliverySection detail={detail} slug={slug} loading={loading} />
@@ -1102,12 +1093,10 @@ function PanelFooter({
             {w.changeTime}
           </DropdownMenuItem>
         ) : null}
-        {pro ? (
-          <DropdownMenuItem onClick={() => void receipt.print(order.id)}>
-            <ReceiptTextIcon />
-            {receiptWords.print.receipt}
-          </DropdownMenuItem>
-        ) : null}
+        <DropdownMenuItem onClick={() => void receipt.print(order.id)}>
+          <ReceiptTextIcon />
+          {receiptWords.print.receipt}
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => printer.print(order.id, order.memberStamps)}>
           <PrinterIcon />
           {w.printTicket}

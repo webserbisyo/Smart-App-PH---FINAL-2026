@@ -247,6 +247,11 @@ export class PlanJobs {
       const result = await this.db.tx.execute(sql`
         select
           (select count(*) from public.tenants where stage = 'live' and not is_demo and not is_test) as live,
+          (select count(*) from public.tenants where stage = 'asked' and not is_demo and not is_test) as asked,
+          (select count(*) from public.tenants t
+            join lateral (select "from" from public.billing_messages m where m.tenant_id = t.id
+              order by m.created_at desc limit 1) last on last."from" = 'owner'
+            where not t.is_demo and not t.is_test) as unread,
           (select count(*) from public.plan_payments where status = 'pending') as to_check,
           (select count(*) from public.track_events
             where status = 'sent' and sent_at > now() - interval '1 day') as sent,
@@ -259,6 +264,8 @@ export class PlanJobs {
         .array(
           z.object({
             live: Num,
+            asked: Num,
+            unread: Num,
             to_check: Num,
             sent: Num,
             failed: Num,
@@ -290,6 +297,8 @@ export class PlanJobs {
     const w = planEmailWords.summary;
     const text = w.line({
       live: facts.live,
+      asked: facts.asked,
+      unread: facts.unread,
       toCheck: facts.to_check,
       sent: facts.sent,
       failed: facts.failed,

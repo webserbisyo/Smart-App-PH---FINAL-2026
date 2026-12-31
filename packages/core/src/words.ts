@@ -684,6 +684,9 @@ export const words = {
     copyFailed: 'Couldn’t copy. Press and hold the text to copy it.',
     sendExactly: (amount: string) => `Send exactly ${amount}`,
     uploadProofNotice: 'Upload your proof on the next page',
+    // T256: checkout only picks the way to pay; the QR and number come on the receipt, where the screenshot goes.
+    payAfter: (method: string) =>
+      `Place your order first. Next you get the ${method} QR and number, and send your screenshot there.`,
     sampleLabel: 'Sample',
     rewardUse: (title: string) => `Use my reward: ${title}`,
     rewardSoldOutToday: 'Free item sold out today. Your reward is saved.',
@@ -3222,6 +3225,9 @@ export const planEmailWords = {
     subject: (date: string) => `Smart App PH daily summary, ${date}`,
     line: (parts: {
       live: number;
+      // T253: shops waiting for your yes, and chats where the owner wrote last.
+      asked: number;
+      unread: number;
       toCheck: number;
       sent: number;
       failed: number;
@@ -3243,6 +3249,16 @@ export const planEmailWords = {
         ...(parts.oldChecks > 0
           ? [
               `${parts.oldChecks} ${parts.oldChecks === 1 ? 'payment has' : 'payments have'} waited over a day. Check them in Super Admin › Payments.`,
+            ]
+          : []),
+        ...(parts.asked > 0
+          ? [
+              `${parts.asked} ${parts.asked === 1 ? 'shop asked' : 'shops asked'} to go live. Approve in Super Admin › Today.`,
+            ]
+          : []),
+        ...(parts.unread > 0
+          ? [
+              `${parts.unread} ${parts.unread === 1 ? 'chat waits' : 'chats wait'} for your reply in Super Admin › Messages.`,
             ]
           : []),
         `Live shops: ${parts.live}`,
@@ -3341,6 +3357,13 @@ export const founderEmailWords = {
   deleteNext:
     'Reply to them, offer a data export first, then close the shop in Super Admin › Shops.',
   open: 'Open the shop in Super Admin',
+  // T253: a shop waits for an answer.
+  goLiveSubject: (shop: string) => `${shop} asked to go live`,
+  goLiveLine: (shop: string) =>
+    `${shop} finished its setup and asked to go live. Look, then approve it.`,
+  noteSubject: (shop: string) => `New message from ${shop}`,
+  noteLine: (shop: string, text: string) => `${shop} wrote: ${text}`,
+  photoLine: (shop: string) => `${shop} sent a photo in the Billing chat.`,
   // T134 (audit S10): where owners send plan money changed in Setup.
   payToSubject: 'Where owners pay you was changed',
   payToLine: (before: string, after: string) =>
@@ -6224,6 +6247,13 @@ export const signupWords = {
       name: { title: 'Your name', line: 'So we know who to call' },
       password: { title: 'Password', line: 'So you can log in fast' },
     },
+    // The app on the owner's phone, part of signing up (T255): new orders ring there.
+    app: {
+      title: 'Put Smart App on your phone',
+      line: 'New orders ring on your phone, even with the screen off.',
+      then: 'Then open Smart App from your Home Screen and log in once.',
+      skip: 'You can do this later in Settings.',
+    },
     open: 'Open my dashboard',
   },
   // An email that already runs a shop typed its code: the dashboard opens (T135).
@@ -6261,12 +6291,25 @@ export const authWords = {
   showPassword: 'Show password',
   hidePassword: 'Hide password',
   capsLock: 'Caps Lock is on.',
-  forgot: 'Forgot password?',
+  // One link for both (T255): owners who forgot it, and owners who signed up with only a code (T249). For everyone,
+  // never after a failed login (rule 12).
+  forgot: 'Forgot or no password?',
   newHere: 'New here?',
   startFree: (days: number) => `Start ${days} days free`,
-  // For everyone, never after a failed login (rule 12): owners who signed up with only a code (T249).
-  noPassword: 'No password yet?',
-  getCode: 'Get a code',
+  // One Log in page for the owner and the team (T255).
+  tabs: { label: 'Who is logging in', owner: 'Owner', team: 'Team' },
+  team: {
+    title: 'Log in to your shop',
+    line: 'Type the team code the owner gave you. You only do this once on this phone or computer.',
+    label: 'Team code',
+    placeholder: 'KS4H-7QP2',
+    hint: '8 letters and numbers. Small or big letters both work.',
+    go: 'Open the shop',
+    opening: 'Opening',
+    bad: 'A team code has 8 letters and numbers, like KS4H-7QP2. Check it and try again.',
+    ended: 'This code is not right, or its time ran out. Ask the owner for a new one in Team.',
+    next: 'Next: tap your face and type your PIN.',
+  },
   forgotPage: {
     pageTitle: 'Reset your password',
     title: 'Reset your password',
@@ -6575,7 +6618,7 @@ export const adminWords = {
     allClearLine: 'No payments to check and no shops waiting. New sign-ups show here first.',
     need: {
       payment: (shop: string, amount: string) => `${shop} sent ${amount}`,
-      paymentLine: (months: number) => `${countOf(months, 'month', 'months')} · check the receipt`,
+      paymentLine: (months: number) => countOf(months, 'month', 'months'),
       go_live: (shop: string) => `${shop} asks to go live`,
       go_liveLine: (campaign: string | null) =>
         campaign ? `From the ad "${campaign}"` : 'Signed up without an ad',
@@ -6599,6 +6642,8 @@ export const adminWords = {
       tracking_failedLine: (n: number) => `${countOf(n, 'event', 'events')} to send again`,
       delete_request: (shop: string) => `${shop} asked to delete their shop`,
       delete_requestLine: 'Reply first and offer their data, then close the shop',
+      message: (shop: string) => `${shop} wrote to you`,
+      messageLine: (n: number) => countOf(n, 'new message', 'new messages'),
     },
     action: {
       payment: 'Check',
@@ -6611,6 +6656,7 @@ export const adminWords = {
       stuck: 'Open',
       tracking_failed: 'Open',
       delete_request: 'Open',
+      message: 'Reply',
     },
     stats: {
       live: 'Live shops',
@@ -6666,6 +6712,7 @@ export const adminWords = {
       due: 'Due',
       overdue: 'Overdue',
       paused: 'Paused',
+      late: 'Due or late',
       closed: 'Closed',
       all: 'All',
     },

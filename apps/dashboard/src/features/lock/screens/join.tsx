@@ -1,22 +1,38 @@
 import * as React from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { CompassIcon, LinkIcon, StoreIcon, TabletSmartphoneIcon } from 'lucide-react';
-import { doorWords, errorWords, isInApp, ownerAppWords, settingsWords } from '@smartapp/core';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
+import {
+  CompassIcon,
+  LinkIcon,
+  SmartphoneIcon,
+  StoreIcon,
+  TabletSmartphoneIcon,
+} from 'lucide-react';
+import {
+  doorWords,
+  errorWords,
+  isInApp,
+  ownerAppWords,
+  settingsWords,
+  teamCodeOf,
+  teamCodeText,
+  teamLinkCode,
+} from '@smartapp/core';
 import { errorCodeOf, useOpenDeviceLink, useSession } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Spinner } from '@smartapp/ui/components/spinner';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { ownerAuth, staffDoor } from '@/app/data';
 import { leaveSampleOwner, sampleOwnerHere } from '@/app/guards';
+import { InstallGuideSteps } from '@/app/install-guide';
+import { isStandalone, useInstallGuide } from '@/app/install';
 import { forgetShellSession } from '@/app/shell-session';
 import { usePageTitle } from '@/app/use-page-title';
 import { LockFrame } from '../frame.js';
 import { LockNotice } from '../notice.js';
-import { PasteLink } from '../paste-link.js';
 
 const W = doorWords.link;
-// Shorter than any code we make: a link that lost its end.
-const CODE_MIN = 20;
+// On an iPhone these browsers can add the app; the app keeps its own login (T255).
+const IPHONE_ADDS = new Set(['ios_safari', 'ios_old', 'ios_chrome']);
 
 /**
  * The owner's link or QR for a new tablet or someone's own phone (T227). It opens by itself, and again until someone
@@ -26,13 +42,19 @@ const CODE_MIN = 20;
 export function JoinScreen() {
   usePageTitle(W.opening);
   const navigate = useNavigate();
-  const [code, setCode] = React.useState(() => window.location.hash.replace(/^#/, ''));
+  const [code] = React.useState(() => teamLinkCode(window.location.hash.replace(/^#/, '')) ?? '');
+  const teamCode = teamCodeOf(code);
+  const guide = useInstallGuide();
+  // An iPhone in its browser, with a short code: first the app, where the code goes. They may stay here instead.
+  const [here, setHere] = React.useState(
+    () => !teamCode || isStandalone() || !IPHONE_ADDS.has(guide),
+  );
   const owner = useSession(ownerAuth);
   const open = useOpenDeviceLink(staffDoor);
   const [yes, setYes] = React.useState(false);
   const loggedIn = Boolean(owner.data) || sampleOwnerHere();
   const [stay, setStay] = React.useState(() => !isInApp(navigator.userAgent));
-  const go = code.length >= CODE_MIN && stay && !owner.isPending && (!loggedIn || yes);
+  const go = code !== '' && here && stay && !owner.isPending && (!loggedIn || yes);
 
   const { mutate, isIdle } = open;
   React.useEffect(() => {
@@ -59,8 +81,9 @@ export function JoinScreen() {
     );
   }, [go, isIdle, mutate, code, navigate, loggedIn]);
 
-  if (code === '') return <PasteLink onCode={setCode} loggedIn={loggedIn} />;
-  if (code.length < CODE_MIN || (open.isError && errorCodeOf(open.error) === 'link_ended'))
+  if (code === '' && window.location.hash === '' && !loggedIn)
+    return <Navigate to="/login" search={{ side: 'team' }} replace />;
+  if (code === '' || (open.isError && errorCodeOf(open.error) === 'link_ended'))
     return (
       <LockFrame shop={null}>
         <LockNotice
@@ -117,6 +140,40 @@ export function JoinScreen() {
                 {W.inAppStay}
               </Button>
             </>
+          }
+        />
+      </LockFrame>
+    );
+  if (!here && teamCode)
+    return (
+      <LockFrame shop={null}>
+        <LockNotice
+          icon={SmartphoneIcon}
+          title={W.appTitle}
+          body={W.appBody}
+          action={
+            <div className="flex flex-col gap-4 text-left">
+              <InstallGuideSteps guide={guide} />
+              <div className="flex flex-col items-center gap-3 rounded-2xl bg-muted p-4 text-center">
+                <p className="text-sm font-semibold text-balance">{W.appThen}</p>
+                <p className="font-mono text-3xl font-extrabold tracking-widest">
+                  {teamCodeText(teamCode)}
+                </p>
+                <CopyButton
+                  value={teamCodeText(teamCode)}
+                  label={W.appCopy}
+                  variant="default"
+                  className="h-12 w-full text-base font-bold"
+                />
+              </div>
+              <Button
+                variant="outline"
+                className="h-12 w-full text-base font-bold"
+                onClick={() => setHere(true)}
+              >
+                {W.appHere}
+              </Button>
+            </div>
           }
         />
       </LockFrame>

@@ -6,6 +6,7 @@ import type {
   CreateOwnerOrderInput,
   EditOrderInput,
   OrderStatus,
+  OwnerOrder,
   PauseMode,
   PaymentMethod,
   PublicShop,
@@ -61,19 +62,30 @@ export function useAdvanceOrder(slug: string) {
         trackingUrl: input.trackingUrl,
       }),
     onMutate: async ({ orderId, toStatus }) => {
+      const detailKey = ownerOrdersQk.detail(slug, orderId);
       await qc.cancelQueries({ queryKey: ownerOrdersQk.open(slug) });
+      await qc.cancelQueries({ queryKey: detailKey });
+      const lastStepAt = new Date().toISOString();
       const previous = qc.getQueryData<BoardOrder[]>(ownerOrdersQk.open(slug));
       if (previous) {
         qc.setQueryData<BoardOrder[]>(
           ownerOrdersQk.open(slug),
-          previous.map((o) => (o.id === orderId ? { ...o, status: toStatus } : o)),
+          previous.map((o) => (o.id === orderId ? { ...o, status: toStatus, lastStepAt } : o)),
         );
       }
-      return { previous };
+      // The open panel reads the full order: once a finished order leaves the board, the panel must not
+      // fall back to its old step and offer Done again while the server answers (T257).
+      const previousDetail = qc.getQueryData<OwnerOrder>(detailKey);
+      if (previousDetail)
+        qc.setQueryData<OwnerOrder>(detailKey, { ...previousDetail, status: toStatus, lastStepAt });
+      return { previous, previousDetail };
     },
-    onError: (_err, _vars, context) => {
+    onError: (_err, vars, context) => {
       if (context?.previous) {
         qc.setQueryData(ownerOrdersQk.open(slug), context.previous);
+      }
+      if (context?.previousDetail) {
+        qc.setQueryData(ownerOrdersQk.detail(slug, vars.orderId), context.previousDetail);
       }
     },
     onSettled: (_data, _err, vars) => {

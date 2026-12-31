@@ -26,10 +26,15 @@ export function listStatus(order: BoardOrder, now: Date): ListStatus {
   return statusStage(order.status) ?? 'done';
 }
 
-/** The day an order is listed on: the day it is due; a cancelled or expired one, the day it was made. */
+/**
+ * The day an order is listed on: the day it is due; a cancelled or expired one, the day it was made; a done
+ * one, the day it was finished, so a late order from last week finished today shows in Today's Done (T257).
+ */
 export function listDay(order: BoardOrder, now: Date): string {
   const status = listStatus(order, now);
-  return manilaDate(status === 'cancelled' || status === 'expired' ? order.placedAt : order.dueAt);
+  if (status === 'cancelled' || status === 'expired') return manilaDate(order.placedAt);
+  if (order.status === 'completed') return manilaDate(order.lastStepAt);
+  return manilaDate(order.dueAt);
 }
 
 /** Nothing left to do on it: done, cancelled or expired. */

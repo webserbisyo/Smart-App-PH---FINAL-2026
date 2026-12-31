@@ -36,6 +36,16 @@ export function useAdminShop(shopId: string | null) {
   });
 }
 
+/** Messages (T253): every shop's chat with us, newest first. Looks again every 30 seconds. */
+export function useAdminInbox() {
+  const { platform } = useAdapters();
+  return useQuery({
+    queryKey: platformQk.inbox(),
+    queryFn: () => platform.getAdminInbox(),
+    refetchInterval: 30_000,
+  });
+}
+
 export function useAdminLeads(enabled = true) {
   const { platform } = useAdapters();
   return useQuery({ queryKey: platformQk.leads(), queryFn: () => platform.listLeads(), enabled });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BasketLineSchema, NOTE_MAX } from './basket.js';
 import { VOUCHER_PROBLEMS, VoucherKindEnum } from './voucher-enums.js';
+import { ReceiptSettingsSchema } from './receipt.js';
 import {
   CentavosSchema,
   IdSchema,
@@ -10,6 +11,7 @@ import {
 } from './common.js';
 import {
   LineProblemCodeEnum,
+  LoyaltyUnitEnum,
   MessageFromEnum,
   MessageKindEnum,
   MessageViaEnum,
@@ -262,6 +264,15 @@ export const OrderRatingSchema = z.object({
 });
 export type OrderRating = z.infer<typeof OrderRatingSchema>;
 
+// T256: moved here from owner-orders.ts so the customer's receipt can carry it.
+// How far a member is: stamps toward the prize, or the points they have (T240, with what a first prize needs).
+export const MemberStampsSchema = z.object({
+  have: z.number().int().nonnegative(),
+  goal: z.number().int().positive(),
+  unit: LoyaltyUnitEnum.optional(),
+});
+export type MemberStamps = z.infer<typeof MemberStampsSchema>;
+
 export const OrderReceiptSchema = z.object({
   slug: z.string().min(1),
   orderNo: z.number().int().min(1),
@@ -302,6 +313,10 @@ export const OrderReceiptSchema = z.object({
   dueAt: IsoDateTimeSchema,
   startBy: IsoDateTimeSchema,
   pickupCode: z.string().length(4),
+  // T256: the shop's own receipt look (Settings › Receipt), so the customer's slip is the paper that prints, and the
+  // member's card on it. Null on older saved receipts and sample shops: the slip then uses the look every shop starts with.
+  paper: ReceiptSettingsSchema.nullable().default(null),
+  memberStamps: MemberStampsSchema.nullable().default(null),
 });
 export type OrderReceipt = z.infer<typeof OrderReceiptSchema>;
 

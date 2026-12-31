@@ -232,6 +232,16 @@ export const AdminShopRowSchema = z.object({
   ownerSetupDone: z.number().int().min(0).max(3).default(0),
   // The 5 demo shops have full demo data; help mode can open them (mock only).
   hasDemoData: z.boolean(),
+  // The newest approved payment (T253): the list says how long it paid for, and up to which year.
+  lastPayment: z
+    .object({
+      amount: CentavosSchema,
+      months: z.number().int().positive(),
+      at: IsoDateTimeSchema,
+      tier: PlanTierEnum.default('starter'),
+    })
+    .nullable()
+    .default(null),
   // Marked as a test by the founder: nothing goes to Meta and it stays out of Today's money (T118 Q7).
   isTest: z.boolean().default(false),
 });
@@ -286,6 +296,30 @@ export const AdminShopListSchema = z.object({
   counts: z.record(AdminShopFilterEnum, z.number().int().min(0)),
 });
 export type AdminShopList = z.infer<typeof AdminShopListSchema>;
+
+// ---------- messages: every shop's Billing chat in one inbox (T253) ----------
+
+export const AdminInboxRowSchema = z.object({
+  shopId: IdSchema,
+  shopName: z.string().min(1).max(60),
+  ownerName: z.string().min(1).max(80),
+  isTest: z.boolean().default(false),
+  // The newest line, and the payment it is about, so the list says it in the chat's own words.
+  last: BillingMessageSchema,
+  payment: PlanPaymentSchema.nullable().default(null),
+  // The owner's lines nobody here has read.
+  unseen: z.number().int().min(0),
+  // A payment waits to be checked, since when.
+  waitingSince: IsoDateTimeSchema.nullable().default(null),
+});
+export type AdminInboxRow = z.infer<typeof AdminInboxRowSchema>;
+
+export const AdminInboxSchema = z.object({
+  rows: z.array(AdminInboxRowSchema),
+  // Shops with something unread.
+  unread: z.number().int().min(0),
+});
+export type AdminInbox = z.infer<typeof AdminInboxSchema>;
 
 // ---------- leads: people who stopped after step 1 ----------
 

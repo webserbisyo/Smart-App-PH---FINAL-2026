@@ -514,6 +514,8 @@ export function buildOrder(shop: PublicShop, spec: OrderSpec): OrderRecord {
     startBy: spec.startBy ?? times.startBy,
     pickupCode: code,
     voucher: null,
+    paper: null,
+    memberStamps: null,
   };
   if (refund) {
     receipt.messages.push({

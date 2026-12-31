@@ -29,6 +29,19 @@ export const handOverWords = {
   pinLine: (until: string) =>
     `It shows only now and works until ${until}. Then they pick their own.`,
   // The team's message; it goes with a link that lets them in once they type their PIN.
-  teamMessage: (m: { name: string; shop: string; link: string }) =>
-    `Hi ${m.name}! This is your login for ${m.shop}. Open it on your own phone:\n${m.link}\n\nThen type your PIN.`,
+  // The short code too (T255): on an iPhone the app on the Home Screen can't open a link from a chat.
+  teamMessage: (m: { name: string; shop: string; link: string; code: string }) =>
+    `Hi ${m.name}! This is your login for ${m.shop}. Open it on your own phone:\n${m.link}\n\nOr in Smart App on your Home Screen, tap Team and type this code: ${m.code}\n\nThen type your PIN.`,
+  // The code typed by hand (T255).
+  code: 'Team code',
+  codeTab: 'Code',
+  codeAria: (name: string) => `Team code for ${name}`,
+  codeSteps: (name: string) => [
+    `On ${name}’s phone or computer, open Smart App`,
+    'Tap Team and type this code',
+    'Then tap their face and type the PIN',
+  ],
+  codeCopy: 'Copy code',
+  making: 'Making the code',
+  codeLine: (until: string) => `Works once, until ${until}.`,
 } as const;

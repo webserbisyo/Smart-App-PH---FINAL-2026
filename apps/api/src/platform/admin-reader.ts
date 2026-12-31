@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import {
   EMAIL_DAILY_LIMIT,
   ADMIN_SHOP_FILTERS,
+  AdminInboxSchema,
   AdminLeadSchema,
+  PlanTierEnum,
+  type AdminInbox,
   AdminPaymentListSchema,
   AdminShopDetailSchema,
   AdminShopListSchema,
@@ -104,6 +107,9 @@ const ShopRowSchema = z.object({
   password_set_at: TimeSchema.nullable(),
   pending_id: z.string().nullable(),
   paid_ever: z.boolean(),
+  last_payment: z
+    .object({ amount: z.number(), months: z.number(), at: z.string(), tier: z.string() })
+    .nullable(),
   ...PLAN_COLUMNS,
 });
 type ShopDbRow = z.infer<typeof ShopRowSchema>;
@@ -119,6 +125,26 @@ const ActivityRowSchema = z.object({
   reason: z.string().nullable(),
   note: z.string().nullable(),
   events: z.array(z.string()),
+});
+
+const InboxRowSchema = z.object({
+  shop_id: z.string(),
+  name: z.string(),
+  is_test: z.boolean(),
+  full_name: z.string().nullable(),
+  lead_name: z.string().nullable(),
+  id: z.string(),
+  from: z.string(),
+  kind: z.string(),
+  payment_id: z.string().nullable(),
+  text: z.string().nullable(),
+  reason: z.string().nullable(),
+  days: z.number().nullable(),
+  reference: z.string().nullable(),
+  seen_at: TimeSchema.nullable(),
+  created_at: TimeSchema,
+  unseen: Num,
+  waiting_since: TimeSchema.nullable(),
 });
 
 const LeadRowSchema = z.object({
@@ -179,7 +205,10 @@ function shopsQuery(where: SQL): SQL {
       (select pp.id from public.plan_payments pp
         where pp.tenant_id = t.id and pp.status = 'pending' limit 1) as pending_id,
       exists (select 1 from public.plan_payments pp
-        where pp.tenant_id = t.id and pp.status = 'approved') as paid_ever
+        where pp.tenant_id = t.id and pp.status = 'approved') as paid_ever,
+      (select jsonb_build_object('amount', pp.amount, 'months', pp.months, 'at', pp.created_at, 'tier', pp.tier)
+        from public.plan_payments pp where pp.tenant_id = t.id and pp.status = 'approved'
+        order by pp.created_at desc limit 1) as last_payment
     from public.tenants t
     left join lateral (
       select tm.user_id, tm.notify_email from public.tenant_members tm
@@ -231,6 +260,11 @@ export function matchesFilter(
     case 'overdue':
     case 'paused':
       return r.stage === 'live' && r.planStatus === filter;
+    case 'late':
+      return (
+        r.stage === 'live' &&
+        (r.planStatus === 'due' || r.planStatus === 'overdue' || r.planStatus === 'paused')
+      );
     case 'closed':
       return r.stage === 'closed';
     case 'all':
@@ -351,6 +385,14 @@ export class AdminReader {
         setupDone: setupDoneCount(steps),
         ownerSetupDone: ownerStepsOf(r).filter((s) => s.done).length,
         hasDemoData: r.is_demo,
+        lastPayment: r.last_payment
+          ? {
+              amount: r.last_payment.amount,
+              months: r.last_payment.months,
+              at: new Date(r.last_payment.at).toISOString(),
+              tier: PlanTierEnum.catch('starter').parse(r.last_payment.tier),
+            }
+          : null,
         isTest: r.is_test,
       };
       out.push({ row, db: r });
@@ -386,14 +428,10 @@ export class AdminReader {
     return AdminShopListSchema.parse({ rows, counts });
   }
 
-  /** One shop with its payments, chat and Activity. Opening it marks the owner's lines seen. */
-  async detail(shopId: string, markSeen = true): Promise<AdminShopDetail> {
+  /** One shop with its payments, chat and Activity. Reading it marks nothing seen (T253): see `seen`. */
+  async detail(shopId: string): Promise<AdminShopDetail> {
     const [found] = await this.rows(sql`where t.id = ${shopId}::uuid`);
     if (!found) throw notFound();
-    if (markSeen)
-      await this.db.tx.execute(sql`
-        update public.billing_messages set seen_at = now()
-        where tenant_id = ${shopId}::uuid and "from" = 'owner' and seen_at is null`);
     const payments = await this.plans.payments(shopId);
     const thread = await this.plans.thread(shopId);
     const activity = await this.activity(shopId);
@@ -462,6 +500,93 @@ export class AdminReader {
           events: r.events,
         }),
       );
+  }
+
+  /** The shop's chat is on the founder's screen: the owner's lines are read now (T253). */
+  async seen(shopId: string): Promise<{ ok: true }> {
+    await this.db.tx.execute(sql`
+      update public.billing_messages set seen_at = now()
+      where tenant_id = ${shopId}::uuid and "from" = 'owner' and seen_at is null`);
+    return { ok: true };
+  }
+
+  /** Every shop's Billing chat by its newest line (T253). One query, so 500 shops cost what 5 do. */
+  async inbox(): Promise<AdminInbox> {
+    const result = await this.db.tx.execute(sql`
+      select t.id as shop_id, t.name, t.is_test, p.full_name, l.full_name as lead_name,
+        b.id, b."from", b.kind, b.payment_id, b.text, b.reason, b.days, b.reference, b.seen_at, b.created_at,
+        (select count(*) from public.billing_messages u
+          where u.tenant_id = t.id and u."from" = 'owner' and u.seen_at is null) as unseen,
+        (select w.created_at from public.plan_payments w
+          where w.tenant_id = t.id and w.status = 'pending' limit 1) as waiting_since
+      from public.tenants t
+      join lateral (
+        select * from public.billing_messages m where m.tenant_id = t.id
+        order by m.created_at desc, m.id desc limit 1
+      ) b on true
+      left join lateral (
+        select tm.user_id from public.tenant_members tm
+        where tm.tenant_id = t.id and tm.role = 'owner' order by tm.created_at limit 1
+      ) o on true
+      left join public.profiles p on p.id = o.user_id
+      left join lateral (
+        select sl.full_name from public.signup_leads sl
+        where sl.tenant_id = t.id order by sl.created_at desc limit 1
+      ) l on true
+      where exists (select 1 from public.billing_messages x
+        where x.tenant_id = t.id and x."from" <> 'system')
+      order by b.created_at desc limit 500`);
+    const rows = InboxRowSchema.array().parse(result.rows);
+    const about = rows.flatMap((r) => (r.payment_id ? [r.payment_id] : []));
+    const payments = new Map(
+      about.length === 0
+        ? []
+        : (
+            await this.payments(
+              sql`where p.id in (${sql.join(
+                about.map((id) => sql`${id}::uuid`),
+                sql`, `,
+              )})`,
+            )
+          ).map((p) => [p.id, p] as const),
+    );
+    return AdminInboxSchema.parse({
+      rows: rows.map((r) => ({
+        shopId: r.shop_id,
+        shopName: r.name,
+        ownerName: r.full_name ?? r.lead_name ?? adminWords.noName,
+        isTest: r.is_test,
+        last: {
+          id: r.id,
+          at: iso(r.created_at),
+          from: r.from,
+          kind: r.kind,
+          paymentId: r.payment_id,
+          text: r.text,
+          reason: r.reason,
+          days: r.days,
+          reference: r.reference,
+          seenAt: iso(r.seen_at),
+        },
+        payment: r.payment_id ? (payments.get(r.payment_id) ?? null) : null,
+        unseen: r.unseen,
+        waitingSince: iso(r.waiting_since),
+      })),
+      unread: rows.filter((r) => r.unseen > 0).length,
+    });
+  }
+
+  /** What owners wrote that nobody here has read, for Today (T253). */
+  private async unreadChats(): Promise<Map<string, { count: number; at: string }>> {
+    const result = await this.db.tx.execute(sql`
+      select tenant_id, count(*) as count, max(created_at) as at from public.billing_messages
+      where "from" = 'owner' and seen_at is null group by tenant_id`);
+    return new Map(
+      z
+        .array(z.object({ tenant_id: z.string(), count: Num, at: TimeSchema }))
+        .parse(result.rows)
+        .map((r) => [r.tenant_id, { count: r.count, at: iso(r.at) ?? '' }]),
+    );
   }
 
   async leads(): Promise<AdminLead[]> {
@@ -638,6 +763,7 @@ export class AdminReader {
       failedEvents,
       deleteRequests: await this.deleteRequests(),
       skipDemo: true,
+      unread: await this.unreadChats(),
     });
   }
 

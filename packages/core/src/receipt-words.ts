@@ -92,6 +92,19 @@ export const receiptWords = {
     code: (delivery: boolean) => (delivery ? 'Code' : 'Pickup code'),
     stamps: (have: number, goal: number) => `Stamp card: ${have} of ${goal}`,
     ready: 'Your prize is ready. Ask for it next time.',
+    // T256: the receipt's own words, so the customer's slip never loads the owner's words.
+    lineNote: (text: string) => `Note: ${text}`,
+    walkIn: 'Walk-in',
+    void: {
+      cancelled: 'CANCELLED',
+      cancelledRefunded: 'CANCELLED · REFUNDED',
+      expired: 'EXPIRED · NOT PLACED',
+    },
+    points: {
+      line: (n: number) => `You have ${n} ${n === 1 ? 'point' : 'points'}`,
+      ready: 'You can get a prize. Ask for it next time.',
+      more: (n: number) => `${n} more for your next prize`,
+    },
     // Fixed on every receipt (T170): ours is never the shop's official BIR receipt.
     footer: 'Not an official receipt',
   },

@@ -1,7 +1,15 @@
 import { createElement } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { CalendarDaysIcon, MonitorDownIcon, PlusIcon, StoreIcon, UserIcon } from 'lucide-react';
 import {
+  CalendarDaysIcon,
+  MonitorDownIcon,
+  PlusIcon,
+  SparklesIcon,
+  StoreIcon,
+  UserIcon,
+} from 'lucide-react';
+import {
+  aiSetupWords,
   boardNames,
   manilaDate,
   needsOwnerNow,
@@ -19,6 +27,7 @@ import { useShop } from './shop.js';
 import { JOB_HOME, mayOpen } from './job-pages.js';
 import { jobOf, useStaff } from './me.js';
 import { JOB_ICONS } from './team/job-look.js';
+import { useSupport } from './support.js';
 import { useIsPro } from './use-is-pro.js';
 
 export function isActivePath(pathname: string, path: string): boolean {
@@ -33,6 +42,7 @@ export { storefrontUrl };
 function navLink(
   to:
     | NavPath
+    | '/setup-ai'
     | '/kitchen'
     | '/team/activity'
     | '/catalog/stock'
@@ -98,7 +108,22 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
     )
     .filter((def) => mayOpen(job, def.path) && (!('job' in def) || def.job === job));
 
-  const all = shown.map((def): NavItem & { placement: string } => {
+  // Set up with AI (T254), first of the pages behind the owner's picture and only for the founder.
+  const setupAi: (NavItem & { placement: string })[] = useSupport()
+    ? [
+        {
+          id: 'setup-ai',
+          label: aiSetupWords.title,
+          icon: createElement(SparklesIcon),
+          link: navLink('/setup-ai'),
+          active: isActivePath(pathname, '/setup-ai'),
+          placement: 'more',
+          featured: true,
+        },
+      ]
+    : [];
+
+  const own = shown.map((def): NavItem & { placement: string } => {
     const icon = def.icon === 'catalog' ? CATALOG_ICONS[shopVocab.catalogIcon] : def.icon;
     const label = def.words === 'catalog' ? words.nav.catalog(shop.kind) : words.nav[def.words];
     const n = def.id === 'orders' ? needsNow : def.id === 'messages' ? toCheck : 0;
@@ -121,6 +146,8 @@ export function useNavItems({ onShare }: { onShare: () => void }): NavItems {
       featured: 'featured' in def ? def.featured : undefined,
     };
   });
+
+  const all = [...setupAi, ...own];
 
   return {
     all,

@@ -3,7 +3,7 @@ import { RECEIPT_START } from '@smartapp/core';
 import { createApiOwnerSettingsAdapter } from '../src/adapters/api/owner-settings';
 import type { MockScenario } from '../src/mocks/scenario';
 import { setMockOwnerSlug, setMockSupportSession } from '../src/mocks/session';
-import { errorCode, mnl, testStore } from './helpers';
+import { mnl, testStore } from './helpers';
 
 const NOW = mnl('2026-12-30 13:05');
 const LOOK = { ...RECEIPT_START, logo: false, qr: 'none', lastLine: 'Balik po kayo!' } as const;
@@ -32,10 +32,10 @@ describe('the shop’s receipt on sample shops (T234)', () => {
     expect((await store.ownerSettings.getReceipt()).look).toEqual(LOOK);
   });
 
-  it('a Starter shop is told it needs Pro', async () => {
+  it('a Starter shop has its own receipt too (T256)', async () => {
     const store = shop({ plan: undefined });
-    expect(await errorCode(store.ownerSettings.getReceipt())).toBe('plan_needed');
-    expect(await errorCode(store.ownerSettings.saveReceipt(LOOK))).toBe('plan_needed');
+    expect((await store.ownerSettings.saveReceipt(LOOK)).look).toEqual(LOOK);
+    expect((await store.ownerSettings.getReceipt()).look).toEqual(LOOK);
   });
 
   it('an order made at the counter says who took it; one from the app does not', async () => {

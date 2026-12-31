@@ -76,9 +76,15 @@ export async function requireSomeone(pathname?: string): Promise<WhoIsHere> {
 // A sample shop's "See the owner side" link (`/login?sample=<slug>`, T109): in development and preview builds
 // on sample data it opens the dashboard as that shop's owner; live builds ignore it. `next` (T153): the page
 // to open after logging in, from LOGIN_NEXT_PATHS only.
+// The two sides of Log in (T255): the owner's email, or the team's short code.
+export const LOGIN_SIDES = ['owner', 'team'] as const;
+export const LoginSideEnum = z.enum(LOGIN_SIDES);
+export type LoginSide = z.infer<typeof LoginSideEnum>;
+
 export const LoginSearchSchema = z.object({
   sample: z.enum(DEMO_SHOP_SLUGS).optional().catch(undefined),
   next: NextPathEnum.optional().catch(undefined),
+  side: LoginSideEnum.optional().catch(undefined),
 });
 
 // The login and sign-up pages only want to know whether someone is signed in: no connection counts as not.

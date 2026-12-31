@@ -15,8 +15,12 @@ import {
   XCircleIcon,
 } from 'lucide-react';
 import {
+  adminDeskWords,
   adminPlanWords,
   adminWords,
+  formatManila,
+  letterTheme,
+  manilaDate,
   offlineWords,
   settingsWords,
   type AdminFlag,
@@ -28,13 +32,15 @@ import {
   type ShopStage,
   type SignupSource,
 } from '@smartapp/core';
+import { Avatar, AvatarFallback } from '@smartapp/ui/components/avatar';
 import { Badge } from '@smartapp/ui/components/reui/badge';
+import { AVATAR_BG } from '@smartapp/ui/compositions/avatar-theme';
 import { cn } from 'cn';
 
 const S = adminWords.shops;
 
 /** "1 month", or "Pro, 1 month": Starter is what every shop pays for, so only another plan is named (T225). */
-export function paidForText(p: Pick<PlanPayment, 'tier' | 'months'>): string {
+export function paidForText(p: { tier: PlanPayment['tier']; months: number }): string {
   const length = adminWords.payments.months(p.months);
   return p.tier === 'starter'
     ? length
@@ -177,6 +183,79 @@ export function agoText(at: string | null, now: number): string {
 export function sourceText(source: SignupSource): string {
   if (source.channel === 'direct') return S.source.direct;
   return S.source[source.channel](source.campaign);
+}
+
+/** A Manila day with its year, "30 Jan 2027": paid months often end next year (T253). */
+export function yearDay(day: string): string {
+  return formatManila(new Date(`${day}T12:00:00+08:00`), 'full');
+}
+
+/** Whole days from today to a Manila day; below zero once it has passed. */
+export function daysTo(day: string, now: number): number {
+  const at = (d: string) => new Date(`${d}T00:00:00+08:00`).getTime();
+  return Math.round((at(day) - at(manilaDate(new Date(now)))) / 86_400_000);
+}
+
+export interface PlanEnd {
+  day: string;
+  left: number;
+  trial: boolean;
+  tone: 'ok' | 'soon' | 'late';
+}
+
+/** When the days a shop has run out, paid or on trial; null before it is live. */
+export function planEndOf(
+  row: Pick<AdminShopRow, 'stage' | 'paidUntil' | 'trialEndsAt'>,
+  now: number,
+): PlanEnd | null {
+  if (row.stage !== 'live') return null;
+  const day = row.paidUntil ?? (row.trialEndsAt ? manilaDate(row.trialEndsAt) : null);
+  if (!day) return null;
+  const left = daysTo(day, now);
+  return {
+    day,
+    left,
+    trial: row.paidUntil === null,
+    tone: left < 0 ? 'late' : left <= 7 ? 'soon' : 'ok',
+  };
+}
+
+const LEFT_TONE = {
+  ok: 'text-muted-foreground',
+  soon: 'font-semibold text-warning-text',
+  late: 'font-semibold text-destructive-text',
+} as const;
+
+/** "30 days left", amber in the last week, red once late. */
+export function DaysLeft({ end, className }: { end: PlanEnd; className?: string | undefined }) {
+  return (
+    <span className={cn('text-xs tabular-nums', LEFT_TONE[end.tone], className)}>
+      {adminDeskWords.left(end.left)}
+    </span>
+  );
+}
+
+/** A shop's round picture: its two letters on the colour its name always gets. */
+export function ShopFace({
+  name,
+  size = 'lg',
+  className,
+}: {
+  name: string;
+  size?: 'default' | 'sm' | 'lg' | undefined;
+  className?: string | undefined;
+}) {
+  return (
+    <Avatar
+      aria-hidden="true"
+      size={size}
+      className={cn('shrink-0', AVATAR_BG[letterTheme(name)], className)}
+    >
+      <AvatarFallback className="bg-transparent text-sm font-bold text-inherit">
+        {initialsOf(name)}
+      </AvatarFallback>
+    </Avatar>
+  );
 }
 
 /** Two letters for a shop or person. */

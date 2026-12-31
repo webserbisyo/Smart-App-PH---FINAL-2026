@@ -5,6 +5,7 @@ import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { cn } from 'cn';
 import { dayInLine } from '@/app/team/when';
 import { joinLink } from './join-link.js';
+import { TeamCode } from './team-code.js';
 
 export function DeviceQr({
   made,
@@ -15,7 +16,7 @@ export function DeviceQr({
   label: string;
   className?: string | undefined;
 }) {
-  const link = joinLink(made.code);
+  const link = joinLink(made.teamCode);
   const [now] = React.useState(() => new Date());
   const until = dayInLine(made.until, now);
   return (
@@ -39,6 +40,7 @@ export function DeviceQr({
         {teamWords.device.qrLine(until)}
       </p>
       <CopyButton value={link} label={teamWords.device.copy} className="h-11 font-semibold" />
+      <TeamCode code={made.teamCode} name={label} className="w-full max-w-xs" />
     </div>
   );
 }

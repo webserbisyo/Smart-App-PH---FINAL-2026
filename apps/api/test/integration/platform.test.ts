@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import {
+  AdminInboxSchema,
   AdminShopDetailSchema,
   PlanSchema,
   SupportSessionSchema,
@@ -191,6 +192,30 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
       .expect(409);
   });
 
+  it('Messages: a chat stays unread until it is on screen, and opening the shop reads nothing (T253)', async () => {
+    const owner = await ownerWithShop(app, 'Inbox');
+    await owner.agent.post('/owner/plan/notes').send({ text: 'Paano po magbayad?' }).expect(201);
+    await sendPayment(owner.agent);
+    const row = async () => {
+      const inbox = AdminInboxSchema.parse(
+        (await adminAgent.get('/admin/messages').expect(200)).body,
+      );
+      return inbox.rows.find((r) => r.shopId === owner.shopId);
+    };
+    const first = await row();
+    expect(first).toMatchObject({ unseen: 2, last: { from: 'owner', kind: 'payment' } });
+    expect(first?.payment?.id).toBe(first?.last.paymentId);
+    expect(first?.waitingSince).not.toBeNull();
+
+    await adminAgent.get(`/admin/shops/${owner.shopId}`).expect(200);
+    expect((await row())?.unseen).toBe(2);
+    await adminAgent.post(`/admin/shops/${owner.shopId}/seen`).send({}).expect(200);
+    expect((await row())?.unseen).toBe(0);
+
+    await owner.agent.get('/admin/messages').expect(404);
+    await owner.agent.post(`/admin/shops/${owner.shopId}/seen`).send({}).expect(404);
+  });
+
   it('skips a payment that is not approved, and every event of a test shop', async () => {
     const owner = await ownerWithShop(app, 'Reject');
     const sent = PlanSchema.parse((await sendPayment(owner.agent)).body);
@@ -248,7 +273,14 @@ describe('phase 7: plan, Super Admin, help mode and Meta (T118)', () => {
       true,
     );
 
+    // Set up with AI (T254): only here. The owner's own login does not have the page, and this run has no key.
+    const menu = { text: 'Tapsilog 99', files: [] };
+    await owner.agent.post('/owner/ai-setup/read').send(menu).expect(404);
+    const unread = await adminAgent.post('/owner/ai-setup/read').send(menu).expect(503);
+    expect(unread.body).toMatchObject({ code: 'ai_not_set' });
+
     await adminAgent.post('/admin/support/end').send({}).expect(200);
+    await adminAgent.post('/owner/ai-setup/read').send(menu).expect(404);
     // The founder has no shop of their own: help ended, the owner's pages are Not found again.
     await adminAgent.get('/owner/plan').expect(404);
   });

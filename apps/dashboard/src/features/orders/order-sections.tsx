@@ -16,8 +16,7 @@ import {
   StoreIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import type { BoardOrder, OwnerOfflineInfo, OwnerOrder, Totals } from '@smartapp/core';
-import { slipTotals, splitRows } from '@smartapp/core/rules/order-summary';
+import type { BoardOrder, OwnerOfflineInfo, OwnerOrder } from '@smartapp/core';
 import {
   PROOFS_PER_ORDER,
   askWords,
@@ -53,10 +52,6 @@ import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { PayMethodBadge } from '@smartapp/ui/compositions/pay-method-icon';
 import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
-import {
-  ThermalReceiptCard,
-  type ThermalReceiptItem,
-} from '@smartapp/ui/vendor/opensource-ui/thermal-receipt';
 import { cn } from 'cn';
 import { useMoneyRule } from '@/app/asks/use-money-rule';
 import { LinePhoto } from '@/app/orders/item-photo';
@@ -69,7 +64,6 @@ import { useTicketPaper } from '@/app/orders/ticket-paper';
 import { PrintPaper } from '@/app/print/print-paper';
 import { rollOf } from '@/app/print/printer';
 import { useReceiptPaper, useReceiptPrinter } from '@/app/print/use-receipt';
-import { useIsPro } from '@/app/use-is-pro';
 import { ProofCard } from '@/app/orders/proof-card';
 import { useNow } from '@/app/orders/use-now';
 import { useOnlineStatus } from '@/app/use-online-status';
@@ -316,20 +310,7 @@ export function PaymentSection({
 
 // ---------------------------------------------------------------- items
 
-/** The one money row after Subtotal on the panel's slip: the delivery fee, else the discount (12-08). */
-function slipAfter(
-  totals: Totals,
-  w: { discount: string; deliveryFee: string; free: string | null },
-): { taxLabel: string; tax: string } | Record<string, never> {
-  const after = slipTotals(totals).after;
-  if (!after) return w.free ? { taxLabel: w.free, tax: formatPeso(0) } : {};
-  return {
-    taxLabel: after.kind === 'deliveryFee' ? w.deliveryFee : w.discount,
-    tax: after.kind === 'deliveryFee' ? formatPeso(after.amount) : `−${formatPeso(-after.amount)}`,
-  };
-}
-
-/** On Pro the slip is the shop's own receipt (T234), as its printer prints it. */
+/** The slip is the shop's own receipt (T234), as its printer prints it, on every plan (T256). */
 function OwnReceipt({ order }: { order: OwnerOrder }) {
   const paper = rollOf(useTicketPaper());
   const { doc } = useReceiptPaper(order);
@@ -372,42 +353,21 @@ function OwnReceipt({ order }: { order: OwnerOrder }) {
   );
 }
 
-/** The order's slip as the customer sees it (T193), with Print ticket and Save ticket picture. */
+/** The order's receipt as it prints and as the customer sees it (T193, T256), with Print ticket and Save ticket picture. */
 function ReceiptDialog({
   open,
   onOpenChange,
   order,
   detail,
   slug,
-  shopName,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order: BoardOrder;
   detail: OwnerOrder;
   slug: string;
-  shopName: string;
 }) {
   const printer = usePrintTicket(slug);
-  const { pro } = useIsPro();
-  // Paid in parts, or money given back since: the same lines the customer's slip ends with.
-  const split = splitRows(detail);
-  const items: ThermalReceiptItem[] = [
-    ...detail.lines.map((line, index) => ({
-      key: `${index}`,
-      name: `${line.qty}× ${[line.name, line.variantLabel, ...line.optionLabels].filter(Boolean).join(' · ')}`,
-      price: formatPeso(line.lineTotal),
-    })),
-    ...(slipTotals(detail.totals).discountRow > 0
-      ? [
-          {
-            key: 'discount',
-            name: detail.discountLabel ?? P.discount,
-            price: `−${formatPeso(detail.totals.discount)}`,
-          },
-        ]
-      : []),
-  ];
   return (
     <ResponsiveDialog
       open={open}
@@ -415,40 +375,7 @@ function ReceiptDialog({
       title={P.receiptTitle(orderNoLabel(order.orderNo))}
       scroll
     >
-      {pro ? (
-        <OwnReceipt order={detail} />
-      ) : (
-        <div className="px-1 pt-2 pb-5">
-          <ThermalReceiptCard
-            storeName={shopName}
-            orderId={orderNoLabel(detail.orderNo)}
-            date={formatManila(detail.placedAt, 'datetime')}
-            items={items}
-            subtotalLabel={P.subtotal}
-            subtotal={formatPeso(slipTotals(detail.totals).subtotal)}
-            {...slipAfter(detail.totals, {
-              discount: detail.discountLabel ?? P.discount,
-              deliveryFee: P.deliveryFee,
-              free: freeDeliveryLabel(detail.voucher),
-            })}
-            totalLabel={P.total}
-            total={formatPeso(detail.totals.total)}
-            code={
-              split.length > 0 ? (
-                <div className="space-y-1 text-center">
-                  {split.map((row) => (
-                    <p key={row.label} className="text-xs tabular-nums">
-                      {words.receipt.paidWith(row.label, row.amount)}
-                    </p>
-                  ))}
-                </div>
-              ) : (
-                false
-              )
-            }
-          />
-        </div>
-      )}
+      <OwnReceipt order={detail} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           type="button"
@@ -494,13 +421,11 @@ export function ItemsSection({
   order,
   detail,
   slug,
-  shopName,
   loading,
 }: {
   order: BoardOrder;
   detail: OwnerOrder | undefined;
   slug: string;
-  shopName: string;
   loading: boolean;
 }) {
   const [receipt, setReceipt] = React.useState(false);
@@ -673,7 +598,6 @@ export function ItemsSection({
           order={order}
           detail={detail}
           slug={slug}
-          shopName={shopName}
         />
       ) : null}
     </Section>

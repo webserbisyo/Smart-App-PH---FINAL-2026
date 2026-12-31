@@ -4,12 +4,14 @@ import {
   type ReceiptSettings,
   type SaveReceiptInput,
 } from '@smartapp/core';
-import { Can, NeedsPro } from '../auth/decorators.js';
+import { Can } from '../auth/decorators.js';
 import { ReceiptService } from './receipt.service.js';
 
-/** The shop's printed receipt (api.md "Receipt"), part of Pro. Who sells reads it to print; the owner changes it. */
+/**
+ * The shop's printed receipt (api.md "Receipt"), on Starter and Pro (T256). Who sells reads it to print; the owner
+ * changes it.
+ */
 @Controller('owner/receipt')
-@NeedsPro()
 export class ReceiptController {
   constructor(@Inject(ReceiptService) private readonly receipt: ReceiptService) {}
 

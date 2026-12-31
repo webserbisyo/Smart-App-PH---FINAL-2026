@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { TabletIcon } from 'lucide-react';
+import { KeyRoundIcon, TabletIcon } from 'lucide-react';
 import {
   callName,
   errorWords,
   handOverWords,
+  teamCodeText,
   teamWords,
   type DeviceLink,
   type TeamPerson,
@@ -13,6 +14,7 @@ import { HandOver, HandOverSteps } from '@/app/hand-over';
 import { useShop } from '@/app/shop';
 import { EmailLink } from './email-link.js';
 import { joinLink } from './join-link.js';
+import { TeamCode } from './team-code.js';
 
 const W = teamWords.firstPin;
 
@@ -43,10 +45,19 @@ export function PersonLink({
   );
   React.useEffect(() => ask(first), [ask, first]);
   const name = callName(person.name, []);
-  const link = made ? joinLink(made.code) : null;
+  const link = made ? joinLink(made.teamCode) : null;
   return (
     <HandOver
-      message={link && handOverWords.teamMessage({ name, shop: shop.name, link })}
+      message={
+        link &&
+        made &&
+        handOverWords.teamMessage({
+          name,
+          shop: shop.name,
+          link,
+          code: teamCodeText(made.teamCode),
+        })
+      }
       problem={isError ? errorWords(errorCodeOf(error)) : null}
       onWay={ask}
       to={name}
@@ -55,8 +66,20 @@ export function PersonLink({
       note={handOverWords.pinApart}
       first={first}
       more={made ? <EmailLink deviceId={made.device.id} code={made.code} /> : null}
-      others={
-        tablet
+      others={[
+        {
+          id: 'code',
+          label: handOverWords.codeTab,
+          icon: KeyRoundIcon,
+          content: made ? (
+            <TeamCode code={made.teamCode} name={name} steps={handOverWords.codeSteps(name)} />
+          ) : (
+            <p className="py-6 text-center text-base text-muted-foreground">
+              {isError ? errorWords(errorCodeOf(error)) : handOverWords.making}
+            </p>
+          ),
+        },
+        ...(tablet
           ? [
               {
                 id: 'tablet',
@@ -71,8 +94,8 @@ export function PersonLink({
                 ),
               },
             ]
-          : []
-      }
+          : []),
+      ]}
     />
   );
 }

@@ -55,7 +55,7 @@ export const SETTINGS_SECTIONS = [
     line: l.payments,
     icon: CreditCardIcon,
   },
-  // The shop's printed receipt and this device's printer (T234): a part of Pro (useSections).
+  // The shop's printed receipt and this device's printer (T234), on every plan (T256).
   {
     id: 'receipt',
     group: 'shop',

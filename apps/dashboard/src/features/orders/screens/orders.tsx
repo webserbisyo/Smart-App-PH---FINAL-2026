@@ -168,9 +168,12 @@ export function OrdersScreen() {
   );
 
   const done = React.useMemo(() => {
-    const list = (todays.data ?? []).filter((o) => o.status === 'completed' && matchesShown(o));
+    // Finished today, whatever day it was for (T257).
+    const list = (todays.data ?? []).filter(
+      (o) => o.status === 'completed' && manilaDate(o.lastStepAt) === today && matchesShown(o),
+    );
     return { count: list.length, total: list.reduce((sum, o) => sum + soldFor(o), 0) };
-  }, [todays.data, matchesShown]);
+  }, [todays.data, matchesShown, today]);
 
   // The phone list starts on the first stage with work in it, unless the owner picked one.
   const phoneStage = React.useMemo(() => {

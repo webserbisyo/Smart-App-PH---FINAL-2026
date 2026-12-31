@@ -8,8 +8,8 @@ import {
   manilaDate,
   ordersWords,
   ownerPaymentWord,
-  words,
   pointsWords,
+  words,
 } from '@smartapp/core';
 
 /** "12:04 AM" today, "Sat, Nov 29, 3:30 PM" on any other day. */
@@ -31,17 +31,8 @@ export function ticketWho(
   return null;
 }
 
-/** Size, then each add-on, then the line's own note: one indented line each on the printed ticket (T131). */
-export function lineDetails(
-  line: Pick<OwnerOrder['lines'][number], 'variantLabel' | 'optionLabels' | 'note'>,
-): string[] {
-  const details: string[] = [];
-  if (line.variantLabel) details.push(line.variantLabel);
-  for (const option of line.optionLabels) details.push(`+ ${option}`);
-  const note = line.note.trim();
-  if (note) details.push(ordersWords.print.lineNote(note));
-  return details;
-}
+// Moved to core in T256 with the shop's receipt, which reads them too.
+export { lineDetails, ticketIsVoid, ticketShowsCode } from '@smartapp/core/rules/receipt-paper';
 
 type TicketPayment = Pick<
   OwnerOrder,
@@ -99,14 +90,4 @@ export function ticketStateLine(order: TicketPayment & Pick<OwnerOrder, 'status'
       return S.notPaid(words.shop.paymentMethod[order.paymentMethod]);
     }
   }
-}
-
-/** A cancelled or expired order: its ticket hides the pickup code so nobody hands it over (T170). */
-export function ticketIsVoid(order: Pick<OwnerOrder, 'status'>): boolean {
-  return order.status === 'cancelled' || order.status === 'expired';
-}
-
-/** Whether somebody still has to say the code at the counter: not for a void order, nor a walk-in already handed over. */
-export function ticketShowsCode(order: Pick<OwnerOrder, 'status' | 'type'>): boolean {
-  return !ticketIsVoid(order) && !(order.type === 'walk_in' && order.status === 'completed');
 }

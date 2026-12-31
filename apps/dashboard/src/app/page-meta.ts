@@ -6,7 +6,15 @@ import { useShop } from './shop.js';
 
 // Paths a sub-page can go back to.
 export type ParentPath =
-  '/' | '/more' | '/orders' | '/messages' | '/catalog' | '/members' | '/members/news' | '/settings';
+  | '/'
+  | '/more'
+  | '/orders'
+  | '/messages'
+  | '/catalog'
+  | '/members'
+  | '/members/news'
+  | '/settings'
+  | '/admin/messages';
 
 export interface PageMeta {
   title: (kind: ShopKind) => string;
