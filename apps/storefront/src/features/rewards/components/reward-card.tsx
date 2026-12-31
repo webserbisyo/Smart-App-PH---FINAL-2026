@@ -44,27 +44,21 @@ function LimitedBadge({ reward }: { reward: PublicStampCard['reward'] }) {
 }
 
 /**
- * The reward (c-card-16 look): photo, name, type line and the limited badge. Ready: shining border and
- * the next step (use at checkout, or Claim for a prize, then the code and QR for the counter).
+ * The reward (c-card-16 look): photo, name, type line and the limited badge. Ready: shining border;
+ * after Claim, the code and QR for the counter. The next step itself is on the stamp card (RewardAction).
  */
 export function RewardCard({
-  slug,
-  kind,
   card,
   state,
   account,
 }: {
-  slug: string;
-  kind: ShopKind;
   card: PublicStampCard;
   state: RewardState;
   account: MemberAccount | null;
 }) {
-  const claim = useClaimReward(slug);
   const { reward } = card;
   const ready = state === 'ready';
   const latestClaim = account?.claims.find((c) => c.status === 'pending') ?? null;
-  const claimError = claim.isError ? errorCodeOf(claim.error) : null;
   const limit = quantityLabel(reward);
 
   return (
@@ -131,43 +125,71 @@ export function RewardCard({
           <span className="font-mono text-2xl font-bold tracking-widest">{latestClaim.code}</span>
           <span className="text-sm">{W.claimHint}</span>
         </figure>
-      ) : ready && reward.kind === 'custom' ? (
-        <div className="flex flex-col gap-2">
-          {claimError ? (
-            <Alert variant={claimError === 'reward_all_claimed' ? 'warning' : 'destructive'}>
-              <AlertDescription role="alert">
-                {claimError === 'reward_all_claimed' && limit
-                  ? S.allClaimed(reward.quantityTotal ?? 0)
-                  : shopErrorWords(claimError)}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          <Pending isPending={claim.isPending}>
-            <AsyncButton
-              id="rewards-claim"
-              onClick={() => claim.mutate()}
-              status={claim.isPending ? 'loading' : 'idle'}
-              busyLabel={W.claiming}
-              doneLabel={W.claim}
-              className="h-12 w-full rounded-full bg-member text-base font-semibold text-member-foreground hover:bg-member-hover"
-            >
-              <GiftIcon aria-hidden="true" />
-              {W.claim}
-            </AsyncButton>
-          </Pending>
-        </div>
-      ) : ready ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">{W.useAtCheckout}</p>
-          <Button
-            nativeButton={false}
-            render={<Link href={`/${slug}/menu`} />}
-            className="h-12 w-full rounded-full text-base font-semibold"
-          >
-            {W.order(vocab(kind).catalog)}
-          </Button>
-        </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * The next step of a ready reward, on the stamp card itself (T259): claim a prize, or order and use it at checkout.
+ * After Claim the code and QR show on the reward card below, so the page moves there.
+ */
+export function RewardAction({
+  slug,
+  kind,
+  card,
+}: {
+  slug: string;
+  kind: ShopKind;
+  card: PublicStampCard;
+}) {
+  const claim = useClaimReward(slug);
+  const { reward } = card;
+  const claimError = claim.isError ? errorCodeOf(claim.error) : null;
+  const limit = quantityLabel(reward);
+  if (reward.kind !== 'custom') {
+    return (
+      <div className="flex flex-col gap-2">
+        <Button
+          nativeButton={false}
+          render={<Link href={`/${slug}/menu`} />}
+          className="h-12 w-full rounded-full text-base font-semibold"
+        >
+          {W.order(vocab(kind).catalog)}
+        </Button>
+        <p className="text-sm text-muted-foreground">{W.useAtCheckout}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {claimError ? (
+        <Alert variant={claimError === 'reward_all_claimed' ? 'warning' : 'destructive'}>
+          <AlertDescription role="alert">
+            {claimError === 'reward_all_claimed' && limit
+              ? S.allClaimed(reward.quantityTotal ?? 0)
+              : shopErrorWords(claimError)}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <Pending isPending={claim.isPending}>
+        <AsyncButton
+          id="rewards-claim"
+          onClick={() =>
+            claim.mutate(undefined, {
+              onSuccess: () =>
+                document.getElementById('rewards-reward')?.scrollIntoView({ block: 'center' }),
+            })
+          }
+          status={claim.isPending ? 'loading' : 'idle'}
+          busyLabel={W.claiming}
+          doneLabel={W.claim}
+          className="h-12 w-full rounded-full bg-member text-base font-semibold text-member-foreground hover:bg-member-hover"
+        >
+          <GiftIcon aria-hidden="true" />
+          {W.claim}
+        </AsyncButton>
+      </Pending>
+    </div>
   );
 }

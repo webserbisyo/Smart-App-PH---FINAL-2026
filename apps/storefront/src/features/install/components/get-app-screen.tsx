@@ -46,6 +46,7 @@ export function GetAppScreen() {
           <GetAppSteps
             slug={slug}
             shopName={name}
+            kind={shop.storefront.info.kind}
             account={account.data ?? null}
             card={shop.storefront.stampCard}
           />

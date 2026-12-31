@@ -1283,6 +1283,60 @@
   }
 }
 
+/* The customer's new stamp (T259): held up, comes down on its slot at the halfway point, then settles.
+   --stamp-delay staggers several stamps. */
+@keyframes stamp-land {
+  0% {
+    transform: scale(2.6) rotate(-18deg);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(2.4) rotate(-14deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.86) rotate(0deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* The ring that leaves the slot when the stamp hits it. */
+@keyframes stamp-ring {
+  0%,
+  48% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@utility stamp-land {
+  animation: stamp-land var(--duration-stamp) var(--ease-standard) var(--stamp-delay, 0ms) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility stamp-ring {
+  opacity: 0;
+  animation: stamp-ring var(--duration-stamp) var(--ease-standard) var(--stamp-delay, 0ms) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* Success check: put on an SVG path with pathLength="1"; the stroke draws itself. */
 @keyframes draw-check {
   from {

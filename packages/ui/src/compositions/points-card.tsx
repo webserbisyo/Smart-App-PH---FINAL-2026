@@ -12,6 +12,8 @@ export interface PointsCardPrize {
 
 export interface PointsCardProps {
   points: number;
+  // The big number, when it counts up to `points` (T259).
+  count?: ReactNode;
   // Points on the way, from orders that are not finished yet.
   pending?: number | undefined;
   pointsLabel: string;
@@ -32,6 +34,7 @@ export interface PointsCardProps {
  */
 export function PointsCard({
   points,
+  count,
   pending = 0,
   pointsLabel,
   title,
@@ -64,7 +67,7 @@ export function PointsCard({
       />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-6xl leading-none font-extrabold tabular-nums">
-          {points}
+          {count ?? points}
           <span className="pl-2 text-lg font-bold">{pointsLabel}</span>
         </p>
         {pending > 0 && pendingLabel ? (

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { GiftIcon, LockIcon } from 'lucide-react';
 import {
@@ -11,7 +12,7 @@ import {
   type PointsCard,
   type PublicStampCard,
 } from '@smartapp/core';
-import { useNow } from '@smartapp/data';
+import { useNow, useSeenStamps } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Progress } from '@smartapp/ui/components/progress';
 import { usePrizePick } from '../use-prize-pick';
@@ -93,6 +94,12 @@ export function PointsRewards({
 }) {
   const router = useRouter();
   const now = useNow();
+  // Points since the last visit count up once (T259). Saved here, not in the screen: this part loads later.
+  const { seen, remember } = useSeenStamps(slug);
+  const balance = member?.balance;
+  useEffect(() => {
+    if (balance !== undefined && seen !== balance) remember(balance);
+  }, [balance, seen, remember]);
   const pick = usePrizePick(slug);
   const soldOut = (prize: PointPrize) => {
     if (prize.kind !== 'free_item' || !now) return false;
@@ -102,7 +109,14 @@ export function PointsRewards({
   };
   return (
     <div className="flex flex-col gap-6">
-      <ShopPointsCard slug={slug} card={card} points={points} member={member} place="rewards" />
+      <ShopPointsCard
+        slug={slug}
+        card={card}
+        points={points}
+        member={member}
+        place="rewards"
+        countFrom={member ? (seen ?? member.balance) : undefined}
+      />
       {member ? <MyVouchers slug={slug} /> : null}
       <section aria-labelledby="prizes-title" className="flex flex-col gap-3">
         <h2 id="prizes-title" className="text-lg font-bold">

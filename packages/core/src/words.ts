@@ -453,7 +453,7 @@ export const words = {
           'Your welcome stamp is waiting. Turn on notifications and shop news to get it.',
         getStamp: 'Get my stamp',
         memberTitle: (left: number) =>
-          left === 1 ? '1 more stamp to go' : `${left} more stamps to go`,
+          left === 1 ? '1 more stamp and it’s yours' : `${left} more stamps to go`,
         readyTitle: (reward: string) => `${reward} is ready`,
         pausedTitle: 'Stamps are paused',
         pausedBody: 'Your stamps are safe. The shop will turn them back on soon.',
@@ -1047,7 +1047,6 @@ export const words = {
       stamps === 1 ? 'You have 1 stamp.' : `You have ${stamps} stamps.`,
     doneWaiting: 'One more step and your welcome stamp lands on your card.',
     waitingTitle: 'Welcome stamp waiting',
-    seeCard: 'See my stamp card',
     steps: 'Join steps',
     stepDetails: 'Your details',
     stepCode: 'Email code',
@@ -1085,7 +1084,16 @@ export const words = {
     cap: (max: number, period: 'day' | 'week' | 'month') => `up to ${max} a ${period}`,
     progressLabel: (stamps: number, needed: number) => `${stamps} of ${needed}`,
     toGo: (left: number, reward: string) =>
-      left === 1 ? `1 more to ${reward}` : `${left} more to ${reward}`,
+      left === 1 ? `1 more stamp and it’s yours: ${reward}` : `${left} more to ${reward}`,
+    // The big count on the card (T259): the number itself counts up.
+    firstSlot: 'Your free stamp goes here',
+    countOf: (needed: number) => `of ${needed} stamps`,
+    how: {
+      title: 'How it works',
+      order: (min: string | null) => (min ? `Order ${min} or more` : 'Place an order'),
+      earn: 'Get 1 stamp',
+      prize: (needed: number) => `${needed} stamps = your reward`,
+    },
     pendingLine: (count: number) =>
       count === 1 ? '1 stamp on the way' : `${count} stamps on the way`,
     rewardKind: { discount: 'Discount', free_item: 'Free item', custom: 'Prize' },
@@ -1127,7 +1135,7 @@ export const words = {
     },
     delta: (n: number) => (n > 0 ? `+${n}` : `${n}`),
     qrTitle: 'Your member code',
-    qrHint: 'Show this at the counter so walk-in orders count too.',
+    qrHint: 'Show this at the counter so your order counts.',
     qrLabel: (code: string) => `QR code for member code ${code}`,
     brightness: 'Turn up your screen brightness',
     since: (date: string) => `Member since ${date}`,

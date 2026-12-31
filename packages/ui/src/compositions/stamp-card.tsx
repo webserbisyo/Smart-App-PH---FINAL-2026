@@ -6,6 +6,7 @@ import { AnimatedShinyText } from '@smartapp/ui/components/animated-shiny-text';
 import { GridPattern } from '@smartapp/ui/components/grid-pattern';
 import { IconTile } from '@smartapp/ui/components/reui/icon-tile';
 import { ShineBorder } from '@smartapp/ui/components/shine-border';
+import { cssVars } from '../lib/css-vars';
 import { ShopImage } from './shop-image';
 
 export interface StampCardProps {
@@ -26,19 +27,29 @@ export interface StampCardProps {
   action?: ReactNode;
   // The tile that just got its stamp lands with the press-stamp motion (Join done, a new stamp).
   pressIndex?: number | undefined;
+  // The customer's own new stamps (T259): every stamp from this place on comes down on its slot, one by one.
+  landFrom?: number | undefined;
+  // The next slot shows where a free stamp goes (the welcome stamp waits for one tap).
+  nextGlows?: boolean | undefined;
+  // The big count above the title ("1 of 4 stamps"), and the ring around the prize that fills with it.
+  count?: ReactNode;
+  prizeRing?: ReactNode;
   // Where the Fluent fallback icon is served from (the dashboard kit passes the storefront URL).
   assetOrigin?: string | undefined;
   className?: string | undefined;
 }
 
-type TileState = 'stamped' | 'pending' | 'empty' | 'prize';
+type TileState = 'stamped' | 'pending' | 'empty' | 'next' | 'prize' | 'last';
 
 function tileState(index: number, props: StampCardProps): TileState {
   const pending = props.pending ?? 0;
-  if (index === props.needed - 1) return index < props.stamped ? 'stamped' : 'prize';
+  if (index === props.needed - 1) {
+    if (index < props.stamped) return 'stamped';
+    return index === props.stamped && props.stamped > 0 ? 'last' : 'prize';
+  }
   if (index < props.stamped) return 'stamped';
   if (index < props.stamped + pending) return 'pending';
-  return 'empty';
+  return props.nextGlows && index === props.stamped + pending ? 'next' : 'empty';
 }
 
 // Tiles from the ReUI icon-tile patterns: c-icon-tile-16 (solid, stamped), c-icon-tile-14 (status
@@ -74,9 +85,25 @@ function StampTile({
       </span>
     );
   }
-  if (state === 'prize') {
+  if (state === 'next') {
     return (
-      <IconTile variant="soft" size={size} radius="full" className="text-shop-10-text">
+      <IconTile
+        size={size}
+        radius="full"
+        className="border-2 border-dashed border-member bg-member-soft text-member-soft-foreground ring-4 ring-member/25"
+      >
+        <StampIcon />
+      </IconTile>
+    );
+  }
+  if (state === 'prize' || state === 'last') {
+    return (
+      <IconTile
+        variant="soft"
+        size={size}
+        radius="full"
+        className={cn('text-shop-10-text', state === 'last' && 'ring-4 ring-member/40')}
+      >
         <GiftIcon />
       </IconTile>
     );
@@ -107,6 +134,7 @@ function gridColumns(needed: number): string {
 export function StampCard(props: StampCardProps) {
   const {
     needed,
+    stamped,
     title,
     body,
     progressLabel,
@@ -116,6 +144,9 @@ export function StampCard(props: StampCardProps) {
     action,
     assetOrigin,
     className,
+    landFrom,
+    count,
+    prizeRing,
   } = props;
   const size = needed > 10 ? 'default' : 'lg';
   return (
@@ -137,10 +168,12 @@ export function StampCard(props: StampCardProps) {
       ) : null}
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
+          {count}
           <h2 className="text-base leading-snug font-semibold text-balance">{title}</h2>
           {body ? <p className="mt-1 text-sm text-muted-foreground">{body}</p> : null}
         </div>
-        <figure className="relative shrink-0">
+        <figure className={cn('relative shrink-0', prizeRing && 'm-1.5')}>
+          {prizeRing ? <span className="absolute -inset-1.5">{prizeRing}</span> : null}
           <ShopImage
             src={prize.photo}
             alt={prize.title}
@@ -148,7 +181,7 @@ export function StampCard(props: StampCardProps) {
             sizes="64px"
             fallbackIcon="gift"
             assetOrigin={assetOrigin}
-            className="size-16 overflow-hidden rounded-xl"
+            className={cn('size-16 overflow-hidden', prizeRing ? 'rounded-full' : 'rounded-xl')}
           />
           <figcaption className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-shop-10 px-1.5 text-xs leading-4 font-semibold text-shop-10-foreground ring-2 ring-card">
             {prize.label}
@@ -164,6 +197,18 @@ export function StampCard(props: StampCardProps) {
           index === props.pressIndex ? (
             <span key={index} className="inline-flex press-stamp">
               <StampTile state={tileState(index, props)} number={index + 1} size={size} />
+            </span>
+          ) : landFrom !== undefined && index >= landFrom && index < stamped ? (
+            <span
+              key={index}
+              className="relative inline-flex"
+              style={cssVars({ '--stamp-delay': `${(index - landFrom) * 300}ms` })}
+            >
+              <StampTile state="empty" number={index + 1} size={size} />
+              <span className="absolute inset-0 stamp-ring rounded-full border-2 border-shop-10" />
+              <span className="absolute inset-0 z-10 inline-flex stamp-land">
+                <StampTile state="stamped" number={index + 1} size={size} />
+              </span>
             </span>
           ) : (
             <StampTile key={index} state={tileState(index, props)} number={index + 1} size={size} />

@@ -47,6 +47,15 @@ export const getAppWords = {
       `Open ${shop} from your Home Screen, join with the same email, then tap Turn on there.`,
   },
   stampIn: 'Your welcome stamp is in.',
+  // The stamp card above the steps (T259): one next step, then the stamp lands on it.
+  card: {
+    addFirst: 'Add the app to your Home Screen first. The steps are below.',
+    stepsFirst: 'One more thing to do. The steps are below.',
+    showSteps: 'Show me how',
+    first: (left: number, reward: string) => `First stamp in! ${left} more to ${reward}`,
+    menu: (catalog: string) => `See the ${catalog.toLowerCase()}`,
+    seeCard: 'See my stamp card',
+  },
   allSet: 'You’re all set',
   allSetBody: 'Updates about your orders and rewards come to this phone.',
 
