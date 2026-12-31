@@ -99,6 +99,17 @@ describe('List groups (T193)', () => {
     expect(groups.days[0]?.over).toEqual([c, b]);
   });
 
+  it('lists a done order on the day it was finished, so a late one finished today is in Today (T257)', () => {
+    const late = order(mnl('2026-12-18 11:00'), {
+      status: 'completed',
+      lastStepAt: mnl('2026-12-23 08:09'),
+    });
+    expect(listDay(late, NOW)).toBe('2026-12-23');
+    const groups = groupOrders([late], { ...today, sort: 'time', anyDay: false });
+    expect(groups.days.map((g) => g.day)).toEqual(['2026-12-23']);
+    expect(groups.days[0]?.over).toEqual([late]);
+  });
+
   it('lists a cancelled order on the day it was made, and an unpaid one past its window as expired', () => {
     const cancelled = order(mnl('2026-12-26 12:00'), {
       status: 'cancelled',

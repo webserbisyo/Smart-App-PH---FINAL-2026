@@ -203,7 +203,17 @@ export class OwnerOrdersService {
     } else if (input.from && input.to) {
       const span = daysBetween(input.from, input.to);
       if (span < 0 || span > MAX_LIST_DAYS) throw new ApiFailure('invalid_input', 422);
-      where.push(between(orders.businessDate, input.from, input.to));
+      // A done order also counts on the day it was finished (T257): last week's late order, finished today,
+      // is in today's Done.
+      where.push(
+        or(
+          between(orders.businessDate, input.from, input.to),
+          and(
+            eq(orders.status, 'completed'),
+            sql`(${orders.lastStepAt} at time zone 'Asia/Manila')::date between ${input.from}::date and ${input.to}::date`,
+          ),
+        ),
+      );
     } else {
       where.push(notInArray(orders.status, FINAL));
     }

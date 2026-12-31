@@ -292,7 +292,8 @@ export function ListView({
     if (wantsMade) {
       for (const o of made.data ?? []) {
         const s = listStatus(o, now);
-        if (s === 'cancelled' || s === 'expired') add(o);
+        // Done ones come too: one finished today for an earlier day is not on today's Calendar (T257).
+        if (s === 'cancelled' || s === 'expired' || o.status === 'completed') add(o);
       }
     }
     return [...out.values()];

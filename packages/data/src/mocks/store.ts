@@ -2403,7 +2403,15 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
           'open' in input
             ? s.orders.filter((o) => !isFinal(o.receipt.status))
             : 'from' in input
-              ? s.orders.filter((o) => o.businessDate >= input.from && o.businessDate <= input.to)
+              ? s.orders.filter((o) => {
+                  // Like the API (T257): a done order also counts on the day it was finished.
+                  const finished =
+                    o.receipt.status === 'completed'
+                      ? manilaDate(o.receipt.events.at(-1)?.at ?? o.receipt.placedAt)
+                      : null;
+                  const inRange = (d: string) => d >= input.from && d <= input.to;
+                  return inRange(o.businessDate) || (finished !== null && inRange(finished));
+                })
               : s.orders;
         const query = input.q?.trim().toLowerCase() ?? '';
         if (anyDay && !query) return [];
