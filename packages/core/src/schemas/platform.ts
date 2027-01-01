@@ -2,6 +2,7 @@
 // plan payment and tracking event in one place, so nothing needs SQL. Shops and payments here come from
 // NestJS for the platform admin only; another person gets Not found (rule 12).
 import { z } from 'zod';
+import { ShopSlugSchema } from '../rules/slug.js';
 import { NewPasswordSchema } from './auth.js';
 import { ShopKindEnum } from './demo-shop.js';
 import { CentavosSchema, IdSchema, IsoDateSchema, IsoDateTimeSchema } from './common.js';
@@ -159,6 +160,28 @@ export const MyShopSchema = z.object({
 });
 export type MyShop = z.infer<typeof MyShopSchema>;
 
+// ---------- the shop's link (T263) ----------
+
+export const ShopLinkSchema = z.object({
+  // The link now: <slug>.webserbisyo.com.
+  slug: z.string().min(1).max(64),
+  // Links it had before, newest first. They still open the shop, and the owner may take one back.
+  oldSlugs: z.array(z.string()),
+  // When the owner may change it again; null = now.
+  changeFrom: IsoDateTimeSchema.nullable(),
+  // The shop has gone live, so its next change starts the 30-day wait.
+  wentLive: z.boolean(),
+  // A sample shop: its link never changes.
+  fixed: z.boolean(),
+});
+export type ShopLink = z.infer<typeof ShopLinkSchema>;
+
+export const ChangeShopLinkInputSchema = z.object({ slug: ShopSlugSchema });
+export type ChangeShopLinkInput = z.infer<typeof ChangeShopLinkInputSchema>;
+
+export const SetShopLinkInputSchema = ChangeShopLinkInputSchema.extend({ shopId: IdSchema });
+export type SetShopLinkInput = z.infer<typeof SetShopLinkInputSchema>;
+
 // ---------- the owner's side of going live ----------
 
 export const OnboardingStepSchema = z.object({
@@ -277,6 +300,8 @@ export const AdminShopDetailSchema = AdminShopRowSchema.extend({
   testTools: z.boolean().default(false),
   // Selling without internet (decision 14A, T177): only a test or sample shop may have it on until the pilot.
   offlineSales: z.boolean().default(false),
+  // The links it had before, newest first (T263): they still open the shop.
+  oldSlugs: z.array(z.string()).default([]),
   // The bill for moving this shop to Pro today, or null (already on Pro, a payment is waiting, not live).
   move: PlanMoveSchema.nullable().default(null),
 });

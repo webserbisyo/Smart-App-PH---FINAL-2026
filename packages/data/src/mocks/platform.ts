@@ -9,6 +9,7 @@ import {
   AdminShopDetailSchema,
   AdminShopListSchema,
   AdminTodaySchema,
+  ChangeShopLinkInputSchema,
   CloseShopInputSchema,
   CreateClientInputSchema,
   DEMO_SHOPS,
@@ -26,7 +27,13 @@ import {
   RegisterShopInputSchema,
   ReviewPlanPaymentInputSchema,
   SetOfflineSalesInputSchema,
+  SetShopLinkInputSchema,
   SetShopPlanInputSchema,
+  SHOP_LINK_WAIT_DAYS,
+  SHOP_OLD_LINKS_MAX,
+  isShopSlug,
+  isReservedShopSlug,
+  type ShopLink,
   SetTestShopInputSchema,
   TestPlanInputSchema,
   SetTrackingInputSchema,
@@ -187,6 +194,9 @@ interface PShop {
   isTest: boolean;
   // Offline New order (T177): only a test or sample shop, like the database CHECK.
   offlineSales: boolean;
+  // The links it had before, newest first, and when the owner last changed it while live (T263).
+  oldSlugs: string[];
+  linkChangedAt: string | null;
   book: ShopPlan;
 }
 
@@ -723,6 +733,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         isTest: shown,
         // The first sample shop sells offline (T182), so Super Admin's Offline phones has rows to show.
         offlineSales: i === 0,
+        oldSlugs: [],
+        linkChangedAt: null,
         book,
       };
       activity(s, 'signed_up', 'owner', s.createdAt, { events: ['CompleteRegistration'] });
@@ -876,6 +888,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
         demo: false,
         isTest: false,
         offlineSales: false,
+        oldSlugs: [],
+        linkChangedAt: null,
         book,
       };
       activity(s, 'signed_up', 'owner', createdAt, {
@@ -1139,6 +1153,7 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       // Sample data is never live money: the Test tools card shows on any live test shop (T140).
       testTools: s.isTest && s.stage === 'live',
       offlineSales: s.offlineSales,
+      oldSlugs: [...s.oldSlugs],
     });
   }
 
@@ -1363,6 +1378,44 @@ export function createPlatformMock(deps: PlatformMockDeps) {
     return s;
   }
 
+  // The shop's link (T263), by the same rules as private.change_shop_link.
+  function slugFree(slug: string): boolean {
+    return (
+      isShopSlug(slug) &&
+      !isReservedShopSlug(slug) &&
+      ![...shops.values()].some((s) => s.slug === slug || s.oldSlugs.includes(slug))
+    );
+  }
+
+  function linkOf(s: PShop): ShopLink {
+    const from = s.linkChangedAt
+      ? new Date(new Date(s.linkChangedAt).getTime() + SHOP_LINK_WAIT_DAYS * DAY)
+      : null;
+    return {
+      slug: s.slug,
+      oldSlugs: [...s.oldSlugs],
+      changeFrom: s.liveAt && from && from > now() ? from.toISOString() : null,
+      wentLive: s.liveAt !== null,
+      fixed: s.demo,
+    };
+  }
+
+  function changeLink(s: PShop, slug: string, by: 'owner' | 'admin'): void {
+    if (s.slug === slug) return;
+    if (s.demo) fail('not_allowed', 409);
+    const ownOld = s.oldSlugs.includes(slug);
+    if (!ownOld && !slugFree(slug)) fail('slug_taken', 409);
+    if (by === 'owner') {
+      if (linkOf(s).changeFrom) fail('link_wait', 409);
+      if (!ownOld && s.oldSlugs.length >= SHOP_OLD_LINKS_MAX) fail('link_full', 409);
+    }
+    const at = now().toISOString();
+    activity(s, 'link_changed', by, at, { note: `${s.slug} → ${slug}` });
+    s.oldSlugs = [s.slug, ...s.oldSlugs.filter((old) => old !== slug)];
+    s.slug = slug;
+    if (by === 'owner' && s.liveAt) s.linkChangedAt = at;
+  }
+
   function onboardingOf(s: PShop): OwnerOnboarding {
     if (s.demo) s.steps = deps.shopFacts(s.slug).steps;
     return OwnerOnboardingSchema.parse({
@@ -1478,6 +1531,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           demo: false,
           isTest: false,
           offlineSales: false,
+          oldSlugs: [],
+          linkChangedAt: null,
           book: newShopPlan(),
         };
         events.push({
@@ -1555,6 +1610,26 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           events: [track('SubmitApplication', s.id, s.name, at, 'server')],
         });
         return onboardingOf(s);
+      });
+    },
+
+    getShopLink: async () => {
+      const s = await ownersShop();
+      return run('platform', () => linkOf(s));
+    },
+
+    isSlugFree: async ({ slug }) => {
+      await init();
+      return run('platform', () => slugFree(slug));
+    },
+
+    changeShopLink: async (input) => {
+      const s = await ownersShop();
+      return run('platform', () => {
+        const parsed = ChangeShopLinkInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        changeLink(s, parsed.data.slug, 'owner');
+        return linkOf(s);
       });
     },
   };
@@ -1926,6 +2001,17 @@ export function createPlatformMock(deps: PlatformMockDeps) {
       });
     },
 
+    setShopLink: async (input) => {
+      await init();
+      return run('platform', () => {
+        const parsed = SetShopLinkInputSchema.safeParse(input);
+        if (!parsed.success) fail('invalid_input', 400);
+        const s = shopById(parsed.data.shopId);
+        changeLink(s, parsed.data.slug, 'admin');
+        return detailOf(s);
+      });
+    },
+
     testPlan: async (input) => {
       await init();
       return run('platform', () => {
@@ -2263,6 +2349,8 @@ export function createPlatformMock(deps: PlatformMockDeps) {
           demo: false,
           isTest: false,
           offlineSales: false,
+          oldSlugs: [],
+          linkChangedAt: null,
           book: newShopPlan(),
         };
         activity(s, 'created_by_admin', 'admin', at);

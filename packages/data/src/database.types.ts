@@ -2237,16 +2237,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"tenants": {
+                },"tenant_old_slugs": {
                   Row: {
-                    "asked_at": string | null,"campaign": string | null,"channel": string,"city": string,"close_reason": string | null,"closed_at": string | null,"closes_on": string | null,"created_at": string,"facebook_page": string | null,"id": string,"is_demo": boolean,"is_test": boolean,"kind": string,"live_at": string | null,"name": string,"next_tier": string | null,"next_tier_from": string | null,"offline_sales": boolean,"paid_until": string | null,"plan_tier": string,"price_monthly": number,"pro_price_monthly": number | null,"reminded_at": string | null,"slug": string,"stage": string,"storage_limit_bytes": number,"trial_ends_at": string | null,"updated_at": string
+                    "replaced_at": string,"slug": string,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind": string,"live_at"?: string | null,"name": string,"next_tier"?: string | null,"next_tier_from"?: string | null,"offline_sales"?: boolean,"paid_until"?: string | null,"plan_tier"?: string,"price_monthly": number,"pro_price_monthly"?: number | null,"reminded_at"?: string | null,"slug": string,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
+                    "replaced_at"?: string,"slug": string,"tenant_id": string
                   }
                   Update: {
-                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind"?: string,"live_at"?: string | null,"name"?: string,"next_tier"?: string | null,"next_tier_from"?: string | null,"offline_sales"?: boolean,"paid_until"?: string | null,"plan_tier"?: string,"price_monthly"?: number,"pro_price_monthly"?: number | null,"reminded_at"?: string | null,"slug"?: string,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
+                    "replaced_at"?: string,"slug"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tenant_old_slugs_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tenants": {
+                  Row: {
+                    "asked_at": string | null,"campaign": string | null,"channel": string,"city": string,"close_reason": string | null,"closed_at": string | null,"closes_on": string | null,"created_at": string,"facebook_page": string | null,"id": string,"is_demo": boolean,"is_test": boolean,"kind": string,"live_at": string | null,"name": string,"next_tier": string | null,"next_tier_from": string | null,"offline_sales": boolean,"paid_until": string | null,"plan_tier": string,"price_monthly": number,"pro_price_monthly": number | null,"reminded_at": string | null,"slug": string,"slug_changed_at": string | null,"stage": string,"storage_limit_bytes": number,"trial_ends_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind": string,"live_at"?: string | null,"name": string,"next_tier"?: string | null,"next_tier_from"?: string | null,"offline_sales"?: boolean,"paid_until"?: string | null,"plan_tier"?: string,"price_monthly": number,"pro_price_monthly"?: number | null,"reminded_at"?: string | null,"slug": string,"slug_changed_at"?: string | null,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "asked_at"?: string | null,"campaign"?: string | null,"channel"?: string,"city"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"closes_on"?: string | null,"created_at"?: string,"facebook_page"?: string | null,"id"?: string,"is_demo"?: boolean,"is_test"?: boolean,"kind"?: string,"live_at"?: string | null,"name"?: string,"next_tier"?: string | null,"next_tier_from"?: string | null,"offline_sales"?: boolean,"paid_until"?: string | null,"plan_tier"?: string,"price_monthly"?: number,"pro_price_monthly"?: number | null,"reminded_at"?: string | null,"slug"?: string,"slug_changed_at"?: string | null,"stage"?: string,"storage_limit_bytes"?: number,"trial_ends_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     

@@ -78,7 +78,13 @@ export class StorefrontService {
   /** A live or demo shop as customers see it; anything else is Not found (rule 12). */
   async getStorefront(slug: string): Promise<PublicShop> {
     await this.shops.enterShop(slug);
-    return this.forCustomers(await this.shops.readForCustomers());
+    const shop = this.forCustomers(await this.shops.readForCustomers());
+    const asked = slug.trim().toLowerCase();
+    const now = shop.storefront.slug;
+    if (asked === now) return shop;
+    // A link the shop had before (T263): a phone that installed the app there keeps working on that address,
+    // and a browser is told where the shop is now.
+    return { ...shop, storefront: { ...shop.storefront, slug: asked, movedTo: now } };
   }
 
   /**

@@ -31,6 +31,8 @@ export type LogEntry =
   | AccountLogLine
   | TeamLogEntry
   | VoucherLogEntry
+  // The shop's link (T263): the new one.
+  | { action: 'link_changed'; subject: string }
   | { action: PauseLogAction };
 
 const SUBJECT_MAX = 120;

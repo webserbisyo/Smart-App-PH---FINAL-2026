@@ -41,5 +41,6 @@ export async function GET(request: Request): Promise<Response> {
   if (!slug) return sitemap(PLATFORM_PATHS.map((path) => platformUrl(path)));
   const shop = await getShop(slug);
   if (!shop || !isIndexableShop(shop)) return sitemap([]);
-  return sitemap([shopUrl(slug, '/'), shopUrl(slug, '/menu')]);
+  const now = shop.storefront.movedTo ?? slug;
+  return sitemap([shopUrl(now, '/'), shopUrl(now, '/menu')]);
 }

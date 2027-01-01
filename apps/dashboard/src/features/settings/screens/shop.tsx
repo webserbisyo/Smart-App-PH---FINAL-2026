@@ -17,6 +17,7 @@ import {
   messengerHandle,
   normalisePhPhone,
   settingsWords,
+  shopLinkWords,
   type OwnerSettings,
 } from '@smartapp/core';
 import { useSaveShopFacts } from '@smartapp/data';
@@ -33,7 +34,9 @@ import { cn } from 'cn';
 import { useShop } from '@/app/shop';
 import { ShopMark } from '@/app/shell/shop-status';
 import { shopDraftOf, shopFactsOf, shopProblems, type ShopDraft } from '@/app/shop-facts';
+import { useChangeLink } from '@/app/shell/change-link';
 import { useShareShop } from '@/app/shell/share-shop';
+import { LinkText, useMayChangeLink } from '@/app/shop-link-line';
 import { storefrontUrl } from '@/app/use-nav-items';
 import { PinField } from '../pin-field.js';
 import { PostersCard } from '../posters-card.js';
@@ -90,6 +93,8 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
   const set = (patch: Partial<ShopDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const link = storefrontUrl(shop.slug);
   const share = useShareShop();
+  const changeLink = useChangeLink();
+  const mayChange = useMayChangeLink();
   // The one row whose fields are open; a row with a problem stays open until it is fixed.
   const [editing, setEditing] = React.useState<RowId | null>(null);
   const flip = (row: RowId) => setEditing((now) => (now === row ? null : row));
@@ -176,10 +181,24 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
           </div>
           <div className="@container flex flex-col gap-2 border-t border-border px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="flex min-w-0 basis-full items-center gap-2 text-sm font-semibold text-foreground @lg:flex-1 @lg:basis-0">
-                <LinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate">{shortLink(link)}</span>
-              </p>
+              <div className="flex min-w-0 basis-full items-center gap-2 @lg:flex-1 @lg:basis-0">
+                <p className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-foreground">
+                  <LinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <LinkText slug={shop.slug} />
+                </p>
+                {mayChange ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-11 shrink-0 px-3 font-semibold md:h-9"
+                    aria-label={shopLinkWords.change}
+                    onClick={changeLink}
+                  >
+                    <PencilIcon aria-hidden="true" />
+                    {shopLinkWords.short}
+                  </Button>
+                ) : null}
+              </div>
               <CopyButton value={link} label={W.copy} variant="secondary" className={LINK_BUTTON} />
               <Button
                 variant="secondary"
@@ -200,7 +219,9 @@ function ShopForm({ settings }: { settings: OwnerSettings }) {
                 {W.qr}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">{W.linkHelp}</p>
+            <p className="text-xs text-muted-foreground">
+              {mayChange ? shopLinkWords.help : shopLinkWords.sample}
+            </p>
           </div>
         </Card>
 

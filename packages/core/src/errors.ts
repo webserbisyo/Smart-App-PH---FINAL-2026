@@ -71,6 +71,9 @@ export const ErrorCode = [
   'slug_taken',
   'slug_reserved',
   'slug_invalid',
+  // Changing the shop link (T263): a live shop waits 30 days between two changes, and keeps at most 10 old links.
+  'link_wait',
+  'link_full',
   'already_has_shop',
   'not_allowed',
   // Starter and Pro (T225): a payment is still being checked, the bill or plan moved on, and (Super Admin) a

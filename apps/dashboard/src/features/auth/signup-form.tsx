@@ -21,6 +21,7 @@ import {
   useRegisterShop,
   useResendSignupCode,
   useSaveSignupLead,
+  useShopLink,
   useSignUp,
   useVerifySignupCode,
 } from '@smartapp/data';
@@ -53,6 +54,8 @@ import { useInstallGuide } from '@/app/install';
 import { InstallGuideSteps, PhoneQr } from '@/app/install-guide';
 import { newEventId, pixelTrack, readFbp, type Attribution } from '@/app/meta-pixel';
 import { adapters, ownerAuth } from '@/app/data';
+import { ShopLinkDialog } from '@/app/shop-link-dialog';
+import { ShopLinkRow } from '@/app/shop-link-line';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { clearSignupDraft, saveSignupDraft, signupDraftFor } from './signup-draft.js';
 
@@ -723,6 +726,9 @@ function Finish({
   onOpen: () => void;
 }) {
   const D = W.done;
+  // Their link, changed here before anything is shared or printed (T263).
+  const link = useShopLink();
+  const [linkOpen, setLinkOpen] = React.useState(false);
   const has = (step: 'name' | 'password') => made.ownerSteps.some((s) => s.step === step && s.done);
   const rows = [
     D.rows.menu,
@@ -754,10 +760,13 @@ function Finish({
           </li>
         ))}
       </ul>
+      {link.data ? <ShopLinkRow slug={link.data.slug} onChange={() => setLinkOpen(true)} /> : null}
       <AppStep />
       <Button className={BIG_BUTTON} onClick={onOpen}>
         {D.open}
       </Button>
+      {/* The hook's answer changes with the save, so the row above shows the new link at once. */}
+      <ShopLinkDialog open={linkOpen} onOpenChange={setLinkOpen} onChanged={() => undefined} />
     </>
   );
 }

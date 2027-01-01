@@ -1026,6 +1026,9 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     trackEvent: async (input) => (await loadPlatform()).onboarding.trackEvent(input),
     getOnboarding: async () => (await loadPlatform()).onboarding.getOnboarding(),
     askToGoLive: async () => (await loadPlatform()).onboarding.askToGoLive(),
+    getShopLink: async () => (await loadPlatform()).onboarding.getShopLink(),
+    isSlugFree: async (input) => (await loadPlatform()).onboarding.isSlugFree(input),
+    changeShopLink: async (input) => (await loadPlatform()).onboarding.changeShopLink(input),
   };
 
   // Every Super Admin method waits for the module, then runs it.
@@ -1047,6 +1050,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     testPlan: async (input) => (await loadPlatform()).platform.testPlan(input),
     recordPlanPayment: async (input) => (await loadPlatform()).platform.recordPlanPayment(input),
     setShopPlan: async (input) => (await loadPlatform()).platform.setShopPlan(input),
+    setShopLink: async (input) => (await loadPlatform()).platform.setShopLink(input),
     extendPlan: async (input) => (await loadPlatform()).platform.extendPlan(input),
     sendPlanReminder: async (input) => (await loadPlatform()).platform.sendPlanReminder(input),
     sendOwnerCode: async (input) => (await loadPlatform()).platform.sendOwnerCode(input),

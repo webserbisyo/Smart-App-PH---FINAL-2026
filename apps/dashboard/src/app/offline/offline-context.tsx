@@ -3,14 +3,14 @@
 // signed menu copy fresh every 15 minutes, tells the server how the phone is doing, and counts the sales not
 // sent yet for the top bar and Log out. Every other phone and computer gets the empty value and loads nothing.
 import * as React from 'react';
-import { offlineWords } from '@smartapp/core';
+import { isDemoShopSlug, offlineWords } from '@smartapp/core';
 import type { UserClaims } from '@smartapp/data';
 import { notify } from '@smartapp/ui/compositions/notify';
 import { adapters } from '../data.js';
 import { isStandalone } from '../install.js';
 import { dropOfflineShell, keepOfflineShell, offlineShellSaved } from '../offline-shell.js';
 import { currentSupport } from '../support.js';
-import { clearArmedMarker, readArmedMarker, type ArmedMarker } from './marker.js';
+import { clearArmedMarker, readArmedMarker, writeArmedMarker, type ArmedMarker } from './marker.js';
 import type { ArmResult, OfflineRuntime, OfflineView } from './runtime.js';
 import { onLogoutBlocked, setUnsentNow } from './unsent-count.js';
 import { env } from '../env.js';
@@ -70,7 +70,13 @@ function unsentOf(view: OfflineView | null): number {
 
 function markerFor(userId: string, slug: string): ArmedMarker | null {
   const marker = readArmedMarker(userId);
-  return marker && marker.slug === slug ? marker : null;
+  if (!marker || marker.slug === slug) return marker;
+  // A login has one shop, so another slug is the same shop under its new link (T263): selling offline goes on,
+  // with the sales still saved on this phone. A sample shop never changes its link.
+  if (isDemoShopSlug(marker.slug) || isDemoShopSlug(slug)) return null;
+  const moved = { ...marker, slug };
+  writeArmedMarker(moved);
+  return moved;
 }
 
 export function OfflineProvider({

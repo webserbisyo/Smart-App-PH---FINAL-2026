@@ -13,6 +13,7 @@ import {
   splashMedia,
   splashSizeName,
 } from '@/features/install/install-rules';
+import { movedScript } from '@/features/shell/moved-shop';
 import { shopShareMeta } from '@/features/seo/shop-meta';
 import {
   shopIconUrls,
@@ -120,9 +121,10 @@ async function OpeningScreen({ params }: Pick<ShopLayoutProps, 'params'>) {
   const { shop: slug } = await params;
   const shop = await getShop(slug);
   if (!shop) return null;
-  const { info, look } = shop.storefront;
+  const { info, look, movedTo } = shop.storefront;
   return (
     <div className="contents font-sans" style={cssVars(fontPairVars(look.fontPair))}>
+      {movedTo ? <script dangerouslySetInnerHTML={{ __html: movedScript(slug, movedTo) }} /> : null}
       <AppSplash
         name={info.name}
         tagline={info.tagline}

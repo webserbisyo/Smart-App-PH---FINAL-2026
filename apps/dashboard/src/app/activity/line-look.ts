@@ -10,6 +10,7 @@ import {
   BanknoteArrowUpIcon,
   HandCoinsIcon,
   HandIcon,
+  LinkIcon,
   LockIcon,
   LockOpenIcon,
   KeyRoundIcon,
@@ -105,6 +106,7 @@ const LOOK: Readonly<Record<ActivityKind, LineLook>> = {
   cash_in: { icon: BanknoteArrowDownIcon, tone: QUIET },
   drawer_opened: { icon: LockOpenIcon, tone: QUIET },
   drawer_closed: { icon: LockIcon, tone: QUIET },
+  link_changed: { icon: LinkIcon, tone: QUIET },
   shop_busy: { icon: CoffeeIcon, tone: QUIET },
   shop_paused: { icon: PauseCircleIcon, tone: MONEY },
   shop_opened: { icon: StoreIcon, tone: QUIET },
@@ -249,6 +251,7 @@ export function lineWords(line: ActivityLine, nameOf: (actor: Actor) => string):
     case 'voucher_off':
     case 'voucher_on':
     case 'voucher_removed':
+    case 'link_changed':
     case 'person_added':
     case 'job_changed':
     case 'person_off':

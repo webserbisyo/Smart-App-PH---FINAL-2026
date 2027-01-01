@@ -58,6 +58,7 @@ import { EmailSender } from '../email/email-sender.js';
 import { MediaStorage, type StorageBucket } from '../media/media-storage.js';
 import { MAX_UPLOAD_BYTES } from '../media/media.service.js';
 import { StorefrontCache } from '../public/pages-cache.service.js';
+import { ShopLinkService } from '../shop/shop-link.service.js';
 import { AdminReader } from './admin-reader.js';
 import { MetaSender } from './meta-sender.js';
 import { day, iso } from './plan-columns.js';
@@ -121,6 +122,7 @@ export class AdminService {
     @Inject(Db) private readonly db: Db,
     @Inject(AdminReader) private readonly reader: AdminReader,
     @Inject(PlanReader) private readonly plans: PlanReader,
+    @Inject(ShopLinkService) private readonly links: ShopLinkService,
     @Inject(TrackWriter) private readonly track: TrackWriter,
     @Inject(EmailOutbox) private readonly email: EmailOutbox,
     @Inject(MetaSender) private readonly meta: MetaSender,
@@ -490,6 +492,15 @@ export class AdminService {
     return this.reader.detail(shopId);
   }
 
+  /** The shop's link (T263). The database keeps the old one for this shop, so printed QR codes still work. */
+  async setLink(shopId: string, slug: string): Promise<AdminShopDetail> {
+    await this.plans.book(shopId, true);
+    await this.db.useShop(shopId);
+    const before = await this.links.changeAsAdmin(slug);
+    if (before !== slug) await this.audit(shopId, 'shop.link', shopId, { from: before, to: slug });
+    return this.reader.detail(shopId);
+  }
+
   /** Money taken outside the app (T90): approved at once, sent to Meta as `other`, never with an IP address. */
   async recordPayment(input: RecordPlanPaymentInput): Promise<AdminShopDetail> {
     const shopId = input.shopId;
@@ -735,7 +746,7 @@ export class AdminService {
   /**
    * Delete forever (T88; option A of the final audit, T134 M2): only a closed real shop, and only when the
    * founder types its name. The money it paid stays in Payments and the totals with the shop's name; its
-   * other payments, leads, files and everything in the shop go. The link is kept so nobody else takes it,
+   * other payments, leads, files and everything in the shop go. Its link and the ones before it are kept so nobody else takes them,
    * and the owner's login goes when it has no other shop and no customer card anywhere.
    * A test shop leaves nothing behind (its payments were never real money) and frees its link.
    */
@@ -760,7 +771,10 @@ export class AdminService {
     );
     if (!book.isTest)
       await this.db.tx.execute(sql`
-        insert into public.reserved_slugs (slug) values (${book.slug}) on conflict (slug) do nothing`);
+        insert into public.reserved_slugs (slug)
+        select ${book.slug}::text
+        union select slug from public.tenant_old_slugs where tenant_id = ${shopId}::uuid
+        on conflict (slug) do nothing`);
     const files = FileRowSchema.array().parse(
       (
         await this.db.tx.execute(sql`

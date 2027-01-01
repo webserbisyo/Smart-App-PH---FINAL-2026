@@ -22,3 +22,12 @@ export const storefrontVoucherUrl = (slug: string, code: string): string =>
 export function storefrontAppUrl(slug: string): string {
   return `${storefrontUrl(slug)}/app`;
 }
+
+/** The fixed part around the name in a shop's link: `nena` + `.webserbisyo.com`, or `shop…/` + `nena`. */
+export const SHOP_LINK_FRAME: { before: string; after: string } = env.VITE_SHOP_DOMAIN
+  ? { before: '', after: `.${env.VITE_SHOP_DOMAIN}` }
+  : { before: `${env.VITE_STOREFRONT_URL.replace(/^https?:\/\//, '')}/`, after: '' };
+
+/** The link as people read it, without https://. */
+export const shopLinkText = (slug: string): string =>
+  `${SHOP_LINK_FRAME.before}${slug}${SHOP_LINK_FRAME.after}`;

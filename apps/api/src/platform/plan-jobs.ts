@@ -151,7 +151,7 @@ export class PlanJobs {
         if (planStatus(plan, now) === 'paused' && planStatus(plan, before) !== 'paused')
           slugs.push(r.slug);
       }
-      this.cache.slugsChanged(slugs);
+      await this.cache.slugsChanged(slugs);
     });
     return slugs;
   }

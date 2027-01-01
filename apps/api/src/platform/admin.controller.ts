@@ -20,6 +20,7 @@ import {
   AdminPaymentViewEnum,
   AdminShopFilterEnum,
   BillingNoteInputSchema,
+  ChangeShopLinkInputSchema,
   CloseShopInputSchema,
   CreateClientInputSchema,
   DeleteShopInputSchema,
@@ -54,6 +55,7 @@ import {
   type SupportEnd,
   type AdminOfflineDevices,
 } from '@smartapp/core';
+import type { ChangeShopLinkInput } from '@smartapp/core';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AUTH_PROVIDER, type AuthProvider } from '../auth/auth-provider.js';
@@ -329,6 +331,16 @@ export class AdminController {
     @Body({ schema: OfflineBodySchema }) body: OfflineBody,
   ): Promise<AdminShopDetail> {
     return this.admin.setOfflineSales(id, body.on);
+  }
+
+  /** The shop's link, for an owner who asks (T263): no 30-day wait, and the old one keeps working. */
+  @Put('shops/:id/link')
+  @Can('platform:admin')
+  setLink(
+    @Param('id', UUID) id: string,
+    @Body({ schema: ChangeShopLinkInputSchema }) body: ChangeShopLinkInput,
+  ): Promise<AdminShopDetail> {
+    return this.admin.setLink(id, body.slug);
   }
 
   /** To Pro or back to Starter now, without a payment (T225). */

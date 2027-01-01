@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { Db } from '../db/db.service.js';
-import { tenants } from '../db/generated/schema.js';
+import { tenantOldSlugs, tenants } from '../db/generated/schema.js';
 
 // The storefront answers in well under this; a slow one never holds anything up (it runs after the commit).
 const TIMEOUT_MS = 5_000;
@@ -43,17 +43,22 @@ export class StorefrontCache {
       .from(tenants)
       .where(eq(tenants.id, this.db.shopId));
     if (!shop) return;
-    const tag = shopTag(shop.slug);
-    this.db.afterCommit(() => this.revalidate([tag]));
+    await this.slugsChanged([shop.slug]);
   }
 
   /**
    * Shops whose pages changed without an edit of theirs, such as a plan that paused at midnight (T140): one
-   * call after the commit for all of them.
+   * call after the commit for all of them. Links a shop had before show the same pages (T263), so they are
+   * read again too.
    */
-  slugsChanged(slugs: readonly string[]): void {
+  async slugsChanged(slugs: readonly string[]): Promise<void> {
     if (slugs.length === 0) return;
-    const tags = slugs.map(shopTag);
+    const old = await this.db.tx
+      .select({ slug: tenantOldSlugs.slug })
+      .from(tenantOldSlugs)
+      .innerJoin(tenants, eq(tenants.id, tenantOldSlugs.tenantId))
+      .where(inArray(tenants.slug, [...slugs]));
+    const tags = [...slugs, ...old.map((o) => o.slug)].map(shopTag);
     this.db.afterCommit(() => this.revalidate(tags));
   }
 

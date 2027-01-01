@@ -30,6 +30,9 @@ const OWNER_ERRORS: Record<Exclude<ErrorCode, ShopErrorCode>, string> = {
   item_is_reward:
     'Customers get this free, as a prize or with a voucher. Change that first, in Members.',
   slug_taken: 'That shop link is taken. Try another one.',
+  link_wait:
+    'You changed your link less than 30 days ago. Message us if you need it changed sooner.',
+  link_full: 'You have used all your link changes. Message us to change it again.',
   slug_reserved: 'That shop link is kept for Smart App PH. Try another one.',
   slug_invalid: 'Use 3 to 40 small letters, numbers or dashes for the shop link.',
   already_has_shop: 'This account already has a shop. Log in to open it.',

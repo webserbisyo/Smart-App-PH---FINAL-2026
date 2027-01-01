@@ -51,8 +51,8 @@ async function CachedShopHome({ slug }: { slug: string }) {
         data={shopJsonLd({
           storefront: shop.storefront,
           catalog: shop.catalog,
-          url: shopUrl(slug, '/'),
-          catalogUrl: shopUrl(slug, '/menu'),
+          url: shopUrl(shop.storefront.movedTo ?? slug, '/'),
+          catalogUrl: shopUrl(shop.storefront.movedTo ?? slug, '/menu'),
           origin: LIVE_SITE_URL,
         })}
       />
