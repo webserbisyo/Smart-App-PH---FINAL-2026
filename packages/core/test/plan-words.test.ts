@@ -18,8 +18,9 @@ describe('Starter plan page words (T168)', () => {
   });
 
   it('keeps the fixed lines in step with the catalog', () => {
-    // The FAQ says "14 days"; this fails when the trial changes so the words change with it.
-    expect(all).toContain(`${starterPrices().trialDays} days from the day`);
+    // The FAQ takes the trial days from Super Admin › Setup (T261).
+    expect(JSON.stringify(planWords.questions.items(7))).toContain('7 days from the day');
+    expect(starterPrices(7).trialDays).toBe(7);
   });
 
   it('never promises what is not built', () => {

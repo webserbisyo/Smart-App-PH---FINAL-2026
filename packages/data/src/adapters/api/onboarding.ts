@@ -1,6 +1,11 @@
 // Sign-up and going live for NestJS (T89, T90). Same rows as docs/api.md "Sign-up and going live". The lead
 // and the browser events are public (rate-limited); registerShop and the rest need the owner's login (T34).
-import { MyShopSchema, OwnerOnboardingSchema, SignupLeadResultSchema } from '@smartapp/core';
+import {
+  MyShopSchema,
+  OwnerOnboardingSchema,
+  PlanOfferSchema,
+  SignupLeadResultSchema,
+} from '@smartapp/core';
 import { z } from 'zod';
 import { fetchApi } from '../../api-client';
 import type { OnboardingAdapter } from '../types';
@@ -34,6 +39,7 @@ export function createApiOnboardingAdapter({
   };
 
   return {
+    getPlanOffer: () => call('/signup/offer', PlanOfferSchema, 'GET'),
     saveSignupLead: (input) => call('/signup/leads', SignupLeadResultSchema, 'POST', input),
     registerShop: (input) => call('/signup/shop', OwnerOnboardingSchema, 'POST', input),
     getMyShop: async () =>

@@ -5,12 +5,11 @@ import {
   errorWords,
   formatManila,
   goLiveWords,
-  PLAN_TRIAL_DAYS,
   type OnboardingStep,
   type OwnerOnboarding,
   type OwnerStep,
 } from '@smartapp/core';
-import { errorCodeOf, useAskToGoLive } from '@smartapp/data';
+import { errorCodeOf, useAskToGoLive, useTrialDays } from '@smartapp/data';
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@smartapp/ui/components/item';
 import { Status, StatusLabel } from '@smartapp/ui/components/status';
 import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-button';
@@ -94,6 +93,8 @@ function Row({
  * link on. The free days start then, not at sign-up.
  */
 export function GoLiveCard({ onboarding }: { onboarding: OwnerOnboarding }) {
+  // The free trial days from Super Admin › Setup (T261).
+  const trialDays = useTrialDays();
   const ask = useAskToGoLive();
   const action = useAsyncAction();
   const online = useOnlineStatus();
@@ -166,7 +167,7 @@ export function GoLiveCard({ onboarding }: { onboarding: OwnerOnboarding }) {
         </ol>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">{W.trialNote(PLAN_TRIAL_DAYS)}</p>
+        <p className="text-xs text-muted-foreground">{W.trialNote(trialDays)}</p>
         {asked ? null : (
           <AsyncButton
             status={action.status}

@@ -1,13 +1,7 @@
 import * as React from 'react';
 import { CheckIcon } from 'lucide-react';
-import {
-  formatPeso,
-  PLAN_TRIAL_DAYS,
-  STARTER_PRICE_MONTHLY,
-  signupWords,
-  words,
-} from '@smartapp/core';
-import { useTrackEvent, type UserClaims } from '@smartapp/data';
+import { formatPeso, STARTER_PRICE_MONTHLY, signupWords, words } from '@smartapp/core';
+import { useTrackEvent, type UserClaims, useTrialDays } from '@smartapp/data';
 import { Link } from '@tanstack/react-router';
 import { env } from '@/app/env';
 import { captureAttribution, newEventId, pixelTrack, readFbp, startPixel } from '@/app/meta-pixel';
@@ -25,6 +19,8 @@ const HEAD_LINK =
  * (T90).
  */
 export function SignupScreen({ finishing = null }: { finishing?: UserClaims | null }) {
+  // The free trial days from Super Admin › Setup (T261).
+  const trialDays = useTrialDays();
   usePageTitle(W.pageTitle);
   const [attribution] = React.useState(() => captureAttribution(window.location.search));
   const track = useTrackEvent();
@@ -94,7 +90,7 @@ export function SignupScreen({ finishing = null }: { finishing?: UserClaims | nu
             {shopName.trim() || W.yourApp}
           </h1>
           <p className="text-base font-semibold">
-            {W.priceLine(PLAN_TRIAL_DAYS, formatPeso(STARTER_PRICE_MONTHLY))}
+            {W.priceLine(trialDays, formatPeso(STARTER_PRICE_MONTHLY))}
           </p>
         </div>
       </div>

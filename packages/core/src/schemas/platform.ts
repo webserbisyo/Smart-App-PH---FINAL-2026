@@ -631,6 +631,11 @@ export const PlatformSetupSchema = z.object({
 });
 export type PlatformSetup = z.infer<typeof PlatformSetupSchema>;
 
+// T261: the public part of Setup that sign-up, the landing page, Plans and Terms show, so a change in Super
+// Admin reaches every page (before, they showed PLAN_TRIAL_DAYS typed in code).
+export const PlanOfferSchema = PlatformSetupSchema.pick({ trialDays: true });
+export type PlanOffer = z.infer<typeof PlanOfferSchema>;
+
 // T156: the founder's GCash or Maya QR for Setup. Step 1 asks for a place in the public qr bucket under
 // platform/qr/, step 2 confirms the file that arrived by its path.
 export const SETUP_QR_PATH = /^platform\/qr\/(gcash|maya)-[0-9a-f-]{36}$/;

@@ -1,4 +1,4 @@
-import { landingWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { landingWords, type StarterPrices } from '@smartapp/core/plan-words.js';
 import { links } from './links';
 import { PhoneBar } from './parts/phone-bar';
 import { StartLink } from './parts/start-link';
@@ -17,10 +17,8 @@ import { Questions } from './sections/questions';
 import { Samples } from './sections/samples';
 import { Stamps } from './sections/stamps';
 
-const prices = starterPrices();
-
 /** The landing page, top to bottom (T214). Drawn on the server; only the parts that move or answer run in the browser. */
-export function LandingScreen() {
+export function LandingScreen({ prices }: { prices: StarterPrices }) {
   return (
     <>
       <a
@@ -31,8 +29,8 @@ export function LandingScreen() {
       </a>
       <Header />
       <main id="main" tabIndex={-1} className="outline-none">
-        <Hero />
-        <How />
+        <Hero prices={prices} />
+        <How trialDays={prices.trialDays} />
         <Counter />
         <Benefits />
         <Pera />
@@ -40,10 +38,10 @@ export function LandingScreen() {
         <Oras />
         <Samples />
         <All />
-        <Days />
-        <Price />
-        <Questions />
-        <End />
+        <Days prices={prices} />
+        <Price prices={prices} />
+        <Questions trialDays={prices.trialDays} />
+        <End trialDays={prices.trialDays} />
       </main>
       <Footer />
       <PhoneBar watchId={HERO_START_ID}>

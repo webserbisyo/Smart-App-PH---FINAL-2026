@@ -2,6 +2,8 @@
 // these words. Temporary text until a lawyer reviews it; the operator is named only as the brand (decision
 // T165). Change PLATFORM_TERMS_VERSION with the text: sign-up saves it with each new owner.
 
+import { PLAN_TRIAL_DAYS } from './rules/settings.js';
+
 export const PLATFORM_TERMS_VERSION = '2026-12';
 // Shown as "Last updated" (Manila date) on both pages.
 export const PLATFORM_LEGAL_UPDATED_AT = '2026-12-14T09:00:00+08:00';
@@ -28,25 +30,19 @@ export interface LegalPageWords {
 
 const brand = 'Smart App PH by Webserbisyo';
 
-export const legalWords = {
-  brand,
-  contents: 'On this page',
-  temporary:
-    'This is our first version. A lawyer will review it, and we will tell you by email before any big change.',
-  lastUpdated: (date: string) => `Last updated ${date}`,
-  contactLabel: 'Email us',
-  otherTerms: 'Terms of service',
-  otherPrivacy: 'Privacy notice',
-  home: 'Back to Smart App PH',
-
-  terms: {
+/**
+ * The Terms with the free trial days from Super Admin › Setup (T261): the page reads them, so a change there
+ * reaches the Terms.
+ */
+export function termsWords(trialDays: number): LegalPageWords {
+  return {
     title: 'Terms of service',
     metaDescription:
       'The rules for shops that use Smart App PH: plans, payments, your data and ours.',
     intro: `The rules for using ${brand} as a shop owner. Plain words, about 3 minutes to read.`,
     filipinoTitle: 'Sa madaling salita',
     filipino: [
-      'Libre ang unang 14 araw. Pagkatapos, ₱399 kada buwan o ₱1,995 para sa 6 na buwan.',
+      `Libre ang unang ${trialDays} araw. Pagkatapos, ₱399 kada buwan o ₱1,995 para sa 6 na buwan.`,
       'Ikaw ang nagbabayad sa GCash o Maya. Walang automatic na singil.',
       'Walang refund, kaya subukan muna nang libre bago magbayad.',
       'Sa iyo ang menu, presyo at mga customer mo. Ikaw ang sagot sa mga ito.',
@@ -70,7 +66,7 @@ export const legalWords = {
         id: 'plans',
         title: 'Free trial, price and payment',
         items: [
-          'Every new shop gets a 14-day free trial once we approve it to go live.',
+          `Every new shop gets a ${trialDays}-day free trial once we approve it to go live.`,
           'After the trial, Starter costs ₱399 a month, or ₱1,995 for 6 months.',
           'You pay by GCash or Maya and send us the receipt in Settings › Plan. Nothing is charged automatically.',
           'Your plan runs from the day it is paid until the date shown in Settings › Plan.',
@@ -82,7 +78,7 @@ export const legalWords = {
         id: 'refunds',
         title: 'Refunds',
         body: [
-          'Payments are not refunded, because every shop can try everything free for 14 days first. In special cases we may give a refund at our choice.',
+          `Payments are not refunded, because every shop can try everything free for ${trialDays} days first. In special cases we may give a refund at our choice.`,
         ],
       },
       {
@@ -144,7 +140,21 @@ export const legalWords = {
         body: ['Email us about anything on this page.'],
       },
     ],
-  } satisfies LegalPageWords,
+  };
+}
+
+export const legalWords = {
+  brand,
+  contents: 'On this page',
+  temporary:
+    'This is our first version. A lawyer will review it, and we will tell you by email before any big change.',
+  lastUpdated: (date: string) => `Last updated ${date}`,
+  contactLabel: 'Email us',
+  otherTerms: 'Terms of service',
+  otherPrivacy: 'Privacy notice',
+  home: 'Back to Smart App PH',
+
+  terms: termsWords(PLAN_TRIAL_DAYS),
 
   privacy: {
     title: 'Privacy notice',

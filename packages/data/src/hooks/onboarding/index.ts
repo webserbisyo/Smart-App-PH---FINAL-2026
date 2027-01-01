@@ -1,12 +1,32 @@
 // Sign-up and going live (T89, T90).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { RegisterShopInput, SignupLeadInput, TrackInput } from '@smartapp/core';
+import {
+  PLAN_TRIAL_DAYS,
+  type RegisterShopInput,
+  type SignupLeadInput,
+  type TrackInput,
+} from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
 
 export const onboardingQk = {
   all: ['onboarding'] as const,
   status: () => ['onboarding', 'status'] as const,
 };
+
+/** T261: the free trial days from Super Admin › Setup. Until it answers, screens show PLAN_TRIAL_DAYS. */
+export function usePlanOffer() {
+  const { onboarding } = useAdapters();
+  return useQuery({
+    queryKey: [...onboardingQk.all, 'offer'] as const,
+    queryFn: () => onboarding.getPlanOffer(),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** The free trial days to show: Setup's, or PLAN_TRIAL_DAYS until it answers (T261). */
+export function useTrialDays(): number {
+  return usePlanOffer().data?.trialDays ?? PLAN_TRIAL_DAYS;
+}
 
 /** The owner's shop stage and go-live checklist; while asked, it looks again every 30 s. */
 export function useOnboarding(enabled = true) {

@@ -1,12 +1,12 @@
 import { MinusIcon, PlusIcon } from 'lucide-react';
-import { landingWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { landingWords } from '@smartapp/core/plan-words.js';
 import { Section, Title } from '../parts/section';
 
 const W = landingWords.questions;
 const icon = 'size-6 flex-none stroke-4 text-land-red-deep';
 
 /** Questions before sign up. Plain <details>: they open without JavaScript. */
-export function Questions() {
+export function Questions({ trialDays }: { trialDays: number }) {
   return (
     <Section
       id="questions"
@@ -17,7 +17,7 @@ export function Questions() {
     >
       <Title>{W.title}</Title>
       <div>
-        {W.items(starterPrices().trialDays).map(({ q, a }) => (
+        {W.items(trialDays).map(({ q, a }) => (
           <details key={q} className="group border-b-2 border-land-ink">
             <summary className="flex min-h-15.5 cursor-pointer list-none items-center justify-between gap-3 py-4 text-lg leading-snug font-extrabold">
               {q}

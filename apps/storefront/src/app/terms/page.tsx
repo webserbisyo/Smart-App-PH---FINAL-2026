@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { legalWords } from '@smartapp/core/legal-words.js';
 import { PlatformLegal } from '@/features/legal/components/platform-legal';
 import { platformMeta } from '@/features/seo/platform-meta';
+import { getTrialDays } from '@/server/shop-read';
 
 // Smart App PH's own Terms of service for shop owners (T165). Static: the same text for everyone.
 export const metadata: Metadata = platformMeta({
@@ -10,6 +11,6 @@ export const metadata: Metadata = platformMeta({
   path: '/terms',
 });
 
-export default function PlatformTermsPage() {
-  return <PlatformLegal page="terms" />;
+export default async function PlatformTermsPage() {
+  return <PlatformLegal page="terms" trialDays={await getTrialDays()} />;
 }

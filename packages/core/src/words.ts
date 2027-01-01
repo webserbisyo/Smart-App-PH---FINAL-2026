@@ -7203,8 +7203,8 @@ export const adminWords = {
     samplesHint: 'For Messenger replies: people try a shop like a customer would, then sign up.',
     samplesAll: 'All sample shops',
     copyReply: 'Copy the reply',
-    reply: (all: string, links: string) =>
-      `Here are sample shops you can try, just like your customers would:\n${links}\n\nAll of them: ${all}\n\nWhen you're ready, sign up for the 14-day free trial.`,
+    reply: (all: string, links: string, trialDays: number) =>
+      `Here are sample shops you can try, just like your customers would:\n${links}\n\nAll of them: ${all}\n\nWhen you're ready, sign up for the ${trialDays}-day free trial.`,
     save: 'Save',
     saving: 'Saving',
     saved: 'Setup saved.',

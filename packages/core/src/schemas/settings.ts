@@ -247,6 +247,8 @@ export const PlanSchema = z.object({
   storageLimitBytes: z.number().int().positive(),
   status: PlanStatusEnum,
   trialEndsAt: IsoDateTimeSchema.nullable(),
+  // When the free trial started (the go-live approval), so the bar knows its length (T261); null if unknown.
+  trialStartedAt: IsoDateTimeSchema.nullable().default(null),
   // The day the plan is paid up to (Manila); null while on the free trial and never paid.
   paidUntil: IsoDateSchema.nullable(),
   // The last day of the 7-day grace when unpaid.

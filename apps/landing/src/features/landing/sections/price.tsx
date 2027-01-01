@@ -1,14 +1,13 @@
-import { landingWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { landingWords, type StarterPrices } from '@smartapp/core/plan-words.js';
 import { links } from '../links';
 import { PriceSwitch } from '../parts/price-switch';
 import { Section, Sub, Title } from '../parts/section';
 import { StartLink } from '../parts/start-link';
 
 const W = landingWords.price;
-const prices = starterPrices();
 
 /** The one plan, as a receipt. */
-export function Price() {
+export function Price({ prices }: { prices: StarterPrices }) {
   const rows = [
     ...W.items.map((name) => ({ name, amount: W.included })),
     { name: W.commission, amount: W.noCommission },

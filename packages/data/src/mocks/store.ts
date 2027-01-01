@@ -1019,6 +1019,7 @@ export function createMockStore(options: MockStoreOptions = {}): MockStore {
     ));
 
   const onboarding: DataAdapters['onboarding'] = {
+    getPlanOffer: async () => (await loadPlatform()).onboarding.getPlanOffer(),
     saveSignupLead: async (input) => (await loadPlatform()).onboarding.saveSignupLead(input),
     registerShop: async (input) => (await loadPlatform()).onboarding.registerShop(input),
     getMyShop: async () => (await loadPlatform()).onboarding.getMyShop(),

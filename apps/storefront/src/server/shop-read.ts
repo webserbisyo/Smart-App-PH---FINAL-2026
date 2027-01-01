@@ -1,11 +1,17 @@
 // The storefront's server reads (launch phase 5): sample packs, or NestJS with Next's cache. A shop's pages
 // are cached under the tag `shop:<slug>`; NestJS calls /api/revalidate after a menu, look or settings change
 // (R8). Prices, stock and open or closed are still checked fresh by the phone and at checkout (T6).
-import { cacheTag } from 'next/cache';
-import { DEMO_SHOP_SLUGS, type OrderReceipt, type PublicShop } from '@smartapp/core';
+import { cacheLife, cacheTag } from 'next/cache';
+import {
+  DEMO_SHOP_SLUGS,
+  PLAN_TRIAL_DAYS,
+  type OrderReceipt,
+  type PublicShop,
+} from '@smartapp/core';
 import {
   getOrderReceiptForServer,
   getStorefrontForServer,
+  readPlanOfferFromApi,
   readReceiptFromApi,
   readShopFromApi,
   readShopPreviewFromApi,
@@ -26,6 +32,22 @@ export function builtAheadShops(): { shop: string }[] {
 /** The cache tag of one shop's pages (the same words NestJS sends). */
 export function shopTag(slug: string): string {
   return `shop:${slug}`;
+}
+
+/** The cache tag of the platform pages that show the free trial days (T261). */
+export const PLAN_OFFER_TAG = 'plan-offer';
+
+/**
+ * T261: the free trial days from Super Admin › Setup for the platform home, Sample shops and Terms. Kept up to an
+ * hour; PLAN_TRIAL_DAYS with sample data or when NestJS does not answer.
+ */
+export async function getTrialDays(): Promise<number> {
+  'use cache';
+  cacheTag(PLAN_OFFER_TAG);
+  cacheLife('hours');
+  if (!storefrontOnApi || !apiUrl) return PLAN_TRIAL_DAYS;
+  const offer = await readPlanOfferFromApi({ apiUrl, secret: serverReadSecret });
+  return offer?.trialDays ?? PLAN_TRIAL_DAYS;
 }
 
 /** A shop as its customers see it, or null (unknown, pending or suspended: the page shows Not found). */

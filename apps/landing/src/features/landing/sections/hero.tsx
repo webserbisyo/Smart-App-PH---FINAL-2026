@@ -1,18 +1,17 @@
 import { CheckIcon } from 'lucide-react';
-import { landingWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { landingWords, type StarterPrices } from '@smartapp/core/plan-words.js';
 import { links } from '../links';
 import { HeroStage } from '../parts/hero-stage';
 import { StartLink } from '../parts/start-link';
 import { burger } from '../sample';
 
 const W = landingWords.hero;
-const prices = starterPrices();
 
 /** The phone bar shows once this row has left the screen. */
 export const HERO_START_ID = 'hero-start';
 
 /** First screen: what it is, one Start button, and one order going from a phone to the shop's laptop. */
-export function Hero() {
+export function Hero({ prices }: { prices: StarterPrices }) {
   return (
     <section className="land-paper overflow-hidden land-fill-red pt-6 pb-15 text-land-ink md:pt-8 lg:pt-11 lg:pb-22">
       <i aria-hidden="true" className="land-dots" />

@@ -28,5 +28,10 @@ export const landingUrl = new URL(
 /** Our terms and privacy pages stay on the storefront. */
 export const legalOrigin = SITE_URL_LIVE;
 
+/** NestJS, where the page reads the free trial days from Super Admin › Setup (T261). */
+export const apiUrl = SiteUrlSchema.parse(
+  process.env.NEXT_PUBLIC_API_URL || 'https://api.webserbisyo.com',
+);
+
 /** Search engines may index the page: off until launch. */
 export const isLive = SwitchSchema.parse(process.env.NEXT_PUBLIC_LANDING_LIVE || undefined) === '1';

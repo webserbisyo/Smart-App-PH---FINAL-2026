@@ -337,6 +337,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
   };
 
   const onboarding: OnboardingAdapter = {
+    getPlanOffer: async () => (await real()).onboarding.getPlanOffer(),
     saveSignupLead: async (input) => (await real()).onboarding.saveSignupLead(input),
     registerShop: async (input) => (await real()).onboarding.registerShop(input),
     getMyShop: async () => (await real()).onboarding.getMyShop(),
