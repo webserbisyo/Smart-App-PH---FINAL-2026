@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { PRINT_INK } from '@smartapp/core/rules/order-summary';
 import { QRCodeOverlay } from '@smartapp/ui/components/qr-code';
 import { qrSvgDataUrl } from '@smartapp/ui/lib/qr-svg';
@@ -16,11 +17,21 @@ export function appIconUrl(slug: string): string {
   return `${storefrontUrl(slug)}/icon/icon-512.png`;
 }
 
-/** The icon over the middle of an on-screen or printed QR. Size it to about a fifth of the code. */
+/**
+ * The icon over the middle of an on-screen or printed QR. Size it to about a fifth of the code. The storefront
+ * serves it once the shop is live; until then (or offline) the code stays whole, never a broken picture (T263).
+ */
 export function AppQrIcon({ src, className }: { src: string; className?: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (failed === src) return null;
   return (
     <QRCodeOverlay className={cn('rounded-lg bg-paper p-0.5', className)}>
-      <img src={src} alt="" className="size-full rounded-md object-cover" />
+      <img
+        src={src}
+        alt=""
+        className="size-full rounded-md object-cover"
+        onError={() => setFailed(src)}
+      />
     </QRCodeOverlay>
   );
 }
