@@ -379,7 +379,7 @@ github.com › the repo › **Settings** › left **Environments** › **New env
 ### G4b. Landing page (T214; only when the short sign up is ready too)
 
 1. Vercel › **Add New** › **Project** › this repo again, named `smartapp-live-landing`, **Root Directory** `apps/landing`.
-2. Variables: `NEXT_PUBLIC_DASHBOARD_URL=https://app.webserbisyo.com`. Leave `NEXT_PUBLIC_LANDING_LIVE` out until launch day; `1` lets Google in.
+2. Variables: `NEXT_PUBLIC_DASHBOARD_URL=https://app.webserbisyo.com`. `NEXT_PUBLIC_LANDING_LIVE=1` lets Google in (set on launch day, 2027-01-01, T262).
 3. Before launch day:
    - `webserbisyo.com` is renewed and not suspended, and a `yourshop.webserbisyo.com` address opens.
    - Done 2026-12-31: `poster_kanto.webp` and `qr_stick.webp` open `https://demo.webserbisyo.com/kanto-smash` (and `/app`). After changing a picture run `pnpm --filter @smartapp/tooling landing:media`.
@@ -455,7 +455,7 @@ Turning it on again later: first a migration with `update public.signup_leads se
 8. **Search engines (after webserbisyo.com is renewed, 30 minutes, T213):**
    1. Open https://search.google.com/search-console › **Add property** › **Domain** › type `webserbisyo.com` › copy the TXT record.
    2. Vercel › **Domains** › `webserbisyo.com` › **DNS Records** › **Add**: type `TXT`, name empty (`@`), value the copied text › **Save**. Back in Search Console press **Verify** (it can take an hour).
-   3. Search Console › **Sitemaps** › add `https://shop.webserbisyo.com/sitemap.xml`. For each paying shop add `https://<slug>.webserbisyo.com/sitemap.xml` too.
+   3. Search Console › **Sitemaps** › add `https://webserbisyo.com/sitemap.xml`, `https://shop.webserbisyo.com/sitemap.xml` and `https://app.webserbisyo.com/sitemap.xml` (T262). For each paying shop add `https://<slug>.webserbisyo.com/sitemap.xml` too.
    4. Open https://www.bing.com/webmasters › **Import from Google Search Console** › pick `webserbisyo.com`.
    5. For each paying shop: help the owner set up a free **Google Business Profile** and put the shop's link `https://<slug>.webserbisyo.com` as its website and as its menu or order link. This is what brings "burger near me" searches.
    6. Check one shop at https://search.google.com/test/rich-results (paste its link): it should find a Restaurant or Store with no errors.

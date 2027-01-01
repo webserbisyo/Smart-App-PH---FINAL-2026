@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { DEMO_SHOP_SLUGS, samplesWords, words, type ShopKind } from '@smartapp/core';
 import { getStorefrontForServer } from '@smartapp/data/server';
 import { buttonVariants } from '@smartapp/ui/components/button';
@@ -30,14 +29,14 @@ export function SamplesScreen({ trialDays }: { trialDays: number }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-6 px-4 pt-safe pb-10 md:px-6">
       <header className="flex flex-col gap-4 pt-6">
-        <Link href="/" className="self-start rounded-lg">
+        <a href="/" className="self-start rounded-lg">
           <BrandLockup
             name={words.appName}
             size="sm"
             markSrc="/brand/smartappph-mark-96.webp"
             markSrc2x="/brand/smartappph-mark-192.webp"
           />
-        </Link>
+        </a>
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight text-balance">{W.title}</h1>
           <p className="max-w-prose text-base text-muted-foreground">{W.intro}</p>

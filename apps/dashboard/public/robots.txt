@@ -1,0 +1,5 @@
+# Crawlers may read every page, so they can see the noindex header on the private ones (vercel.json, T262).
+User-agent: *
+Allow: /
+
+Sitemap: https://app.webserbisyo.com/sitemap.xml

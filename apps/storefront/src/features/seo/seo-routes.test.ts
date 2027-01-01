@@ -56,10 +56,26 @@ describe('search addresses (T213)', () => {
     const test = await (await sitemap.GET(get('test-shop.webserbisyo.com', '/sitemap.xml'))).text();
     expect(test).not.toContain('<loc>');
     const platform = await (await sitemap.GET(get('shop.webserbisyo.com', '/sitemap.xml'))).text();
-    expect(platform).toContain('<loc>https://shop.webserbisyo.com/</loc>');
+    expect(platform).not.toContain('<loc>https://shop.webserbisyo.com/</loc>');
     expect(platform).toContain('<loc>https://shop.webserbisyo.com/terms</loc>');
     const elsewhere = await sitemap.GET(get('staging.webserbisyo.com', '/sitemap.xml'));
     expect(elsewhere.status).toBe(404);
+  });
+
+  it('moves the old landing page to webserbisyo.com for good, and nothing else (T262)', () => {
+    const moved = proxy(get('shop.webserbisyo.com', '/?utm_source=facebook'));
+    expect(moved.status).toBe(308);
+    expect(moved.headers.get('location')).toBe('https://webserbisyo.com/?utm_source=facebook');
+    expect(proxy(get('shop.webserbisyo.com', '/plans')).headers.get('location')).toBe(
+      'https://webserbisyo.com/',
+    );
+    const stays = [
+      get('shop.webserbisyo.com', '/terms'),
+      get('shop.webserbisyo.com', '/aling-nena'),
+      get('aling-nena.webserbisyo.com', '/'),
+      get('smartapp-staging-storefront-delta.vercel.app', '/'),
+    ];
+    for (const request of stays) expect(proxy(request).headers.get('location')).toBeNull();
   });
 
   it('keeps every other address out of search, and serves the shop on its own address', () => {

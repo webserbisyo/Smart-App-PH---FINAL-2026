@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { appEnv } from '@/env';
-import { isLiveHost } from '@/features/seo/site';
+import { isLiveHost, movedToLanding } from '@/features/seo/site';
 import { shopOfHost, shopPath } from '@/features/shell/shop-address';
 
 // The shops' own addresses (launch phase 5, R9): <slug>.<NEXT_PUBLIC_SHOP_DOMAIN>/menu serves /<slug>/menu.
@@ -18,6 +18,10 @@ function keepOutOfSearch(request: NextRequest, response: NextResponse): NextResp
 }
 
 export function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const moved =
+    appEnv === 'production' && movedToLanding(request.headers.get('host'), pathname, search);
+  if (moved) return NextResponse.redirect(moved, 308);
   const slug = shopOfHost(request.headers.get('host'), shopDomain);
   if (!slug) return keepOutOfSearch(request, NextResponse.next());
   const path = shopPath(slug, request.nextUrl.pathname);

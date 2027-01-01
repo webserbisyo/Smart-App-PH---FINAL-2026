@@ -11,6 +11,7 @@ const VercelSchema = z.object({
   headers: z.array(
     z.object({
       source: z.string(),
+      missing: z.array(z.object({ type: z.string(), value: z.string() })).optional(),
       headers: z.array(z.object({ key: z.string(), value: z.string() })),
     }),
   ),
@@ -34,6 +35,21 @@ describe('dashboard security headers', () => {
     expect(csp).toContain(`'sha256-${hash}'`);
     expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
     expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  it('lets search find Sign up and Log in on the live address only (T262)', () => {
+    const raw: unknown = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8'));
+    const rules = VercelSchema.parse(raw).headers.filter((h) =>
+      h.headers.some((x) => x.key === 'X-Robots-Tag' && x.value === 'noindex'),
+    );
+    const everywhere = rules.filter((h) => !h.missing).map((h) => new RegExp(`^${h.source}$`));
+    const hidden = (path: string) => everywhere.some((rule) => rule.test(path));
+    for (const path of ['/', '/orders', '/admin/tracking', '/login/reset', '/signup-old'])
+      expect(hidden(path)).toBe(true);
+    for (const path of ['/signup', '/login']) expect(hidden(path)).toBe(false);
+    expect(rules.filter((h) => h.missing).map((h) => h.missing)).toEqual([
+      [{ type: 'host', value: 'app.webserbisyo.com' }],
+    ]);
   });
 
   it('sends the other headers', () => {

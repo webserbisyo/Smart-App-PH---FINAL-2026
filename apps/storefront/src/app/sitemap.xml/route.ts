@@ -9,8 +9,9 @@ import {
 import { shopOfHost } from '@/features/shell/shop-address';
 import { getShop } from '@/server/shop-read';
 
-// The platform pages people may find in search (the landing page, the sample shops, Terms, Privacy).
-const PLATFORM_PATHS = ['/', '/samples', '/terms', '/privacy'] as const;
+// The platform pages people may find in search (the sample shops, Terms, Privacy). The landing
+// page is webserbisyo.com's own (T262).
+const PLATFORM_PATHS = ['/samples', '/terms', '/privacy'] as const;
 
 function sitemap(urls: readonly string[]): Response {
   const body = [

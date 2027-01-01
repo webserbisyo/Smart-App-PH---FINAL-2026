@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { SearchXIcon } from 'lucide-react';
 import { words } from '@smartapp/core';
 import { Button } from '@smartapp/ui/components/button';
@@ -11,7 +10,8 @@ import {
   EmptyTitle,
 } from '@smartapp/ui/components/empty';
 
-// Unknown, pending or suspended shop (pattern c-empty-7). Another shop's pages also land here.
+// Unknown, pending or suspended shop (pattern c-empty-7). Another shop's pages also land here. A plain link
+// back: on shop.webserbisyo.com `/` moves to another address (T262), which an in-app link can't follow.
 export default function NotFound() {
   const w = words.storefrontShell.notFound;
   return (
@@ -27,7 +27,7 @@ export default function NotFound() {
           <EmptyDescription>{w.body}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
+          <Button variant="outline" nativeButton={false} render={<a href="/" />}>
             {w.back}
           </Button>
         </EmptyContent>
