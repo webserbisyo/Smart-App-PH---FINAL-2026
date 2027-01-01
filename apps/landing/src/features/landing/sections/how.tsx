@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { landingWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { landingWords } from '@smartapp/core/plan-words.js';
 import { links } from '../links';
 import { CLIPS } from '../media';
 import { Clip } from '../parts/clip';
@@ -82,7 +82,7 @@ const ways: Partial<Record<keyof typeof W.stops, 'start' | 'end'>> = {
 const order = ['scan', 'order', 'paid', 'cook', 'stamp', 'back'] as const;
 
 /** One order from the QR to the next visit, in six stops along a road. */
-export function How() {
+export function How({ trialDays }: { trialDays: number }) {
   return (
     <Section id="how" tone="land-fill-blue text-land-white">
       <Title strip={W.strip}>{W.title}</Title>
@@ -118,7 +118,7 @@ export function How() {
       <div className="mt-15 flex flex-wrap items-center justify-center gap-x-8.5 gap-y-3.5 text-center lg:mt-25">
         <p className="land-hand land-size-4 text-land-yellow">{W.again}</p>
         <StartLink href={links.start} look="yellow">
-          {landingWords.start(starterPrices().trialDays)}
+          {landingWords.start(trialDays)}
         </StartLink>
       </div>
     </Section>

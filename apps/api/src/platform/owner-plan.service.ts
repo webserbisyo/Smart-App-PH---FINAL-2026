@@ -327,6 +327,7 @@ export class OwnerPlanService {
       status:
         book.stage === 'setting_up' || book.stage === 'asked' ? 'trial' : planStatus(plan, now),
       trialEndsAt: book.trialEndsAt,
+      trialStartedAt: book.liveAt,
       paidUntil: book.paidUntil,
       graceUntil: planGraceUntil(end, plan.pendingSentAt),
       payTo: setup.payTo,

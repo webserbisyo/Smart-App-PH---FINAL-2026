@@ -7,13 +7,12 @@ import {
   authWords,
   errorWords,
   LoginSchema,
-  PLAN_TRIAL_DAYS,
   previewWords,
   signupWords,
   words,
   type LoginInput,
 } from '@smartapp/core';
-import { errorCodeOf, useSignIn } from '@smartapp/data';
+import { errorCodeOf, useSignIn, useTrialDays } from '@smartapp/data';
 import { Button } from '@smartapp/ui/components/button';
 import { Alert, AlertDescription, AlertTitle } from '@smartapp/ui/components/reui/alert';
 import { MailIcon, StoreIcon, UsersIcon } from 'lucide-react';
@@ -81,6 +80,8 @@ export function LoginForm({
   next?: LoginNextPath | undefined;
   side?: LoginSide | undefined;
 }) {
+  // The free trial days from Super Admin › Setup (T261).
+  const trialDays = useTrialDays();
   const navigate = useNavigate();
   const [side, setSide] = useState<LoginSide>(() => asked ?? lastSide());
   const isOnline = useOnlineStatus();
@@ -245,7 +246,7 @@ export function LoginForm({
                         to="/signup"
                         className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
                       >
-                        {authWords.startFree(PLAN_TRIAL_DAYS)}
+                        {authWords.startFree(trialDays)}
                       </Link>
                     </FieldDescription>
                   </Field>

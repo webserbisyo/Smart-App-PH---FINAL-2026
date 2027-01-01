@@ -10,6 +10,7 @@ import {
   MyShopSchema,
   newShopContent,
   OwnerOnboardingSchema,
+  PlanOfferSchema,
   SETUP_MIN_ITEMS,
   ShopStageEnum,
   slugCandidates,
@@ -17,6 +18,7 @@ import {
   type MyShop,
   type OnboardingStep,
   type OwnerOnboarding,
+  type PlanOffer,
   type BrowserTrackEvent,
   type OwnerStep,
   type RegisterShopData,
@@ -82,6 +84,16 @@ export class ShopService {
       sql`select private.slug_is_free(${slug}) as free`,
     );
     return result.rows[0]?.free === true;
+  }
+
+  /** T261: the free trial length set in Super Admin › Setup, for sign-up, the landing page, Plans and Terms. */
+  async planOffer(): Promise<PlanOffer> {
+    const result = await this.db.tx.execute(
+      sql`select trial_days from public.platform_settings limit 1`,
+    );
+    const row = z.object({ trial_days: z.number() }).array().parse(result.rows)[0];
+    if (!row) throw notFound();
+    return PlanOfferSchema.parse({ trialDays: row.trial_days });
   }
 
   /** The signed-in owner's shop or null (sign-up stopped before the shop step). In help mode, the helped shop. */

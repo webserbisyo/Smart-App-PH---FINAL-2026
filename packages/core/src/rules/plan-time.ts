@@ -21,7 +21,8 @@ export interface PlanTime {
 
 /** What is left of the plan today (T203), or null once the shop is paused. */
 export function planTimeLeft(
-  plan: Pick<Plan, 'status' | 'trialEndsAt' | 'paidUntil' | 'graceUntil' | 'history'>,
+  plan: Pick<Plan, 'status' | 'trialEndsAt' | 'paidUntil' | 'graceUntil' | 'history'> &
+    Partial<Pick<Plan, 'trialStartedAt'>>,
   now: string | Date,
 ): PlanTime | null {
   const lastPaid = plan.history.find((p) => p.status === 'approved');
@@ -30,7 +31,11 @@ export function planTimeLeft(
   switch (plan.status) {
     case 'trial':
       until = plan.trialEndsAt ? manilaDate(plan.trialEndsAt) : null;
-      whole = PLAN_TRIAL_DAYS;
+      // The shop's own trial length (T261): Setup's days can change after it started.
+      whole =
+        until && plan.trialStartedAt
+          ? Math.max(1, daysFrom(manilaDate(plan.trialStartedAt), until))
+          : PLAN_TRIAL_DAYS;
       break;
     case 'active':
     case 'due':

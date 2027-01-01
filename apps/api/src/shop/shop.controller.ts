@@ -6,6 +6,7 @@ import {
   TrackInputSchema,
   type MyShop,
   type OwnerOnboarding,
+  type PlanOffer,
   type RegisterShopData,
   type SignupLeadData,
   type SignupLeadResult,
@@ -47,6 +48,13 @@ export class ShopController {
   @Public()
   async isSlugFree(@Param('slug') slug: string): Promise<{ free: boolean }> {
     return { free: await this.shops.isSlugFree(slug.toLowerCase()) };
+  }
+
+  /** T261: the free trial days from Super Admin › Setup. Sign-up, the landing page, Plans and Terms read it. */
+  @Get('signup/offer')
+  @Public()
+  planOffer(): Promise<PlanOffer> {
+    return this.shops.planOffer();
   }
 
   @Get('owner/shop')

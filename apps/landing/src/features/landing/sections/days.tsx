@@ -1,18 +1,17 @@
-import { landingWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { landingWords, type StarterPrices } from '@smartapp/core/plan-words.js';
 import { cn } from '@smartapp/ui/lib/utils';
 import { Section, Title } from '../parts/section';
 
 const W = landingWords.days;
-const prices = starterPrices();
-const steps = [
-  W.today,
-  W.menu,
-  { ...W.live, line: W.live.line(prices.trialDays) },
-  { ...W.end, when: W.end.when(prices.trialDays), line: W.end.line(prices.monthly) },
-];
 
 /** What happens in the free days, one paper note per step. */
-export function Days() {
+export function Days({ prices }: { prices: StarterPrices }) {
+  const steps = [
+    W.today,
+    W.menu,
+    { ...W.live, line: W.live.line(prices.trialDays) },
+    { ...W.end, when: W.end.when(prices.trialDays), line: W.end.line(prices.monthly) },
+  ];
   return (
     <Section id="start" tone="land-fill-red text-land-white" edge="2" dots>
       <Title strip={W.strip(prices.trialDays)}>{W.title}</Title>

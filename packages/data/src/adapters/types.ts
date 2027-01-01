@@ -193,6 +193,7 @@ import type {
   ShopNewsItem,
   Showcase,
   SignupLeadInput,
+  PlanOffer,
   SignupLeadResult,
   SortOrderInput,
   StaffDoor,
@@ -731,6 +732,8 @@ export interface OwnerEditorAdapter {
 // Sign-up and going live (T89, T90): the public sign-up steps, the browser events the server sends on to
 // Meta, and the owner's go-live checklist. registerShop needs the new owner's login.
 export interface OnboardingAdapter {
+  // T261: the free trial days from Super Admin › Setup, for the sign-up, Log in and Go live words.
+  getPlanOffer(): Promise<PlanOffer>;
   saveSignupLead(input: SignupLeadInput): Promise<SignupLeadResult>;
   registerShop(input: RegisterShopInput): Promise<OwnerOnboarding>;
   // The signed-in owner's shop, or null when sign-up stopped before the shop step (T116).

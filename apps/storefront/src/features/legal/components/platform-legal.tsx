@@ -1,11 +1,12 @@
 import { LanguagesIcon, MailIcon } from 'lucide-react';
-import { artPath, formatManila } from '@smartapp/core';
+import { artPath, formatManila, PLAN_TRIAL_DAYS } from '@smartapp/core';
 import {
   PLATFORM_CONTACT_EMAIL,
   PLATFORM_LEGAL_UPDATED_AT,
   PLATFORM_PRIVACY_PATH,
   PLATFORM_TERMS_PATH,
   legalWords,
+  termsWords,
   type LegalPageWords,
   type LegalSection,
 } from '@smartapp/core/legal-words.js';
@@ -66,8 +67,16 @@ function Section({ page, section }: { page: 'terms' | 'privacy'; section: LegalS
  * Smart App PH's own Terms or Privacy notice for shop owners (T165): a Filipino summary on top, a list of
  * parts, then each part. Static text from core; the other page and the platform home sit at the end.
  */
-export function PlatformLegal({ page }: { page: 'terms' | 'privacy' }) {
-  const words: LegalPageWords = W[page];
+export function PlatformLegal({
+  page,
+  trialDays,
+}: {
+  page: 'terms' | 'privacy';
+  // The free trial days from Super Admin › Setup (T261); only the Terms say them.
+  trialDays?: number;
+}) {
+  const words: LegalPageWords =
+    page === 'terms' ? termsWords(trialDays ?? PLAN_TRIAL_DAYS) : W.privacy;
   const other =
     page === 'terms'
       ? { href: PLATFORM_PRIVACY_PATH, label: W.otherPrivacy }

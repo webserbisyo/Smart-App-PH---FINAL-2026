@@ -17,10 +17,10 @@ function hex(value: string): string {
   return color ? oklchToHex(color) : value;
 }
 
-export function platformPicture(headline: string): ReactElement {
+export function platformPicture(headline: string, trialDays: number): ReactElement {
   const palette = shopPalette(BRAND, 'light', null, null);
   const ink = hex(palette.shop10Foreground);
-  const prices = starterPrices();
+  const prices = starterPrices(trialDays);
   return el(
     'div',
     {

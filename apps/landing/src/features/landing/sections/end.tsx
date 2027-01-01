@@ -1,5 +1,5 @@
 import { PLATFORM_CONTACT_EMAIL } from '@smartapp/core/legal-words.js';
-import { landingWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { landingWords } from '@smartapp/core/plan-words.js';
 import { links } from '../links';
 import { Section } from '../parts/section';
 import { StartLink } from '../parts/start-link';
@@ -8,14 +8,14 @@ import { Logo } from './header';
 const link = 'inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline';
 
 /** The last word and the last Start button. */
-export function End() {
+export function End({ trialDays }: { trialDays: number }) {
   return (
     <Section tone="land-fill-red text-land-white" dots className="text-center">
       <h2 className="land-title land-size-end">
         {landingWords.end.title} <span className="land-strip">{landingWords.end.strip}</span>
       </h2>
       <StartLink href={links.start} className="mt-7">
-        {landingWords.start(starterPrices().trialDays)}
+        {landingWords.start(trialDays)}
       </StartLink>
     </Section>
   );

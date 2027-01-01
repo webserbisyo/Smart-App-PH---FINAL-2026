@@ -37,7 +37,7 @@ import {
   PLATFORM_PRIVACY_PATH,
   PLATFORM_TERMS_PATH,
 } from '@smartapp/core/legal-words.js';
-import { planWords, starterPrices } from '@smartapp/core/plan-words.js';
+import { planWords, starterPrices, type StarterPrices } from '@smartapp/core/plan-words.js';
 import { getStorefrontForServer } from '@smartapp/data/server';
 import { buttonVariants } from '@smartapp/ui/components/button';
 import { Iphone } from '@smartapp/ui/components/iphone';
@@ -132,8 +132,7 @@ function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-function PriceCard() {
-  const p = starterPrices();
+function PriceCard({ p }: { p: StarterPrices }) {
   const C = W.card;
   return (
     <section
@@ -289,8 +288,8 @@ const NAV_LINKS = [
  * server-only: no client part, so it adds nothing to the shop pages' first JavaScript (T31). Questions use
  * <details>; the phones play short recorded videos.
  */
-export function PlansScreen() {
-  const p = starterPrices();
+export function PlansScreen({ trialDays }: { trialDays: number }) {
+  const p = starterPrices(trialDays);
   const signup = `${dashboardOrigin}/signup`;
   const steps = [
     W.steps.signup,
@@ -479,7 +478,7 @@ export function PlansScreen() {
               <SectionTitle id="price-title">{W.price.title}</SectionTitle>
               <p className="text-lg text-muted-foreground">{W.price.line}</p>
             </div>
-            <PriceCard />
+            <PriceCard p={p} />
           </section>
 
           <section
@@ -505,7 +504,7 @@ export function PlansScreen() {
               </div>
             </div>
             <div className="flex min-w-0 flex-1 flex-col border-t">
-              {W.questions.items.map((item) => (
+              {W.questions.items(p.trialDays).map((item) => (
                 <details key={item.q} className="group border-b">
                   <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-4 font-semibold">
                     {item.q}

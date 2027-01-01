@@ -1377,6 +1377,10 @@ export function createPlatformMock(deps: PlatformMockDeps) {
   }
 
   const onboarding: OnboardingAdapter = {
+    getPlanOffer: async () => {
+      await init();
+      return { trialDays: setup.trialDays };
+    },
     saveSignupLead: async (input) => {
       await init();
       return run('platform', () => {

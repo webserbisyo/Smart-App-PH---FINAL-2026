@@ -42,6 +42,7 @@ const BookRowSchema = z.object({
   trial_ends_at: TimeSchema.nullable(),
   paid_until: TimeSchema.nullable(),
   closes_on: TimeSchema.nullable(),
+  live_at: TimeSchema.nullable(),
   ...PLAN_COLUMNS,
 });
 
@@ -65,6 +66,8 @@ export interface PlanBookRow {
   storageLimitBytes: number;
   trialEndsAt: string | null;
   paidUntil: string | null;
+  // When the founder approved the shop: its free trial started then (T261).
+  liveAt: string | null;
   // Closing at the end of the paid days (T88), else null.
   closesOn: string | null;
 }
@@ -158,7 +161,7 @@ export class PlanReader {
   async book(shopId: string, lock = false): Promise<PlanBookRow> {
     const result = await this.db.tx.execute(sql`
       select id, slug, name, kind, city, stage, is_demo, is_test, price_monthly, storage_limit_bytes,
-        trial_ends_at, paid_until, closes_on, plan_tier, pro_price_monthly, next_tier, next_tier_from
+        trial_ends_at, paid_until, closes_on, live_at, plan_tier, pro_price_monthly, next_tier, next_tier_from
       from public.tenants where id = ${shopId}::uuid ${lock ? sql`for update` : sql``}`);
     const row = BookRowSchema.array().parse(result.rows)[0];
     if (!row) throw notFound();
@@ -182,6 +185,7 @@ export class PlanReader {
       storageLimitBytes: row.storage_limit_bytes,
       trialEndsAt: plan.trialEndsAt,
       paidUntil: plan.paidUntil,
+      liveAt: iso(row.live_at),
       closesOn: day(row.closes_on),
     };
   }

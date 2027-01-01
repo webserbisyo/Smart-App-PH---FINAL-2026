@@ -242,11 +242,11 @@ export const planWords = {
     moreLine:
       "Those belong to bigger plans we are building now. Tell us what your shop needs and you'll hear first.",
     moreLink: 'Tell us what you need',
-    items: [
+    // The trial days come from Super Admin › Setup (T261).
+    items: (days: number) => [
       {
         q: 'Is there a free trial?',
-        // Says 14 days: plan-words.test.ts fails if PLAN_TRIAL_DAYS changes without this line.
-        a: 'Yes, 14 days from the day your shop goes live. No card and no payment details at sign-up.',
+        a: `Yes, ${days} days from the day your shop goes live. No card and no payment details at sign-up.`,
       },
       {
         q: 'Do you take a cut of my sales?',
@@ -302,7 +302,8 @@ export interface StarterPrices {
   trialDays: number;
 }
 
-export function starterPrices(): StarterPrices {
+/** `trialDays` comes from Super Admin › Setup where the page can read it (T261); PLAN_TRIAL_DAYS otherwise. */
+export function starterPrices(trialDays: number = PLAN_TRIAL_DAYS): StarterPrices {
   const monthly = PLAN_CATALOG.starter.priceMonthly;
   // The six-month bonus is on by default in Setup (platform_settings.six_month_bonus).
   const six = planAmount(6, monthly, true);
@@ -313,7 +314,7 @@ export function starterPrices(): StarterPrices {
     six: formatPeso(six),
     sixPerMonth: formatPeso(Math.round(six / 6 / 100) * 100),
     freeMonths: 6 - six / monthly,
-    trialDays: PLAN_TRIAL_DAYS,
+    trialDays,
   };
 }
 

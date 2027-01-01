@@ -2,8 +2,10 @@
 // API (launch phase 5). The app wraps the API reads in its own cache ('use cache' + cacheTag).
 import {
   OrderReceiptSchema,
+  PlanOfferSchema,
   PublicShopSchema,
   type OrderReceipt,
+  type PlanOffer,
   type PublicShop,
 } from '@smartapp/core';
 
@@ -29,6 +31,19 @@ async function serverGet(path: string, { apiUrl, secret }: ServerReadOptions): P
   // Anything else is a real failure: the page shows its error, never a wrong Not found.
   if (!res.ok) throw new Error(`Shop read answered ${res.status}`);
   return res.json();
+}
+
+/**
+ * T261: the free trial days from Super Admin › Setup for the landing page, Plans, Sample shops and Terms.
+ * Null when NestJS does not answer: the page then shows PLAN_TRIAL_DAYS and never fails to build.
+ */
+export async function readPlanOfferFromApi(options: ServerReadOptions): Promise<PlanOffer | null> {
+  try {
+    const body = await serverGet('/signup/offer', options);
+    return body === null ? null : PlanOfferSchema.parse(body);
+  } catch {
+    return null;
+  }
 }
 
 /** A live (or demo) shop's storefront from NestJS; null when it is not there or not live. */

@@ -399,7 +399,7 @@ function SetupForm({ initial, section }: { initial: PlatformSetup; section: Setu
         </Card>
       ) : null}
 
-      {section === 'samples' ? <SampleLinks /> : null}
+      {section === 'samples' ? <SampleLinks trialDays={initial.trialDays} /> : null}
 
       {/* Setup A (T132): the DiceUI Action Bar while something changed: Save or Undo. */}
       <ActionBar
@@ -530,11 +530,11 @@ function SetupQrRow({
 }
 
 /** The sample shops' links (T118 task 9.2), ready to paste into a Messenger reply. */
-function SampleLinks() {
+function SampleLinks({ trialDays }: { trialDays: number }) {
   const base = (env.VITE_SAMPLES_URL ?? env.VITE_STOREFRONT_URL).replace(/\/+$/, '');
   const all = `${base}/samples`;
   const links = DEMO_SHOPS.map((shop) => ({ ...shop, url: `${base}/${shop.slug}` }));
-  const reply = W.reply(all, links.map((l) => `${l.name}: ${l.url}`).join('\n'));
+  const reply = W.reply(all, links.map((l) => `${l.name}: ${l.url}`).join('\n'), trialDays);
   return (
     <Card className="gap-3">
       <CardHeader>

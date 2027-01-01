@@ -1,11 +1,5 @@
 import Link from 'next/link';
-import {
-  DEMO_SHOP_SLUGS,
-  PLAN_TRIAL_DAYS,
-  samplesWords,
-  words,
-  type ShopKind,
-} from '@smartapp/core';
+import { DEMO_SHOP_SLUGS, samplesWords, words, type ShopKind } from '@smartapp/core';
 import { getStorefrontForServer } from '@smartapp/data/server';
 import { buttonVariants } from '@smartapp/ui/components/button';
 import { BrandLockup } from '@smartapp/ui/compositions/brand-lockup';
@@ -24,7 +18,7 @@ const OWNER_SIDE = appEnv !== 'production' && dataSource === 'mock';
  * to each group. Links only and built ahead, so the page sends no JavaScript of its own; the shops come from
  * the same server reader as each shop's own pages.
  */
-export function SamplesScreen() {
+export function SamplesScreen({ trialDays }: { trialDays: number }) {
   const shops = DEMO_SHOP_SLUGS.flatMap((slug) => {
     const shop = getStorefrontForServer(slug);
     return shop ? [{ slug, shop }] : [];
@@ -90,12 +84,12 @@ export function SamplesScreen() {
 
       <section className="flex flex-col items-center gap-3 rounded-2xl bg-card p-6 text-center ring-1 ring-border">
         <h2 className="text-xl font-bold">{W.readyTitle}</h2>
-        <p className="text-base text-muted-foreground">{W.readyLine(PLAN_TRIAL_DAYS)}</p>
+        <p className="text-base text-muted-foreground">{W.readyLine(trialDays)}</p>
         <a
           href={`${dashboardOrigin}/signup`}
           className={buttonVariants({ size: 'lg', className: 'h-12 px-6 text-base' })}
         >
-          {W.start(PLAN_TRIAL_DAYS)}
+          {W.start(trialDays)}
         </a>
       </section>
     </main>
