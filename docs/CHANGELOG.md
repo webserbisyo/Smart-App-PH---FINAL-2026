@@ -2,6 +2,7 @@
 
 One line per merged PR, newest first: `- YYYY-MM-DD T<nn> what changed (#89)`.
 
+- 2027-01-01 T262 **Open to Google**, no migration. The landing page has a sitemap; the old landing page on shop.webserbisyo.com moves to webserbisyo.com for good; the dashboard has a real robots.txt, a sitemap and link preview tags, lets search find only Sign up and Log in, and keeps every other page out.
 - 2027-01-01 T261 **Free trial days follow Super Admin**, no migration. New public `GET /signup/offer` gives Setup's trial days; the landing page, Plans, Sample shops, Terms and the share picture read it (refreshed within an hour), sign-up, Log in and the Go live card read it on open, the sample shops reply takes it, and the Plan bar counts each shop's own trial from its go-live day. A test fails if a trial length is typed into the words again.
 - 2026-12-31 T260 **Rewards in the shop's own colour**, no migration. In shop apps the stamp and reward panels (How it works, the Join perk, the points card, the ring around the prize) take the shop's colour instead of mint, in light and dark. The dashboard keeps mint.
 - 2026-12-31 T259 **New stamp flow**, no migration, no new package. After Join the card has one next button and the welcome stamp comes down on it; Rewards plays the same stamp for each new one, puts the ring around the prize, has How it works in three icons and the claim button on the card; Join shows the free stamp in its slot; Member QR text and History got small touch-ups.

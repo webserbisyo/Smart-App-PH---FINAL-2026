@@ -17,6 +17,15 @@
           "value": "camera=(self), microphone=(), geolocation=(self), payment=(), usb=()"
         }
       ]
+    },
+    {
+      "source": "/((?!signup$|login$).*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
+      "source": "/(signup|login)",
+      "missing": [{ "type": "host", "value": "app.webserbisyo.com" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ]
 }
