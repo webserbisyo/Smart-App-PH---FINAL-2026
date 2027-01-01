@@ -17,7 +17,7 @@ export function shopShareMeta(
   const picture = sharePictureUrl(slug, look, info.name, info.tagline, info.logo);
   // The layout's set reaches private pages too, so only a page that names itself gets the canonical link.
   const indexed = (page.canonical ?? true) && isIndexableShop(shop);
-  const url = shopUrl(slug, page.path);
+  const url = shopUrl(shop.storefront.movedTo ?? slug, page.path);
   return {
     openGraph: {
       type: 'website',

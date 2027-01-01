@@ -4,6 +4,7 @@ import {
   ChevronDownIcon,
   ClockIcon,
   HardDriveIcon,
+  LinkIcon,
   LogInIcon,
   ShoppingBagIcon,
   SparklesIcon,
@@ -22,6 +23,7 @@ import {
   formatPhPhone,
   formatStorage,
   settingsWords,
+  shopLinkWords,
   signupWords,
   type AdminShopDetail,
 } from '@smartapp/core';
@@ -36,6 +38,7 @@ import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { InfoList, type InfoRow } from '@smartapp/ui/compositions/info-list';
 import { cn } from 'cn';
 import { useNow } from '@/app/orders/use-now';
+import { shopLinkText, storefrontUrl } from '@/app/shop-link';
 import { ShopRoad, type RoadStep } from '@/app/shop-road';
 import { stepsOf } from './go-live.js';
 import { agoText, DaysLeft, paidForText, planEndOf, sourceText, yearDay } from './look.js';
@@ -299,6 +302,12 @@ function ContactCard({ shop }: { shop: AdminShopDetail }) {
       description: shop.ownerEmail,
       value: <CopyButton value={shop.ownerEmail} iconOnly className="-my-1 size-9" />,
     },
+    {
+      id: 'link',
+      label: shopLinkWords.admin.link,
+      description: shopLinkText(shop.slug),
+      value: <CopyButton value={storefrontUrl(shop.slug)} iconOnly className="-my-1 size-9" />,
+    },
     { id: 'kind', label: P.kind, value: signupWords.shop.kinds[shop.kind] },
     { id: 'city', label: P.city, value: shop.city || P.cityNone },
     ...(shop.facebookPage ? [{ id: 'fb', label: P.facebook, description: shop.facebookPage }] : []),
@@ -346,6 +355,12 @@ function MoreCard({ shop, onAsk }: { shop: AdminShopDetail; onAsk: (ask: Ask) =>
                 <LogInIcon aria-hidden="true" />
                 {P.openAsOwner}
               </Button>
+              {shop.hasDemoData ? null : (
+                <Button variant="outline" className={BUTTON} onClick={() => onAsk('link')}>
+                  <LinkIcon aria-hidden="true" />
+                  {shopLinkWords.change}
+                </Button>
+              )}
             </div>
           )}
           {!shop.hasDemoData ? <TestShopSwitch shop={shop} /> : null}

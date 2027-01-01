@@ -14,6 +14,7 @@ import { ResponsiveDialog } from '@smartapp/ui/compositions/responsive-dialog';
 import { CopyButton } from '@smartapp/ui/compositions/copy-button';
 import { setMenuQrLogo, useMenuQrLogo } from '../menu-qr-logo.js';
 import { useQrPoster } from '../qr-poster.js';
+import { CheckLinkLine } from '../shop-link-line.js';
 import { storefrontAppUrl, storefrontUrl } from '../shop-link.js';
 import type { ShareTab } from './share-shop.js';
 
@@ -204,6 +205,7 @@ export function ShareShopSheet({
           />
         </TabsContent>
       </Tabs>
+      <CheckLinkLine className="border-t border-border pt-3" />
     </ResponsiveDialog>
   );
 }

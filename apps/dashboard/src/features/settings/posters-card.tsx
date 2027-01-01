@@ -10,6 +10,7 @@ import { env } from '@/app/env';
 import { useMenuQrLogo } from '@/app/menu-qr-logo';
 import { posterSheet, useQrPoster } from '@/app/qr-poster';
 import { storefrontAppUrl, storefrontUrl } from '@/app/shop-link';
+import { CheckLinkLine } from '@/app/shop-link-line';
 import { ShopLookTheme } from '@/app/shop-look';
 import { CardHead } from './settings-row.js';
 
@@ -95,6 +96,7 @@ export function PostersCard({ slug, name }: { slug: string; name: string }) {
           {poster.use.node}
         </div>
       ))}
+      <CheckLinkLine className="border-t border-border pt-3" />
     </Card>
   );
 }

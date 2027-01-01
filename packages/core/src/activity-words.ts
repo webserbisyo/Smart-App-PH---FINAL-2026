@@ -120,6 +120,7 @@ export const activityWords = {
     voucher_off: (code: string) => `turned off the voucher ${code}`,
     voucher_on: (code: string) => `turned the voucher ${code} back on`,
     voucher_removed: (code: string) => `removed the voucher ${code}`,
+    link_changed: (link: string) => `changed the shop link to ${link}`,
     // T231: "gave a senior discount on order #012".
     discount: (what: string, order: string) => `gave ${what} on ${order}`,
     discountOf: { pesos: 'a discount', senior: 'a senior discount', pwd: 'a PWD discount' },

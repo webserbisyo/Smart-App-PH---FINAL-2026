@@ -4,6 +4,7 @@ import {
   MyShopSchema,
   OwnerOnboardingSchema,
   PlanOfferSchema,
+  ShopLinkSchema,
   SignupLeadResultSchema,
 } from '@smartapp/core';
 import { z } from 'zod';
@@ -24,7 +25,7 @@ export function createApiOnboardingAdapter({
   const call = async <T>(
     path: string,
     schema: z.ZodType<T>,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT',
     body?: unknown,
   ): Promise<T> => {
     const token = await getToken();
@@ -47,5 +48,10 @@ export function createApiOnboardingAdapter({
     trackEvent: (input) => call('/track', OkSchema, 'POST', input),
     getOnboarding: () => call('/owner/onboarding', OwnerOnboardingSchema, 'GET'),
     askToGoLive: () => call('/owner/onboarding/ask', OwnerOnboardingSchema, 'POST', {}),
+    getShopLink: () => call('/owner/shop/link', ShopLinkSchema, 'GET'),
+    isSlugFree: async ({ slug }) =>
+      (await call(`/slugs/${encodeURIComponent(slug)}`, z.object({ free: z.boolean() }), 'GET'))
+        .free,
+    changeShopLink: (input) => call('/owner/shop/link', ShopLinkSchema, 'PUT', input),
   };
 }

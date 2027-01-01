@@ -344,6 +344,9 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     trackEvent: async (input) => (await real()).onboarding.trackEvent(input),
     getOnboarding: async () => (await real()).onboarding.getOnboarding(),
     askToGoLive: async () => (await real()).onboarding.askToGoLive(),
+    getShopLink: async () => (await real()).onboarding.getShopLink(),
+    isSlugFree: async (input) => (await real()).onboarding.isSlugFree(input),
+    changeShopLink: async (input) => (await real()).onboarding.changeShopLink(input),
   };
 
   const platform: PlatformAdapter = {
@@ -364,6 +367,7 @@ export function lazyAdapters(load: () => Promise<DataAdapters>): DataAdapters {
     testPlan: async (input) => (await real()).platform.testPlan(input),
     recordPlanPayment: async (input) => (await real()).platform.recordPlanPayment(input),
     setShopPlan: async (input) => (await real()).platform.setShopPlan(input),
+    setShopLink: async (input) => (await real()).platform.setShopLink(input),
     extendPlan: async (input) => (await real()).platform.extendPlan(input),
     sendPlanReminder: async (input) => (await real()).platform.sendPlanReminder(input),
     sendOwnerCode: async (input) => (await real()).platform.sendOwnerCode(input),

@@ -4427,7 +4427,6 @@ export const settingsWords = {
     name: 'Shop name',
     nameRequired: 'Type your shop name.',
     rename: 'Rename',
-    linkHelp: "The link can't change, so printed QR codes keep working.",
     copy: 'Copy',
     open: 'Open',
     qr: 'QR',

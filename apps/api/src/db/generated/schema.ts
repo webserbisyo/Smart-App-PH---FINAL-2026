@@ -3443,7 +3443,7 @@ export const shopActivity = pgTable(
     ),
     check(
       'shop_activity_kind_check',
-      sql`kind = ANY (ARRAY['signed_up'::text, 'asked'::text, 'approved'::text, 'payment_sent'::text, 'payment_approved'::text, 'payment_rejected'::text, 'payment_recorded'::text, 'payment_undone'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'closed'::text, 'reopened'::text, 'created_by_admin'::text, 'not_yet'::text, 'payment_voided'::text, 'close_cancelled'::text, 'moved_to_pro'::text, 'starter_planned'::text, 'kept_pro'::text, 'back_to_starter'::text])`,
+      sql`kind = ANY (ARRAY['signed_up'::text, 'asked'::text, 'approved'::text, 'payment_sent'::text, 'payment_approved'::text, 'payment_rejected'::text, 'payment_recorded'::text, 'payment_undone'::text, 'reminder'::text, 'extra_days'::text, 'support'::text, 'closed'::text, 'reopened'::text, 'created_by_admin'::text, 'not_yet'::text, 'payment_voided'::text, 'close_cancelled'::text, 'moved_to_pro'::text, 'starter_planned'::text, 'kept_pro'::text, 'back_to_starter'::text, 'link_changed'::text])`,
     ),
     check('shop_activity_minutes_check', sql`minutes >= 1`),
     check('shop_activity_note_check', sql`char_length(note) <= 300`),
@@ -3541,7 +3541,7 @@ export const shopLog = pgTable(
   (table) => [
     check(
       'shop_log_action_check',
-      sql`action = ANY (ARRAY['order_changed'::text, 'price_changed'::text, 'item_sold_out'::text, 'item_back'::text, 'account_added'::text, 'account_changed'::text, 'account_removed'::text, 'person_added'::text, 'job_changed'::text, 'person_off'::text, 'person_on'::text, 'pin_new'::text, 'device_added'::text, 'device_off'::text, 'limit_changed'::text, 'shop_busy'::text, 'shop_paused'::text, 'shop_opened'::text, 'voucher_added'::text, 'voucher_changed'::text, 'voucher_off'::text, 'voucher_on'::text, 'voucher_removed'::text])`,
+      sql`action = ANY (ARRAY['order_changed'::text, 'price_changed'::text, 'item_sold_out'::text, 'item_back'::text, 'account_added'::text, 'account_changed'::text, 'account_removed'::text, 'person_added'::text, 'job_changed'::text, 'person_off'::text, 'person_on'::text, 'pin_new'::text, 'device_added'::text, 'device_off'::text, 'limit_changed'::text, 'shop_busy'::text, 'shop_paused'::text, 'shop_opened'::text, 'voucher_added'::text, 'voucher_changed'::text, 'voucher_off'::text, 'voucher_on'::text, 'voucher_removed'::text, 'link_changed'::text])`,
     ),
     check('shop_log_amount_after_check', sql`amount_after >= 0`),
     check('shop_log_amount_before_check', sql`amount_before >= 0`),
@@ -4379,6 +4379,33 @@ export const tenantMembers = pgTable(
   ],
 );
 
+export const tenantOldSlugs = pgTable(
+  'tenant_old_slugs',
+  {
+    slug: text().primaryKey().notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    replacedAt: timestamp('replaced_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check(
+      'tenant_old_slugs_slug_check',
+      sql`(slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text) AND ((char_length(slug) >= 3) AND (char_length(slug) <= 40))`,
+    ),
+    foreignKey({
+      columns: [table.tenantId],
+      foreignColumns: [tenants.id],
+      name: 'tenant_old_slugs_tenant_id_fkey',
+    }).onDelete('cascade'),
+    index('tenant_old_slugs_tenant').using(
+      'btree',
+      table.tenantId.asc().nullsLast(),
+      table.replacedAt.desc().nullsFirst(),
+    ),
+  ],
+);
+
 export const tenants = pgTable(
   'tenants',
   {
@@ -4417,6 +4444,7 @@ export const tenants = pgTable(
     proPriceMonthly: integer('pro_price_monthly'),
     nextTier: text('next_tier'),
     nextTierFrom: date('next_tier_from'),
+    slugChangedAt: timestamp('slug_changed_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
     check('tenants_campaign_check', sql`char_length(campaign) <= 100`),

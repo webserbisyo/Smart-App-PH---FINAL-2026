@@ -8,6 +8,7 @@ import {
   RecordPaymentDialog,
   SetPlanDialog,
 } from './dialogs.js';
+import { ShopLinkAdminDialog } from './shop-link-admin.js';
 import { GoLiveDialog } from './go-live.js';
 
 export type Ask =
@@ -19,6 +20,7 @@ export type Ask =
   | 'close'
   | 'delete'
   | 'owner'
+  | 'link'
   | 'not_yet'
   | null;
 
@@ -57,6 +59,7 @@ export function ShopDialogs({
       <CloseShopDialog {...of('close')} />
       <DeleteShopDialog {...of('delete')} onDeleted={onDeleted} />
       <OpenAsOwnerDialog {...of('owner')} />
+      <ShopLinkAdminDialog {...of('link')} />
       <NotYetDialog {...of('not_yet')} />
     </>
   );

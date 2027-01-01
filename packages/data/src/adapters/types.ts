@@ -183,7 +183,10 @@ import type {
   SetDiscountInput,
   SetOfflineSalesInput,
   SetPlanNextInput,
+  SetShopLinkInput,
   SetShopPlanInput,
+  ShopLink,
+  ChangeShopLinkInput,
   SetTestShopInput,
   SetTrackingInput,
   SetupQrConfirmInput,
@@ -741,6 +744,11 @@ export interface OnboardingAdapter {
   trackEvent(input: TrackInput): Promise<{ ok: true }>;
   getOnboarding(): Promise<OwnerOnboarding>;
   askToGoLive(): Promise<OwnerOnboarding>;
+  // T263: the shop's link, the ones it had before, and when it may change again.
+  getShopLink(): Promise<ShopLink>;
+  // Nobody has this link, now or before.
+  isSlugFree(input: { slug: string }): Promise<boolean>;
+  changeShopLink(input: ChangeShopLinkInput): Promise<ShopLink>;
 }
 
 // A write that may be tapped twice or that the network may send again: the same key runs it once (T134, S6).
@@ -772,6 +780,8 @@ export interface PlatformAdapter {
   setTestShop(input: SetTestShopInput): Promise<AdminShopDetail>;
   // Offline New order for a test or sample shop (T177); off turns every phone of the shop off.
   setOfflineSales(input: SetOfflineSalesInput): Promise<AdminShopDetail>;
+  // Changes a shop's link with no wait (T263); the old one keeps opening the shop.
+  setShopLink(input: SetShopLinkInput): Promise<AdminShopDetail>;
   // Moves a shop to Pro or back to Starter now, with no payment (T225): a pilot shop, or a fix.
   setShopPlan(input: SetShopPlanInput): Promise<AdminShopDetail>;
   // Billing Test tools on a test shop (T140): staging and sample data only.

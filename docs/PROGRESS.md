@@ -326,5 +326,6 @@ From `A-mvp.md` sections 5 and 6 and `docs/launch.md`. The founder does the by-h
 - [x] T260 Rewards in the shop's own colour in shop apps (mint stays in the dashboard)
 - [x] T261 Free trial days follow Super Admin › Setup on every page
 - [x] T262 Landing page open to Google; one front door; the dashboard's private pages kept out of search
+- [x] T263 Owners set and change their shop link; old links and printed QR codes keep working
 - [ ] A pilot shop set up, approved and taking real orders on the live database
 - [ ] First plan payment approved (Starter ₱399, T92, T136)

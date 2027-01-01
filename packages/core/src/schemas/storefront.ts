@@ -273,7 +273,10 @@ export const DownpaymentSchema = z.discriminatedUnion('kind', [
 export type Downpayment = z.infer<typeof DownpaymentSchema>;
 
 export const StorefrontSchema = z.object({
+  // The link this page was asked with, so every link on it stays on the same address.
   slug: z.string().min(1).max(40),
+  // Opened with a link the shop had before (T263): its link now.
+  movedTo: z.string().optional(),
   info: ShopInfoSchema,
   look: ShopLookSchema,
   hours: z.array(OpeningRangeSchema),

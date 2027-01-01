@@ -7,6 +7,7 @@ import {
   PLAN_REJECT_REASONS,
   planReminderOf,
   SupportChangeAreaEnum,
+  shopLinkWords,
   supportWords,
   type PlanRejectReason,
   type ShopActivity,
@@ -74,6 +75,8 @@ function activityLine(a: ShopActivity): string {
       return L.payment_voided(amount, a.note ?? '');
     case 'close_cancelled':
       return L.close_cancelled;
+    case 'link_changed':
+      return shopLinkWords.activity(a.note ?? '');
     case 'moved_to_pro':
       return T.activity.moved_to_pro;
     case 'starter_planned':

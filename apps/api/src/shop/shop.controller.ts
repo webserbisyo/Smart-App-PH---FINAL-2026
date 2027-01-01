@@ -1,13 +1,16 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
+  ChangeShopLinkInputSchema,
   RegisterShopInputSchema,
   SignupLeadInputSchema,
   TrackInputSchema,
+  type ChangeShopLinkInput,
   type MyShop,
   type OwnerOnboarding,
   type PlanOffer,
   type RegisterShopData,
+  type ShopLink,
   type SignupLeadData,
   type SignupLeadResult,
   type TrackInput,
@@ -25,6 +28,7 @@ import {
 } from '../auth/decorators.js';
 import { Db } from '../db/db.service.js';
 import { userAgentOf } from '../platform/track-writer.js';
+import { ShopLinkService } from './shop-link.service.js';
 import { ShopService, type RequestClient } from './shop.service.js';
 
 function clientOf(req: Request, user: CallerUser | null): RequestClient {
@@ -36,11 +40,14 @@ function clientOf(req: Request, user: CallerUser | null): RequestClient {
 }
 
 const SIGNUP_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+// Changing the shop link (T263): a few corrections are fine, a script trying names is not.
+const LINK_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 
 @Controller()
 export class ShopController {
   constructor(
     @Inject(ShopService) private readonly shops: ShopService,
+    @Inject(ShopLinkService) private readonly links: ShopLinkService,
     @Inject(Db) private readonly db: Db,
   ) {}
 
@@ -61,6 +68,22 @@ export class ShopController {
   @Can('account')
   async getMyShop(@CurrentUser() user: CallerUser): Promise<{ shop: MyShop | null }> {
     return { shop: await this.shops.getMyShop(user) };
+  }
+
+  /** The shop's link, the ones it had before, and when it may change again (T263). */
+  @Get('owner/shop/link')
+  @Can('settings:manage')
+  getShopLink(): Promise<ShopLink> {
+    return this.links.read();
+  }
+
+  @Put('owner/shop/link')
+  @Can('settings:manage')
+  @Throttle(LINK_LIMIT)
+  changeShopLink(
+    @Body({ schema: ChangeShopLinkInputSchema }) body: ChangeShopLinkInput,
+  ): Promise<ShopLink> {
+    return this.links.change(body.slug);
   }
 
   @Post('signup/leads')

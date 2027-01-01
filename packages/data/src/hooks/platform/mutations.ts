@@ -19,6 +19,7 @@ import type {
   UndoApprovalInput,
   VoidPlanPaymentInput,
   SetOfflineSalesInput,
+  SetShopLinkInput,
   SetShopPlanInput,
 } from '@smartapp/core';
 import { useAdapters } from '../../adapters/index';
@@ -87,6 +88,12 @@ export function useSetTestShop() {
 export function useSetOfflineSales() {
   const { platform } = useAdapters();
   return useShopMutation((input: SetOfflineSalesInput) => platform.setOfflineSales(input));
+}
+
+/** Changes a shop's link with no wait (T263); the old one keeps opening the shop. */
+export function useSetShopLink() {
+  const { platform } = useAdapters();
+  return useShopMutation((input: SetShopLinkInput) => platform.setShopLink(input));
 }
 
 /** Moves a shop to Pro or back to Starter now, with no payment (T225). */

@@ -435,6 +435,9 @@ export class AdminReader {
     const payments = await this.plans.payments(shopId);
     const thread = await this.plans.thread(shopId);
     const activity = await this.activity(shopId);
+    const old = await this.db.tx.execute(sql`
+      select slug from public.tenant_old_slugs where tenant_id = ${shopId}::uuid
+      order by replaced_at desc, slug`);
     return AdminShopDetailSchema.parse({
       ...found.row,
       // The page the owner keeps in Settings, else the one from sign up (T249).
@@ -458,6 +461,10 @@ export class AdminReader {
           : null,
       testTools: this.testTools && found.row.isTest && found.row.stage === 'live',
       offlineSales: found.db.offline_sales,
+      oldSlugs: z
+        .array(z.object({ slug: z.string() }))
+        .parse(old.rows)
+        .map((r) => r.slug),
     });
   }
 

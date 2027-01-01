@@ -16,6 +16,9 @@ import { AsyncButton, useAsyncAction } from '@smartapp/ui/compositions/async-but
 import { notify } from '@smartapp/ui/compositions/notify';
 import { cn } from 'cn';
 import { env } from '@/app/env';
+import { useChangeLink } from '@/app/shell/change-link';
+import { useShop } from '@/app/shop';
+import { ShopLinkRow, useMayChangeLink } from '@/app/shop-link-line';
 import { useOnlineStatus } from '@/app/use-online-status';
 import { CARD } from '@/app/home/home-card';
 
@@ -95,6 +98,9 @@ function Row({
 export function GoLiveCard({ onboarding }: { onboarding: OwnerOnboarding }) {
   // The free trial days from Super Admin › Setup (T261).
   const trialDays = useTrialDays();
+  const shop = useShop();
+  const changeLink = useChangeLink();
+  const mayChangeLink = useMayChangeLink();
   const ask = useAskToGoLive();
   const action = useAsyncAction();
   const online = useOnlineStatus();
@@ -141,6 +147,7 @@ export function GoLiveCard({ onboarding }: { onboarding: OwnerOnboarding }) {
           </p>
         </div>
       </div>
+      {mayChangeLink ? <ShopLinkRow slug={shop.slug} onChange={changeLink} /> : null}
       {asked ? null : (
         <ol className="grid gap-2 sm:grid-cols-2">
           {rows.map((s) => (

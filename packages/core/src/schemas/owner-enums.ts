@@ -30,6 +30,8 @@ export const SHOP_LOG_ACTIONS = [
   'voucher_off',
   'voucher_on',
   'voucher_removed',
+  // The shop's link (T263).
+  'link_changed',
 ] as const;
 export const ShopLogActionEnum = z.enum(SHOP_LOG_ACTIONS);
 export type ShopLogAction = z.infer<typeof ShopLogActionEnum>;
@@ -286,6 +288,8 @@ export const SHOP_ACTIVITY_KINDS = [
   'starter_planned',
   'kept_pro',
   'back_to_starter',
+  // T263: the shop's link, by the owner or by Super Admin. The note says from which to which.
+  'link_changed',
 ] as const;
 export const ShopActivityKindEnum = z.enum(SHOP_ACTIVITY_KINDS);
 export type ShopActivityKind = z.infer<typeof ShopActivityKindEnum>;

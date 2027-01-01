@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PLAN_TRIAL_DAYS,
+  type ChangeShopLinkInput,
   type RegisterShopInput,
   type SignupLeadInput,
   type TrackInput,
@@ -11,6 +12,7 @@ import { useAdapters } from '../../adapters/index';
 export const onboardingQk = {
   all: ['onboarding'] as const,
   status: () => ['onboarding', 'status'] as const,
+  link: () => ['onboarding', 'link'] as const,
 };
 
 /** T261: the free trial days from Super Admin › Setup. Until it answers, screens show PLAN_TRIAL_DAYS. */
@@ -68,4 +70,35 @@ export function useRegisterShop() {
 export function useTrackEvent() {
   const { onboarding } = useAdapters();
   return useMutation({ mutationFn: (input: TrackInput) => onboarding.trackEvent(input) });
+}
+
+/** The shop's link, the ones it had before, and when it may change again (T263). */
+export function useShopLink(enabled = true) {
+  const { onboarding } = useAdapters();
+  return useQuery({
+    queryKey: onboardingQk.link(),
+    queryFn: () => onboarding.getShopLink(),
+    enabled,
+  });
+}
+
+/** Whether nobody has this link, now or before. Asked while the owner types (T263). */
+export function useSlugFree(slug: string, enabled: boolean) {
+  const { onboarding } = useAdapters();
+  return useQuery({
+    queryKey: [...onboardingQk.all, 'free', slug] as const,
+    queryFn: () => onboarding.isSlugFree({ slug }),
+    enabled,
+    staleTime: 10_000,
+  });
+}
+
+/** The owner's own change (T263). The screens that show the link read the shop again after it. */
+export function useChangeShopLink() {
+  const { onboarding } = useAdapters();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ChangeShopLinkInput) => onboarding.changeShopLink(input),
+    onSuccess: (link) => qc.setQueryData(onboardingQk.link(), link),
+  });
 }

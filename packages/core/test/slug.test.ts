@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShopSlug, slugCandidates, slugFromName } from '../src/rules/slug.js';
+import { isShopSlug, slugCandidates, slugFromName, typedSlug } from '../src/rules/slug.js';
 
 describe('shop links', () => {
   it('turns a name into a link', () => {
@@ -26,5 +26,20 @@ describe('shop links', () => {
     expect(slugCandidates('K', 'Cebu')[0]).toBe('shop-k');
     const long = slugCandidates('A'.repeat(60), 'Manila');
     expect(long.every((s) => s.length <= 40 && isShopSlug(s))).toBe(true);
+  });
+});
+
+describe('a link being typed (T263)', () => {
+  it('keeps what a link may hold, and a dash while the next word is coming', () => {
+    expect(typedSlug('Nena ')).toBe('nena-');
+    expect(typedSlug('Kusina ni Niña!')).toBe('kusina-ni-nina-');
+    expect(typedSlug('--nena')).toBe('nena');
+    expect(typedSlug('x'.repeat(60))).toHaveLength(40);
+  });
+
+  it('takes the name out of a pasted address', () => {
+    expect(typedSlug('https://nena-eats.webserbisyo.com/menu')).toBe('nena-eats');
+    expect(typedSlug('Nena-Eats.webserbisyo.com')).toBe('nena-eats');
+    expect(typedSlug('mr. nena')).toBe('mr-nena');
   });
 });
